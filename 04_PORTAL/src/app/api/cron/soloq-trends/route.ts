@@ -77,6 +77,9 @@ CS/min傾向: 直近${agg.csTrend.recent} ← 以前${agg.csTrend.older}
       cacheKey: `weekly-trends:${puuid}:${analyses.length}`,
     });
 
+    // 2026-11-29: ユーザー要望により週次傾向レポートのDiscord DM通知を完全停止。
+    // DMは送らず、集計結果のJSONレスポンスのみを返す（クォータ節約のため無駄な外部リクエストも停止）。
+    /*
     const ownerId = await getSetting('owner_discord_id');
     if (botToken && ownerId) {
       try {
@@ -104,6 +107,7 @@ CS/min傾向: 直近${agg.csTrend.recent} ← 以前${agg.csTrend.older}
         console.warn('[soloq-trends] DM送信失敗:', e);
       }
     }
+    */
 
     return NextResponse.json({ success: true, count: analyses.length, winRate: agg.winRate });
   } catch (err: any) {
