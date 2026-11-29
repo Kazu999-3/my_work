@@ -6,6 +6,7 @@ export interface TodayPlayerStat {
   wins: number;
   losses: number;
   winRate: number;
+  lpChange: number;
 }
 
 export interface CustomDayWindow {
@@ -61,6 +62,7 @@ export function aggregateTodayCustomStats(
     match_id: string | number;
     player_name: string;
     team: string;
+    mmr_delta?: number | null;
   }>
 ): { totalMatches: number; stats: TodayPlayerStat[] } {
   const validMatchWinners = new Map<string, string>();
@@ -71,7 +73,7 @@ export function aggregateTodayCustomStats(
     validMatchWinners.set(String(m.id), m.winning_team);
   }
 
-  const byName = new Map<string, { name: string; games: number; wins: number }>();
+  const byName = new Map<string, { name: string; games: number; wins: number; lpChange: number }>();
 
   for (const p of participants) {
     const winner = validMatchWinners.get(String(p.match_id));
@@ -81,11 +83,12 @@ export function aggregateTodayCustomStats(
     if (!rawName) continue;
 
     const key = rawName.toLowerCase();
-    const cur = byName.get(key) || { name: rawName, games: 0, wins: 0 };
+    const cur = byName.get(key) || { name: rawName, games: 0, wins: 0, lpChange: 0 };
     cur.games += 1;
     if (p.team === winner) {
       cur.wins += 1;
     }
+    cur.lpChange += typeof p.mmr_delta === 'number' ? p.mmr_delta : Number(p.mmr_delta) || 0;
     byName.set(key, cur);
   }
 
@@ -96,6 +99,7 @@ export function aggregateTodayCustomStats(
       wins: s.wins,
       losses: s.games - s.wins,
       winRate: s.games > 0 ? Math.round((s.wins / s.games) * 1000) / 10 : 0,
+      lpChange: s.lpChange,
     }))
     .sort((a, b) => {
       if (b.winRate !== a.winRate) return b.winRate - a.winRate;

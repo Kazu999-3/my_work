@@ -56,8 +56,21 @@ export default function TodayCustomStatsBar({ currentUserName }: { currentUserNa
             {data.dateLabel} (5:00〜) ・ {totalMatches}戦
           </span>
           {myStat && (
-            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-900 border border-primary-edge">
-              あなた: {myStat.games}戦 {myStat.wins}勝{myStat.losses}敗 ({myStat.winRate}%)
+            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-900 border border-primary-edge inline-flex items-center gap-1.5">
+              <span>
+                あなた: {myStat.games}戦 {myStat.wins}勝{myStat.losses}敗 ({myStat.winRate}%)
+              </span>
+              <span
+                className={`font-mono ${
+                  myStat.lpChange > 0
+                    ? "text-success-700"
+                    : myStat.lpChange < 0
+                    ? "text-danger-700"
+                    : "text-primary-800"
+                }`}
+              >
+                ({myStat.lpChange > 0 ? `+${myStat.lpChange}` : myStat.lpChange === 0 ? "±0" : myStat.lpChange} LP)
+              </span>
             </span>
           )}
         </div>
@@ -122,6 +135,17 @@ export default function TodayCustomStatsBar({ currentUserName }: { currentUserNa
                     }`}
                   >
                     {s.winRate}%
+                  </span>
+                  <span
+                    className={`font-mono font-black text-[10px] ${
+                      s.lpChange > 0
+                        ? "text-success-700"
+                        : s.lpChange < 0
+                        ? "text-danger-700"
+                        : "text-muted-strong"
+                    }`}
+                  >
+                    ({s.lpChange > 0 ? `+${s.lpChange}` : s.lpChange === 0 ? "±0" : s.lpChange} LP)
                   </span>
                 </div>
               );

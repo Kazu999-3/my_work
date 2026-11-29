@@ -44,7 +44,7 @@ export async function GET() {
     const matchIds = matchList.map((m: any) => m.id);
     const { data: participants, error: pErr } = await supabase
       .from('ktm_match_participants')
-      .select('match_id, player_name, team')
+      .select('match_id, player_name, team, mmr_delta')
       .in('match_id', matchIds);
 
     if (pErr) throw pErr;

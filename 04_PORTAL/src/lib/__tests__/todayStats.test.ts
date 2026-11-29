@@ -28,12 +28,12 @@ test('aggregateTodayCustomStats: NORMAL試合のみ集計し、EVENT/TOURNAMENT/
     { id: 'm5', match_type: 'NORMAL', winning_team: 'DRAW' },     // 除外
   ];
   const participants = [
-    { match_id: 'm1', player_name: 'Alice', team: 'BLUE' },
-    { match_id: 'm1', player_name: 'Bob', team: 'RED' },
-    { match_id: 'm2', player_name: 'Alice', team: 'BLUE' },
-    { match_id: 'm2', player_name: 'Bob', team: 'RED' },
-    { match_id: 'm3', player_name: 'Alice', team: 'BLUE' }, // TOURNAMENTなので無視
-    { match_id: 'm4', player_name: 'Alice', team: 'BLUE' }, // EVENTなので無視
+    { match_id: 'm1', player_name: 'Alice', team: 'BLUE', mmr_delta: 16 },
+    { match_id: 'm1', player_name: 'Bob', team: 'RED', mmr_delta: -16 },
+    { match_id: 'm2', player_name: 'Alice', team: 'BLUE', mmr_delta: -15 },
+    { match_id: 'm2', player_name: 'Bob', team: 'RED', mmr_delta: 17 },
+    { match_id: 'm3', player_name: 'Alice', team: 'BLUE', mmr_delta: 20 }, // TOURNAMENTなので無視
+    { match_id: 'm4', player_name: 'Alice', team: 'BLUE', mmr_delta: 10 }, // EVENTなので無視
   ];
 
   const res = aggregateTodayCustomStats(matches, participants);
@@ -45,9 +45,11 @@ test('aggregateTodayCustomStats: NORMAL試合のみ集計し、EVENT/TOURNAMENT/
   assert.equal(alice.wins, 1);
   assert.equal(alice.losses, 1);
   assert.equal(alice.winRate, 50);
+  assert.equal(alice.lpChange, 1); // 16 + (-15) = 1
 
   const bob = res.stats.find((s) => s.name === 'Bob')!;
   assert.equal(bob.games, 2);
   assert.equal(bob.wins, 1);
   assert.equal(bob.winRate, 50);
+  assert.equal(bob.lpChange, 1); // -16 + 17 = 1
 });
