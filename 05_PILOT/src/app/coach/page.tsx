@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { 
-  Bot, ArrowLeft, Swords, BookOpen, Compass, ShieldAlert, Sparkles, RefreshCw, Zap,
+  Bot, ArrowLeft, ArrowRight, Swords, BookOpen, Compass, ShieldAlert, Sparkles, RefreshCw, Zap,
   BarChart3, TrendingUp
 } from 'lucide-react';
 import MatchupBlueprintCard from './MatchupBlueprintCard';
@@ -118,14 +118,24 @@ function CoachPageContent() {
       <div className="max-w-6xl mx-auto space-y-6">
 
         {/* ページタイトル */}
-        <div className="border-b border-zinc-800 pb-4">
-          <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-            <Bot className="w-6 h-6 md:w-7 md:h-7 text-amber-400" />
-            🤖 AI戦術コーチング・コクピット
-          </h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            試合前の対面設計図から、試合後の深層分析・自動レビュー・振り返りまでを1画面にまとめたAIコーチです（試合中は最前面透過HUD /overlay をご利用ください）。
-          </p>
+        <div className="border-b border-zinc-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+              <Bot className="w-6 h-6 md:w-7 md:h-7 text-amber-400" />
+              🤖 AI戦術コーチング・コクピット
+            </h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              試合前の対面設計図から、試合後の深層分析・自動レビュー・振り返りまでを1画面にまとめたAIコーチです（試合中は最前面透過HUD /overlay をご利用ください）。
+            </p>
+          </div>
+          <Link
+            href="/pregame"
+            className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1.5 shrink-0 self-start sm:self-auto shadow-xs"
+            title="試合前30秒で要点確認できるJG専用ブリーフ画面"
+          >
+            <span>⚡ 試合前ブリーフ (/pregame)</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         {/* Riot ID バー（スクロール追従 sticky 配置で常に届く） */}
@@ -154,6 +164,28 @@ function CoachPageContent() {
         {/* タブ 1: 試合前（対面設計図） */}
         {activeTab === 'blueprint' && (
           <div className="space-y-6">
+            {/* ⚡ 試合前ブリーフ（/pregame）へのクイック遷移バナー */}
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base">⚡</span>
+                <div>
+                  <div className="text-xs font-black text-amber-300">
+                    JG専用 試合前ブリーフ（/pregame）新設！
+                  </div>
+                  <div className="text-[11px] text-zinc-300">
+                    ライブゲーム自動検出から対面要点・序盤プラン・ガンク判断を1画面に集約。
+                  </div>
+                </div>
+              </div>
+              <Link
+                href="/pregame"
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-black transition shrink-0 flex items-center gap-1 shadow-xs"
+              >
+                <span>ブリーフを開く</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
             <PreGameTop />
 
             {/* クイック選択プリセット */}

@@ -91,6 +91,15 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   <Target size={14} />
                   <span>🎯 対面チェッカー</span>
                 </button>
+
+                {/* ⚡ 試合前ブリーフ（/pregame） */}
+                <Link
+                  href="/pregame"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 transition shrink-0 shadow-sm"
+                  title="ライブゲーム自動検出・JG専用試合前30秒ブリーフ"
+                >
+                  <span>⚡ 試合前ブリーフ</span>
+                </Link>
               </div>
 
               {/* ロールタブ ＆ ソートセレクター */}

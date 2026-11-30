@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
-  Crown, Bot, BookOpen, Library, Activity, Video, Plus, Menu, X, ChevronRight, ChevronDown, Shield, ClipboardCheck, FileText, Settings, LayoutDashboard, Gauge
+  Crown, Bot, BookOpen, Library, Activity, Video, Plus, Menu, X, ChevronRight, ChevronDown, Shield, ClipboardCheck, FileText, Settings, LayoutDashboard, Gauge, Zap
 } from 'lucide-react';
 import KnowledgeIngestModal from './KnowledgeIngestModal';
 import NotificationBell from './NotificationBell';
@@ -21,7 +21,8 @@ interface NavItem {
 // 🌟 日常利用メニュー（最頻出）
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   { name: 'チャンピオン辞典', href: '/', icon: Crown },
-  { name: 'note下書き', href: '/note', icon: FileText, badge: 'NEW' },
+  { name: '試合前ブリーフ', href: '/pregame', icon: Zap, badge: 'NEW' },
+  { name: 'note下書き', href: '/note', icon: FileText },
   { name: '記事の承認', href: '/admin/review', icon: ClipboardCheck },
   { name: 'レーン攻略バイブル', href: '/lane-guides', icon: BookOpen },
   { name: 'AI戦術コーチ', href: '/coach', icon: Bot },
