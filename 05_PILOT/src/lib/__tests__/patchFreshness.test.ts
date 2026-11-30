@@ -53,8 +53,11 @@ describe('Patch Freshness Unit Tests', () => {
   });
 
   it('25日前（1〜2パッチ前）の記事は moderate (1〜2パッチ前) と判定されること', () => {
-    const moderateDate = new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString();
-    const info = calculateFreshness('一般的な立ち回り解説', '', moderateDate);
+    const now = new Date();
+    const dayOfYear = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 1).getTime()) / (1000 * 60 * 60 * 24));
+    const currentEstimatedPatch = `26.${Math.max(1, Math.min(24, Math.ceil(dayOfYear / 14)))}`;
+    const moderateDate = new Date(now.getTime() - 25 * 24 * 60 * 60 * 1000).toISOString();
+    const info = calculateFreshness('一般的な立ち回り解説', '', moderateDate, currentEstimatedPatch);
     assert.equal(info.freshness, 'moderate');
     assert.equal(info.isOldPatch, false);
     assert.equal(info.label, '🟡 1〜2パッチ前');

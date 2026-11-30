@@ -4,6 +4,7 @@ import {
   extractKeyMatchupPoints,
   getEarlyJunglePlan,
   evaluateGankLanes,
+  getChampionGankProfile,
   getEnemyJgAlertTiming,
   getMyBuildSummary,
   getRelatedIntelArticles,
@@ -32,26 +33,138 @@ test('getEarlyJunglePlan - returns plan object with summary and steps', () => {
   assert.ok(plan.steps.length >= 3);
 });
 
-test('evaluateGankLanes - safely stops and reports missing data notes without inventing logic', () => {
+test('champion_gank_dict - spot-checks DDragon en_US mechanical classification for key champions', () => {
+  // ハードCCあり・移動手段あり（エンゲージ系）
+  const leona = getChampionGankProfile('Leona');
+  assert.ok(leona, 'Leona should exist in dict');
+  assert.equal(leona.hasHardCC, true);
+  assert.equal(leona.hasMobility, true);
+  assert.ok(leona.hardCC.some((c) => c.includes('スタン')));
+
+  // ハードCCあり・移動手段なし（ベタ足メイジ／ADC）
+  const malzahar = getChampionGankProfile('Malzahar');
+  assert.ok(malzahar);
+  assert.equal(malzahar.hasHardCC, true);
+  assert.equal(malzahar.hasMobility, false);
+  assert.ok(malzahar.hardCC.some((c) => c.includes('サプレッション')));
+
+  const jinx = getChampionGankProfile('Jinx');
+  assert.ok(jinx);
+  assert.equal(jinx.hasHardCC, true);
+  assert.equal(jinx.hasMobility, false);
+  assert.ok(jinx.hardCC.some((c) => c.includes('スネア')));
+
+  // ハードCCなし・移動手段あり（ブリンク/ダッシュ持ち）
+  const ezreal = getChampionGankProfile('Ezreal');
+  assert.ok(ezreal);
+  assert.equal(ezreal.hasHardCC, false);
+  assert.equal(ezreal.hasMobility, true);
+  assert.ok(ezreal.mobility.some((m) => m.includes('ブリンク')));
+
+  const zed = getChampionGankProfile('Zed');
+  assert.ok(zed);
+  assert.equal(zed.hasHardCC, false);
+  assert.equal(zed.hasMobility, true);
+  assert.ok(zed.mobility.some((m) => m.includes('ダッシュ')));
+
+  // ハードCCなし・移動手段なし
+  const sivir = getChampionGankProfile('Sivir');
+  assert.ok(sivir);
+  assert.equal(sivir.hasHardCC, false);
+  assert.equal(sivir.hasMobility, false);
+
+  const kogmaw = getChampionGankProfile('KogMaw');
+  assert.ok(kogmaw);
+  assert.equal(kogmaw.hasHardCC, false);
+  assert.equal(kogmaw.hasSoftCC, true);
+  assert.equal(kogmaw.hasMobility, false);
+
+  // チャーム・睡眠
+  const ahri = getChampionGankProfile('Ahri');
+  assert.ok(ahri);
+  assert.equal(ahri.hasHardCC, true);
+  assert.equal(ahri.hasMobility, true);
+  assert.ok(ahri.hardCC.some((c) => c.includes('チャーム')));
+
+  const lillia = getChampionGankProfile('Lillia');
+  assert.ok(lillia);
+  assert.equal(lillia.hasHardCC, true);
+  assert.ok(lillia.hardCC.some((c) => c.includes('睡眠')));
+});
+
+test('evaluateGankLanes - applies simple SPEC 26 rules (target / danger / normal / BOT combined / unknown)', () => {
   const lanes = evaluateGankLanes([
-    { lane: 'TOP', ally: 'Darius', enemy: 'Aatrox' },
-    { lane: 'MID', ally: 'Ahri', enemy: 'Zed', enemyParticipant: { isTilted: true, consecutiveLosses: 3 } },
-    { lane: 'BOT', ally: 'Jinx', enemy: 'Lucian' },
+    // 狙い目: 味方ハードCCあり(Lux) × 敵移動手段なし(KogMaw)
+    { lane: 'TOP', ally: 'Lux', enemy: 'KogMaw' },
+    // 危険: 味方ハードCCなし(Sivir) × 敵移動手段あり(Ezreal)
+    { lane: 'MID', ally: 'Sivir', enemy: 'Ezreal' },
+    // 普通: 味方ハードCCあり(Ahri) × 敵移動手段あり(Zed)
+    { lane: 'BOT', ally: 'Sivir', allySup: 'Leona', enemy: 'KogMaw', enemySup: 'Nautilus' },
   ]);
 
   assert.equal(lanes.length, 3);
-  // TOP: データ不足のため未判定
-  assert.equal(lanes[0].status, 'データ不足（未判定）');
-  assert.equal(lanes[0].statusColor, 'gray');
-  assert.ok(lanes[0].missingDataNotes.length >= 3);
 
-  // MID: 敵ティルト実測があるため「狙い目」
-  assert.equal(lanes[1].status, '狙い目');
-  assert.equal(lanes[1].statusColor, 'green');
-  assert.ok(lanes[1].reason.includes('連敗中'));
+  // TOP: 狙い目
+  assert.equal(lanes[0].status, '狙い目');
+  assert.equal(lanes[0].statusColor, 'green');
+  assert.ok(lanes[0].reason.includes('味方ハードCCあり'));
+  assert.ok(lanes[0].reason.includes('移動手段なし'));
+  assert.equal(lanes[0].missingDataNotes.length, 0);
 
-  // BOT: データ不足のため未判定
-  assert.equal(lanes[2].status, 'データ不足（未判定）');
+  // MID: 危険
+  assert.equal(lanes[1].status, '危険');
+  assert.equal(lanes[1].statusColor, 'red');
+  assert.ok(lanes[1].reason.includes('味方ハードCCなし'));
+  assert.ok(lanes[1].reason.includes('敵移動手段あり'));
+
+  // BOT 2人合算: 味方Sivir(CC無)+Leona(CC有) → ハードCC有り、敵KogMaw(移動無)+Nautilus(移動無) → 移動無し ⇒ 狙い目
+  assert.equal(lanes[2].status, '狙い目');
+  assert.equal(lanes[2].statusColor, 'green');
+  assert.deepEqual(lanes[2].allyChamps, ['Sivir', 'Leona']);
+  assert.deepEqual(lanes[2].enemyChamps, ['KogMaw', 'Nautilus']);
+});
+
+test('evaluateGankLanes - BOT combined mobility makes lane normal or danger, unknown returns missing data', () => {
+  const lanes = evaluateGankLanes([
+    // 普通（両方あり）: Ahri(CC有) vs Zed(移動有)
+    { lane: 'TOP', ally: 'Ahri', enemy: 'Zed', enemyParticipant: { isTilted: true, consecutiveLosses: 3 } },
+    // 普通（両方なし）: Sivir(CC無) vs KogMaw(移動無)
+    { lane: 'MID', ally: 'Sivir', enemy: 'KogMaw' },
+    // BOT 2人合算: 味方Sivir(CC無)+KogMaw(CC無) vs 敵Jinx(移動無)+Ezreal(移動有) → 危険
+    { lane: 'BOT', ally: 'Sivir', allySup: 'KogMaw', enemy: 'Jinx', enemySup: 'Ezreal' },
+  ]);
+
+  assert.equal(lanes[0].status, '普通');
+  assert.equal(lanes[0].statusColor, 'yellow');
+  assert.ok(lanes[0].reason.includes('3連敗中'));
+
+  assert.equal(lanes[1].status, '普通');
+  assert.equal(lanes[1].statusColor, 'yellow');
+
+  assert.equal(lanes[2].status, '危険');
+  assert.equal(lanes[2].statusColor, 'red');
+
+  // 辞書未登録チャンピオンは「データ不足（未判定）」
+  const unknownLane = evaluateGankLanes([
+    { lane: 'TOP', ally: 'UnknownChampXYZ', enemy: 'KogMaw' },
+  ]);
+  assert.equal(unknownLane[0].status, 'データ不足（未判定）');
+  assert.equal(unknownLane[0].statusColor, 'gray');
+  assert.ok(unknownLane[0].missingDataNotes.length > 0);
+});
+
+test('getRelatedIntelArticles - staged fallback with stageLabel (pair -> enemy -> self)', () => {
+  // Zyra vs JarvanIV（SPEC 26 で例示された組み合わせ）で段階フォールバックが機能しラベルが付くこと
+  const items = getRelatedIntelArticles('Zyra', 'JarvanIV');
+  assert.ok(items.length > 0, 'Should find fallback articles/videos for Zyra vs JarvanIV');
+  for (const it of items) {
+    assert.ok(['pair', 'enemy', 'self'].includes(it.matchStage));
+    assert.ok(['対面特化', '敵JG関連', '自チャンプ関連'].includes(it.stageLabel));
+  }
+
+  // 両方未登録のダミーなら空配列（汎用案内フォールバック）
+  const empty = getRelatedIntelArticles('NonExistentA', 'NonExistentB');
+  assert.equal(empty.length, 0);
 });
 
 test('getEnemyJgAlertTiming - retrieves alert spikes and key skills', () => {

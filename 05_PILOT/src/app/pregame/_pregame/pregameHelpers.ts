@@ -1,19 +1,42 @@
 import championsDetailMap from '@/data/champions_detail_map.json';
+import championGankDict from '@/data/champion_gank_dict.json';
 import { JG_MATCHUP_PROFILES } from '@/data/jg_matchups';
 import { detectChampionArchetype, getPresetBuildDetails } from '@/lib/archetype';
 import { translateItem } from '@/lib/itemTranslator';
 import type { LiveRosterEntry } from '@/app/coach/ScoutTab';
 import type { ChampionDetail } from '@/app/_champions/types';
 
+export interface ChampionGankProfile {
+  hasHardCC: boolean;
+  hasSoftCC: boolean;
+  hasMobility: boolean;
+  hardCC: string[];
+  softCC: string[];
+  mobility: string[];
+}
+
 export interface GankLaneReport {
   lane: 'TOP' | 'MID' | 'BOT';
   laneLabel: string;
   allyChamp: string;
   enemyChamp: string;
+  allyChamps: string[];
+  enemyChamps: string[];
   status: '狙い目' | '普通' | '危険' | 'データ不足（未判定）';
   statusColor: 'green' | 'yellow' | 'red' | 'gray';
   reason: string;
   missingDataNotes: string[];
+}
+
+export type RelatedIntelStage = 'pair' | 'enemy' | 'self';
+
+export interface RelatedIntelItem {
+  id: string | number;
+  title: string;
+  type: 'article' | 'video';
+  url?: string;
+  matchStage: RelatedIntelStage;
+  stageLabel: '対面特化' | '敵JG関連' | '自チャンプ関連';
 }
 
 export interface PregameBriefData {
@@ -51,15 +74,23 @@ export interface PregameBriefData {
     skillOrder: string;
   };
   // 7. 関連資料
-  relatedIntel: Array<{
-    id: string | number;
-    title: string;
-    type: 'article' | 'video';
-    url?: string;
-  }>;
+  relatedIntel: RelatedIntelItem[];
 }
 
 const map = championsDetailMap as unknown as Record<string, ChampionDetail>;
+const gankChampionsMap = (championGankDict as unknown as {
+  champions: Record<string, ChampionGankProfile>;
+}).champions;
+
+export function getChampionGankProfile(champId: string): ChampionGankProfile | null {
+  if (!champId) return null;
+  const trimmed = champId.trim();
+  if (!trimmed) return null;
+  if (gankChampionsMap[trimmed]) return gankChampionsMap[trimmed];
+  const lower = trimmed.toLowerCase();
+  const foundKey = Object.keys(gankChampionsMap).find((k) => k.toLowerCase() === lower);
+  return foundKey ? gankChampionsMap[foundKey] : null;
+}
 
 export function resolveChampionDetail(champId: string): ChampionDetail | null {
   if (!champId) return null;
@@ -190,10 +221,19 @@ export function getEarlyJunglePlan(
 
 /**
  * 4. ガンク判断パネル：TOP/MID/BOT
- * SPEC: ガンク判定のデータが不足する場合はロジックを発明せず、不足分をDAILY_LOGに報告して止まること
+ * SPEC 26: DataDragon英語版のスキル説明文から機械分類した CC・移動性能辞書を用い、
+ * 単純ルール（味方ハードCC有無 × 敵移動手段有無）で判定し、根拠を1行で明示する。
+ * BOTレーンは2人合算で見る。相性勝率は使わない。辞書未登録時は「データ不足（未判定）」。
  */
 export function evaluateGankLanes(
-  lanes: { lane: 'TOP' | 'MID' | 'BOT'; ally: string; enemy: string; enemyParticipant?: any }[]
+  lanes: {
+    lane: 'TOP' | 'MID' | 'BOT';
+    ally: string;
+    enemy: string;
+    allySup?: string;
+    enemySup?: string;
+    enemyParticipant?: any;
+  }[]
 ): GankLaneReport[] {
   const LANE_LABELS: Record<string, string> = {
     TOP: 'TOP レーン',
@@ -201,67 +241,111 @@ export function evaluateGankLanes(
     BOT: 'BOT (ADC+SUP)',
   };
 
-  return lanes.map(({ lane, ally, enemy, enemyParticipant }) => {
-    const allyName = ally ? getChampionJaName(ally) : '味方未設定';
-    const enemyName = enemy ? getChampionJaName(enemy) : '敵未設定';
+  return lanes.map(({ lane, ally, enemy, allySup, enemySup, enemyParticipant }) => {
+    const allyChamps = (lane === 'BOT' ? [ally, allySup] : [ally])
+      .map((c) => (c || '').trim())
+      .filter(Boolean);
+    const enemyChamps = (lane === 'BOT' ? [enemy, enemySup] : [enemy])
+      .map((c) => (c || '').trim())
+      .filter(Boolean);
+
+    const allyProfiles = allyChamps.map((c) => ({ id: c, name: getChampionJaName(c), profile: getChampionGankProfile(c) }));
+    const enemyProfiles = enemyChamps.map((c) => ({ id: c, name: getChampionJaName(c), profile: getChampionGankProfile(c) }));
 
     const missingNotes: string[] = [];
-    missingNotes.push('CC/セットアップ性能の構造化データ未整備');
-    missingNotes.push('逃げ性能（ブリンク/離脱）の構造化データ未整備');
-    missingNotes.push('レーン直接対面相性勝率データの未整備');
+    if (allyChamps.length === 0) missingNotes.push('味方チャンピオン未指定');
+    if (enemyChamps.length === 0) missingNotes.push('敵チャンピオン未指定');
+    for (const a of allyProfiles) {
+      if (!a.profile) missingNotes.push(`味方 ${a.id} がCC・移動辞書に未登録`);
+    }
+    for (const e of enemyProfiles) {
+      if (!e.profile) missingNotes.push(`敵 ${e.id} がCC・移動辞書に未登録`);
+    }
 
-    // 既存の実測データ（ライブ参加者の直近戦績）がある場合のみ客観的事実を理由に反映
+    // 辞書で分類できなかったチャンピオンが含まれる、または未指定の場合はデータ不足（未判定）
+    const validAllies = allyProfiles.filter((a): a is { id: string; name: string; profile: ChampionGankProfile } => a.profile !== null);
+    const validEnemies = enemyProfiles.filter((e): e is { id: string; name: string; profile: ChampionGankProfile } => e.profile !== null);
+
+    if (
+      allyChamps.length === 0 ||
+      enemyChamps.length === 0 ||
+      validAllies.length !== allyProfiles.length ||
+      validEnemies.length !== enemyProfiles.length
+    ) {
+      const allyDisplay = allyChamps.map(getChampionJaName).join('＋') || '味方未設定';
+      const enemyDisplay = enemyChamps.map(getChampionJaName).join('＋') || '敵未設定';
+      return {
+        lane,
+        laneLabel: LANE_LABELS[lane],
+        allyChamp: ally || '未指定',
+        enemyChamp: enemy || '未指定',
+        allyChamps,
+        enemyChamps,
+        status: 'データ不足（未判定）',
+        statusColor: 'gray',
+        reason:
+          allyChamps.length > 0 && enemyChamps.length > 0
+            ? `${allyDisplay} vs ${enemyDisplay}: 辞書未登録のため判定を停止。レーン状況を目視確認。`
+            : '参加者情報が不足しています。',
+        missingDataNotes: missingNotes,
+      };
+    }
+
+    // BOT は2人合算（味方はどちらかにハードCCがあれば有り、敵はどちらかに移動手段があれば有り）
+    const allyHardCCSources = validAllies
+      .filter((a) => a.profile.hasHardCC)
+      .map((a) => `${a.name}(${a.profile.hardCC.slice(0, 3).join('/')})`);
+    const enemyMobilitySources = validEnemies
+      .filter((e) => e.profile.hasMobility)
+      .map((e) => `${e.name}(${e.profile.mobility.slice(0, 3).join('/')})`);
+
+    const allyHasHardCC = allyHardCCSources.length > 0;
+    const enemyHasMobility = enemyMobilitySources.length > 0;
+
+    let status: GankLaneReport['status'];
+    let statusColor: GankLaneReport['statusColor'];
+    if (allyHasHardCC && !enemyHasMobility) {
+      status = '狙い目';
+      statusColor = 'green';
+    } else if (!allyHasHardCC && enemyHasMobility) {
+      status = '危険';
+      statusColor = 'red';
+    } else {
+      status = '普通';
+      statusColor = 'yellow';
+    }
+
+    const allyPart = allyHasHardCC
+      ? `味方ハードCCあり[${allyHardCCSources.join('・')}]`
+      : `味方ハードCCなし`;
+    const enemyNames = validEnemies.map((e) => e.name).join('＋');
+    const enemyPart = enemyHasMobility
+      ? `敵移動手段あり[${enemyMobilitySources.join('・')}]`
+      : `敵(${enemyNames})移動手段なし`;
+
+    // 実測のライブ補足（ティルト・低勝率・OTP）があれば判定ルールは変えず末尾に参考追記
+    let liveNote = '';
     if (enemyParticipant) {
-      if (enemyParticipant.isTilted) {
-        return {
-          lane,
-          laneLabel: LANE_LABELS[lane],
-          allyChamp: ally || 'Unknown',
-          enemyChamp: enemy || 'Unknown',
-          status: '狙い目',
-          statusColor: 'green',
-          reason: `敵${enemyName}が直近${enemyParticipant.consecutiveLosses}連敗中（ティルト警戒）。精神的隙あり。`,
-          missingDataNotes: missingNotes,
-        };
-      }
-      if (enemyParticipant.winRate != null && enemyParticipant.winRate <= 35) {
-        return {
-          lane,
-          laneLabel: LANE_LABELS[lane],
-          allyChamp: ally || 'Unknown',
-          enemyChamp: enemy || 'Unknown',
-          status: '狙い目',
-          statusColor: 'green',
-          reason: `敵${enemyName}の直近勝率が${enemyParticipant.winRate}%と低調。レーン圧殺の好機。`,
-          missingDataNotes: missingNotes,
-        };
-      }
-      if (enemyParticipant.isOtp && enemyParticipant.otpChampion === enemy) {
-        return {
-          lane,
-          laneLabel: LANE_LABELS[lane],
-          allyChamp: ally || 'Unknown',
-          enemyChamp: enemy || 'Unknown',
-          status: '普通',
-          statusColor: 'yellow',
-          reason: `敵${enemyName}はOTP（熟練度高）。ガンク時のスキル回避や返り討ちに警戒。`,
-          missingDataNotes: missingNotes,
-        };
+      if (enemyParticipant.isTilted && enemyParticipant.consecutiveLosses) {
+        liveNote = ` / 補足: 敵${enemyParticipant.consecutiveLosses}連敗中`;
+      } else if (enemyParticipant.winRate != null && enemyParticipant.winRate <= 35) {
+        liveNote = ` / 補足: 敵直近勝率${enemyParticipant.winRate}%`;
+      } else if (enemyParticipant.isOtp && enemyParticipant.otpChampion === enemy) {
+        liveNote = ` / 補足: 敵OTP注意`;
       }
     }
 
-    // 判定ロジックを発明せず、データ不足を明記して安全側に倒す
     return {
       lane,
       laneLabel: LANE_LABELS[lane],
-      allyChamp: ally || '未指定',
-      enemyChamp: enemy || '未指定',
-      status: 'データ不足（未判定）',
-      statusColor: 'gray',
-      reason: ally && enemy
-        ? `${allyName} vs ${enemyName}: 詳細CC・相性判定データ不足のため自動判定を停止。レーン状況を目視確認。`
-        : '参加者情報が不足しています。',
-      missingDataNotes: missingNotes,
+      allyChamp: ally,
+      enemyChamp: enemy,
+      allyChamps,
+      enemyChamps,
+      status,
+      statusColor,
+      reason: `${allyPart} ／ ${enemyPart}${liveNote}`,
+      missingDataNotes: [],
     };
   });
 }
@@ -338,45 +422,98 @@ export function getMyBuildSummary(
 }
 
 /**
- * 7. 関連資料：ライブラリ・動画へのリンク
+ * 7. 関連資料：ライブラリ・動画へのリンク（段階フォールバック）
+ * 第1: 対面特化（ペア言及） → 第2: 敵JG単体 → 第3: 自チャンプ単体
  */
 export function getRelatedIntelArticles(
   myChampId: string,
   enemyChampId: string
-): PregameBriefData['relatedIntel'] {
-  const detail = resolveChampionDetail(myChampId);
-  const related: PregameBriefData['relatedIntel'] = [];
+): RelatedIntelItem[] {
+  const myDetail = resolveChampionDetail(myChampId);
+  const enemyDetail = resolveChampionDetail(enemyChampId);
+  const related: RelatedIntelItem[] = [];
+  const seen = new Set<string>();
 
-  const q = enemyChampId.toLowerCase();
+  const STAGE_LABELS: Record<RelatedIntelStage, RelatedIntelItem['stageLabel']> = {
+    pair: '対面特化',
+    enemy: '敵JG関連',
+    self: '自チャンプ関連',
+  };
 
-  // ライブラリ記事から対面相手に言及しているものを抽出
-  if (detail?.libraryKnowledge) {
-    for (const item of detail.libraryKnowledge) {
-      const text = `${item.title} ${item.snippet || ''}`.toLowerCase();
-      if (text.includes(q)) {
-        related.push({
-          id: item.id,
-          title: item.title,
-          type: 'article',
-          url: `/library?id=${item.id}`,
-        });
+  const pushUnique = (item: Omit<RelatedIntelItem, 'stageLabel'>) => {
+    if (related.length >= 3) return;
+    const key = `${item.type}:${item.id}:${item.url || ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    related.push({
+      ...item,
+      stageLabel: STAGE_LABELS[item.matchStage],
+    });
+  };
+
+  const buildKeywords = (champId: string, detail: ChampionDetail | null): string[] => {
+    const kws: string[] = [];
+    if (champId) kws.push(champId.toLowerCase());
+    if (detail?.jpName) kws.push(detail.jpName.toLowerCase());
+    return kws.filter((k) => k.length >= 2);
+  };
+
+  const matchesAny = (text: string, keywords: string[]): boolean => {
+    const lower = text.toLowerCase();
+    return keywords.some((k) => lower.includes(k));
+  };
+
+  const enemyKws = buildKeywords(enemyChampId, enemyDetail);
+  const myKws = buildKeywords(myChampId, myDetail);
+
+  const collectFromDetail = (
+    detail: ChampionDetail | null,
+    stage: RelatedIntelStage,
+    filterKeywords?: string[]
+  ) => {
+    if (!detail) return;
+    if (detail.libraryKnowledge) {
+      for (const item of detail.libraryKnowledge) {
+        const text = `${item.title} ${item.snippet || ''}`;
+        if (!filterKeywords || matchesAny(text, filterKeywords)) {
+          pushUnique({
+            id: item.id,
+            title: item.title,
+            type: 'article',
+            url: `/library?id=${item.id}`,
+            matchStage: stage,
+          });
+        }
       }
     }
+    if (detail.videoBibles) {
+      for (const vb of detail.videoBibles) {
+        const text = `${vb.title} ${vb.videoTitle || ''}`;
+        if (!filterKeywords || matchesAny(text, filterKeywords)) {
+          pushUnique({
+            id: vb.id,
+            title: vb.title || vb.videoTitle || '実戦解析動画',
+            type: 'video',
+            url: vb.videoUrl,
+            matchStage: stage,
+          });
+        }
+      }
+    }
+  };
+
+  // 第1段階: ペア特化（自チャンプ資料で敵言及、または敵資料で自チャンプ言及）
+  if (enemyKws.length > 0) collectFromDetail(myDetail, 'pair', enemyKws);
+  if (myKws.length > 0) collectFromDetail(enemyDetail, 'pair', myKws);
+
+  // 第2段階: 敵JG単体の記事・動画
+  if (related.length < 3) {
+    collectFromDetail(enemyDetail, 'enemy');
   }
 
-  // 動画バイブルから抽出
-  if (detail?.videoBibles) {
-    for (const vb of detail.videoBibles) {
-      const text = `${vb.title} ${vb.videoTitle || ''}`.toLowerCase();
-      if (text.includes(q)) {
-        related.push({
-          id: vb.id,
-          title: vb.title || vb.videoTitle || '実戦解析動画',
-          type: 'video',
-          url: vb.videoUrl,
-        });
-      }
-    }
+  // 第3段階: 自チャンプ単体の記事・動画
+  if (related.length < 3) {
+    collectFromDetail(myDetail, 'self');
   }
 
   return related.slice(0, 3);

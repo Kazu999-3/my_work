@@ -1,0 +1,2382 @@
+{
+  "meta": {
+    "ddragonVersion": "16.23.1",
+    "generatedAt": "2026-11-30T15:14:41.161Z",
+    "source": "https://ddragon.leagueoflegends.com/cdn/16.23.1/data/en_US/championFull.json",
+    "totalChampions": 173
+  },
+  "champions": {
+    "Aatrox": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ",
+        "W:引き寄せ",
+        "R:フィアー"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Ahri": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:チャーム"
+      ],
+      "softCC": [],
+      "mobility": [
+        "R:ダッシュ"
+      ]
+    },
+    "Akali": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "R:ダッシュ",
+        "R:リープ"
+      ]
+    },
+    "Akshan": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": [
+        "E:リープ"
+      ]
+    },
+    "Alistar": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スタン",
+        "Q:ノックアップ",
+        "E:スタン"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Ambessa": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:スタン",
+        "R:サプレッション"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "P:ダッシュ",
+        "E:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Amumu": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン",
+        "R:スタン"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Anivia": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Annie": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スタン",
+        "R:スタン"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Aphelios": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Ashe": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:スタン"
+      ],
+      "softCC": [
+        "P:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "AurelionSol": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:引き寄せ",
+        "R:スタン",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Aurora": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:リープ",
+        "R:ブリンク",
+        "R:リープ"
+      ]
+    },
+    "Azir": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Bard": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン"
+      ],
+      "softCC": [
+        "P:スロウ",
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Belveth": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:ノックアップ"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ"
+      ]
+    },
+    "Blitzcrank": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:引き寄せ",
+        "E:ノックアップ"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "R:サイレンス"
+      ],
+      "mobility": []
+    },
+    "Brand": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Braum": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "P:スタン",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:リープ"
+      ]
+    },
+    "Briar": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "W:タウント",
+        "E:スタン",
+        "E:ノックバック",
+        "R:フィアー"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:リープ",
+        "W:リープ"
+      ]
+    },
+    "Caitlyn": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:スネア"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Camille": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン",
+        "E:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "E:リープ",
+        "R:ダッシュ",
+        "R:リープ"
+      ]
+    },
+    "Cassiopeia": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:スタン"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "W:釘付け",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Chogath": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "W:サイレンス",
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Corki": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": []
+    },
+    "Darius": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:ノックアップ",
+        "E:引き寄せ"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Diana": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:引き寄せ"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "DrMundo": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Draven": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:ノックバック"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Ekko": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン",
+        "W:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "E:ブリンク",
+        "R:ブリンク"
+      ]
+    },
+    "Elise": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:リープ"
+      ]
+    },
+    "Evelynn": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:チャーム"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Ezreal": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": [
+        "E:ブリンク"
+      ]
+    },
+    "Fiddlesticks": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:フィアー"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "E:サイレンス"
+      ],
+      "mobility": [
+        "R:ブリンク"
+      ]
+    },
+    "Fiora": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン",
+        "W:スネア"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:リープ"
+      ]
+    },
+    "Fizz": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ",
+        "E:ダッシュ",
+        "E:リープ"
+      ]
+    },
+    "Galio": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:タウント",
+        "E:ノックアップ",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "E:リープ"
+      ]
+    },
+    "Gangplank": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Garen": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "Q:スロウ",
+        "Q:サイレンス"
+      ],
+      "mobility": []
+    },
+    "Gnar": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン",
+        "R:スタン",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:リープ"
+      ]
+    },
+    "Gragas": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "E:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Graves": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "P:ノックバック"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Gwen": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Hecarim": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "E:ノックバック",
+        "R:フィアー"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Heimerdinger": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "R:スタン"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Hwei": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スネア",
+        "E:スネア",
+        "E:フィアー",
+        "E:引き寄せ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Illaoi": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "W:リープ"
+      ]
+    },
+    "Irelia": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ"
+      ]
+    },
+    "Ivern": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スネア",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ",
+        "R:リープ"
+      ]
+    },
+    "Janna": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:ノックアップ",
+        "Q:ノックバック",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "JarvanIV": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Jax": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:リープ",
+        "W:リープ"
+      ]
+    },
+    "Jayce": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "Q:リープ"
+      ]
+    },
+    "Jhin": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:スネア"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Jinx": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スネア"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "KSante": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "Q:引き寄せ",
+        "W:スタン",
+        "W:ノックバック",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ",
+        "E:ダッシュ",
+        "R:ダッシュ"
+      ]
+    },
+    "Kaisa": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "P:スネア"
+      ],
+      "softCC": [],
+      "mobility": [
+        "R:ダッシュ"
+      ]
+    },
+    "Kalista": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "P:リープ",
+        "Q:ダッシュ",
+        "R:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Karma": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:スネア",
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Karthus": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Kassadin": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "R:ブリンク"
+      ]
+    },
+    "Katarina": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": [
+        "E:ブリンク"
+      ]
+    },
+    "Kayle": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Kayn": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:ノックアップ",
+        "E:スネア"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ"
+      ]
+    },
+    "Kennen": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スタン"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Khazix": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:フィアー",
+        "R:フィアー"
+      ],
+      "softCC": [
+        "P:スロウ",
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:リープ",
+        "R:リープ"
+      ]
+    },
+    "Kindred": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:リープ"
+      ]
+    },
+    "Kled": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックバック",
+        "Q:引き寄せ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "KogMaw": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Leblanc": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スネア",
+        "R:スネア"
+      ],
+      "softCC": [],
+      "mobility": [
+        "W:ダッシュ"
+      ]
+    },
+    "LeeSin": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ",
+        "W:ダッシュ"
+      ]
+    },
+    "Leona": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "E:スネア",
+        "R:スタン"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Lillia": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:睡眠"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Lissandra": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スネア",
+        "R:スタン"
+      ],
+      "softCC": [
+        "P:スロウ",
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ブリンク"
+      ]
+    },
+    "Locke": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "E:ブリンク"
+      ]
+    },
+    "Lucian": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Lulu": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:ポリモーフ",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:リープ"
+      ]
+    },
+    "Lux": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スネア"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Malphite": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "R:ダッシュ"
+      ]
+    },
+    "Malzahar": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:サプレッション"
+      ],
+      "softCC": [
+        "Q:サイレンス"
+      ],
+      "mobility": []
+    },
+    "Maokai": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックバック",
+        "W:スネア",
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ"
+      ]
+    },
+    "MasterYi": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "Q:ブラインド",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "Q:ブリンク"
+      ]
+    },
+    "Mel": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スネア"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Milio": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:ノックバック",
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "MissFortune": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "MonkeyKing": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "R:ノックアップ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "W:ダッシュ",
+        "E:ダッシュ"
+      ]
+    },
+    "Mordekaiser": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "E:引き寄せ"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Morgana": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スネア",
+        "E:スネア",
+        "R:スタン"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Naafiri": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "Q:リープ",
+        "E:ダッシュ",
+        "R:ダッシュ"
+      ]
+    },
+    "Nami": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Nasus": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Nautilus": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スネア",
+        "Q:スタン",
+        "Q:引き寄せ",
+        "R:スタン",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Neeko": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "P:スネア",
+        "E:スネア",
+        "R:スタン",
+        "R:ノックアップ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Nidalee": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": [
+        "W:リープ"
+      ]
+    },
+    "Nilah": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "R:引き寄せ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Nocturne": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "E:フィアー"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Nunu": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:ノックアップ",
+        "E:スネア"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Olaf": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Orianna": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Ornn": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スネア",
+        "E:ノックアップ",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "R:ダッシュ"
+      ]
+    },
+    "Pantheon": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ",
+        "W:リープ",
+        "R:リープ"
+      ]
+    },
+    "Poppy": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン",
+        "R:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "W:スロウ",
+        "W:釘付け",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ",
+        "E:ダッシュ"
+      ]
+    },
+    "Pyke": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:引き寄せ",
+        "E:スタン"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Qiyana": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スネア",
+        "R:スタン",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ",
+        "E:ダッシュ"
+      ]
+    },
+    "Quinn": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ",
+        "R:ブラインド"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "E:リープ",
+        "R:リープ"
+      ]
+    },
+    "Rakan": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "W:ノックアップ",
+        "R:チャーム"
+      ],
+      "softCC": [],
+      "mobility": [
+        "W:ダッシュ",
+        "E:ダッシュ"
+      ]
+    },
+    "Rammus": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:ノックバック",
+        "E:タウント",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "RekSai": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "W:ノックアップ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Rell": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "W:ノックアップ",
+        "R:引き寄せ"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "W:リープ"
+      ]
+    },
+    "Renata": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン",
+        "Q:スネア",
+        "Q:引き寄せ"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Renekton": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン"
+      ],
+      "softCC": [],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Rengar": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スネア"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "P:リープ",
+        "R:リープ"
+      ]
+    },
+    "Riven": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ",
+        "Q:ノックバック",
+        "W:スタン"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:ダッシュ",
+        "Q:リープ",
+        "E:ダッシュ"
+      ]
+    },
+    "Rumble": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Ryze": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スネア"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "R:ブリンク"
+      ]
+    },
+    "Samira": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "P:スネア",
+        "P:ノックアップ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "P:ダッシュ",
+        "E:ダッシュ"
+      ]
+    },
+    "Sejuani": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スタン",
+        "Q:ノックアップ",
+        "W:ノックバック",
+        "E:スタン",
+        "R:スタン"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Senna": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": []
+    },
+    "Seraphine": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "E:スネア",
+        "R:チャーム"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Sett": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "E:引き寄せ",
+        "R:サプレッション"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Shaco": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:フィアー",
+        "R:フィアー"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "Q:ブリンク"
+      ]
+    },
+    "Shen": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:タウント"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Shyvana": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "R:フィアー"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Singed": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スネア"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Sion": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン",
+        "Q:ノックアップ",
+        "E:ノックバック",
+        "R:スタン"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Sivir": {
+      "hasHardCC": false,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [],
+      "mobility": []
+    },
+    "Skarner": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "R:サプレッション"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Smolder": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Sona": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:スタン"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Soraka": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:サイレンス"
+      ],
+      "mobility": []
+    },
+    "Swain": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スネア",
+        "E:引き寄せ"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Sylas": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "W:リープ",
+        "E:ダッシュ"
+      ]
+    },
+    "Syndra": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "E:ノックバック"
+      ],
+      "softCC": [
+        "P:スロウ",
+        "W:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "TahmKench": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:スタン",
+        "W:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ",
+        "R:釘付け"
+      ],
+      "mobility": []
+    },
+    "Taliyah": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "E:スタン",
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Talon": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "Q:リープ",
+        "E:ダッシュ",
+        "E:リープ"
+      ]
+    },
+    "Taric": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Teemo": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "Q:ブラインド",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Thresh": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "Q:引き寄せ",
+        "E:引き寄せ"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ"
+      ]
+    },
+    "Tristana": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:スタン",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Trundle": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Tryndamere": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "TwistedFate": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "R:ブリンク"
+      ]
+    },
+    "Twitch": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Udyr": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン",
+        "E:スネア"
+      ],
+      "softCC": [
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Urgot": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "R:フィアー",
+        "R:サプレッション"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Varus": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Vayne": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スタン",
+        "E:ノックバック"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:リープ",
+        "R:リープ"
+      ]
+    },
+    "Veigar": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン"
+      ],
+      "softCC": [],
+      "mobility": []
+    },
+    "Velkoz": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:ノックアップ",
+        "E:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": []
+    },
+    "Vex": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "P:フィアー"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "R:ダッシュ"
+      ]
+    },
+    "Vi": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックバック",
+        "R:スタン",
+        "R:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "Q:スロウ"
+      ],
+      "mobility": [
+        "Q:ダッシュ",
+        "Q:リープ",
+        "R:ダッシュ",
+        "R:リープ"
+      ]
+    },
+    "Viego": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スタン",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Viktor": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:スタン"
+      ],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "Vladimir": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Volibear": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン",
+        "Q:スネア"
+      ],
+      "softCC": [
+        "E:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Warwick": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:フィアー",
+        "R:サプレッション"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:リープ",
+        "R:リープ"
+      ]
+    },
+    "Xayah": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:スネア"
+      ],
+      "softCC": [],
+      "mobility": [
+        "R:リープ"
+      ]
+    },
+    "Xerath": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "E:スタン",
+        "R:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "W:スロウ"
+      ],
+      "mobility": []
+    },
+    "XinZhao": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "Q:ノックアップ",
+        "R:ノックバック"
+      ],
+      "softCC": [
+        "W:スロウ",
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Yasuo": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ",
+        "R:ノックアップ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:ダッシュ",
+        "E:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Yone": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ",
+        "R:ノックアップ",
+        "R:引き寄せ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "Q:ダッシュ",
+        "R:ブリンク"
+      ]
+    },
+    "Yorick": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "E:リープ"
+      ]
+    },
+    "Yunara": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Yuumi": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "W:スネア"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ"
+      ]
+    },
+    "Zaahen": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ",
+        "W:引き寄せ"
+      ],
+      "softCC": [],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Zac": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:ノックアップ",
+        "E:ノックアップ",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "Q:スロウ",
+        "R:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ"
+      ]
+    },
+    "Zed": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "W:ダッシュ",
+        "R:ダッシュ"
+      ]
+    },
+    "Zeri": {
+      "hasHardCC": false,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [],
+      "softCC": [
+        "W:スロウ"
+      ],
+      "mobility": [
+        "E:ダッシュ",
+        "E:リープ"
+      ]
+    },
+    "Ziggs": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "W:ノックバック"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    },
+    "Zilean": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": true,
+      "hardCC": [
+        "Q:スタン"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": [
+        "R:ブリンク"
+      ]
+    },
+    "Zoe": {
+      "hasHardCC": true,
+      "hasSoftCC": false,
+      "hasMobility": true,
+      "hardCC": [
+        "E:睡眠"
+      ],
+      "softCC": [],
+      "mobility": [
+        "R:ブリンク"
+      ]
+    },
+    "Zyra": {
+      "hasHardCC": true,
+      "hasSoftCC": true,
+      "hasMobility": false,
+      "hardCC": [
+        "P:スネア",
+        "W:スネア",
+        "E:スネア",
+        "R:ノックアップ"
+      ],
+      "softCC": [
+        "E:スロウ"
+      ],
+      "mobility": []
+    }
+  }
+}

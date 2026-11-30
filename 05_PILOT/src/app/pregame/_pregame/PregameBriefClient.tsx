@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -44,6 +44,11 @@ const LEGACY_KEYS = ['scout_own_riot_id', 'soloq_riot_id'];
 export default function PregameBriefClient() {
   // 1. 状態管理
   const [riotId, setRiotId] = useState('');
+  const [riotIdDraft, setRiotIdDraft] = useState('');
+  const [riotIdLoaded, setRiotIdLoaded] = useState(false);
+  const [riotIdError, setRiotIdError] = useState<string | null>(null);
+  const riotIdInputRef = useRef<HTMLInputElement | null>(null);
+
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [detectMessage, setDetectMessage] = useState<string | null>(null);
@@ -52,15 +57,15 @@ export default function PregameBriefClient() {
   const [myChamp, setMyChamp] = useState('JarvanIV');
   const [enemyChamp, setEnemyChamp] = useState('LeeSin');
 
-  // 各レーンの顔ぶれ（TOP, MID, BOT）
+  // 各レーンの顔ぶれ（TOP, MID, BOT=ADC+SUP）
   const [laners, setLaners] = useState<{
     TOP: { ally: string; enemy: string };
     MID: { ally: string; enemy: string };
-    BOT: { ally: string; enemy: string };
+    BOT: { ally: string; allySup: string; enemy: string; enemySup: string };
   }>({
     TOP: { ally: 'Darius', enemy: 'Aatrox' },
     MID: { ally: 'Ahri', enemy: 'Zed' },
-    BOT: { ally: 'Jinx', enemy: 'Lucian' },
+    BOT: { ally: 'Jinx', allySup: 'Thresh', enemy: 'Lucian', enemySup: 'Nautilus' },
   });
 
   // ライブ参加者の詳細データ（勝率・連敗等）
@@ -84,10 +89,30 @@ export default function PregameBriefClient() {
         '';
       if (saved.includes('#')) {
         setRiotId(saved);
+        setRiotIdDraft(saved);
         runLiveMatchScan(saved);
       }
     } catch {}
+    setRiotIdLoaded(true);
   }, []);
+
+  // Riot ID 保存 & 即時スキャン
+  const handleSaveRiotId = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = riotIdDraft.trim();
+    if (!trimmed || !trimmed.includes('#')) {
+      setRiotIdError('「名前#タグ」の形式で入力してください（例: Player#JP1）');
+      riotIdInputRef.current?.focus();
+      return;
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, trimmed);
+    } catch {}
+    setRiotId(trimmed);
+    setRiotIdDraft(trimmed);
+    setRiotIdError(null);
+    runLiveMatchScan(trimmed);
+  };
 
   // 敵JGまたは自チャンプ変更時に、matchup_sentinel およびクリア速度を取得
   useEffect(() => {
@@ -125,14 +150,18 @@ export default function PregameBriefClient() {
 
   // ライブマッチ検出実行
   const runLiveMatchScan = async (targetRiotId?: string) => {
-    const idToScan = targetRiotId || riotId;
+    const idToScan = (targetRiotId ?? riotId).trim();
     if (!idToScan || !idToScan.includes('#')) {
-      setDetectMessage('Riot ID を入力してください（名前#タグ）');
+      setIsLiveActive(false);
+      setDetectMessage(null);
+      setRiotIdError('Riot IDが未登録です。下の入力欄に「名前#タグ」を入力して保存してください。');
+      riotIdInputRef.current?.focus();
       return;
     }
 
     setAutoDetecting(true);
     setDetectMessage(null);
+    setRiotIdError(null);
 
     try {
       const res = await fetch('/api/admin/live-match', {
@@ -189,21 +218,23 @@ export default function PregameBriefClient() {
           TOP: { ally: assigned.ally.TOP, enemy: assigned.enemy.TOP },
           MID: { ally: assigned.ally.MID, enemy: assigned.enemy.MID },
           BOT: {
-            ally: assigned.ally.BOT || assigned.ally.SUP,
-            enemy: assigned.enemy.BOT || assigned.enemy.SUP,
+            ally: assigned.ally.BOT,
+            allySup: assigned.ally.SUP,
+            enemy: assigned.enemy.BOT,
+            enemySup: assigned.enemy.SUP,
           },
         });
       } else {
         setIsLiveActive(false);
         setDetectMessage(
           data.isPreMatch
-            ? 'ℹ️ 現在試合外（手動設定モードでブリーフを表示中）'
-            : 'ℹ️ ライブ試合未検出（手動選択モード）'
+            ? 'ℹ️ 現在試合外のため未検出です（サンプルを表示中）'
+            : 'ℹ️ ライブ試合が見つかりませんでした（サンプルを表示中）'
         );
       }
     } catch (e: any) {
       setIsLiveActive(false);
-      setDetectMessage(`手動モード（取得案内: ${e.message}）`);
+      setDetectMessage(`未検出（取得エラー: ${e.message}）`);
     } finally {
       setAutoDetecting(false);
     }
@@ -223,6 +254,8 @@ export default function PregameBriefClient() {
       lane: 'TOP' | 'MID' | 'BOT';
       ally: string;
       enemy: string;
+      allySup?: string;
+      enemySup?: string;
       enemyParticipant?: any;
     }[] = [
       {
@@ -240,8 +273,10 @@ export default function PregameBriefClient() {
       {
         lane: 'BOT',
         ally: laners.BOT.ally,
+        allySup: laners.BOT.allySup,
         enemy: laners.BOT.enemy,
-        enemyParticipant: participantsMap[laners.BOT.enemy],
+        enemySup: laners.BOT.enemySup,
+        enemyParticipant: participantsMap[laners.BOT.enemy] || participantsMap[laners.BOT.enemySup],
       },
     ];
     return evaluateGankLanes(list);
@@ -273,11 +308,22 @@ export default function PregameBriefClient() {
               className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${
                 isLiveActive
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  : riotIdLoaded && !riotId
+                  ? 'bg-amber-50 text-amber-900 border-amber-300'
                   : 'bg-stone-100 text-stone-700 border-stone-300'
               }`}
             >
-              {isLiveActive ? '🔴 ライブ検出済' : '手動モード'}
+              {isLiveActive
+                ? '🔴 ライブ検出済'
+                : riotIdLoaded && !riotId
+                ? '⚠️ Riot ID未登録'
+                : 'ℹ️ 試合未検出'}
             </span>
+            {!isLiveActive && (
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 bg-amber-100 text-amber-950 border border-amber-300">
+                サンプル表示中
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -319,6 +365,57 @@ export default function PregameBriefClient() {
       </div>
 
       <main className="max-w-4xl mx-auto p-3 sm:p-5 space-y-4">
+        {/* 0. Riot ID 登録・自動検出バー（コーチページと coach_riot_id を共有） */}
+        <section
+          className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs space-y-2 ${
+            riotIdLoaded && !riotId
+              ? 'bg-amber-50/90 border-amber-400'
+              : 'bg-white border-stone-200/90'
+          }`}
+        >
+          {riotIdLoaded && !riotId && (
+            <div className="flex items-start gap-2 text-xs font-bold text-amber-950">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <p>
+                Riot IDが未登録です。下の入力欄に「名前#タグ」を登録すると、自動でライブ試合を検出します（コーチ画面と共通保存）。
+              </p>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <label
+              htmlFor="pregame-riot-id"
+              className="text-[11px] font-black text-stone-700 shrink-0 flex items-center gap-1"
+            >
+              <Search className="w-3.5 h-3.5 text-amber-600" />
+              <span>自分の Riot ID</span>
+            </label>
+            <input
+              id="pregame-riot-id"
+              ref={riotIdInputRef}
+              type="text"
+              value={riotIdDraft}
+              onChange={(e) => {
+                setRiotIdDraft(e.target.value);
+                if (riotIdError) setRiotIdError(null);
+              }}
+              placeholder="名前#JP1"
+              className="flex-1 bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
+            />
+            <button
+              type="submit"
+              disabled={autoDetecting}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : '保存して自動検出'}
+            </button>
+          </form>
+
+          {riotIdError && (
+            <p className="text-[11px] font-bold text-rose-600">{riotIdError}</p>
+          )}
+        </section>
+
         {/* 手動設定パネル（折りたたみドロワー） */}
         {showManualEditor && (
           <section className="bg-white rounded-2xl p-4 border border-amber-500/40 shadow-xs space-y-4 animate-in fade-in duration-150">
@@ -363,7 +460,7 @@ export default function PregameBriefClient() {
                 レーン顔ぶれ（味方 vs 敵）
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {(['TOP', 'MID', 'BOT'] as const).map((lKey) => (
+                {(['TOP', 'MID'] as const).map((lKey) => (
                   <div key={lKey} className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1.5">
                     <span className="text-[10px] font-black text-stone-700">{lKey}</span>
                     <div className="flex items-center gap-1">
@@ -395,13 +492,65 @@ export default function PregameBriefClient() {
                     </div>
                   </div>
                 ))}
+                <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1.5">
+                  <span className="text-[10px] font-black text-stone-700">BOT (ADC + SUP)</span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={laners.BOT.ally}
+                      onChange={(e) =>
+                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, ally: e.target.value } }))
+                      }
+                      placeholder="味方ADC"
+                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                    />
+                    <span className="text-[10px] text-stone-400 font-bold">vs</span>
+                    <input
+                      type="text"
+                      value={laners.BOT.enemy}
+                      onChange={(e) =>
+                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemy: e.target.value } }))
+                      }
+                      placeholder="敵ADC"
+                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={laners.BOT.allySup}
+                      onChange={(e) =>
+                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, allySup: e.target.value } }))
+                      }
+                      placeholder="味方SUP"
+                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                    />
+                    <span className="text-[10px] text-stone-400 font-bold">vs</span>
+                    <input
+                      type="text"
+                      value={laners.BOT.enemySup}
+                      onChange={(e) =>
+                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemySup: e.target.value } }))
+                      }
+                      placeholder="敵SUP"
+                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </section>
         )}
 
         {/* 1. ヘッダー：自分JG vs 敵JG */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs flex items-center justify-between gap-3">
+        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-3">
+          {!isLiveActive && (
+            <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300/80 text-amber-950 px-3 py-1.5 rounded-xl text-[11px] font-bold">
+              <span>📋 サンプル表示中 — 試合が検出されると実際の顔ぶれに自動で切り替わります</span>
+              <span className="text-[10px] font-black text-amber-700 shrink-0">未検出</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
           {/* 自分 */}
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500 shrink-0 shadow-xs">
@@ -450,6 +599,7 @@ export default function PregameBriefClient() {
                 className="w-full h-full object-cover"
               />
             </div>
+          </div>
           </div>
         </section>
 
@@ -553,9 +703,17 @@ export default function PregameBriefClient() {
                     </div>
 
                     <div className="flex items-center gap-1.5 text-xs font-bold text-stone-700 py-1">
-                      <span className="text-emerald-700 truncate">{getChampionJaName(g.allyChamp)}</span>
-                      <span className="text-stone-300 text-[10px]">vs</span>
-                      <span className="text-rose-700 truncate">{getChampionJaName(g.enemyChamp)}</span>
+                      <span className="text-emerald-700 truncate">
+                        {(g.allyChamps.length > 0 ? g.allyChamps : [g.allyChamp])
+                          .map(getChampionJaName)
+                          .join('＋')}
+                      </span>
+                      <span className="text-stone-300 text-[10px] shrink-0">vs</span>
+                      <span className="text-rose-700 truncate">
+                        {(g.enemyChamps.length > 0 ? g.enemyChamps : [g.enemyChamp])
+                          .map(getChampionJaName)
+                          .join('＋')}
+                      </span>
                     </div>
 
                     <p className="text-[11px] text-stone-600 leading-relaxed font-medium bg-white p-2 rounded-lg border border-stone-200/60">
@@ -675,26 +833,39 @@ export default function PregameBriefClient() {
 
           {relatedIntel.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-              {relatedIntel.map((item) => (
-                <a
-                  key={item.id}
-                  href={item.url || `/library?id=${item.id}`}
-                  target={item.type === 'video' ? '_blank' : undefined}
-                  rel={item.type === 'video' ? 'noopener noreferrer' : undefined}
-                  className="bg-stone-50 hover:bg-stone-100 p-2.5 rounded-xl border border-stone-200/70 transition flex flex-col justify-between gap-1 group"
-                >
-                  <span className="text-[10px] font-black text-amber-600">
-                    {item.type === 'video' ? '🎬 動画' : '📘 記事'}
-                  </span>
-                  <p className="text-[11px] font-bold text-stone-800 group-hover:text-amber-600 line-clamp-2 leading-snug">
-                    {item.title}
-                  </p>
-                  <span className="text-[9px] text-stone-400 flex items-center gap-0.5 mt-1">
-                    <span>開く</span>
-                    <ExternalLink className="w-2.5 h-2.5" />
-                  </span>
-                </a>
-              ))}
+              {relatedIntel.map((item) => {
+                const stageBadgeClass =
+                  item.matchStage === 'pair'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : item.matchStage === 'enemy'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200';
+                return (
+                  <a
+                    key={`${item.type}-${item.id}`}
+                    href={item.url || `/library?id=${item.id}`}
+                    target={item.type === 'video' ? '_blank' : undefined}
+                    rel={item.type === 'video' ? 'noopener noreferrer' : undefined}
+                    className="bg-stone-50 hover:bg-stone-100 p-2.5 rounded-xl border border-stone-200/70 transition flex flex-col justify-between gap-1 group"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-black text-amber-600">
+                        {item.type === 'video' ? '🎬 動画' : '📘 記事'}
+                      </span>
+                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${stageBadgeClass}`}>
+                        {item.stageLabel}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-bold text-stone-800 group-hover:text-amber-600 line-clamp-2 leading-snug">
+                      {item.title}
+                    </p>
+                    <span className="text-[9px] text-stone-400 flex items-center gap-0.5 mt-1">
+                      <span>開く</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </span>
+                  </a>
+                );
+              })}
             </div>
           ) : (
             <div className="text-xs text-stone-500 bg-stone-50 p-3 rounded-xl border border-stone-200/70">
