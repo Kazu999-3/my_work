@@ -45,8 +45,15 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendError, setTrendError] = useState('');
 
+  // SPEC 27: 自動振り返り各行の「ひとことメモ」入力状態（matchId ごとに管理）
+  const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
+  const [memoSaving, setMemoSaving] = useState<Record<string, boolean>>({});
+  const [memoFeedback, setMemoFeedback] = useState<Record<string, { ok: boolean; message: string; savedText?: string }>>({});
+
+  const isSampleSummoner = summonerName === 'SampleSummoner#JP1';
+
   const loadHistory = useCallback(async () => {
-    if (!summonerName) { setLoading(false); setAnalyses([]); return; }
+    if (!summonerName || isSampleSummoner) { setLoading(false); setAnalyses([]); return; }
     setLoading(true); setError('');
     try {
       const res = await fetch('/api/coach/reviews', {
@@ -63,9 +70,54 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
     } finally {
       setLoading(false);
     }
-  }, [summonerName]);
+  }, [summonerName, isSampleSummoner]);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
+
+  const saveQuickMemo = async (a: Analysis) => {
+    const text = (memoDrafts[a.matchId] || '').trim();
+    if (!text || !a.enemyChampion) return;
+    setMemoSaving((prev) => ({ ...prev, [a.matchId]: true }));
+    setMemoFeedback((prev) => {
+      const next = { ...prev };
+      delete next[a.matchId];
+      return next;
+    });
+    try {
+      const res = await fetch('/api/soloq/reflections', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          memoOnly: true,
+          matchId: a.matchId,
+          champion: a.champion,
+          enemyChampion: a.enemyChampion,
+          matchupMemo: text,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || data.matchupSync?.message || 'メモの保存に失敗しました');
+      }
+      setMemoDrafts((prev) => ({ ...prev, [a.matchId]: '' }));
+      setMemoFeedback((prev) => ({
+        ...prev,
+        [a.matchId]: {
+          ok: true,
+          message: data.matchupSync?.message || 'メモを保存しました（次回 /pregame に表示されます）',
+          savedText: text,
+        },
+      }));
+    } catch (e: any) {
+      setMemoFeedback((prev) => ({
+        ...prev,
+        [a.matchId]: { ok: false, message: e.message || 'メモの保存に失敗しました' },
+      }));
+    } finally {
+      setMemoSaving((prev) => ({ ...prev, [a.matchId]: false }));
+    }
+  };
 
   const runTrends = async () => {
     setTrendLoading(true); setTrendError('');
@@ -107,7 +159,7 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
           </div>
           <button
             onClick={runTrends}
-            disabled={trendLoading}
+            disabled={trendLoading || isSampleSummoner || !summonerName}
             className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition-colors disabled:opacity-50 cursor-pointer"
           >
             {trendLoading ? '分析中…' : '傾向を分析する'}
@@ -122,7 +174,11 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
       </div>
 
       {/* 自動振り返りの一覧 */}
-      {loading ? (
+      {isSampleSummoner ? (
+        <p className="text-xs text-amber-300/90 py-3">
+          サンプル表示中のため、自動振り返り履歴は Riot ID を登録すると自動で読み込まれます。
+        </p>
+      ) : loading ? (
         <div className="py-6 text-center text-xs text-zinc-500">読み込み中…</div>
       ) : error ? (
         <p className="text-sm text-rose-400 dark:text-rose-400">❌ {error}</p>
@@ -194,6 +250,66 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
                         className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 leading-relaxed space-y-0.5"
                       />
                     )}
+
+                    {/* SPEC 27: この対面のひとことメモ（matchup_sentinel へ「本人のメモ」として追記 → /pregame で表示） */}
+                    <div className="pt-2 border-t border-zinc-800/80 space-y-1.5">
+                      {a.enemyChampion ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-amber-300">
+                              📝 ひとことメモ（{a.champion} vs {a.enemyChampion}）
+                            </span>
+                            <span className="text-[10px] text-zinc-500">
+                              次回の /pregame「あなたのメモ」に表示
+                            </span>
+                          </div>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              saveQuickMemo(a);
+                            }}
+                            className="flex flex-col sm:flex-row gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              maxLength={500}
+                              value={memoDrafts[a.matchId] || ''}
+                              onChange={(e) =>
+                                setMemoDrafts((prev) => ({ ...prev, [a.matchId]: e.target.value }))
+                              }
+                              placeholder={`例: ${a.enemyChampion}相手はLv3のスカトルを避けて逆側スタート`}
+                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/70"
+                            />
+                            <button
+                              type="submit"
+                              disabled={memoSaving[a.matchId] || !(memoDrafts[a.matchId] || '').trim()}
+                              className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-black transition-colors disabled:opacity-40 cursor-pointer"
+                            >
+                              {memoSaving[a.matchId] ? '保存中…' : 'メモを保存'}
+                            </button>
+                          </form>
+                          {memoFeedback[a.matchId] && (
+                            <div
+                              className={`text-[11px] leading-relaxed ${
+                                memoFeedback[a.matchId].ok ? 'text-emerald-400' : 'text-rose-400'
+                              }`}
+                            >
+                              <span>{memoFeedback[a.matchId].ok ? '✅ ' : '❌ '}</span>
+                              <span>{memoFeedback[a.matchId].message}</span>
+                              {memoFeedback[a.matchId].savedText && (
+                                <div className="mt-1 px-2.5 py-1.5 rounded-md bg-emerald-950/30 border border-emerald-800/50 text-zinc-200 text-[11px]">
+                                  保存内容: {memoFeedback[a.matchId].savedText}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-[11px] text-zinc-500">
+                          ※ 対面チャンピオン情報が無いため、この試合には対面メモを紐付けできません。
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

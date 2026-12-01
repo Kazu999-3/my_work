@@ -8,6 +8,12 @@ import { resolveRosterChampion } from './championRoster';
 // その error を見ていなかった（04の旧実装は正常。05で該当期間に保存された振り返りは0件のため実害は無し）。
 // また成功しても strategy を丸ごと上書きする作りだった。ここでは追記のみ・失敗は呼び出し元へ返す。
 
+export const PERSONAL_MEMO_LABEL = '本人のメモ';
+
+export function formatMatchupMemoEntry(label: string, dateStr: string, text: string): string {
+  return `【${label} (${dateStr})】\n${text}`;
+}
+
 export type AppendMatchupMemoResult =
   | { ok: true; matchupId: string; champion: string; enemy: string; created: boolean }
   | { ok: false; error: string };
@@ -52,9 +58,11 @@ export async function appendMatchupMemo(params: {
     .from('matchup_sentinel').select('strategy').eq('matchup_id', matchupId).maybeSingle();
   if (selErr) return { ok: false, error: selErr.message };
 
+  const entry = formatMatchupMemoEntry(params.label, dateStr, text);
+
   if (existing) {
     const before = existing.strategy || '';
-    const after = `${before}${before ? '\n\n' : ''}【${params.label} (${dateStr})】\n${text}`;
+    const after = `${before}${before ? '\n\n' : ''}${entry}`;
     const { error } = await supabase.from('matchup_sentinel').update({ strategy: after }).eq('matchup_id', matchupId);
     if (error) return { ok: false, error: error.message };
     await recordRevision(matchupId, before, after, sourceTitle);
@@ -62,16 +70,17 @@ export async function appendMatchupMemo(params: {
   }
 
   // id は GENERATED ALWAYS AS IDENTITY のため指定しない
+  // 新規行作成時もラベル見出し付きで保存し、/pregame 側で「本人のメモ」等を一貫して識別できるようにする
   const { error } = await supabase.from('matchup_sentinel').insert({
     matchup_id: matchupId,
     champion,
     enemy,
     title: `${champion} vs ${enemy} 対策`,
-    strategy: text,
+    strategy: entry,
     raw_data: { source: params.source, created_at: new Date().toISOString() },
   });
   if (error) return { ok: false, error: error.message };
-  await recordRevision(matchupId, '', text, sourceTitle);
+  await recordRevision(matchupId, '', entry, sourceTitle);
   return { ok: true, matchupId, champion, enemy, created: true };
 }
 

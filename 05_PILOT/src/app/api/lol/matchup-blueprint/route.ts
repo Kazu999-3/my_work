@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeChampionName } from '@/lib/championNames';
+import { resolveRosterChampion } from '@/lib/championRoster';
 import { getCalendarPatch } from '@/lib/ddragonClient';
 
 // 2026-10-08: 「Lv6 推定致死量バースト」を削除（ユーザー判断）。敵のダメージは約45体分の手書きの係数、
@@ -114,7 +115,7 @@ async function buildRejectedIntel(myChamp: string, enemyChamp: string) {
       result.confidence = facts.confidence || null;
     }
 
-    const { data: sentinel } = await supabase
+    let { data: sentinel } = await supabase
       .from('matchup_sentinel')
       .select('strategy')
       .eq('champion', myChamp)
@@ -123,6 +124,24 @@ async function buildRejectedIntel(myChamp: string, enemyChamp: string) {
       .neq('strategy', '')
       .limit(1)
       .maybeSingle();
+
+    // 表記ゆれ（Wukong/MonkeyKing 等）で直接一致しなかった場合、appendMatchupMemo と同じ正規IDでフォールバック検索
+    if (!sentinel?.strategy) {
+      const [resolvedMy, resolvedEnemy] = await Promise.all([
+        resolveRosterChampion(myChamp).catch(() => null),
+        resolveRosterChampion(enemyChamp).catch(() => null),
+      ]);
+      if (resolvedMy && resolvedEnemy) {
+        const { data: fallbackSentinel } = await supabase
+          .from('matchup_sentinel')
+          .select('strategy')
+          .eq('matchup_id', `${resolvedMy}_vs_${resolvedEnemy}`)
+          .not('strategy', 'is', null)
+          .neq('strategy', '')
+          .maybeSingle();
+        if (fallbackSentinel?.strategy) sentinel = fallbackSentinel;
+      }
+    }
 
     if (sentinel?.strategy) result.matchup_memo = String(sentinel.strategy).trim();
   } catch (e) {

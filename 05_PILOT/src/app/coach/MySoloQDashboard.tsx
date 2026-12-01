@@ -134,6 +134,12 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
 
   return (
     <div className="space-y-4">
+      {/* SPEC 27: 2026-08-25で止まって見える旧自己記録パネルへの一本化注記（撤去はしない） */}
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
+        ℹ️ <strong>この履歴は 2026-08-25 以前の自己記録です。</strong>
+        現在は試合後の<strong>自動振り返り</strong>に一本化されています（上部の自動振り返り一覧から各対面のひとことメモを残せます）。
+      </div>
+
       {/* 🛑 連敗検知時のAI連敗ストッパー安全装置 */}
       {consecutiveLosses >= 2 && (
         <div

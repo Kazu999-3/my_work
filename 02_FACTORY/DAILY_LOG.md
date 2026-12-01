@@ -1,3 +1,38 @@
+## 📅 2026-12-02（水）
+
+### ⚡ 【05_PILOT】自動振り返りの見える化とひとことメモの次回活用（Pilot 指示文27）
+
+**概要**:
+Pilot 指示文27（`05_PILOT/docs/specs/27-postgame-review-visibility.md`）および 2026-12-02 ユーザー決定に基づき、稼働中の自動振り返り（`coach_analyses`）の見える化と、ひとことメモの `/pregame` 次回活用を実装した（生成側 `/api/cron/soloq-coach` 等は未変更）。
+
+1. **試合後タブの自動表示 ＆ ID未登録時の導線**:
+   - `05_PILOT/src/app/coach/PostGameTab.tsx`: `CoachReviewPanel` を折りたたみパネルの外へ出し、保存済み Riot ID（`coach_riot_id` または旧キー `scout_own_riot_id` / `soloq_riot_id`）があれば試合後タブを開いた時点で最新20件の自動振り返り履歴（`/api/coach/reviews` の `history` モード）を入力操作なしで自動取得・表示するよう改修。
+   - ID未登録時は「⚠️ Riot IDが未登録です」と明示し、`/pregame`（指示文26）と同じ流儀でその場で `coach_riot_id` に登録・保存できるインラインフォームを配置。
+2. **自動振り返り各行の「ひとことメモ」追記**:
+   - `05_PILOT/src/lib/matchupMemo.ts`: `PERSONAL_MEMO_LABEL = '本人のメモ'` および `formatMatchupMemoEntry` を定義。新規行作成時も既存行追記時と同じ `【ラベル (日付)】\n本文` 形式で保存するよう統一。
+   - `05_PILOT/src/app/api/soloq/reflections/route.ts`: `memoOnly: true` 時は旧自己記録テーブル（`soloq_reflections`）へ書き込まず、`appendMatchupMemo` 経由で `matchup_sentinel.strategy` に「本人のメモ」ラベルで追記（最大500文字クランプ）。
+   - `05_PILOT/src/app/coach/CoachReviewPanel.tsx`: 自動振り返り各行にテキスト入力欄＋保存ボタンを追加し、対面（自分チャンプ vs 敵チャンプ）へメモを追記可能にした。
+3. **`/pregame` での「あなたのメモ」区別表示**:
+   - `05_PILOT/src/app/api/lol/matchup-blueprint/route.ts`: 表記ゆれ対策として `resolveRosterChampion` による正規 `matchup_id` フォールバック検索を追加。
+   - `05_PILOT/src/app/pregame/_pregame/pregameHelpers.ts`: `extractPersonalMatchupMemos`（最新2件抽出）および `stripPersonalMatchupMemos`（汎用要点3点からの除外）を実装。
+   - `05_PILOT/src/app/pregame/_pregame/PregameBriefClient.tsx`: 「対面の要点」セクション内に、本人メモが存在する場合のみ「📝 あなたのメモ」として汎用要点3点と区別表示（0件時は非表示）。
+4. **旧自己記録履歴パネルへの一本化注記**:
+   - `05_PILOT/src/app/coach/PostGameTab.tsx` / `MySoloQDashboard.tsx`: 自己記録系履歴パネルは撤去せず、「この履歴は 2026-08-25 以前の自己記録です。現在は試合後の自動振り返りに一本化されています」の注記を追加。
+5. **検証**:
+   - `05_PILOT/src/lib/__tests__/pregameHelpers.test.ts`: 本人メモ抽出・最新2件取得・汎用要点との非混在テスト3件を追加し、`npm test` 全117件 PASS。
+   - `npx tsc --noEmit` ゼロエラー、`npm run build`（29/29 静的ページ生成）成功。
+
+**再利用可能な3行ナレッジ**:
+1. 追記型のテキストカラム（`matchup_sentinel.strategy`）を複数用途で共有する場合、新規行作成時にも追記時と同一の見出しフォーマットを統一しておくと、読み取り側で確実に種別分離できる。
+2. 汎用知識と本人メモを同一セクションに表示する際は、汎用側の抽出前に本人メモブロックを機械的に除去することで、意図しない混在や枠の圧迫を防げる。
+3. 運用を一本化した旧履歴パネルを残す場合は、故障と誤認されないようパネル冒頭に停止時点と移行先を明記しておく。
+
+- `[要検証]`: 本番（`ktm-pilot.vercel.app`）にて、ID保存済みブラウザで `/coach?tab=postgame` を開いた際に最新自動振り返りが自動表示され、ひとことメモ保存後に同じ対面で `/pregame` を開くと「あなたのメモ」として表示されること。
+- `[継続ウォッチ]`: 自己記録系履歴パネルの将来的な撤去要否（ユーザー判断待ち）。
+- `[発信候補]`: 自動振り返り＋1行メモが次の試合前ブリーフ（`/pregame`）に自動循環する個人コーチング導線の設計。
+
+---
+
 ## 📅 2026-12-01（火）
 
 ### ⚡ 【05_PILOT】試合前ブリーフ（/pregame）の3点改善（Pilot 指示文26）

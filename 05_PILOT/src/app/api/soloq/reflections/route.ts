@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { appendMatchupMemo } from '@/lib/matchupMemo';
+import { appendMatchupMemo, PERSONAL_MEMO_LABEL } from '@/lib/matchupMemo';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 500;
+const MAX_MEMO_LENGTH = 500;
 
 export async function GET(request: NextRequest) {
   try {
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const {
+      memoOnly,
       matchId,
       champion,
       enemyChampion,
@@ -73,6 +75,41 @@ export async function POST(request: Request) {
 
     if (!champion) {
       return NextResponse.json({ error: '使用チャンピオンは必須です。' }, { status: 400 });
+    }
+
+    // SPEC 27: 自動振り返りの各行から残す「ひとことメモ」専用経路。
+    // 自己記録は自動振り返りに一本化済みのため soloq_reflections には書き込まず、
+    // 既存の対面メモ追記（matchup_sentinel.strategy）へ「本人のメモ」ラベルで追記する。
+    if (memoOnly === true) {
+      if (!enemyChampion) {
+        return NextResponse.json({ error: '対面チャンピオン情報が無いため保存できません。' }, { status: 400 });
+      }
+      const memo = String(matchupMemo || '').trim().slice(0, MAX_MEMO_LENGTH);
+      if (!memo) {
+        return NextResponse.json({ error: 'メモを入力してください。' }, { status: 400 });
+      }
+      const r = await appendMatchupMemo({
+        myChampion: String(champion),
+        enemyChampion: String(enemyChampion),
+        text: memo,
+        label: PERSONAL_MEMO_LABEL,
+        source: 'coach_review_memo',
+      });
+      if (!r.ok) {
+        return NextResponse.json(
+          { success: false, error: r.error, matchupSync: { ok: false, message: `対面メモへの追記に失敗しました: ${r.error}` } },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        matchupSync: {
+          ok: true,
+          message: `「${r.champion} vs ${r.enemy}」に本人のメモを保存しました（次回 /pregame に表示されます）`,
+          champion: r.champion,
+          enemy: r.enemy,
+        },
+      });
     }
 
     const validLaneResults = new Set(['win', 'even', 'loss']);

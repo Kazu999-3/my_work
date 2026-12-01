@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ChevronDown, ChevronUp, Bot, Sparkles, TrendingUp, CheckCircle2, Shield, Eye } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ChevronDown, ChevronUp, AlertTriangle, TrendingUp, Eye } from 'lucide-react';
 import PostGameDeepAnalyticsDashboard from './PostGameDeepAnalyticsDashboard';
 import CoachReviewPanel from './CoachReviewPanel';
 import MySoloQDashboard from './MySoloQDashboard';
@@ -35,54 +35,82 @@ function Collapsible({ title, children, defaultOpen = false }: { title: string; 
 }
 
 export default function PostGameTab({ initialMatchId }: { initialMatchId?: string | null }) {
-  const { riotId, setRiotId } = useCoachRiotId();
+  const { riotId, setRiotId, loaded } = useCoachRiotId();
   const [matchId, setMatchId] = useState<string>(initialMatchId || '');
   const [inlineInput, setInlineInput] = useState('');
+  const [inlineError, setInlineError] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
+  const inlineInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (initialMatchId) setMatchId(initialMatchId);
   }, [initialMatchId]);
 
+  const handleRegisterRiotId = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = inlineInput.trim();
+    if (!trimmed || !trimmed.includes('#')) {
+      setInlineError('「名前#タグ」の形式で入力してください（例: Player#JP1）');
+      inlineInputRef.current?.focus();
+      return;
+    }
+    setInlineError(null);
+    setRiotId(trimmed);
+  };
+
   const activeRiotId = riotId || (showSample ? 'SampleSummoner#JP1' : '');
+
+  if (!loaded) {
+    return (
+      <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-center text-xs text-zinc-400">
+        保存済みの Riot ID を確認中…
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
       {!activeRiotId ? (
-        <div className="p-6 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-6">
+        <div className="p-6 rounded-2xl bg-zinc-900/90 border border-amber-500/40 space-y-6">
           <div className="space-y-2 text-center max-w-lg mx-auto">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-3">
-              <TrendingUp className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto mb-3">
+              <AlertTriangle className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-black text-white">Riot ID を入力して試合後分析を開始</h3>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-[11px] font-black text-amber-300">
+              ⚠️ Riot IDが未登録です
+            </div>
+            <h3 className="text-base font-black text-white">Riot ID を登録して自動振り返りを表示</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              あなたの直近ソロQ試合から、0〜14分のレーン戦勝敗分岐点、攻略バイブル定石遵守スコア、AIコーチの自動振り返りを一括分析します。
+              「名前#タグ」を登録すると、生成済みの最新AI自動振り返り・0〜14分のレーン戦勝敗分岐点・定石遵守スコアをこの場で自動読み込みします（/pregame と共通保存）。
             </p>
           </div>
 
-          {/* 各タブから入力できるインラインフォーム */}
+          {/* その場で登録・保存できるインラインフォーム（coach_riot_id へ保存） */}
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (inlineInput.includes('#')) setRiotId(inlineInput.trim());
-            }}
+            onSubmit={handleRegisterRiotId}
             className="flex flex-col sm:flex-row items-center gap-2 max-w-md mx-auto"
           >
             <input
+              ref={inlineInputRef}
               type="text"
               value={inlineInput}
-              onChange={(e) => setInlineInput(e.target.value)}
-              placeholder="例: 名前#JP1"
+              onChange={(e) => {
+                setInlineInput(e.target.value);
+                if (inlineError) setInlineError(null);
+              }}
+              placeholder="名前#JP1"
               className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
             />
             <button
               type="submit"
-              disabled={!inlineInput.includes('#')}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black shrink-0 transition disabled:opacity-40 cursor-pointer shadow-md"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black shrink-0 transition cursor-pointer shadow-md"
             >
-              分析開始
+              保存して振り返りを表示
             </button>
           </form>
+          {inlineError && (
+            <p className="text-center text-xs font-bold text-rose-400">{inlineError}</p>
+          )}
 
           {/* 見本ボタン */}
           <div className="text-center pt-1">
@@ -139,6 +167,21 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               </button>
             </div>
           )}
+
+          {/* SPEC 27: 自動振り返りの見える化（保存済み Riot ID があればタブを開いた時点で自動表示） */}
+          <section className="rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
+              <h3 className="text-sm font-black text-white flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-amber-400" />
+                <span>🤖 自動振り返り（最新履歴 ＆ ひとことメモ）</span>
+              </h3>
+              <span className="text-[10px] font-bold text-zinc-400">
+                対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
+              </span>
+            </div>
+            <CoachReviewPanel summonerName={activeRiotId} />
+          </section>
+
           {/* 2026-10-19: 試合後に開くと、課題の達成を判定して次の課題を出す */}
           <MissionCard riotId={activeRiotId} />
           {/* 2026-10-19: 序盤0〜14分のレーン戦の勝敗分岐点アナライザー */}
@@ -146,16 +189,11 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
           {/* 2026-10-19: 攻略バイブル・定石知識の実戦遵守スコア */}
           <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
           <PostGameDeepAnalyticsDashboard summonerName={activeRiotId} controlledMatchId={matchId || undefined} onSelectMatchId={setMatchId} />
-          <Collapsible title="📂 履歴（自動振り返りの傾向・過去の振り返りメモ）">
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <h4 className="text-xs font-black text-stone-300">🤖 自動振り返りの履歴 ＆ 傾向分析</h4>
-                <CoachReviewPanel summonerName={activeRiotId} />
-              </div>
-              <div className="space-y-2 border-t border-stone-800 pt-4">
-                <h4 className="text-xs font-black text-stone-300">📝 過去の振り返りメモ・対戦ログ</h4>
-                <MySoloQDashboard />
-              </div>
+
+          {/* SPEC 27: 旧自己記録の履歴パネルは撤去せず、一本化の注記を付けて残す */}
+          <Collapsible title="📂 過去の自己記録履歴（2026-08-25以前・現在は自動振り返りに一本化）">
+            <div className="space-y-2 pt-1">
+              <MySoloQDashboard />
             </div>
           </Collapsible>
         </div>

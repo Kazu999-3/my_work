@@ -28,6 +28,7 @@ import {
   resolveChampionDetail,
   getChampionJaName,
   extractKeyMatchupPoints,
+  extractPersonalMatchupMemos,
   getEarlyJunglePlan,
   evaluateGankLanes,
   getEnemyJgAlertTiming,
@@ -244,6 +245,10 @@ export default function PregameBriefClient() {
   const matchupPoints = useMemo(() => {
     return extractKeyMatchupPoints(myChamp, enemyChamp, sentinelStrategy);
   }, [myChamp, enemyChamp, sentinelStrategy]);
+
+  const personalMemos = useMemo(() => {
+    return extractPersonalMatchupMemos(sentinelStrategy, 2);
+  }, [sentinelStrategy]);
 
   const earlyPlan = useMemo(() => {
     return getEarlyJunglePlan(myChamp, enemyChamp, clearTimes.my, clearTimes.enemy);
@@ -631,6 +636,29 @@ export default function PregameBriefClient() {
               </div>
             ))}
           </div>
+
+          {/* SPEC 27: 本人が試合後の自動振り返りから残した対面メモ（汎用要点3点とは区別表示・無ければ非表示） */}
+          {personalMemos.length > 0 && (
+            <div className="pt-2 border-t border-stone-100 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black text-amber-900 flex items-center gap-1">
+                  <span>📝 あなたのメモ</span>
+                </span>
+                <span className="text-[10px] font-bold text-stone-400">
+                  最新{personalMemos.length}件
+                </span>
+              </div>
+              {personalMemos.map((m, idx) => (
+                <div
+                  key={`${m.date}-${idx}`}
+                  className="bg-amber-50/80 border border-amber-300/80 rounded-xl p-2.5 text-xs text-amber-950 leading-relaxed space-y-0.5"
+                >
+                  <div className="text-[10px] font-bold text-amber-700">{m.date}</div>
+                  <p className="font-bold whitespace-pre-wrap">{m.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* 3. 序盤プラン（初動3分・クリア方針） */}

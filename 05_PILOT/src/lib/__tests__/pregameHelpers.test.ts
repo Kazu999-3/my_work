@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   extractKeyMatchupPoints,
+  extractPersonalMatchupMemos,
+  stripPersonalMatchupMemos,
   getEarlyJunglePlan,
   evaluateGankLanes,
   getChampionGankProfile,
@@ -10,6 +12,7 @@ import {
   getRelatedIntelArticles,
   assignParticipantsToLanes,
 } from '../../app/pregame/_pregame/pregameHelpers';
+import { formatMatchupMemoEntry, PERSONAL_MEMO_LABEL } from '../matchupMemo';
 
 test('extractKeyMatchupPoints - extracts up to 3 priority items', () => {
   const points = extractKeyMatchupPoints('JarvanIV', 'LeeSin', '・Lv3タイマンは回避する\n・スカトル視界を先取する\n・味方寄りを待つ\n・4点目は無視');
@@ -218,4 +221,65 @@ test('assignParticipantsToLanes - properly separates ally and enemy roster', () 
   assert.equal(enemy.MID, 'Zed');
   assert.equal(enemy.BOT, 'Lucian');
   assert.equal(enemy.SUP, 'Nautilus');
+});
+
+test('extractPersonalMatchupMemos - returns empty array when no personal memos exist', () => {
+  assert.deepEqual(extractPersonalMatchupMemos(null), []);
+  assert.deepEqual(extractPersonalMatchupMemos(''), []);
+  const onlyLegacy = [
+    '・Lv3のスカトルは無理に争わない',
+    '',
+    '【試合後の振り返り (2026/8/20)】',
+    'フラッシュ無しで入って負けた',
+  ].join('\n');
+  assert.deepEqual(extractPersonalMatchupMemos(onlyLegacy), []);
+});
+
+test('extractPersonalMatchupMemos - extracts latest up to 2 personal memos and keeps generic points separate', () => {
+  const strategy = [
+    '・序盤は逆サイドフルクリアでLv4先着を狙う',
+    '',
+    '【試合後の振り返り (2026/8/20)】',
+    '旧振り返りメモ（これは本人のメモ枠には混ぜない）',
+    '',
+    formatMatchupMemoEntry(PERSONAL_MEMO_LABEL, '2026/11/30', '1件目の古いメモ：赤バフ直後のインベード警戒'),
+    '',
+    formatMatchupMemoEntry(PERSONAL_MEMO_LABEL, '2026/12/1', '2件目のメモ：相手がボット見えたら即ヘラルド'),
+    '',
+    '---',
+    '',
+    '## 【記事】JarvanIV vs LeeSin 解説',
+    '記事本文の対策テキスト',
+    '',
+    formatMatchupMemoEntry(PERSONAL_MEMO_LABEL, '2026/12/2', '3件目の最新メモ：Lv6前の2v2はMID寄り確認してから'),
+  ].join('\n');
+
+  const memos = extractPersonalMatchupMemos(strategy, 2);
+  assert.equal(memos.length, 2);
+  assert.equal(memos[0].date, '2026/12/2');
+  assert.ok(memos[0].text.includes('3件目の最新メモ'));
+  assert.equal(memos[1].date, '2026/12/1');
+  assert.ok(memos[1].text.includes('2件目のメモ'));
+
+  // 汎用要点3点には「本人のメモ」が混入しないこと
+  const stripped = stripPersonalMatchupMemos(strategy);
+  assert.ok(!stripped.includes('1件目の古いメモ'));
+  assert.ok(!stripped.includes('2件目のメモ'));
+  assert.ok(!stripped.includes('3件目の最新メモ'));
+  assert.ok(stripped.includes('序盤は逆サイドフルクリア'));
+
+  const genericPoints = extractKeyMatchupPoints('JarvanIV', 'LeeSin', strategy);
+  assert.ok(genericPoints.length > 0 && genericPoints.length <= 3);
+  assert.ok(genericPoints.every((p) => !p.includes('最新メモ') && !p.includes('2件目のメモ') && !p.includes('古いメモ')));
+});
+
+test('extractKeyMatchupPoints - personal-memo-only strategy falls back to generic profile without mixing', () => {
+  const onlyPersonal = formatMatchupMemoEntry(PERSONAL_MEMO_LABEL, '2026/12/2', '自分だけの極秘メモ');
+  const memos = extractPersonalMatchupMemos(onlyPersonal, 2);
+  assert.equal(memos.length, 1);
+  assert.equal(memos[0].text, '自分だけの極秘メモ');
+
+  const genericPoints = extractKeyMatchupPoints('JarvanIV', 'LeeSin', onlyPersonal);
+  assert.ok(genericPoints.length > 0);
+  assert.ok(genericPoints.every((p) => !p.includes('自分だけの極秘メモ')));
 });

@@ -106,6 +106,91 @@ export function getChampionJaName(champId: string): string {
   return d?.jpName || champId;
 }
 
+export interface PersonalMatchupMemo {
+  date: string;
+  text: string;
+}
+
+const PERSONAL_MEMO_HEADER_RE = /^【本人のメモ\s*\(([^)]+)\)】\s*$/;
+const OTHER_SECTION_HEADER_RE = /^(?:【[^】]+】|##\s*【記事】|---+\s*$)/;
+
+/**
+ * matchup_sentinel.strategy から「【本人のメモ (日付)】」ブロックだけを抽出し、
+ * 新しい順（末尾が最新）で最大 maxCount 件返す。
+ * 汎用の対面要点とは混ぜずに「あなたのメモ」として区別表示するために使う（SPEC 27）。
+ */
+export function extractPersonalMatchupMemos(
+  sentinelStrategy?: string | null,
+  maxCount = 2
+): PersonalMatchupMemo[] {
+  if (!sentinelStrategy || !sentinelStrategy.trim() || maxCount <= 0) return [];
+
+  const lines = sentinelStrategy.replace(/\r\n/g, '\n').split('\n');
+  const found: PersonalMatchupMemo[] = [];
+  let currentDate: string | null = null;
+  let buffer: string[] = [];
+
+  const flush = () => {
+    if (currentDate !== null) {
+      const body = buffer.join('\n').trim();
+      if (body) found.push({ date: currentDate, text: body });
+      currentDate = null;
+      buffer = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const personalMatch = trimmed.match(PERSONAL_MEMO_HEADER_RE);
+    if (personalMatch) {
+      flush();
+      currentDate = personalMatch[1].trim();
+      continue;
+    }
+    if (currentDate !== null) {
+      if (OTHER_SECTION_HEADER_RE.test(trimmed)) {
+        flush();
+      } else {
+        buffer.push(rawLine);
+      }
+    }
+  }
+  flush();
+
+  // 追記順（古い→新しい）なので末尾が最新。新しい順に maxCount 件を返す
+  return found.reverse().slice(0, maxCount);
+}
+
+/**
+ * matchup_sentinel.strategy から「【本人のメモ (...)】」ブロックを除去したテキストを返す。
+ * 汎用の「対面の要点3点」に本人のメモが混入しないようにする（SPEC 27）。
+ */
+export function stripPersonalMatchupMemos(sentinelStrategy?: string | null): string {
+  if (!sentinelStrategy || !sentinelStrategy.trim()) return '';
+
+  const lines = sentinelStrategy.replace(/\r\n/g, '\n').split('\n');
+  const kept: string[] = [];
+  let skipping = false;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (PERSONAL_MEMO_HEADER_RE.test(trimmed)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping) {
+      if (OTHER_SECTION_HEADER_RE.test(trimmed)) {
+        skipping = false;
+        kept.push(rawLine);
+      }
+      continue;
+    }
+    kept.push(rawLine);
+  }
+
+  return kept.join('\n').trim();
+}
+
 /**
  * 2. 対面の要点：敵JGとのマッチアップ知識から最重要3点
  */
@@ -116,12 +201,13 @@ export function extractKeyMatchupPoints(
 ): string[] {
   const points: string[] = [];
 
-  // ① matchup_sentinel の直接メモがあれば最優先
-  if (sentinelStrategy && sentinelStrategy.trim()) {
-    const lines = sentinelStrategy
+  // ① matchup_sentinel の直接メモがあれば最優先（ただし「本人のメモ」は別枠表示のため除外）
+  const genericStrategy = stripPersonalMatchupMemos(sentinelStrategy);
+  if (genericStrategy) {
+    const lines = genericStrategy
       .split(/\n+/)
       .map((l) => l.replace(/^[・\-\*\d\.\s]+/, '').trim())
-      .filter(Boolean);
+      .filter((l) => l && !OTHER_SECTION_HEADER_RE.test(l));
     for (const l of lines) {
       if (points.length < 3 && l.length > 5) points.push(l);
     }
