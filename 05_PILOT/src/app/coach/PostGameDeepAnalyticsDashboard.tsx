@@ -113,6 +113,7 @@ interface PostGameDashboardProps {
   onSelectMatchId?: (mId: string) => void;
   summonerName?: string;
   puuid?: string;
+  focusVodToken?: number;
 }
 
 const POSITION_LABEL: Record<string, string> = {
@@ -142,6 +143,7 @@ export default function PostGameDeepAnalyticsDashboard({
   onSelectMatchId,
   summonerName,
   puuid,
+  focusVodToken,
 }: PostGameDashboardProps = {}) {
   const [data, setData] = useState<PostGameData | null>(null);
   const [internalMatchId, setInternalMatchId] = useState<string>('');
@@ -153,6 +155,13 @@ export default function PostGameDeepAnalyticsDashboard({
   // 2026-10-08: ユーザー要望で最初から開いた状態にする（以前は閉じた状態で始まっていた）
   const [reviewExpanded, setReviewExpanded] = useState(true);
   const [detailTab, setDetailTab] = useState<DetailTab>('lane');
+
+  // SPEC 36: 自動振り返り行の「深層分析・VOD検証を見る」から遷移時はVOD検証タブを開く
+  useEffect(() => {
+    if (focusVodToken && focusVodToken > 0) {
+      setDetailTab('jg');
+    }
+  }, [focusVodToken]);
 
   const fetchAnalytics = async (matchId?: string) => {
     setSwitching(true);
@@ -231,12 +240,20 @@ export default function PostGameDeepAnalyticsDashboard({
     { key: 'target', label: '🎯 目標ランク比較' },
     { key: 'tempo', label: '⏱️ テンポ・ビルド' },
     ...(data.tactical_bible_audit ? [{ key: 'bible' as const, label: '📘 戦術バイブル (D原則)' }] : []),
-    ...(data.jg_analysis ? [{ key: 'jg' as const, label: '🌲 JG分析' }] : []),
+    { key: 'jg', label: '🎬 JG分析・VOD検証' },
     ...(data.path_map && data.path_map.tracks.length > 0 ? [{ key: 'map' as const, label: '🗺️ 道筋マップ' }] : []),
     { key: 'note', label: '📝 振り返りメモ' },
   ];
-  // JGの試合からJG以外の試合へ切り替えた時に、存在しないタブのままにしない
   const activeTab: DetailTab = detailTabs.some((t) => t.key === detailTab) ? detailTab : 'lane';
+  const selectedMatchMeta = data.recent_matches.find((m) => m.matchId === data.selected_match_id);
+  const selectedMatchDateStr = selectedMatchMeta?.gameStartTimestamp
+    ? new Date(selectedMatchMeta.gameStartTimestamp).toLocaleString('ja-JP', {
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
 
   return (
     <div className="bg-stone-900/60 border border-stone-800 rounded-2xl p-5 md:p-6 text-stone-100 space-y-6">
@@ -336,6 +353,9 @@ export default function PostGameDeepAnalyticsDashboard({
           </span>
           <span className="text-xs font-mono text-stone-400">KDA {data.kda_str}</span>
           <span className="text-xs font-mono text-stone-400">{data.match_duration_str}</span>
+          {selectedMatchDateStr && (
+            <span className="text-xs font-mono text-stone-400">({selectedMatchDateStr})</span>
+          )}
           {switching && (
             <span className="text-xs text-amber-400 font-bold flex items-center gap-1">
               <RefreshCw size={12} className="animate-spin" /> 読み込み中...
@@ -502,13 +522,26 @@ export default function PostGameDeepAnalyticsDashboard({
         <PathMapCard report={data.path_map} patch={data.ddragon_patch} />
       )}
 
-      {activeTab === 'jg' && data.jg_analysis && (
+      {activeTab === 'jg' && (
         <div className="space-y-4">
-          {/* 対面JG相対トラッカー（FORESTER 10,000試合モデル） */}
-          <JgRelativeTrackerCard report={data.jg_analysis} />
-          {/* VODピンポイント検証リスト（raaaaaq × small_turnsモデル） */}
-          {data.jg_analysis.vodReviewPoints && data.jg_analysis.vodReviewPoints.length > 0 && (
-            <VodReviewPointsCard points={data.jg_analysis.vodReviewPoints} />
+          {data.jg_analysis ? (
+            <>
+              {/* 対面JG相対トラッカー（FORESTER 10,000試合モデル） */}
+              <JgRelativeTrackerCard report={data.jg_analysis} />
+              {/* VODピンポイント検証リスト（raaaaaq × small_turnsモデル） */}
+              <VodReviewPointsCard points={data.jg_analysis.vodReviewPoints || []} />
+            </>
+          ) : (
+            <VodReviewPointsCard
+              points={[]}
+              unavailableReason={
+                data.timeline_error
+                  ? `タイムラインデータ取得エラーのため、この試合のVODピンポイント検証リストを生成できませんでした（${data.timeline_error}）。`
+                  : !data.timeline_available
+                  ? 'この試合のタイムラインデータが取得できなかったため、VODピンポイント検証リストを生成できませんでした。'
+                  : 'この試合はJGタイムライン解析データが不足しているため、VODピンポイント検証リストを生成できませんでした。'
+              }
+            />
           )}
         </div>
       )}

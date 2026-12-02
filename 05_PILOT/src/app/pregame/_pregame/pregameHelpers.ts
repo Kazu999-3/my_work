@@ -6,6 +6,30 @@ import { translateItem } from '@/lib/itemTranslator';
 import type { LiveRosterEntry } from '@/app/coach/ScoutTab';
 import type { ChampionDetail } from '@/app/_champions/types';
 
+export const PREGAME_POLL_INTERVAL_MS = 30_000;
+
+/**
+ * Pilot 指示文35: /pregame の自動検出ポーリングを稼働させるべきか判定する純粋関数。
+ * - Riot ID 読み込み済み かつ 有効な「名前#タグ」が登録済み
+ * - まだライブ試合が未検出（検出成功で自動停止）
+ * - ユーザーが自動検出を有効にしている
+ * - ブラウザタブが表示中（非表示時は停止し、復帰時に再開）
+ */
+export function shouldRunPregamePolling(params: {
+  riotIdLoaded: boolean;
+  riotId: string;
+  isLiveActive: boolean;
+  pollingEnabled: boolean;
+  isTabHidden: boolean;
+}): boolean {
+  const trimmed = (params.riotId || '').trim();
+  if (!params.riotIdLoaded || !trimmed.includes('#')) return false;
+  if (params.isLiveActive) return false;
+  if (!params.pollingEnabled) return false;
+  if (params.isTabHidden) return false;
+  return true;
+}
+
 export interface ChampionGankProfile {
   hasHardCC: boolean;
   hasSoftCC: boolean;

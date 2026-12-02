@@ -35,7 +35,13 @@ interface Analysis {
   createdAt: string;
 }
 
-export default function CoachReviewPanel({ summonerName }: { summonerName?: string }) {
+export default function CoachReviewPanel({
+  summonerName,
+  onOpenDeepAnalytics,
+}: {
+  summonerName?: string;
+  onOpenDeepAnalytics?: (matchId: string) => void;
+}) {
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -232,10 +238,21 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
 
                 {open && (
                   <div className="px-3.5 pb-3 space-y-2 border-t border-zinc-800 dark:border-stone-800 pt-2.5">
-                    <div className="flex flex-wrap gap-3 text-[11px] text-zinc-400">
-                      <span>ロール: {a.role || '—'}</span>
-                      <span>CS/分: {a.csPerMin}</span>
-                      <span>視界/分: {a.visionPerMin}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                      <div className="flex flex-wrap gap-3">
+                        <span>ロール: {a.role || '—'}</span>
+                        <span>CS/分: {a.csPerMin}</span>
+                        <span>視界/分: {a.visionPerMin}</span>
+                      </div>
+                      {onOpenDeepAnalytics && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenDeepAnalytics(a.matchId)}
+                          className="px-2.5 py-1 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 border border-cyan-700/70 text-cyan-200 text-[11px] font-bold transition cursor-pointer"
+                        >
+                          🎬 この試合の深層分析・VOD検証を見る
+                        </button>
+                      )}
                     </div>
                     {a.weaknesses.length > 0 && (
                       <div className="text-xs">

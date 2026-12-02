@@ -5,6 +5,8 @@ import {
   extractPersonalMatchupMemos,
   stripPersonalMatchupMemos,
   isMatchupErrorLine,
+  shouldRunPregamePolling,
+  PREGAME_POLL_INTERVAL_MS,
   getEarlyJunglePlan,
   evaluateGankLanes,
   getChampionGankProfile,
@@ -298,4 +300,68 @@ test('isMatchupErrorLine & extractKeyMatchupPoints - filters out analysis error 
   );
   assert.ok(points.length > 0);
   assert.ok(points.every((p) => !p.includes('分析中に一時的なエラーが発生した')));
+});
+
+test('shouldRunPregamePolling - obeys SPEC 35 conditions (30s interval, stop on live/hidden/paused/unregistered)', () => {
+  assert.equal(PREGAME_POLL_INTERVAL_MS, 30_000);
+
+  // 全条件OKならポーリング稼働
+  assert.equal(
+    shouldRunPregamePolling({
+      riotIdLoaded: true,
+      riotId: 'Player#JP1',
+      isLiveActive: false,
+      pollingEnabled: true,
+      isTabHidden: false,
+    }),
+    true,
+  );
+
+  // Riot ID 未登録時は回さない
+  assert.equal(
+    shouldRunPregamePolling({
+      riotIdLoaded: true,
+      riotId: '',
+      isLiveActive: false,
+      pollingEnabled: true,
+      isTabHidden: false,
+    }),
+    false,
+  );
+
+  // ライブ検出済みなら停止
+  assert.equal(
+    shouldRunPregamePolling({
+      riotIdLoaded: true,
+      riotId: 'Player#JP1',
+      isLiveActive: true,
+      pollingEnabled: true,
+      isTabHidden: false,
+    }),
+    false,
+  );
+
+  // タブ非表示なら停止
+  assert.equal(
+    shouldRunPregamePolling({
+      riotIdLoaded: true,
+      riotId: 'Player#JP1',
+      isLiveActive: false,
+      pollingEnabled: true,
+      isTabHidden: true,
+    }),
+    false,
+  );
+
+  // ユーザーが止めた場合は停止
+  assert.equal(
+    shouldRunPregamePolling({
+      riotIdLoaded: true,
+      riotId: 'Player#JP1',
+      isLiveActive: false,
+      pollingEnabled: false,
+      isTabHidden: false,
+    }),
+    false,
+  );
 });

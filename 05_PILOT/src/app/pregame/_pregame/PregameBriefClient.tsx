@@ -35,6 +35,8 @@ import {
   getMyBuildSummary,
   getRelatedIntelArticles,
   assignParticipantsToLanes,
+  shouldRunPregamePolling,
+  PREGAME_POLL_INTERVAL_MS,
   type GankLaneReport,
 } from './pregameHelpers';
 import type { LiveRosterEntry } from '@/app/coach/ScoutTab';
@@ -53,6 +55,11 @@ export default function PregameBriefClient() {
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [detectMessage, setDetectMessage] = useState<string | null>(null);
+  // SPEC 35: 自動検出ポーリング（30秒間隔・未検出時のみ・タブ非表示時停止）
+  const [pollingEnabled, setPollingEnabled] = useState(true);
+  const [isTabHidden, setIsTabHidden] = useState(false);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const autoDetectingRef = useRef(false);
 
   // チャンピオン選択（手動でも切替可）
   const [myChamp, setMyChamp] = useState('JarvanIV');
@@ -161,6 +168,7 @@ export default function PregameBriefClient() {
     }
 
     setAutoDetecting(true);
+    autoDetectingRef.current = true;
     setDetectMessage(null);
     setRiotIdError(null);
 
@@ -238,8 +246,46 @@ export default function PregameBriefClient() {
       setDetectMessage(`未検出（取得エラー: ${e.message}）`);
     } finally {
       setAutoDetecting(false);
+      autoDetectingRef.current = false;
+      setLastCheckedAt(
+        new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
+      );
     }
   };
+
+  // SPEC 35: タブの表示/非表示を監視（非表示時はポーリング停止、表示復帰で再開）
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncVisibility = () => {
+      setIsTabHidden(document.visibilityState !== 'visible');
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility);
+    };
+  }, []);
+
+  // SPEC 35: 未検出の間、30秒間隔で自動検出を実行（検出成功・タブ非表示・停止操作・ID未登録時は停止）
+  const isPollingActive = shouldRunPregamePolling({
+    riotIdLoaded,
+    riotId,
+    isLiveActive,
+    pollingEnabled,
+    isTabHidden,
+  });
+
+  useEffect(() => {
+    if (!isPollingActive) return;
+    const timerId = window.setInterval(() => {
+      if (!autoDetectingRef.current) {
+        runLiveMatchScan(riotId);
+      }
+    }, PREGAME_POLL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [isPollingActive, riotId]);
 
   // 2. 表示用データの計算（純粋関数を活用）
   const matchupPoints = useMemo(() => {
@@ -368,6 +414,32 @@ export default function PregameBriefClient() {
             </Link>
           </div>
         </div>
+
+        {riotIdLoaded && riotId && !isLiveActive && (
+          <div className="max-w-4xl mx-auto mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex items-center gap-1.5 font-bold text-stone-600">
+              <Radio
+                className={`w-3 h-3 shrink-0 ${
+                  isPollingActive ? 'text-emerald-600 animate-pulse' : 'text-stone-400'
+                }`}
+              />
+              <span>
+                {isPollingActive
+                  ? `自動検出中（30秒間隔${lastCheckedAt ? `・最終確認 ${lastCheckedAt}` : ''}）`
+                  : isTabHidden
+                  ? `自動検出待機中（タブ非表示${lastCheckedAt ? `・最終確認 ${lastCheckedAt}` : ''}）`
+                  : `自動検出停止中${lastCheckedAt ? `（最終確認 ${lastCheckedAt}）` : ''}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPollingEnabled((v) => !v)}
+              className="px-2 py-0.5 rounded-lg border border-stone-300 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold transition cursor-pointer"
+            >
+              {pollingEnabled ? '自動検出を止める' : '自動検出を再開'}
+            </button>
+          </div>
+        )}
 
         {detectMessage && (
           <div className="max-w-4xl mx-auto mt-1.5 text-[10px] font-bold text-stone-600 flex items-center gap-1 truncate">

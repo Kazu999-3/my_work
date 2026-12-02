@@ -37,6 +37,7 @@ function Collapsible({ title, children, defaultOpen = false }: { title: string; 
 export default function PostGameTab({ initialMatchId }: { initialMatchId?: string | null }) {
   const { riotId, setRiotId, loaded } = useCoachRiotId();
   const [matchId, setMatchId] = useState<string>(initialMatchId || '');
+  const [vodFocusToken, setVodFocusToken] = useState<number>(0);
   const [inlineInput, setInlineInput] = useState('');
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
@@ -56,6 +57,19 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
     }
     setInlineError(null);
     setRiotId(trimmed);
+  };
+
+  const handleOpenDeepAnalytics = (targetMatchId: string) => {
+    setMatchId(targetMatchId);
+    setVodFocusToken((n) => n + 1);
+    if (typeof document !== 'undefined') {
+      window.setTimeout(() => {
+        document.getElementById('postgame-deep-analytics')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 60);
+    }
   };
 
   const activeRiotId = riotId || (showSample ? 'SampleSummoner#JP1' : '');
@@ -179,7 +193,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
                 対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
               </span>
             </div>
-            <CoachReviewPanel summonerName={activeRiotId} />
+            <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
           </section>
 
           {/* 2026-10-19: 試合後に開くと、課題の達成を判定して次の課題を出す */}
@@ -188,7 +202,14 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
           <LaneDiffCard riotId={activeRiotId} matchId={matchId || undefined} />
           {/* 2026-10-19: 攻略バイブル・定石知識の実戦遵守スコア */}
           <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
-          <PostGameDeepAnalyticsDashboard summonerName={activeRiotId} controlledMatchId={matchId || undefined} onSelectMatchId={setMatchId} />
+          <div id="postgame-deep-analytics" className="scroll-mt-16">
+            <PostGameDeepAnalyticsDashboard
+              summonerName={activeRiotId}
+              controlledMatchId={matchId || undefined}
+              onSelectMatchId={setMatchId}
+              focusVodToken={vodFocusToken}
+            />
+          </div>
 
           {/* SPEC 27: 旧自己記録の履歴パネルは撤去せず、一本化の注記を付けて残す */}
           <Collapsible title="📂 過去の自己記録履歴（2026-08-25以前・現在は自動振り返りに一本化）">
