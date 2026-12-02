@@ -10,6 +10,7 @@ import { previewChampionFactsMerge, executeChampionFactsMerge, FactFieldKey } fr
 import { decomposeArticle, saveDecomposedInsights, DecomposedInsight } from '@/lib/knowledgeDecompose';
 import { assessArticleDensity, extractArticleSummary, detectIsShortVideo } from '@/lib/articleDensity';
 import { detectChampionsFromText } from '@/lib/championDetector';
+import { summarizeReviewBacklog } from '@/app/admin/review/_review/backlogSummary';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -503,6 +504,8 @@ export async function GET(req: NextRequest) {
       console.warn('[knowledge/review] bibleStats 集計エラー（スキップ）:', statsErr);
     }
 
+    const backlogSummary = summarizeReviewBacklog(enrichedItems);
+
     return NextResponse.json({
       success: true,
       total: filtered.length,
@@ -511,6 +514,7 @@ export async function GET(req: NextRequest) {
       channels,
       laneCounts,
       qualityCounts,
+      backlogSummary,
       bibleStats,
       roster,
       laneConfig: LANE_CONFIG,

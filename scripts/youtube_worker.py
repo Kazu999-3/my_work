@@ -135,6 +135,10 @@ MAX_VIDEO_CHUNKS = int(os.environ.get("MAX_VIDEO_CHUNKS", "3"))
 # 区間の間隔。無料枠の 1分あたり25万トークン を超えないよう1分以上空ける
 VIDEO_CHUNK_INTERVAL_SEC = int(os.environ.get("VIDEO_CHUNK_INTERVAL_SEC", "65"))
 DURATION_UNKNOWN = 99999
+# Pilot 指示文41: 「字幕なし」かつ「2時間超」の長尺動画（ライブ配信アーカイブ等）は
+# Whisper上限超過・映像解析2400秒タイムアウトで失敗がほぼ確実なため自動解析の対象から外す。
+# 字幕がある長尺動画は対象外にしない。閾値は環境変数または定数で変更可能。
+MAX_NO_SUBTITLE_VIDEO_SEC = int(os.environ.get("MAX_NO_SUBTITLE_VIDEO_SEC", "7200"))
 # これ未満の文字数なら「実況なし」とみなしてGeminiへ渡さない
 WHISPER_MIN_CHARS = int(os.environ.get("WHISPER_MIN_CHARS", "500"))
 
@@ -754,6 +758,47 @@ def insert_knowledge(row):
         return sb("POST", "personal_knowledge", [slim], prefer="return=representation")
 
 
+def should_block_long_no_subtitle_video(has_transcript, duration_sec, threshold_sec=MAX_NO_SUBTITLE_VIDEO_SEC):
+    """Pilot 指示文41: 字幕なし かつ 閾値(既定2時間=7200秒)超 の動画を自動解析から外す判定。
+    字幕ありの長尺動画はテキスト解析できるため対象外にしない。
+    """
+    if has_transcript:
+        return False
+    if duration_sec is None:
+        return False
+    try:
+        dur = int(duration_sec)
+    except (TypeError, ValueError):
+        return False
+    if dur <= 0 or dur >= DURATION_UNKNOWN:
+        return False
+    return dur > int(threshold_sec)
+
+
+def resolve_video_duration_sec(url, cached_duration_sec):
+    """動画の長さ(秒)を返す。DBに未保存(None / DURATION_UNKNOWN)なら yt-dlp で軽量取得を試みる。"""
+    try:
+        if cached_duration_sec is not None:
+            dur = int(cached_duration_sec)
+            if 0 < dur < DURATION_UNKNOWN:
+                return dur
+    except (TypeError, ValueError):
+        pass
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "yt_dlp", "--print", "%(duration)s", "--no-warnings", url],
+            capture_output=True, text=True, timeout=15,
+        )
+        raw = (proc.stdout or "").strip().splitlines()
+        if proc.returncode == 0 and raw:
+            val = int(float(raw[0].strip()))
+            if 0 < val < DURATION_UNKNOWN:
+                return val
+    except Exception:
+        pass
+    return None
+
+
 def main():
     paused = _quota_paused_until()
     if paused:
@@ -832,10 +877,31 @@ def main():
             if a is None:
                 transcript = fetch_subtitles(url, vid)
 
+            # ②.5 Pilot 指示文41: 長尺動画ガード（「字幕なし」かつ「2時間超」は自動解析から外す）
+            # 字幕がある長尺動画はテキスト解析できるためここでは対象外にしない。
+            resolved_dur = it.get("duration_sec")
+            if a is None and not transcript:
+                resolved_dur = resolve_video_duration_sec(url, it.get("duration_sec"))
+                if should_block_long_no_subtitle_video(False, resolved_dur, MAX_NO_SUBTITLE_VIDEO_SEC):
+                    mins = int(resolved_dur) // 60
+                    limit_mins = MAX_NO_SUBTITLE_VIDEO_SEC // 60
+                    clean_title = re.sub(r"\s*\[(?:エラー|スキップ):.*\]", "", it.get("title") or "").strip()
+                    skip_note = f"[スキップ: 長尺・字幕なし（{mins}分 > {limit_mins}分）]"
+                    patch_body = {
+                        "status": "manually_closed",
+                        "title": f"{clean_title} {skip_note}".strip()[:250],
+                    }
+                    if resolved_dur:
+                        patch_body["duration_sec"] = int(resolved_dur)
+                    sb("PATCH", f"youtube_queue?id=eq.{vid}", patch_body)
+                    print(f"  🚫 長尺・字幕なしガードにより除外 ({mins}分 > {limit_mins}分): {clean_title}")
+                    _clear_inflight()
+                    continue
+
             # ③ 字幕が無ければWhisper文字起こし
             # 長さ不明・WHISPER_MAX_SEC 超の動画はWhisperを飛ばして④の映像解析へ（CPUの文字起こしが
             # 40分のタスク制限に収まらず、強制終了→再試行を繰り返していた。2026-10-04: 29分・44分の動画と配信アーカイブで実測）
-            dur = it.get("duration_sec")
+            dur = resolved_dur if resolved_dur is not None else it.get("duration_sec")
             whisper_ok = bool(dur) and dur < DURATION_UNKNOWN and dur <= WHISPER_MAX_SEC
             whisper_attempted = False
             whisper_chars = 0

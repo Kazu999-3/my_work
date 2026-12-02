@@ -6,7 +6,6 @@ import type { ReviewBacklogSummaryData } from './backlogSummary';
 
 interface ReviewBacklogSummaryProps {
   summary: ReviewBacklogSummaryData;
-  totalAll: number;
   activeSearchQuery: string;
   onSelectChampionFilter: (term: string) => void;
   groupByChampion: boolean;
@@ -14,20 +13,20 @@ interface ReviewBacklogSummaryProps {
 }
 
 /**
- * Pilot 指示文39: 記事承認画面上部の滞留サマリー（総数・最古日数・チャンピオン別内訳）と
- * 同一チャンピオン連続処理用のグルーピング切替バー。
+ * Pilot 指示文39・42: 記事承認画面上部の滞留サマリー。
+ * - 承認待ち総数・最古の承認待ち日数
+ * - 絞り込み側と同一の3区分内訳（チャンプ確定／複数チャンプ／チャンプ未定、合計＝総数）
+ * - チャンプ確定がある場合はチャンピオン別の件数内訳も併記
  */
 export default function ReviewBacklogSummary({
   summary,
-  totalAll,
   activeSearchQuery,
   onSelectChampionFilter,
   groupByChampion,
   setGroupByChampion,
 }: ReviewBacklogSummaryProps) {
-  const displayTotal = totalAll || summary.totalPending;
-  const topChamps = summary.byChampion.slice(0, 12);
-  const remainingChampCount = Math.max(0, summary.byChampion.length - topChamps.length);
+  const topChamps = summary.determinedByChampion.slice(0, 12);
+  const remainingChampCount = Math.max(0, summary.determinedByChampion.length - topChamps.length);
 
   return (
     <section className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3.5 md:p-4 space-y-3">
@@ -39,7 +38,7 @@ export default function ReviewBacklogSummary({
           </div>
 
           <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-200 font-mono font-black">
-            総数 {displayTotal}件
+            総数 {summary.totalPending}件
           </span>
 
           <span className="px-2.5 py-0.5 rounded-full bg-zinc-950 border border-zinc-700 text-zinc-200 font-mono font-bold flex items-center gap-1">
@@ -70,14 +69,27 @@ export default function ReviewBacklogSummary({
         </button>
       </div>
 
-      {/* チャンピオン別件数内訳 */}
+      {/* 3区分内訳（絞り込み側と同一集計・合計＝総数） */}
+      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="text-[10px] font-bold text-zinc-400">内訳:</span>
+        <span className="px-2 py-0.5 rounded-lg border border-emerald-800/70 bg-emerald-950/30 text-emerald-200 font-bold">
+          🎯 チャンプ確定 <span className="font-mono">{summary.breakdown.determined}件</span>
+        </span>
+        <span className="px-2 py-0.5 rounded-lg border border-purple-800/70 bg-purple-950/30 text-purple-200 font-bold">
+          ✂️ 複数チャンプ <span className="font-mono">{summary.breakdown.multi}件</span>
+        </span>
+        <span className="px-2 py-0.5 rounded-lg border border-amber-800/70 bg-amber-950/30 text-amber-200 font-bold">
+          ❓ チャンプ未定 <span className="font-mono">{summary.breakdown.unknown}件</span>
+        </span>
+      </div>
+
+      {/* チャンプ確定がある場合のチャンピオン別内訳 */}
       {topChamps.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-[10px] font-bold text-zinc-400 mr-1">チャンピオン別内訳:</span>
+          <span className="text-[10px] font-bold text-zinc-400 mr-1">チャンプ確定の内訳:</span>
           {topChamps.map((c) => {
             const isSelected = Boolean(c.searchTerm) && activeSearchQuery.trim() === c.searchTerm;
-            const clickable = Boolean(c.searchTerm);
-            return clickable ? (
+            return (
               <button
                 key={c.label}
                 type="button"
@@ -91,17 +103,10 @@ export default function ReviewBacklogSummary({
               >
                 {c.label} <span className="font-mono text-amber-300">({c.count})</span>
               </button>
-            ) : (
-              <span
-                key={c.label}
-                className="px-2 py-0.5 rounded-lg border border-zinc-800 bg-zinc-950/60 text-zinc-400 font-bold"
-              >
-                {c.label} <span className="font-mono">({c.count})</span>
-              </span>
             );
           })}
           {remainingChampCount > 0 && (
-            <span className="text-[10px] text-zinc-500 font-mono">他 {remainingChampCount}区分</span>
+            <span className="text-[10px] text-zinc-500 font-mono">他 {remainingChampCount}体</span>
           )}
         </div>
       )}

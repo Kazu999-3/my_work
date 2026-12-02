@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { CheckCircle2, XCircle, AlertTriangle, ClipboardCheck, Compass, RotateCcw, HelpCircle, X } from 'lucide-react';
 import AdminNavHeader from '@/components/AdminNavHeader';
 import ReviewBacklogSummary from './_review/ReviewBacklogSummary';
-import { summarizeReviewBacklog, groupItemsByChampionOldestFirst } from './_review/backlogSummary';
+import {
+  summarizeReviewBacklog,
+  groupItemsByChampionOldestFirst,
+  type ReviewBacklogSummaryData,
+} from './_review/backlogSummary';
 import ReviewControlBar from './_review/ReviewControlBar';
 import ReviewItemCard from './_review/ReviewItemCard';
 import PreviewModal from './_review/PreviewModal';
@@ -26,6 +30,7 @@ export default function ReviewPage() {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [total, setTotal] = useState(0);
   const [totalAll, setTotalAll] = useState(0);
+  const [backlogSummary, setBacklogSummary] = useState<ReviewBacklogSummaryData | null>(null);
   const [roster, setRoster] = useState<RosterChampion[]>([]);
   const [loading, setLoading] = useState(true);
   const [type, setType] = useState<'' | 'video' | 'atomic'>('');
@@ -97,6 +102,7 @@ export default function ReviewPage() {
       if (json.channels) setChannels(json.channels);
       if (json.laneCounts) setLaneCounts(json.laneCounts);
       if (json.qualityCounts) setQualityCounts(json.qualityCounts);
+      if (json.backlogSummary) setBacklogSummary(json.backlogSummary);
       if (json.roster?.length) setRoster(json.roster);
       if (!opts.silent) {
         setSelected(new Set());
@@ -690,10 +696,9 @@ export default function ReviewPage() {
           </div>
         )}
 
-        {/* SPEC 39: 承認待ち滞留サマリー（総数・最古日数・チャンピオン別内訳） */}
+        {/* SPEC 39・42: 承認待ち滞留サマリー（全件基準・絞り込み側と同一の3区分内訳） */}
         <ReviewBacklogSummary
-          summary={summarizeReviewBacklog(items)}
-          totalAll={totalAll}
+          summary={backlogSummary || summarizeReviewBacklog(items)}
           activeSearchQuery={searchQuery}
           onSelectChampionFilter={(term) => setSearchQuery(term)}
           groupByChampion={groupByChampion}
