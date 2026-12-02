@@ -1,13 +1,22 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Bot, Send, Sparkles, User, Loader2, BookOpen, HelpCircle, MessageSquare } from 'lucide-react';
+import { Bot, Send, Sparkles, User, Loader2, BookOpen, HelpCircle, MessageSquare, ExternalLink, PlayCircle } from 'lucide-react';
+
+interface LibrarySource {
+  id: number | string;
+  title: string;
+  libraryUrl: string;
+  sourceUrl: string | null;
+  champion: string | null;
+}
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   sources?: string[];
+  librarySources?: LibrarySource[];
   timestamp: string;
 }
 
@@ -88,6 +97,7 @@ export default function CoachFreeQuestionCard({
         role: 'assistant',
         content: data.answer || '回答を生成できませんでした。',
         sources: data.sources || [],
+        librarySources: Array.isArray(data.librarySources) ? data.librarySources : [],
         timestamp: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -166,20 +176,60 @@ export default function CoachFreeQuestionCard({
             >
               <div className="whitespace-pre-wrap">{m.content}</div>
 
-              {/* 参照根拠バッジ */}
-              {m.sources && m.sources.length > 0 && (
-                <div className="pt-2 border-t border-zinc-800/80 flex flex-wrap items-center gap-1 text-[10px] text-zinc-400">
-                  <span className="flex items-center gap-1 font-bold text-amber-400">
-                    <BookOpen className="w-3 h-3" /> 参照根拠:
-                  </span>
-                  {m.sources.map((s, idx) => (
-                    <span
-                      key={idx}
-                      className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-750 text-zinc-300 font-mono"
-                    >
-                      {s}
-                    </span>
-                  ))}
+              {/* 参照根拠バッジ（既存出典＋ライブラリ知見リンク） */}
+              {((m.sources && m.sources.length > 0) || (m.librarySources && m.librarySources.length > 0)) && (
+                <div className="pt-2 border-t border-zinc-800/80 space-y-1.5 text-[10px] text-zinc-400">
+                  {m.librarySources && m.librarySources.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="flex items-center gap-1 font-bold text-emerald-400">
+                        <BookOpen className="w-3 h-3" /> 攻略ライブラリ知見:
+                      </span>
+                      {m.librarySources.map((ls) => (
+                        <span
+                          key={String(ls.id)}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/70 text-emerald-200"
+                        >
+                          <a
+                            href={ls.libraryUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:underline inline-flex items-center gap-0.5"
+                            title="攻略ライブラリでこの記事を開く"
+                          >
+                            <span>{ls.title}</span>
+                            <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                          </a>
+                          {ls.sourceUrl && (
+                            <a
+                              href={ls.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ml-1 pl-1 border-l border-emerald-800/70 text-rose-300 hover:text-rose-200 hover:underline inline-flex items-center gap-0.5 shrink-0"
+                              title="元動画を開く"
+                            >
+                              <PlayCircle className="w-2.5 h-2.5 shrink-0" />
+                              <span>元動画</span>
+                            </a>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {m.sources && m.sources.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="flex items-center gap-1 font-bold text-amber-400">
+                        <BookOpen className="w-3 h-3" /> 参照根拠:
+                      </span>
+                      {m.sources.map((s, idx) => (
+                        <span
+                          key={idx}
+                          className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-750 text-zinc-300 font-mono"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

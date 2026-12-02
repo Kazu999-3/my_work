@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { callHybridLlm } from '@/lib/ollamaClient';
 import { normalizeChampionName } from '@/lib/championNames';
 import { searchReferenceItems } from '@/lib/referenceSearch';
+import { searchPersonalKnowledgeFromDb } from '@/lib/personalKnowledgeSearch';
 
 /**
  * SPEC 10: AIコーチ回答のバリデーションとサニタイズ
@@ -120,7 +121,29 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (sources.length === 0) {
+    // 1.6 攻略ライブラリ（動画解析の知見 personal_knowledge）を検索し上位3件を注入（Pilot 指示文30）
+    const matchedLibraryItems = await searchPersonalKnowledgeFromDb(supabase, {
+      query: trimmedQuestion,
+      lane,
+      myChampion,
+      enemyChampion,
+      limit: 3,
+      maxExcerptChars: 320,
+    });
+    const libraryKnowledgeText = matchedLibraryItems.length > 0
+      ? matchedLibraryItems
+          .map((item, idx) => `- [ライブラリ${idx + 1}] ${item.title}${item.champion ? ` (対象: ${item.champion})` : ''}:\n  抜粋: ${item.excerpt}`)
+          .join('\n')
+      : '';
+    const librarySources = matchedLibraryItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      libraryUrl: item.libraryUrl,
+      sourceUrl: item.sourceUrl,
+      champion: item.champion,
+    }));
+
+    if (sources.length === 0 && librarySources.length === 0) {
       sources.push('LoL一般戦術理論 ＆ スキル仕様データ');
     }
     sources.push('LoL体系化戦術基準(ターン同期・ウェーブ制御・損益計算)');
@@ -135,6 +158,7 @@ export async function POST(request: NextRequest) {
       enemyFactsText ? `\n【敵チャンプ(${enemyChampion})の正本データ】\n${enemyFactsText}` : '',
       matchupMemoText ? `\n【実戦対面メモ(vs ${enemyChampion})】\n${matchupMemoText}` : '',
       dynamicTacticsText ? `\n【動的参照：LoL公式戦術ライブラリ（DB全149件から抽出）】\n${dynamicTacticsText}` : '',
+      libraryKnowledgeText ? `\n【動的参照：攻略ライブラリ（動画解析の知見・上位最大3件）】\n${libraryKnowledgeText}` : '',
     ].filter(Boolean).join('\n');
 
     const prompt = `
@@ -153,7 +177,7 @@ ${trimmedQuestion}
 
 【回答のルール】
 1. 曖昧な抽象論（「頑張ってCSを取りましょう」等）ではなく、スキルの当て方、CDの隙、ウェーブ管理、初動3分やLv6のキルラインなど、具体的なアクションを提示すること。
-2. 上記の【動的参照：LoL公式戦術ライブラリ】や正本データがある場合は、その公式コード番号（例: D39, D5, D115等）や著者・具体的数値（秒数・体数等）を根拠として必ず引用し、信頼性の高いアドバイスを構築すること。
+2. 上記の【動的参照：LoL公式戦術ライブラリ】【動的参照：攻略ライブラリ（動画解析の知見）】や正本データがある場合は、その公式コード番号（例: D39, D5, D115等）や動画解析の具体的な実戦知見・数値（秒数・体数等）を根拠として必ず反映し、信頼性の高いアドバイスを構築すること。
 3. 文体は親しみやすく頼れるコーチ口調（「〜しよう」「〜がポイントだ」等）にすること。
 4. 長すぎず、試合前に30秒で読める簡潔な構成（箇条書き2〜3点＋要約）にすること。
 5. 【厳格】スキル名はRiot公式の正式日本語名（例: ViのQは「真っ向勝負」、Rは「強行突入」）を用い、中国語や不正確な訳語を使用しないこと。
@@ -207,6 +231,7 @@ ${trimmedQuestion}
       success: true,
       answer,
       sources,
+      librarySources,
       myChampion,
       enemyChampion,
       lane,
