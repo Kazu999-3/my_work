@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
         mode: 'history',
         analyses: (rows || []).map((row: any) => ({
           matchId: row.match_id,
+          queueId: typeof row.queue_id === 'number' ? row.queue_id : 420,
           win: row.win,
           champion: row.champion,
           enemyChampion: row.enemy_champion,
@@ -55,11 +56,13 @@ export async function POST(req: NextRequest) {
 
     if (mode === 'trends') {
       const limit = Math.min(50, Math.max(5, Number(body.limit) || 20));
+      // Pilot 指示文29: ソロQの傾向集計にフレックス(440)を混ぜないよう queue_id で厳密に分離する
       const { data: rows, error } = await supabase
         .from('coach_analyses').select('*').eq('puuid', puuid)
+        .or('queue_id.is.null,queue_id.eq.420')
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw error;
-      const analyses = rows || [];
+      const analyses = (rows || []).filter((r: any) => r.queue_id !== 440);
       if (analyses.length < 3) {
         return NextResponse.json({
           mode: 'trends', enough: false, count: analyses.length,

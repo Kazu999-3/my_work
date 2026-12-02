@@ -222,6 +222,7 @@ export interface PostGameReviewResult {
     champion: string;
     enemyChampion: string | null;
     role: string;
+    queueId?: number;
     kda: string;
     kdaRatio: string;
     csPerMin: string;
@@ -842,12 +843,15 @@ ${focus ? `4. 今日の焦点の達成度: 「${focus}」を【達成】また�
     else if (advice.includes('【未達成】')) focusAchieved = false;
   }
 
+  const resolvedQueueId = typeof match.queueId === 'number' ? match.queueId : 420;
+
   try {
-    await supabase
+    const { error: upsertErr } = await supabase
       .from('coach_analyses')
       .upsert({
         puuid,
         match_id: targetMatchId,
+        queue_id: resolvedQueueId,
         champion: me.championName,
         role: lane,
         enemy_champion: enemyLaner ? enemyLaner.championName : null,
@@ -864,6 +868,9 @@ ${focus ? `4. 今日の焦点の達成度: 「${focus}」を【達成】また�
         focus_achieved: focusAchieved,
         advice,
       }, { onConflict: 'puuid,match_id' });
+    if (upsertErr) {
+      console.warn('[coachPostGame] coach_analysesへの構造化保存エラー（続行）:', upsertErr);
+    }
   } catch (e) {
     console.warn('[coachPostGame] coach_analysesへの構造化保存に失敗（続行）:', e);
   }
@@ -874,6 +881,7 @@ ${focus ? `4. 今日の焦点の達成度: 「${focus}」を【達成】また�
       champion: me.championName,
       enemyChampion: enemyLaner ? enemyLaner.championName : null,
       role: lane,
+      queueId: resolvedQueueId,
       kda: `${me.kills}/${me.deaths}/${me.assists}`,
       kdaRatio: kda,
       csPerMin,

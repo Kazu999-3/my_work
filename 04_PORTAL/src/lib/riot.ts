@@ -120,6 +120,16 @@ export async function fetchRankedSoloMatchIds(puuid: string, apiKey: string, cou
   }
 }
 
+// ランクフレックス(queue=440)の試合だけを取得する（Pilot 指示文29: 自動振り返り対象拡張用）。
+// ランク判定・帯判定・初期MMRには使用せず、試合後自動振り返りのみに限定する。
+export async function fetchRankedFlexMatchIds(puuid: string, apiKey: string, count: number = 20, start: number = 0): Promise<string[]> {
+  try {
+    return await fetchRecentMatchIds(puuid, apiKey, count, 440, start);
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchMatchDetails(matchId: string, apiKey: string): Promise<MatchResult> {
   const url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/${matchId}?api_key=${apiKey}`;
   const res = await fetch(url, { cache: 'no-store' });

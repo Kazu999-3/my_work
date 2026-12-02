@@ -1,0 +1,42 @@
+name: SoloQ Coach Daily
+
+# 試合後の自動振り返り生成 (/api/cron/soloq-coach) を日次1回で定期実行するワークフロー。
+#
+# 【なぜ新設したか】2026-12-02 (Pilot 指示文28・29)
+#   2026-11-02 に Vercel 保護のため Supabase pg_cron (poll-soloq-coach) を停止して以降、
+#   自動振り返りの生成が止まっていた。負荷を抑えつつ振り返りを自動で貯め続けるため、
+#   soloq-history-sync.yml と同じ流儀で GitHub Actions から毎日 05:10 JST に1回だけ叩く。
+#   対象はソロキュー (420) 直近10試合＋フレックス (440) 直近10試合（未分析分のみ）。
+#
+# 必要シークレット: VERCEL_CRON_SECRET（Vercel側の CRON_SECRET と同じ値）
+
+on:
+  schedule:
+    - cron: '10 20 * * *'   # 毎日 05:10 JST（前日夜のランク戦をまとめて振り返り生成）
+  workflow_dispatch:
+
+jobs:
+  daily-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run daily post-game coach review
+        env:
+          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::warning::VERCEL_CRON_SECRET未設定のためスキップ"; exit 0; fi
+          START_TS=$(date +%s)
+          RESPONSE=$(curl -sS --max-time 600 -w "\n%{http_code}" -X GET \
+            "https://my-work-8jbd.vercel.app/api/cron/soloq-coach" \
+            -H "Authorization: Bearer $CRON_SECRET")
+          END_TS=$(date +%s)
+          DURATION=$((END_TS - START_TS))
+          BODY=$(echo "$RESPONSE" | head -n -1)
+          STATUS=$(echo "$RESPONSE" | tail -n 1)
+          echo "status=$STATUS duration=${DURATION}s body=$BODY"
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::soloq-coach daily failed with HTTP $STATUS (${DURATION}s): $BODY"
+            exit 1
+          fi
+          echo "count=$(echo "$BODY" | grep -oE '"count":[0-9]+' | head -1)"
+          echo "truncated=$(echo "$BODY" | grep -oE '"truncated":(true|false)' | head -1)"

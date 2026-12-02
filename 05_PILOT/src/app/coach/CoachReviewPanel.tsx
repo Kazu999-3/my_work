@@ -19,6 +19,7 @@ import { useState, useEffect, useCallback } from 'react';
 
 interface Analysis {
   matchId: string;
+  queueId?: number;
   win: boolean;
   champion: string;
   enemyChampion: string | null;
@@ -154,7 +155,7 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
           <div className="min-w-0">
             <div className="text-xs font-black text-zinc-100 dark:text-stone-100">📈 蓄積した振り返りの傾向分析</div>
             <p className="text-[11px] text-zinc-400 mt-0.5">
-              繰り返し出ている弱点と次のフォーカスをまとめます。AIを1回呼ぶので、押した時だけ実行します。
+              繰り返し出ている弱点と次のフォーカスをまとめます（ソロQのみ集計・フレックスは除外）。AIを1回呼ぶので、押した時だけ実行します。
             </p>
           </div>
           <button
@@ -209,6 +210,15 @@ export default function CoachReviewPanel({ summonerName }: { summonerName?: stri
                     }`}
                   >
                     {a.win ? '勝' : '負'}
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
+                      a.queueId === 440
+                        ? 'bg-indigo-950/50 text-indigo-300 border-indigo-700/70'
+                        : 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
+                    }`}
+                  >
+                    {a.queueId === 440 ? 'Flex' : 'Solo/Duo'}
                   </span>
                   <span className="text-xs font-black text-zinc-100 dark:text-stone-100 truncate">
                     {a.champion}

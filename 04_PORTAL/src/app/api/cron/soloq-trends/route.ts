@@ -44,10 +44,12 @@ export async function GET(req: Request) {
 
     const puuid = await fetchPuuidByRiotId(gameName, tagLine, apiKey);
 
+    // Pilot 指示文29: ソロQの傾向集計にフレックス(440)を混ぜないよう queue_id で厳密に分離する
     const { data: rows } = await supabase
       .from('coach_analyses')
       .select('*')
       .eq('puuid', puuid)
+      .or('queue_id.is.null,queue_id.eq.420')
       .order('created_at', { ascending: false })
       .limit(30);
 
