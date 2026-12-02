@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, XCircle, AlertTriangle, ClipboardCheck, Compass, RotateCcw, HelpCircle, X } from 'lucide-react';
 import AdminNavHeader from '@/components/AdminNavHeader';
+import ReviewBacklogSummary from './_review/ReviewBacklogSummary';
+import { summarizeReviewBacklog, groupItemsByChampionOldestFirst } from './_review/backlogSummary';
 import ReviewControlBar from './_review/ReviewControlBar';
 import ReviewItemCard from './_review/ReviewItemCard';
 import PreviewModal from './_review/PreviewModal';
@@ -31,6 +33,7 @@ export default function ReviewPage() {
   const [lane, setLane] = useState<LaneKey | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sort, setSort] = useState<string>('created_asc');
+  const [groupByChampion, setGroupByChampion] = useState<boolean>(false);
   const [channels, setChannels] = useState<{ name: string; count: number }[]>([]);
   const [laneCounts, setLaneCounts] = useState<Record<string, number>>({});
   // 2026-10-19: 薄い可能性・再解析版、2026-10-26: チャンプ確定・未定の絞り込み
@@ -687,6 +690,16 @@ export default function ReviewPage() {
           </div>
         )}
 
+        {/* SPEC 39: 承認待ち滞留サマリー（総数・最古日数・チャンピオン別内訳） */}
+        <ReviewBacklogSummary
+          summary={summarizeReviewBacklog(items)}
+          totalAll={totalAll}
+          activeSearchQuery={searchQuery}
+          onSelectChampionFilter={(term) => setSearchQuery(term)}
+          groupByChampion={groupByChampion}
+          setGroupByChampion={setGroupByChampion}
+        />
+
         <ReviewControlBar
           type={type} setType={setType} channel={channel} setChannel={setChannel} channels={channels}
           totalAll={totalAll} total={total} sort={sort} setSort={setSort} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
@@ -855,34 +868,78 @@ export default function ReviewPage() {
             <p className="text-xs text-zinc-500 text-center py-12 bg-zinc-900/40 border border-zinc-800 rounded-xl">承認待ちの記事はありません</p>
           )}
 
-          {items.map((item, idx) => (
-            <ReviewItemCard
-              key={item.id}
-              item={item}
-              edit={edits[item.id] || defaultEdit(item)}
-              isOpen={expanded.has(item.id)}
-              isDetailsOpen={expandedDetails.has(item.id)}
-              isSelected={selected.has(item.id)}
-              isFocused={focusedIndex === idx}
-              channel={channel}
-              busy={busy}
-              onCardClick={() => setFocusedIndex(idx)}
-              onToggleSelect={() => setSelected((s) => toggle(s, item.id))}
-              onToggleExpand={() => setExpanded((s) => toggle(s, item.id))}
-              onToggleDetails={() => setExpandedDetails((s) => toggle(s, item.id))}
-              setChannel={setChannel}
-              onEdit={(patch) => updateEditField(item.id, patch)}
-              onApprove={() => approveOne(item)}
-              onPreview={() => openPreview(item)}
-              onReject={() => rejectOne(item)}
-              onDecompose={() => openDecompose(item)}
-              onReanalyze={() => setReanalyzeItems([item])}
-              onCompare={() => setCompareItem(item)}
-              onDiscardReanalysis={() => discardReanalysis(item)}
-              onReload={() => load({ silent: true })}
-              processingAction={processingMap[item.id] || null}
-            />
-          ))}
+          {groupByChampion
+            ? groupItemsByChampionOldestFirst(items).map((grp) => (
+                <div key={grp.champLabel} className="space-y-2.5">
+                  <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-xs">
+                    <span className="font-black text-amber-300">
+                      🎯 {grp.champLabel}
+                    </span>
+                    <span className="text-[11px] font-mono text-zinc-400">
+                      {grp.items.length}件（古い順）
+                    </span>
+                  </div>
+                  {grp.items.map((item) => {
+                    const idx = items.findIndex((x) => x.id === item.id);
+                    return (
+                      <ReviewItemCard
+                        key={item.id}
+                        item={item}
+                        edit={edits[item.id] || defaultEdit(item)}
+                        isOpen={expanded.has(item.id)}
+                        isDetailsOpen={expandedDetails.has(item.id)}
+                        isSelected={selected.has(item.id)}
+                        isFocused={focusedIndex === idx}
+                        channel={channel}
+                        busy={busy}
+                        onCardClick={() => setFocusedIndex(idx)}
+                        onToggleSelect={() => setSelected((s) => toggle(s, item.id))}
+                        onToggleExpand={() => setExpanded((s) => toggle(s, item.id))}
+                        onToggleDetails={() => setExpandedDetails((s) => toggle(s, item.id))}
+                        setChannel={setChannel}
+                        onEdit={(patch) => updateEditField(item.id, patch)}
+                        onApprove={() => approveOne(item)}
+                        onPreview={() => openPreview(item)}
+                        onReject={() => rejectOne(item)}
+                        onDecompose={() => openDecompose(item)}
+                        onReanalyze={() => setReanalyzeItems([item])}
+                        onCompare={() => setCompareItem(item)}
+                        onDiscardReanalysis={() => discardReanalysis(item)}
+                        onReload={() => load({ silent: true })}
+                        processingAction={processingMap[item.id] || null}
+                      />
+                    );
+                  })}
+                </div>
+              ))
+            : items.map((item, idx) => (
+                <ReviewItemCard
+                  key={item.id}
+                  item={item}
+                  edit={edits[item.id] || defaultEdit(item)}
+                  isOpen={expanded.has(item.id)}
+                  isDetailsOpen={expandedDetails.has(item.id)}
+                  isSelected={selected.has(item.id)}
+                  isFocused={focusedIndex === idx}
+                  channel={channel}
+                  busy={busy}
+                  onCardClick={() => setFocusedIndex(idx)}
+                  onToggleSelect={() => setSelected((s) => toggle(s, item.id))}
+                  onToggleExpand={() => setExpanded((s) => toggle(s, item.id))}
+                  onToggleDetails={() => setExpandedDetails((s) => toggle(s, item.id))}
+                  setChannel={setChannel}
+                  onEdit={(patch) => updateEditField(item.id, patch)}
+                  onApprove={() => approveOne(item)}
+                  onPreview={() => openPreview(item)}
+                  onReject={() => rejectOne(item)}
+                  onDecompose={() => openDecompose(item)}
+                  onReanalyze={() => setReanalyzeItems([item])}
+                  onCompare={() => setCompareItem(item)}
+                  onDiscardReanalysis={() => discardReanalysis(item)}
+                  onReload={() => load({ silent: true })}
+                  processingAction={processingMap[item.id] || null}
+                />
+              ))}
         </div>
 
         {/* 👁️ 統合先プレビュー＆修正モーダル */}

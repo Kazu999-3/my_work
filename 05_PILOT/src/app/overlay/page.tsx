@@ -7,6 +7,8 @@ import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximiz
 import type { HabitRadarSummary } from "@/lib/habitRadar";
 import { calculateLanePriority, MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import { getLiveTacticalInsight, TacticalInsight } from "@/lib/referenceSearch";
+import { findEnemyJungler } from "@/lib/hudEnemyJgTracker";
+import EnemyJgTrackerCard from "./_overlay/EnemyJgTrackerCard";
 
 // 対面の癖は /api/lol/habit-radar（対面の直近試合のタイムライン実測）から、試合ごとに1回だけ取る。
 // 2026-10-16: 以前は全対面に同じ固定時刻（2:48・5:15）を出していた。実測が無い時は何も推測しない。
@@ -592,6 +594,23 @@ export default function OverlayPage() {
             )}
           </div>
         )}
+
+        {/* SPEC 38: 敵JGトラッキング支援（手動CDタイマー＋目撃ログ、試合中のみメモリ保持） */}
+        {!compact && (() => {
+          const enemyJg = findEnemyJungler(
+            data.allPlayers,
+            me?.championName,
+            enemy?.championName || null,
+          );
+          return (
+            <EnemyJgTrackerCard
+              inGame={data.inGame}
+              gameTimeSec={data.gameTimeSec ?? 0}
+              enemyJgChamp={enemyJg?.championName || null}
+              enemyJgLevel={enemyJg?.level ?? 6}
+            />
+          );
+        })()}
       </div>
     </div>
   );
