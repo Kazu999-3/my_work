@@ -1,0 +1,458 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  Calendar,
+  TrendingUp,
+  Trophy,
+  RefreshCw,
+  ArrowRight,
+  FileText,
+  Swords,
+} from 'lucide-react';
+import type {
+  WeeklyMatchSummary,
+  WeeklyRankProgress,
+  DailyLpPoint,
+} from '@/lib/weeklyReport';
+
+interface WeeklyReportApiResponse {
+  success: boolean;
+  hasRiotId: boolean;
+  summoner?: string;
+  weekRange: {
+    thisWeekStartDate: string;
+    thisWeekEndDate: string;
+  };
+  matchSummary?: WeeklyMatchSummary;
+  rankProgress?: WeeklyRankProgress;
+  weeklySoloReviewsCount?: number;
+  error?: string;
+}
+
+function formatDiff(val: number | null, unit: string): { text: string; tone: string } {
+  if (val === null) return { text: '先週比: 記録なし', tone: 'text-zinc-500' };
+  if (val > 0) return { text: `先週比 +${val}${unit}`, tone: 'text-emerald-400' };
+  if (val < 0) return { text: `先週比 ${val}${unit}`, tone: 'text-rose-400' };
+  return { text: `先週比 ±0${unit}`, tone: 'text-zinc-400' };
+}
+
+/**
+ * 今週（月〜日）のLPスナップショット推移。
+ * SPEC 34: スナップショットが無い日は線を引かず、欠損が一目で分かる表示にする（補完・捏造なし）。
+ */
+function WeeklyLpSparkline({ points }: { points: DailyLpPoint[] }) {
+  const recorded = points.filter((p) => p.absLp !== null);
+  if (recorded.length === 0) {
+    return (
+      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2.5 text-[11px] text-zinc-500">
+        今週のLP推移: 記録なし（スナップショット未記録）
+      </div>
+    );
+  }
+
+  const values = recorded.map((p) => p.absLp as number);
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const span = Math.max(20, maxVal - minVal);
+  const pad = Math.round(span * 0.2);
+  const low = minVal - pad;
+  const high = maxVal + pad;
+
+  const width = 280;
+  const height = 64;
+  const xStep = width / Math.max(1, points.length - 1);
+  const getX = (idx: number) => 16 + idx * ((width - 32) / Math.max(1, points.length - 1));
+  const getY = (absLp: number) => {
+    const ratio = (absLp - low) / Math.max(1, high - low);
+    return height - 14 - ratio * (height - 28);
+  };
+
+  // 隣接する2日ともに記録がある場合のみ線分を引く（欠損をまたぐ線は引かない）
+  const segments: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (a.absLp !== null && b.absLp !== null) {
+      segments.push({
+        x1: getX(i),
+        y1: getY(a.absLp),
+        x2: getX(i + 1),
+        y2: getY(b.absLp),
+      });
+    }
+  }
+
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-2.5 space-y-2">
+      <div className="flex items-center justify-between text-[10px] text-zinc-400">
+        <span>今週のLP推移（月〜日・欠損日は線なし）</span>
+        <span className="font-mono text-zinc-500">記録 {recorded.length}/7日</span>
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16 overflow-visible">
+        {/* 欠損日の縦破線ガイド */}
+        {points.map((p, idx) =>
+          p.absLp === null ? (
+            <line
+              key={`miss-${p.date}`}
+              x1={getX(idx)}
+              y1={10}
+              x2={getX(idx)}
+              y2={height - 10}
+              stroke="#3f3f46"
+              strokeWidth="1"
+              strokeDasharray="2 3"
+            />
+          ) : null,
+        )}
+        {/* 連続記録日のみ実線で接続 */}
+        {segments.map((s, idx) => (
+          <line
+            key={`seg-${idx}`}
+            x1={s.x1}
+            y1={s.y1}
+            x2={s.x2}
+            y2={s.y2}
+            stroke="#f59e0b"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        ))}
+        {/* 記録日の実測ドット */}
+        {points.map((p, idx) =>
+          p.absLp !== null ? (
+            <circle
+              key={`dot-${p.date}`}
+              cx={getX(idx)}
+              cy={getY(p.absLp)}
+              r="3.5"
+              fill="#fbbf24"
+              stroke="#18181b"
+              strokeWidth="1.5"
+            >
+              <title>{`${p.date} (${p.dayLabel}): ${p.rankLabel || p.absLp}`}</title>
+            </circle>
+          ) : null,
+        )}
+      </svg>
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px]">
+        {points.map((p) => (
+          <div key={p.date} className="space-y-0.5">
+            <div className="text-zinc-500 font-bold">{p.dayLabel}</div>
+            {p.absLp !== null ? (
+              <div className="text-amber-300 font-mono text-[9px] truncate" title={p.rankLabel || ''}>
+                {p.absLp}
+              </div>
+            ) : (
+              <div className="text-zinc-600 font-mono text-[9px]" title="スナップショット未記録">
+                欠損
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function WeeklyReportCard({ riotId }: { riotId: string }) {
+  const [data, setData] = useState<WeeklyReportApiResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadReport = useCallback(async () => {
+    const trimmed = (riotId || '').trim();
+    if (!trimmed || !trimmed.includes('#')) {
+      setData(null);
+      setError('');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/coach/weekly-report?summoner=${encodeURIComponent(trimmed)}`, {
+        credentials: 'include',
+      });
+      const json: WeeklyReportApiResponse = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || '週間レポートの取得に失敗しました');
+      }
+      setData(json);
+    } catch (e: any) {
+      setError(e?.message || '週間レポートの読み込みに失敗しました');
+    } finally {
+      setLoading(false);
+    }
+  }, [riotId]);
+
+  useEffect(() => {
+    loadReport();
+  }, [loadReport]);
+
+  const trimmedRiotId = (riotId || '').trim();
+
+  return (
+    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 md:p-5 space-y-4 shadow-lg">
+      {/* ヘッダー */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+            <Calendar className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-sm md:text-base font-black text-white flex items-center gap-2">
+              <span>📅 週間レポート（今週のソロQ）</span>
+              {data?.weekRange && (
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400">
+                  {data.weekRange.thisWeekStartDate} 〜 {data.weekRange.thisWeekEndDate}
+                </span>
+              )}
+            </h2>
+            <p className="text-[11px] text-zinc-400">
+              月曜始まりのソロキュー成績・LP進捗・自動振り返り件数を既存データから自動集計します。
+            </p>
+          </div>
+        </div>
+
+        {trimmedRiotId && (
+          <button
+            type="button"
+            onClick={loadReport}
+            disabled={loading}
+            className="px-2.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>更新</span>
+          </button>
+        )}
+      </div>
+
+      {/* 未登録 / ローディング / エラー */}
+      {!trimmedRiotId || !trimmedRiotId.includes('#') ? (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-xs text-zinc-400">
+          上部の Riot ID バーで自分の Riot ID（名前#タグ）を設定すると、今週の週間レポートが自動表示されます。
+        </div>
+      ) : loading && !data ? (
+        <div className="py-6 text-center text-xs text-zinc-400">週間レポートを集計中…</div>
+      ) : error ? (
+        <div className="rounded-xl border border-rose-800/70 bg-rose-950/30 p-3 text-xs text-rose-300">
+          ⚠️ {error}
+        </div>
+      ) : data?.matchSummary && data?.rankProgress ? (
+        <div className="space-y-4">
+          {/* 1. 今週のソロキュー KPI（先週比つき） */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* 試合数 */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 space-y-1">
+              <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                <Swords className="w-3 h-3 text-amber-400" />
+                <span>今週の試合数</span>
+              </div>
+              {data.matchSummary.thisWeek.games > 0 ? (
+                <>
+                  <div className="text-lg font-black font-mono text-white">
+                    {data.matchSummary.thisWeek.games}戦
+                    <span className="text-xs font-normal text-zinc-400 ml-1.5">
+                      ({data.matchSummary.thisWeek.wins}勝{data.matchSummary.thisWeek.losses}敗)
+                    </span>
+                  </div>
+                  <div className={`text-[11px] font-bold ${formatDiff(data.matchSummary.diff.games, '戦').tone}`}>
+                    {data.matchSummary.lastWeek.games > 0
+                      ? `${formatDiff(data.matchSummary.diff.games, '戦').text}（先週 ${data.matchSummary.lastWeek.games}戦）`
+                      : '先週: 記録なし'}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-sm font-bold text-zinc-500">記録なし</div>
+                  <div className="text-[11px] text-zinc-500">
+                    {data.matchSummary.lastWeek.games > 0
+                      ? `先週: ${data.matchSummary.lastWeek.games}戦`
+                      : '先週: 記録なし'}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 勝率 */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 space-y-1">
+              <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                <TrendingUp className="w-3 h-3 text-emerald-400" />
+                <span>今週の勝率</span>
+              </div>
+              {data.matchSummary.thisWeek.winRate !== null ? (
+                <>
+                  <div
+                    className={`text-lg font-black font-mono ${
+                      data.matchSummary.thisWeek.winRate >= 50 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {data.matchSummary.thisWeek.winRate.toFixed(1)}%
+                  </div>
+                  <div className={`text-[11px] font-bold ${formatDiff(data.matchSummary.diff.winRate, 'pt').tone}`}>
+                    {formatDiff(data.matchSummary.diff.winRate, 'pt').text}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-sm font-bold text-zinc-500">記録なし</div>
+                  <div className="text-[11px] text-zinc-500">先週比: 記録なし</div>
+                </>
+              )}
+            </div>
+
+            {/* 平均KDA */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 space-y-1">
+              <div className="text-[10px] font-bold text-zinc-400">今週の平均KDA</div>
+              {data.matchSummary.thisWeek.avgKda !== null ? (
+                <>
+                  <div className="text-lg font-black font-mono text-white">
+                    {data.matchSummary.thisWeek.avgKda.toFixed(2)}
+                    {data.matchSummary.thisWeek.avgKills !== null && (
+                      <span className="text-[11px] font-normal text-zinc-400 ml-1.5">
+                        ({data.matchSummary.thisWeek.avgKills}/{data.matchSummary.thisWeek.avgDeaths}/{data.matchSummary.thisWeek.avgAssists})
+                      </span>
+                    )}
+                  </div>
+                  <div className={`text-[11px] font-bold ${formatDiff(data.matchSummary.diff.avgKda, '').tone}`}>
+                    {formatDiff(data.matchSummary.diff.avgKda, '').text}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-sm font-bold text-zinc-500">記録なし</div>
+                  <div className="text-[11px] text-zinc-500">先週比: 記録なし</div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* 2. チャンピオン別成績 ＆ 3. ランク進捗（2カラム） */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* チャンピオン別 */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2.5">
+              <div className="text-xs font-black text-zinc-200">
+                🏆 今週使ったチャンピオン別成績
+              </div>
+              {data.matchSummary.champions.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-2">記録なし（今週のソロQ試合履歴がありません）</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {data.matchSummary.champions.map((c) => (
+                    <div
+                      key={c.champion}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-zinc-900/90 border border-zinc-800/80 px-3 py-1.5 text-xs"
+                    >
+                      <span className="font-bold text-white truncate">{c.champion}</span>
+                      <div className="flex items-center gap-3 shrink-0 font-mono text-[11px]">
+                        <span className="text-zinc-300">
+                          {c.games}戦 ({c.wins}勝{c.losses}敗)
+                        </span>
+                        <span
+                          className={`font-black w-12 text-right ${
+                            c.winRate >= 50 ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {c.winRate.toFixed(0)}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ランク進捗 & LP推移 */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-3">
+              <div className="text-xs font-black text-zinc-200 flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                <span>ランク進捗 ＆ 目標ティア（{data.rankProgress.targetTierLabel}）</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg bg-zinc-900/90 border border-zinc-800 px-2.5 py-2">
+                  <div className="text-[10px] text-zinc-400">現在ランク</div>
+                  <div className="font-black text-white font-mono mt-0.5">
+                    {data.rankProgress.currentRankLabel || '記録なし'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-zinc-900/90 border border-zinc-800 px-2.5 py-2">
+                  <div className="text-[10px] text-zinc-400">今週のLP増減</div>
+                  {data.rankProgress.weeklyLpDelta !== null ? (
+                    <div
+                      className={`font-black font-mono mt-0.5 ${
+                        data.rankProgress.weeklyLpDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      {data.rankProgress.weeklyLpDelta >= 0 ? '+' : ''}
+                      {data.rankProgress.weeklyLpDelta} LP
+                    </div>
+                  ) : (
+                    <div className="font-bold text-zinc-500 mt-0.5">記録なし</div>
+                  )}
+                </div>
+              </div>
+
+              {/* 目標までの残り & 到達見込み */}
+              <div className="rounded-lg bg-zinc-900/90 border border-zinc-800 px-3 py-2 text-xs space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-zinc-400">目標（{data.rankProgress.targetTierLabel}）まで:</span>
+                  {data.rankProgress.remainingLp === null ? (
+                    <span className="font-bold text-zinc-500">記録なし</span>
+                  ) : data.rankProgress.remainingLp <= 0 ? (
+                    <span className="font-black text-emerald-400">🎉 目標達成済！</span>
+                  ) : (
+                    <span className="font-black font-mono text-amber-300">
+                      あと {data.rankProgress.remainingLp} LP
+                    </span>
+                  )}
+                </div>
+                {data.rankProgress.projection && !data.rankProgress.projection.reached && (
+                  <div className="text-[11px] text-zinc-400">
+                    {data.rankProgress.projection.days !== null && data.rankProgress.projection.reachDate ? (
+                      <span>
+                        到達見込み: 約 <strong className="text-white">{data.rankProgress.projection.days}日</strong>
+                        （{data.rankProgress.projection.reachDate}頃 / 平均 +{data.rankProgress.projection.lpPerDay} LP/日）
+                      </span>
+                    ) : (
+                      <span>到達見込み: 記録なし（上昇トレンドのLP履歴不足）</span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <WeeklyLpSparkline points={data.rankProgress.dailyPoints} />
+            </div>
+          </div>
+
+          {/* 4. 今週の自動振り返り件数 & 試合後タブ導線 */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <FileText className="w-4 h-4 text-sky-400 shrink-0" />
+              <span className="text-zinc-300 font-bold">今週の自動振り返り（ソロ分）:</span>
+              {(data.weeklySoloReviewsCount ?? 0) > 0 ? (
+                <span className="font-black font-mono text-sky-300">
+                  {data.weeklySoloReviewsCount}件
+                </span>
+              ) : (
+                <span className="font-bold text-zinc-500">記録なし（0件）</span>
+              )}
+            </div>
+            <Link
+              href="/coach?tab=postgame"
+              className="text-xs font-black text-amber-300 hover:text-amber-200 hover:underline flex items-center gap-1"
+            >
+              <span>試合後タブで読む</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <p className="text-[10px] text-zinc-500">
+            ※ 試合履歴同期の対象がソロキューのみのため、本レポートにはフレックスの試合を含みません。
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
+}

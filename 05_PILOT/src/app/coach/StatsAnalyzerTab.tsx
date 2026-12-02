@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, TrendingUp, Zap, Target } from 'lucide-react';
 import { useCoachRiotId } from './riotIdContext';
+import WeeklyReportCard from './_analyzer/WeeklyReportCard';
 import AnalyzerSearchPanel from './_analyzer/AnalyzerSearchPanel';
 import WelcomeGuide from './_analyzer/WelcomeGuide';
 import ReportHeader from './_analyzer/ReportHeader';
@@ -108,6 +109,9 @@ export default function StatsAnalyzerTab() {
 
   return (
     <div className="space-y-6">
+      {/* Pilot 指示文34: スタッツ分析タブ先頭に週間レポートカードを配置 */}
+      <WeeklyReportCard riotId={riotId} />
+
       <AnalyzerSearchPanel
         targetTier={targetTier} setTargetTier={setTargetTier} summonerInput={summonerInput} setSummonerInput={setSummonerInput}
         loading={loading} handleRunAnalysis={handleRunAnalysis} recentSearches={recentSearches}
