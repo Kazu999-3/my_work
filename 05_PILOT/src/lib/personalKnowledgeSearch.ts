@@ -1,14 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CHAMP_ALIASES } from './champAliases';
+import { CHAMPION_JA } from './championDetector';
 import { normalizeChampionName } from './championNames';
 import { getChampionNameJa } from './championRoster';
 
 /**
- * Pilot 指示文30: コーチ自由質問 (/api/coach/ask) 向けの
+ * Pilot 指示文30・31: コーチ自由質問 (/api/coach/ask) 向けの
  * personal_knowledge（動画解析の知見）キーワード検索＆関連度スコアリングモジュール。
  *
- * 既存の referenceSearch.ts と同じ流儀（キーワードマップ＋質問語＋レーン＋両チャンピオン）で
- * 上位3件までを抽出し、無関係な質問では誤注入しないよう質問文由来のマッチを必須条件とする。
+ * - 既存の referenceSearch.ts と同じ流儀（キーワードマップ＋質問語＋レーン＋両チャンピオン）で
+ *   上位3件までを抽出する。
+ * - 無関係な質問では誤注入しないよう質問文由来のマッチを必須条件とする。
+ * - Pilot 指示文31: 質問文で名指しされたチャンピオン（日英・エイリアスゆれ吸収）を特定し、
+ *   そのチャンピオン専用知見（champion欄一致・タイトル含有）を汎用キーワード記事より優先して
+ *   上位に並べる（二段方式＋DB二段取得）。
  */
 
 export interface PersonalKnowledgeRecord {
@@ -33,6 +38,12 @@ export interface RankedPersonalKnowledge {
   score: number;
 }
 
+export interface MentionedChampion {
+  id: string;
+  ja: string;
+  terms: string[];
+}
+
 export interface SearchPersonalKnowledgeOptions {
   query: string;
   lane?: string;
@@ -47,6 +58,47 @@ export interface SearchPersonalKnowledgeOptions {
 const DEFAULT_LIMIT = 3;
 const DEFAULT_MAX_EXCERPT_CHARS = 320;
 const MIN_RELEVANCE_SCORE = 8;
+
+/**
+ * チャンピオン検出で一般名詞（ドラゴン・フック・狼・鉄など）に誤爆しない、
+ * 明確なチャンピオン略称・表記ゆれマップ。
+ */
+const SAFE_CHAMPION_ALIASES: Record<string, string[]> = {
+  AurelionSol: ['asol', 'エーソル', 'オレリオンソル'],
+  Belveth: ['ベルヴェス', 'ベルベス'],
+  Blitzcrank: ['blitz', 'ブリッツ'],
+  Cassiopeia: ['cass', 'カシオペア'],
+  Chogath: ['チョガス'],
+  DrMundo: ['mundo', 'ムンド', 'ドクタームンド'],
+  Gangplank: ['gp', 'ガンプラ'],
+  Heimerdinger: ['heimer', 'ハイマー'],
+  JarvanIV: ['j4', 'jarvan', 'ジャーヴァン', 'ジャーバン'],
+  Kaisa: ['カイサ'],
+  Katarina: ['kata', 'カタリナ'],
+  Khazix: ['カジックス'],
+  KogMaw: ['kog', 'コグマウ'],
+  KSante: ['カサンテ'],
+  Leblanc: ['lb', 'leblanc', 'ルブラン'],
+  LeeSin: ['lee', 'リーシン'],
+  MasterYi: ['yi', 'マスターイー'],
+  MissFortune: ['mf', 'ミスフォーチュン', 'ミスフォ'],
+  MonkeyKing: ['wukong', 'ウーコン'],
+  Mordekaiser: ['morde', 'モルデ'],
+  Nautilus: ['naut', 'ノーチ'],
+  Nocturne: ['noc', 'ノクターン'],
+  Nunu: ['ヌヌ'],
+  Pantheon: ['panth', 'パンテオン'],
+  RekSai: ['レクサイ'],
+  Renata: ['レナータ'],
+  Sejuani: ['seju', 'セジュアニ'],
+  TahmKench: ['tahm', 'タムケンチ'],
+  Tryndamere: ['trynd', 'トリンダメア'],
+  TwistedFate: ['tf', 'ツイフェイ', 'ツイステッドフェイト'],
+  Velkoz: ['ヴェルコズ', 'ベルコズ'],
+  Vladimir: ['vlad', 'ブラッドミア'],
+  Warwick: ['ww', 'ワーウィック'],
+  XinZhao: ['xin', 'シンジャオ'],
+};
 
 const KEYWORDS_MAP: { test: RegExp; terms: string[] }[] = [
   { test: /(ダイブ|タワーダイブ)/i, terms: ['ダイブ', 'タワー'] },
@@ -93,6 +145,118 @@ const QUERY_STOPWORDS = new Set([
   'なる', 'できる', 'いい', 'よい', '良い', '悪い', '強い', '弱い',
 ]);
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripJaPunct(s: string): string {
+  return s.replace(/[＝=・･\s＆&]/g, '');
+}
+
+function isAsciiWord(s: string): boolean {
+  return /^[a-z0-9]+$/i.test(s);
+}
+
+/**
+ * テキスト内に指定のチャンピオン語が含まれるか境界を考慮して判定する。
+ * 短いカタカナ名（ルル・セト・ナー等）が「ルール」「リセット」「オーナー」に誤爆するのを防ぐ。
+ */
+function matchesTermInText(text: string, term: string): boolean {
+  if (!text || !term) return false;
+  if (isAsciiWord(term)) {
+    const escaped = escapeRegExp(term);
+    // 英語名は前後に英字が続かないこと（例: "vi" が "viego" や "vision" に誤爆しない）
+    const re = new RegExp(`(?<![a-z])${escaped}(?![a-z])`, 'i');
+    return re.test(text);
+  }
+  const escaped = escapeRegExp(term);
+  // 2文字以下のカタカナ・ひらがなは前後にカタカナ/長音記号が続かない境界を要求
+  if (term.length <= 2 && /^[\u30A0-\u30FF\u3040-\u309Fー]+$/.test(term)) {
+    const re = new RegExp(`(?<![\\u30A0-\\u30FFー])${escaped}(?![\\u30A0-\\u30FFー])`, 'i');
+    return re.test(text);
+  }
+  return text.toLowerCase().includes(term.toLowerCase());
+}
+
+/**
+ * 質問文から名指しされたチャンピオンを検出する（全チャンピオンの日英辞書＋安全なエイリアス対応）。
+ */
+export function detectMentionedChampions(query: string): MentionedChampion[] {
+  const trimmed = (query || '').trim();
+  if (!trimmed) return [];
+
+  const found: MentionedChampion[] = [];
+  const seenIds = new Set<string>();
+
+  for (const [id, info] of Object.entries(CHAMPION_JA)) {
+    const ja = info.ja;
+    const jaCompact = stripJaPunct(ja);
+    const aliases = SAFE_CHAMPION_ALIASES[id] || [];
+
+    const candidates = Array.from(
+      new Set([id, ja, jaCompact, ...aliases].filter((t) => t && t.length >= 2)),
+    );
+
+    const matched = candidates.some((term) => matchesTermInText(trimmed, term));
+    if (matched && !seenIds.has(id)) {
+      seenIds.add(id);
+      const terms = Array.from(
+        new Set(
+          [id, normalizeChampionName(id), ja, jaCompact, ...aliases]
+            .filter(Boolean)
+            .map((t) => t.toLowerCase()),
+        ),
+      );
+      found.push({ id, ja, terms });
+    }
+  }
+
+  return found;
+}
+
+/**
+ * レコード（champion欄またはタイトル）が名指しチャンピオンに一致するか判定する（日英ゆれ吸収）。
+ */
+export function matchesMentionedChampion(
+  record: PersonalKnowledgeRecord,
+  mentioned: MentionedChampion[],
+): boolean {
+  if (mentioned.length === 0) return false;
+
+  const rawChamp = (record.champion || '').trim();
+  const champTokens = rawChamp && rawChamp.toLowerCase() !== 'unknown'
+    ? rawChamp
+        .split(/[,、/|＆&]+|\s+vs\s+/i)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  const title = (record.title || '').trim();
+
+  for (const mc of mentioned) {
+    // 1. champion 欄との照合（英語ID・日本語名・記号抜き表記ゆれ）
+    for (const token of champTokens) {
+      const tokenLower = token.toLowerCase();
+      const tokenNorm = normalizeChampionName(token).toLowerCase();
+      const tokenCompact = stripJaPunct(token).toLowerCase();
+      if (
+        mc.terms.includes(tokenLower) ||
+        (tokenNorm && mc.terms.includes(tokenNorm)) ||
+        (tokenCompact && mc.terms.includes(tokenCompact))
+      ) {
+        return true;
+      }
+    }
+
+    // 2. タイトルへの含有チェック
+    if (mc.terms.some((term) => matchesTermInText(title, term))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function normalizeLaneTerms(lane?: string): string[] {
   const normalized = (lane || '').toUpperCase();
   if (normalized === 'JG' || normalized === 'JUNGLE') return ['jg', 'ジャングル'];
@@ -111,6 +275,11 @@ function expandChampionTerms(champion?: string, jaName?: string): string[] {
     const normalized = normalizeChampionName(raw);
     if (normalized) {
       terms.add(normalized.toLowerCase());
+      const info = CHAMPION_JA[normalized];
+      if (info?.ja) {
+        terms.add(info.ja.toLowerCase());
+        terms.add(stripJaPunct(info.ja).toLowerCase());
+      }
       const aliases = CHAMP_ALIASES[normalized] || [];
       aliases.forEach((a) => {
         if (a.length >= 2) terms.add(a.toLowerCase());
@@ -120,6 +289,7 @@ function expandChampionTerms(champion?: string, jaName?: string): string[] {
   const ja = (jaName || '').trim();
   if (ja && ja.length >= 2) {
     terms.add(ja.toLowerCase());
+    terms.add(stripJaPunct(ja).toLowerCase());
   }
   return Array.from(terms);
 }
@@ -133,6 +303,15 @@ export function extractQuerySearchTerms(query: string): string[] {
 
   const lower = trimmed.toLowerCase();
   const terms = new Set<string>();
+
+  // 0. 名指しチャンピオン語を最優先で先頭に追加（DBフィルタの slice 落ち防止）
+  const mentioned = detectMentionedChampions(trimmed);
+  for (const mc of mentioned) {
+    terms.add(mc.id.toLowerCase());
+    terms.add(mc.ja.toLowerCase());
+    const compact = stripJaPunct(mc.ja).toLowerCase();
+    if (compact) terms.add(compact);
+  }
 
   // 1. キーワードマップ由来の語
   for (const k of KEYWORDS_MAP) {
@@ -171,7 +350,6 @@ export function extractQuerySearchTerms(query: string): string[] {
     .filter(Boolean);
 
   for (const token of rawTokens) {
-    // 漢字・カタカナ・英数字のまとまりも分解して抽出（例: 「ザイラJG」→「ザイラ」「JG」）
     const subTokens = token.match(/([a-zA-Z0-9]{2,}|[\u30A0-\u30FFー]{2,}|[\u4E00-\u9FFF]{2,}|[\u3040-\u309F]{3,})/g) || [];
     for (const sub of subTokens) {
       const s = sub.toLowerCase();
@@ -218,6 +396,8 @@ export function buildKnowledgeExcerpt(content: string | null | undefined, maxCha
  *
  * - 質問文由来の語が1つもマッチしない場合は、コンテキスト（デフォルト選択チャンプ等）だけで
  *   無関係な記事が誤注入されるのを防ぐため採用しない。
+ * - 質問文に名指しチャンピオンが含まれる場合は、そのチャンピオンの知見（champion欄一致または
+ *   タイトル含有）を最優先グループ（Tier 1）として先に枠を確保し、残りを従来スコア順で埋める。
  */
 export function rankPersonalKnowledge(
   records: PersonalKnowledgeRecord[],
@@ -228,6 +408,7 @@ export function rankPersonalKnowledge(
   const queryTerms = extractQuerySearchTerms(options.query);
   if (queryTerms.length === 0) return [];
 
+  const mentionedChampions = detectMentionedChampions(options.query);
   const laneTerms = normalizeLaneTerms(options.lane);
   const myChampTerms = expandChampionTerms(options.myChampion, options.myChampionJa);
   const enemyChampTerms = expandChampionTerms(options.enemyChampion, options.enemyChampionJa);
@@ -236,7 +417,7 @@ export function rankPersonalKnowledge(
   const contextChampTerms = new Set([...myChampTerms, ...enemyChampTerms]);
   const contextLaneTerms = new Set(laneTerms);
 
-  const scored: RankedPersonalKnowledge[] = [];
+  const scored: { item: RankedPersonalKnowledge; mentionedMatched: boolean }[] = [];
 
   for (const record of records) {
     if (!isEligibleKnowledgeRecord(record)) continue;
@@ -245,8 +426,16 @@ export function rankPersonalKnowledge(
     const contentLower = (record.content || '').toLowerCase();
     const champLower = (record.champion || '').toLowerCase();
 
+    const mentionedMatched = matchesMentionedChampion(record, mentionedChampions);
+
     let score = 0;
     let queryMatchCount = 0;
+
+    if (mentionedMatched) {
+      // 名指しチャンピオン一致は日英ゆれ吸収済みなので確実にヒットとして計上
+      score += 20;
+      queryMatchCount += 1;
+    }
 
     // 1. 質問文由来の語でのマッチング（必須軸）
     for (const term of queryTermSet) {
@@ -305,27 +494,48 @@ export function rankPersonalKnowledge(
     if (score < MIN_RELEVANCE_SCORE) continue;
 
     scored.push({
-      id: record.id,
-      title: record.title.trim(),
-      excerpt: buildKnowledgeExcerpt(record.content, maxExcerptChars),
-      champion: record.champion && record.champion !== 'Unknown' ? record.champion : null,
-      sourceUrl: record.source_url ? record.source_url.trim() : null,
-      libraryUrl: `/library?id=${encodeURIComponent(String(record.id))}`,
-      score,
+      mentionedMatched,
+      item: {
+        id: record.id,
+        title: record.title.trim(),
+        excerpt: buildKnowledgeExcerpt(record.content, maxExcerptChars),
+        champion: record.champion && record.champion !== 'Unknown' ? record.champion : null,
+        sourceUrl: record.source_url ? record.source_url.trim() : null,
+        libraryUrl: `/library?id=${encodeURIComponent(String(record.id))}`,
+        score,
+      },
     });
   }
 
+  // 二段方式: 名指しチャンピオンが質問に含まれる場合、該当知見を最優先グループとして先に並べる
+  if (mentionedChampions.length > 0) {
+    const primary = scored
+      .filter((s) => s.mentionedMatched)
+      .sort((a, b) => b.item.score - a.item.score)
+      .map((s) => s.item);
+    const secondary = scored
+      .filter((s) => !s.mentionedMatched)
+      .sort((a, b) => b.item.score - a.item.score)
+      .map((s) => s.item);
+    return [...primary, ...secondary].slice(0, limit);
+  }
+
   return scored
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .sort((a, b) => b.item.score - a.item.score)
+    .slice(0, limit)
+    .map((s) => s.item);
 }
 
 function sanitizeForPostgrestIlike(term: string): string {
   return term.replace(/[%_,()*\\]/g, '').trim();
 }
 
+const SELECT_COLUMNS = 'id, title, content, champion, source_url, tags, created_at, reanalysis_of, review_status';
+
 /**
  * Supabase の personal_knowledge から候補を取得し、関連度上位3件を返す。
+ * 名指しチャンピオンがある場合は専用クエリとキーワードクエリを並列二段取得してマージし、
+ * 汎用記事に埋もれて取りこぼすのを防ぐ。
  * DBエラーや未設定時は空配列を返し、自由質問本体を止めない。
  */
 export async function searchPersonalKnowledgeFromDb(
@@ -338,39 +548,81 @@ export async function searchPersonalKnowledgeFromDb(
   if (queryTerms.length === 0) return [];
 
   try {
+    const mentionedChampions = detectMentionedChampions(options.query);
     const [myChampionJa, enemyChampionJa] = await Promise.all([
       options.myChampion ? getChampionNameJa(options.myChampion).catch(() => '') : Promise.resolve(''),
       options.enemyChampion ? getChampionNameJa(options.enemyChampion).catch(() => '') : Promise.resolve(''),
     ]);
 
-    // DB側で候補を絞るための ilike 条件を質問文由来の語から最大8語構築
     const filterTerms = queryTerms
       .map(sanitizeForPostgrestIlike)
       .filter((t) => t.length >= 2)
       .slice(0, 8);
 
-    if (filterTerms.length === 0) return [];
+    if (filterTerms.length === 0 && mentionedChampions.length === 0) return [];
 
-    const orClauses = filterTerms.flatMap((t) => [
-      `title.ilike.%${t}%`,
-      `champion.ilike.%${t}%`,
-      `content.ilike.%${t}%`,
-    ]);
+    // ① 名指しチャンピオン専用クエリ（最新150件の汎用記事に埋もれる取りこぼしを防止）
+    const champPromise = (async (): Promise<PersonalKnowledgeRecord[]> => {
+      if (mentionedChampions.length === 0) return [];
+      const champFilterTerms = Array.from(
+        new Set(
+          mentionedChampions.flatMap((mc) => [mc.id, mc.ja, stripJaPunct(mc.ja)])
+            .map(sanitizeForPostgrestIlike)
+            .filter((t) => t.length >= 2),
+        ),
+      ).slice(0, 8);
+      if (champFilterTerms.length === 0) return [];
 
-    const { data, error } = await supabase
-      .from('personal_knowledge')
-      .select('id, title, content, champion, source_url, tags, created_at, reanalysis_of, review_status')
-      .or(orClauses.join(','))
-      .not('content', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(150);
+      const champOr = champFilterTerms.flatMap((t) => [
+        `champion.ilike.%${t}%`,
+        `title.ilike.%${t}%`,
+      ]);
+      const { data, error } = await supabase
+        .from('personal_knowledge')
+        .select(SELECT_COLUMNS)
+        .or(champOr.join(','))
+        .not('content', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) {
+        console.warn('[personalKnowledgeSearch] チャンピオン専用DB取得エラー（続行）:', error.message);
+        return [];
+      }
+      return (data || []) as PersonalKnowledgeRecord[];
+    })();
 
-    if (error) {
-      console.warn('[personalKnowledgeSearch] DB取得エラー（続行）:', error.message);
-      return [];
+    // ② 汎用キーワードクエリ
+    const keywordPromise = (async (): Promise<PersonalKnowledgeRecord[]> => {
+      if (filterTerms.length === 0) return [];
+      const orClauses = filterTerms.flatMap((t) => [
+        `title.ilike.%${t}%`,
+        `champion.ilike.%${t}%`,
+        `content.ilike.%${t}%`,
+      ]);
+      const { data, error } = await supabase
+        .from('personal_knowledge')
+        .select(SELECT_COLUMNS)
+        .or(orClauses.join(','))
+        .not('content', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(150);
+      if (error) {
+        console.warn('[personalKnowledgeSearch] DB取得エラー（続行）:', error.message);
+        return [];
+      }
+      return (data || []) as PersonalKnowledgeRecord[];
+    })();
+
+    const [champRows, keywordRows] = await Promise.all([champPromise, keywordPromise]);
+
+    // id で重複排除してマージ
+    const mergedMap = new Map<string, PersonalKnowledgeRecord>();
+    for (const row of [...champRows, ...keywordRows]) {
+      const key = String(row.id);
+      if (!mergedMap.has(key)) mergedMap.set(key, row);
     }
 
-    return rankPersonalKnowledge((data || []) as PersonalKnowledgeRecord[], {
+    return rankPersonalKnowledge(Array.from(mergedMap.values()), {
       ...options,
       myChampionJa,
       enemyChampionJa,
