@@ -128,14 +128,24 @@ function CoachPageContent() {
               試合前の対面設計図から、試合後の深層分析・自動レビュー・振り返りまでを1画面にまとめたAIコーチです（試合中は最前面透過HUD /overlay をご利用ください）。
             </p>
           </div>
-          <Link
-            href="/pregame"
-            className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1.5 shrink-0 self-start sm:self-auto shadow-xs"
-            title="試合前30秒で要点確認できるJG専用ブリーフ画面"
-          >
-            <span>⚡ 試合前ブリーフ (/pregame)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            <Link
+              href="/mypool"
+              className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
+              title="メインJG 6体の苦手対面トップ3と対策要点を一覧確認"
+            >
+              <span>🎯 マイプール対策 (/mypool)</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/pregame"
+              className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
+              title="試合前30秒で要点確認できるJG専用ブリーフ画面"
+            >
+              <span>⚡ 試合前ブリーフ (/pregame)</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
 
         {/* Riot ID バー（スクロール追従 sticky 配置で常に届く） */}

@@ -1,0 +1,398 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  ShieldAlert,
+  RefreshCw,
+  ArrowRight,
+  BookOpen,
+  UserCheck,
+  AlertTriangle,
+  Swords,
+} from 'lucide-react';
+import type { PersonalMatchupMemo } from '@/app/pregame/_pregame/pregameHelpers';
+import type { PersonalMatchupRecord } from '@/lib/mypoolCounters';
+
+interface CounterCardItem {
+  enemyId: string;
+  enemyJpName: string;
+  winRate: number;
+  games: number;
+  personal: PersonalMatchupRecord | null;
+  tacticPoints: string[];
+  personalMemos: PersonalMatchupMemo[];
+  hasSentinelData: boolean;
+}
+
+interface PoolChampionItem {
+  id: string;
+  jpName: string;
+  lolalyticsSlug: string;
+  hasLolalyticsData: boolean;
+  counters: CounterCardItem[];
+}
+
+interface ApiResponse {
+  success: boolean;
+  ddragonVersion: string;
+  source: string;
+  period: string;
+  personalStatus: 'loaded' | 'no_riot_id' | 'error';
+  fetchedAt: string;
+  pool: PoolChampionItem[];
+  error?: string;
+}
+
+const STORAGE_KEY = 'coach_riot_id';
+
+function readSavedRiotId(): string {
+  try {
+    return (
+      localStorage.getItem(STORAGE_KEY) ||
+      localStorage.getItem('scout_own_riot_id') ||
+      localStorage.getItem('soloq_riot_id') ||
+      ''
+    ).trim();
+  } catch {
+    return '';
+  }
+}
+
+export default function MyPoolCountersClient() {
+  const [riotId, setRiotId] = useState('');
+  const [riotIdDraft, setRiotIdDraft] = useState('');
+  const [riotIdError, setRiotIdError] = useState('');
+  const [data, setData] = useState<ApiResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchCounters = useCallback(async (targetRiotId: string) => {
+    setLoading(true);
+    setError('');
+    try {
+      const qs = targetRiotId ? `?summoner=${encodeURIComponent(targetRiotId)}` : '';
+      const res = await fetch(`/api/mypool/counters${qs}`, { credentials: 'include' });
+      const json: ApiResponse = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'マイプール対策データの取得に失敗しました');
+      }
+      setData(json);
+    } catch (e: any) {
+      setError(e?.message || '通信エラーが発生しました');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const saved = readSavedRiotId();
+    if (saved) {
+      setRiotId(saved);
+      setRiotIdDraft(saved);
+    }
+    fetchCounters(saved);
+  }, [fetchCounters]);
+
+  const handleSaveRiotId = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = riotIdDraft.trim();
+    if (!trimmed.includes('#')) {
+      setRiotIdError('「名前#タグ」の形式で入力してください（例: Player#JP1）');
+      return;
+    }
+    setRiotIdError('');
+    try {
+      localStorage.setItem(STORAGE_KEY, trimmed);
+    } catch {}
+    setRiotId(trimmed);
+    fetchCounters(trimmed);
+  };
+
+  const ddragonVer = data?.ddragonVersion || '16.23.1';
+  const champIconUrl = (champId: string) =>
+    `https://ddragon.leagueoflegends.com/cdn/${ddragonVer}/img/champion/${champId}.png`;
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8 pb-20">
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* ヘッダー */}
+        <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+              <ShieldAlert className="w-6 h-6 text-rose-400 shrink-0" />
+              <span>🎯 マイプール対策（JG 固定6体・苦手対面トップ3）</span>
+            </h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              メイン6体の敵JG苦手対面トップ3（Lolalytics勝率低い順）に、個人戦績（キュー別）と対面メモを重ねて1画面で確認できます。
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/pregame"
+              className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1"
+            >
+              <span>⚡ 試合前ブリーフ</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/coach"
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold transition flex items-center gap-1"
+            >
+              <span>🤖 コーチ画面</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => fetchCounters(riotId)}
+              disabled={loading}
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>更新</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Riot ID 状態 & 統計ソース表示 */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold text-zinc-200 flex items-center gap-1">
+                <UserCheck className="w-4 h-4 text-emerald-400" />
+                個人戦績（coach_analyses）:
+              </span>
+              {riotId ? (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-950/50 border border-emerald-700/70 text-emerald-300 font-mono text-[11px]">
+                  {riotId}
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full bg-amber-950/50 border border-amber-700/70 text-amber-300 text-[11px] font-bold">
+                  Riot ID 未登録（登録すると個人戦績を重ねて表示）
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-zinc-500">
+              統計ソース: {data?.source || 'Lolalytics'}（{data?.period || '過去30日 / Emerald+ / Global Ranked (JG対面)'}・サンプル80戦以上）
+            </p>
+          </div>
+
+          <form onSubmit={handleSaveRiotId} className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={riotIdDraft}
+              onChange={(e) => setRiotIdDraft(e.target.value)}
+              placeholder="Riot ID (名前#タグ)"
+              className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 w-48"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition cursor-pointer disabled:opacity-50"
+            >
+              {riotId ? 'ID変更' : 'ID登録'}
+            </button>
+            {riotIdError && <span className="text-[11px] text-rose-400">{riotIdError}</span>}
+          </form>
+        </div>
+
+        {/* 6体クイックジャンプバー */}
+        {data?.pool && (
+          <div className="flex flex-wrap items-center gap-2">
+            {data.pool.map((c) => (
+              <a
+                key={c.id}
+                href={`#pool-${c.id}`}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-500/60 text-xs font-bold text-zinc-200 transition"
+              >
+                <img
+                  src={champIconUrl(c.id)}
+                  alt={c.jpName}
+                  className="w-5 h-5 rounded-md border border-zinc-700"
+                />
+                <span>{c.jpName}</span>
+              </a>
+            ))}
+          </div>
+        )}
+
+        {/* ローディング / エラー */}
+        {loading && !data ? (
+          <div className="py-16 text-center text-sm text-zinc-400">
+            6体分の Lolalytics 統計・対面メモ・個人戦績を読み込み中…
+          </div>
+        ) : error ? (
+          <div className="rounded-2xl border border-rose-800/70 bg-rose-950/30 p-4 text-sm text-rose-300 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        ) : data?.pool ? (
+          <div className="space-y-6">
+            {data.pool.map((champ) => (
+              <section
+                key={champ.id}
+                id={`pool-${champ.id}`}
+                className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 md:p-5 space-y-4 scroll-mt-16"
+              >
+                {/* チャンピオン見出し */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={champIconUrl(champ.id)}
+                      alt={champ.jpName}
+                      className="w-11 h-11 rounded-xl border border-zinc-700 shadow-sm"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-base md:text-lg font-black text-white">{champ.jpName}</h2>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-700/60">
+                          JG
+                        </span>
+                        <span className="text-xs font-mono text-zinc-500">{champ.id}</span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        敵JG 苦手対面トップ3（Lolalytics勝率低い順）
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 苦手対面トップ3 */}
+                {!champ.hasLolalyticsData || champ.counters.length === 0 ? (
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-xs text-zinc-400">
+                    ⚠️ データ不足（Lolalytics の敵JG対面統計を取得できませんでした）
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    {champ.counters.map((counter, idx) => (
+                      <div
+                        key={counter.enemyId}
+                        className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-3">
+                          {/* 敵JGヘッダー & 勝率 */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="text-[11px] font-black px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-300 border border-rose-800/70 shrink-0">
+                                #{idx + 1}
+                              </span>
+                              <img
+                                src={champIconUrl(counter.enemyId)}
+                                alt={counter.enemyJpName}
+                                className="w-8 h-8 rounded-lg border border-zinc-700 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-sm font-black text-white truncate">
+                                  vs {counter.enemyJpName}
+                                </div>
+                                <div className="text-[10px] font-mono text-zinc-500 truncate">
+                                  {counter.enemyId}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="text-sm font-black font-mono text-rose-400">
+                                {counter.winRate.toFixed(1)}%
+                              </div>
+                              <div className="text-[10px] font-mono text-zinc-500">
+                                n={counter.games.toLocaleString()}戦
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 個人戦績（キュー別） */}
+                          <div className="rounded-lg bg-zinc-900/90 border border-zinc-800/90 px-2.5 py-2 space-y-1">
+                            <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                              <Swords className="w-3 h-3 text-amber-400" />
+                              <span>個人戦績（自動振り返り集計）</span>
+                            </div>
+                            {data.personalStatus === 'no_riot_id' ? (
+                              <p className="text-[11px] text-zinc-500">データ不足（Riot ID 未登録）</p>
+                            ) : data.personalStatus === 'error' || !counter.personal ? (
+                              <p className="text-[11px] text-zinc-500">データ不足（取得失敗）</p>
+                            ) : counter.personal.totalGames === 0 ? (
+                              <p className="text-[11px] text-zinc-500">データ不足（対戦記録なし）</p>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                {counter.personal.solo.games > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-200 font-mono">
+                                    Solo/Duo: {counter.personal.solo.wins}勝{counter.personal.solo.losses}敗 ({counter.personal.solo.games}戦)
+                                  </span>
+                                )}
+                                {counter.personal.flex.games > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/70 text-indigo-200 font-mono">
+                                    Flex: {counter.personal.flex.wins}勝{counter.personal.flex.losses}敗 ({counter.personal.flex.games}戦)
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 対策要点（matchup_sentinel） */}
+                          <div className="space-y-1.5">
+                            <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                              <BookOpen className="w-3 h-3 text-sky-400" />
+                              <span>対策要点（matchup_sentinel）</span>
+                            </div>
+                            {counter.tacticPoints.length > 0 ? (
+                              <ul className="space-y-1 text-[11px] text-zinc-200 leading-relaxed list-disc pl-4">
+                                {counter.tacticPoints.map((pt, pIdx) => (
+                                  <li key={pIdx}>{pt}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-[11px] text-zinc-500">
+                                データ不足（対面メモ未登録）
+                              </p>
+                            )}
+                          </div>
+
+                          {/* あなたのメモ（本人のメモ） */}
+                          {counter.personalMemos.length > 0 && (
+                            <div className="rounded-lg bg-amber-950/25 border border-amber-800/50 px-2.5 py-2 space-y-1">
+                              <div className="text-[10px] font-bold text-amber-300">
+                                📝 あなたのメモ
+                              </div>
+                              <ul className="space-y-1 text-[11px] text-amber-100/90 leading-relaxed">
+                                {counter.personalMemos.map((m, mIdx) => (
+                                  <li key={mIdx}>
+                                    <span className="text-[10px] font-mono text-amber-400/80 mr-1">
+                                      [{m.date}]
+                                    </span>
+                                    {m.text}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 詳細導線 */}
+                        <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2 text-[10px]">
+                          <Link
+                            href={`/pregame?my=${encodeURIComponent(champ.id)}&enemy=${encodeURIComponent(counter.enemyId)}`}
+                            className="text-amber-300 hover:underline font-bold"
+                          >
+                            ⚡ 試合前ブリーフで見る
+                          </Link>
+                          <Link
+                            href={`/coach?my=${encodeURIComponent(champ.id)}&enemy=${encodeURIComponent(counter.enemyId)}&lane=JUNGLE`}
+                            className="text-zinc-400 hover:text-white hover:underline"
+                          >
+                            🤖 コーチで深掘り →
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

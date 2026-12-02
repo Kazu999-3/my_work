@@ -352,6 +352,14 @@ export default function PregameBriefClient() {
             </button>
 
             <Link
+              href="/mypool"
+              className="px-2 py-1.5 rounded-xl text-rose-600 hover:text-rose-800 hover:bg-rose-50 text-xs font-bold transition flex items-center gap-0.5"
+              title="メインJG 6体の苦手対面トップ3と対策要点"
+            >
+              <span>🎯 マイプール</span>
+            </Link>
+
+            <Link
               href="/coach"
               className="px-2 py-1.5 rounded-xl text-stone-500 hover:text-stone-900 text-xs font-bold transition flex items-center gap-0.5"
             >
