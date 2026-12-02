@@ -114,6 +114,24 @@ export interface PersonalMatchupMemo {
 const PERSONAL_MEMO_HEADER_RE = /^【本人のメモ\s*\(([^)]+)\)】\s*$/;
 const OTHER_SECTION_HEADER_RE = /^(?:【[^】]+】|##\s*【記事】|---+\s*$)/;
 
+// Pilot 指示文33: matchup_sentinel に混入した過去の分析エラー文言を表示側で弾くためのパターン
+const MATCHUP_ERROR_LINE_PATTERNS: RegExp[] = [
+  /分析中に一時的なエラーが発生した/,
+  /次はもっとうまくやってみせるよ/,
+  /^(?:❌\s*)?エラーが発生しました/,
+  /^情報不足のため判断できません[。.]?$/,
+];
+
+/**
+ * matchup_sentinel.strategy 内の1行が、過去の分析失敗時に混入したエラー文言かどうかを判定する。
+ * 正常な戦術要点には一致させず、表示側ガード専用として /mypool と /pregame で共有する（SPEC 33）。
+ */
+export function isMatchupErrorLine(line: string | null | undefined): boolean {
+  const s = String(line || '').trim();
+  if (!s) return false;
+  return MATCHUP_ERROR_LINE_PATTERNS.some((re) => re.test(s));
+}
+
 /**
  * matchup_sentinel.strategy から「【本人のメモ (日付)】」ブロックだけを抽出し、
  * 新しい順（末尾が最新）で最大 maxCount 件返す。
@@ -201,13 +219,13 @@ export function extractKeyMatchupPoints(
 ): string[] {
   const points: string[] = [];
 
-  // ① matchup_sentinel の直接メモがあれば最優先（ただし「本人のメモ」は別枠表示のため除外）
+  // ① matchup_sentinel の直接メモがあれば最優先（ただし「本人のメモ」と分析エラー文言は除外）
   const genericStrategy = stripPersonalMatchupMemos(sentinelStrategy);
   if (genericStrategy) {
     const lines = genericStrategy
       .split(/\n+/)
       .map((l) => l.replace(/^[・\-\*\d\.\s]+/, '').trim())
-      .filter((l) => l && !OTHER_SECTION_HEADER_RE.test(l));
+      .filter((l) => l && !OTHER_SECTION_HEADER_RE.test(l) && !isMatchupErrorLine(l));
     for (const l of lines) {
       if (points.length < 3 && l.length > 5) points.push(l);
     }

@@ -102,6 +102,32 @@ describe('mypoolCounters (Pilot 指示文32)', () => {
     assert.equal(empty.personalMemos.length, 0);
   });
 
+  it('extractCounterTacticsAndMemos: 分析エラー文言のみのエントリはデータ不足扱いになり、正常な要点は除外しない (SPEC 33)', () => {
+    const onlyErrorWithIcon = extractCounterTacticsAndMemos(
+      '❌ 分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。',
+    );
+    assert.equal(onlyErrorWithIcon.hasSentinelData, false);
+    assert.deepEqual(onlyErrorWithIcon.tacticPoints, []);
+
+    const onlyErrorPlain = extractCounterTacticsAndMemos(
+      '分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。',
+    );
+    assert.equal(onlyErrorPlain.hasSentinelData, false);
+    assert.deepEqual(onlyErrorPlain.tacticPoints, []);
+
+    const mixedWithValid = extractCounterTacticsAndMemos([
+      '❌ 分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。',
+      '- 序盤のシン・ジャオのLv3インベードを警戒し、対角スタートを選ぶ',
+      '【本人のメモ (2026-12-02)】',
+      'Eを温存して突進に合わせて止めると勝てた',
+    ].join('\n'));
+    assert.equal(mixedWithValid.hasSentinelData, true);
+    assert.deepEqual(mixedWithValid.tacticPoints, [
+      '序盤のシン・ジャオのLv3インベードを警戒し、対角スタートを選ぶ',
+    ]);
+    assert.equal(mixedWithValid.personalMemos.length, 1);
+  });
+
   it('findSentinelStrategyForPair: 該当ペアのstrategyを表記ゆれ込みで見つける', () => {
     const j4 = MY_POOL_CHAMPIONS.find((c) => c.id === 'JarvanIV')!;
     const rows = [

@@ -2,6 +2,7 @@ import { normalizeChampionName } from './championNames';
 import {
   extractPersonalMatchupMemos,
   stripPersonalMatchupMemos,
+  isMatchupErrorLine,
   type PersonalMatchupMemo,
 } from '@/app/pregame/_pregame/pregameHelpers';
 
@@ -182,7 +183,13 @@ export function extractCounterTacticsAndMemos(strategyText: string | null | unde
   const lines = genericBody
     .split(/\r?\n/)
     .map((line) => line.replace(/^[-*•・\d.\s#]+/, '').trim())
-    .filter((line) => line.length >= 6 && !/^【.*】$/.test(line) && !/^---+$/.test(line));
+    .filter(
+      (line) =>
+        line.length >= 6 &&
+        !/^【.*】$/.test(line) &&
+        !/^---+$/.test(line) &&
+        !isMatchupErrorLine(line),
+    );
 
   const tacticPoints: string[] = [];
   for (const line of lines) {

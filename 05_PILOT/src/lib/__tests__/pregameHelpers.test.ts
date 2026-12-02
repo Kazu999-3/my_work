@@ -4,6 +4,7 @@ import {
   extractKeyMatchupPoints,
   extractPersonalMatchupMemos,
   stripPersonalMatchupMemos,
+  isMatchupErrorLine,
   getEarlyJunglePlan,
   evaluateGankLanes,
   getChampionGankProfile,
@@ -282,4 +283,19 @@ test('extractKeyMatchupPoints - personal-memo-only strategy falls back to generi
   const genericPoints = extractKeyMatchupPoints('JarvanIV', 'LeeSin', onlyPersonal);
   assert.ok(genericPoints.length > 0);
   assert.ok(genericPoints.every((p) => !p.includes('自分だけの極秘メモ')));
+});
+
+test('isMatchupErrorLine & extractKeyMatchupPoints - filters out analysis error texts (SPEC 33)', () => {
+  assert.equal(isMatchupErrorLine('❌ 分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。'), true);
+  assert.equal(isMatchupErrorLine('分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。'), true);
+  assert.equal(isMatchupErrorLine('情報不足のため判断できません'), true);
+  assert.equal(isMatchupErrorLine('Lv3スカトルは無理に争わず逆サイドのフルクリアを優先する'), false);
+
+  const points = extractKeyMatchupPoints(
+    'Zyra',
+    'XinZhao',
+    '❌ 分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。',
+  );
+  assert.ok(points.length > 0);
+  assert.ok(points.every((p) => !p.includes('分析中に一時的なエラーが発生した')));
 });
