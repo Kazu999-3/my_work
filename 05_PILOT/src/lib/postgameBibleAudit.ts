@@ -104,13 +104,16 @@ export function auditTacticalBible(
   });
 
   // 3. 【D14】08:00 ヴォイドグラブ争奪
+  const allyPids: number[] = (match.participants || [])
+    .filter((p: any) => p.teamId === myTeamId)
+    .map((p: any) => p.participantId);
   let grubsKilledByTeam = 0;
   for (const f of frames) {
     for (const ev of f.events || []) {
       const tsSec = ev.timestamp / 1000;
       if (tsSec >= 480 && tsSec <= 840) {
-        if (ev.type === 'ELITE_MONSTER_KILL' && ev.monsterSubType === 'HORDE') {
-          if (ev.killerTeamId === myTeamId) {
+        if (ev.type === 'ELITE_MONSTER_KILL' && ev.monsterType === 'HORDE') {
+          if (allyPids.includes(ev.killerId) || ev.killerTeamId === myTeamId) {
             grubsKilledByTeam++;
           }
         }
