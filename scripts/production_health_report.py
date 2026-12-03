@@ -528,9 +528,11 @@ def check_rls_regressions(r: Report, cur):
 
 
 # ---------------------------------------------------------------- 保守
-def prune_revisions(r: Report, cur, keep_per_target=5, older_than_days=90):
+def prune_revisions(r: Report, cur, keep_old=1, older_than_days=90, keep_mid=3, mid_days=30):
     """変更履歴は変更のたびに本文全体の前後を保存するため容量を食う。
-    90日を過ぎたものは、対象(target_type, target_key, field)ごとに最新 keep_per_target 件だけ残して消す。"""
+    2026-12-03見直し: 従来の「90日超・最新5件残し」では1対象5件以下の履歴が多く0件削除が続いていたため、
+    90日超は対象(target_type, target_key, field)ごとに最新 keep_old 件(既定1件)、
+    30日超は最新 keep_mid 件(既定3件)だけ残して削除する。"""
     cur.execute("""
         with ranked as (
           select id, row_number() over (partition by target_type, target_key, field order by created_at desc) rn
@@ -538,11 +540,15 @@ def prune_revisions(r: Report, cur, keep_per_target=5, older_than_days=90):
         )
         delete from knowledge_revisions k
         using ranked
-        where k.id = ranked.id and ranked.rn > %s and k.created_at < now() - make_interval(days => %s)
-    """, (keep_per_target, older_than_days))
+        where k.id = ranked.id
+          and (
+            (ranked.rn > %s and k.created_at < now() - make_interval(days => %s))
+            or (ranked.rn > %s and k.created_at < now() - make_interval(days => %s))
+          )
+    """, (keep_old, older_than_days, keep_mid, mid_days))
     deleted = cur.rowcount
     r.add(OK, "保守: 変更履歴の間引き",
-          f"{older_than_days}日超・対象ごとに最新{keep_per_target}件を残して {deleted}件を削除")
+          f"{older_than_days}日超(最新{keep_old}件残し)・{mid_days}日超(最新{keep_mid}件残し)で {deleted}件を削除")
 
 
 # ---------------------------------------------------------------- 出力

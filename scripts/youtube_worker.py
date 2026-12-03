@@ -134,6 +134,11 @@ MAX_VIDEO_ANALYSIS_SEC = int(os.environ.get("MAX_VIDEO_ANALYSIS_SEC", "2100"))
 MAX_VIDEO_CHUNKS = int(os.environ.get("MAX_VIDEO_CHUNKS", "3"))
 # 区間の間隔。無料枠の 1分あたり25万トークン を超えないよう1分以上空ける
 VIDEO_CHUNK_INTERVAL_SEC = int(os.environ.get("VIDEO_CHUNK_INTERVAL_SEC", "65"))
+# Gemini映像解析APIの1回あたりのHTTPタイムアウト（秒）。
+# google-genai の HttpOptions.timeout は既定 None（無期限待機）のため、応答が詰まると
+# PCデーモンの2400秒強制終了まで40分間ハングし続けていた（2026-12-03実測）。
+# 既定300秒（5分）で打ち切り、ハングによる2400秒強制終了を根絶する。
+VIDEO_API_TIMEOUT_SEC = int(os.environ.get("VIDEO_API_TIMEOUT_SEC", "300"))
 DURATION_UNKNOWN = 99999
 # Pilot 指示文41: 「字幕なし」かつ「2時間超」の長尺動画（ライブ配信アーカイブ等）は
 # Whisper上限超過・映像解析2400秒タイムアウトで失敗がほぼ確実なため自動解析の対象から外す。
@@ -496,7 +501,21 @@ def enrich_summary_with_timestamps(summary, key_clips, video_url):
     return enriched
 
 
-def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None, extra_instructions=""):
+def _is_timeout_error(err) -> bool:
+    if isinstance(err, TimeoutError):
+        return True
+    name = type(err).__name__.lower()
+    err_str = str(err).lower()
+    return (
+        "timeout" in name
+        or "timed out" in err_str
+        or "deadline_exceeded" in err_str
+        or "deadline exceeded" in err_str
+        or "readtimeout" in err_str
+    )
+
+
+def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None, extra_instructions="", run_started=None):
     """YouTube URL を Gemini に直接渡して解析する。
 
     字幕も音声も無い動画（テロップのみ・実況なし）でも中身を読み取れる。
@@ -512,7 +531,10 @@ def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None,
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=GEMINI_KEY)
+    client = genai.Client(
+        api_key=GEMINI_KEY,
+        http_options=types.HttpOptions(timeout=VIDEO_API_TIMEOUT_SEC * 1000),
+    )
     head = f"動画タイトル: {title}\nチャンネル: {channel}\n\n"
     if extra_instructions:
         # 承認画面の「再解析」から呼ばれた時の追加指示（理由・深掘りしたい観点・前回の記事）
@@ -521,7 +543,7 @@ def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None,
     known = bool(duration_sec) and duration_sec < DURATION_UNKNOWN
 
     if not is_short and known and MAX_VIDEO_ANALYSIS_SEC < duration_sec <= MAX_VIDEO_ANALYSIS_SEC * MAX_VIDEO_CHUNKS:
-        return _analyze_video_in_chunks(client, types, url, head, prompt_text, title, int(duration_sec))
+        return _analyze_video_in_chunks(client, types, url, head, prompt_text, title, int(duration_sec), run_started=run_started)
 
     clip_end = None
     if not is_short and (not known or duration_sec > MAX_VIDEO_ANALYSIS_SEC):
@@ -533,6 +555,8 @@ def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None,
     except Exception as e:
         if _is_quota_error(e):
             raise GeminiQuotaExceeded(str(e)[:200]) from e
+        if _is_timeout_error(e):
+            raise TimeoutError(f"Gemini映像解析がタイムアウトしました（上限 {VIDEO_API_TIMEOUT_SEC}秒）: {str(e)[:120]}") from e
         raise
     return _finish_video_result(res, (res.text or "").strip(), url, is_short)
 
@@ -555,7 +579,7 @@ def _ts_to_sec(ts):
     return None
 
 
-def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, duration_sec):
+def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, duration_sec, run_started=None):
     """35分ずつ区切って映像解析し、区間ごとの結果を1本の記事にまとめる。
 
     無料枠は1分あたり約25万トークンなので、区間の間は VIDEO_CHUNK_INTERVAL_SEC 空ける。
@@ -569,6 +593,10 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
         start = i * MAX_VIDEO_ANALYSIS_SEC
         end = min(duration_sec, (i + 1) * MAX_VIDEO_ANALYSIS_SEC)
         if i > 0:
+            if run_started is not None and time.time() - run_started > RUN_TIME_BUDGET_SEC:
+                stopped_reason = "実行時間予算の到達"
+                print(f"  ⏱ 実行時間予算（{RUN_TIME_BUDGET_SEC}秒）に達したため区間{i + 1}/{n}以降は打ち切り、読めた{len(results)}区間で記事を作ります", file=sys.stderr)
+                break
             time.sleep(VIDEO_CHUNK_INTERVAL_SEC)
         chunk_head = head + (
             f"（この映像は動画全体（{duration_sec // 60}分）のうち {_fmt_ts(start)}〜{_fmt_ts(end)} の区間です。"
@@ -580,8 +608,14 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
             if i == 0:
                 if _is_quota_error(e):
                     raise GeminiQuotaExceeded(str(e)[:200]) from e
+                if _is_timeout_error(e):
+                    raise TimeoutError(f"Gemini映像解析（区間1/{n}）がタイムアウトしました（上限 {VIDEO_API_TIMEOUT_SEC}秒）: {str(e)[:120]}") from e
                 raise
-            stopped_reason = "Geminiの利用上限" if _is_quota_error(e) else f"エラー（{str(e)[:80]}）"
+            stopped_reason = (
+                "Geminiの利用上限" if _is_quota_error(e)
+                else f"タイムアウト（上限 {VIDEO_API_TIMEOUT_SEC}秒）" if _is_timeout_error(e)
+                else f"エラー（{str(e)[:80]}）"
+            )
             if _is_quota_error(e):
                 _set_quota_pause(str(e))
             print(f"  ⚠️ 区間{i + 1}/{n}で{stopped_reason}のため打ち切り、読めた{len(results)}区間で記事を作ります", file=sys.stderr)
@@ -867,7 +901,7 @@ def main():
             if (ENABLE_VIDEO_ANALYSIS_ALWAYS or is_short) and ENABLE_VIDEO_ANALYSIS:
                 print(f"  🎬 映像解析で読み取ります ({'Shorts特化' if is_short else '常用設定'}): {vid}")
                 try:
-                    a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=it.get("duration_sec"))
+                    a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=it.get("duration_sec"), run_started=run_started)
                 except Exception as ve:
                     print(f"  ⚠️ 映像解析に失敗: {ve}。字幕取得へフォールバックします。", file=sys.stderr)
                     a = None
@@ -928,7 +962,7 @@ def main():
             # ④ 通常動画で字幕・Whisperが取れなかった場合は映像解析
             if a is None and not transcript and ENABLE_VIDEO_ANALYSIS:
                 print(f"  🎬 字幕が無いので映像解析で読み取ります: {vid}")
-                a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=it.get("duration_sec"))
+                a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=dur, run_started=run_started)
 
             if a is None:
                 if not transcript:
@@ -944,7 +978,7 @@ def main():
                     if not ENABLE_VIDEO_ANALYSIS:
                         raise NoTranscript(str(ve)) from ve
                     print(f"  ⚠️ {ve}。映像解析で読み直します", file=sys.stderr)
-                    a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=it.get("duration_sec"))
+                    a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=dur, run_started=run_started)
 
             # 🏷️ 鮮度ガード（検索汚染防止＆アーカイブ分離原則 / ジョージぱぱ原則）
             freshness = check_video_freshness(it.get("published_at"), it.get("title") or "")

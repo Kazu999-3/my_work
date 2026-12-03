@@ -1,4 +1,332 @@
+## 📅 2026-12-03（木）
+
+### ⚡ 【Operations / Health】健康診断の異常（2400秒強制終了）＆注意（DB容量82%）の根本修正
+
+**概要**:
+毎朝の健康診断（2026-12-03 01:58 JST）で検知された異常1件（`youtube_queue_process` 2400秒タイムアウト強制終了 ×5件）と注意1件（DB容量 `410MB / 500MB (82%)`・うち変更履歴 `135MB`）を実測調査し、根本修正を実装・デプロイした。
+
+1. **異常1件の根本原因と修正（`scripts/youtube_worker.py`）**:
+   - **実測事実**: 17:59開始の `youtube_worker.py`（PID 18436）が30分以上経過しているのに累計CPU時間 `1.96秒`・子プロセスなしで完全ハングしている現行犯を確認。`google.genai.Client` に `http_options` のタイムアウト指定が無く（既定 `None`＝無期限待機）、Gemini 映像解析の応答待ちが返らないまま PC デーモンの2400秒強制終了まで固まり続けていた。
+   - **修正内容**:
+     - `VIDEO_API_TIMEOUT_SEC`（既定 `300秒`＝5分）を新設し、`genai.Client(..., http_options=types.HttpOptions(timeout=VIDEO_API_TIMEOUT_SEC * 1000))` を設定。
+     - `_is_timeout_error` を追加し、タイムアウト時は `TimeoutError` として安全に切り上げるよう変更。
+     - `_analyze_video_in_chunks` の各チャンク開始前に `RUN_TIME_BUDGET_SEC`（25分）を確認し、予算超過前に打ち切って解析済み区間で記事化するガードを追加。
+     - `resolve_video_duration_sec` で取得済みの `dur` を `gemini_analyze_video` へ引き渡すよう修正。
+   - **不採用案（没理由）**: PCデーモンのタイムアウト（2400秒）をさらに延長する案は、無期限ハングの根本解決にならず40分以上の閉塞を悪化させるため不採用。
+2. **注意1件の根本原因と修正（`scripts/production_health_report.py`, `04_PORTAL/supabase/migrations/144_purge_old_analytics_and_revisions.sql`）**:
+   - **実測事実**: `knowledge_revisions`（8,123件・135MB）は90日超が4,758件(59%)あるものの、対象あたり5件以下の履歴が多く現行の「90日超・最新5件残し」では0件削除が続いていた。さらに `champion_build_samples`（142,839行、集計RPCは直近30日のみ参照）・`knowledge_usage_log`（36,108行）・`rank_benchmark_samples`（15,412行）が削除されず毎日 `+1.3MB` 増加していた。
+   - **修正内容**:
+     - `prune_revisions` を「90日超は最新1件残し・30日超は最新3件残し」へ見直し。
+     - マイグレーション `144_purge_old_analytics_and_revisions.sql` を追加し、上記3テーブルの古い計測データ（ビルド／ランクは60日超、参照ログは90日超）と変更履歴を毎週日曜 17:15 UTC（DBバックアップ前）に `pg_cron` で自動パージ＆初回分を即時パージ。
+3. **検証**:
+   - `py_compile` 通過、`_is_timeout_error`・`HttpOptions(timeout=300000)`・チャンク予算打ち切り・長尺ガード回帰の全境界値テスト PASS。
+
+**再利用可能な3行ナレッジ**:
+1. `google-genai` SDK の `HttpOptions.timeout` は既定 `None`（無期限待機）かつ単位が **ミリ秒** のため、映像解析など長時間APIでは必ず明示的に `timeout=秒数 * 1000` を設定する。
+2. 変更履歴の間引きで `row_number() > 5` のような件数条件を付けると、更新頻度が低い対象（5件以下）の古い履歴が永久に残って0件削除になるため、長期経過分は最新1件残しへ段階的に絞る。
+3. PostgreSQL の `DELETE` だけでは `pg_total_relation_size`（物理ディスク容量）が減らないため、大量パージ後は `VACUUM FULL` を1回実行して領域をOSへ返却する。
+
+- `[要検証]`: ① 翌朝（2026-12-04）の健康診断で `youtube_queue_process` の2400秒強制終了が0件になっていること、② `migrate.yml` 適用＋`VACUUM FULL` 実行後に DB容量が 410MB (82%) から大幅に縮小し「注意」が解消されること。
+- `[継続ウォッチ]`: 5分タイムアウト（`VIDEO_API_TIMEOUT_SEC=300`）で正常な35分動画の映像解析が誤って切られないか（必要なら `420`〜`480` 秒へ微調整）。
+- `[発信候補]`: CPU使用率0%で40分ハングするAI動画解析ワーカーをプロセス監視＋SDKタイムアウト単位（ms）で現行犯特定・根絶した実録。
+
+---
+
+### ⚡ 【GitHub Actions】SoloQ Coach Daily の定期実行時刻を 05:23 JST へ変更（Pilot 指示文43）
+
+**概要**:
+Pilot 指示文43（`05_PILOT/docs/specs/43-coach-daily-cron-time-shift.md`）およびユーザー承認に基づき、初回スケジュール実行（2026-12-03 05:10 JST）が不発だった `.github/workflows/soloq-coach-daily.yml` の実行時刻を、GitHub Actions の混雑帯を避けた **05:23 JST** へ変更した（エンドポイント・生成内容・`workflow_dispatch` は未変更）。
+
+1. **変更内容**:
+   - `.github/workflows/soloq-coach-daily.yml`: `schedule.cron` を `'10 20 * * *'` から `'23 20 * * *'`（毎日 05:23 JST）へ変更し、コメントの時刻表記と変更経緯を同期。
+2. **確認状況（2026-12-03 16:31 JST 実測）**:
+   - `gh run list --workflow=soloq-coach-daily.yml`: 履歴は 2026-12-02 の手動実行（`46800399738`）1件のみで、2026-12-03 05:10 JST のスケジュール実行は未発火を確認。
+   - 変更後の翌朝（2026-12-04 05:23 JST）のスケジュール実行が履歴に残るかを翌日に確認する。
+
+**再利用可能な3行ナレッジ**:
+1. GitHub Actions の `schedule` は毎時00分・10分・15分・30分などのキリの良い時刻に混雑してドロップされやすいため、`23` のような半端な分へずらすのが定石。
+2. ワークフローの時刻変更時は `cron` 式だけでなくファイル内コメントの JST 表記と変更理由も同時に更新し、後から意図を追えるようにしておく。
+3. スケジュール変更の完了確認は push 時点ではなく、翌朝の `gh run list --workflow=...` で `schedule` イベントの発火実測をもって完了とする。
+
+- `[要検証]`: 2026-12-04 05:23 JST の `soloq-coach-daily.yml` スケジュール実行が `gh run list` 上で発火・成功していること（不発だった場合はその旨と次の打ち手を本ログへ追記）。
+- `[継続ウォッチ]`: 05:23 JST 変更後の日次スケジュール実行の安定性。
+- `[発信候補]`: GitHub Actions の cron 取りこぼし対策（混雑分を避けたオフセット設定）。
+
+---
+
 ## 📅 2026-12-02（水）
+
+### ⚡ 【Operations / 05_PILOT】キュー残件処置・長尺字幕なしガード・承認滞留サマリー内訳修正（Pilot 指示文41・42）
+
+**概要**:
+Pilot 指示文41（`41-queue-disposition-and-long-video-guard.md`、2026-12-02 ユーザー決定）および指示文42（`42-review-backlog-breakdown-fix.md`）に基づき、本番キュー残件のクローズ処置・長尺動画ガードの実装・承認滞留サマリー内訳ズレの修正を実施した。
+
+1. **指示文41：残件のDB処置（実測検証済）**:
+   - `youtube_queue` エラー6件（`GPTZzZFuNhI`, `T0VpCp3yfmQ`, `SckMDiJpYi4`, `_hW46yZhueY`, `z5bI386DSxo`, `tSoHiiU5nD8`）を `manually_closed` へ更新 ➔ 処置後の残エラー件数 **0件** を実測確認。
+   - `edge_tasks` ゾンビ `article_reanalyze` 2件（`b893e5f4-a027-43d0-862e-7a06c2fc3f8c`, `4ff5e42c-b0aa-4297-bb03-ed899503bea4`）の `status` を `cancelled` へ更新（`result` カラムは未変更・完全保持）➔ 処置後の `running` 件数 **0件** を実測確認。
+2. **指示文41：長尺動画ガード（`scripts/youtube_worker.py`）**:
+   - 定数 `MAX_NO_SUBTITLE_VIDEO_SEC = 7200`（既定2時間・環境変数で変更可能）、`should_block_long_no_subtitle_video`、`resolve_video_duration_sec` を追加。
+   - 字幕取得後に「字幕なし」かつ「2時間超（>7200秒）」と判定された動画は、Whisper・映像解析へ進まず `status = 'manually_closed'` かつタイトル末尾に `[スキップ: 長尺・字幕なし（◯◯分 > 120分）]` を付けて除外する。字幕ありの長尺動画・長さ不明・ちょうど2時間以下は対象外。
+   - Python 境界値アサーション（7200秒OK / 7201秒字幕なしブロック / 10800秒字幕ありOK / None・`DURATION_UNKNOWN` OK）全件 PASS。
+3. **指示文42：承認滞留サマリーの内訳ズレ修正**:
+   - `05_PILOT/src/app/admin/review/_review/backlogSummary.ts` / `ReviewBacklogSummary.tsx` / `admin/review/page.tsx` / `api/knowledge/review/route.ts`:
+     - ページング後50件のみを独自ラベルで集計していた不具合を修正し、API 側で全件（`enrichedItems`）から絞り込み側と完全に同一の3区分（`チャンプ確定` / `複数チャンプ` / `チャンプ未定`）を集計した `backlogSummary` を返却するよう変更（3区分合計 === 承認待ち総数、チャンプ確定がある場合はチャンピオン別内訳も併記。絞り込み側の表示は未変更）。
+4. **検証**:
+   - `05_PILOT` 単体テスト全147件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30 静的ページ生成）。
+
+**再利用可能な3行ナレッジ**:
+1. ページネーションがある管理一覧の上部サマリーは、フロント側の表示配列（先頭N件）ではなく API 側の全件配列から同一の分類関数で集計して返却することで、総数と内訳の食い違いを構造的に根絶できる。
+2. 長尺動画のタイムアウト多発対策は「長尺を一律禁止」するのではなく「字幕なし×閾値超（2時間超）」に絞ることで、字幕ありの長尺配信を活かしつつ確実に失敗するケースだけを入口で止められる。
+3. DBの異常残件を処置した際は、更新直後に `status=error` 件数と `status=running` 件数を実測クエリで 0 件確認まで済ませることで、処置漏れを確実に防げる。
+
+- `[要検証]`: 本番の `/admin/review` にて滞留サマリーの内訳3区分（チャンプ確定／複数チャンプ／チャンプ未定）が絞り込み側の件数と一致し、合計が承認待ち総数と一致すること、および管理画面の「処理中」表示が消えていること。
+- `[継続ウォッチ]`: 今後の `youtube_queue_process` 実行において 2400 秒タイムアウト強制終了が減少し、長尺・字幕なし動画が `[スキップ: 長尺・字幕なし]` として正常除外されること。
+- `[発信候補]`: AI動画解析ワーカーの40分強制終了を「字幕有無×動画長」の軽量事前ガードで防ぐ運用設計。
+
+---
+
+### ⚡ 【05_PILOT / Operations】HUD 敵JGトラッキング・記事承認滞留サマリー・動画キュー残件調査（Pilot 指示文38・39・40）
+
+**概要**:
+Pilot 指示文38（`38-hud-enemy-jg-tracker.md`）・指示文39（`39-review-backlog-visibility.md`）・指示文40（`40-video-queue-leftovers-investigation.md`）およびロードマップ項目（3・4・11）のユーザー決定に基づき、3件を一括実施した。
+
+1. **指示文38：HUD（`/overlay`）敵JGトラッキング支援**:
+   - `05_PILOT/src/lib/hudEnemyJgTracker.ts` / `EnemyJgTrackerCard.tsx` / `overlay/page.tsx`:
+     - 敵JGの **フラッシュ（300秒）・スマイト（90秒チャージ目安）・アルティメット（DataDragon `champion/<id>.json` の `spells[3].cooldown` を敵JGの現在レベルに応じて参照）** のワンタップ手動カウントダウンタイマーを実装（「手動タイマー・目安／自動検出ではない」旨を明記、残り10秒以下で点滅強調、終了後は「使用可能(目安)」＋再押下で再開）。
+     - **敵JG目撃ログ**（トップ側／ボット側／川、`gameTimeSec` 自動記録、直近の目撃場所・ゲーム内時刻・経過時間を表示）。
+     - 試合終了・新試合開始・敵JG変更時に自動リセット（メモリ保持のみ・DB保存なし。既存のJGレーダー・レーン主導権表示は未変更）。
+   - `hudEnemyJgTracker.test.ts`: 敵JG特定、レベル別ウルトCD解決、カウントダウン・10秒以下強調・終了判定、時刻整形の4テストを追加・PASS（実試合での最終確認はユーザータイミングに委ねる）。
+2. **指示文39：記事承認画面（`/admin/review`）の滞留見える化**:
+   - `05_PILOT/src/app/admin/review/_review/backlogSummary.ts` / `ReviewBacklogSummary.tsx` / `admin/review/page.tsx`:
+     - 承認画面の上部に滞留サマリー（承認待ち総数・最古の承認待ち日数・チャンピオン別件数内訳バッジ）を追加。
+     - 既定の古い順（`created_asc`）および B-11 の確認ダイアログ（複数チャンピオン記事・Aキー承認）はそのまま維持し、チャンピオン別内訳からの絞り込み＋「同一チャンプでまとめる（各グループ内も古い順）」切替を追加。
+   - `reviewBacklogSummary.test.ts`: 総数・最古日数・チャンピオン別集計および古い順グルーピングの3テストを追加・PASS。
+3. **指示文40：動画解析キュー残件3点の調査（調査のみ・処置なし）**:
+   - 確認済み事実と推測を分離した調査レポートを `02_FACTORY/REPORTS/spec40_video_queue_leftovers_report.md` に作成：
+     - ① エラー6件：`403 PERMISSION_DENIED` ×2件（`GPTZzZFuNhI` / `T0VpCp3yfmQ`、配信アーカイブ由来。1回再試行またはクローズ）、字幕+Whisper失敗 ×3件＋字幕不可 ×1件（いずれも `hybradge` 長時間配信アーカイブ。再試行見込み低くクローズ推奨）。
+     - ② 27日「処理中」表示の `article_reanalyze`：2件（`b893e5f4...` / `4ff5e42c...`）とも 2026-11-07 に旧モデル429で終了済み・25日以上更新なしの**ゾンビレコード（表示残骸）**と確認。
+     - ③ 直近24時間の2400秒強制終了：`d72d777c...`（JST 12/02 00:44〜01:24）。直近50件の失敗中33件がタイムアウト強制終了で、長時間配信アーカイブ混入時に単一動画処理が2400秒を超過して集中発生する傾向。
+4. **検証**:
+   - `05_PILOT` 単体テスト全146件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30 静的ページ生成）。
+
+**再利用可能な3行ナレッジ**:
+1. Live Client API で取得できない敵スキルCDは、無理に自動推測せず `gameTimeSec` 基準のワンタップ手動タイマー（DataDragon基本値・目安明記）に徹することで、実戦での信頼性と視認性を両立できる。
+2. 滞留管理画面では「総数＋最古日数＋カテゴリ別内訳」を最上部に置き、カテゴリクリックで即絞り込み＋古い順グルーピング切替を用意すると、安全確認（B-11）を緩めずに処理速度を上げられる。
+3. 運用異常の調査レポートでは「DBで確認できた事実」と「ログ欠損に伴う原因の見立て（推測）」を明確に分離し、処遇案（再試行／クローズ／放置）を並べることで、人間の最終判断が最速化する。
+
+- `[要検証]`: ① 実試合中の `/overlay` で敵JGのフラッシュ／ウルト／スマイト手動タイマーと目撃ログが正常に動き、試合終了でリセットされること、② `/admin/review` の滞留サマリー表示と B-11 確認ダイアログの維持。
+- `[継続ウォッチ]`: SPEC 40 調査レポートの残件3点（エラー6件・ゾンビ `article_reanalyze` 2件・2400秒タイムアウト対策）についてのユーザー処遇判断。
+- `[発信候補]`: APIで取れない情報を「手動ワンタップ×DataDragon基本値（目安）」で実用化した試合中HUDトラッカー設計。
+
+---
+
+### ⚡ 【05_PILOT / YouTube Queue】/pregame 自動ポーリング・VOD検証導線・対象4体ハイエロリプレイ登録（Pilot 指示文35・36・37）
+
+**概要**:
+Pilot 指示文35（`35-pregame-auto-polling.md`）・指示文36（`36-vod-review-path.md`）・指示文37（`37-top-player-replay-analysis.md`）および各ロードマップ項目（1・7・14）のユーザー決定に基づき、3件を一括実施した。
+
+1. **指示文35：`/pregame` の自動検出ポーリング**:
+   - `05_PILOT/src/app/pregame/_pregame/pregameHelpers.ts`: `PREGAME_POLL_INTERVAL_MS = 30_000` および実行条件判定の純粋関数 `shouldRunPregamePolling` を実装（Riot ID 読み込み＆登録済み・未検出・ポーリング有効・タブ表示中の全条件を満たすときのみ稼働）。
+   - `05_PILOT/src/app/pregame/_pregame/PregameBriefClient.tsx`: 30秒間隔の自動検出、`visibilitychange` によるタブ非表示時の自動停止＆復帰再開、ライブ検出成功時の自動停止、「自動検出中（30秒間隔・最終確認 HH:MM）」表示と「自動検出を止める／再開」ボタンを追加（手動の「再検出」ボタンは維持）。
+   - 単体テスト（`pregameHelpers.test.ts`）にて、全条件OK・ID未登録・検出済・タブ非表示・停止操作の各ケースを検証済み（実試合での切り替わり確認はユーザータイミングに委ねる）。
+2. **指示文36：自動振り返りからの VOD 検証ポイント導線整備**:
+   - `05_PILOT/src/app/coach/CoachReviewPanel.tsx` / `PostGameTab.tsx`: 自動振り返りの各行に「🎬 この試合の深層分析・VOD検証を見る」ボタンを追加し、対象 `matchId` を特定した状態で深層分析セクション（`#postgame-deep-analytics`）へ自動遷移・スクロールし、VOD検証タブを開く導線を実装。
+   - `05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx` / `VodReviewPointsCard.tsx`: 試合見出しに日時（`MM/DD HH:MM`）を追加し、タイムライン不足等で VOD 検証ポイントを生成できない試合でもタブが消えず「⚠️ データ不足」の理由を明示するよう改修。
+3. **指示文37：対象4体の最強格JGリプレイ登録 ＆ 一覧レポート**:
+   - ユーザー判断（負荷控えめで各1本・ザイラ／ジャーヴァンIV優先）に基づき、すべて現行パッチ `26.23` の Challenger リプレイ動画を既存 `youtube_queue` へ登録完了：
+     - **ザイラ (Zyra)**: `kTjeaOE8Tu8`（KR Challenger / Patch 26.23 / `priority: medium`）
+     - **ジャーヴァンIV (JarvanIV)**: `SupxTG6K7VI`（EUW Challenger / Patch 26.23 / `priority: medium`）
+     - **ウーコン (MonkeyKing)**: `NofGiPKl67Q`（EUW Challenger / Patch 26.23 / `priority: low`）
+     - **リリア (Lillia)**: `B6LE2VCrQZ8`（NA Challenger / Patch 26.23 / `priority: low`）
+   - 登録一覧・出所・区別方針を `02_FACTORY/REPORTS/spec37_top_player_replay_report.md` に保存（解析は既存ワーカーの映像直接解析 `gemini-3.5-flash` により順次自動処理）。
+4. **検証**:
+   - `05_PILOT` 単体テスト全139件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30 静的ページ生成）。
+
+**再利用可能な3行ナレッジ**:
+1. ポーリングの稼働条件（ID登録・未検出・ユーザー有効化・タブ可視性）を純粋関数 `shouldRunPregamePolling` へ分離しておくと、ブラウザAPI（`setInterval` / `visibilitychange`）に依存せず単体テストで全境界条件を保証できる。
+2. タイムライン欠損時に分析タブ自体を隠すと「壊れた・消えた」と誤認されるため、タブを残した上で専用のデータ不足理由カードを表示する方が自己検証導線として安全。
+3. 字幕なしハイエロリプレイを既存キューへ投入する際は、タイトル先頭に `[最強格リプレイ]` を付与しつつ優先度を主力（`medium`）とサブ（`low`）で分けることで、通常キューやクォータを圧迫せずに出所識別も両立できる。
+
+- `[要検証]`: ① `/pregame` を開いたまま実試合に入った際の30秒自動検出とタブ非表示時の停止、② `/coach?tab=postgame` の自動振り返り行から VOD 検証リストへの1クリック遷移、③ 登録した4本のリプレイが `youtube_worker.py` により `completed` へ進みライブラリへ蓄積されること。
+- `[継続ウォッチ]`: リプレイ映像解析（`gemini-3.5-flash`）の完了状況と記事の質（必要であれば追加1本ずつの投入や専用タグ付与を検討）。
+- `[発信候補]`: 試合前の自動検出待機から試合後のVODピンポイント検証・最強格リプレイ比較までを1本の導線で繋いだ個人コーチングUX。
+
+---
+
+### ⚡ 【05_PILOT】スタッツ分析タブ先頭に週間レポートカードを追加（Pilot 指示文34）
+
+**概要**:
+Pilot 指示文34（`05_PILOT/docs/specs/34-weekly-report.md`）およびロードマップ項目8のユーザー決定に基づき、コーチページ「📊 スタッツ分析」タブの先頭に、既存データの読み取り集計だけで構成された「週間レポート」カードを追加した（新規の定期実行・データ収集・フレックス集計・既存 `RankGoalCard` の改変は未実施）。
+
+1. **週次集計の純粋ロジック新設**:
+   - `05_PILOT/src/lib/weeklyReport.ts`: JST 月曜 00:00 始まりの今週／先週範囲（`getJstWeekRange`）、`soloq_match_history` からの試合数・勝率・平均KDA・先週比・チャンピオン別成績（`summarizeWeeklyMatches`）、および `soloq_lp_history` からの今週日別LP推移・今週LP増減・目標ティア残りLP・到達見込み（`summarizeWeeklyLpProgress`）を実装。
+   - LPスナップショットが無い日は `null` のまま保持し、補完・捏造を行わない設計とした。
+2. **読み取り専用 API ルート新設**:
+   - `05_PILOT/src/app/api/coach/weekly-report/route.ts`: 既存の `soloq_match_history`・`soloq_lp_history`・`coach_analyses`（ソロ分：`queue_id = 420` または `NULL`）・`ktm_settings`（`target-tier`）・現在ソロQランクのみを並列読み取りして集計返却（DB書き込みなし）。
+3. **週間レポートカード UI ＆ スタッツ分析タブ先頭への配置**:
+   - `05_PILOT/src/app/coach/_analyzer/WeeklyReportCard.tsx` / `StatsAnalyzerTab.tsx`: 今週のソロQ成績（先週比）・チャンピオン別成績・ランク進捗＆LP推移スパークライン（連続記録日のみ実線接続・欠損日は破線ガイド＋「欠損」表記）・今週の自動振り返り件数（試合後タブ `/coach?tab=postgame` への導線つき）・フレックス非含有の注記を配置。記録のない項目はすべて「記録なし」と明示。
+4. **検証 ＆ デプロイ**:
+   - `05_PILOT/src/lib/__tests__/weeklyReport.test.ts`: JST月曜境界、今週/先週集計＆0戦時null、欠損日LP非補完＆到達見込み、目標ティア変換の4テストを追加し、`05_PILOT` 単体テスト全138件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30 静的ページ生成）。
+
+**再利用可能な3行ナレッジ**:
+1. 日次スナップショットに欠損日がある推移グラフでは、SVGの線分を「隣接2日ともに値がある区間のみ」描画し、欠損日は破線ガイド＋明示ラベルにすることで補完・捏造を構造的に防げる。
+2. 週次集計の境界は UTC ではなく JST（+9時間）基準の月曜 00:00:00 で算出しないと、月曜早朝や日曜夜の試合が意図しない週にズレるため、タイムゾーン境界の単体テストが有効。
+3. 既存の `RankGoalCard` と同じ到達見込み計算式・`target-tier` 設定を週間レポート側でも読み取り専用で再利用することで、数値の食い違いと不要なDB書き込みを同時に回避できる。
+
+- `[要検証]`: 本番の `/coach?tab=analyzer` 先頭にて週間レポートが表示され、今週の試合数・勝率・先週比・LP増減・目標までの残り・自動振り返り件数（および記録なし項目）が正しく描画されること。
+- `[継続ウォッチ]`: 日次LPスナップショットの蓄積状況（`RankGoalCard` 経由で蓄積されるスナップショットの頻度）。
+- `[発信候補]`: 既存の試合履歴・LP履歴・自動振り返りを追加コストゼロで統合した「月曜始まり週間レポート」の設計。
+
+---
+
+### ⚡ 【05_PILOT】/mypool・/pregame の対策要点における分析エラー文言の表示側ガード（Pilot 指示文33）
+
+**概要**:
+Pilot 指示文33（`05_PILOT/docs/specs/33-mypool-error-text-guard.md`）に基づき、`matchup_sentinel.strategy` に過去の分析失敗時に混入したエラー文言（「❌ 分析中に一時的なエラーが発生した。次はもっとうまくやってみせるよ。」等）が `/mypool` の対策要点および `/pregame` の「対面の要点」に表示されないよう、共通の表示側ガードを実装した（DBデータ自体の削除・書き換えは未実施）。
+
+1. **共通エラー行判定ガードの実装（`/mypool`・`/pregame` 共通）**:
+   - `05_PILOT/src/app/pregame/_pregame/pregameHelpers.ts`: `isMatchupErrorLine` を新設し、「分析中に一時的なエラーが発生した」「次はもっとうまくやってみせるよ」「エラーが発生しました」「情報不足のため判断できません」を行単位で除外判定。
+   - `/pregame` の `extractKeyMatchupPoints` にも同じ `matchup_sentinel.strategy` が流入していたため、本ガードを適用しエラー文言を弾いて正常なプロファイル・factsへフォールバックするよう修正。
+2. **`/mypool` の対策要点抽出への適用**:
+   - `05_PILOT/src/lib/mypoolCounters.ts`: `extractCounterTacticsAndMemos` に `isMatchupErrorLine` を適用。エラー文言のみのエントリは `tacticPoints: []` / `hasSentinelData: false` となり、UI上で「データ不足（対面メモ未登録）」として表示される（正常な要点や「本人のメモ」が併存する場合はそれらのみ保持）。
+3. **検証 ＆ DB 掃除件数の参考調査**:
+   - `05_PILOT/src/lib/__tests__/mypoolCounters.test.ts`・`pregameHelpers.test.ts` にエラー文言除外・正常要点非除外のテストを追加し、`05_PILOT` 単体テスト全134件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30 静的ページ生成）。
+   - 参考実測：ローカルのDBスナップショット（`05_PILOT/src/data/champions_index.json`）上で「分析中に一時的なエラーが発生した」を含む行は **24件** 確認されている（データ側の掃除要否はユーザー判断待ち）。
+
+**再利用可能な3行ナレッジ**:
+1. 複数の画面（`/mypool` と `/pregame`）が同じテーブル（`matchup_sentinel.strategy`）を共有している場合、異常文言の除外ガードを共通純粋関数（`isMatchupErrorLine`）として1か所に置くと抜け漏れと仕様乖離を防げる。
+2. エントリ全体ではなく「行単位」でエラー文言を除外することで、エラー行のみのエントリは自動で「データ不足」扱いにしつつ、後から正常な要点や本人メモが追記された混在エントリでも正常分を失わずに表示できる。
+3. データ本体を触らずに表示側ガードを先に入れることで、安全に本番表示を修復しつつ、DB側の掃除は件数実測のうえで別判断として切り離せる。
+
+- `[要検証]`: 本番の `/mypool` にて「ザイラ vs シン・ジャオ」「ウーコン vs タリヤ」の対策要点が「データ不足（対面メモ未登録）」表示になり、正常な要点がある対面（ヴァイ vs ウーコン等）の表示が変わっていないこと。
+- `[継続ウォッチ]`: `matchup_sentinel` 側に残存している分析エラー文言（スナップショット上24件）のデータ掃除要否（ユーザー判断待ち）。
+- `[発信候補]`: 生成AIの失敗出力がDBに混入した際の「非破壊・行単位ガード」による安全な表示修復パターン。
+
+---
+
+### ⚡ 【05_PILOT】自分のプール専用対策画面（/mypool・固定JG 6体・苦手対面トップ3）の新設（Pilot 指示文32）
+
+**概要**:
+Pilot 指示文32（`05_PILOT/docs/specs/32-mypool-counters.md`）およびロードマップ項目2のユーザー決定に基づき、固定JG 6体（ザイラ・ウーコン・ジャーヴァンIV・リリア・シヴァーナ・ヴァイ）の苦手対面トップ3と対策要点・キュー別個人戦績を1画面で確認できる新規ページ `/mypool` を作成した（新規収集基盤・プール編集UI・AI生成文章は未追加）。
+
+1. **集計・抽出ロジックモジュール新設**:
+   - `05_PILOT/src/lib/mypoolCounters.ts`: 固定6体（`MY_POOL_CHAMPIONS`、ウーコンは Lolalytics 実測に基づき `lolalyticsSlug: 'wukong'` を設定）を定義。
+   - `selectTopDifficultJgCounters`: Lolalytics の敵JG対面データ（`defaultLane === 'jungle'`、サンプル80戦以上）を勝率低い順で上位3件抽出。
+   - `aggregatePersonalMatchupRecord`: `coach_analyses` から自分×敵JGの勝敗を Solo/Duo（`queue_id = 420` または `NULL`）と Flex（`queue_id = 440`）に分離して集計（`MonkeyKing`/`Wukong` 等の表記ゆれも吸収）。
+   - `extractCounterTacticsAndMemos`: `matchup_sentinel.strategy` から汎用対策要点（最大3点）と本人のメモ（「あなたのメモ」最新2件）を分離抽出。未登録・欠損時は推測で埋めず `hasSentinelData: false` を返す。
+2. **専用 API ルート新設**:
+   - `05_PILOT/src/app/api/mypool/counters/route.ts`: 6体分の Lolalytics 敵JG対面（1時間キャッシュ付き）、`matchup_sentinel` の対面メモ、および Riot ID 指定時の `coach_analyses` 個人戦績を一括返却。
+3. **新規ページ ＆ 既存画面からのリンク**:
+   - `05_PILOT/src/app/mypool/page.tsx` / `05_PILOT/src/app/mypool/_mypool/MyPoolCountersClient.tsx`: 6体クイックジャンプバー、各体の苦手対面トップ3カード（Lolalytics勝率・サンプル数、Solo/Flex別の個人戦績、対策要点、あなたのメモ、`/pregame`・`/coach` への深リンク）を実装。欠損項目はすべて「データ不足」と明示。
+   - `05_PILOT/src/app/coach/page.tsx` および `05_PILOT/src/app/pregame/_pregame/PregameBriefClient.tsx` から `/mypool` へのリンクを追加。
+4. **検証 ＆ デプロイ**:
+   - `05_PILOT/src/lib/__tests__/mypoolCounters.test.ts`: 固定6体定義、Lolalytics JGフィルタ＆トップ3抽出、キュー別個人戦績集計、汎用要点・本人メモ分離、データ不足時の空返却の6テストを追加。
+   - `05_PILOT` 単体テスト全132件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30 静的ページ生成、`/mypool`・`/api/mypool/counters` 生成確認）。
+
+**再利用可能な3行ナレッジ**:
+1. DataDragon の公式ID（`MonkeyKing`）と Lolalytics の URL スラッグ（`wukong`）は一致しないチャンピオンが存在するため、外部統計連携時はスラッグを明示分離しておくと欠損バグを防げる。
+2. 同一画面に外部統計（Lolalytics）・DB個人戦績（`coach_analyses`）・手書きメモ（`matchup_sentinel`）を重ねる場合、各データ源泉の欠損を独立した「データ不足」表示にしておけば、片方が欠けても他方を壊さず推測混入も防げる。
+3. 既存の `pregameHelpers`（`extractPersonalMatchupMemos` / `stripPersonalMatchupMemos`）を再利用することで、`/pregame` と `/mypool` の間で「あなたのメモ」と汎用要点の分離ルールを一貫維持できる。
+
+- `[要検証]`: 本番（`ktm-pilot.vercel.app/mypool`）にて6体すべての苦手対面トップ3・個人戦績（キュー別）・対策要点・データ不足表示が正しく描画され、`/coach` および `/pregame` から遷移できること。
+- `[継続ウォッチ]`: 対面メモ（`matchup_sentinel`）が未登録の苦手対面について、試合後のひとことメモ蓄積による充実推移。
+- `[発信候補]`: 自分のJGプール6体に特化し「統計上の天敵トップ3 × 自分の実戦勝敗 × 自分の1行メモ」を1枚に重ねた対策ボードの設計。
+
+---
+
+### ⚡ 【05_PILOT】ライブラリ知見検索での名指しチャンピオン優先・日英ゆれ吸収（Pilot 指示文31）
+
+**概要**:
+Pilot 指示文31（`05_PILOT/docs/specs/31-library-search-champion-priority.md`）に基づき、コーチ自由質問のライブラリ知見検索（`personalKnowledgeSearch.ts`）で、質問文で名指しされたチャンピオンの知見が汎用キーワード記事（ベル＝ヴェス／エコー／クイン等のフルクリア・テンポ系記事）より優先して上位に並ぶよう関連度付けと DB 候補取得を改修した（注入件数3件・`referenceSearch`・出典 UI は未変更）。
+
+1. **名指しチャンピオン検出 ＆ 日英ゆれ吸収**:
+   - `05_PILOT/src/lib/personalKnowledgeSearch.ts`: 既存の `CHAMPION_JA` 全チャンピオン辞書・安全な略称マップ（`SAFE_CHAMPION_ALIASES`）・`normalizeChampionName` を用いて質問文から名指しチャンピオンを検出する `detectMentionedChampions` と、`champion` 欄の英語保存名や表記ゆれ（`＝`/`・` 等）を日本語質問と突き合わせる `matchesMentionedChampion` を実装。
+   - 「ドラゴン」「ルール」「リセット」等の一般名詞・短い名前による誤爆を境界判定と安全エイリアス分離で防止。
+2. **二段方式の順位付け ＆ DB 二段取得**:
+   - 質問文に名指しチャンピオンがある場合は、該当チャンピオンの知見（`champion` 欄一致またはタイトル含有）を最優先グループ（Tier 1）として先に枠を確保し、残り枠を従来スコア順の汎用知見（Tier 2）で埋める方式へ変更。名指しチャンピオンが無い質問では従来どおりの並びを維持。
+   - DB 検索（`searchPersonalKnowledgeFromDb`）でも、名指しチャンピオン専用クエリ（英語ID・日本語名で `champion`/`title` を最大50件取得）と既存キーワードクエリ（最大150件）を並列実行して重複排除マージする構造とし、最新150件の汎用記事に埋もれて取りこぼす事故を解消。
+3. **検証 ＆ デプロイ**:
+   - `05_PILOT/src/lib/__tests__/personalKnowledgeSearch.test.ts`: 「ザイラJGの序盤の動き方で気をつけることは？」で汎用JG記事（ベル＝ヴェス／エコー／クイン）と英語 `champion: 'Zyra'` のザイラ記事が混在するケース、名指しなし質問の従来順維持、日英突き合わせ、誤爆防止の4テストを追加。
+   - `05_PILOT` 単体テスト全126件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（29/29 静的ページ生成）。
+
+**再利用可能な3行ナレッジ**:
+1. キーワード積み上げ式スコアリングでは、汎用戦術語（フルクリア・序盤・テンポ等）を多く含む他チャンプ記事が名指しチャンピオン1語一致の専用記事を上回りやすいため、名指し対象を二段方式で先に枠確保する設計が確実。
+2. DB 検索で `or(...).limit(150)` の1本クエリだけを使うと、汎用キーワードが新着150件を占有して専用記事が取得段階で落ちるため、名指しエンティティ専用クエリを並列二段取得してマージするのが安全。
+3. チャンピオン名検出に `CHAMP_ALIASES` をそのまま流用すると「ドラゴン」「フック」「鉄」等の一般名詞で誤爆するため、検索用エイリアスは一般名詞を除いた安全マップに分離する必要がある。
+
+- `[要検証]`: 本番（`ktm-pilot.vercel.app/coach`）で「ザイラJGの序盤の動き方で気をつけることは？」と質問した際、出典「📚 攻略ライブラリ知見」にザイラの知見が上位表示されること、および名指しチャンピオンなしのJG全般質問では従来どおり汎用記事が並ぶこと。
+- `[継続ウォッチ]`: 全チャンピオンでの略称・表記ゆれ（例：新チャンピオンや通称）の検出精度。
+- `[発信候補]`: キーワードRAGで「汎用記事に専用知見が埋もれる問題」を二段取得＋二段ランキングで解消した実装パターン。
+
+---
+
+### ⚡ 【05_PILOT】コーチ自由質問に攻略ライブラリ（動画解析知見）を接続（Pilot 指示文30）
+
+**概要**:
+Pilot 指示文30（`05_PILOT/docs/specs/30-coach-library-connection.md`）およびロードマップ項目12のユーザー決定に基づき、コーチ自由質問（`/api/coach/ask`）の検索対象に動画解析の蓄積知見（`personal_knowledge`）を追加し、回答への反映と出典リンク表示を実装した（ライブラリ画面・`reference_items`・`personal_knowledge` データ自体は未変更）。
+
+1. **ライブラリ知見検索モジュールの新設**:
+   - `05_PILOT/src/lib/personalKnowledgeSearch.ts`: 既存の `referenceSearch.ts` と同じ流儀（キーワードマップ＋質問文の実質語＋レーン＋自/敵チャンピオンの英日名展開）で `personal_knowledge`（タイトル・本文・チャンピオン欄）を関連度スコアリングし、上位3件まで抽出する `rankPersonalKnowledge` および DB 検索関数 `searchPersonalKnowledgeFromDb` を実装。
+   - 無関係な質問での誤注入を防ぐため「質問文由来の語が1件以上マッチし、かつ関連度スコア8以上」を採用条件とし、ヒットなし時は空配列を返して従来どおりの回答にする設計とした。
+   - ユーザー削除済み（`__USER_DELETED__` / `__HIDDEN__`）および未承認再解析ドラフトを除外し、プロンプト注入量は最大3件・1件あたり最大320文字に制限。
+2. **自由質問 API（`/api/coach/ask`）の拡張**:
+   - `05_PILOT/src/app/api/coach/ask/route.ts`: 既存の `champion_facts`、`matchup_sentinel`、`reference_items`（上位4件）の注入を維持したまま、`personal_knowledge` 上位3件を「攻略ライブラリ（動画解析の知見）」節としてプロンプトに注入。
+   - レスポンスに構造化出典 `librarySources`（`id`, `title`, `libraryUrl: /library?id=...`, `sourceUrl`, `champion`）を追加。
+3. **回答画面の出典リンク表示**:
+   - `05_PILOT/src/app/coach/CoachFreeQuestionCard.tsx`: 回答の参照根拠エリアに「攻略ライブラリ知見」チップを追加し、タイトルから `/library?id=<id>` を新規タブで開けるリンクと、`source_url` がある場合の `▶ 元動画` リンクを併記。
+4. **検証 ＆ デプロイ（コミット `af3d2244`）**:
+   - `05_PILOT/src/lib/__tests__/personalKnowledgeSearch.test.ts`: ザイラJG序盤質問の1位ヒット＆3件上限、無関係質問での0件判定、抜粋320文字上限、削除済み/未承認除外、検索語抽出の5テストを追加し、`05_PILOT` 全体単体テスト全122件 PASS。
+   - `npx tsc --noEmit` ゼロエラー、`npm run build` 成功（29/29 静的ページ生成）、`Vercel – ktm-pilot` 本番デプロイ完了（`success`）。
+   - 本番 `/api/coach/ask` は認証ガードにより未認証アクセスで `401 Unauthorized` が返ることを確認済み（ログイン済みブラウザでの本番実測は `[要検証]` に記載）。
+
+**再利用可能な3行ナレッジ**:
+1. コンテキスト（デフォルト選択されたチャンピオンやレーン）と質問文を混ぜて単純加点すると、無関係な質問でもデフォルトチャンプの記事が誤注入されるため、「質問文由来の語でのマッチ必須」を分離条件にすると安全に防げる。
+2. PostgREST では `.or()` を複数回呼ぶと条件が上書きされるため、DB側では質問キーワードの `ilike` 候補抽出（上限150件）に使い、削除タグ・未承認ドラフトの除外と精密スコアリングをアプリ側純粋関数に寄せるとテスト容易性と安全性を両立できる。
+3. 回答画面の出典表示を構造化フィールド（`librarySources`）で返却することで、既存の文字列 `sources` との後方互換を保ちつつ、記事詳細（`/library?id=...`）と元動画（`source_url`）の2系統リンクをすっきり併記できる。
+
+- `[要検証]`: ログイン済みブラウザで `ktm-pilot.vercel.app/coach` を開き、①「ザイラJGの序盤の動き方で気をつけることは？」で動画解析知見の反映と出典リンク（ライブラリ記事＋元動画）が表示されること、②無関係な質問ではライブラリ知見が注入されず従来どおり回答されること。
+- `[継続ウォッチ]`: キーワードマップやストップワードのヒット精度（実戦利用で取りこぼし・誤爆があれば適宜調整）。
+- `[発信候補]`: 動画解析で蓄積した個人ライブラリをベクトルDBなしで軽量RAG接続し、出典リンク＋元動画URL付きでAIコーチ回答へ還元する設計。
+
+---
+
+### ⚡ 【04_PORTAL / 05_PILOT / GitHub Actions】自動振り返りの日次再開 ＆ フレックス対象拡張・傾向分離（Pilot 指示文28・29）
+
+**概要**:
+Pilot 指示文28（`05_PILOT/docs/specs/28-soloq-coach-daily-restart.md`）・指示文29（`05_PILOT/docs/specs/29-flex-review-target.md`）および 2026-12-02 ユーザー決定に基づき、試合後自動振り返りの定期生成を日次1回（05:10 JST）で再開し、あわせて対象キューにフレックス（440）を追加・傾向集計からの厳密分離を実施した（ランク判定・帯判定・初期MMR・`soloq_match_history` は従来どおりソロのみ・未変更）。
+
+1. **DBマイグレーション（キュー識別カラム追加）**:
+   - `04_PORTAL/supabase/migrations/143_coach_analyses_queue_id.sql`: `coach_analyses` に `queue_id INT NOT NULL DEFAULT 420` および `(puuid, queue_id, created_at DESC)` インデックスを追加（`Supabase Migrations` Run `46800146132` にて自動適用済）。
+2. **Portal 側（`04_PORTAL`）のフレックス対応・キュー別マーカー・傾向分離**:
+   - `04_PORTAL/src/lib/riot.ts`: `fetchRankedFlexMatchIds`（queue 440）を追加。
+   - `04_PORTAL/src/lib/coachQueueHelper.ts`: キュー別の未分析試合抽出ロジック `selectUnanalyzedMatchIds` を純粋関数として切り出し（単体テスト7件追加）。
+   - `04_PORTAL/src/lib/coachPostGame.ts`: `match.queueId` を `coach_analyses.queue_id` に保存し、戻り値にも含めるよう更新。
+   - `04_PORTAL/src/app/api/cron/soloq-coach/route.ts`: 取得対象をソロ（420）直近10試合＋フレックス（440）直近10試合に拡張。マーカーを `soloq_last_analyzed_match` / `flex_last_analyzed_match` に分離し、1試合完了ごとに更新＋240秒の時間予算で安全に途中打ち切り・翌日再開できる構造へ改修。
+   - `04_PORTAL/src/app/api/cron/soloq-trends/route.ts`: クエリに `.or('queue_id.is.null,queue_id.eq.420')` を追加し、ソロの傾向集計からフレックスを除外。
+3. **Pilot 側（`05_PILOT`）の履歴区別表示・傾向分離**:
+   - `05_PILOT/src/app/api/coach/reviews/route.ts`: `mode=history` に `queueId` を返却、`mode=trends` はソロ（`queue_id = 420` または `NULL`）のみを集計対象に限定。
+   - `05_PILOT/src/app/coach/CoachReviewPanel.tsx`: 履歴各行に `Solo/Duo` / `Flex` のキューバッジを追加し、傾向分析がソロのみ対象である旨を明記。
+4. **日次ワークフロー新設（`.github/workflows/soloq-coach-daily.yml`）**:
+   - 毎日 05:10 JST（UTC `10 20 * * *`）および `workflow_dispatch` で `GET https://my-work-8jbd.vercel.app/api/cron/soloq-coach` を実行（`VERCEL_CRON_SECRET` 使用、HTTP 200 以外は明示的失敗、タイムアウト10分）。
+   - 既存の `soloq-coach-poll.yml` は指示どおり削除せず残置（手動実行が重複するため、廃止・統合の要否はユーザー判断待ち）。
+5. **検証 ＆ 初回実行の実測結果（コミット `04d7d77b`）**:
+   - 単体テスト・型チェック・ビルド：`04_PORTAL`（206件 PASS / tsc 0エラー / build 成功）、`05_PILOT`（117件 PASS / tsc 0エラー / build 成功）。
+   - **初回手動実行（`SoloQ Coach Daily` Run `46800399738`）の実測**:
+     - HTTP ステータス: `200`（成功）
+     - 分析された試合数: **計 20 試合**（ソロ 10 試合 ＋ フレックス 10 試合、未処理残り 0 試合）
+     - 所要時間: **90 秒**（サーバー実測 `89,537ms`、平均 約4.5秒/試合）
+     - Vercel 上限（`maxDuration 300秒`）による打ち切り: **なし**（`truncated: false`）
+
+**再利用可能な3行ナレッジ**:
+1. 同一テーブル（`coach_analyses`）に複数キューのデータを混載する場合は、`DEFAULT 420` の `queue_id` カラムと複合インデックスを先に追加し、傾向集計の `WHERE` 句側で分離すると既存件数を減らさずに混入を完全に防げる。
+2. 複数キューの未分析処理はキュー別マーカーを「1試合完了ごと」に進め、サーバー側に `maxDuration` より短い時間予算（240秒）を設けて綺麗に `truncated: true` で返すことで、強制504を回避しつつ翌日再開が保証される。
+3. 初回20試合フル実行でも約90秒（約4.5秒/試合）で完走したため、日次1回運用での Vercel 300秒上限に対する負荷余裕は十分にある。
+
+- `[要検証]`: 翌朝 05:10 JST の初回定期実行が自動成功し、健康診断の「ソロQ振り返り：最新分析」が新しい日付に更新されること、および Pilot の `/coach?tab=postgame` で `Solo/Duo` と `Flex` のバッジが正しく区別表示されること。
+- `[継続ウォッチ]`: 役割が重複している既存 `soloq-coach-poll.yml` の廃止・統合要否（ユーザー判断待ち）。
+- `[発信候補]`: Vercel 保護と自動振り返り継続を両立した「日次1回・キュー別マーカー・時間予算付き再開可能バッチ」の運用設計。
+
+---
 
 ### ⚡ 【05_PILOT】自動振り返りの見える化とひとことメモの次回活用（Pilot 指示文27）
 
