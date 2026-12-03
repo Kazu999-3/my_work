@@ -49,6 +49,27 @@ export interface FightParticipantPlot {
   inRadius: boolean;
 }
 
+/** SPEC 46: 分かれ目・オブジェクトファイトで死んだ味方の孤立判定結果 */
+export interface AllyDeathIsolation {
+  participantId: number;
+  championName: string;
+  timestampMs: number;
+  timeFormatted: string;
+  killerChampion: string;
+  /** 当該フレームでの位置から最寄り味方（本人含む）までの距離 */
+  nearestAllyDistance: number | null;
+  /** 最寄り味方のチャンピオン名 */
+  nearestAllyChampion: string | null;
+  /** 最寄り味方が本人か */
+  nearestAllyIsMe: boolean;
+  /** 半径2500（FIGHT_PRESENCE_RADIUS）内にいた他の味方人数 */
+  alliesInRadius: number;
+  /** 孤立していたか（nearestAllyDistance >= 3000 かつ半径内に他の味方なし） */
+  isIsolated: boolean;
+  /** 表示用サマリー文 */
+  summaryText: string;
+}
+
 export interface FightVerificationItem {
   id: string;
   kind: FightEventKind;
@@ -83,6 +104,8 @@ export interface FightVerificationItem {
   summaryText: string;
   /** 該当場面で起きた関連イベントの時刻付き一覧 */
   relatedEvents: string[];
+  /** SPEC 46: 分かれ目・オブジェクト戦の時間帯に死んだ味方（本人除く）の孤立判定一覧 */
+  allyDeathIsolations: AllyDeathIsolation[];
   /** ミニマッププロット用の全参加者位置 */
   participants: FightParticipantPlot[];
 }
@@ -389,6 +412,92 @@ function buildSummaryText(item: {
 }
 
 /**
+ * SPEC 46: 分かれ目・オブジェクトファイトで死んだ味方（本人除く）全員について、
+ * 当該フレームでの位置から最寄り味方（本人含む）までの距離と孤立判定を算出する。
+ * 閾値は既存の ISOLATION_ALLY_DISTANCE_THRESHOLD (3000) と FIGHT_PRESENCE_RADIUS (2500) を使用。
+ */
+function evaluateAllyDeathIsolations(params: {
+  allyDeathEvents: any[];
+  participants: FightParticipantPlot[];
+  champOf: (pid: number) => string;
+}): AllyDeathIsolation[] {
+  const { allyDeathEvents, participants, champOf } = params;
+  const radius = FIGHT_VERIFICATION_THRESHOLDS.FIGHT_PRESENCE_RADIUS;
+  const isoThreshold = FIGHT_VERIFICATION_THRESHOLDS.ISOLATION_ALLY_DISTANCE_THRESHOLD;
+
+  const sorted = [...allyDeathEvents].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+  const results: AllyDeathIsolation[] = [];
+
+  for (const ev of sorted) {
+    const victimPid: number = ev.victimId;
+    const victimChamp = champOf(victimPid);
+    const killerChamp = champOf(ev.killerId);
+    const ts = ev.timestamp || 0;
+    const timeFormatted = fmtMs(ts);
+
+    // 当該フレーム上の位置を優先し、欠損時のみイベント地点へフォールバック
+    const victimPlot = participants.find((p) => p.participantId === victimPid);
+    const victimPos = victimPlot
+      ? { x: victimPlot.x, y: victimPlot.y }
+      : validPos(ev.position)
+      ? { x: ev.position.x, y: ev.position.y }
+      : null;
+
+    let nearestAllyDistance: number | null = null;
+    let nearestAllyChampion: string | null = null;
+    let nearestAllyIsMe = false;
+    let alliesInRadius = 0;
+
+    if (victimPos) {
+      for (const p of participants) {
+        if (p.team !== 'ally' || p.participantId === victimPid) continue;
+        const d = dist(victimPos, { x: p.x, y: p.y });
+        if (d <= radius) alliesInRadius++;
+        if (nearestAllyDistance == null || d < nearestAllyDistance) {
+          nearestAllyDistance = d;
+          nearestAllyChampion = p.championName;
+          nearestAllyIsMe = p.isMe;
+        }
+      }
+    }
+
+    const isIsolated =
+      nearestAllyDistance != null &&
+      nearestAllyDistance >= isoThreshold &&
+      alliesInRadius === 0;
+
+    const nearestLabel = nearestAllyChampion
+      ? nearestAllyIsMe
+        ? `自分(${nearestAllyChampion})`
+        : nearestAllyChampion
+      : '味方';
+
+    const summaryText =
+      nearestAllyDistance == null
+        ? `味方${victimChamp}（${timeFormatted}デス）は位置データ不足のため孤立判定不可`
+        : isIsolated
+        ? `味方${victimChamp}（${timeFormatted}デス）は最寄りの味方（${nearestLabel}）から約${nearestAllyDistance.toLocaleString()}離れており孤立していた`
+        : `味方${victimChamp}（${timeFormatted}デス）は最寄りの味方（${nearestLabel}）まで約${nearestAllyDistance.toLocaleString()}でカバー圏内だった`;
+
+    results.push({
+      participantId: victimPid,
+      championName: victimChamp,
+      timestampMs: ts,
+      timeFormatted,
+      killerChampion: killerChamp,
+      nearestAllyDistance,
+      nearestAllyChampion,
+      nearestAllyIsMe,
+      alliesInRadius,
+      isIsolated,
+      summaryText,
+    });
+  }
+
+  return results;
+}
+
+/**
  * 分かれ目の1分間（minuteEnd のフレームイベント）に対する位置検証を単体算出する。
  * whatIfAnalyzer.ts からも直接利用する。
  */
@@ -415,6 +524,7 @@ export function verifyTurningPointPosition(params: {
   const buildingPoints: { x: number; y: number }[] = [];
   const eventTimestamps: number[] = [];
   const relatedEvents: string[] = [];
+  const allyDeathEvents: any[] = [];
 
   let selfInvolved = false;
   let selfDied = false;
@@ -429,6 +539,8 @@ export function verifyTurningPointPosition(params: {
       if (victimIsMe) {
         selfDied = true;
         if (validPos(ev.position)) selfDeathPos = { x: ev.position.x, y: ev.position.y };
+      } else if (isAllyPid(ev.victimId)) {
+        allyDeathEvents.push(ev);
       }
       if (validPos(ev.position)) {
         killPoints.push({ x: ev.position.x, y: ev.position.y });
@@ -491,6 +603,12 @@ export function verifyTurningPointPosition(params: {
     positionTag,
   });
 
+  const allyDeathIsolations = evaluateAllyDeathIsolations({
+    allyDeathEvents,
+    participants: snap.participants,
+    champOf,
+  });
+
   return {
     id: `tp-${minuteStart}-${minuteEnd}`,
     kind: 'turning_point',
@@ -511,6 +629,7 @@ export function verifyTurningPointPosition(params: {
     positionTag,
     summaryText,
     relatedEvents,
+    allyDeathIsolations,
     participants: snap.participants,
   };
 }
@@ -655,6 +774,15 @@ export function buildFightVerification(params: {
       nearestAllyDistance: snap.nearestAllyDistance,
     });
 
+    const allyDeathEvents = nearbyKills.filter(
+      (k) => isAllyPid(k.victimId) && k.victimId !== me.participantId
+    );
+    const allyDeathIsolations = evaluateAllyDeathIsolations({
+      allyDeathEvents,
+      participants: snap.participants,
+      champOf,
+    });
+
     items.push({
       id: `obj-${idx}-${group.repTs}`,
       kind: 'objective_fight',
@@ -680,6 +808,7 @@ export function buildFightVerification(params: {
         positionTag,
       }),
       relatedEvents,
+      allyDeathIsolations,
       participants: snap.participants,
     });
   });
@@ -745,6 +874,7 @@ export function buildFightVerification(params: {
         positionTag,
       }),
       relatedEvents,
+      allyDeathIsolations: [],
       participants: snap.participants,
     });
   });

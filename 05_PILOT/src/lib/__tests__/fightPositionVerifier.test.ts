@@ -95,4 +95,72 @@ test('buildFightVerification: 分かれ目(不在)・オブジェクト戦(グ�
   assert.equal(deaths[0].positionTag, 'ISOLATED');
   assert.equal(deaths[0].nearestAllyChampion, 'Garen');
   assert.ok((deaths[0].nearestAllyDistance ?? 0) >= 3000);
+  assert.equal(deaths[0].allyDeathIsolations.length, 0);
+});
+
+test('buildFightVerification (SPEC 46): 分かれ目・オブジェクト戦で死んだ味方の孤立とカバー圏内を正確に判定すること', () => {
+  const frames: any[] = Array.from({ length: 26 }, (_, m) => ({
+    timestamp: m * 60_000,
+    participantFrames: {
+      1: { position: { x: 5000, y: 5000 } },   // 本人 (Zyra)
+      2: { position: { x: 5400, y: 5100 } },   // 味方 (Garen) - 本人の近く
+      3: { position: { x: 11500, y: 11000 } }, // 味方 (Ahri) - 孤立（最寄り味方から約8500）
+      6: { position: { x: 11400, y: 10900 } }, // 敵 (Briar)
+      7: { position: { x: 5500, y: 5200 } },   // 敵 (Lux)
+    },
+    events: [],
+  }));
+
+  // 24:00〜25:00 の分かれ目：Ahriが24:51に孤立デス、Garenが24:55に本人の近くでデス
+  frames[25].events = [
+    { type: 'CHAMPION_KILL', killerId: 6, victimId: 3, timestamp: 24 * 60_000 + 51_000, position: { x: 11500, y: 11000 } },
+    { type: 'CHAMPION_KILL', killerId: 7, victimId: 2, timestamp: 24 * 60_000 + 55_000, position: { x: 5400, y: 5100 } },
+  ];
+
+  // 15分台のドラゴン戦：Ahriが孤立してデス（ドラゴン地点から3000以内だが他味方はさらに離れている想定）
+  frames[15].participantFrames = {
+    1: { position: { x: 4000, y: 8000 } },
+    2: { position: { x: 4200, y: 8200 } },
+    3: { position: { x: 10500, y: 4000 } }, // Ahri
+    6: { position: { x: 9800, y: 4400 } },
+    7: { position: { x: 10400, y: 4100 } },
+  };
+  frames[15].events = [
+    { type: 'ELITE_MONSTER_KILL', monsterType: 'DRAGON', killerId: 6, killerTeamId: 200, timestamp: 15 * 60_000, position: { x: 9800, y: 4400 } },
+    { type: 'CHAMPION_KILL', killerId: 7, victimId: 3, timestamp: 15 * 60_000 + 5_000, position: { x: 10500, y: 4000 } },
+  ];
+
+  const report = buildFightVerification({
+    match,
+    timeline: { info: { participants: match.participants, frames } },
+    puuid: 'my-puuid',
+    turningPoint: { minuteStart: 24, minuteEnd: 25 },
+  });
+
+  assert.ok(report);
+
+  const tp = report.items.find((i) => i.kind === 'turning_point');
+  assert.ok(tp);
+  assert.equal(tp.allyDeathIsolations.length, 2);
+
+  const ahriIso = tp.allyDeathIsolations.find((a) => a.championName === 'Ahri');
+  assert.ok(ahriIso);
+  assert.equal(ahriIso.timeFormatted, '24:51');
+  assert.equal(ahriIso.isIsolated, true);
+  assert.equal(ahriIso.alliesInRadius, 0);
+  assert.ok((ahriIso.nearestAllyDistance ?? 0) >= 3000);
+  assert.match(ahriIso.summaryText, /孤立していた/);
+
+  const garenCover = tp.allyDeathIsolations.find((a) => a.championName === 'Garen');
+  assert.ok(garenCover);
+  assert.equal(garenCover.isIsolated, false);
+  assert.equal(garenCover.nearestAllyIsMe, true);
+  assert.ok((garenCover.nearestAllyDistance ?? 9999) < 1000);
+  assert.match(garenCover.summaryText, /カバー圏内だった/);
+
+  const objFight = report.items.find((i) => i.kind === 'objective_fight');
+  assert.ok(objFight);
+  assert.equal(objFight.allyDeathIsolations.length, 1);
+  assert.equal(objFight.allyDeathIsolations[0].championName, 'Ahri');
+  assert.equal(objFight.allyDeathIsolations[0].isIsolated, true);
 });

@@ -157,9 +157,16 @@ export default function FightVerificationCard({
                       {item.timeFormatted}
                     </span>
                   </div>
-                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${tm.cls}`}>
-                    {tm.label}
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {item.allyDeathIsolations && item.allyDeathIsolations.some((a) => a.isIsolated) && (
+                      <span className="px-1.5 py-0.5 rounded border text-[10px] font-bold bg-rose-950/60 text-rose-300 border-rose-700/60">
+                        味方孤立
+                      </span>
+                    )}
+                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${tm.cls}`}>
+                      {tm.label}
+                    </span>
+                  </div>
                 </div>
                 <div className="text-xs font-bold text-stone-100 truncate">{item.title}</div>
                 <div className="text-[11px] text-stone-400 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
@@ -345,6 +352,49 @@ export default function FightVerificationCard({
                 <span className="w-2.5 h-2.5 rounded-full border border-dashed border-rose-400 inline-block" /> 判定半径({radius})
               </span>
             </div>
+
+            {/* SPEC 46: 分かれ目・オブジェクト戦で死んだ味方の孤立判定 */}
+            {activeItem.allyDeathIsolations && activeItem.allyDeathIsolations.length > 0 && (
+              <div className="rounded-xl border border-stone-800 bg-stone-900/70 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold text-stone-200">
+                    味方デスの孤立判定（{activeItem.allyDeathIsolations.length}人）
+                  </span>
+                  <span className="text-[10px] text-stone-400 font-mono">
+                    孤立基準: 最寄り味方 {report.thresholds.ISOLATION_ALLY_DISTANCE_THRESHOLD.toLocaleString()} 以上 ＆ 半径 {radius.toLocaleString()} 内に味方なし
+                  </span>
+                </div>
+                <ul className="space-y-1.5">
+                  {activeItem.allyDeathIsolations.map((ally, i) => (
+                    <li
+                      key={`${ally.participantId}-${ally.timestampMs}-${i}`}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] flex items-start justify-between gap-2 ${
+                        ally.isIsolated
+                          ? 'bg-rose-950/40 border-rose-800/70 text-rose-100'
+                          : 'bg-stone-950/70 border-stone-800 text-stone-300'
+                      }`}
+                    >
+                      <span className="leading-relaxed">{ally.summaryText}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${
+                          ally.nearestAllyDistance == null
+                            ? 'bg-stone-900 text-stone-400 border-stone-700'
+                            : ally.isIsolated
+                            ? 'bg-rose-900/60 text-rose-200 border-rose-700/70'
+                            : 'bg-emerald-950/50 text-emerald-300 border-emerald-700/60'
+                        }`}
+                      >
+                        {ally.nearestAllyDistance == null
+                          ? '判定不可'
+                          : ally.isIsolated
+                          ? '孤立'
+                          : 'カバー圏内'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* 関連イベント一覧 */}
             {activeItem.relatedEvents.length > 0 && (
