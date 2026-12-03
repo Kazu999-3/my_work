@@ -38,6 +38,8 @@ export const BACKDOOR_AND_SPLIT_THRESHOLDS = {
   SPLIT_PUSH_LANE_CS_GAIN_CONFIRMED: 6,
   /** 前後1分間のレーンミニオンCS増加（半ウェーブ分）で「スプリットプッシュ（推定）」と判定 */
   SPLIT_PUSH_LANE_CS_GAIN_ESTIMATED: 3,
+  /** SPEC 49: スプリットプッシュ検知を適用する最小試合経過秒数（14:00 = 840秒以降） */
+  SPLIT_PUSH_MIN_TIME_SEC: 840,
 } as const;
 
 export type FightEventKind = 'turning_point' | 'objective_fight' | 'self_death';
@@ -690,12 +692,17 @@ function isDeepInEnemySide(x: number, y: number, teamId: number): boolean {
 function detectSplitPushers(params: {
   frames: any[];
   snapshotMinute: number;
+  eventTimestampMs: number;
   fightPosition: { x: number; y: number } | null;
   participants: FightParticipantPlot[];
   byPid: Map<number, ParticipantMeta>;
   killInvolvedPids: Set<number>;
 }): SplitPushDetection[] {
-  const { frames, snapshotMinute, fightPosition, participants, byPid, killInvolvedPids } = params;
+  const { frames, snapshotMinute, eventTimestampMs, fightPosition, participants, byPid, killInvolvedPids } = params;
+  // SPEC 49: 14:00（840秒）未満の序盤レーン戦フェーズではスプリットプッシュ検知を適用しない
+  if (eventTimestampMs < BACKDOOR_AND_SPLIT_THRESHOLDS.SPLIT_PUSH_MIN_TIME_SEC * 1000) {
+    return [];
+  }
   if (!fightPosition || frames.length === 0) return [];
 
   const minDist = BACKDOOR_AND_SPLIT_THRESHOLDS.SPLIT_PUSH_MIN_DISTANCE_FROM_FIGHT;
@@ -934,6 +941,7 @@ export function verifyTurningPointPosition(params: {
   const splitPushers = detectSplitPushers({
     frames,
     snapshotMinute: snap.snapshotMinute,
+    eventTimestampMs: avgTs,
     fightPosition,
     participants: snap.participants,
     byPid,
@@ -1169,6 +1177,7 @@ export function buildFightVerification(params: {
     const splitPushers = detectSplitPushers({
       frames,
       snapshotMinute: snap.snapshotMinute,
+      eventTimestampMs: group.repTs,
       fightPosition,
       participants: snap.participants,
       byPid,

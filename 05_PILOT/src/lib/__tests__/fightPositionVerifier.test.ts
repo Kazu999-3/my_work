@@ -221,3 +221,55 @@ test('buildFightVerification (SPEC 48): バックドア検出（建造物喪失�
   assert.equal(ahriSplit.confidence, 'estimated');
   assert.match(ahriSplit.summaryText, /スプリットプッシュ（推定）/);
 });
+
+test('buildFightVerification (SPEC 49): 14:00未満のイベントではスプリットプッシュ検知を出さず、14:00以降は従来どおり出すこと', () => {
+  const frames: any[] = Array.from({ length: 16 }, (_, m) => ({
+    timestamp: m * 60_000,
+    participantFrames: {
+      1: { position: { x: 4800, y: 10300 }, minionsKilled: 30 },
+      2: { position: { x: 13800, y: 9500 }, minionsKilled: 50 + m * 8 }, // BOTで毎分+8CS（距離>4500）
+      3: { position: { x: 7400, y: 7400 }, minionsKilled: 50 + m * 6 },
+      6: { position: { x: 4900, y: 10400 }, minionsKilled: 30 },
+      7: { position: { x: 13500, y: 2600 }, minionsKilled: 50 + m * 8 },
+    },
+    events: [],
+  }));
+
+  // 8:28（508秒）のヴォイドグラブ戦：14:00未満なので splitPushers は空になる
+  frames[9].events = [
+    { type: 'ELITE_MONSTER_KILL', monsterType: 'HORDE', killerId: 1, killerTeamId: 100, timestamp: 508_000, position: { x: 4800, y: 10300 } },
+    { type: 'CHAMPION_KILL', killerId: 1, victimId: 6, timestamp: 510_000, position: { x: 4900, y: 10400 } },
+  ];
+
+  // 13:59（839秒）の分かれ目：14:00未満なので splitPushers は空になる
+  frames[14].events = [
+    { type: 'CHAMPION_KILL', killerId: 6, victimId: 1, timestamp: 839_000, position: { x: 4800, y: 10300 } },
+  ];
+
+  // 14:00（840秒）のドラゴン戦：14:00ちょうどなので splitPushers が検出される
+  frames[15].events = [
+    { type: 'ELITE_MONSTER_KILL', monsterType: 'DRAGON', killerId: 6, killerTeamId: 200, timestamp: 840_000, position: { x: 9800, y: 4400 } },
+    { type: 'CHAMPION_KILL', killerId: 6, victimId: 1, timestamp: 842_000, position: { x: 9700, y: 4500 } },
+  ];
+
+  const report = buildFightVerification({
+    match,
+    timeline: { info: { participants: match.participants, frames } },
+    puuid: 'my-puuid',
+    turningPoints: [{ minuteStart: 13, minuteEnd: 14, rank: 1 }],
+  });
+
+  assert.ok(report);
+
+  const grubFight = report.items.find((i) => i.kind === 'objective_fight' && i.title.includes('ヴォイドグラブ'));
+  assert.ok(grubFight);
+  assert.equal(grubFight.splitPushers.length, 0);
+
+  const tpBefore14 = report.items.find((i) => i.kind === 'turning_point');
+  assert.ok(tpBefore14);
+  assert.equal(tpBefore14.splitPushers.length, 0);
+
+  const dragonAt14 = report.items.find((i) => i.kind === 'objective_fight' && i.title.includes('ドラゴン'));
+  assert.ok(dragonAt14);
+  assert.ok(dragonAt14.splitPushers.length > 0);
+});
