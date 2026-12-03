@@ -26,15 +26,31 @@ export const FIGHT_VERIFICATION_THRESHOLDS = {
   OBJECTIVE_GROUP_GAP_SEC: 60,
 } as const;
 
+/** SPEC 48: バックドア検出・スプリットプッシュ検知用の新規閾値（既存閾値は変更しない） */
+export const BACKDOOR_AND_SPLIT_THRESHOLDS = {
+  /** 建造物破壊地点とキル中心地点が大きく離れているとみなす距離（ベース〜川・中盤超え、徒歩約10秒超） */
+  BACKDOOR_KILL_SEPARATION_DISTANCE: 4000,
+  /** 破壊された建造物周辺の防衛味方カウント半径（既存交戦半径2500と統一） */
+  BACKDOOR_DEFENDER_RADIUS: 2500,
+  /** ファイト地点から離れていたプレイヤーをスプリットプッシュ候補とみなす距離（既存不在閾値4500と統一） */
+  SPLIT_PUSH_MIN_DISTANCE_FROM_FIGHT: 4500,
+  /** 前後1分間のレーンミニオンCS増加（約1ウェーブ分）で「スプリットプッシュ中」と確定寄りに判定 */
+  SPLIT_PUSH_LANE_CS_GAIN_CONFIRMED: 6,
+  /** 前後1分間のレーンミニオンCS増加（半ウェーブ分）で「スプリットプッシュ（推定）」と判定 */
+  SPLIT_PUSH_LANE_CS_GAIN_ESTIMATED: 3,
+} as const;
+
 export type FightEventKind = 'turning_point' | 'objective_fight' | 'self_death';
 
 export type FightPositionTag =
-  | 'ABSENT'           // ファイト不在（距離4500以上かつ未関与）
-  | 'LATE_ARRIVAL'     // 到着遅れ・寄り途中（距離2500〜4499かつ未関与）
-  | 'ISOLATED'         // 孤立デス（最寄り味方3000以上かつ半径内に味方なし）
-  | 'OUTNUMBERED'      // 数的不利（半径内の敵人数 > 味方人数）
-  | 'PARTICIPATED'     // 参加・同エリア（交戦圏内またはキル関与あり）
-  | 'CONTESTED'        // 交戦圏内でのデス（味方カバー圏内）
+  | 'BACKDOOR_LOSS'      // SPEC 48: 建造物喪失（バックドア）が主因
+  | 'BACKDOOR_AND_FIGHT' // SPEC 48: バックドアと集団戦の両方が発生
+  | 'ABSENT'             // ファイト不在（距離4500以上かつ未関与）
+  | 'LATE_ARRIVAL'       // 到着遅れ・寄り途中（距離2500〜4499かつ未関与）
+  | 'ISOLATED'           // 孤立デス（最寄り味方3000以上かつ半径内に味方なし）
+  | 'OUTNUMBERED'        // 数的不利（半径内の敵人数 > 味方人数）
+  | 'PARTICIPATED'       // 参加・同エリア（交戦圏内またはキル関与あり）
+  | 'CONTESTED'          // 交戦圏内でのデス（味方カバー圏内）
   | 'NO_FIGHT_POSITION'; // 位置座標が取得できず裏付け不可
 
 export interface FightParticipantPlot {
@@ -67,6 +83,39 @@ export interface AllyDeathIsolation {
   /** 孤立していたか（nearestAllyDistance >= 3000 かつ半径内に他の味方なし） */
   isIsolated: boolean;
   /** 表示用サマリー文 */
+  summaryText: string;
+}
+
+/** SPEC 48: 建造物破壊イベントの位置プロット・バックドア判定結果 */
+export interface BuildingLossPlot {
+  timestampMs: number;
+  timeFormatted: string;
+  /** 破壊された建造物の所属（ally = 自軍の建造物が喪失） */
+  team: 'ally' | 'enemy';
+  buildingType: string;
+  towerType: string;
+  laneType: string;
+  label: string;
+  isInhibitorOrHigher: boolean;
+  killerChampion: string | null;
+  x: number;
+  y: number;
+  distanceFromKillCenter: number | null;
+  defendersInRadius: number;
+  isBackdoor: boolean;
+}
+
+/** SPEC 48: ファイト地点から離れていたプレイヤーのスプリットプッシュ検知結果 */
+export interface SplitPushDetection {
+  participantId: number;
+  championName: string;
+  team: 'ally' | 'enemy';
+  isMe: boolean;
+  confidence: 'confirmed' | 'estimated';
+  distanceFromFight: number;
+  laneArea: 'TOP' | 'MID' | 'BOT' | 'OTHER';
+  minionCsGain: number;
+  buildingInvolved: boolean;
   summaryText: string;
 }
 
@@ -108,6 +157,14 @@ export interface FightVerificationItem {
   relatedEvents: string[];
   /** SPEC 46: 分かれ目・オブジェクト戦の時間帯に死んだ味方（本人除く）の孤立判定一覧 */
   allyDeathIsolations: AllyDeathIsolation[];
+  /** SPEC 48: 当該時間帯の建造物破壊イベント一覧（ミニマッププロット用含む） */
+  buildingEvents: BuildingLossPlot[];
+  /** SPEC 48: 自軍インヒビター以上の建造物喪失（バックドア）が検知されたか */
+  backdoorDetected: boolean;
+  /** SPEC 48: バックドアと集団戦の両方が同時に起きたか */
+  backdoorAndFight: boolean;
+  /** SPEC 48: ファイト地点から離れていたプレイヤーのスプリットプッシュ検知一覧 */
+  splitPushers: SplitPushDetection[];
   /** ミニマッププロット用の全参加者位置 */
   participants: FightParticipantPlot[];
 }
@@ -394,6 +451,13 @@ function buildSummaryText(item: {
     return `${snapNote}で${countText}の交戦圏内でのデスでした（${allyText}）。`;
   }
 
+  if (item.positionTag === 'BACKDOOR_LOSS') {
+    return `${snapNote}で自軍の重要建造物（インヒビター以上）が防衛手薄・別軸で破壊され、建造物喪失（バックドア）が急落の主因となりました。`;
+  }
+  if (item.positionTag === 'BACKDOOR_AND_FIGHT') {
+    return `${snapNote}で${countText}の交戦と同時に、自軍の重要建造物（インヒビター以上）の喪失（バックドア）が併発しました。`;
+  }
+
   const distText = item.selfDistance != null ? `ファイト地点から約${item.selfDistance.toLocaleString()}` : '距離不明';
   const invText = item.selfInvolved ? 'キル関与あり' : 'キル関与なし';
 
@@ -499,6 +563,230 @@ function evaluateAllyDeathIsolations(params: {
   return results;
 }
 
+const LANE_LABEL_JP: Record<string, string> = {
+  TOP_LANE: 'TOP',
+  MID_LANE: 'MID',
+  BOT_LANE: 'BOT',
+};
+
+function formatBuildingLabel(ev: any, isAllyBuilding: boolean): { label: string; isInhibitorOrHigher: boolean } {
+  const side = isAllyBuilding ? '自軍' : '敵軍';
+  const lane = LANE_LABEL_JP[ev.laneType] || '';
+  const bType = String(ev.buildingType || '');
+  const tType = String(ev.towerType || '');
+
+  if (bType === 'INHIBITOR_BUILDING' || /INHIBITOR/i.test(bType)) {
+    return { label: `${side}${lane}インヒビター`, isInhibitorOrHigher: true };
+  }
+  if (tType === 'NEXUS_TURRET' || /NEXUS/i.test(bType)) {
+    return { label: `${side}ネクサスタワー`, isInhibitorOrHigher: true };
+  }
+  if (tType === 'BASE_TURRET') {
+    return { label: `${side}${lane}ベースタワー`, isInhibitorOrHigher: false };
+  }
+  if (tType === 'INNER_TURRET') {
+    return { label: `${side}${lane}インナータワー`, isInhibitorOrHigher: false };
+  }
+  if (tType === 'OUTER_TURRET') {
+    return { label: `${side}${lane}アウタータワー`, isInhibitorOrHigher: false };
+  }
+  return { label: `${side}${lane}タワー`, isInhibitorOrHigher: false };
+}
+
+/**
+ * SPEC 48: 当該時間帯の建造物破壊イベントを解析し、ミニマッププロット用データとバックドア判定を返す。
+ */
+function evaluateBuildingEvents(params: {
+  buildingRawEvents: any[];
+  myTeamId: number;
+  killCenter: { x: number; y: number } | null;
+  participants: FightParticipantPlot[];
+  champOf: (pid: number) => string;
+  allyDeathCount: number;
+  totalKillCount: number;
+}): {
+  buildingEvents: BuildingLossPlot[];
+  backdoorDetected: boolean;
+  backdoorAndFight: boolean;
+} {
+  const {
+    buildingRawEvents,
+    myTeamId,
+    killCenter,
+    participants,
+    champOf,
+    allyDeathCount,
+    totalKillCount,
+  } = params;
+
+  const sepThreshold = BACKDOOR_AND_SPLIT_THRESHOLDS.BACKDOOR_KILL_SEPARATION_DISTANCE;
+  const defRadius = BACKDOOR_AND_SPLIT_THRESHOLDS.BACKDOOR_DEFENDER_RADIUS;
+
+  const buildingEvents: BuildingLossPlot[] = [];
+
+  for (const ev of buildingRawEvents) {
+    if (!validPos(ev.position)) continue;
+    const isAllyBuilding = ev.teamId === myTeamId;
+    const { label, isInhibitorOrHigher } = formatBuildingLabel(ev, isAllyBuilding);
+    const pos = { x: ev.position.x, y: ev.position.y };
+    const distanceFromKillCenter = killCenter ? dist(pos, killCenter) : null;
+
+    // 破壊された自軍建造物の防衛半径内にいた味方人数
+    const defendersInRadius = isAllyBuilding
+      ? participants.filter((p) => p.team === 'ally' && dist(pos, { x: p.x, y: p.y }) <= defRadius).length
+      : participants.filter((p) => p.team === 'enemy' && dist(pos, { x: p.x, y: p.y }) <= defRadius).length;
+
+    const isBackdoor =
+      isAllyBuilding &&
+      isInhibitorOrHigher &&
+      (defendersInRadius === 0 ||
+        (distanceFromKillCenter != null && distanceFromKillCenter >= sepThreshold));
+
+    const killerId = typeof ev.killerId === 'number' && ev.killerId > 0 ? ev.killerId : null;
+    buildingEvents.push({
+      timestampMs: ev.timestamp || 0,
+      timeFormatted: fmtMs(ev.timestamp || 0),
+      team: isAllyBuilding ? 'ally' : 'enemy',
+      buildingType: String(ev.buildingType || ''),
+      towerType: String(ev.towerType || ''),
+      laneType: String(ev.laneType || ''),
+      label,
+      isInhibitorOrHigher,
+      killerChampion: killerId ? champOf(killerId) : null,
+      x: pos.x,
+      y: pos.y,
+      distanceFromKillCenter,
+      defendersInRadius,
+      isBackdoor,
+    });
+  }
+
+  const backdoorDetected = buildingEvents.some((b) => b.isBackdoor);
+  const backdoorAndFight = backdoorDetected && (allyDeathCount >= 2 || totalKillCount >= 3);
+
+  return { buildingEvents, backdoorDetected, backdoorAndFight };
+}
+
+function classifyLaneArea(x: number, y: number): 'TOP' | 'MID' | 'BOT' | 'OTHER' {
+  // サモナーズリフト座標 (0〜14870 × 0〜14980) でのレーン帯判定
+  // 自陣・敵陣ベース泉付近（左下 <2600, 右上 >12300）はレーンプッシュとみなさない
+  if ((x < 2600 && y < 2600) || (x > 12300 && y > 12300)) return 'OTHER';
+  if ((x <= 3200 && y >= 3200) || (y >= 11800 && x <= 11800)) return 'TOP';
+  if ((x >= 11600 && y <= 11800) || (y <= 3200 && x >= 3200)) return 'BOT';
+  if (Math.abs(x - y) <= 2200 && x >= 3200 && x <= 11600) return 'MID';
+  return 'OTHER';
+}
+
+function isDeepInEnemySide(x: number, y: number, teamId: number): boolean {
+  // Blue(100) は右上(x+y > 16500)が敵陣側、Red(200) は左下(x+y < 13300)が敵陣側
+  const diag = x + y;
+  return teamId === 100 ? diag >= 16500 : diag <= 13300;
+}
+
+/**
+ * SPEC 48: ファイト地点から離れていた全プレイヤー（本人・味方・敵）について、
+ * 前後1分のミニオンCS増加・レーン位置・建造物関与からスプリットプッシュを検知する。
+ */
+function detectSplitPushers(params: {
+  frames: any[];
+  snapshotMinute: number;
+  fightPosition: { x: number; y: number } | null;
+  participants: FightParticipantPlot[];
+  byPid: Map<number, ParticipantMeta>;
+  killInvolvedPids: Set<number>;
+}): SplitPushDetection[] {
+  const { frames, snapshotMinute, fightPosition, participants, byPid, killInvolvedPids } = params;
+  if (!fightPosition || frames.length === 0) return [];
+
+  const minDist = BACKDOOR_AND_SPLIT_THRESHOLDS.SPLIT_PUSH_MIN_DISTANCE_FROM_FIGHT;
+  const csConfirmed = BACKDOOR_AND_SPLIT_THRESHOLDS.SPLIT_PUSH_LANE_CS_GAIN_CONFIRMED;
+  const csEstimated = BACKDOOR_AND_SPLIT_THRESHOLDS.SPLIT_PUSH_LANE_CS_GAIN_ESTIMATED;
+
+  const prevIdx = Math.max(0, snapshotMinute - 1);
+  const nextIdx = Math.min(frames.length - 1, snapshotMinute + 1);
+  const prevPFrames = frames[prevIdx]?.participantFrames || {};
+  const nextPFrames = frames[nextIdx]?.participantFrames || {};
+
+  // 前後1分窓の建造物破壊イベントへの関与者を抽出
+  const buildingInvolvedPids = new Set<number>();
+  for (let idx = prevIdx; idx <= nextIdx; idx++) {
+    for (const ev of frames[idx]?.events || []) {
+      if (ev.type !== 'BUILDING_KILL') continue;
+      if (typeof ev.killerId === 'number' && ev.killerId > 0) {
+        buildingInvolvedPids.add(ev.killerId);
+      }
+      if (Array.isArray(ev.assistingParticipantIds)) {
+        for (const aid of ev.assistingParticipantIds) {
+          if (typeof aid === 'number') buildingInvolvedPids.add(aid);
+        }
+      }
+    }
+  }
+
+  const results: SplitPushDetection[] = [];
+
+  for (const p of participants) {
+    if (p.distanceToFight == null || p.distanceToFight < minDist) continue;
+    if (killInvolvedPids.has(p.participantId)) continue;
+
+    const prevCs = prevPFrames[p.participantId]?.minionsKilled ?? prevPFrames[String(p.participantId)]?.minionsKilled ?? 0;
+    const nextCs = nextPFrames[p.participantId]?.minionsKilled ?? nextPFrames[String(p.participantId)]?.minionsKilled ?? prevCs;
+    const minionCsGain = Math.max(0, nextCs - prevCs);
+
+    const laneArea = classifyLaneArea(p.x, p.y);
+    const buildingInvolved = buildingInvolvedPids.has(p.participantId);
+    const teamId = byPid.get(p.participantId)?.teamId ?? 100;
+    const deepEnemySide = isDeepInEnemySide(p.x, p.y, teamId);
+
+    let confidence: 'confirmed' | 'estimated' | null = null;
+    if (buildingInvolved || (laneArea !== 'OTHER' && minionCsGain >= csConfirmed)) {
+      confidence = 'confirmed';
+    } else if (
+      (laneArea !== 'OTHER' && minionCsGain >= csEstimated) ||
+      ((laneArea === 'TOP' || laneArea === 'BOT') && deepEnemySide && minionCsGain >= 1)
+    ) {
+      confidence = 'estimated';
+    }
+
+    if (!confidence) continue;
+
+    const who = p.isMe
+      ? `自分(${p.championName})`
+      : p.team === 'ally'
+      ? `味方${p.championName}`
+      : `敵${p.championName}`;
+    const statusLabel = confidence === 'confirmed' ? 'スプリットプッシュ中' : 'スプリットプッシュ（推定）';
+    const details: string[] = [];
+    if (laneArea !== 'OTHER') details.push(laneArea);
+    if (minionCsGain > 0) details.push(`+${minionCsGain}CS`);
+    if (buildingInvolved) details.push('建造物破壊関与');
+    details.push(`地点から約${p.distanceToFight.toLocaleString()}`);
+
+    results.push({
+      participantId: p.participantId,
+      championName: p.championName,
+      team: p.team,
+      isMe: p.isMe,
+      confidence,
+      distanceFromFight: p.distanceToFight,
+      laneArea,
+      minionCsGain,
+      buildingInvolved,
+      summaryText: `${who}: ${statusLabel}（${details.join('・')}）`,
+    });
+  }
+
+  // 本人 → 味方 → 敵 の順、かつ確定優先
+  results.sort((a, b) => {
+    if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+    if (a.team !== b.team) return a.team === 'ally' ? -1 : 1;
+    if (a.confidence !== b.confidence) return a.confidence === 'confirmed' ? -1 : 1;
+    return b.distanceFromFight - a.distanceFromFight;
+  });
+
+  return results;
+}
+
 /**
  * 分かれ目の1分間（minuteEnd のフレームイベント）に対する位置検証を単体算出する。
  * whatIfAnalyzer.ts からも直接利用する。
@@ -525,20 +813,33 @@ export function verifyTurningPointPosition(params: {
   const killPoints: { x: number; y: number }[] = [];
   const objPoints: { x: number; y: number }[] = [];
   const buildingPoints: { x: number; y: number }[] = [];
+  const buildingRawEvents: any[] = [];
   const eventTimestamps: number[] = [];
   const relatedEvents: string[] = [];
   const allyDeathEvents: any[] = [];
+  const killInvolvedPids = new Set<number>();
 
   let selfInvolved = false;
   let selfDied = false;
   let selfDeathPos: { x: number; y: number } | null = null;
+  let allyDeathCount = 0;
+  let totalKillCount = 0;
 
   for (const ev of events) {
     if (ev.type === 'CHAMPION_KILL') {
+      totalKillCount++;
+      if (typeof ev.killerId === 'number') killInvolvedPids.add(ev.killerId);
+      if (typeof ev.victimId === 'number') killInvolvedPids.add(ev.victimId);
+      if (Array.isArray(ev.assistingParticipantIds)) {
+        for (const aid of ev.assistingParticipantIds) {
+          if (typeof aid === 'number') killInvolvedPids.add(aid);
+        }
+      }
       const killerIsMe = ev.killerId === me.participantId;
       const victimIsMe = ev.victimId === me.participantId;
       const assistIsMe = Array.isArray(ev.assistingParticipantIds) && ev.assistingParticipantIds.includes(me.participantId);
       if (killerIsMe || victimIsMe || assistIsMe) selfInvolved = true;
+      if (isAllyPid(ev.victimId)) allyDeathCount++;
       if (victimIsMe) {
         selfDied = true;
         if (validPos(ev.position)) selfDeathPos = { x: ev.position.x, y: ev.position.y };
@@ -562,17 +863,20 @@ export function verifyTurningPointPosition(params: {
       const ours = isAllyPid(ev.killerId) || ev.killerTeamId === me.teamId;
       relatedEvents.push(`${fmtMs(ev.timestamp || minuteEnd * 60000)} ${ours ? '味方' : '敵'}が${MONSTER_LABELS[ev.monsterType]}獲得`);
     } else if (ev.type === 'BUILDING_KILL') {
+      buildingRawEvents.push(ev);
       if (validPos(ev.position)) {
         buildingPoints.push({ x: ev.position.x, y: ev.position.y });
         if (typeof ev.timestamp === 'number') eventTimestamps.push(ev.timestamp);
       }
-      const lost = ev.teamId === me.teamId;
-      relatedEvents.push(`${fmtMs(ev.timestamp || minuteEnd * 60000)} ${lost ? '自軍' : '敵軍'}タワー破壊`);
+      const { label } = formatBuildingLabel(ev, ev.teamId === me.teamId);
+      const killerSuffix = typeof ev.killerId === 'number' && ev.killerId > 0 ? `（by ${champOf(ev.killerId)}）` : '';
+      relatedEvents.push(`${fmtMs(ev.timestamp || minuteEnd * 60000)} ${label}破壊${killerSuffix}`);
     }
   }
 
+  const killCenter = centroid(killPoints);
   const fightPosition =
-    centroid(killPoints) ?? centroid(objPoints) ?? centroid(buildingPoints);
+    killCenter ?? centroid(objPoints) ?? centroid(buildingPoints);
 
   const avgTs =
     eventTimestamps.length > 0
@@ -588,7 +892,17 @@ export function verifyTurningPointPosition(params: {
     overrideSelfPos: selfDeathPos,
   });
 
-  const positionTag = classifyTag({
+  const { buildingEvents, backdoorDetected, backdoorAndFight } = evaluateBuildingEvents({
+    buildingRawEvents,
+    myTeamId: me.teamId,
+    killCenter,
+    participants: snap.participants,
+    champOf,
+    allyDeathCount,
+    totalKillCount,
+  });
+
+  let positionTag = classifyTag({
     kind: 'turning_point',
     positionVerified: snap.positionVerified,
     selfDistance: snap.selfDistance,
@@ -598,6 +912,11 @@ export function verifyTurningPointPosition(params: {
     enemiesInRadius: snap.enemiesInRadius,
     nearestAllyDistance: snap.nearestAllyDistance,
   });
+
+  // SPEC 48: インヒビター以上の自軍建造物がバックドア条件で落ちた場合は主因を切り替える
+  if (backdoorDetected) {
+    positionTag = backdoorAndFight ? 'BACKDOOR_AND_FIGHT' : 'BACKDOOR_LOSS';
+  }
 
   const summaryText = buildSummaryText({
     kind: 'turning_point',
@@ -612,6 +931,15 @@ export function verifyTurningPointPosition(params: {
     champOf,
   });
 
+  const splitPushers = detectSplitPushers({
+    frames,
+    snapshotMinute: snap.snapshotMinute,
+    fightPosition,
+    participants: snap.participants,
+    byPid,
+    killInvolvedPids,
+  });
+
   return {
     id: `tp-${minuteStart}-${minuteEnd}`,
     kind: 'turning_point',
@@ -621,7 +949,7 @@ export function verifyTurningPointPosition(params: {
     timeFormatted: `${minuteStart}:00〜${minuteEnd}:00`,
     snapshotMinute: snap.snapshotMinute,
     snapshotDiffSec: snap.snapshotDiffSec,
-    positionVerified: snap.positionVerified,
+    positionVerified: snap.positionVerified || buildingEvents.length > 0,
     fightPosition,
     selfPosition: snap.selfPosition,
     selfDistance: snap.selfDistance,
@@ -634,6 +962,10 @@ export function verifyTurningPointPosition(params: {
     summaryText,
     relatedEvents,
     allyDeathIsolations,
+    buildingEvents,
+    backdoorDetected,
+    backdoorAndFight,
+    splitPushers,
     participants: snap.participants,
   };
 }
@@ -664,11 +996,14 @@ export function buildFightVerification(params: {
   // 全イベントをフラット化
   const allKills: any[] = [];
   const allObjectives: any[] = [];
+  const allBuildings: any[] = [];
   for (const f of frames) {
     for (const ev of f?.events || []) {
       if (ev.type === 'CHAMPION_KILL') allKills.push(ev);
       else if (ev.type === 'ELITE_MONSTER_KILL' && TARGET_MONSTERS.has(ev.monsterType)) {
         allObjectives.push(ev);
+      } else if (ev.type === 'BUILDING_KILL') {
+        allBuildings.push(ev);
       }
     }
   }
@@ -775,7 +1110,40 @@ export function buildFightVerification(params: {
       overrideSelfPos: selfDeathPos,
     });
 
-    const positionTag = classifyTag({
+    const objKillInvolvedPids = new Set<number>();
+    let objAllyDeaths = 0;
+    for (const k of nearbyKills) {
+      if (typeof k.killerId === 'number') objKillInvolvedPids.add(k.killerId);
+      if (typeof k.victimId === 'number') objKillInvolvedPids.add(k.victimId);
+      if (isAllyPid(k.victimId)) objAllyDeaths++;
+      if (Array.isArray(k.assistingParticipantIds)) {
+        for (const aid of k.assistingParticipantIds) {
+          if (typeof aid === 'number') objKillInvolvedPids.add(aid);
+        }
+      }
+    }
+
+    const nearbyBuildings = allBuildings.filter(
+      (b) => Math.abs((b.timestamp || 0) - group.repTs) <= windowMs
+    );
+    for (const b of nearbyBuildings) {
+      const { label } = formatBuildingLabel(b, b.teamId === me.teamId);
+      const killerSuffix = typeof b.killerId === 'number' && b.killerId > 0 ? `（by ${champOf(b.killerId)}）` : '';
+      relatedEvents.push(`${fmtMs(b.timestamp || 0)} ${label}破壊${killerSuffix}`);
+    }
+
+    const objKillCenter = centroid(nearbyKills.map((k) => ({ x: k.position.x, y: k.position.y })));
+    const { buildingEvents, backdoorDetected, backdoorAndFight } = evaluateBuildingEvents({
+      buildingRawEvents: nearbyBuildings,
+      myTeamId: me.teamId,
+      killCenter: objKillCenter,
+      participants: snap.participants,
+      champOf,
+      allyDeathCount: objAllyDeaths,
+      totalKillCount: nearbyKills.length,
+    });
+
+    let positionTag = classifyTag({
       kind: 'objective_fight',
       positionVerified: snap.positionVerified,
       selfDistance: snap.selfDistance,
@@ -785,6 +1153,9 @@ export function buildFightVerification(params: {
       enemiesInRadius: snap.enemiesInRadius,
       nearestAllyDistance: snap.nearestAllyDistance,
     });
+    if (backdoorDetected) {
+      positionTag = backdoorAndFight ? 'BACKDOOR_AND_FIGHT' : 'BACKDOOR_LOSS';
+    }
 
     const allyDeathEvents = nearbyKills.filter(
       (k) => isAllyPid(k.victimId) && k.victimId !== me.participantId
@@ -793,6 +1164,15 @@ export function buildFightVerification(params: {
       allyDeathEvents,
       participants: snap.participants,
       champOf,
+    });
+
+    const splitPushers = detectSplitPushers({
+      frames,
+      snapshotMinute: snap.snapshotMinute,
+      fightPosition,
+      participants: snap.participants,
+      byPid,
+      killInvolvedPids: objKillInvolvedPids,
     });
 
     items.push({
@@ -821,6 +1201,10 @@ export function buildFightVerification(params: {
       }),
       relatedEvents,
       allyDeathIsolations,
+      buildingEvents,
+      backdoorDetected,
+      backdoorAndFight,
+      splitPushers,
       participants: snap.participants,
     });
   });
@@ -887,6 +1271,10 @@ export function buildFightVerification(params: {
       }),
       relatedEvents,
       allyDeathIsolations: [],
+      buildingEvents: [],
+      backdoorDetected: false,
+      backdoorAndFight: false,
+      splitPushers: [],
       participants: snap.participants,
     });
   });

@@ -288,6 +288,24 @@ export function analyzeWhatIfTimeline(params: {
       const criticalSuffix = isCritical ? ' (致命的分岐点)' : '';
 
       switch (posCheck.positionTag) {
+        case 'BACKDOOR_LOSS': {
+          const backdoors = posCheck.buildingEvents.filter((b) => b.isBackdoor);
+          const bDesc = backdoors
+            .map((b) => `${b.label}（${b.timeFormatted}${b.killerChampion ? `・by ${b.killerChampion}` : ''}、周辺味方${b.defendersInRadius}人${b.distanceFromKillCenter != null ? `・キル中心から約${b.distanceFromKillCenter.toLocaleString()}` : ''}）`)
+            .join(' / ');
+          verdictTitle = `🏰 建造物喪失（バックドア）${criticalSuffix}`;
+          verdictAdvice = `${bDesc || '自軍の重要建造物'}が防衛手薄・別軸で破壊され、この1分間で${goldDrop}G急落しました（${snapStr}・自身+${selfGoldGain}G）。終盤のベース防衛配置・裏抜け経路の視界確保・敵単体が見えない時の早期帰還判断が振り返りポイントです。`;
+          break;
+        }
+        case 'BACKDOOR_AND_FIGHT': {
+          const backdoors = posCheck.buildingEvents.filter((b) => b.isBackdoor);
+          const bDesc = backdoors
+            .map((b) => `${b.label}（${b.timeFormatted}${b.killerChampion ? `・by ${b.killerChampion}` : ''}、周辺味方${b.defendersInRadius}人）`)
+            .join(' / ');
+          verdictTitle = `🏰 バックドア＋交戦失点${criticalSuffix}`;
+          verdictAdvice = `${bDesc || '自軍の重要建造物'}の喪失（バックドア）と、${countStr}の交戦失点が同時に発生し${goldDrop}G急落しました（${snapStr}・自身+${selfGoldGain}G）。交戦前にベース側への裏抜け視界と帰還タイミングの分担を確認したい場面です。`;
+          break;
+        }
         case 'ABSENT':
           verdictTitle = isCritical
             ? `⚠️ ファイト不在での大幅失点${criticalSuffix}`

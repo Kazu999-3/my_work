@@ -196,3 +196,49 @@ test('analyzeWhatIfTimeline (SPEC 47): -2000G以下の急落を前後1分統合�
   // 既存互換: turningPoint は第1分岐点と一致
   assert.equal(report.turningPoint?.minuteEnd, 20);
 });
+
+test('analyzeWhatIfTimeline (SPEC 48): 離れた場所で自軍ネクサスタワーが落ちた分岐点は集団戦敗北ではなくバックドアと表示されること', () => {
+  const frames = Array.from({ length: 42 }, (_, m) => ({
+    timestamp: m * 60_000,
+    participantFrames: {
+      1: { totalGold: 15000, position: { x: 9600, y: 4400 } },
+      6: { totalGold: m >= 41 ? 21000 : 15000, position: { x: 1600, y: 1600 } },
+    },
+    events:
+      m === 41
+        ? [
+            { type: 'CHAMPION_KILL', killerId: 6, victimId: 1, timestamp: 40 * 60_000 + 20_000, position: { x: 9600, y: 4400 } },
+            {
+              type: 'BUILDING_KILL',
+              teamId: 100,
+              buildingType: 'TOWER_BUILDING',
+              towerType: 'NEXUS_TURRET',
+              laneType: 'MID_LANE',
+              killerId: 6,
+              timestamp: 40 * 60_000 + 40_000,
+              position: { x: 1700, y: 1800 },
+            },
+          ]
+        : [],
+  }));
+
+  const matchDetails = {
+    matchId: 'JP1_SPEC48_BACKDOOR',
+    participants: [
+      { participantId: 1, puuid: 'my-puuid', teamId: 100, win: false, championName: 'Zyra' },
+      { participantId: 6, puuid: 'enemy-6', teamId: 200, win: true, championName: 'Evelynn' },
+    ],
+  };
+
+  const report = analyzeWhatIfTimeline({
+    timelineData: { info: { participants: matchDetails.participants, frames } },
+    targetPuuid: 'my-puuid',
+    matchDetails,
+  });
+
+  assert.ok(report.turningPoint);
+  assert.equal(report.turningPoint.positionTag, 'BACKDOOR_LOSS');
+  assert.match(report.turningPoint.verdictTitle, /バックドア/);
+  assert.doesNotMatch(report.turningPoint.verdictTitle, /交戦敗北/);
+  assert.match(report.turningPoint.verdictAdvice, /帰還|視界|防衛/);
+});

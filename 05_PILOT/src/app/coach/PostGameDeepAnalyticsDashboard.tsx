@@ -528,6 +528,16 @@ export default function PostGameDeepAnalyticsDashboard({
                             味方孤立: {isolatedAllies.map((a) => `${a.championName}(約${a.nearestAllyDistance?.toLocaleString()})`).join(' / ')}
                           </span>
                         )}
+                        {linkedFight.backdoorDetected && (
+                          <span className="text-fuchsia-300 font-bold">
+                            🏰 バックドア検知: {linkedFight.buildingEvents.filter((b) => b.isBackdoor).map((b) => b.label).join('・')}
+                          </span>
+                        )}
+                        {linkedFight.splitPushers && linkedFight.splitPushers.length > 0 && (
+                          <span className="text-sky-300">
+                            🏃 スプリット: {linkedFight.splitPushers.map((s) => `${s.championName}(${s.confidence === 'confirmed' ? '中' : '推定'})`).join(' / ')}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>

@@ -164,3 +164,60 @@ test('buildFightVerification (SPEC 46): 分かれ目・オブジェクト戦で�
   assert.equal(objFight.allyDeathIsolations[0].championName, 'Ahri');
   assert.equal(objFight.allyDeathIsolations[0].isIsolated, true);
 });
+
+test('buildFightVerification (SPEC 48): バックドア検出（建造物喪失）とスプリットプッシュ確定・推定を正確に判定すること', () => {
+  const frames: any[] = Array.from({ length: 42 }, (_, m) => ({
+    timestamp: m * 60_000,
+    participantFrames: {
+      1: { position: { x: 9600, y: 4400 }, minionsKilled: 100 }, // ドラゴン付近
+      2: { position: { x: 2200, y: 12800 }, minionsKilled: m >= 41 ? 158 : m === 40 ? 154 : 150 }, // TOPで+8CS -> スプリット確定
+      3: { position: { x: 13800, y: 9500 }, minionsKilled: m >= 41 ? 124 : 120 }, // BOTレーン上で+4CS・距離約6540 -> スプリット推定
+      6: { position: { x: 1600, y: 1600 }, minionsKilled: 50 },  // 自軍ベースでイブリン相当がバックドア
+      7: { position: { x: 9700, y: 4500 }, minionsKilled: 120 }, // ドラゴン付近
+    },
+    events: [],
+  }));
+
+  // 40:00〜41:00: ドラゴン付近で1キル起きつつ、離れた自軍ネクサスタワーが破壊される（バックドア単独主因）
+  frames[41].events = [
+    { type: 'CHAMPION_KILL', killerId: 7, victimId: 1, timestamp: 40 * 60_000 + 20_000, position: { x: 9650, y: 4450 } },
+    {
+      type: 'BUILDING_KILL',
+      teamId: 100, // 自軍建造物
+      buildingType: 'TOWER_BUILDING',
+      towerType: 'NEXUS_TURRET',
+      laneType: 'MID_LANE',
+      killerId: 6,
+      timestamp: 40 * 60_000 + 40_000,
+      position: { x: 1700, y: 1800 },
+    },
+  ];
+
+  const report = buildFightVerification({
+    match,
+    timeline: { info: { participants: match.participants, frames } },
+    puuid: 'my-puuid',
+    turningPoints: [{ minuteStart: 40, minuteEnd: 41, rank: 2 }],
+  });
+
+  assert.ok(report);
+  const tp = report.items.find((i) => i.kind === 'turning_point');
+  assert.ok(tp);
+  assert.equal(tp.backdoorDetected, true);
+  assert.equal(tp.backdoorAndFight, false);
+  assert.equal(tp.positionTag, 'BACKDOOR_LOSS');
+  assert.equal(tp.buildingEvents.length, 1);
+  assert.equal(tp.buildingEvents[0].isBackdoor, true);
+  assert.match(tp.buildingEvents[0].label, /自軍ネクサスタワー/);
+
+  // スプリットプッシュ検知：Garen(確定)とAhri(推定)が検出される
+  const garenSplit = tp.splitPushers.find((s) => s.championName === 'Garen');
+  assert.ok(garenSplit);
+  assert.equal(garenSplit.confidence, 'confirmed');
+  assert.match(garenSplit.summaryText, /スプリットプッシュ中/);
+
+  const ahriSplit = tp.splitPushers.find((s) => s.championName === 'Ahri');
+  assert.ok(ahriSplit);
+  assert.equal(ahriSplit.confidence, 'estimated');
+  assert.match(ahriSplit.summaryText, /スプリットプッシュ（推定）/);
+});

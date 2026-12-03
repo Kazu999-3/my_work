@@ -35,6 +35,8 @@ const KIND_META: Record<FightEventKind, { label: string; icon: string; badge: st
 };
 
 const TAG_META: Record<FightPositionTag, { label: string; cls: string }> = {
+  BACKDOOR_LOSS: { label: '建造物喪失(バックドア)', cls: 'bg-fuchsia-950/70 text-fuchsia-200 border-fuchsia-700/70' },
+  BACKDOOR_AND_FIGHT: { label: 'バックドア＋交戦', cls: 'bg-fuchsia-950/70 text-fuchsia-200 border-fuchsia-700/70' },
   ABSENT: { label: 'ファイト不在', cls: 'bg-rose-950/60 text-rose-300 border-rose-700/60' },
   LATE_ARRIVAL: { label: '到着遅れ', cls: 'bg-amber-950/60 text-amber-300 border-amber-700/60' },
   ISOLATED: { label: '孤立デス', cls: 'bg-rose-950/60 text-rose-300 border-rose-700/60' },
@@ -315,6 +317,43 @@ export default function FightVerificationCard({
                   />
                 )}
 
+                {/* SPEC 48: 建造物破壊地点のプロット */}
+                {(activeItem.buildingEvents || []).map((b, bi) => {
+                  const bx = toX(b.x);
+                  const by = toY(b.y);
+                  const fill = b.isBackdoor ? '#e879f9' : b.team === 'ally' ? '#fb923c' : '#34d399';
+                  return (
+                    <g key={`b-${bi}-${b.timestampMs}`}>
+                      <rect
+                        x={bx - 7}
+                        y={by - 7}
+                        width={14}
+                        height={14}
+                        rx={2}
+                        fill={fill}
+                        stroke="#0c0a09"
+                        strokeWidth={2}
+                      >
+                        <title>
+                          {`${b.timeFormatted} ${b.label}破壊${b.killerChampion ? ` (by ${b.killerChampion})` : ''}${b.isBackdoor ? ' [バックドア]' : ''}`}
+                        </title>
+                      </rect>
+                      <text
+                        x={bx + 10}
+                        y={by + 3}
+                        fontSize={9.5}
+                        fontWeight={800}
+                        fill={fill}
+                        stroke="#000"
+                        strokeWidth={2.5}
+                        paintOrder="stroke"
+                      >
+                        {b.isBackdoor ? `🏰${b.label}` : b.label}
+                      </text>
+                    </g>
+                  );
+                })}
+
                 {/* 全参加者の点プロット */}
                 {activeItem.participants.map((p) => {
                   const cx = toX(p.x);
@@ -362,7 +401,91 @@ export default function FightVerificationCard({
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full border border-dashed border-rose-400 inline-block" /> 判定半径({radius})
               </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-fuchsia-400 inline-block" /> 建造物破壊(バックドア)
+              </span>
             </div>
+
+            {/* SPEC 48: 建造物喪失・バックドア検証 */}
+            {activeItem.buildingEvents && activeItem.buildingEvents.length > 0 && (
+              <div className="rounded-xl border border-stone-800 bg-stone-900/70 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold text-stone-200">
+                    🏰 建造物破壊イベント（{activeItem.buildingEvents.length}件）
+                  </span>
+                  {activeItem.backdoorDetected && (
+                    <span className="px-1.5 py-0.5 rounded border text-[10px] font-bold bg-fuchsia-950/70 text-fuchsia-200 border-fuchsia-700/70">
+                      {activeItem.backdoorAndFight ? 'バックドア＋交戦併発' : 'バックドア主因'}
+                    </span>
+                  )}
+                </div>
+                <ul className="space-y-1.5">
+                  {activeItem.buildingEvents.map((b, i) => (
+                    <li
+                      key={`be-${i}-${b.timestampMs}`}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] flex items-start justify-between gap-2 ${
+                        b.isBackdoor
+                          ? 'bg-fuchsia-950/40 border-fuchsia-800/70 text-fuchsia-100'
+                          : 'bg-stone-950/70 border-stone-800 text-stone-300'
+                      }`}
+                    >
+                      <span className="leading-relaxed">
+                        {b.timeFormatted} {b.label}破壊
+                        {b.killerChampion ? `（by ${b.killerChampion}）` : ''}
+                        {' '}／ 周辺味方{b.defendersInRadius}人
+                        {b.distanceFromKillCenter != null
+                          ? `・キル中心から約${b.distanceFromKillCenter.toLocaleString()}`
+                          : ''}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${
+                          b.isBackdoor
+                            ? 'bg-fuchsia-900/70 text-fuchsia-100 border-fuchsia-600/70'
+                            : b.team === 'ally'
+                            ? 'bg-amber-950/60 text-amber-300 border-amber-700/60'
+                            : 'bg-emerald-950/50 text-emerald-300 border-emerald-700/60'
+                        }`}
+                      >
+                        {b.isBackdoor ? 'バックドア' : b.team === 'ally' ? '自軍喪失' : '敵軍破壊'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* SPEC 48: スプリットプッシュ検知 */}
+            {activeItem.splitPushers && activeItem.splitPushers.length > 0 && (
+              <div className="rounded-xl border border-stone-800 bg-stone-900/70 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-bold text-stone-200">
+                    🏃 スプリットプッシュ検知（{activeItem.splitPushers.length}人）
+                  </span>
+                  <span className="text-[10px] text-stone-400 font-mono">
+                    地点から 4,500 以上・前後1分のレーンCS増分 / 建造物関与で判定
+                  </span>
+                </div>
+                <ul className="space-y-1.5">
+                  {activeItem.splitPushers.map((sp, i) => (
+                    <li
+                      key={`sp-${sp.participantId}-${i}`}
+                      className="rounded-lg border border-stone-800 bg-stone-950/70 px-2.5 py-1.5 text-[11px] text-stone-200 flex items-start justify-between gap-2"
+                    >
+                      <span className="leading-relaxed">{sp.summaryText}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${
+                          sp.confidence === 'confirmed'
+                            ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
+                            : 'bg-stone-900 text-stone-300 border-stone-700'
+                        }`}
+                      >
+                        {sp.confidence === 'confirmed' ? 'スプリット中' : '推定'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* SPEC 46: 分かれ目・オブジェクト戦で死んだ味方の孤立判定 */}
             {activeItem.allyDeathIsolations && activeItem.allyDeathIsolations.length > 0 && (
