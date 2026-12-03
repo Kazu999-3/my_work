@@ -528,6 +528,48 @@ def check_rls_regressions(r: Report, cur):
 
 
 # ---------------------------------------------------------------- 保守
+VACUUM_TARGET_TABLES = (
+    "public.knowledge_revisions",
+    "public.champion_build_samples",
+    "public.knowledge_usage_log",
+    "public.rank_benchmark_samples",
+)
+
+
+def run_vacuum_full(r: Report):
+    """手動実行専用（--vacuum）: パージ済みテーブルの物理領域を VACUUM FULL で回収する。
+    VACUUM FULL はトランザクションブロック内で実行できないため autocommit=True の別接続で行う。"""
+    details = []
+    total_before = 0.0
+    total_after = 0.0
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as vconn:
+        with vconn.cursor() as vcur:
+            vcur.execute("SET statement_timeout = '300s'")
+            for tbl in VACUUM_TARGET_TABLES:
+                before_mb = float(q1(vcur, "select pg_total_relation_size(%s) / 1048576.0", (tbl,))[0] or 0.0)
+                vcur.execute(f"VACUUM FULL {tbl}")
+                after_mb = float(q1(vcur, "select pg_total_relation_size(%s) / 1048576.0", (tbl,))[0] or 0.0)
+                total_before += before_mb
+                total_after += after_mb
+                short_name = tbl.split(".")[-1]
+                details.append(f"{short_name}: {before_mb:.1f}→{after_mb:.1f}MB")
+                print(f"🧹 VACUUM FULL {tbl}: {before_mb:.1f}MB -> {after_mb:.1f}MB ({after_mb - before_mb:+.1f}MB)")
+            # 参考: 圧縮後の上位テーブル容量をログ出力
+            vcur.execute("""
+                select c.relname, round((pg_total_relation_size(c.oid) / 1048576.0)::numeric, 1) as mb
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace
+                where c.relkind = 'r' and n.nspname = 'public'
+                order by pg_total_relation_size(c.oid) desc
+                limit 10
+            """)
+            print("📊 圧縮後テーブル容量 TOP10:")
+            for name, mb in vcur.fetchall():
+                print(f"  - {name}: {mb}MB")
+    saved = total_before - total_after
+    r.add(OK, "保守: VACUUM FULL", f"{total_before:.1f}MB → {total_after:.1f}MB（-{saved:.1f}MB回収 / {', '.join(details)}）")
+
+
 def prune_revisions(r: Report, cur, keep_old=1, older_than_days=90, keep_mid=3, mid_days=30):
     """変更履歴は変更のたびに本文全体の前後を保存するため容量を食う。
     2026-12-03見直し: 従来の「90日超・最新5件残し」では1対象5件以下の履歴が多く0件削除が続いていたため、
@@ -625,6 +667,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-maintenance", action="store_true", help="変更履歴の間引きをしない")
     ap.add_argument("--dry-run", action="store_true", help="通知・Issue・削除を行わず結果だけ表示する")
+    ap.add_argument("--vacuum", action="store_true", help="手動保守用: 対象4テーブルに VACUUM FULL を実行して物理領域を回収する")
     args = ap.parse_args()
 
     report = Report()
@@ -633,6 +676,12 @@ def main():
             fn(report)
         except Exception as e:
             report.add(WARN, fn.__name__, f"確認自体に失敗: {e}")
+
+    if args.vacuum:
+        try:
+            run_vacuum_full(report)
+        except Exception as e:
+            report.add(WARN, "保守: VACUUM FULL", f"失敗: {e}")
 
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=False) as conn:
         with conn.cursor() as cur:

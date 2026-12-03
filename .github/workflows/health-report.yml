@@ -15,6 +15,10 @@ on:
         description: '通知・Issue・削除をせず結果だけ表示する'
         type: boolean
         default: false
+      vacuum:
+        description: 'パージ済みテーブルに VACUUM FULL を実行して物理領域を回収する'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,4 +44,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
-        run: python scripts/production_health_report.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python scripts/production_health_report.py ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.vacuum && '--vacuum' || '' }}
