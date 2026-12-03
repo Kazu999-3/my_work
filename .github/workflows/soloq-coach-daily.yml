@@ -2,17 +2,18 @@ name: SoloQ Coach Daily
 
 # 試合後の自動振り返り生成 (/api/cron/soloq-coach) を日次1回で定期実行するワークフロー。
 #
-# 【なぜ新設したか】2026-12-02 (Pilot 指示文28・29)
+# 【なぜ新設したか】2026-12-02 (Pilot 指示文28・29) / 2026-12-03 (Pilot 指示文43)
 #   2026-11-02 に Vercel 保護のため Supabase pg_cron (poll-soloq-coach) を停止して以降、
 #   自動振り返りの生成が止まっていた。負荷を抑えつつ振り返りを自動で貯め続けるため、
-#   soloq-history-sync.yml と同じ流儀で GitHub Actions から毎日 05:10 JST に1回だけ叩く。
+#   soloq-history-sync.yml と同じ流儀で GitHub Actions から毎日 05:23 JST に1回だけ叩く。
+#   （※当初の 05:10 JST は 2026-12-03 初回スケジュールが不発だったため、混雑帯を避け 05:23 JST へ変更）
 #   対象はソロキュー (420) 直近10試合＋フレックス (440) 直近10試合（未分析分のみ）。
 #
 # 必要シークレット: VERCEL_CRON_SECRET（Vercel側の CRON_SECRET と同じ値）
 
 on:
   schedule:
-    - cron: '10 20 * * *'   # 毎日 05:10 JST（前日夜のランク戦をまとめて振り返り生成）
+    - cron: '23 20 * * *'   # 毎日 05:23 JST（前日夜のランク戦をまとめて振り返り生成）
   workflow_dispatch:
 
 jobs:
