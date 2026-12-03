@@ -20,6 +20,11 @@ import {
   type FightPositionTag,
 } from './fightPositionVerifier';
 
+/** SPEC 47: 複数分岐点の抽出閾値（1分間のチームゴールド差急落が -2,000G 以下） */
+export const MULTI_TURNING_POINT_GOLD_DROP_THRESHOLD = -2000;
+/** SPEC 47: 複数分岐点の抽出上限（最大3件） */
+export const MAX_TURNING_POINTS = 3;
+
 export interface TurningPointEvent {
   timestampMs: number;
   timeFormatted: string; // "17:30"
@@ -53,13 +58,20 @@ export interface WhatIfTurningPoint {
   positionVerified?: boolean;
   /** SPEC 45: 位置検証タグ */
   positionTag?: FightPositionTag;
+  /** SPEC 47: 急落が大きい順の順位（1〜3） */
+  rank?: number;
+  /** SPEC 47: 表示ラベル（第1分岐点・第2分岐点・第3分岐点） */
+  rankLabel?: string;
 }
 
 export interface WhatIfAnalysisReport {
   analyzedMatchId: string;
   isLoss: boolean;
   gameDurationMinutes: number;
+  /** 既存互換：最大の急落（第1分岐点） */
   turningPoint: WhatIfTurningPoint | null;
+  /** SPEC 47: -2,000G以下の急落を急落が大きい順に最大3件（該当なし時は従来の最大急落1件） */
+  turningPoints: WhatIfTurningPoint[];
   goldHistoryByMinute: { minute: number; myTeamGold: number; enemyTeamGold: number; goldDiff: number }[];
 }
 
@@ -87,6 +99,7 @@ export function analyzeWhatIfTimeline(params: {
       isLoss: false,
       gameDurationMinutes: 0,
       turningPoint: null,
+      turningPoints: [],
       goldHistoryByMinute: []
     };
   }
@@ -131,6 +144,7 @@ export function analyzeWhatIfTimeline(params: {
   // 2. 毎分のチームゴールド推移と急変点（デルタ）の算出
   const frames = timelineData.info.frames;
   const goldHistory: { minute: number; myTeamGold: number; enemyTeamGold: number; goldDiff: number }[] = [];
+  const minuteSwings: { minute: number; swing: number }[] = [];
 
   let maxGoldDrop = 0;
   let turningPointMinute = -1;
@@ -158,20 +172,38 @@ export function analyzeWhatIfTimeline(params: {
       const prevDiff = goldHistory[m - 1].goldDiff;
       const swing = diff - prevDiff; // マイナスなら自チームが損害
 
-      // 序盤5分以降で最大のゴールド落差を特定
-      if (m >= 5 && swing < maxGoldDrop) {
-        maxGoldDrop = swing;
-        turningPointMinute = m;
+      if (m >= 5) {
+        minuteSwings.push({ minute: m, swing });
+        if (swing < maxGoldDrop) {
+          maxGoldDrop = swing;
+          turningPointMinute = m;
+        }
       }
     }
   }
 
-  // 3. 分岐点（Turning Point）の詳細イベント解析
-  let turningPoint: WhatIfTurningPoint | null = null;
+  // SPEC 47: 5分以降の全1分窓から -2,000G 以下の急落を抽出し、前後1分以内の重複を最大急落で代表化（最大3件）
+  const selectedCandidates: { minute: number; swing: number }[] = [];
+  const multiCandidates = minuteSwings
+    .filter((c) => c.swing <= MULTI_TURNING_POINT_GOLD_DROP_THRESHOLD)
+    .sort((a, b) => (a.swing !== b.swing ? a.swing - b.swing : a.minute - b.minute));
 
-  if (turningPointMinute > 0 && maxGoldDrop < -800) { // 1分間で800G以上の急落
-    const targetFrame = frames[turningPointMinute];
-    const prevFrame = frames[turningPointMinute - 1];
+  for (const cand of multiCandidates) {
+    if (selectedCandidates.length >= MAX_TURNING_POINTS) break;
+    const overlaps = selectedCandidates.some((acc) => Math.abs(acc.minute - cand.minute) <= 1);
+    if (overlaps) continue;
+    selectedCandidates.push(cand);
+  }
+
+  // 既存互換：-2,000G以下が0件でも、従来の最大急落（-800G未満）があれば第1分岐点として採用
+  if (selectedCandidates.length === 0 && turningPointMinute > 0 && maxGoldDrop < -800) {
+    selectedCandidates.push({ minute: turningPointMinute, swing: maxGoldDrop });
+  }
+
+  // 3. 各分岐点の詳細イベント解析
+  const buildTurningPoint = (minute: number, goldDrop: number, rank: number): WhatIfTurningPoint => {
+    const targetFrame = frames[minute];
+    const prevFrame = frames[minute - 1];
     const events = targetFrame?.events || [];
 
     const selfActions: string[] = [];
@@ -221,14 +253,14 @@ export function analyzeWhatIfTimeline(params: {
       selfActions.push(`レーンプッシュ＆ファーム継続 (+${selfGoldGain}G)`);
     }
     if (teamLossActions.length === 0) {
-      teamLossActions.push(`集団戦またはマップコントロール喪失 (-${Math.abs(maxGoldDrop)}G)`);
+      teamLossActions.push(`集団戦またはマップコントロール喪失 (-${Math.abs(goldDrop)}G)`);
     }
 
     // トレードオフの判定（検出条件・tradeoffVerdict の閾値は変更しない）
     let verdict: WhatIfTurningPoint['tradeoffVerdict'] = 'UNAVOIDABLE_COLLAPSE';
-    if (Math.abs(maxGoldDrop) >= 1500 && Math.abs(maxGoldDrop) > selfGoldGain * 2) {
+    if (Math.abs(goldDrop) >= 1500 && Math.abs(goldDrop) > selfGoldGain * 2) {
       verdict = 'CRITICAL_SPLIT_FAULT';
-    } else if (selfGoldGain >= 600 && Math.abs(maxGoldDrop) <= 1200) {
+    } else if (selfGoldGain >= 600 && Math.abs(goldDrop) <= 1200) {
       verdict = 'WORTHWHILE_TRADE';
     } else {
       verdict = 'BALANCED';
@@ -239,13 +271,14 @@ export function analyzeWhatIfTimeline(params: {
       match: matchDetails,
       timeline: timelineData,
       puuid: targetPuuid,
-      minuteStart: turningPointMinute - 1,
-      minuteEnd: turningPointMinute,
+      minuteStart: minute - 1,
+      minuteEnd: minute,
+      rank,
     });
 
     const radius = FIGHT_VERIFICATION_THRESHOLDS.FIGHT_PRESENCE_RADIUS;
     let verdictTitle = '⚖️ ゴールド変動';
-    let verdictAdvice = `この1分間でチームゴールド差が${maxGoldDrop}G変動しました（自身のゴールド増減: +${selfGoldGain}G）。`;
+    let verdictAdvice = `この1分間でチームゴールド差が${goldDrop}G変動しました（自身のゴールド増減: +${selfGoldGain}G）。`;
 
     if (posCheck?.positionVerified) {
       const distStr = posCheck.selfDistance != null ? `約${posCheck.selfDistance.toLocaleString()}` : '不明';
@@ -261,11 +294,11 @@ export function analyzeWhatIfTimeline(params: {
             : verdict === 'WORTHWHILE_TRADE'
             ? '✅ 別サイドでのトレード成立'
             : '⚠️ ファイト不在時の失点';
-          verdictAdvice = `ファイト地点から${distStr}離れた別エリアにおり（${snapStr}・キル関与なし）、${countStr}の交戦でチームゴールド差が${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          verdictAdvice = `ファイト地点から${distStr}離れた別エリアにおり（${snapStr}・キル関与なし）、${countStr}の交戦でチームゴールド差が${goldDrop}G急落しました（自身+${selfGoldGain}G）。`;
           break;
         case 'LATE_ARRIVAL':
           verdictTitle = `⚠️ 到着遅れでの失点${criticalSuffix}`;
-          verdictAdvice = `ファイト地点から${distStr}の位置（${snapStr}・キル関与なし）で合流が間に合わず、${countStr}の交戦で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          verdictAdvice = `ファイト地点から${distStr}の位置（${snapStr}・キル関与なし）で合流が間に合わず、${countStr}の交戦で${goldDrop}G急落しました（自身+${selfGoldGain}G）。`;
           break;
         case 'ISOLATED': {
           const allyDistStr =
@@ -273,12 +306,12 @@ export function analyzeWhatIfTimeline(params: {
               ? `最寄り味方（${posCheck.nearestAllyChampion || '味方'}）から約${posCheck.nearestAllyDistance.toLocaleString()}`
               : '味方カバー圏外';
           verdictTitle = `⚠️ 孤立デスからの失点${criticalSuffix}`;
-          verdictAdvice = `${allyDistStr}離れた孤立状態（${snapStr}・${countStr}）でデスし、この1分間で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          verdictAdvice = `${allyDistStr}離れた孤立状態（${snapStr}・${countStr}）でデスし、この1分間で${goldDrop}G急落しました（自身+${selfGoldGain}G）。`;
           break;
         }
         case 'OUTNUMBERED':
           verdictTitle = `⚠️ 数的不利での失点${criticalSuffix}`;
-          verdictAdvice = `ファイト地点周辺（${snapStr}・本人距離${distStr}）で${countStr}の数的不利となり、この1分間で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          verdictAdvice = `ファイト地点周辺（${snapStr}・本人距離${distStr}）で${countStr}の数的不利となり、この1分間で${goldDrop}G急落しました（自身+${selfGoldGain}G）。`;
           break;
         default:
           verdictTitle = isCritical
@@ -286,34 +319,34 @@ export function analyzeWhatIfTimeline(params: {
             : verdict === 'WORTHWHILE_TRADE'
             ? '✅ 交戦下の損害抑制トレード'
             : '⚖️ 交戦によるゴールド変動';
-          verdictAdvice = `本人はファイト地点から${distStr}の交戦圏内（${snapStr}・${countStr}）で交戦し、この1分間で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          verdictAdvice = `本人はファイト地点から${distStr}の交戦圏内（${snapStr}・${countStr}）で交戦し、この1分間で${goldDrop}G急落しました（自身+${selfGoldGain}G）。`;
           break;
       }
     } else {
       // 位置の裏付けが取れない場合は、テンプレによる位置の断定を廃止しゴールド急落の事実のみを書く
       if (verdict === 'CRITICAL_SPLIT_FAULT') {
         verdictTitle = '📉 大幅ゴールド急落 (致命的分岐点)';
-        verdictAdvice = `この1分間でチームゴールド差が${maxGoldDrop}G急落しました（自身のゴールド増減: +${selfGoldGain}G）。位置データの裏付けがないため、立ち位置の断定は行っていません。`;
+        verdictAdvice = `この1分間でチームゴールド差が${goldDrop}G急落しました（自身のゴールド増減: +${selfGoldGain}G）。位置データの裏付けがないため、立ち位置の断定は行っていません。`;
       } else if (verdict === 'WORTHWHILE_TRADE') {
         verdictTitle = '✅ 損害抑制トレード';
-        verdictAdvice = `この1分間でチームゴールド差は${maxGoldDrop}Gでしたが、自身は+${selfGoldGain}Gを獲得しました。`;
+        verdictAdvice = `この1分間でチームゴールド差は${goldDrop}Gでしたが、自身は+${selfGoldGain}Gを獲得しました。`;
       } else {
         verdictTitle = '⚖️ ゴールド変動';
-        verdictAdvice = `この1分間でチームゴールド差が${maxGoldDrop}G変動しました（自身のゴールド増減: +${selfGoldGain}G）。`;
+        verdictAdvice = `この1分間でチームゴールド差が${goldDrop}G変動しました（自身のゴールド増減: +${selfGoldGain}G）。`;
       }
     }
 
-    turningPoint = {
-      minuteStart: turningPointMinute - 1,
-      minuteEnd: turningPointMinute,
-      timeFormatted: `${turningPointMinute - 1}:00 〜 ${turningPointMinute}:00`,
-      goldSwing: maxGoldDrop,
+    return {
+      minuteStart: minute - 1,
+      minuteEnd: minute,
+      timeFormatted: `${minute - 1}:00 〜 ${minute}:00`,
+      goldSwing: goldDrop,
       selfGained: {
         totalGold: selfGoldGain,
         actions: selfActions
       },
       teamLost: {
-        totalGoldLoss: teamLossGold || Math.abs(maxGoldDrop),
+        totalGoldLoss: teamLossGold || Math.abs(goldDrop),
         actions: teamLossActions
       },
       tradeoffVerdict: verdict,
@@ -321,8 +354,15 @@ export function analyzeWhatIfTimeline(params: {
       verdictAdvice,
       positionVerified: Boolean(posCheck?.positionVerified),
       positionTag: posCheck?.positionTag,
+      rank,
+      rankLabel: `第${rank}分岐点`,
     };
-  }
+  };
+
+  const turningPoints: WhatIfTurningPoint[] = selectedCandidates.map((c, idx) =>
+    buildTurningPoint(c.minute, c.swing, idx + 1)
+  );
+  const turningPoint: WhatIfTurningPoint | null = turningPoints[0] ?? null;
 
   const durationMin = Math.floor((frames[frames.length - 1]?.events?.[0]?.timestamp || 1800000) / 60000);
 
@@ -331,6 +371,7 @@ export function analyzeWhatIfTimeline(params: {
     isLoss,
     gameDurationMinutes: durationMin,
     turningPoint,
+    turningPoints,
     goldHistoryByMinute: goldHistory
   };
 }

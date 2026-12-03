@@ -73,6 +73,8 @@ export interface AllyDeathIsolation {
 export interface FightVerificationItem {
   id: string;
   kind: FightEventKind;
+  /** SPEC 47: 分かれ目の順位（第1〜第3分岐点） */
+  turningPointRank?: number;
   title: string;
   timestampMs: number;
   timeFormatted: string;
@@ -507,8 +509,9 @@ export function verifyTurningPointPosition(params: {
   puuid: string;
   minuteStart: number;
   minuteEnd: number;
+  rank?: number;
 }): FightVerificationItem | null {
-  const { match, timeline, puuid, minuteStart, minuteEnd } = params;
+  const { match, timeline, puuid, minuteStart, minuteEnd, rank } = params;
   const frames: any[] = timeline?.info?.frames || [];
   if (frames.length === 0 || minuteEnd < 0 || minuteEnd >= frames.length) return null;
 
@@ -612,7 +615,8 @@ export function verifyTurningPointPosition(params: {
   return {
     id: `tp-${minuteStart}-${minuteEnd}`,
     kind: 'turning_point',
-    title: `分かれ目（${minuteStart}:00〜${minuteEnd}:00）`,
+    turningPointRank: rank,
+    title: rank != null ? `第${rank}分岐点（${minuteStart}:00〜${minuteEnd}:00）` : `分かれ目（${minuteStart}:00〜${minuteEnd}:00）`,
     timestampMs: avgTs,
     timeFormatted: `${minuteStart}:00〜${minuteEnd}:00`,
     snapshotMinute: snap.snapshotMinute,
@@ -642,9 +646,10 @@ export function buildFightVerification(params: {
   match: any;
   timeline: any;
   puuid: string;
-  turningPoint?: { minuteStart: number; minuteEnd: number } | null;
+  turningPoint?: { minuteStart: number; minuteEnd: number; rank?: number } | null;
+  turningPoints?: { minuteStart: number; minuteEnd: number; rank?: number }[] | null;
 }): FightVerificationReport | null {
-  const { match, timeline, puuid, turningPoint } = params;
+  const { match, timeline, puuid, turningPoint, turningPoints } = params;
   const frames: any[] = timeline?.info?.frames || [];
   if (frames.length === 0) return null;
 
@@ -668,17 +673,24 @@ export function buildFightVerification(params: {
     }
   }
 
-  // ① whatIfAnalyzer が検出した分かれ目
-  if (turningPoint) {
+  // ① whatIfAnalyzer が検出した分かれ目（SPEC 47: 最大3件の複数分岐点に対応）
+  const tpList =
+    turningPoints && turningPoints.length > 0
+      ? turningPoints
+      : turningPoint
+      ? [turningPoint]
+      : [];
+  tpList.forEach((tp, idx) => {
     const tpItem = verifyTurningPointPosition({
       match,
       timeline,
       puuid,
-      minuteStart: turningPoint.minuteStart,
-      minuteEnd: turningPoint.minuteEnd,
+      minuteStart: tp.minuteStart,
+      minuteEnd: tp.minuteEnd,
+      rank: tp.rank ?? (tpList.length > 1 ? idx + 1 : undefined),
     });
     if (tpItem) items.push(tpItem);
-  }
+  });
 
   // ② オブジェクト獲得前後のファイト（連続グラブ等は60秒以内を1つに束ねる）
   const groupedObjectives: {
@@ -879,10 +891,15 @@ export function buildFightVerification(params: {
     });
   });
 
-  // 分かれ目を先頭に固定し、残りは時系列順
+  // 分かれ目を先頭に固定（急落が大きい順: 第1→第2→第3分岐点）、残りは時系列順
   items.sort((a, b) => {
     if (a.kind === 'turning_point' && b.kind !== 'turning_point') return -1;
     if (a.kind !== 'turning_point' && b.kind === 'turning_point') return 1;
+    if (a.kind === 'turning_point' && b.kind === 'turning_point') {
+      const ra = a.turningPointRank ?? 99;
+      const rb = b.turningPointRank ?? 99;
+      if (ra !== rb) return ra - rb;
+    }
     return a.timestampMs - b.timestampMs;
   });
 

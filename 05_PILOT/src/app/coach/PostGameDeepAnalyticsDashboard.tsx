@@ -158,6 +158,7 @@ export default function PostGameDeepAnalyticsDashboard({
   // 2026-10-08: ユーザー要望で最初から開いた状態にする（以前は閉じた状態で始まっていた）
   const [reviewExpanded, setReviewExpanded] = useState(true);
   const [detailTab, setDetailTab] = useState<DetailTab>('lane');
+  const [focusedFightId, setFocusedFightId] = useState<string | null>(null);
 
   // SPEC 36: 自動振り返り行の「深層分析・VOD検証を見る」から遷移時はVOD検証タブを開く
   useEffect(() => {
@@ -236,6 +237,12 @@ export default function PostGameDeepAnalyticsDashboard({
   const pos = POSITION_LABEL[data.my_position] || data.my_position;
   const cms = data.cross_match_summary;
   const tp = data.what_if_analysis?.turningPoint ?? null;
+  const turningPoints =
+    data.what_if_analysis?.turningPoints && data.what_if_analysis.turningPoints.length > 0
+      ? data.what_if_analysis.turningPoints
+      : tp
+      ? [tp]
+      : [];
   const review = data.auto_review;
 
   const detailTabs: { key: DetailTab; label: string }[] = [
@@ -466,31 +473,66 @@ export default function PostGameDeepAnalyticsDashboard({
             </div>
           )}
 
-          {tp && (
-            <div className={`space-y-1 text-[11px] ${review ? 'border-t border-stone-800 pt-3' : ''}`}>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-stone-200">🌪️ 試合の分かれ目: {tp.timeFormatted}</span>
-                <span className="font-mono font-bold text-rose-300">{tp.goldSwing.toLocaleString()}G 急落</span>
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                  tp.tradeoffVerdict === 'CRITICAL_SPLIT_FAULT'
-                    ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
-                    : tp.tradeoffVerdict === 'WORTHWHILE_TRADE'
-                    ? 'bg-emerald-950/30 text-emerald-400 border-emerald-800/60'
-                    : 'bg-stone-900 text-stone-300 border-stone-700'
-                }`}>
-                  {tp.verdictTitle}
-                </span>
-                {data.fight_verification && data.fight_verification.items.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setDetailTab('fight')}
-                    className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-700/60 hover:bg-amber-500/25 transition cursor-pointer"
+          {turningPoints.length > 0 && (
+            <div className={`space-y-2.5 text-[11px] ${review ? 'border-t border-stone-800 pt-3' : ''}`}>
+              {turningPoints.map((tpItem, idx) => {
+                const rankLabel = tpItem.rankLabel || `第${tpItem.rank ?? idx + 1}分岐点`;
+                const fightId = `tp-${tpItem.minuteStart}-${tpItem.minuteEnd}`;
+                const linkedFight = data.fight_verification?.items.find((i) => i.id === fightId) ?? null;
+                const isolatedAllies = linkedFight?.allyDeathIsolations?.filter((a) => a.isIsolated) ?? [];
+
+                return (
+                  <div
+                    key={fightId}
+                    className={`space-y-1 ${idx > 0 ? 'border-t border-stone-800/70 pt-2' : ''}`}
                   >
-                    📍 ファイト検証を見る
-                  </button>
-                )}
-              </div>
-              <p className="text-stone-300 leading-relaxed">{tp.verdictAdvice}</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-stone-200">
+                        🌪️ {turningPoints.length > 1 ? `${rankLabel}` : '試合の分かれ目'}: {tpItem.timeFormatted}
+                      </span>
+                      <span className="font-mono font-bold text-rose-300">{tpItem.goldSwing.toLocaleString()}G 急落</span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                        tpItem.tradeoffVerdict === 'CRITICAL_SPLIT_FAULT'
+                          ? 'bg-amber-950/40 text-amber-300 border-amber-800/60'
+                          : tpItem.tradeoffVerdict === 'WORTHWHILE_TRADE'
+                          ? 'bg-emerald-950/30 text-emerald-400 border-emerald-800/60'
+                          : 'bg-stone-900 text-stone-300 border-stone-700'
+                      }`}>
+                        {tpItem.verdictTitle}
+                      </span>
+                      {linkedFight && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFocusedFightId(fightId);
+                            setDetailTab('fight');
+                          }}
+                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-700/60 hover:bg-amber-500/25 transition cursor-pointer"
+                        >
+                          📍 ファイト検証を見る
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-stone-300 leading-relaxed">{tpItem.verdictAdvice}</p>
+                    {linkedFight && linkedFight.positionVerified && (
+                      <div className="text-[10px] font-mono text-stone-400 flex flex-wrap gap-x-3 gap-y-0.5">
+                        <span>
+                          本人距離: {linkedFight.selfDistance != null ? `約${linkedFight.selfDistance.toLocaleString()}` : '不明'}
+                        </span>
+                        <span>
+                          半径{data.fight_verification?.thresholds.FIGHT_PRESENCE_RADIUS ?? 2500}内: 味方{linkedFight.alliesInRadius} vs 敵{linkedFight.enemiesInRadius}
+                        </span>
+                        <span>関与: {linkedFight.selfInvolved ? 'あり' : 'なし'}</span>
+                        {isolatedAllies.length > 0 && (
+                          <span className="text-rose-300 font-bold">
+                            味方孤立: {isolatedAllies.map((a) => `${a.championName}(約${a.nearestAllyDistance?.toLocaleString()})`).join(' / ')}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -540,6 +582,7 @@ export default function PostGameDeepAnalyticsDashboard({
           key={data.selected_match_id}
           report={data.fight_verification}
           patch={data.ddragon_patch}
+          focusItemId={focusedFightId}
         />
       )}
 

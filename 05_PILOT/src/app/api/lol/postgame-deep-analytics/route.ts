@@ -305,16 +305,16 @@ export async function GET(request: NextRequest) {
     let fight_verification: FightVerificationReport | null = null;
     if (timeline) {
       try {
+        const tpList = (what_if_analysis?.turningPoints || []).map((tp) => ({
+          minuteStart: tp.minuteStart,
+          minuteEnd: tp.minuteEnd,
+          rank: tp.rank,
+        }));
         fight_verification = buildFightVerification({
           match,
           timeline,
           puuid,
-          turningPoint: what_if_analysis?.turningPoint
-            ? {
-                minuteStart: what_if_analysis.turningPoint.minuteStart,
-                minuteEnd: what_if_analysis.turningPoint.minuteEnd,
-              }
-            : null,
+          turningPoints: tpList,
         });
       } catch (e: any) {
         console.warn('[postgame-deep-analytics] fight verification error:', e);

@@ -144,5 +144,55 @@ test('analyzeWhatIfTimeline: データが空のとき安全にフォールバッ
   });
 
   assert.equal(report.turningPoint, null);
+  assert.equal(report.turningPoints.length, 0);
   assert.equal(report.goldHistoryByMinute.length, 0);
+});
+
+test('analyzeWhatIfTimeline (SPEC 47): -2000G以下の急落を前後1分統合して最大3件・急落順に抽出すること', () => {
+  // 毎分のチームゴールド差を手動設計（5分以降の swing を制御）
+  // m=10: -2500, m=11: -2100 (m=10と前後1分重複のため除外), m=20: -4000 (第1), m=25: -2000 (4位で上限除外), m=30: -2200 (第3)
+  const diffs: number[] = Array(32).fill(0);
+  const swings: Record<number, number> = { 10: -2500, 11: -2100, 20: -4000, 25: -2000, 30: -2200 };
+  for (let m = 1; m < diffs.length; m++) {
+    diffs[m] = diffs[m - 1] + (swings[m] ?? 0);
+  }
+
+  const frames = diffs.map((d, m) => ({
+    timestamp: m * 60_000,
+    participantFrames: {
+      1: { totalGold: 10000 + d, position: { x: 5000, y: 5000 } },
+      6: { totalGold: 10000, position: { x: 5200, y: 5100 } },
+    },
+    events: [],
+  }));
+
+  const matchDetails = {
+    matchId: 'JP1_SPEC47_MULTI',
+    participants: [
+      { participantId: 1, puuid: 'my-puuid', teamId: 100, win: false, championName: 'Zyra' },
+      { participantId: 6, puuid: 'enemy-6', teamId: 200, win: true, championName: 'Briar' },
+    ],
+  };
+
+  const report = analyzeWhatIfTimeline({
+    timelineData: { info: { participants: matchDetails.participants, frames } },
+    targetPuuid: 'my-puuid',
+    matchDetails,
+  });
+
+  assert.equal(report.turningPoints.length, 3);
+  assert.equal(report.turningPoints[0].minuteEnd, 20);
+  assert.equal(report.turningPoints[0].goldSwing, -4000);
+  assert.equal(report.turningPoints[0].rankLabel, '第1分岐点');
+
+  assert.equal(report.turningPoints[1].minuteEnd, 10);
+  assert.equal(report.turningPoints[1].goldSwing, -2500);
+  assert.equal(report.turningPoints[1].rankLabel, '第2分岐点');
+
+  assert.equal(report.turningPoints[2].minuteEnd, 30);
+  assert.equal(report.turningPoints[2].goldSwing, -2200);
+  assert.equal(report.turningPoints[2].rankLabel, '第3分岐点');
+
+  // 既存互換: turningPoint は第1分岐点と一致
+  assert.equal(report.turningPoint?.minuteEnd, 20);
 });

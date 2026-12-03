@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type {
   FightEventKind,
   FightPositionTag,
@@ -52,12 +52,23 @@ function shortChamp(name: string): string {
 export default function FightVerificationCard({
   report,
   patch,
+  focusItemId,
 }: {
   report: FightVerificationReport;
   patch?: string | null;
+  focusItemId?: string | null;
 }) {
   const [filter, setFilter] = useState<'all' | FightEventKind>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(report.items[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    focusItemId ?? report.items[0]?.id ?? null
+  );
+
+  useEffect(() => {
+    if (focusItemId && report.items.some((i) => i.id === focusItemId)) {
+      setFilter('all');
+      setSelectedId(focusItemId);
+    }
+  }, [focusItemId, report.items]);
 
   const counts = useMemo(() => {
     return {
