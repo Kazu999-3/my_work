@@ -17,6 +17,8 @@ import PathMapCard from './PathMapCard';
 import type { TrollAnalysisResult } from '@/lib/trollDetector';
 import type { WhatIfAnalysisReport } from '@/lib/whatIfAnalyzer';
 import type { PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
+import type { FightVerificationReport } from '@/lib/fightPositionVerifier';
+import FightVerificationCard from './FightVerificationCard';
 
 // 試合後: 詳細分析（2026-10-05 全面見直し）
 // 旧版はリコールのテンポ損失・ワード監査の採点・ランク水準ラベル・「最重要改善アクション」など、
@@ -106,6 +108,7 @@ interface PostGameData {
   allies_troll_analysis?: TrollAnalysisResult | null;
   what_if_analysis?: WhatIfAnalysisReport | null;
   tactical_bible_audit?: PostgameBibleAuditReport | null;
+  fight_verification?: FightVerificationReport | null;
 }
 
 interface PostGameDashboardProps {
@@ -133,7 +136,7 @@ const COMPARE_ROWS: { key: keyof MatchStats; label: string; unit?: string; lower
   { key: 'control_wards_bought', label: 'コントロールワード購入' },
 ];
 
-type DetailTab = 'lane' | 'target' | 'tempo' | 'jg' | 'map' | 'bible' | 'note';
+type DetailTab = 'lane' | 'target' | 'tempo' | 'fight' | 'jg' | 'map' | 'bible' | 'note';
 
 const signed = (v: number) => (v > 0 ? `+${v.toLocaleString()}` : v.toLocaleString());
 const diffColor = (v: number | null) => (v == null || v === 0 ? 'text-stone-300' : v > 0 ? 'text-emerald-400' : 'text-rose-400');
@@ -239,6 +242,7 @@ export default function PostGameDeepAnalyticsDashboard({
     { key: 'lane', label: '⚔️ 対面比較' },
     { key: 'target', label: '🎯 目標ランク比較' },
     { key: 'tempo', label: '⏱️ テンポ・ビルド' },
+    ...(data.fight_verification && data.fight_verification.items.length > 0 ? [{ key: 'fight' as const, label: '📍 ファイト検証' }] : []),
     ...(data.tactical_bible_audit ? [{ key: 'bible' as const, label: '📘 戦術バイブル (D原則)' }] : []),
     { key: 'jg', label: '🎬 JG分析・VOD検証' },
     ...(data.path_map && data.path_map.tracks.length > 0 ? [{ key: 'map' as const, label: '🗺️ 道筋マップ' }] : []),
@@ -476,6 +480,15 @@ export default function PostGameDeepAnalyticsDashboard({
                 }`}>
                   {tp.verdictTitle}
                 </span>
+                {data.fight_verification && data.fight_verification.items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDetailTab('fight')}
+                    className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-700/60 hover:bg-amber-500/25 transition cursor-pointer"
+                  >
+                    📍 ファイト検証を見る
+                  </button>
+                )}
               </div>
               <p className="text-stone-300 leading-relaxed">{tp.verdictAdvice}</p>
             </div>
@@ -520,6 +533,14 @@ export default function PostGameDeepAnalyticsDashboard({
 
       {activeTab === 'map' && data.path_map && (
         <PathMapCard report={data.path_map} patch={data.ddragon_patch} />
+      )}
+
+      {activeTab === 'fight' && data.fight_verification && (
+        <FightVerificationCard
+          key={data.selected_match_id}
+          report={data.fight_verification}
+          patch={data.ddragon_patch}
+        />
       )}
 
       {activeTab === 'jg' && (

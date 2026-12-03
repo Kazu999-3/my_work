@@ -14,6 +14,12 @@
  *    感情論・他責・自己否定を排除した客観的な教訓を言語化する。
  */
 
+import {
+  verifyTurningPointPosition,
+  FIGHT_VERIFICATION_THRESHOLDS,
+  type FightPositionTag,
+} from './fightPositionVerifier';
+
 export interface TurningPointEvent {
   timestampMs: number;
   timeFormatted: string; // "17:30"
@@ -43,6 +49,10 @@ export interface WhatIfTurningPoint {
   tradeoffVerdict: 'CRITICAL_SPLIT_FAULT' | 'UNAVOIDABLE_COLLAPSE' | 'WORTHWHILE_TRADE' | 'BALANCED';
   verdictTitle: string;
   verdictAdvice: string;
+  /** SPEC 45: 位置座標による裏付けが取れたか */
+  positionVerified?: boolean;
+  /** SPEC 45: 位置検証タグ */
+  positionTag?: FightPositionTag;
 }
 
 export interface WhatIfAnalysisReport {
@@ -214,23 +224,83 @@ export function analyzeWhatIfTimeline(params: {
       teamLossActions.push(`集団戦またはマップコントロール喪失 (-${Math.abs(maxGoldDrop)}G)`);
     }
 
-    // トレードオフの判定
+    // トレードオフの判定（検出条件・tradeoffVerdict の閾値は変更しない）
     let verdict: WhatIfTurningPoint['tradeoffVerdict'] = 'UNAVOIDABLE_COLLAPSE';
-    let verdictTitle = '不可抗力の集団戦崩壊';
-    let verdictAdvice = 'チーム全体の判断ミスにより急激にリードを奪われました。';
-
     if (Math.abs(maxGoldDrop) >= 1500 && Math.abs(maxGoldDrop) > selfGoldGain * 2) {
       verdict = 'CRITICAL_SPLIT_FAULT';
-      verdictTitle = '⚠️ スプリット判断の代償超過 (致命的分岐点)';
-      verdictAdvice = `自身が得たゴールド(+${selfGoldGain}G)に対して、チームが失ったゴールド(${maxGoldDrop}G)が圧倒的に上回りました。味方が集団戦を避けられない配置だったため、事前のグループ寄りが勝敗を分けたポイントでした。`;
     } else if (selfGoldGain >= 600 && Math.abs(maxGoldDrop) <= 1200) {
       verdict = 'WORTHWHILE_TRADE';
-      verdictTitle = '✅ トレードオフ成立 (価値あるトレード)';
-      verdictAdvice = `味方の損害に対し、自身も施設破壊やファームで+${selfGoldGain}Gを獲得し、損害を最小限に抑える適切なクロススワップを行いました。`;
     } else {
       verdict = 'BALANCED';
-      verdictTitle = '⚖️ 互角のダメージレース';
-      verdictAdvice = `激しいトレードが発生した1分間でした。次回のオブジェクト出現前のウェーブ管理が鍵となります。`;
+    }
+
+    // SPEC 45: タイムラインの位置座標から立ち位置の裏付けを検証し、裏付けがある場合のみ位置指摘を出す
+    const posCheck = verifyTurningPointPosition({
+      match: matchDetails,
+      timeline: timelineData,
+      puuid: targetPuuid,
+      minuteStart: turningPointMinute - 1,
+      minuteEnd: turningPointMinute,
+    });
+
+    const radius = FIGHT_VERIFICATION_THRESHOLDS.FIGHT_PRESENCE_RADIUS;
+    let verdictTitle = '⚖️ ゴールド変動';
+    let verdictAdvice = `この1分間でチームゴールド差が${maxGoldDrop}G変動しました（自身のゴールド増減: +${selfGoldGain}G）。`;
+
+    if (posCheck?.positionVerified) {
+      const distStr = posCheck.selfDistance != null ? `約${posCheck.selfDistance.toLocaleString()}` : '不明';
+      const countStr = `半径${radius}内: 味方${posCheck.alliesInRadius}人 vs 敵${posCheck.enemiesInRadius}人`;
+      const snapStr = `${posCheck.snapshotMinute}:00近似`;
+      const isCritical = verdict === 'CRITICAL_SPLIT_FAULT';
+      const criticalSuffix = isCritical ? ' (致命的分岐点)' : '';
+
+      switch (posCheck.positionTag) {
+        case 'ABSENT':
+          verdictTitle = isCritical
+            ? `⚠️ ファイト不在での大幅失点${criticalSuffix}`
+            : verdict === 'WORTHWHILE_TRADE'
+            ? '✅ 別サイドでのトレード成立'
+            : '⚠️ ファイト不在時の失点';
+          verdictAdvice = `ファイト地点から${distStr}離れた別エリアにおり（${snapStr}・キル関与なし）、${countStr}の交戦でチームゴールド差が${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          break;
+        case 'LATE_ARRIVAL':
+          verdictTitle = `⚠️ 到着遅れでの失点${criticalSuffix}`;
+          verdictAdvice = `ファイト地点から${distStr}の位置（${snapStr}・キル関与なし）で合流が間に合わず、${countStr}の交戦で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          break;
+        case 'ISOLATED': {
+          const allyDistStr =
+            posCheck.nearestAllyDistance != null
+              ? `最寄り味方（${posCheck.nearestAllyChampion || '味方'}）から約${posCheck.nearestAllyDistance.toLocaleString()}`
+              : '味方カバー圏外';
+          verdictTitle = `⚠️ 孤立デスからの失点${criticalSuffix}`;
+          verdictAdvice = `${allyDistStr}離れた孤立状態（${snapStr}・${countStr}）でデスし、この1分間で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          break;
+        }
+        case 'OUTNUMBERED':
+          verdictTitle = `⚠️ 数的不利での失点${criticalSuffix}`;
+          verdictAdvice = `ファイト地点周辺（${snapStr}・本人距離${distStr}）で${countStr}の数的不利となり、この1分間で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          break;
+        default:
+          verdictTitle = isCritical
+            ? `⚠️ 交戦敗北での大幅失点${criticalSuffix}`
+            : verdict === 'WORTHWHILE_TRADE'
+            ? '✅ 交戦下の損害抑制トレード'
+            : '⚖️ 交戦によるゴールド変動';
+          verdictAdvice = `本人はファイト地点から${distStr}の交戦圏内（${snapStr}・${countStr}）で交戦し、この1分間で${maxGoldDrop}G急落しました（自身+${selfGoldGain}G）。`;
+          break;
+      }
+    } else {
+      // 位置の裏付けが取れない場合は、テンプレによる位置の断定を廃止しゴールド急落の事実のみを書く
+      if (verdict === 'CRITICAL_SPLIT_FAULT') {
+        verdictTitle = '📉 大幅ゴールド急落 (致命的分岐点)';
+        verdictAdvice = `この1分間でチームゴールド差が${maxGoldDrop}G急落しました（自身のゴールド増減: +${selfGoldGain}G）。位置データの裏付けがないため、立ち位置の断定は行っていません。`;
+      } else if (verdict === 'WORTHWHILE_TRADE') {
+        verdictTitle = '✅ 損害抑制トレード';
+        verdictAdvice = `この1分間でチームゴールド差は${maxGoldDrop}Gでしたが、自身は+${selfGoldGain}Gを獲得しました。`;
+      } else {
+        verdictTitle = '⚖️ ゴールド変動';
+        verdictAdvice = `この1分間でチームゴールド差が${maxGoldDrop}G変動しました（自身のゴールド増減: +${selfGoldGain}G）。`;
+      }
     }
 
     turningPoint = {
@@ -248,7 +318,9 @@ export function analyzeWhatIfTimeline(params: {
       },
       tradeoffVerdict: verdict,
       verdictTitle,
-      verdictAdvice
+      verdictAdvice,
+      positionVerified: Boolean(posCheck?.positionVerified),
+      positionTag: posCheck?.positionTag,
     };
   }
 

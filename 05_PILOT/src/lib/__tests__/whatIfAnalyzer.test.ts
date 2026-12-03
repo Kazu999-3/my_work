@@ -71,6 +71,70 @@ test('analyzeWhatIfTimeline: タイムラインから最大ゴールド急変点
   assert.ok(report.turningPoint.goldSwing < -2000);
   assert.equal(report.turningPoint.tradeoffVerdict, 'CRITICAL_SPLIT_FAULT');
   assert.match(report.turningPoint.verdictTitle, /致命的分岐点/);
+  // SPEC 45: 位置データが無いときはテンプレによる位置断定を出さずゴールド急落の事実のみを書く
+  assert.equal(report.turningPoint.positionVerified, false);
+  assert.doesNotMatch(report.turningPoint.verdictTitle, /スプリット判断/);
+  assert.doesNotMatch(report.turningPoint.verdictAdvice, /事前のグループ寄り/);
+});
+
+test('analyzeWhatIfTimeline: 位置データで不在が裏付けられた場合のみ不在指摘を出し、交戦参加時は不在と断定しないこと', () => {
+  const makeFrames = (myPos: { x: number; y: number }) => [
+    ...Array.from({ length: 16 }).map((_, idx) => ({
+      timestamp: idx * 60_000,
+      participantFrames: {
+        1: { totalGold: 1000 + idx * 300, position: myPos },
+        2: { totalGold: 1000 + idx * 300, position: { x: 9600, y: 4400 } },
+        6: { totalGold: 1000 + idx * 300, position: { x: 9700, y: 4400 } },
+      },
+      events: [],
+    })),
+    {
+      timestamp: 16 * 60_000,
+      participantFrames: {
+        1: { totalGold: 6000, position: myPos },
+        2: { totalGold: 5800, position: { x: 9600, y: 4400 } },
+        6: { totalGold: 9200, position: { x: 9700, y: 4400 } },
+      },
+      events: [
+        {
+          type: 'CHAMPION_KILL',
+          victimId: 2,
+          killerId: 6,
+          timestamp: 16 * 60_000 - 10_000,
+          position: { x: 9650, y: 4400 },
+        },
+      ],
+    },
+  ];
+
+  const matchDetails = {
+    matchId: 'JP1_WHAT_IF_POS',
+    participants: [
+      { participantId: 1, puuid: 'my-puuid', teamId: 100, win: false, championName: 'Zyra' },
+      { participantId: 2, puuid: 'ally-2', teamId: 100, win: false, championName: 'Ahri' },
+      { participantId: 6, puuid: 'enemy-6', teamId: 200, win: true, championName: 'Briar' },
+    ],
+  };
+
+  // 不在ケース（距離8000以上）
+  const absentReport = analyzeWhatIfTimeline({
+    timelineData: { info: { participants: matchDetails.participants, frames: makeFrames({ x: 2000, y: 12000 }) } },
+    targetPuuid: 'my-puuid',
+    matchDetails,
+  });
+  assert.equal(absentReport.turningPoint?.positionVerified, true);
+  assert.equal(absentReport.turningPoint?.positionTag, 'ABSENT');
+  assert.match(absentReport.turningPoint?.verdictTitle || '', /ファイト不在/);
+
+  // 参加ケース（交戦圏内）
+  const joinedReport = analyzeWhatIfTimeline({
+    timelineData: { info: { participants: matchDetails.participants, frames: makeFrames({ x: 9500, y: 4500 }) } },
+    targetPuuid: 'my-puuid',
+    matchDetails,
+  });
+  assert.equal(joinedReport.turningPoint?.positionVerified, true);
+  assert.equal(joinedReport.turningPoint?.positionTag, 'PARTICIPATED');
+  assert.doesNotMatch(joinedReport.turningPoint?.verdictTitle || '', /不在|スプリット/);
 });
 
 test('analyzeWhatIfTimeline: データが空のとき安全にフォールバックすること', () => {

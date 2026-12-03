@@ -14,6 +14,7 @@ import { analyzeWhatIfTimeline } from '@/lib/whatIfAnalyzer';
 import { buildPathMap } from '@/lib/pathMap';
 import { getLatestPatch } from '@/lib/ddragonClient';
 import { auditTacticalBible, type PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
+import { buildFightVerification, type FightVerificationReport } from '@/lib/fightPositionVerifier';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -301,6 +302,25 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    let fight_verification: FightVerificationReport | null = null;
+    if (timeline) {
+      try {
+        fight_verification = buildFightVerification({
+          match,
+          timeline,
+          puuid,
+          turningPoint: what_if_analysis?.turningPoint
+            ? {
+                minuteStart: what_if_analysis.turningPoint.minuteStart,
+                minuteEnd: what_if_analysis.turningPoint.minuteEnd,
+              }
+            : null,
+        });
+      } catch (e: any) {
+        console.warn('[postgame-deep-analytics] fight verification error:', e);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       selected_match_id: targetMatchId,
@@ -327,6 +347,7 @@ export async function GET(request: NextRequest) {
       allies_troll_analysis,
       what_if_analysis,
       tactical_bible_audit,
+      fight_verification,
       path_map,
       ddragon_patch,
     });
