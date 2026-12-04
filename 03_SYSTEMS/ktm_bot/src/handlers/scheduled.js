@@ -1,4 +1,5 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, getPortalUrl } from '../config.js';
+import { notifyAdminError } from '../utils/alert.js';
 import { fetchSupabase } from '../utils/supabase.js';
 import { fetchWithRetry } from '../utils/api.js';
 import { sendEventUsersNotification, checkCustomStatusAt2000 } from './jobs/eventNotify.js';
@@ -17,6 +18,7 @@ export { checkCustomStatusAt2000 } from './jobs/eventNotify.js';
  */
 function scheduledJobName(cronExpression, mode) {
   if (cronExpression.includes("*/5 * * * *") || mode === "intro_watch") return "intro_watch";
+  if (mode === "coach_daily") return "coach_daily";
   if (cronExpression.includes("0 3 * * 4") || mode === "weekly_recruit") return "weekly_recruit";
   if (cronExpression.includes("0 0 * * 2") || mode === "weekly_report") return "weekly_report";
   if (cronExpression.startsWith("0 11 ") || mode === "check_2000") return "check_2000";
@@ -41,6 +43,223 @@ async function recordCronRun(env, row, id = null) {
   } catch (e) {
     console.warn('[Scheduled] 定期実行の記録に失敗（処理は続行）:', e?.message || e);
     return null;
+  }
+}
+
+// SoloQ Coach Daily (/api/cron/soloq-coach) の処理予算は240秒（Vercel maxDuration 300秒）。
+// Worker 側では完了を待つため 270 秒でタイムアウトさせる。
+const COACH_DAILY_TIMEOUT_MS = 270_000;
+
+/**
+ * 指定時刻を JST 基準の日付・時刻・当日00:00 JSTのUTC ISO文字列へ変換する
+ */
+export function getJstClock(now = new Date()) {
+  const jstMs = now.getTime() + 9 * 60 * 60 * 1000;
+  const jst = new Date(jstMs);
+  const year = jst.getUTCFullYear();
+  const month = String(jst.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(jst.getUTCDate()).padStart(2, '0');
+  const hour = jst.getUTCHours();
+  const minute = jst.getUTCMinutes();
+  const dateStr = `${year}-${month}-${day}`;
+  const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  const dayStartIso = new Date(`${dateStr}T00:00:00+09:00`).toISOString();
+  return { year, month, day, hour, minute, dateStr, timeStr, dayStartIso };
+}
+
+/**
+ * SoloQ Coach Daily の実行枠（JST 05:20〜05:29）かどうかを判定する
+ */
+export function isCoachDailyWindow(jstClock) {
+  return jstClock.hour === 5 && jstClock.minute >= 20 && jstClock.minute <= 29;
+}
+
+async function recordCronRunWith(supabaseFetch, env, row, id = null) {
+  try {
+    if (id) {
+      await supabaseFetch(env, 'bot_cron_runs', `id=eq.${id}`, 'PATCH', row);
+      return id;
+    }
+    const res = await supabaseFetch(env, 'bot_cron_runs', '', 'POST', row);
+    return Array.isArray(res) && res[0]?.id ? res[0].id : null;
+  } catch (e) {
+    console.warn('[Scheduled] 定期実行の記録に失敗（処理は続行）:', e?.message || e);
+    return null;
+  }
+}
+
+/**
+ * SoloQ Coach Daily 相乗り実行（Pilot 指示文44）。
+ * - Cloudflare Free 5本上限のため、5分間隔の intro_watch に相乗りし JST 05:20〜05:29 の回だけ実行する。
+ * - bot_cron_runs に当日（JST）レコードが既にあれば二重実行を防ぐためスキップする。
+ * - 例外・失敗はすべて捕捉して bot_cron_runs に記録し管理者アラートへ回す（intro_watch 本体を止めない）。
+ */
+export async function runCoachDailyJob(env, options = {}) {
+  const {
+    source = 'cloudflare',
+    cron = null,
+    mode = null,
+    now = new Date(),
+    ignoreWindow = false,
+    skipDedupe = false,
+    recordRun = true,
+    fetchImpl = fetch,
+    supabaseFetch = fetchSupabase,
+    notifyError = notifyAdminError,
+    timeoutMs = COACH_DAILY_TIMEOUT_MS,
+  } = options;
+
+  const jst = getJstClock(now);
+  if (!ignoreWindow && !isCoachDailyWindow(jst)) {
+    return { action: 'skipped', reason: 'outside_window', jstDate: jst.dateStr, jstTime: jst.timeStr };
+  }
+
+  const startedAtMs = Date.now();
+  let runId = null;
+
+  try {
+    // 二重実行防止: 当日（JST 00:00以降）の coach_daily レコードが既にあればスキップ
+    if (!skipDedupe) {
+      const existing = await supabaseFetch(
+        env,
+        'bot_cron_runs',
+        `job=eq.coach_daily&started_at=gte.${encodeURIComponent(jst.dayStartIso)}&select=id,status,started_at&limit=1`,
+        'GET'
+      );
+      if (Array.isArray(existing) && existing.length > 0) {
+        return {
+          action: 'skipped',
+          reason: 'already_ran_today',
+          jstDate: jst.dateStr,
+          jstTime: jst.timeStr,
+          existingId: existing[0]?.id ?? null,
+          existingStatus: existing[0]?.status ?? null,
+        };
+      }
+    }
+
+    if (recordRun) {
+      runId = await recordCronRunWith(supabaseFetch, env, {
+        job: 'coach_daily',
+        source,
+        status: 'running',
+        cron: cron || null,
+        mode: mode || null,
+      });
+    }
+
+    const endpoint = `${getPortalUrl(env)}/api/cron/soloq-coach`;
+    const secret = env?.PORTAL_CRON_SECRET || '';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    let res;
+    try {
+      res = await fetchImpl(endpoint, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${secret}`,
+        },
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const durationMs = Date.now() - startedAtMs;
+    const rawText = await res.text().catch(() => '');
+    let parsedBody = rawText.slice(0, 300);
+    if (rawText) {
+      try {
+        parsedBody = JSON.parse(rawText);
+      } catch {
+        // JSON 以外の応答（プロキシエラー等）は先頭300文字をそのまま記録
+      }
+    }
+
+    if (res.ok) {
+      const detail = {
+        httpStatus: res.status,
+        jstDate: jst.dateStr,
+        jstTime: jst.timeStr,
+        durationMs,
+        response: parsedBody,
+      };
+      if (recordRun) {
+        await recordCronRunWith(
+          supabaseFetch,
+          env,
+          { status: 'success', finished_at: new Date().toISOString(), detail },
+          runId
+        );
+      }
+      return { action: 'success', ...detail };
+    }
+
+    const bodySummary = typeof parsedBody === 'string' ? parsedBody : JSON.stringify(parsedBody).slice(0, 300);
+    const errMsg = `HTTP ${res.status}: ${bodySummary}`;
+    const detail = {
+      httpStatus: res.status,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      durationMs,
+      secretConfigured: Boolean(secret),
+      error: errMsg.slice(0, 500),
+    };
+    if (recordRun) {
+      await recordCronRunWith(
+        supabaseFetch,
+        env,
+        { status: 'error', finished_at: new Date().toISOString(), detail },
+        runId
+      );
+    }
+    await notifyError(
+      env,
+      new Error(`coach_daily failed: ${errMsg}`),
+      { action: 'coach_daily', httpStatus: res.status, jstDate: jst.dateStr, jstTime: jst.timeStr }
+    ).catch(() => {});
+    return { action: 'error', ...detail };
+  } catch (err) {
+    const durationMs = Date.now() - startedAtMs;
+    const isAbort = err?.name === 'AbortError';
+    const errMsg = isAbort
+      ? `Request timed out after ${timeoutMs}ms`
+      : String(err?.message || err);
+    const detail = {
+      httpStatus: null,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      durationMs,
+      secretConfigured: Boolean(env?.PORTAL_CRON_SECRET),
+      error: errMsg.slice(0, 500),
+    };
+    if (recordRun) {
+      if (runId) {
+        await recordCronRunWith(
+          supabaseFetch,
+          env,
+          { status: 'error', finished_at: new Date().toISOString(), detail },
+          runId
+        );
+      } else {
+        await recordCronRunWith(supabaseFetch, env, {
+          job: 'coach_daily',
+          source,
+          status: 'error',
+          cron: cron || null,
+          mode: mode || null,
+          finished_at: new Date().toISOString(),
+          detail,
+        });
+      }
+    }
+    await notifyError(
+      env,
+      err,
+      { action: 'coach_daily', jstDate: jst.dateStr, jstTime: jst.timeStr }
+    ).catch(() => {});
+    return { action: 'error', ...detail };
   }
 }
 
@@ -133,7 +352,31 @@ async function runScheduledJob(event, env, ctx) {
   ) {
     // 5分間隔: 自己紹介ウォッチャー (新着自己紹介の検知とオンボーディング自動処理)
     console.log("[Scheduled] Executing intro watcher (5min check)...");
-    return await watchPendingIntros(env);
+    const introResult = await watchPendingIntros(env);
+    // Pilot 指示文44: Cloudflare Free 5本上限のため、*/5 の intro_watch に相乗りして
+    // JST 05:20〜05:29 の回だけ SoloQ Coach Daily を試みる（失敗しても intro_watch 本体は止めない）
+    if (cronExpression.includes("*/5 * * * *")) {
+      await runCoachDailyJob(env, {
+        source: "cloudflare",
+        cron: cronExpression,
+        mode: null,
+        ignoreWindow: false,
+        skipDedupe: false,
+        recordRun: true,
+      });
+    }
+    return introResult;
+  } else if (mode === "coach_daily") {
+    // 手動トリガー用（/trigger-scheduled?mode=coach_daily）。bot_cron_runs は handleScheduledEvent 側で記録する。
+    console.log("[Scheduled] Executing SoloQ Coach Daily (manual trigger)...");
+    return await runCoachDailyJob(env, {
+      source: event.source || "manual",
+      cron: cronExpression || "manual",
+      mode,
+      ignoreWindow: true,
+      skipDedupe: true,
+      recordRun: false,
+    });
   } else if (
     mode === "event_notify" ||
     cronExpression.includes("0 10 * * 6") || // 金曜 19:00 JST (UTC 10:00 / CF dow=6)
