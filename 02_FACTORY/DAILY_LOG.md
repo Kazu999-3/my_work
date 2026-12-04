@@ -1,3 +1,105 @@
+## 📅 2026-12-04（金）
+
+### ⚡ 【04_PORTAL】自動振り返り（coachPostGame.ts）の根拠なし断定防止＆視界実数値入力追加（Pilot 指示文45）
+
+**概要**:
+Pilot 指示文45（`05_PILOT/docs/specs/45-review-no-ungrounded-claims.md`）に基づき、自動振り返り（`04_PORTAL/src/lib/coachPostGame.ts` の `runPostGameReview`）が入力データに無い事実（防衛的視界への固執、ディープワード不足など）を断定口調で出力する問題を根本修正し、視界実数値（自分 vs 対面）のプロンプト入力を追加したうえで対象2試合を再生成・検証した。
+
+1. **根本原因の発見と変更内容**:
+   - **`04_PORTAL/src/lib/riot.ts`**: `ParticipantStats` および `fetchMatchDetails` のマッピングに `wardsPlaced`・`wardsKilled`・`visionWardsBoughtInGame` を追加（従来は `visionScore` のみ取得していた）。
+   - **`04_PORTAL/src/lib/coachPostGame.ts`**:
+     - `POST_GAME_GROUNDING_RULES` を新設・拡張し、従来の「示していない数値を作らない」から「入力データに無い事実全般の断定禁止」へ拡大。データが存在しないテーマ（ワードの設置場所、ディープワードの有無・不足、視界の姿勢）は本文での断定も改善アクション・次戦アクション（JSON の `actionItems` 含む）への採用も禁止し、触れる必要がある場合は「データなし」と明記するよう規定。また、視界言及時は実数値根拠を必須とし、オブジェクト言及時は試合全体の【チーム状況】合計（味方-敵）と15分までの序盤イベントを混同しないよう明記。
+     - `buildVisionComparisonBlock` を追加し、プロンプトに【視界データ（試合データの実測）】（視界スコア＆分間値・ワード設置数・ワード破壊数・コントロールワード購入数の対面比較＋設置場所データ不在注記）を注入。
+   - **`04_PORTAL/src/lib/playerStyleProfile.ts`**: `getPlayerStylePromptContext()` 内に残存していた「視界の76%が防衛寄りでディープ視界（24%）が少ない」「改善アクションには必ず『1周目ファーム完了後の1回のレーン干渉または敵陣ディープワード侵入』を含めること」という固定バイアス強制指示が直接の真犯人であることを突き止め、試合実測データ最優先の参考メモへ整理（既存UI向けの定数エクスポート自体は非破壊維持）。
+   - **`04_PORTAL/src/lib/__tests__/coachPostGame.test.ts`**: `buildVisionComparisonBlock`（ノクターン戦相当・対面null/時間0境界値）・`POST_GAME_GROUNDING_RULES`・`getPlayerStylePromptContext` の回帰テスト4件を新設。
+2. **検証結果（ユニットテスト・型チェック・対象2試合の本番再生成）**:
+   - `coachPostGame.test.ts` 4/4 PASS、全ユニットテスト 210/210 PASS、`npx tsc --noEmit` ゼロエラー。
+   - **対象1：ノクターン戦（`JP1_616241518`、2026-12-04 17:21、ザイラ、勝利、48分）**
+     - 実測値: 視界スコア `77 vs 55`（+22）、ワード設置 `14 vs 13`（+1）、ワード破壊 `21 vs 8`（+13）、CW購入 `10 vs 11`（-1）／オブジェクト（味方-敵）: ドラゴン `4-3`・グラブ `3-0`・ヘラルド `1-0`・バロン `0-0`・タワー `10-4`。
+     - 再生成結果（`runPostGameReview({ matchId })` で `coach_analyses` 更新済み）: ①「防衛的な視界」「ディープ視界不足」「1周目後にディープワード」の断定・アクションが完全消滅、②「視界スコア77」「ワード破壊数（21本）が対面より13本多く」と実数値に完全一致、③「ドラゴン4-3獲得」と入力オブジェクト数に完全一致。
+   - **対象2：イブリン戦（`JP1_616143621`、2026-12-04 0:21、ザイラ、敗北、42分）**
+     - 実測値: 視界スコア `48 vs 46`（+2）、ワード設置 `12 vs 16`（-4）、ワード破壊 `7 vs 3`（+4）、CW購入 `9 vs 1`（+8）／オブジェクト（味方-敵）: ドラゴン `3-4`・グラブ `0-3`・ヘラルド `0-1`・バロン `1-0`・タワー `3-8`。
+     - **従来レビューの一致／不一致検証**: 従来レビューの「グラブ3体・ドラゴン2体をすべて敵に渡した」は、グラブ `0-3` は試合全体と一致していたが、**ドラゴンは実測 `3-4`（味方も19分・24分・34分に3体獲得）であり不一致**。15分までのタイムライン序盤イベント（6分ドラゴン・8分グラブ×3・13分ドラゴン・15分ヘラルドをすべて敵が獲得）を試合全体と混同して誇張していたことを確認。
+     - 再生成結果（`runPostGameReview({ matchId })` で `coach_analyses` 更新済み）: オブジェクトは「ドラゴン3-4、グラブ0-3、ヘラルド0-1」と実数値に完全一致、視界は「視界スコアでは敵を上回り、コントロールワード購入数（自分9 vs 敵1）」と実数値に一致、ディープワード等の根拠なし断定・アクションもゼロ。
+
+**再利用可能な3行ナレッジ**:
+1. プロンプト冒頭に「根拠のない断定禁止」を書いても、下流のコンテキスト注入関数（`getPlayerStylePromptContext`）に「必ずディープワードをアクションに含めろ」等の強制指示が残っているとLLMがそちらに従うため、プロンプトに結合される全パーツを横断監査する必要がある。
+2. タイムラインの序盤イベント（〜15分）と試合全体のオブジェクト合計（`match.teams`）を同一プロンプトへ渡す際は、両者を混同しないルールを明示しないと「序盤のドラゴン2体喪失」を「試合全体ですべて敵に渡した」と誇張しやすい。
+3. Riot Match-V5 の集計値（`visionScore` / `wardsPlaced` / `wardsKilled` / `visionWardsBoughtInGame`）は `fetchMatchDetails` で直接取れる一方、ワード設置座標は未収集のため「データが存在しない領域」をプロンプト上で明示宣言することがハルシネーション抑止に有効。
+
+- `[要検証]`: 今後の日次自動振り返り（Cron実行分）で、視界の根拠なし断定やオブジェクト数の不一致が再発しないこと。
+- `[継続ウォッチ]`: **将来課題**：ワード設置場所データ（ディープワード／防衛ワードの座標判定）の新規収集は現時点で取得手段が無いため対象外とした。Riot タイムラインの `WARD_PLACED` イベント座標の取得可否を含め、必要になった段階で別SPECとして検討する。
+- `[発信候補]`: AIコーチの「もっともらしい嘘アドバイス（ディープワード不足の決めつけ）」を、プロンプト監査＋固定カルテのバイアス除去＋視界実数値の対面比較注入で根絶した事例。
+
+---
+
+### ⚡ 【KTM Bot】SoloQ Coach Daily を Cloudflare Cron（intro_watch）へ相乗り実装（Pilot 指示文44）
+
+**概要**:
+Pilot 指示文44（`05_PILOT/docs/specs/44-coach-daily-via-bot-cron.md`）に基づき、2日連続（12/3・12/4）で不発だった GitHub Actions の `soloq-coach-daily.yml`（schedule）に代わる定期実行経路として、KTM Bot の既存 Cloudflare Cron（`*/5` の `intro_watch`）へ `coach_daily` を相乗り実装しデプロイした（新規 Cron Trigger は追加せず Free 上限5本を維持）。
+
+1. **変更内容（`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`）**:
+   - `intro_watch`（`*/5 * * * *`）実行パスで、`watchPendingIntros(env)` 完了後に `runCoachDailyJob(env, ...)` を呼び出す分岐を追加。
+   - **時刻枠判定**: JST **05:20〜05:29** の回だけ試行（`getJstClock` / `isCoachDailyWindow`）。実際に発火した時刻（05:20 or 05:25）を `bot_cron_runs.detail.jstTime` に記録。
+   - **二重実行防止**: `bot_cron_runs` に `job='coach_daily'` かつ `started_at >= 当日00:00:00+09:00` のレコードが1件でもあればスキップ。
+   - **呼び出し＆隔離**: `GET https://my-work-8jbd.vercel.app/api/cron/soloq-coach` へ `Authorization: Bearer <PORTAL_CRON_SECRET>` で fetch（タイムアウト270秒）。成功・失敗とも `bot_cron_runs`（`job='coach_daily'`）へ HTTP ステータス付きで記録し、非200応答・タイムアウト・例外は捕捉して `notifyAdminError` へ通知（`intro_watch` 本体は止めない）。
+   - **手動検証口**: `mode === 'coach_daily'`（`/trigger-scheduled?mode=coach_daily`）を追加し、シークレット設定後の疎通確認（401解消）ができるようにした。
+   - **未実施（仕様通り後続対応）**: `wrangler.toml` は未変更。`.github/workflows/soloq-coach-daily.yml` の `schedule:` 削除は翌朝 Bot 経由の発火確認後に実施する。
+2. **検証結果**:
+   - `src/` 配下全 JS の `node --check` 通過（`ALL_JS_SYNTAX_OK`）。
+   - `npx wrangler deploy --dry-run` 通過（`Total Upload: 351.70 KiB / gzip: 77.26 KiB`）。
+   - 境界値・隔離テスト 6/6 全件 PASS（JST 05:19/05:20/05:25/05:29/05:30 判定、窓外ゼロ通信、05:20成功記録、05:25重複スキップ、HTTP 401エラー記録＆管理者通知、タイムアウト隔離）。
+
+**再利用可能な3行ナレッジ**:
+1. Cloudflare Workers Free の Cron 5本上限を使い切っている場合、既存の `*/5` ジョブの末尾に時刻窓判定＋DB当日重複チェック（`bot_cron_runs`）で相乗りさせることで枠を増やさず日次処理を追加できる。
+2. 相乗りジョブは必ず本体ジョブ（`intro_watch`）完了後に実行し、全例外を内部で握りつぶして独立した `bot_cron_runs` レコード＆管理者通知へ逃がすことで本体への波及を完全に防げる。
+3. JS の JSDoc ブロックコメント `/* ... */` 内に cron 式 `*/5` をそのまま書くと `*/` でコメントが閉じて構文エラーになるため、コメント内では「5分間隔」等の表記にし、`node --check` で必ず事前検証する。
+
+- `[要検証]`: ①ユーザー操作で `wrangler secret put PORTAL_CRON_SECRET` を設定後、呼び出しが 401 にならないこと、②翌朝（2026-12-05）05:20台に `bot_cron_runs` へ `job='coach_daily'` の記録が残り（05:20/05:25どちらで発火したか確認）、本番パイロットに新しい自動レビューが生成されていること、③確認後に `.github/workflows/soloq-coach-daily.yml` から `schedule:` を外すこと。
+- `[継続ウォッチ]`: 処理予算240秒に対して Worker 側270秒タイムアウトで途中打ち切りや強制終了が起きないか。
+- `[発信候補]`: Cloudflare Workers Free の Cron 5本上限を「既存 `*/5` への時刻窓相乗り＋DB当日冪等チェック」で突破した設計パターン。
+
+---
+
+### ⚡ 【05_PILOT】戦術バイブルD14グラブ判定修正・ファイト位置検証・味方孤立判定・複数分岐点検出・バックドア/スプリット検知（Pilot SPEC 44〜49）
+
+**概要**:
+Pilot SPEC 44（`44-bible-d14-grub-fix.md`）・SPEC 45（`45-fight-position-verification.md`）・SPEC 46（`46-ally-isolation-at-turning-points.md`）・SPEC 47（`47-multiple-turning-points.md`）・SPEC 48（`48-backdoor-splitpush-detection.md`）・SPEC 49（`49-splitpush-midgame-only.md`）に基づき、試合後分析の6件を一気通貫で実装・デプロイした。
+
+1. **SPEC 44：戦術バイブル D14（ヴォイドグラブ）判定修正（`2a6a8075` / `c78272db`）**:
+   - `05_PILOT/src/lib/postgameBibleAudit.ts`: `ev.monsterSubType === 'HORDE'` を `ev.monsterType === 'HORDE'` に修正し、チーム判定をテンポ側と同じ `allyPids.includes(ev.killerId) || ev.killerTeamId === myTeamId` に統一（同ファイル内の他 `ELITE_MONSTER_KILL` に同種ミスなし）。
+   - 判定窓（480〜840秒）の確認：2026年現行仕様ではグラブ出現は 8:00（480秒）・1回のみ湧きのため開始480秒は実態と一致（デスポーンは15:00＝900秒だが対象試合は8:28〜9:00で窓内のため未変更）。
+   - 単体テスト `postgameBibleAudit.test.ts` を新設し全件 PASS。
+2. **SPEC 45：ファイト位置・流れ検証 ＆ `whatIfAnalyzer` 位置裏付け出し分け（`bb2f2e07`）**:
+   - `05_PILOT/src/lib/fightPositionVerifier.ts` を新設し、①分かれ目の1分、②オブジェクト（ドラゴン／ヘラルド／バロン／グラブ）獲得前後（±45秒・半径3,500）のファイト、③本人デス全件を抽出。最近接1分スナップショットに基づき、ファイト地点・本人距離・半径2,500内の味方／敵人数・キル関与・最寄り味方距離を算出。
+   - 採用閾値：交戦半径 `2500`、不在 `4500`、到着遅れ `2500〜4499`、孤立最寄り味方 `3000`、オブジェクト窓 `±45秒`／半径 `3500`／連続グラブ束ね `60秒`。
+   - `05_PILOT/src/lib/whatIfAnalyzer.ts`: 分かれ目検出条件は維持しつつ、位置座標の裏付けがある場合のみ位置指摘（不在・到着遅れ・孤立・数的不利・交戦敗北）を出力し、裏付けがない場合はゴールド急落の事実のみを出力（テンプレによる「スプリット判断の代償超過」等の断定を廃止）。
+   - `05_PILOT/src/app/coach/FightVerificationCard.tsx` ＆ `PostGameDeepAnalyticsDashboard.tsx`: 試合後詳細に「📍 ファイト検証」タブ（ミニマップ `map11.png`＋全参加者プロット＋数値文章＋1分近似注記）と分かれ目欄からの直接導線を追加。
+3. **SPEC 46：分かれ目・オブジェクト戦での味方デス孤立判定追加（`00239bb4`）**:
+   - `fightPositionVerifier.ts`: `turning_point` と `objective_fight` で死んだ味方（本人除く）全員について、当該フレームの位置から最寄り味方（本人含む）までの距離と既存閾値（最寄り味方 `3000` 以上 ＆ 半径 `2500` 内に味方なし）による孤立判定 `allyDeathIsolations` を算出。
+   - `FightVerificationCard.tsx`: 味方ごとの孤立／カバー圏内判定と距離文章を併記（本人のデス・位置の既存算出と表示、閾値は未変更）。
+4. **SPEC 47：分岐点の複数検出（-2,000G以下・最大3件）と各分岐点へのファイト検証紐づけ（`6b376b01`）**:
+   - `whatIfAnalyzer.ts`: 5分以降の全1分窓から `-2,000G以下` の急落を抽出し、前後1分以内の重複を最大急落窓で代表化、急落が大きい順に最大3件（第1〜第3分岐点）を `turningPoints` として返却（`-2,000G以下` が0件の試合は従来の `-800G未満` 最大1件を第1分岐点として互換維持）。各分岐点に SPEC 45 の位置裏付け出し分けを適用。
+   - `fightPositionVerifier.ts` / `route.ts` / `PostGameDeepAnalyticsDashboard.tsx` / `FightVerificationCard.tsx`: 全分岐点にファイト検証を紐づけ、上部の分かれ目ボックスへ複数分岐点と検証要点（本人距離・周囲人数・味方孤立）を表示し、各分岐点からファイト検証タブの該当項目へ直接ジャンプできるよう連携。
+5. **SPEC 48：バックドア（建造物喪失）検出とスプリットプッシュ検知（`10fccf94`）**:
+   - `fightPositionVerifier.ts`: 新規閾値 `BACKDOOR_AND_SPLIT_THRESHOLDS`（キル中心乖離 `4000`・防衛半径 `2500`、スプリット離脱距離 `4500`・レーンCS増分 確定 `6` / 推定 `3`）を追加。インヒビター以上の自軍建造物がバックドア条件で落ちた場合に `BACKDOOR_LOSS` / `BACKDOOR_AND_FIGHT`（併発）へ主因を切り替え、全プレイヤーのスプリットプッシュを確定／推定の2段階で検知。
+   - `whatIfAnalyzer.ts` / `FightVerificationCard.tsx` / `PostGameDeepAnalyticsDashboard.tsx`: バックドア主因／併発時のタイトル・助言文（守り配置・視界・帰還判断）を出し分け、ミニマップへ建造物破壊地点をプロットし、建造物破壊・スプリットプッシュ検知ブロックを併記。
+6. **SPEC 49：スプリットプッシュ検知を14:00以降に限定（`3b5a3d17`）**:
+   - `fightPositionVerifier.ts`: `SPLIT_PUSH_MIN_TIME_SEC = 840`（14:00）を追加し、`detectSplitPushers` の冒頭で14:00未満のイベントを空配列で早期返却（序盤レーン戦でのノイズ表示を排除。判定ロジック自体・バックドア検出・その他閾値は未変更）。
+7. **検証**:
+   - 関連単体テスト（`postgameBibleAudit.test.ts` / `fightPositionVerifier.test.ts` / `whatIfAnalyzer.test.ts`）全11件 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30ページ）。
+
+**再利用可能な3行ナレッジ**:
+1. Riot Match-V5 タイムラインでヴォイドグラブは `monsterType === 'HORDE'` であり、`monsterSubType` はドラゴン亜種用フィールドのため取り違えると常時0件になる。
+2. 1分スナップショット座標でイベント位置を検証する際は、イベント時刻に最も近いフレーム（最大誤差30秒）を参照し、画面上で「1分近似」と秒差を明記することで過剰断定を防げる。
+3. 集団戦や分かれ目の敗因検証では、本人の立ち位置だけでなく「その時間帯に死んだ味方それぞれの最寄り味方距離」を同じ閾値で算出することで、味方1人の孤立死かチーム全体の崩壊かを即判別できる。
+
+- `[要検証]`: 本番（`ktm-pilot.vercel.app/coach`）ログイン後に、①SPEC 44（12/1 ブライアー戦・11/29 イー戦のD14「獲得数: 3体」とテンポ表一致）、②SPEC 45（ザイラJG 3試合の分かれ目ファイト検証）、③SPEC 46（11/29 イー戦 24:51 アーリデスの孤立判定表示）を実機確認すること。
+- `[継続ウォッチ]`: 1分スナップショット近似に伴う距離判定（特にデスポーン直後や高速移動時）の体感精度と、必要に応じた閾値チューニング要否。
+- `[発信候補]`: Riotタイムラインの1分座標だけで「スプリット断定AI」を卒業し、味方の孤立死まで数値裏付けするファイト検証エンジンを作った設計記録。
+
+---
+
 ## 📅 2026-12-03（木）
 
 ### ⚡ 【Operations / Health】健康診断の異常（2400秒強制終了）＆注意（DB容量82%）の根本修正
@@ -20,6 +122,7 @@
      - マイグレーション `144_purge_old_analytics_and_revisions.sql` を追加し、上記3テーブルの古い計測データ（ビルド／ランクは60日超、参照ログは90日超）と変更履歴を毎週日曜 17:15 UTC（DBバックアップ前）に `pg_cron` で自動パージ＆初回分を即時パージ。
 3. **検証**:
    - `py_compile` 通過、`_is_timeout_error`・`HttpOptions(timeout=300000)`・チャンク予算打ち切り・長尺ガード回帰の全境界値テスト PASS。
+   - `migrate.yml`（Run `47078675786`）成功、`health-report.yml --vacuum --dry-run`（Run `47080334599`）で **`VACUUM FULL` 実行完了（-118.0MB回収）**：DB容量 `410MB (82%)` ➔ **`292MB / 500MB (58% / ✅正常)`**、変更履歴 `135.1MB` ➔ **`26.9MB`** を実測確認。
 
 **再利用可能な3行ナレッジ**:
 1. `google-genai` SDK の `HttpOptions.timeout` は既定 `None`（無期限待機）かつ単位が **ミリ秒** のため、映像解析など長時間APIでは必ず明示的に `timeout=秒数 * 1000` を設定する。

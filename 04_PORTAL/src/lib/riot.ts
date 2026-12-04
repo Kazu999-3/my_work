@@ -26,6 +26,9 @@ interface ParticipantStats {
   deaths: number;
   assists: number;
   visionScore: number;
+  wardsPlaced?: number;
+  wardsKilled?: number;
+  visionWardsBoughtInGame?: number;
   totalMinionsKilled: number;
   neutralMinionsKilled: number;
   damageDealtToChampions: number;
@@ -199,6 +202,9 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     deaths: p.deaths,
     assists: p.assists,
     visionScore: p.visionScore || 0,
+    wardsPlaced: p.wardsPlaced || 0,
+    wardsKilled: p.wardsKilled || 0,
+    visionWardsBoughtInGame: p.visionWardsBoughtInGame || 0,
     totalMinionsKilled: p.totalMinionsKilled || 0,
     neutralMinionsKilled: p.neutralMinionsKilled || 0,
     damageDealtToChampions: p.totalDamageDealtToChampions || 0,

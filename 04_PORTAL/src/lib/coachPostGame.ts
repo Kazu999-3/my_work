@@ -216,6 +216,72 @@ export interface RecallEfficiencyInfo {
   summary: string;
 }
 
+export interface VisionStatsInput {
+  championName: string;
+  visionScore?: number;
+  wardsPlaced?: number;
+  wardsKilled?: number;
+  visionWardsBoughtInGame?: number;
+}
+
+/**
+ * Pilot 指示文45: 根拠のない断定を防ぐための厳格ルール。
+ * 数値だけでなく「入力データに無い事実全般」の断定と、データ不在テーマの改善アクション採用を禁止する。
+ */
+export const POST_GAME_GROUNDING_RULES = `【事実・数値の厳格ルール（厳守）】
+1. 数値（%・秒・ゴールド・CS・視界スコア・ワード数・オブジェクト数等）は下に示したものだけを使うこと。示していない指標（KP@15、時間帯別の値など）を作らないこと。
+2. 入力データに無い事実全般を断定しないこと（「〜していなかった」「〜に固執した」「〜が不足していた」など、入力データから直接裏づけできない行動・姿勢・意図の断定を禁止する）。
+3. データが存在しないテーマ（ワードの設置場所、ディープワードの有無・不足、防衛的/攻撃的な視界の姿勢など）は、本文での断定も、改善アクション・次戦アクション（JSONの actionItems を含む）への採用も一切行わないこと。触れる必要がある場合は「データなし」と明記すること。
+4. 視界に言及する場合は、必ず【視界データ（試合データの実測）】に示された実数値（視界スコア・ワード設置数・ワード破壊数・コントロールワード購入数および対面比較）を根拠として明記すること。
+5. オブジェクト（ドラゴン・グラブ・ヘラルド・バロン・タワー）に言及する場合は、試合全体の獲得数（【チーム状況】の味方-敵）と15分までの序盤イベントを混同せず、試合全体の数値を【チーム状況】の実数値と完全に一致させること。`;
+
+/**
+ * 自分と対面（JGなら敵JG）の視界実測データ比較ブロックを組み立てる。
+ */
+export function buildVisionComparisonBlock(
+  me: VisionStatsInput,
+  enemy: VisionStatsInput | null | undefined,
+  gameMins: number,
+  isJungle: boolean
+): string {
+  const safeMins = gameMins > 0 ? gameMins : 1;
+  const myScore = Number(me.visionScore) || 0;
+  const myPlaced = Number(me.wardsPlaced) || 0;
+  const myKilled = Number(me.wardsKilled) || 0;
+  const myCw = Number(me.visionWardsBoughtInGame) || 0;
+  const myVpm = (myScore / safeMins).toFixed(2);
+  const oppRoleLabel = isJungle ? '敵JG' : '対面';
+
+  const formatDiff = (mine: number, theirs: number) => {
+    const diff = mine - theirs;
+    return `${diff >= 0 ? '+' : ''}${diff}`;
+  };
+
+  if (!enemy) {
+    return [
+      `・視界スコア: 自分(${me.championName}) ${myScore} (${myVpm}/分)（${oppRoleLabel}データなし）`,
+      `・ワード設置数: 自分 ${myPlaced}本（${oppRoleLabel}データなし）`,
+      `・ワード破壊数: 自分 ${myKilled}本（${oppRoleLabel}データなし）`,
+      `・コントロールワード購入数: 自分 ${myCw}本（${oppRoleLabel}データなし）`,
+      `※ワードの設置場所（自陣/敵陣・ディープワードの有無・視界の姿勢）のデータは存在しない。`,
+    ].join('\n');
+  }
+
+  const oppScore = Number(enemy.visionScore) || 0;
+  const oppPlaced = Number(enemy.wardsPlaced) || 0;
+  const oppKilled = Number(enemy.wardsKilled) || 0;
+  const oppCw = Number(enemy.visionWardsBoughtInGame) || 0;
+  const oppVpm = (oppScore / safeMins).toFixed(2);
+
+  return [
+    `・視界スコア: 自分(${me.championName}) ${myScore} (${myVpm}/分) vs ${oppRoleLabel}(${enemy.championName}) ${oppScore} (${oppVpm}/分) [差 ${formatDiff(myScore, oppScore)}]`,
+    `・ワード設置数: 自分 ${myPlaced}本 vs ${oppRoleLabel} ${oppPlaced}本 [差 ${formatDiff(myPlaced, oppPlaced)}]`,
+    `・ワード破壊数: 自分 ${myKilled}本 vs ${oppRoleLabel} ${oppKilled}本 [差 ${formatDiff(myKilled, oppKilled)}]`,
+    `・コントロールワード購入数: 自分 ${myCw}本 vs ${oppRoleLabel} ${oppCw}本 [差 ${formatDiff(myCw, oppCw)}]`,
+    `※ワードの設置場所（自陣/敵陣・ディープワードの有無・視界の姿勢）のデータは存在しない。`,
+  ].join('\n');
+}
+
 export interface PostGameReviewResult {
   result: {
     win: boolean;
@@ -759,9 +825,11 @@ export async function runPostGameReview(opts: { matchId?: string; focus?: string
     `・味方の成績: ` + allies.map((a: any) => `${a.championName}${a.puuid === me.puuid ? '(自分)' : ''} ${a.kills}/${a.deaths}/${a.assists}`).join(' / '),
   ].filter(Boolean).join('\n');
 
+  const visionBlock = buildVisionComparisonBlock(me, enemyLaner, gameMins, isJungle);
+
   const prompt = `あなたはLoLプロフェッショナルコーチです。特にジャングル（JG）の戦術理論、最序盤のルート選択、パワースパイク、オブジェクト判断、および連敗防止メンタルに精通しています。
 以下の客観データを元に、抽象論を排して具体的に振り返り・添削を行ってください。
-【数値のルール】数値（%・秒・ゴールド・CS等）は下に示したものだけを使うこと。示していない指標（KP@15、ワード数、時間帯別の値など）を作らないこと。
+${POST_GAME_GROUNDING_RULES}
 
 【プレイヤー情報】
 ・ロール: ${lane} ${isJungle ? '（※JGメインプレイヤー）' : '（※JGメインのプレイヤーが、対面の理解のためにこのレーンを練習中。このレーンの基本（ウェーブ管理・トレード・リコールのタイミング等）を優先して教えること）'}
@@ -774,6 +842,9 @@ ${getPlayerStylePromptContext()}
 
 【チーム状況（試合データの実測）】
 ${teamBlock}
+
+【視界データ（試合データの実測）】
+${visionBlock}
 
 【弱点・課題特定】
 ${weaknesses.length > 0 ? weaknesses.map((w) => `・${w}`).join('\n') : '・特になし'}
@@ -799,7 +870,7 @@ ${focus ? `\n=== この試合で意識すると宣言した「今日の焦点」
 0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【チーム状況】を見て、結果が自分の動きによるものか、他レーンの負け（対面とのゴールド差・デス数）によるものかを分けて評価すること。他レーンが大きく負けていた場合は、それを前提に「自分がどう助けられたか／どう被害を減らせたか」を述べる。
 1. ${me.win ? '勝因' : '負けた根本要因'}・テンポの分析: ${isJungle ? 'JG視点での最序盤(Lv1〜6)のルート・スカトル争奪・ガンク成否、および【チャンピオン辞典の基準タイム（フルクリアや1コア完成時間）との比較】を踏まえたテンポ評価' : '序盤のレーン主導権とターニングポイント、アイテム完成テンポ'}。
 2. ${isJungle ? '対面JGとのパワースパイク比較: 自分と相手のどちらがどの時間帯に強かったか、無理な戦闘を仕掛けていなかったか。' : '対面とのレーン戦: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。不利な時間帯に無理なトレードをしていなかったか、ウェーブの位置は適切だったか。'}
-3. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動。
+3. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動（※入力データに存在する根拠のみから選び、ワード設置場所・ディープワード等データ不在のテーマは採用しないこと）。
 ${focus ? `4. 今日の焦点の達成度: 「${focus}」を【達成】または【未達成】と明記した上で根拠を述べる。` : ''}
 
 必ず末尾に以下のJSONを出力してください:
