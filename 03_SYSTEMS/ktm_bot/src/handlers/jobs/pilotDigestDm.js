@@ -1,0 +1,396 @@
+import { CONFIG } from '../../config.js';
+import { notifyAdminError } from '../../utils/alert.js';
+import { fetchWithRetry } from '../../utils/api.js';
+import { fetchSupabase } from '../../utils/supabase.js';
+
+// ============================================================
+// Bot 指示文43: パイロット新着ダイジェストを毎朝 DM で届ける
+//
+// - 既存の5分間隔 Cron（intro_watch）に相乗りし、JST 06:00〜08:59 の間に実行する。
+// - 当日分（JST）の送信が成功済みならスキップ（二重送信防止）。
+// - 取得や送信に失敗した場合は error を記録し、JST 09:00 まで次の Cron で再試行する。
+// - JST 09:00 を過ぎたらその日は送らない。
+// ============================================================
+
+const DIGEST_FETCH_TIMEOUT_MS = 65_000;
+const RUNNING_LOCK_WINDOW_MS = 3 * 60 * 1000;
+
+/**
+ * 指定時刻を JST 基準の時計情報（当日・前日・当日00:00 JSTのUTC ISO）へ変換する
+ */
+export function getDigestJstClock(now = new Date()) {
+  const jstMs = now.getTime() + 9 * 60 * 60 * 1000;
+  const jst = new Date(jstMs);
+  const year = jst.getUTCFullYear();
+  const month = jst.getUTCMonth() + 1;
+  const day = jst.getUTCDate();
+  const hour = jst.getUTCHours();
+  const minute = jst.getUTCMinutes();
+
+  const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  const dayStartIso = new Date(`${dateStr}T00:00:00+09:00`).toISOString();
+
+  const yest = new Date(jstMs - 24 * 60 * 60 * 1000);
+  const yYear = yest.getUTCFullYear();
+  const yMonth = yest.getUTCMonth() + 1;
+  const yDay = yest.getUTCDate();
+  const yesterdayDateStr = `${yYear}-${String(yMonth).padStart(2, '0')}-${String(yDay).padStart(2, '0')}`;
+
+  return {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    dateStr,
+    timeStr,
+    dayStartIso,
+    yesterdayDateStr,
+  };
+}
+
+/**
+ * 配信実行枠（JST 06:00〜08:59）かどうかを判定する。
+ * 09:00 以降は再試行を打ち切り、その日は送らない。
+ */
+export function isPilotDigestWindow(jstClock) {
+  return jstClock.hour >= 6 && jstClock.hour < 9;
+}
+
+/**
+ * YYYY-MM-DD を「◯月◯日」表記に変換する（先頭ゼロなし）
+ */
+export function formatMonthDayJa(dateStr) {
+  const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(dateStr || '');
+  return `${Number(m[2])}月${Number(m[3])}日`;
+}
+
+/**
+ * 文字列を安全に指定長へ丸める
+ */
+function truncateText(text, maxLen) {
+  const s = String(text || '').trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, Math.max(0, maxLen - 1))}…`;
+}
+
+/**
+ * ダイジェスト応答から先頭の見出しメッセージを作成する
+ */
+export function buildDigestHeaderMessage(payload, fallbackDateStr) {
+  const dateLabel = formatMonthDayJa(payload?.date || fallbackDateStr);
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  const meta = payload?.meta || {};
+  const total = Number.isFinite(Number(meta.total)) ? Number(meta.total) : items.length;
+  const merged = Number.isFinite(Number(meta.merged)) ? Number(meta.merged) : 0;
+  const omitted = Number.isFinite(Number(meta.omitted)) ? Number(meta.omitted) : 0;
+
+  if (total === 0 && items.length === 0) {
+    return `${dateLabel}のパイロット新着はありません`;
+  }
+  return `パイロット新着 ${dateLabel} — 全${total}本（統合${merged}本・省略${omitted}本）`;
+}
+
+/**
+ * ダイジェストの1アイテムを Discord embed 1件に変換する
+ */
+export function buildDigestItemEmbed(item) {
+  const rawTitle = String(item?.title || '無題の記事').trim();
+  const mergedCount = Number(item?.merged_count) || 0;
+  const titleWithMerge = mergedCount > 0 ? `${rawTitle}（他${mergedCount}本統合）` : rawTitle;
+
+  const links = [];
+  if (item?.article_url) {
+    links.push(`[記事を開く](${item.article_url})`);
+  }
+  if (item?.source_url) {
+    links.push(`[元動画を開く](${item.source_url})`);
+  }
+
+  const gist = truncateText(item?.gist || '（要点なし）', 3600);
+  const embed = {
+    title: truncateText(titleWithMerge, 256),
+    description: gist,
+    color: 0x2dd4bf,
+  };
+
+  if (item?.article_url) {
+    embed.url = item.article_url;
+  }
+  if (links.length > 0) {
+    embed.fields = [
+      {
+        name: 'リンク',
+        value: links.join(' ｜ '),
+        inline: false,
+      },
+    ];
+  }
+  if (item?.champion) {
+    embed.footer = {
+      text: `対象: ${truncateText(item.champion, 100)}`,
+    };
+  }
+
+  return embed;
+}
+
+async function recordDigestRun(supabaseFetch, env, row, id = null) {
+  try {
+    if (id) {
+      await supabaseFetch(env, 'bot_cron_runs', `id=eq.${id}`, 'PATCH', row);
+      return id;
+    }
+    const res = await supabaseFetch(env, 'bot_cron_runs', '', 'POST', row);
+    return Array.isArray(res) && res[0]?.id ? res[0].id : null;
+  } catch (e) {
+    console.warn('[PilotDigestDM] bot_cron_runs 記録失敗（処理は続行）:', e?.message || e);
+    return null;
+  }
+}
+
+/**
+ * 管理者本人（CONFIG.ADMIN_ID）との DM チャンネルを開いて ID を返す
+ */
+async function openAdminDmChannel(env, fetchImpl) {
+  const res = await fetchImpl('https://discord.com/api/v10/users/@me/channels', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bot ${env.DISCORD_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ recipient_id: CONFIG.ADMIN_ID }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`DMチャンネル作成失敗 (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
+
+  const data = await res.json();
+  if (!data?.id) {
+    throw new Error('DMチャンネル作成応答に channel id がありません');
+  }
+  return data.id;
+}
+
+/**
+ * DM チャンネルへメッセージを 1 通送信する
+ */
+async function postDmMessage(env, dmChannelId, body, fetchImpl) {
+  const res = await fetchImpl(`https://discord.com/api/v10/channels/${dmChannelId}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bot ${env.DISCORD_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`DM送信失敗 (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
+  return res;
+}
+
+/**
+ * パイロット新着ダイジェスト DM 送信ジョブ本体
+ */
+export async function runPilotDigestDmJob(env, options = {}) {
+  const {
+    source = 'cloudflare',
+    cron = null,
+    mode = null,
+    now = new Date(),
+    targetDate = null,
+    ignoreWindow = false,
+    skipDedupe = false,
+    recordRun = true,
+    fetchImpl = fetchWithRetry,
+    supabaseFetch = fetchSupabase,
+    notifyError = notifyAdminError,
+    timeoutMs = DIGEST_FETCH_TIMEOUT_MS,
+  } = options;
+
+  const jst = getDigestJstClock(now);
+  if (!ignoreWindow && !isPilotDigestWindow(jst)) {
+    return {
+      action: 'skipped',
+      reason: 'outside_window',
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+    };
+  }
+
+  const digestDate = targetDate || jst.yesterdayDateStr;
+  const startedAtMs = Date.now();
+  let runId = null;
+
+  try {
+    // 二重送信防止: 当日（JST 00:00以降）に成功済みの pilot_digest_dm レコードがあればスキップ
+    // ※ 失敗（error）レコードは 09:00 まで再試行するためスキップ対象にしない
+    if (!skipDedupe) {
+      const existingSuccess = await supabaseFetch(
+        env,
+        'bot_cron_runs',
+        `job=eq.pilot_digest_dm&status=eq.success&started_at=gte.${encodeURIComponent(jst.dayStartIso)}&select=id,status,started_at&limit=1`,
+        'GET'
+      );
+      if (Array.isArray(existingSuccess) && existingSuccess.length > 0) {
+        return {
+          action: 'skipped',
+          reason: 'already_sent_today',
+          jstDate: jst.dateStr,
+          jstTime: jst.timeStr,
+          digestDate,
+          existingId: existingSuccess[0]?.id ?? null,
+        };
+      }
+
+      // 直近3分以内に running 中のジョブがあれば同時重複起動を防ぐ
+      const lockSinceIso = new Date(now.getTime() - RUNNING_LOCK_WINDOW_MS).toISOString();
+      const existingRunning = await supabaseFetch(
+        env,
+        'bot_cron_runs',
+        `job=eq.pilot_digest_dm&status=eq.running&started_at=gte.${encodeURIComponent(lockSinceIso)}&select=id,started_at&limit=1`,
+        'GET'
+      );
+      if (Array.isArray(existingRunning) && existingRunning.length > 0) {
+        return {
+          action: 'skipped',
+          reason: 'already_running',
+          jstDate: jst.dateStr,
+          jstTime: jst.timeStr,
+          digestDate,
+          existingId: existingRunning[0]?.id ?? null,
+        };
+      }
+    }
+
+    if (recordRun) {
+      runId = await recordDigestRun(supabaseFetch, env, {
+        job: 'pilot_digest_dm',
+        source,
+        status: 'running',
+        cron: cron || null,
+        mode: mode || null,
+      });
+    }
+
+    const secret = (env?.PILOT_DIGEST_SECRET || '').trim();
+    if (!secret) {
+      throw new Error('PILOT_DIGEST_SECRET が未設定です');
+    }
+    if (!env?.DISCORD_TOKEN) {
+      throw new Error('DISCORD_TOKEN が未設定です');
+    }
+
+    const pilotBase = (env?.PILOT_API_URL || CONFIG.PILOT_URL).replace(/\/+$/, '');
+    const endpoint = `${pilotBase}/api/digest?date=${encodeURIComponent(digestDate)}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    let apiRes;
+    try {
+      apiRes = await fetchImpl(endpoint, {
+        method: 'GET',
+        headers: {
+          'x-digest-secret': secret,
+        },
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!apiRes.ok) {
+      const errBody = await apiRes.text().catch(() => '');
+      throw new Error(`Pilot /api/digest 取得失敗 (HTTP ${apiRes.status}): ${errBody.slice(0, 200)}`);
+    }
+
+    const payload = await apiRes.json();
+    const items = Array.isArray(payload?.items) ? payload.items : [];
+
+    // 管理者本人（CONFIG.ADMIN_ID）への DM チャンネルを開く
+    const dmChannelId = await openAdminDmChannel(env, fetchImpl);
+
+    // 1. 先頭の見出しメッセージ（0件日の場合は「◯月◯日のパイロット新着はありません」の1通のみ）
+    const headerContent = buildDigestHeaderMessage(payload, digestDate);
+    await postDmMessage(env, dmChannelId, { content: headerContent }, fetchImpl);
+
+    // 2. 1アイテム＝1つの embed を API が返した順序のまま送信
+    for (const item of items) {
+      const embed = buildDigestItemEmbed(item);
+      await postDmMessage(env, dmChannelId, { embeds: [embed] }, fetchImpl);
+    }
+
+    const durationMs = Date.now() - startedAtMs;
+    const detail = {
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      digestDate,
+      deliveredCount: items.length,
+      meta: payload?.meta || null,
+      durationMs,
+    };
+
+    if (recordRun) {
+      await recordDigestRun(
+        supabaseFetch,
+        env,
+        { status: 'success', finished_at: new Date().toISOString(), detail },
+        runId
+      );
+    }
+
+    return { action: 'posted', ...detail };
+  } catch (err) {
+    const durationMs = Date.now() - startedAtMs;
+    const isAbort = err?.name === 'AbortError';
+    const errMsg = isAbort
+      ? `Pilot /api/digest timed out after ${timeoutMs}ms`
+      : String(err?.message || err);
+
+    const detail = {
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      digestDate,
+      durationMs,
+      secretConfigured: Boolean(env?.PILOT_DIGEST_SECRET),
+      error: errMsg.slice(0, 500),
+    };
+
+    if (recordRun) {
+      if (runId) {
+        await recordDigestRun(
+          supabaseFetch,
+          env,
+          { status: 'error', finished_at: new Date().toISOString(), detail },
+          runId
+        );
+      } else {
+        await recordDigestRun(supabaseFetch, env, {
+          job: 'pilot_digest_dm',
+          source,
+          status: 'error',
+          cron: cron || null,
+          mode: mode || null,
+          finished_at: new Date().toISOString(),
+          detail,
+        });
+      }
+    }
+
+    await notifyError(
+      env,
+      err,
+      { action: 'pilot_digest_dm', jstDate: jst.dateStr, jstTime: jst.timeStr, digestDate }
+    ).catch(() => {});
+
+    return { action: 'error', ...detail };
+  }
+}

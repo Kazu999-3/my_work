@@ -1,3 +1,34 @@
+## 📅 2026-12-05（土）
+
+### ⚡ 【05_PILOT / KTM Bot】前日解析ダイジェスト生成 API ＆ 毎朝 Discord DM 配信を実装（Pilot SPEC 50 / Bot 指示文43）
+
+**概要**:
+Pilot SPEC 50（`05_PILOT/docs/specs/50-daily-digest-output.md`）と Bot 指示文43（`03_SYSTEMS/ktm_bot/docs/specs/43-pilot-digest-dm.md`）に基づき、前日分の解析ダイジェスト（要点・重複統合・精査済み）を Pilot 側で生成・JSON 出力し、KTM Bot の既存 `*/5` Cron（`intro_watch`）相乗りで毎朝管理者本人へ Discord DM 配信する仕組みを一気通貫で実装した。
+
+1. **ユーザー確認で確定した設計判断**:
+   - **`review_status` 判定値**: 動画解析直後は `'pending'`、承認後は `'approved'` で保存される現行ライフサイクルに基づき、`'pending'`・`'approved'`・`NULL` を対象とし、削除/置換/分解済みタグ（`__USER_DELETED__` / `__SUPERSEDED__` / `__DECOMPOSED__` / `__HIDDEN__`）、未承認の再解析下書き（`reanalysis_of IS NOT NULL && review_status !== 'approved'`）、および `/note` 由来（自著・下書き）を除外する方針で確定。
+   - **認証ゲート（`05_PILOT/src/proxy.ts`）**: `/api/digest` はセッションCookie必須チェックから除外し、シークレットなしは保存済みのみ返却（未生成は `404`）、生成トリガーは `x-digest-secret` ヘッダーと `PILOT_DIGEST_SECRET` のタイミング安全な照合一致時のみ許可（SPEC 50 準拠）。
+   - **DM 送信先 ID**: `03_SYSTEMS/ktm_bot/src/config.js` のオーナー単一固定値 `CONFIG.ADMIN_ID`（`697220229964759130`）を使用。
+   - **不採用案（没理由）**: `detectArticleLane`（非同期）を並び替えに使う案は同期テストと型整合性を損ねるため不採用とし、メインピック6体（ザイラ、ウーコン、ジャーヴァンIV、リリア、シヴァーナ、ヴァイ）→ その他 JG → その他 の決定論的同期ソートを `dailyDigest.ts` に実装した。
+2. **実装内容**:
+   - **`04_PORTAL/supabase/migrations/145_daily_digests.sql`**: `daily_digests` テーブル（`date` PRIMARY KEY、`payload` JSONB、`generated_at` TIMESTAMPTZ、RLS 有効化・`service_role` 限定）を新設。
+   - **`05_PILOT/src/lib/dailyDigest.ts` & `src/app/api/digest/route.ts` & `src/proxy.ts`**: `GET /api/digest?date=YYYY-MM-DD`（省略時は JST 前日）を実装。初回シークレット付きリクエスト時に Gemini で要点化・重複統合・薄い記事除外を行い、コード側で個別リンク（`https://ktm-pilot.vercel.app/library?id=<id>`）・`meta` 整合性・JG/メインピック優先ソートを確定して `daily_digests` へ保存。2回目以降は保存済みを即返却。
+   - **`03_SYSTEMS/ktm_bot/src/handlers/jobs/pilotDigestDm.js` & `src/handlers/scheduled.js`**: `intro_watch`（5分間隔）の末尾に相乗り追加（新規 Cron 追加なし）。JST `06:00〜08:59` の窓で当日未送信（`bot_cron_runs` に当日 `status='success'` が無い）なら前日分を取得して `CONFIG.ADMIN_ID` へ DM 送信（先頭見出し1通＋1アイテム1 embed、0件日は「◯月◯日のパイロット新着はありません」1通のみ）。失敗時は `error` 記録＆管理者通知し JST `09:00` まで再試行。手動テスト口 `mode=pilot_digest_dm` も追加。
+3. **検証結果**:
+   - Pilot 単体テスト（`dailyDigest.test.ts`）5/5 PASS、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功（30/30ページ＋`ƒ /api/digest`）。
+   - Bot 単体テスト（`pilotDigestDm.test.mjs`）5/5 PASS、`src/` 配下全 JS の `node --check` 通過（`ALL_JS_SYNTAX_OK`）、`npx wrangler deploy --dry-run` 成功（`363.53 KiB / gzip: 79.55 KiB`）。
+
+**再利用可能な3行ナレッジ**:
+1. 失敗時に一定時刻まで再試行したい日次相乗りジョブでは、`bot_cron_runs` の重複チェックを「当日全ステータス」ではなく「当日 `status=eq.success`（＋直近3分の `running` ロック）」に絞ることで、二重送信防止と失敗時リトライを両立できる。
+2. LLM によるダイジェスト精査（統合・除外）では、個別URL（`article_url`）や優先ソート順を LLM に任せず、コード側で元レコード ID から決定論的に組み立て・ソートすることで URL 捏造と順序ブレをゼロにできる。
+3. 05_PILOT の `/api/*` は `proxy.ts` で一括セッション保護されているため、Bot 等から独自ヘッダーで呼ぶエンドポイントは `proxy.ts` 側に明示バイパスを入れないと 401 で遮断される。
+
+- `[要検証]`: ①Supabase へ `145_daily_digests.sql` を適用、②Vercel（`ktm-pilot`）と Cloudflare Worker（`ktm-os-worker`）双方へ同一の `PILOT_DIGEST_SECRET` を設定＆ Worker デプロイ（`npx wrangler deploy`）、③本番 `GET /api/digest` のシークレット有無挙動と翌朝 6 時台の DM 実着を確認すること。
+- `[継続ウォッチ]`: 1日の解析本数が多い日（20本以上）に Gemini 要点化のトークン上限や Vercel 60秒タイムアウトに近づかないか。
+- `[発信候補]`: 毎朝の解析ダイジェストを「初回リクエスト時オンデマンド生成＋DBキャッシュ＋既存5分Cron相乗りDM配信」で追加課金・新規スケジューラゼロで組んだ省エネ設計。
+
+---
+
 ## 📅 2026-12-04（金）
 
 ### ⚡ 【04_PORTAL】自動振り返り（coachPostGame.ts）の根拠なし断定防止＆視界実数値入力追加（Pilot 指示文45）

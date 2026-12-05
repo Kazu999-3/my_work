@@ -7,6 +7,7 @@ import { cleanupStaleAdhocRecruitments } from './jobs/maintenance.js';
 import { postWeeklyRecruitment, MAX_CARDS_PER_RUN, fetchRecentBotMessages, isClosedCard, markTitleClosed, migrateLegacyPeriodicCards, resetPeriodicCards } from './jobs/periodicCards.js';
 import { sendWeeklyReports } from './jobs/weeklyReports.js';
 import { watchPendingIntros } from './jobs/introWatcher.js';
+import { runPilotDigestDmJob } from './jobs/pilotDigestDm.js';
 
 // 定期実行（Cloudflare Cron / GitHub Actions のバックアップ）の振り分け。各処理は ./jobs/ にある
 // （2026-10-07 に1,441行から分割。処理は分割前と同じ）。他のファイルからの読み込み口として下の2つを再公開する。
@@ -19,6 +20,7 @@ export { checkCustomStatusAt2000 } from './jobs/eventNotify.js';
 function scheduledJobName(cronExpression, mode) {
   if (cronExpression.includes("*/5 * * * *") || mode === "intro_watch") return "intro_watch";
   if (mode === "coach_daily") return "coach_daily";
+  if (mode === "pilot_digest_dm") return "pilot_digest_dm";
   if (cronExpression.includes("0 3 * * 4") || mode === "weekly_recruit") return "weekly_recruit";
   if (cronExpression.includes("0 0 * * 2") || mode === "weekly_report") return "weekly_report";
   if (cronExpression.startsWith("0 11 ") || mode === "check_2000") return "check_2000";
@@ -364,12 +366,33 @@ async function runScheduledJob(event, env, ctx) {
         skipDedupe: false,
         recordRun: true,
       });
+      // Bot 指示文43: 同じ 5分間隔の intro_watch に相乗りし、JST 06:00〜08:59 の間に
+      // 前日分のパイロット新着ダイジェストを管理者本人へ DM 送信する（失敗しても intro_watch は止めない）
+      await runPilotDigestDmJob(env, {
+        source: "cloudflare",
+        cron: cronExpression,
+        mode: null,
+        ignoreWindow: false,
+        skipDedupe: false,
+        recordRun: true,
+      });
     }
     return introResult;
   } else if (mode === "coach_daily") {
     // 手動トリガー用（/trigger-scheduled?mode=coach_daily）。bot_cron_runs は handleScheduledEvent 側で記録する。
     console.log("[Scheduled] Executing SoloQ Coach Daily (manual trigger)...");
     return await runCoachDailyJob(env, {
+      source: event.source || "manual",
+      cron: cronExpression || "manual",
+      mode,
+      ignoreWindow: true,
+      skipDedupe: true,
+      recordRun: false,
+    });
+  } else if (mode === "pilot_digest_dm") {
+    // 手動トリガー用（/trigger-scheduled?mode=pilot_digest_dm）。bot_cron_runs は handleScheduledEvent 側で記録する。
+    console.log("[Scheduled] Executing Pilot Digest DM (manual trigger)...");
+    return await runPilotDigestDmJob(env, {
       source: event.source || "manual",
       cron: cronExpression || "manual",
       mode,

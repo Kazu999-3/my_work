@@ -33,6 +33,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // SPEC 50: 前日解析ダイジェストAPIはルート側で制御する
+  // （保存済みのみシークレットなしで返却、未生成時の生成トリガーは x-digest-secret 照合必須）
+  if (nextUrl.pathname === '/api/digest') {
+    return NextResponse.next();
+  }
+
   // GitHub Actions や常駐スクリプト（辞典統合、自動プレイリスト退避等）は Cookie を持てないため Bearer トークンで受け付ける
   if (
     nextUrl.pathname === '/api/knowledge/integrate' ||

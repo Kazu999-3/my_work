@@ -1,0 +1,288 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONFIG } from '../src/config.js';
+import {
+  buildDigestHeaderMessage,
+  buildDigestItemEmbed,
+  formatMonthDayJa,
+  getDigestJstClock,
+  isPilotDigestWindow,
+  runPilotDigestDmJob,
+} from '../src/handlers/jobs/pilotDigestDm.js';
+
+function makeJsonResponse(body, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async json() {
+      return body;
+    },
+    async text() {
+      return typeof body === 'string' ? body : JSON.stringify(body);
+    },
+  };
+}
+
+test('時刻窓判定（JST 06:00〜08:59 のみ実行、09:00以降は打ち切り）と日付整形', () => {
+  assert.equal(formatMonthDayJa('2026-12-04'), '12月4日');
+  assert.equal(formatMonthDayJa('2026-01-09'), '1月9日');
+
+  // JST 05:59 (UTC 20:59) -> 窓外
+  assert.equal(isPilotDigestWindow(getDigestJstClock(new Date('2026-12-04T20:59:00.000Z'))), false);
+  // JST 06:00 (UTC 21:00) -> 窓内
+  const jst0600 = getDigestJstClock(new Date('2026-12-04T21:00:00.000Z'));
+  assert.equal(isPilotDigestWindow(jst0600), true);
+  assert.equal(jst0600.dateStr, '2026-12-05');
+  assert.equal(jst0600.yesterdayDateStr, '2026-12-04');
+  // JST 08:59 (UTC 23:59) -> 窓内
+  assert.equal(isPilotDigestWindow(getDigestJstClock(new Date('2026-12-04T23:59:00.000Z'))), true);
+  // JST 09:00 (UTC 00:00) -> 窓外
+  assert.equal(isPilotDigestWindow(getDigestJstClock(new Date('2026-12-05T00:00:00.000Z'))), false);
+});
+
+test('通常配信: 見出し1通 + 1アイテム1embed を API 順序のまま管理者 DM に送り、同日2回目はスキップする', async () => {
+  const fetchCalls = [];
+  const cronRows = [];
+  const notifyCalls = [];
+
+  const env = {
+    DISCORD_TOKEN: 'bot-token-dummy',
+    PILOT_DIGEST_SECRET: 'digest-secret-dummy',
+  };
+
+  const digestPayload = {
+    date: '2026-12-04',
+    items: [
+      {
+        id: 11,
+        title: 'リリアJGの2周目テンポ管理',
+        gist: '・3:10フルクリア後に即リコール\n・4:05の2周目沸きに合わせる',
+        article_url: 'https://ktm-pilot.vercel.app/library?id=11',
+        source_url: 'https://youtu.be/bbb22222222',
+        champion: 'Lillia',
+        merged_count: 1,
+      },
+      {
+        id: 10,
+        title: 'アーリMIDローム判断',
+        gist: '・大砲ウェーブ押し切り後にサイドへ寄る',
+        article_url: 'https://ktm-pilot.vercel.app/library?id=10',
+        source_url: null,
+        champion: 'Ahri',
+        merged_count: 0,
+      },
+    ],
+    meta: {
+      total: 4,
+      delivered: 2,
+      merged: 1,
+      omitted: 1,
+      omitted_reasons: ['薄い記事: 一般論のみ'],
+      generated_at: '2026-12-05T00:00:00.000Z',
+    },
+  };
+
+  const fetchImpl = async (url, init = {}) => {
+    fetchCalls.push({ url, init });
+    if (url.includes('/api/digest?date=2026-12-04')) {
+      assert.equal(init.headers['x-digest-secret'], 'digest-secret-dummy');
+      return makeJsonResponse(digestPayload, 200);
+    }
+    if (url.endsWith('/users/@me/channels')) {
+      const body = JSON.parse(init.body);
+      assert.equal(body.recipient_id, CONFIG.ADMIN_ID);
+      return makeJsonResponse({ id: 'dm-channel-999' }, 200);
+    }
+    if (url.endsWith('/channels/dm-channel-999/messages')) {
+      return makeJsonResponse({ id: `msg-${fetchCalls.length}` }, 200);
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const supabaseFetch = async (_env, table, query, method, body) => {
+    assert.equal(table, 'bot_cron_runs');
+    if (method === 'GET') {
+      if (query.includes('status=eq.success')) {
+        return cronRows.filter((r) => r.status === 'success');
+      }
+      if (query.includes('status=eq.running')) {
+        return cronRows.filter((r) => r.status === 'running');
+      }
+      return [];
+    }
+    if (method === 'POST') {
+      const row = { id: cronRows.length + 1, ...body };
+      cronRows.push(row);
+      return [row];
+    }
+    if (method === 'PATCH') {
+      const id = Number(query.replace('id=eq.', ''));
+      const target = cronRows.find((r) => r.id === id);
+      if (target) Object.assign(target, body);
+      return [target];
+    }
+    return [];
+  };
+
+  // 1回目（JST 06:05）: 正常送信
+  const res1 = await runPilotDigestDmJob(env, {
+    now: new Date('2026-12-04T21:05:00.000Z'),
+    fetchImpl,
+    supabaseFetch,
+    notifyError: async (...args) => notifyCalls.push(args),
+  });
+
+  assert.equal(res1.action, 'posted');
+  assert.equal(res1.deliveredCount, 2);
+  assert.equal(notifyCalls.length, 0);
+
+  const dmMessages = fetchCalls
+    .filter((c) => c.url.endsWith('/channels/dm-channel-999/messages'))
+    .map((c) => JSON.parse(c.init.body));
+
+  assert.equal(dmMessages.length, 3); // 見出し1通 + embed 2通
+  assert.equal(dmMessages[0].content, 'パイロット新着 12月4日 — 全4本（統合1本・省略1本）');
+  assert.equal(dmMessages[1].embeds.length, 1);
+  assert.match(dmMessages[1].embeds[0].title, /リリアJGの2周目テンポ管理（他1本統合）/);
+  assert.match(dmMessages[1].embeds[0].fields[0].value, /library\?id=11/);
+  assert.match(dmMessages[1].embeds[0].fields[0].value, /youtu\.be\/bbb22222222/);
+  assert.equal(dmMessages[2].embeds.length, 1);
+  assert.equal(dmMessages[2].embeds[0].title, 'アーリMIDローム判断');
+  assert.doesNotMatch(dmMessages[2].embeds[0].fields[0].value, /元動画/);
+
+  // 2回目（JST 06:10）: 当日成功済みのためスキップ
+  const prevCallCount = fetchCalls.length;
+  const res2 = await runPilotDigestDmJob(env, {
+    now: new Date('2026-12-04T21:10:00.000Z'),
+    fetchImpl,
+    supabaseFetch,
+    notifyError: async (...args) => notifyCalls.push(args),
+  });
+
+  assert.equal(res2.action, 'skipped');
+  assert.equal(res2.reason, 'already_sent_today');
+  assert.equal(fetchCalls.length, prevCallCount);
+});
+
+test('0件日は「◯月◯日のパイロット新着はありません」の1通だけを送り送信済みにする', async () => {
+  const sentBodies = [];
+  const env = { DISCORD_TOKEN: 'tok', PILOT_DIGEST_SECRET: 'sec' };
+
+  const fetchImpl = async (url, init = {}) => {
+    if (url.includes('/api/digest')) {
+      return makeJsonResponse({
+        date: '2026-12-04',
+        items: [],
+        meta: { total: 0, delivered: 0, merged: 0, omitted: 0, omitted_reasons: [], generated_at: '2026-12-05T00:00:00Z' },
+      });
+    }
+    if (url.endsWith('/users/@me/channels')) {
+      return makeJsonResponse({ id: 'dm-zero' });
+    }
+    if (url.endsWith('/channels/dm-zero/messages')) {
+      sentBodies.push(JSON.parse(init.body));
+      return makeJsonResponse({ id: 'm1' });
+    }
+    throw new Error(`Unexpected: ${url}`);
+  };
+
+  const supabaseFetch = async (_env, _t, _q, method) => (method === 'GET' ? [] : [{ id: 1 }]);
+
+  const res = await runPilotDigestDmJob(env, {
+    now: new Date('2026-12-04T21:00:00.000Z'),
+    fetchImpl,
+    supabaseFetch,
+    notifyError: async () => {},
+  });
+
+  assert.equal(res.action, 'posted');
+  assert.equal(res.deliveredCount, 0);
+  assert.equal(sentBodies.length, 1);
+  assert.equal(sentBodies[0].content, '12月4日のパイロット新着はありません');
+});
+
+test('取得失敗時は error を記録して管理者通知し、JST 09:00 前なら次の回で再試行できる', async () => {
+  const cronRows = [];
+  const notifyCalls = [];
+  let attempt = 0;
+
+  const env = { DISCORD_TOKEN: 'tok', PILOT_DIGEST_SECRET: 'sec' };
+
+  const fetchImpl = async (url) => {
+    if (url.includes('/api/digest')) {
+      attempt += 1;
+      if (attempt === 1) {
+        return makeJsonResponse('Temporary Error', 503);
+      }
+      return makeJsonResponse({
+        date: '2026-12-04',
+        items: [],
+        meta: { total: 0, delivered: 0, merged: 0, omitted: 0, omitted_reasons: [] },
+      });
+    }
+    if (url.endsWith('/users/@me/channels')) return makeJsonResponse({ id: 'dm-retry' });
+    if (url.endsWith('/channels/dm-retry/messages')) return makeJsonResponse({ id: 'm1' });
+    throw new Error(`Unexpected: ${url}`);
+  };
+
+  const supabaseFetch = async (_env, _t, query, method, body) => {
+    if (method === 'GET') {
+      if (query.includes('status=eq.success')) return cronRows.filter((r) => r.status === 'success');
+      if (query.includes('status=eq.running')) return cronRows.filter((r) => r.status === 'running');
+      return [];
+    }
+    if (method === 'POST') {
+      const row = { id: cronRows.length + 1, ...body };
+      cronRows.push(row);
+      return [row];
+    }
+    if (method === 'PATCH') {
+      const id = Number(query.replace('id=eq.', ''));
+      const target = cronRows.find((r) => r.id === id);
+      if (target) Object.assign(target, body);
+      return [target];
+    }
+    return [];
+  };
+
+  // 1回目（JST 06:00）: 503 で失敗
+  const res1 = await runPilotDigestDmJob(env, {
+    now: new Date('2026-12-04T21:00:00.000Z'),
+    fetchImpl,
+    supabaseFetch,
+    notifyError: async (...args) => notifyCalls.push(args),
+  });
+  assert.equal(res1.action, 'error');
+  assert.equal(notifyCalls.length, 1);
+  assert.equal(cronRows[0].status, 'error');
+
+  // 2回目（JST 06:05）: error のみなので再試行が走り成功
+  const res2 = await runPilotDigestDmJob(env, {
+    now: new Date('2026-12-04T21:05:00.000Z'),
+    fetchImpl,
+    supabaseFetch,
+    notifyError: async (...args) => notifyCalls.push(args),
+  });
+  assert.equal(res2.action, 'posted');
+  assert.equal(cronRows[1].status, 'success');
+});
+
+test('buildDigestHeaderMessage / buildDigestItemEmbed の基本出力確認', () => {
+  const header = buildDigestHeaderMessage(
+    { date: '2026-12-04', items: [{}], meta: { total: 5, merged: 2, omitted: 1 } },
+    '2026-12-04'
+  );
+  assert.equal(header, 'パイロット新着 12月4日 — 全5本（統合2本・省略1本）');
+
+  const embed = buildDigestItemEmbed({
+    title: 'ザイラJGの種管理',
+    gist: '・初手ラプターで種を2個溜める',
+    article_url: 'https://ktm-pilot.vercel.app/library?id=42',
+    source_url: 'https://youtu.be/xyz',
+    champion: 'Zyra',
+    merged_count: 0,
+  });
+  assert.equal(embed.title, 'ザイラJGの種管理');
+  assert.equal(embed.url, 'https://ktm-pilot.vercel.app/library?id=42');
+  assert.equal(embed.footer.text, '対象: Zyra');
+});
