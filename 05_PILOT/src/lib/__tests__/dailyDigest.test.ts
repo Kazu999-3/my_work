@@ -86,6 +86,9 @@ test('sortDigestItems: メインピック6体 -> その他JG -> その他 の順
     id: r.id,
     title: r.title || '',
     gist: '・具体的な学び',
+    one_liner: '具体的な学びの1行要約',
+    priority: 'other' as const,
+    lane: r.genre || null,
     article_url: buildArticleUrl(r.id),
     source_url: r.source_url,
     champion: r.champion,
@@ -135,14 +138,20 @@ test('normalizeDigestPayload / parseGeminiDigestJson: 統合・除外・並び�
   "items": [
     {
       "id": 10,
+      "priority": "other",
+      "lane": "MID",
       "title": "アーリMIDのLv6ローム判断",
+      "one_liner": "大砲ウェーブ押し切り後にサイドへ寄る判断基準",
       "gist": "・大砲ウェーブを押し切ってからサイドへ寄る\\n・Rクールダウン中はリバー視界だけ取る",
       "champion": "Ahri",
       "merged_ids": []
     },
     {
       "id": 11,
+      "priority": "featured",
+      "lane": "JG",
       "title": "リリアJGのフルクリアと2周目テンポ",
+      "one_liner": "3:10フルクリア即リコールで4:05の2周目沸きに合わせる",
       "gist": "・3:10フルクリア後にリコールし、4:05の2周目沸きに合わせる\\n・移動速度スタック維持のためカンプ間でQを空打ちしない",
       "champion": "Lillia",
       "merged_ids": [12, 9999]
@@ -159,8 +168,13 @@ test('normalizeDigestPayload / parseGeminiDigestJson: 統合・除外・並び�
 
   const payload = normalizeDigestPayload('2026-12-04', rows, rawJson, '2026-12-05T00:00:00.000Z');
 
-  // メインピック（Lillia: 11）が Ahri(10) より先に来る
+  // featured（Lillia: 11）が other（Ahri: 10）より先に来る
   assert.deepEqual(payload.items.map((i) => i.id), [11, 10]);
+  assert.equal(payload.items[0].priority, 'featured');
+  assert.equal(payload.items[0].lane, 'JG');
+  assert.equal(payload.items[0].one_liner, '3:10フルクリア即リコールで4:05の2周目沸きに合わせる');
+  assert.equal(payload.items[1].priority, 'other');
+  assert.equal(payload.items[1].lane, 'MID');
   assert.equal(payload.items[0].merged_count, 1); // 存在しない 9999 は無視され 12 のみ計上
   assert.equal(payload.items[0].article_url, 'https://ktm-pilot.vercel.app/library?id=11');
   assert.equal(payload.items[0].source_url, 'https://youtu.be/bbb22222222');
@@ -171,4 +185,37 @@ test('normalizeDigestPayload / parseGeminiDigestJson: 統合・除外・並び�
   assert.equal(payload.meta.omitted, 1);
   assert.equal(payload.meta.omitted_reasons.length, 1);
   assert.match(payload.meta.omitted_reasons[0], /字幕エラー記事/);
+});
+
+test('normalizeDigestPayload: featured が6件以上ある場合は上位5件のみ featured に制限し超過分は other へ降格する', () => {
+  const rows: PersonalKnowledgeDigestRow[] = Array.from({ length: 7 }, (_, idx) =>
+    makeRow({
+      id: 200 + idx,
+      title: `新メタ記事${idx + 1}`,
+      champion: idx === 0 ? 'Zyra' : 'Aatrox',
+      genre: idx === 0 ? 'JG' : 'TOP',
+    }),
+  );
+
+  const rawJson = {
+    items: rows.map((r) => ({
+      id: r.id,
+      priority: 'featured',
+      lane: r.genre,
+      title: r.title,
+      gist: '・具体的な新メタ要点',
+      champion: r.champion,
+      merged_ids: [],
+    })),
+    omitted: [],
+  };
+
+  const payload = normalizeDigestPayload('2026-12-04', rows, rawJson, '2026-12-05T00:00:00.000Z');
+  const featured = payload.items.filter((i) => i.priority === 'featured');
+  const other = payload.items.filter((i) => i.priority === 'other');
+
+  assert.equal(featured.length, 5);
+  assert.equal(other.length, 2);
+  assert.equal(featured[0].id, 200); // メインピック Zyra が先頭
+  assert.equal(featured[0].one_liner, '具体的な新メタ要点'); // one_liner 省略時の自動フォールバック
 });

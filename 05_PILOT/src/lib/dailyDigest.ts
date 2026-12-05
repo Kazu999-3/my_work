@@ -19,10 +19,17 @@ export interface PersonalKnowledgeDigestRow {
   review_status?: string | null;
 }
 
+export type DailyDigestPriority = 'featured' | 'other';
+
+export const FEATURED_MAX_ITEMS = 5;
+
 export interface DailyDigestItem {
   id: number;
   title: string;
   gist: string;
+  one_liner: string;
+  priority: DailyDigestPriority;
+  lane: string | null;
   article_url: string;
   source_url: string | null;
   champion: string | null;
@@ -226,7 +233,38 @@ export function getDigestPriorityTier(
 }
 
 /**
- * JG／メインピック関連を先にし、他はその後に安定ソートする
+ * レーン表記を正規化する（TOP / JG / MID / ADC / SUP / MACRO）
+ */
+export function normalizeLane(lane: string | null | undefined): string | null {
+  const raw = (lane || '').trim().toUpperCase();
+  if (!raw || raw === 'NULL' || raw === 'UNKNOWN' || raw === 'NONE') return null;
+  if (raw === 'JUNGLE' || raw === 'JUNGLER' || raw === 'JG') return 'JG';
+  if (raw === 'TOP' || raw === 'TOPLANE') return 'TOP';
+  if (raw === 'MID' || raw === 'MIDDLE') return 'MID';
+  if (raw === 'ADC' || raw === 'BOT' || raw === 'BOTTOM') return 'ADC';
+  if (raw === 'SUP' || raw === 'SUPPORT') return 'SUP';
+  if (raw === 'MACRO' || raw === 'GENERAL' || raw === 'ALL' || raw === '汎用' || raw === 'マクロ') return 'MACRO';
+  return raw.slice(0, 12);
+}
+
+/**
+ * 1行要約を正規化する。未指定時は gist の1行目からフォールバック生成する。
+ */
+export function normalizeOneLiner(oneLiner: unknown, gist: string): string {
+  if (typeof oneLiner === 'string' && oneLiner.trim().length > 0) {
+    const cleaned = oneLiner.replace(/\s+/g, ' ').trim();
+    return cleaned.length > 90 ? `${cleaned.slice(0, 89)}…` : cleaned;
+  }
+  const firstLine = (gist || '')
+    .split('\n')
+    .map((line) => line.replace(/^[・•\-*]\s*/, '').trim())
+    .find((line) => line.length > 0);
+  if (!firstLine) return '（要点なし）';
+  return firstLine.length > 90 ? `${firstLine.slice(0, 89)}…` : firstLine;
+}
+
+/**
+ * featured を先頭に、同一 priority 内はメインピック6体 -> JG -> その他 の順で安定ソートする
  */
 export function sortDigestItems(
   items: DailyDigestItem[],
@@ -236,9 +274,14 @@ export function sortDigestItems(
     .map((item, idx) => ({
       item,
       idx,
+      priorityRank: item.priority === 'featured' ? 0 : 1,
       tier: getDigestPriorityTier(item, rowMap.get(item.id) || null),
     }))
-    .sort((a, b) => (a.tier !== b.tier ? a.tier - b.tier : a.idx - b.idx))
+    .sort((a, b) => {
+      if (a.priorityRank !== b.priorityRank) return a.priorityRank - b.priorityRank;
+      if (a.tier !== b.tier) return a.tier - b.tier;
+      return a.idx - b.idx;
+    })
     .map((entry) => entry.item);
 }
 
@@ -289,19 +332,35 @@ export function buildDigestPrompt(date: string, rows: PersonalKnowledgeDigestRow
   return `あなたは League of Legends（LoL）の個人戦術アナリストです。
 対象日（${date}・JST）に解析された記事群を読み、毎朝 Discord DM で読むための「前日解析ダイジェスト」を精査・生成してください。
 
+## 読者プロフィールと目的
+- 読者は **JGメイン（メインピック: ザイラ、ウーコン、ジャーヴァンIV、リリア、シヴァーナ、ヴァイ）** だが、**全レーン（TOP/JG/MID/ADC/SUP）の急浮上した新メタ・ビルド変化・環境トレンド**をいち早くキャッチしたい。
+- また、新メタ以外の**マクロ理論や戦術的な考え方**についても、初心者向けの一般論ではなく「読者にまだない新しい視点・一段深い判断基準・再現性のあるセオリー」であれば欲しい。
+- 逆に、誰でも知っている基礎解説や単なる実況の書き起こしはノイズになるため厳しく除外してほしい。
+
 ## 必須ルール
-1. **要点（gist）の品質**:
-   - タイトルの言い換えは絶対禁止。
-   - 本文から抽出した「具体的な学び（数値・時刻・手順・判断基準・対象となる局面）」を 2〜4 行の箇条書き（各行「・」始まり、改行区切り）で書く。
-   - 本文に書かれていない数値や事実を捏造しない。
-2. **重複の統合**:
-   - 同じ動画・同じテーマで主張や手順が実質的に重複する記事は 1 件に統合する。
-   - 統合した場合、最も内容が濃い記事の \`id\` を代表 \`id\` とし、畳んだ側の記事 ID 配列を \`merged_ids\` に列挙する（統合なしなら \`[]\`）。
-   - 統合先の \`gist\` には、統合元の有用な補足も含めて 1 本にまとめる。
-3. **薄い記事・エラー残骸の除外**:
-   - 具体的な学びがほとんど無いもの、タイトルだけの焼き直し、字幕取得失敗や解析エラーの残骸、中身が極端に薄いものは \`omitted\` に回す。
+1. **残す記事（items）の基準（全レーン対象）**:
+   - パッチ影響や環境変化による**急浮上メタ・新ビルド・新ルーン・OP対策・構成トレンド**
+   - 既存の常識をアップデートする**一段深いマクロ理論・新しい判断基準・具体的なセオリー**
+   - メインピック6体および JG の具体的な実戦知見（数値・時刻・ルート・判断基準あり）
+   - 他レーンの具体的なマッチアップや新戦術
+2. **除外する記事（omitted）の基準（厳格に足切り）**:
+   - 初心者〜ゴールド帯向けの**既知の一般論・どのパッチでも同じ定番の基礎解説**（「ミニマップを見よう」「デスを減らそう」「CSを取ろう」レベル）
+   - 新しいメタ情報や再現できる判断基準がない**単なる試合実況の書き起こし**
+   - 具体的な学びがほとんど無いもの、タイトルだけの焼き直し、字幕取得失敗や解析エラーの残骸
    - 除外する場合は \`id\` と具体的な \`reason\`（20〜60字程度）を必ず書く。
-4. **網羅性**:
+3. **2段階のランク付け（priority）**:
+   - \`"featured"\`（**最大 ${FEATURED_MAX_ITEMS} 本まで**）：特に見逃せない記事（急浮上した新メタ・ビルド変化／ハッとする新しいマクロ視点・高度なセオリー／メインピック6体の濃い実戦知見）。
+   - \`"other"\`：上記以外の通過記事（全レーンの有用な新着情報）。
+4. **要点（gist）と1行要約（one_liner）の品質**:
+   - タイトルの言い換えは絶対禁止。本文に書かれていない数値や事実を捏造しない。
+   - \`gist\`：本文から抽出した具体的な学び（数値・時刻・手順・判断基準・局面）を 2〜3 行の箇条書き（各行「・」始まり、改行区切り）で書く。
+   - \`one_liner\`：DM一覧でパッと見て中身が分かる **35〜65字の1行要約**（箇条書き記号なし）。
+   - \`lane\`：\`"TOP"\` / \`"JG"\` / \`"MID"\` / \`"ADC"\` / \`"SUP"\` / \`"MACRO"\` のいずれか（不明なら \`null\`）。
+5. **重複の統合**:
+   - 同じ動画・同じ新メタ・同じテーマで主張や手順が実質的に重複する記事は 1 件に統合する。
+   - 最も内容が濃い記事の \`id\` を代表 \`id\` とし、畳んだ側の記事 ID 配列を \`merged_ids\` に列挙する（統合なしなら \`[]\`）。
+   - 統合先の \`gist\` には、統合元の有用な補足も含めて 1 本にまとめる。
+6. **網羅性**:
    - 入力された全記事 \`id\` は、必ず「\`items\` の代表 \`id\`」「いずれかの \`items[].merged_ids\`」「\`omitted[].id\`」のちょうど 1 箇所に振り分けること。
    - 入力に存在しない \`id\` を作ってはいけない。
 
@@ -310,7 +369,10 @@ export function buildDigestPrompt(date: string, rows: PersonalKnowledgeDigestRow
   "items": [
     {
       "id": 123,
+      "priority": "featured",
+      "lane": "JG",
       "title": "記事タイトル（簡潔・分かりやすく整えてよいが元趣旨は維持）",
+      "one_liner": "初手ラプターから3:10フルクリアで2周目テンポを握る手順と基準",
       "gist": "・具体的な学び1（数値・局面・判断基準）\\n・具体的な学び2\\n・具体的な学び3",
       "champion": "Zyra（対象チャンプが明確な場合。汎用マクロなら null）",
       "merged_ids": [124]
@@ -319,7 +381,7 @@ export function buildDigestPrompt(date: string, rows: PersonalKnowledgeDigestRow
   "omitted": [
     {
       "id": 125,
-      "reason": "具体的な判断基準や数値がなく一般論のみのため除外"
+      "reason": "既知の基礎解説・一般論のみで新しいメタや判断基準が無いため除外"
     }
   ]
 }
@@ -330,7 +392,10 @@ ${articlesBlock}`;
 
 interface RawGeminiItem {
   id?: unknown;
+  priority?: unknown;
+  lane?: unknown;
   title?: unknown;
+  one_liner?: unknown;
   gist?: unknown;
   champion?: unknown;
   merged_ids?: unknown;
@@ -408,11 +473,17 @@ export function normalizeDigestPayload(
 
     const champFromRow = normalizeChampion(src.champion);
     const champFromAi = typeof entry?.champion === 'string' ? normalizeChampion(entry.champion) : null;
+    const priority: DailyDigestPriority = entry?.priority === 'featured' ? 'featured' : 'other';
+    const laneFromAi = typeof entry?.lane === 'string' ? normalizeLane(entry.lane) : null;
+    const laneFromRow = normalizeLane(src.genre);
 
     normalizedItems.push({
       id,
       title,
       gist,
+      one_liner: normalizeOneLiner(entry?.one_liner, gist),
+      priority,
+      lane: laneFromAi || laneFromRow,
       article_url: buildArticleUrl(id),
       source_url: normalizeSourceUrl(src.source_url),
       champion: champFromRow || champFromAi,
@@ -445,14 +516,25 @@ export function normalizeDigestPayload(
   }
 
   const sortedItems = sortDigestItems(normalizedItems, rowMap);
-  const mergedTotal = sortedItems.reduce((sum, item) => sum + item.merged_count, 0);
+  // featured が上限を超えた場合は上位 FEATURED_MAX_ITEMS 件だけ残し、超過分は other へ降格する
+  let featuredCount = 0;
+  const cappedItems: DailyDigestItem[] = sortedItems.map((item) => {
+    if (item.priority === 'featured') {
+      featuredCount += 1;
+      if (featuredCount > FEATURED_MAX_ITEMS) {
+        return { ...item, priority: 'other' };
+      }
+    }
+    return item;
+  });
+  const mergedTotal = cappedItems.reduce((sum, item) => sum + item.merged_count, 0);
 
   return {
     date,
-    items: sortedItems,
+    items: cappedItems,
     meta: {
       total: rows.length,
-      delivered: sortedItems.length,
+      delivered: cappedItems.length,
       merged: mergedTotal,
       omitted: omittedReasons.length,
       omitted_reasons: omittedReasons,

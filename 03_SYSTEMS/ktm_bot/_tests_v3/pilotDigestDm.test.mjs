@@ -4,10 +4,12 @@ import { CONFIG } from '../src/config.js';
 import {
   buildDigestHeaderMessage,
   buildDigestItemEmbed,
+  buildOtherItemsEmbeds,
   formatMonthDayJa,
   getDigestJstClock,
   isPilotDigestWindow,
   runPilotDigestDmJob,
+  splitDigestItems,
 } from '../src/handlers/jobs/pilotDigestDm.js';
 
 function makeJsonResponse(body, status = 200) {
@@ -40,7 +42,7 @@ test('時刻窓判定（JST 06:00〜08:59 のみ実行、09:00以降は打ち切
   assert.equal(isPilotDigestWindow(getDigestJstClock(new Date('2026-12-05T00:00:00.000Z'))), false);
 });
 
-test('通常配信: 見出し1通 + 1アイテム1embed を API 順序のまま管理者 DM に送り、同日2回目はスキップする', async () => {
+test('通常配信: 見出し1通 + 注目カード + その他を1通の一覧にまとめて管理者 DM に送り、同日2回目はスキップする', async () => {
   const fetchCalls = [];
   const cronRows = [];
   const notifyCalls = [];
@@ -55,7 +57,10 @@ test('通常配信: 見出し1通 + 1アイテム1embed を API 順序のまま�
     items: [
       {
         id: 11,
+        priority: 'featured',
+        lane: 'JG',
         title: 'リリアJGの2周目テンポ管理',
+        one_liner: '3:10フルクリア即リコールで4:05の2周目沸きに合わせる',
         gist: '・3:10フルクリア後に即リコール\n・4:05の2周目沸きに合わせる',
         article_url: 'https://ktm-pilot.vercel.app/library?id=11',
         source_url: 'https://youtu.be/bbb22222222',
@@ -64,17 +69,32 @@ test('通常配信: 見出し1通 + 1アイテム1embed を API 順序のまま�
       },
       {
         id: 10,
+        priority: 'other',
+        lane: 'MID',
         title: 'アーリMIDローム判断',
+        one_liner: '大砲ウェーブ押し切り後にサイドへ寄る判断基準',
         gist: '・大砲ウェーブ押し切り後にサイドへ寄る',
         article_url: 'https://ktm-pilot.vercel.app/library?id=10',
         source_url: null,
         champion: 'Ahri',
         merged_count: 0,
       },
+      {
+        id: 12,
+        priority: 'other',
+        lane: 'TOP',
+        title: 'アンベッサ脅威ビルド急浮上',
+        one_liner: '1コア目変更でLv6キルラインが大幅に上昇',
+        gist: '・1コア目を脅威にすることでLv6オールインが成立',
+        article_url: 'https://ktm-pilot.vercel.app/library?id=12',
+        source_url: 'https://youtu.be/ccc33333333',
+        champion: 'Ambessa',
+        merged_count: 0,
+      },
     ],
     meta: {
-      total: 4,
-      delivered: 2,
+      total: 5,
+      delivered: 3,
       merged: 1,
       omitted: 1,
       omitted_reasons: ['薄い記事: 一般論のみ'],
@@ -133,22 +153,25 @@ test('通常配信: 見出し1通 + 1アイテム1embed を API 順序のまま�
   });
 
   assert.equal(res1.action, 'posted');
-  assert.equal(res1.deliveredCount, 2);
+  assert.equal(res1.deliveredCount, 3);
   assert.equal(notifyCalls.length, 0);
 
   const dmMessages = fetchCalls
     .filter((c) => c.url.endsWith('/channels/dm-channel-999/messages'))
     .map((c) => JSON.parse(c.init.body));
 
-  assert.equal(dmMessages.length, 3); // 見出し1通 + embed 2通
-  assert.equal(dmMessages[0].content, 'パイロット新着 12月4日 — 全4本（統合1本・省略1本）');
+  assert.equal(dmMessages.length, 3); // 見出し1通 + 注目embed 1通 + その他一覧embed 1通
+  assert.equal(dmMessages[0].content, 'パイロット新着 12月4日 — 注目1本・その他2本（重複統合1本）');
   assert.equal(dmMessages[1].embeds.length, 1);
   assert.match(dmMessages[1].embeds[0].title, /リリアJGの2周目テンポ管理（他1本統合）/);
   assert.match(dmMessages[1].embeds[0].fields[0].value, /library\?id=11/);
   assert.match(dmMessages[1].embeds[0].fields[0].value, /youtu\.be\/bbb22222222/);
   assert.equal(dmMessages[2].embeds.length, 1);
-  assert.equal(dmMessages[2].embeds[0].title, 'アーリMIDローム判断');
-  assert.doesNotMatch(dmMessages[2].embeds[0].fields[0].value, /元動画/);
+  assert.equal(dmMessages[2].embeds[0].title, '📰 その他の新着（2本）');
+  assert.match(dmMessages[2].embeds[0].description, /\[MID \/ Ahri\]/);
+  assert.match(dmMessages[2].embeds[0].description, /アーリMIDローム判断/);
+  assert.match(dmMessages[2].embeds[0].description, /\[TOP \/ Ambessa\]/);
+  assert.match(dmMessages[2].embeds[0].description, /youtu\.be\/ccc33333333/);
 
   // 2回目（JST 06:10）: 当日成功済みのためスキップ
   const prevCallCount = fetchCalls.length;
@@ -267,22 +290,48 @@ test('取得失敗時は error を記録して管理者通知し、JST 09:00 前
   assert.equal(cronRows[1].status, 'success');
 });
 
-test('buildDigestHeaderMessage / buildDigestItemEmbed の基本出力確認', () => {
+test('buildDigestHeaderMessage / buildDigestItemEmbed / splitDigestItems / buildOtherItemsEmbeds の基本出力確認', () => {
   const header = buildDigestHeaderMessage(
-    { date: '2026-12-04', items: [{}], meta: { total: 5, merged: 2, omitted: 1 } },
+    {
+      date: '2026-12-04',
+      items: [{ priority: 'featured' }, { priority: 'other' }, { priority: 'other' }],
+      meta: { total: 6, merged: 2, omitted: 1 },
+    },
     '2026-12-04'
   );
-  assert.equal(header, 'パイロット新着 12月4日 — 全5本（統合2本・省略1本）');
+  assert.equal(header, 'パイロット新着 12月4日 — 注目1本・その他2本（重複統合2本）');
 
   const embed = buildDigestItemEmbed({
     title: 'ザイラJGの種管理',
     gist: '・初手ラプターで種を2個溜める',
     article_url: 'https://ktm-pilot.vercel.app/library?id=42',
     source_url: 'https://youtu.be/xyz',
+    lane: 'JG',
     champion: 'Zyra',
     merged_count: 0,
   });
   assert.equal(embed.title, 'ザイラJGの種管理');
   assert.equal(embed.url, 'https://ktm-pilot.vercel.app/library?id=42');
-  assert.equal(embed.footer.text, '対象: Zyra');
+  assert.equal(embed.footer.text, '🔥 注目 ｜ JG / Zyra');
+
+  // 旧ペイロード（priority なし）でも先頭5件のみ注目、残りはその他へ安全にフォールバック
+  const legacyItems = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, title: `記事${i + 1}` }));
+  const split = splitDigestItems(legacyItems);
+  assert.equal(split.featured.length, 5);
+  assert.equal(split.other.length, 2);
+
+  const otherEmbeds = buildOtherItemsEmbeds([
+    {
+      title: 'テスト記事',
+      one_liner: '新しいマクロ判断の要点',
+      lane: 'MACRO',
+      article_url: 'https://ktm-pilot.vercel.app/library?id=99',
+      source_url: null,
+      merged_count: 0,
+    },
+  ]);
+  assert.equal(otherEmbeds.length, 1);
+  assert.equal(otherEmbeds[0].title, '📰 その他の新着（1本）');
+  assert.match(otherEmbeds[0].description, /\[MACRO\]/);
+  assert.match(otherEmbeds[0].description, /新しいマクロ判断の要点/);
 });

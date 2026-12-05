@@ -14,6 +14,8 @@ import { fetchSupabase } from '../../utils/supabase.js';
 
 const DIGEST_FETCH_TIMEOUT_MS = 65_000;
 const RUNNING_LOCK_WINDOW_MS = 3 * 60 * 1000;
+const MAX_FEATURED_EMBEDS = 5;
+const OTHER_EMBED_MAX_DESC = 3600;
 
 /**
  * 指定時刻を JST 基準の時計情報（当日・前日・当日00:00 JSTのUTC ISO）へ変換する
@@ -77,24 +79,84 @@ function truncateText(text, maxLen) {
 }
 
 /**
+ * アイテム一覧を「注目（featured・最大5本）」と「その他（other）」に振り分ける。
+ * priority 未付与の旧ペイロードでも先頭5本を注目、残りをその他として安全にフォールバックする。
+ */
+export function splitDigestItems(items) {
+  const list = Array.isArray(items) ? items : [];
+  const hasExplicitPriority = list.some(
+    (item) => item?.priority === 'featured' || item?.priority === 'other'
+  );
+
+  if (!hasExplicitPriority) {
+    return {
+      featured: list.slice(0, MAX_FEATURED_EMBEDS),
+      other: list.slice(MAX_FEATURED_EMBEDS),
+    };
+  }
+
+  const featured = [];
+  const other = [];
+  for (const item of list) {
+    if (item?.priority === 'featured' && featured.length < MAX_FEATURED_EMBEDS) {
+      featured.push(item);
+    } else {
+      other.push(item);
+    }
+  }
+  return { featured, other };
+}
+
+/**
+ * 1行要約を取り出す（one_liner 優先、無ければ gist の先頭行）
+ */
+function extractOneLiner(item) {
+  const explicit = String(item?.one_liner || '').replace(/\s+/g, ' ').trim();
+  if (explicit) return truncateText(explicit, 80);
+  const firstLine = String(item?.gist || '')
+    .split('\n')
+    .map((line) => line.replace(/^[・•\-*]\s*/, '').trim())
+    .find((line) => line.length > 0);
+  return truncateText(firstLine || '（要点なし）', 80);
+}
+
+/**
+ * レーン／チャンピオンの短縮ラベルを組み立てる
+ */
+function formatItemTag(item) {
+  const lane = String(item?.lane || '').trim();
+  const champ = String(item?.champion || '').trim();
+  if (lane && champ) return `${lane} / ${champ}`;
+  if (lane) return lane;
+  if (champ) return champ;
+  return '';
+}
+
+/**
  * ダイジェスト応答から先頭の見出しメッセージを作成する
  */
 export function buildDigestHeaderMessage(payload, fallbackDateStr) {
   const dateLabel = formatMonthDayJa(payload?.date || fallbackDateStr);
   const items = Array.isArray(payload?.items) ? payload.items : [];
   const meta = payload?.meta || {};
-  const total = Number.isFinite(Number(meta.total)) ? Number(meta.total) : items.length;
   const merged = Number.isFinite(Number(meta.merged)) ? Number(meta.merged) : 0;
-  const omitted = Number.isFinite(Number(meta.omitted)) ? Number(meta.omitted) : 0;
 
-  if (total === 0 && items.length === 0) {
+  if (items.length === 0) {
     return `${dateLabel}のパイロット新着はありません`;
   }
-  return `パイロット新着 ${dateLabel} — 全${total}本（統合${merged}本・省略${omitted}本）`;
+
+  const { featured, other } = splitDigestItems(items);
+  const parts = [];
+  if (featured.length > 0) parts.push(`注目${featured.length}本`);
+  if (other.length > 0) {
+    parts.push(featured.length > 0 ? `その他${other.length}本` : `新着${other.length}本`);
+  }
+  const mergeSuffix = merged > 0 ? `（重複統合${merged}本）` : '';
+  return `パイロット新着 ${dateLabel} — ${parts.join('・')}${mergeSuffix}`;
 }
 
 /**
- * ダイジェストの1アイテムを Discord embed 1件に変換する
+ * 注目アイテム1件を Discord embed 1件に変換する
  */
 export function buildDigestItemEmbed(item) {
   const rawTitle = String(item?.title || '無題の記事').trim();
@@ -128,13 +190,58 @@ export function buildDigestItemEmbed(item) {
       },
     ];
   }
-  if (item?.champion) {
-    embed.footer = {
-      text: `対象: ${truncateText(item.champion, 100)}`,
-    };
-  }
+  const tag = formatItemTag(item);
+  embed.footer = {
+    text: tag ? `🔥 注目 ｜ ${truncateText(tag, 90)}` : '🔥 注目',
+  };
 
   return embed;
+}
+
+/**
+ * 「その他の新着」を1行要約＋リンクのコンパクト一覧 embed 配列にまとめる（長文時は自動分割）
+ */
+export function buildOtherItemsEmbeds(otherItems) {
+  const list = Array.isArray(otherItems) ? otherItems : [];
+  if (list.length === 0) return [];
+
+  const lines = list.map((item) => {
+    const tag = formatItemTag(item);
+    const prefix = tag ? `**[${truncateText(tag, 30)}]** ` : '';
+    const title = truncateText(String(item?.title || '無題の記事').trim(), 90);
+    const mergedCount = Number(item?.merged_count) || 0;
+    const mergeNote = mergedCount > 0 ? `（他${mergedCount}本統合）` : '';
+    const oneLiner = extractOneLiner(item);
+
+    const links = [];
+    if (item?.article_url) links.push(`[記事](${item.article_url})`);
+    if (item?.source_url) links.push(`[動画](${item.source_url})`);
+    const linkPart = links.length > 0 ? `（${links.join('｜')}）` : '';
+
+    return `・${prefix}**${title}**${mergeNote}\n　${oneLiner} ${linkPart}`.trimEnd();
+  });
+
+  const chunks = [];
+  let current = '';
+  for (const line of lines) {
+    const candidate = current ? `${current}\n${line}` : line;
+    if (candidate.length > OTHER_EMBED_MAX_DESC && current) {
+      chunks.push(current);
+      current = line;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) chunks.push(current);
+
+  return chunks.map((desc, idx) => ({
+    title:
+      chunks.length === 1
+        ? `📰 その他の新着（${list.length}本）`
+        : `📰 その他の新着（${idx + 1}/${chunks.length}）`,
+    description: desc,
+    color: 0x64748b,
+  }));
 }
 
 async function recordDigestRun(supabaseFetch, env, row, id = null) {
@@ -322,9 +429,16 @@ export async function runPilotDigestDmJob(env, options = {}) {
     const headerContent = buildDigestHeaderMessage(payload, digestDate);
     await postDmMessage(env, dmChannelId, { content: headerContent }, fetchImpl);
 
-    // 2. 1アイテム＝1つの embed を API が返した順序のまま送信
-    for (const item of items) {
+    // 2. 注目（featured・最大5本）は1アイテム＝1つの embed で送信
+    const { featured, other } = splitDigestItems(items);
+    for (const item of featured) {
       const embed = buildDigestItemEmbed(item);
+      await postDmMessage(env, dmChannelId, { embeds: [embed] }, fetchImpl);
+    }
+
+    // 3. その他の新着は1行要約＋リンクのコンパクト一覧 embed にまとめて送信（長文時のみ自動分割）
+    const otherEmbeds = buildOtherItemsEmbeds(other);
+    for (const embed of otherEmbeds) {
       await postDmMessage(env, dmChannelId, { embeds: [embed] }, fetchImpl);
     }
 
