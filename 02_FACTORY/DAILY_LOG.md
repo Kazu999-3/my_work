@@ -1,3 +1,43 @@
+## 📅 2026-12-07（月）
+
+### ⚡ 【KTM Bot / 04_PORTAL】定期ジョブ5件の Bot 相乗り workflow_dispatch 化 ＆ 週末メガ宝くじ二重抽選ガード実装（Bot 指示文44）
+
+**概要**:
+Bot 指示文44（`03_SYSTEMS/ktm_bot/docs/specs/44-health-report-via-bot-dispatch.md`）に基づき、GitHub Actions の `schedule` 遅延（5〜13時間）を受けていた定期ジョブ5件（Daily Health Report ＋ Portal 定期ジョブ4件）を、KTM Bot の既存5分間隔 Cron（`intro_watch`）相乗りから GitHub API `workflow_dispatch` で定刻起動する形へ実装した。あわせて移行期の二重抽選を防ぐため、週末メガ宝くじ抽選エンジンへ6日未満クールダウンガードを追加した（`.github/workflows/health-report.yml` および `.github/workflows/portal-weekly-crons.yml` の `schedule:` 削除は検証後の別ステップとして未実施）。
+
+1. **設計判断（採用 / 不採用）**:
+   - **採用（Bot dispatch 共通化）**: `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js` に `GITHUB_DISPATCH_JOBS` 表形式定義と共通ヘルパー `runGitHubDispatchJob` / `runAllGitHubDispatchJobs` を新設。`getJstClock` に JST 基準の `dayOfWeek`（`0=日曜〜6=土曜`）を追加し、Cloudflare Cron の曜日番号規約（1〜7）と分離した。
+   - **採用（宝くじ二重抽選ガードの保存先）**: 新規テーブルを作らず、既存の `ktm_settings` テーブルに専用キー `casino_lottery_last_draw`（`{ lastDrawAt, totalTickets, totalParticipants }`）を保存する方式を採用。
+   - **不採用（没理由）**: `casino_jackpot_pool` レコードに `lastDrawAt` を同居させる案は、`claimJackpot` 等の金庫リセット処理で上書き欠落するリスクがあるため不採用とした。
+   - **途中失敗時の復旧手段**: `casino_lottery_last_draw` は抽選・発表完了時に書き込むため、処理途中で例外終了した場合はガードが立たず再実行可能。万が一記録後に再抽選が必要になった場合は、Supabase の `ktm_settings` テーブルから `key = 'casino_lottery_last_draw'` の行を削除（または `value.lastDrawAt` を7日以上前の日時へ変更）することで解除できる。
+2. **実装内容**:
+   - **`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`**:
+     - 5件（`health_report_dispatch` / `portal_onboarding_dispatch` / `portal_lottery_dispatch` / `portal_sync_matches_dispatch` / `portal_freshness_dispatch`）を `intro_watch`（5分間隔）末尾に相乗り追加。
+     - 当日（JST 00:00 以降）の同 `job` レコード重複スキップ、`User-Agent: ktm-os-worker`・タイムアウト30秒・HTTP 204 成功判定、`httpStatus` / `secretConfigured` の `bot_cron_runs` 記録、非204・例外・トークン未設定時の記録＆ `notifyAdminError` 隔離、手動トリガー `/trigger-scheduled?mode=<job名>` および `scheduledJobName` 対応を実装。
+   - **`04_PORTAL/src/lib/lotteryEngine.ts`**:
+     - `isWithinLotteryCooldown`（6日未満判定）と `executeLotteryDraw` 冒頭の二重抽選ガードを追加。6日未満ならチケット消費・Discord 発表を行わず早期リターン（`success: true`, `skipped: true`）。
+   - **テスト追加**:
+     - `03_SYSTEMS/ktm_bot/_tests_v3/githubDispatchJobs.test.mjs`（枠判定5件の日付境界含む、当日重複スキップ、204 成功の inputs 有無、401 失敗＋アラート、トークン未設定時の隔離）。
+     - `04_PORTAL/src/lib/__tests__/lotteryEngine.test.ts`（6日未満の早期リターン＆消費・発表ゼロ、6日以上経過時の通過＆ `lastDrawAt` 更新）。
+3. **検証結果**:
+   - Bot 単体テスト 11/11 PASS（新規6件＋既存 `pilotDigestDm` 5件）、全 JS 構文チェック通過（`ALL_JS_SYNTAX_OK`）、`npx wrangler deploy --dry-run` 成功（`376.26 KiB / gzip: 81.79 KiB`）。
+   - Portal 単体テスト 213/213 PASS（新規 `lotteryEngine` 3件含む）、`npx tsc --noEmit` ゼロエラー、`npx eslint src/lib/lotteryEngine.ts src/lib/__tests__/lotteryEngine.test.ts` ゼロエラー。
+4. **PAT 設定・更新手順（ユーザー手作業）**:
+   - GitHub で fine-grained PAT を作成（対象リポジトリ：`Kazu999-3/my_work` のみ、権限：Actions `Read and write`、有効期限：推奨1年）。
+   - Cloudflare Worker「`ktm-os-worker`」に Secret 名 `GITHUB_ACTIONS_TOKEN` で登録（種別は必ず Secret）。
+   - 期限切れ時（約1年後）は dispatch が 401 になり管理者アラートが届くため、同手順で PAT を再発行して Cloudflare Secret `GITHUB_ACTIONS_TOKEN` を上書き更新する。
+
+**再利用可能な3行ナレッジ**:
+1. Cloudflare Workers の `*/5` 相乗りで週次ジョブを判定する際は、Cloudflare Cron の曜日規約（1=日〜7=土）と混同しないよう、JST へオフセットした `Date.prototype.getUTCDay()`（0=日〜6=土）を共通クロック関数に持たせてテストで境界固定する。
+2. 既存 KVS テーブル（`ktm_settings`）へ二重実行ガードの最終実行日時を置く場合、既存キー（`casino_jackpot_pool`）に相乗りさせると別処理（`claimJackpot` 等）の上書きで消えるため、専用キー（`casino_lottery_last_draw`）へ分離するのが安全。
+3. 不可逆な副作用を持つ週次ジョブ（宝くじ抽選）の移行では、「コード側のクールダウンガード」と「手動検証対象から除外し、自動発火前に旧 `schedule:` を外す移行手順」の二段構えで二重実行を構造的に防ぐ。
+
+- `[要検証]`: ①ユーザー手作業（GitHub fine-grained PAT 作成 → Cloudflare Worker `ktm-os-worker` へ Secret `GITHUB_ACTIONS_TOKEN` 登録）、②手動トリガー4件検証（`health_report_dispatch` / `portal_onboarding_dispatch` / `portal_sync_matches_dispatch` / `portal_freshness_dispatch` のみ。**`portal_lottery_dispatch` は手動検証に使わない**）、③翌日毎日ジョブ（health / onboarding）の自動 dispatch 定刻発火と `bot_cron_runs` の `success` 確認、④確認後かつ日曜22:00より前に `health-report.yml` と `portal-weekly-crons.yml` から `schedule:` を削除、⑤最初の日曜22:00の宝くじ自動 dispatch 定刻実行確認。
+- `[継続ウォッチ]`: PAT 有効期限（約1年後の更新タイミング）および `bot_cron_runs` での 5 件の定刻発火状況。
+- `[発信候補]`: 「GitHub Actions の schedule 遅延（5〜13時間）を Cloudflare Cron 5分枠相乗り＋`workflow_dispatch`＋6日クールダウンガードで無課金・安全に移行した手順」
+
+---
+
 ## 📅 2026-12-05（土）
 
 ### 📰 【05_PILOT / KTM Bot】パイロット新着DMの情報過多を解消（新メタ＋新マクロ優先の選別 ＆ 2層コンパクト配信化）

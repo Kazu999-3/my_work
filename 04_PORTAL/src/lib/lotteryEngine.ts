@@ -5,6 +5,8 @@ import { sendShopNotification } from './discordNotify';
 
 export interface LotteryResult {
   success: boolean;
+  skipped?: boolean;
+  lastDrawAt?: string | null;
   message?: string;
   totalTickets: number;
   totalParticipants: number;
@@ -17,6 +19,17 @@ export interface LotteryResult {
   nextJackpotAmount: number;
 }
 
+export interface LotteryDrawOptions {
+  now?: Date;
+  db?: any;
+  getJackpotPoolFn?: typeof getJackpotPool;
+  addToJackpotFn?: typeof addToJackpot;
+  deductFromJackpotFn?: typeof deductFromJackpot;
+  consumeInventoryItemsFn?: typeof consumeInventoryItems;
+  updatePlayerCoinsAndInventoryFn?: typeof updatePlayerCoinsAndInventory;
+  sendShopNotificationFn?: typeof sendShopNotification;
+}
+
 interface LotteryParticipant {
   player: any;
   ticketCount: number;
@@ -24,6 +37,65 @@ interface LotteryParticipant {
 
 /** 宝くじ1口の価格。shop/route.ts の lottery_ticket.price と一致させること */
 export const TICKET_PRICE = 100;
+
+/** 二重抽選ガード用の ktm_settings キー（新規テーブル不要・casino_jackpot_pool とも干渉しない） */
+export const LOTTERY_LAST_DRAW_KEY = 'casino_lottery_last_draw';
+
+/** 二重抽選ガードの最短間隔（6日未満なら再抽選しない） */
+export const LOTTERY_MIN_INTERVAL_DAYS = 6;
+export const LOTTERY_MIN_INTERVAL_MS = LOTTERY_MIN_INTERVAL_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * 前回抽選日時から 6 日未満かどうかを判定する（Bot 指示文44: 二重抽選ガード）
+ */
+export function isWithinLotteryCooldown(
+  lastDrawAt: string | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!lastDrawAt) return false;
+  const lastMs = Date.parse(lastDrawAt);
+  if (Number.isNaN(lastMs)) return false;
+  return now.getTime() - lastMs < LOTTERY_MIN_INTERVAL_MS;
+}
+
+async function getLastLotteryDrawAt(db: any): Promise<string | null> {
+  const { data, error } = await db
+    .from('ktm_settings')
+    .select('value')
+    .eq('key', LOTTERY_LAST_DRAW_KEY)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to fetch last lottery draw timestamp: ${error.message}`);
+  }
+  const value = data?.value;
+  return typeof value?.lastDrawAt === 'string' ? value.lastDrawAt : null;
+}
+
+async function recordLastLotteryDraw(
+  db: any,
+  now: Date,
+  meta: { totalTickets: number; totalParticipants: number }
+): Promise<void> {
+  const iso = now.toISOString();
+  const { error } = await db
+    .from('ktm_settings')
+    .upsert(
+      {
+        key: LOTTERY_LAST_DRAW_KEY,
+        value: {
+          lastDrawAt: iso,
+          totalTickets: meta.totalTickets,
+          totalParticipants: meta.totalParticipants,
+        },
+        updated_at: iso,
+      },
+      { onConflict: 'key' }
+    );
+  if (error) {
+    console.warn('[lotteryEngine] Failed to save casino_lottery_last_draw:', error.message);
+  }
+}
 
 /**
  * 週末メガ宝くじ 抽選エンジン（等級分け＆キャリーオーバー方式）
@@ -34,16 +106,47 @@ export const TICKET_PRICE = 100;
  * 🥈 2等 (ラッキー賞): 購入チケットの中から必ず1口当選 ➔ 売上の10%（上限1,000コイン）
  * 🥉 3等 (参加還元賞): 購入した全口 ➔ 1口につき30コイン（売上の30%）還元
  */
-export async function executeLotteryDraw(): Promise<LotteryResult> {
-  const currentPool = await getJackpotPool();
-  const curJackpotAmount = currentPool.amount;
+export async function executeLotteryDraw(options: LotteryDrawOptions = {}): Promise<LotteryResult> {
+  const {
+    now = new Date(),
+    db = supabase,
+    getJackpotPoolFn = getJackpotPool,
+    addToJackpotFn = addToJackpot,
+    deductFromJackpotFn = deductFromJackpot,
+    consumeInventoryItemsFn = consumeInventoryItems,
+    updatePlayerCoinsAndInventoryFn = updatePlayerCoinsAndInventory,
+    sendShopNotificationFn = sendShopNotification,
+  } = options;
 
-  if (!supabase) {
+  if (!db) {
     throw new Error('Supabase admin is not configured');
   }
 
+  // 0. 二重抽選ガード（Bot 指示文44）: 前回抽選から6日未満なら抽選・消費・発表を行わず早期リターン
+  const lastDrawAt = await getLastLotteryDrawAt(db);
+  const currentPool = await getJackpotPoolFn();
+  const curJackpotAmount = currentPool.amount;
+
+  if (isWithinLotteryCooldown(lastDrawAt, now)) {
+    return {
+      success: true,
+      skipped: true,
+      lastDrawAt,
+      message: `Skipped lottery draw: last draw was at ${lastDrawAt} (within ${LOTTERY_MIN_INTERVAL_DAYS} days).`,
+      totalTickets: 0,
+      totalParticipants: 0,
+      isFirstPrizeWon: false,
+      firstPrizeWinner: null,
+      firstPrizePayout: 0,
+      secondPrizeWinner: null,
+      secondPrizePayout: 0,
+      refundTotal: 0,
+      nextJackpotAmount: curJackpotAmount,
+    };
+  }
+
   // 1. 全プレイヤーを取得
-  const { data: players, error: fetchErr } = await supabase
+  const { data: players, error: fetchErr } = await db
     .from('ktm_players')
     .select('*');
 
@@ -62,7 +165,7 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
     // 抽選の前にチケットを DB 上で回収し、実際に回収できた枚数だけ抽選に入れる（consume_player_items、migration 110）。
     // 以前は抽選後に「チケットを除いた持ち物」で丸ごと上書きしており、抽選中にショップで買った物
     // （宝くじチケット自体も含む。コインは引かれたまま）が消えていた。読んだ後に買われたチケットは来週へ持ち越す（2026-10-19）
-    const ticketCount = await consumeInventoryItems(p, 'lottery_ticket', seen);
+    const ticketCount = await consumeInventoryItemsFn(p, 'lottery_ticket', seen);
     if (ticketCount === 0) continue;
 
     participants.push({ player: p, ticketCount });
@@ -84,7 +187,8 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
       timestamp: new Date().toISOString(),
     };
 
-    await sendShopNotification({ embeds: [embed] });
+    await sendShopNotificationFn({ embeds: [embed] });
+    await recordLastLotteryDraw(db, now, { totalTickets: 0, totalParticipants: 0 });
 
     return {
       success: true,
@@ -120,7 +224,7 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
   const neededFromPool = Math.max(0, TARGET_SECOND_PRIZE - salesForSecond);
 
   // 金庫プールから不足分を引き出して補填
-  const { deducted: poolCover, remaining: poolAfterCover } = await deductFromJackpot(neededFromPool);
+  const { deducted: poolCover, remaining: poolAfterCover } = await deductFromJackpotFn(neededFromPool);
   const SECOND_PRIZE_COINS = salesForSecond + poolCover;
 
   const jackpotContribution = Math.max(0, ticketSales - totalRefund - salesForSecond);
@@ -140,7 +244,7 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
 
     const RESET_JACKPOT = 0;
     nextJackpotAmount = RESET_JACKPOT;
-    await supabase
+    await db
       .from('ktm_settings')
       .upsert({
         key: 'casino_jackpot_pool',
@@ -148,13 +252,13 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
           amount: RESET_JACKPOT,
           lastWinner: firstPrizeWinner.name || firstPrizeWinner.ign || 'Anonymous',
           lastPayout: firstPrizePayout,
-          lastWonAt: new Date().toISOString(),
+          lastWonAt: now.toISOString(),
         },
-        updated_at: new Date().toISOString(),
+        updated_at: now.toISOString(),
       }, { onConflict: 'key' });
   } else {
     // キャリーオーバー！ 売上積立分を金庫へ積み立て
-    nextJackpotAmount = await addToJackpot(jackpotContribution);
+    nextJackpotAmount = await addToJackpotFn(jackpotContribution);
   }
 
   // 🥈 2等 (ラッキー賞): 購入チケットの中から必ず1口選出（1,000コイン）
@@ -182,7 +286,7 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
     const addedCoins = coinGains.get(pt.player.id) || 0;
     const newCoins = curCoins + addedCoins;
 
-    await updatePlayerCoinsAndInventory({
+    await updatePlayerCoinsAndInventoryFn({
       player: pt.player,
       newCoins,
       reason: 'lottery_prize',
@@ -214,7 +318,8 @@ export async function executeLotteryDraw(): Promise<LotteryResult> {
     timestamp: new Date().toISOString(),
   };
 
-  await sendShopNotification({ embeds: [embed] });
+  await sendShopNotificationFn({ embeds: [embed] });
+  await recordLastLotteryDraw(db, now, { totalTickets, totalParticipants });
 
   return {
     success: true,

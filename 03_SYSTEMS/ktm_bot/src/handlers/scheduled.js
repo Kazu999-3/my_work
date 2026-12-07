@@ -17,9 +17,10 @@ export { checkCustomStatusAt2000 } from './jobs/eventNotify.js';
 /**
  * 定期実行がどの仕事か（記録用）。分岐の条件は下の runScheduledJob と同じ
  */
-function scheduledJobName(cronExpression, mode) {
+export function scheduledJobName(cronExpression, mode) {
   if (cronExpression.includes("*/5 * * * *") || mode === "intro_watch") return "intro_watch";
   if (mode === "coach_daily") return "coach_daily";
+  if (GITHUB_DISPATCH_JOBS_BY_NAME.has(mode)) return mode;
   if (mode === "pilot_digest_dm") return "pilot_digest_dm";
   if (cronExpression.includes("0 3 * * 4") || mode === "weekly_recruit") return "weekly_recruit";
   if (cronExpression.includes("0 0 * * 2") || mode === "weekly_report") return "weekly_report";
@@ -53,7 +54,8 @@ async function recordCronRun(env, row, id = null) {
 const COACH_DAILY_TIMEOUT_MS = 270_000;
 
 /**
- * 指定時刻を JST 基準の日付・時刻・当日00:00 JSTのUTC ISO文字列へ変換する
+ * 指定時刻を JST 基準の日付・曜日・時刻・当日00:00 JSTのUTC ISO文字列へ変換する
+ * dayOfWeek は JST 基準の 0=日曜〜6=土曜（Cloudflare Cron の 1=日曜〜7=土曜 とは独立）
  */
 export function getJstClock(now = new Date()) {
   const jstMs = now.getTime() + 9 * 60 * 60 * 1000;
@@ -61,12 +63,13 @@ export function getJstClock(now = new Date()) {
   const year = jst.getUTCFullYear();
   const month = String(jst.getUTCMonth() + 1).padStart(2, '0');
   const day = String(jst.getUTCDate()).padStart(2, '0');
+  const dayOfWeek = jst.getUTCDay();
   const hour = jst.getUTCHours();
   const minute = jst.getUTCMinutes();
   const dateStr = `${year}-${month}-${day}`;
   const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   const dayStartIso = new Date(`${dateStr}T00:00:00+09:00`).toISOString();
-  return { year, month, day, hour, minute, dateStr, timeStr, dayStartIso };
+  return { year, month, day, dayOfWeek, hour, minute, dateStr, timeStr, dayStartIso };
 }
 
 /**
@@ -265,6 +268,286 @@ export async function runCoachDailyJob(env, options = {}) {
   }
 }
 
+// Bot 指示文44: GitHub Actions workflow_dispatch 起動の共通定数とジョブ定義表
+// Cloudflare Workers Free の Cron 5本上限を維持するため、5分間隔の intro_watch に相乗りし、
+// スケジューラ遅延の影響を受けない workflow_dispatch で定刻起動する。
+const GITHUB_DISPATCH_REPO = 'Kazu999-3/my_work';
+const GITHUB_DISPATCH_REF = 'master';
+const GITHUB_DISPATCH_USER_AGENT = 'ktm-os-worker';
+const GITHUB_DISPATCH_TIMEOUT_MS = 30_000;
+
+export const GITHUB_DISPATCH_JOBS = [
+  {
+    job: 'health_report_dispatch',
+    workflow: 'health-report.yml',
+    inputs: null,
+    // 毎日 JST 06:25〜06:34
+    isWindow: (jst) => jst.hour === 6 && jst.minute >= 25 && jst.minute <= 34,
+  },
+  {
+    job: 'portal_onboarding_dispatch',
+    workflow: 'portal-weekly-crons.yml',
+    inputs: { job: 'onboarding-daily' },
+    // 毎日 JST 20:00〜20:09
+    isWindow: (jst) => jst.hour === 20 && jst.minute >= 0 && jst.minute <= 9,
+  },
+  {
+    job: 'portal_lottery_dispatch',
+    workflow: 'portal-weekly-crons.yml',
+    inputs: { job: 'lottery' },
+    // 日曜 JST 22:00〜22:09（JST dayOfWeek: 0=日曜）
+    isWindow: (jst) => jst.dayOfWeek === 0 && jst.hour === 22 && jst.minute >= 0 && jst.minute <= 9,
+  },
+  {
+    job: 'portal_sync_matches_dispatch',
+    workflow: 'portal-weekly-crons.yml',
+    inputs: { job: 'sync-matches' },
+    // 月曜 JST 09:00〜09:09（JST dayOfWeek: 1=月曜）
+    isWindow: (jst) => jst.dayOfWeek === 1 && jst.hour === 9 && jst.minute >= 0 && jst.minute <= 9,
+  },
+  {
+    job: 'portal_freshness_dispatch',
+    workflow: 'portal-weekly-crons.yml',
+    inputs: { job: 'freshness-check' },
+    // 火曜 JST 00:00〜00:09（JST dayOfWeek: 2=火曜）
+    isWindow: (jst) => jst.dayOfWeek === 2 && jst.hour === 0 && jst.minute >= 0 && jst.minute <= 9,
+  },
+];
+
+const GITHUB_DISPATCH_JOBS_BY_NAME = new Map(
+  GITHUB_DISPATCH_JOBS.map((def) => [def.job, def])
+);
+
+/**
+ * GitHub Actions workflow_dispatch を1件送信し、結果を bot_cron_runs に記録する（Bot 指示文44）。
+ * 例外・非204・トークン未設定はすべて捕捉して記録・管理者通知し、相乗り本体を止めない。
+ */
+export async function runGitHubDispatchJob(env, jobDef, options = {}) {
+  const {
+    source = 'cloudflare',
+    cron = null,
+    mode = null,
+    now = new Date(),
+    ignoreWindow = false,
+    skipDedupe = false,
+    recordRun = true,
+    fetchImpl = fetch,
+    supabaseFetch = fetchSupabase,
+    notifyError = notifyAdminError,
+    timeoutMs = GITHUB_DISPATCH_TIMEOUT_MS,
+  } = options;
+
+  const jst = getJstClock(now);
+  if (!ignoreWindow && !jobDef.isWindow(jst)) {
+    return {
+      action: 'skipped',
+      reason: 'outside_window',
+      job: jobDef.job,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+    };
+  }
+
+  const startedAtMs = Date.now();
+  let runId = null;
+
+  try {
+    // 二重実行防止: 当日（JST 00:00以降）の同 job レコードが既にあればスキップ
+    if (!skipDedupe) {
+      const existing = await supabaseFetch(
+        env,
+        'bot_cron_runs',
+        `job=eq.${encodeURIComponent(jobDef.job)}&started_at=gte.${encodeURIComponent(jst.dayStartIso)}&select=id,status,started_at&limit=1`,
+        'GET'
+      );
+      if (Array.isArray(existing) && existing.length > 0) {
+        return {
+          action: 'skipped',
+          reason: 'already_ran_today',
+          job: jobDef.job,
+          jstDate: jst.dateStr,
+          jstTime: jst.timeStr,
+          existingId: existing[0]?.id ?? null,
+          existingStatus: existing[0]?.status ?? null,
+        };
+      }
+    }
+
+    const token = env?.GITHUB_ACTIONS_TOKEN || '';
+    const secretConfigured = Boolean(token);
+
+    if (!secretConfigured) {
+      const durationMs = Date.now() - startedAtMs;
+      const errMsg = 'GITHUB_ACTIONS_TOKEN is not configured';
+      const detail = {
+        httpStatus: null,
+        secretConfigured: false,
+        workflow: jobDef.workflow,
+        inputs: jobDef.inputs,
+        jstDate: jst.dateStr,
+        jstTime: jst.timeStr,
+        durationMs,
+        error: errMsg,
+      };
+      if (recordRun) {
+        await recordCronRunWith(supabaseFetch, env, {
+          job: jobDef.job,
+          source,
+          status: 'error',
+          cron: cron || null,
+          mode: mode || null,
+          finished_at: new Date().toISOString(),
+          detail,
+        });
+      }
+      await notifyError(
+        env,
+        new Error(`${jobDef.job} failed: ${errMsg}`),
+        { action: jobDef.job, workflow: jobDef.workflow, jstDate: jst.dateStr, jstTime: jst.timeStr }
+      ).catch(() => {});
+      return { action: 'error', ...detail };
+    }
+
+    if (recordRun) {
+      runId = await recordCronRunWith(supabaseFetch, env, {
+        job: jobDef.job,
+        source,
+        status: 'running',
+        cron: cron || null,
+        mode: mode || null,
+      });
+    }
+
+    const endpoint = `https://api.github.com/repos/${GITHUB_DISPATCH_REPO}/actions/workflows/${encodeURIComponent(jobDef.workflow)}/dispatches`;
+    const payload = jobDef.inputs
+      ? { ref: GITHUB_DISPATCH_REF, inputs: jobDef.inputs }
+      : { ref: GITHUB_DISPATCH_REF };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    let res;
+    try {
+      res = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': GITHUB_DISPATCH_USER_AGENT,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const durationMs = Date.now() - startedAtMs;
+    if (res.status === 204) {
+      const detail = {
+        httpStatus: res.status,
+        secretConfigured: true,
+        workflow: jobDef.workflow,
+        inputs: jobDef.inputs,
+        jstDate: jst.dateStr,
+        jstTime: jst.timeStr,
+        durationMs,
+      };
+      if (recordRun) {
+        await recordCronRunWith(
+          supabaseFetch,
+          env,
+          { status: 'success', finished_at: new Date().toISOString(), detail },
+          runId
+        );
+      }
+      return { action: 'success', ...detail };
+    }
+
+    const rawText = await res.text().catch(() => '');
+    const errMsg = `HTTP ${res.status}: ${rawText.slice(0, 300)}`;
+    const detail = {
+      httpStatus: res.status,
+      secretConfigured: true,
+      workflow: jobDef.workflow,
+      inputs: jobDef.inputs,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      durationMs,
+      error: errMsg.slice(0, 500),
+    };
+    if (recordRun) {
+      await recordCronRunWith(
+        supabaseFetch,
+        env,
+        { status: 'error', finished_at: new Date().toISOString(), detail },
+        runId
+      );
+    }
+    await notifyError(
+      env,
+      new Error(`${jobDef.job} failed: ${errMsg}`),
+      { action: jobDef.job, workflow: jobDef.workflow, httpStatus: res.status, jstDate: jst.dateStr, jstTime: jst.timeStr }
+    ).catch(() => {});
+    return { action: 'error', ...detail };
+  } catch (err) {
+    const durationMs = Date.now() - startedAtMs;
+    const isAbort = err?.name === 'AbortError';
+    const errMsg = isAbort
+      ? `Request timed out after ${timeoutMs}ms`
+      : String(err?.message || err);
+    const detail = {
+      httpStatus: null,
+      secretConfigured: Boolean(env?.GITHUB_ACTIONS_TOKEN),
+      workflow: jobDef.workflow,
+      inputs: jobDef.inputs,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      durationMs,
+      error: errMsg.slice(0, 500),
+    };
+    if (recordRun) {
+      if (runId) {
+        await recordCronRunWith(
+          supabaseFetch,
+          env,
+          { status: 'error', finished_at: new Date().toISOString(), detail },
+          runId
+        );
+      } else {
+        await recordCronRunWith(supabaseFetch, env, {
+          job: jobDef.job,
+          source,
+          status: 'error',
+          cron: cron || null,
+          mode: mode || null,
+          finished_at: new Date().toISOString(),
+          detail,
+        });
+      }
+    }
+    await notifyError(
+      env,
+      err,
+      { action: jobDef.job, workflow: jobDef.workflow, jstDate: jst.dateStr, jstTime: jst.timeStr }
+    ).catch(() => {});
+    return { action: 'error', ...detail };
+  }
+}
+
+/**
+ * 登録済みの GitHub dispatch ジョブ5件を順に評価・実行する（各ジョブは独立して例外捕捉される）
+ */
+export async function runAllGitHubDispatchJobs(env, options = {}) {
+  const results = [];
+  for (const jobDef of GITHUB_DISPATCH_JOBS) {
+    const res = await runGitHubDispatchJob(env, jobDef, options);
+    results.push({ job: jobDef.job, ...res });
+  }
+  return results;
+}
+
 export async function handleScheduledEvent(event, env, ctx) {
   const cronExpression = (event.cron || "").trim();
   const mode = event.mode || "";
@@ -376,6 +659,16 @@ async function runScheduledJob(event, env, ctx) {
         skipDedupe: false,
         recordRun: true,
       });
+      // Bot 指示文44: 同じ 5分間隔の intro_watch に相乗りし、ヘルスレポートおよび Portal 定期ジョブ4件を
+      // GitHub Actions workflow_dispatch で定刻起動する（失敗しても intro_watch 等は止めない）
+      await runAllGitHubDispatchJobs(env, {
+        source: "cloudflare",
+        cron: cronExpression,
+        mode: null,
+        ignoreWindow: false,
+        skipDedupe: false,
+        recordRun: true,
+      });
     }
     return introResult;
   } else if (mode === "coach_daily") {
@@ -393,6 +686,18 @@ async function runScheduledJob(event, env, ctx) {
     // 手動トリガー用（/trigger-scheduled?mode=pilot_digest_dm）。bot_cron_runs は handleScheduledEvent 側で記録する。
     console.log("[Scheduled] Executing Pilot Digest DM (manual trigger)...");
     return await runPilotDigestDmJob(env, {
+      source: event.source || "manual",
+      cron: cronExpression || "manual",
+      mode,
+      ignoreWindow: true,
+      skipDedupe: true,
+      recordRun: false,
+    });
+  } else if (GITHUB_DISPATCH_JOBS_BY_NAME.has(mode)) {
+    // 手動トリガー用（/trigger-scheduled?mode=<job名>）。bot_cron_runs は handleScheduledEvent 側で記録する。
+    const jobDef = GITHUB_DISPATCH_JOBS_BY_NAME.get(mode);
+    console.log(`[Scheduled] Executing GitHub dispatch job (${mode}, manual trigger)...`);
+    return await runGitHubDispatchJob(env, jobDef, {
       source: event.source || "manual",
       cron: cronExpression || "manual",
       mode,
