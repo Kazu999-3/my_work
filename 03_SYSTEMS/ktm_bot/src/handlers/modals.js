@@ -3,6 +3,7 @@ import { sendDiscordMessage } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
 import { parseMessageData, parseStartTime , normalizeLaneInput, normalizeWeightInput } from '../utils/helpers.js';
 import { createRecruitment } from '../utils/recruitPermission.js';
+import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
 
 export async function handleModalSubmit(interaction, env, ctx) {
   const customId = interaction.data.custom_id;
@@ -19,7 +20,8 @@ export async function handleModalSubmit(interaction, env, ctx) {
     // 作成者の表示名を names に入れておく。これが無いと募集メッセージが「募集主: 不明」になっていた。
     const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || "不明";
     // createdAt: 投稿時刻を固定保存。これが無いと参加/編集の再描画のたびに日時が「現在時刻」に上書きされていた。
-    const metadata = { mode, time: getVal('time'), maxCount, memo: getVal('memo'), owner: userId, createdAt: new Date().toISOString(), joined: [], spectating: [], roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null }, names: { [userId]: ownerName } };
+    // 募集主は募集作成時に自動で参加状態にする（ボタンを押下し直す手間を省くため）。
+    const metadata = { mode, time: getVal('time'), maxCount, memo: getVal('memo'), owner: userId, createdAt: new Date().toISOString(), joined: [userId], spectating: [], roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null }, names: { [userId]: ownerName }, badges: {} };
     const appIdR = interaction.application_id;
     const tokenR = interaction.token;
 
@@ -53,7 +55,7 @@ export async function handleModalSubmit(interaction, env, ctx) {
         const sentMessage = await res.clone().json();
         // 埋め込みメタデータに加えて recruitments テーブルにも正規に記録する（課題②）。
         // これにより owner 判定が埋め込みJSONのパースだけに依存しなくなる。
-        await createRecruitment(env, {
+        const created = await createRecruitment(env, {
           messageId: sentMessage.id,
           channelId: CONFIG.RECRUIT_CHANNEL_ID,
           ownerDiscordId: userId,
@@ -61,6 +63,21 @@ export async function handleModalSubmit(interaction, env, ctx) {
           maxCount,
           startAt: parseStartTime(getVal('time')), // 開始予定時刻を解釈できればリマインド対象に
         });
+        const recruitmentId = (Array.isArray(created) ? created[0]?.id : created?.id)
+          || (await getRecruitmentByMessageId(env, sentMessage.id).catch(() => null))?.id;
+        if (recruitmentId) {
+          const playerRow = await fetchPlayerRow(env, userId).catch(() => null);
+          await recordParticipant(env, {
+            recruitmentId,
+            discordId: userId,
+            userName: ownerName,
+            playerRow,
+            style: 'full',
+            dayKey: 'all',
+            lobby: 'all',
+            primaryLane: null,
+          });
+        }
       } catch (e) {
         console.error("recruitments テーブルへの記録に失敗しました（埋め込みメタデータ側は投稿済み）:", e);
       }

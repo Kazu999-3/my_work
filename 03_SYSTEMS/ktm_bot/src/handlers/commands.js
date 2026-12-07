@@ -5,6 +5,7 @@ import { getPlayersByNames, fetchSupabase } from '../utils/supabase.js';
 import { parseMessageData, parseStartTime, parseSmartRecruitInput } from '../utils/helpers.js';
 import { createRecruitment } from '../utils/recruitPermission.js';
 import { getTierEmoji, getPlayerActiveMark } from '../utils/ktmRank.js';
+import { recordParticipant, fetchPlayerRowsMap, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
 
 export function handleRecruitDirect(interaction, env, ctx) {
   const options = interaction.data.options || [];
@@ -28,7 +29,7 @@ export function handleRecruitDirect(interaction, env, ctx) {
 
   const initialJoined = [userId];
   const names = {};
-  names[userId] = interaction.member.user.global_name || interaction.member.user.username;
+  names[userId] = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || "不明";
 
   const resolvedUsers = interaction.data.resolved?.users || {};
   for (let i = 1; i <= 5; i++) {
@@ -67,12 +68,40 @@ export function handleRecruitDirect(interaction, env, ctx) {
           if (res.ok) { const m = await res.json(); messageId = m.id; }
         }
         if (messageId) {
-          await createRecruitment(env, { messageId, channelId, ownerDiscordId: userId, mode, maxCount: max, startAt });
+          const created = await createRecruitment(env, { messageId, channelId, ownerDiscordId: userId, mode, maxCount: max, startAt });
+          const recruitmentId = (Array.isArray(created) ? created[0]?.id : created?.id)
+            || (await getRecruitmentByMessageId(env, messageId).catch(() => null))?.id;
+
+          // 募集主・初期参加者のプレイヤー情報を取得し、DB台帳(recruitment_participants)へ初期登録する。
+          // これを入れないと、他メンバーが参加ボタンを押した瞬間にDB再描画で募集主が消える。
+          let pMap = new Map();
+          try {
+            pMap = await fetchPlayerRowsMap(env, initialJoined);
+          } catch (pErr) {
+            console.warn('Initial player rows fetch error:', pErr);
+          }
+
+          if (recruitmentId) {
+            for (const id of initialJoined) {
+              try {
+                await recordParticipant(env, {
+                  recruitmentId,
+                  discordId: id,
+                  userName: names[id] || null,
+                  playerRow: pMap.get(String(id)) || null,
+                  style: 'full',
+                  dayKey: 'all',
+                  lobby: 'all',
+                  primaryLane: null,
+                });
+              } catch (recErr) {
+                console.error(`Initial participant record error (discordId=${id}):`, recErr);
+              }
+            }
+          }
+
           // 募集主・初期参加者のアクティブマークを取得して即時反映
           try {
-            const idsStr = initialJoined.map(i => `"${i}"`).join(',');
-            const pRows = await fetchSupabase(env, 'ktm_players', `discord_id=in.(${idsStr})&select=discord_id,games_top,games_jg,games_mid,games_adc,games_sup,total_games,metadata,days_since_last_match`);
-            const pMap = new Map((pRows || []).map(p => [String(p.discord_id), p]));
             for (const id of initialJoined) {
               metadata.badges[id] = getPlayerActiveMark(pMap.get(String(id)));
             }

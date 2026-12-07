@@ -1,5 +1,53 @@
 ## 📅 2026-12-07（月）
 
+### 🎮 【KTM Bot】都度募集（`/recruit`・モーダル募集）で募集主が自動で参加者登録されるよう改善
+
+**概要**:
+「普段のノーマル募集などのコマンドで、投稿主もボタンを押さないと参加できないのが不便」という要望を受け、都度募集の2経路（`/recruit` スラッシュコマンドおよび「⚔️ メンバー募集開始」モーダル）を調査・修正した。
+
+1. **原因と設計判断（採用 / 不採用）**:
+   - **原因①（`modals.js` / `portal_recruit_modal`）**: 投稿時の初期状態が `joined: []`（空）で、DB台帳（`recruitment_participants`）にも募集主を登録していなかった。
+   - **原因②（`commands.js` / `handleRecruitDirect`）**: 初期Embedには `initialJoined = [userId]` を入れていたが、`createRecruitment` 後に DB台帳へ初期参加者を登録していなかったため、誰かが参加ボタンを押した瞬間に `recruitCard.js` の DB再描画（`rebuildAdhocMetadataFromDb`）で募集主が消えてしまっていた。
+   - **採用**: 両経路とも投稿直後から募集主を `joined: [userId]` に含め、`createRecruitment` 成功後に `recordParticipant`（`style: 'full'`, `dayKey: 'all'`, `lobby: 'all'`, `primaryLane: null`）で DB台帳へ自動登録する方式を採用（`/recruit` で `player1`〜`player5` 指定時はそのメンバーも順番に登録）。
+   - **不採用（没理由）**: Embed 側の `joined` のみを維持して DB とマージする案は、DB駆動（SSoT）の原則に反し、離脱済みユーザーが復活するバグの温床になるため不採用。
+2. **変更ファイル**:
+   - `03_SYSTEMS/ktm_bot/src/handlers/modals.js`: `portal_recruit_modal` の初期 `joined` を `[userId]` に変更し、`createRecruitment` 後に `recordParticipant` で募集主を登録。
+   - `03_SYSTEMS/ktm_bot/src/handlers/commands.js`: `handleRecruitDirect` の `createRecruitment` 後に `fetchPlayerRowsMap` ＆ `recordParticipant` で募集主と初期指定メンバーを順次登録。表示名解決も `nick` 優先へ統一。
+   - `03_SYSTEMS/ktm_bot/_tests_v3/recruitAutoJoin.test.mjs`: モーダル募集・`/recruit` 募集・他メンバー参加後の再描画を検証する単体テストを追加。
+3. **検証結果**:
+   - Bot 単体テスト 13/13 PASS（新規2件含む）、全 JS 構文チェック 33/33 PASS（`ALL_JS_SYNTAX_OK`）、`npx wrangler deploy --dry-run` および本番デプロイ成功。
+
+**再利用可能な3行ナレッジ**:
+1. 都度募集カードはボタン押下時に `recruitment_participants`（DB）を正本として全体を再構築（`rebuildAdhocMetadataFromDb`）するため、初期参加者を Embed に書くだけでは誰かが押した瞬間に消える。作成直後に必ず `recordParticipant` で DB へも登録する。
+2. 初期参加者（募集主＋`player1..5`）を `for ... of` で順次 `recordParticipant` しておくと、`order=created_at.asc` で取得した際も募集主が安定して先頭に並ぶ。
+3. 既存の「✋ 参加する（`join_any`）」と同じ引数（`primaryLane: null`, `style: 'full'`, `dayKey: 'all'`, `lobby: 'all'`）で初期登録すると、ノーマルのロール選択移動・カスタムのレーン表示・辞退ボタンが既存ロジックのまま矛盾なく動く。
+
+- `[要検証]`: Discord の募集チャンネルで `/recruit` および「⚔️ メンバー募集開始」からノーマル募集を立て、募集主が最初から入っており、他メンバー参加後も消えないことを実機確認。
+
+---
+
+### 🔧 【KTM Bot】20:00 システム例外アラート復旧（`portal_onboarding_dispatch` HTTP 403 / GitHub PAT 権限修正・疎通検証）
+
+**概要**:
+本日 20:00:27 JST に KTM Bot からシステム例外アラートが発生。Supabase `bot_cron_runs`（`id: 3738`）を実測調査したところ、本日デプロイした `portal_onboarding_dispatch` が GitHub API から `HTTP 403: Resource not accessible by personal access token` を返していた。原因は Fine-grained PAT（`ktm-bot-dispatch`）の `Repository access` が初期値 `Public repositories`（読み取り専用）のままで、`Repository permissions` の `Actions: Read and write` が未付与だったこと。
+
+1. **対応内容**:
+   - GitHub Fine-grained PAT 設定画面で `Repository access` を `Only select repositories`（`Kazu999-3/my_work` のみ）に変更し、`Repository permissions` に `Actions: Read and write` を付与して `Update`（トークン文字列は不変のため Cloudflare Secret 再登録不要）。
+2. **実測検証結果**:
+   - `gh workflow run ktm-bot-cron-backup.yml -f mode=portal_onboarding_dispatch`（Run `47808627158`）経由で本番 `ktm-os-worker` から `workflow_dispatch` を実行。
+   - `bot_cron_runs`（`id: 3742`）で **`status: success` / `httpStatus: 204`**（1,373ms）を確認。
+   - 連動して GitHub Actions `Portal Scheduled Crons (Vercel Offload)`（Run `47808645979` / `workflow_dispatch`）が 13 秒で **`completed / success`** となったことを確認（20時分のオンボーディング実行も同時にリカバリ完了）。
+
+**再利用可能な3行ナレッジ**:
+1. GitHub の Fine-grained PAT は Public リポジトリでも、初期値 `Public repositories`（read-only）のままだと `Repository permissions` 自体が表示されず `workflow_dispatch` が HTTP 403 になる。必ず `Only select repositories` で対象リポジトリを選んでから `Actions: Read and write` を追加する。
+2. Fine-grained PAT の権限修正は `Update` でトークン文字列を維持したまま即時反映されるため、Cloudflare Worker Secret の再登録は不要。
+3. 本番 Worker の相乗り dispatch 疎通検証は、`gh workflow run ktm-bot-cron-backup.yml -f mode=<job名>` を使うとローカルに秘密鍵を露出させず安全に実行・実測できる。
+
+- `[要検証]`: 明日以降の毎日ジョブ（`health_report_dispatch` 06:25 / `portal_onboarding_dispatch` 20:00）の自動定刻発火と `bot_cron_runs` の `success` を確認後、`health-report.yml` と `portal-weekly-crons.yml` から旧 `schedule:` を削除する。
+- `[継続ウォッチ]`: PAT `ktm-bot-dispatch` に元々選択されていた余剰権限（`repository creation` 等）を最小権限へ削るかは任意で検討。
+
+---
+
 ### ⚡ 【KTM Bot / 04_PORTAL】定期ジョブ5件の Bot 相乗り workflow_dispatch 化 ＆ 週末メガ宝くじ二重抽選ガード実装（Bot 指示文44）
 
 **概要**:
