@@ -187,7 +187,7 @@ test('normalizeDigestPayload / parseGeminiDigestJson: 統合・除外・並び�
   assert.match(payload.meta.omitted_reasons[0], /字幕エラー記事/);
 });
 
-test('normalizeDigestPayload: featured が6件以上ある場合は上位5件のみ featured に制限し超過分は other へ降格する', () => {
+test('normalizeDigestPayload: featured が6件以上ある場合も件数上限なくすべて featured のまま維持する', () => {
   const rows: PersonalKnowledgeDigestRow[] = Array.from({ length: 7 }, (_, idx) =>
     makeRow({
       id: 200 + idx,
@@ -214,8 +214,8 @@ test('normalizeDigestPayload: featured が6件以上ある場合は上位5件の
   const featured = payload.items.filter((i) => i.priority === 'featured');
   const other = payload.items.filter((i) => i.priority === 'other');
 
-  assert.equal(featured.length, 5);
-  assert.equal(other.length, 2);
+  assert.equal(featured.length, 7);
+  assert.equal(other.length, 0);
   assert.equal(featured[0].id, 200); // メインピック Zyra が先頭
   assert.equal(featured[0].one_liner, '具体的な新メタ要点'); // one_liner 省略時の自動フォールバック
 });

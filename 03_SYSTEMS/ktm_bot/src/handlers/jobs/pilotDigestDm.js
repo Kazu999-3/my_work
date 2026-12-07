@@ -14,7 +14,8 @@ import { fetchSupabase } from '../../utils/supabase.js';
 
 const DIGEST_FETCH_TIMEOUT_MS = 65_000;
 const RUNNING_LOCK_WINDOW_MS = 3 * 60 * 1000;
-const MAX_FEATURED_EMBEDS = 5;
+const FEATURED_EMBEDS_PER_MESSAGE = 5;
+const FEATURED_MESSAGE_MAX_CHARS = 5500;
 const OTHER_EMBED_MAX_DESC = 3600;
 
 /**
@@ -79,8 +80,8 @@ function truncateText(text, maxLen) {
 }
 
 /**
- * アイテム一覧を「注目（featured・最大5本）」と「その他（other）」に振り分ける。
- * priority 未付与の旧ペイロードでも先頭5本を注目、残りをその他として安全にフォールバックする。
+ * アイテム一覧を「注目（featured・件数上限なし）」と「その他（other）」に振り分ける。
+ * priority 未付与の旧ペイロードでも全件を注目として安全にフォールバックする。
  */
 export function splitDigestItems(items) {
   const list = Array.isArray(items) ? items : [];
@@ -90,21 +91,72 @@ export function splitDigestItems(items) {
 
   if (!hasExplicitPriority) {
     return {
-      featured: list.slice(0, MAX_FEATURED_EMBEDS),
-      other: list.slice(MAX_FEATURED_EMBEDS),
+      featured: list,
+      other: [],
     };
   }
 
   const featured = [];
   const other = [];
   for (const item of list) {
-    if (item?.priority === 'featured' && featured.length < MAX_FEATURED_EMBEDS) {
+    if (item?.priority === 'featured') {
       featured.push(item);
     } else {
       other.push(item);
     }
   }
   return { featured, other };
+}
+
+/**
+ * 1つの Discord embed が消費する文字数を見積もる（Discord の 1メッセージ合計6,000字制限ガード用）
+ */
+function estimateEmbedChars(embed) {
+  let total = 0;
+  if (embed?.title) total += String(embed.title).length;
+  if (embed?.description) total += String(embed.description).length;
+  if (embed?.footer?.text) total += String(embed.footer.text).length;
+  if (Array.isArray(embed?.fields)) {
+    for (const f of embed.fields) {
+      if (f?.name) total += String(f.name).length;
+      if (f?.value) total += String(f.value).length;
+    }
+  }
+  return total;
+}
+
+/**
+ * 注目 embed 配列を、1通あたり最大枚数（既定5枚）・合計文字数上限（既定5,500字）以内のバッチに分割する
+ */
+export function chunkFeaturedEmbeds(
+  embeds,
+  maxPerMessage = FEATURED_EMBEDS_PER_MESSAGE,
+  maxTotalChars = FEATURED_MESSAGE_MAX_CHARS
+) {
+  const list = Array.isArray(embeds) ? embeds : [];
+  if (list.length === 0) return [];
+  const limitCount = Math.max(1, Math.min(10, Number(maxPerMessage) || FEATURED_EMBEDS_PER_MESSAGE));
+  const limitChars = Math.max(1000, Number(maxTotalChars) || FEATURED_MESSAGE_MAX_CHARS);
+
+  const batches = [];
+  let current = [];
+  let currentChars = 0;
+
+  for (const embed of list) {
+    const chars = estimateEmbedChars(embed);
+    const wouldExceedCount = current.length >= limitCount;
+    const wouldExceedChars = current.length > 0 && currentChars + chars > limitChars;
+    if (wouldExceedCount || wouldExceedChars) {
+      batches.push(current);
+      current = [embed];
+      currentChars = chars;
+    } else {
+      current.push(embed);
+      currentChars += chars;
+    }
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
 }
 
 /**
@@ -429,11 +481,11 @@ export async function runPilotDigestDmJob(env, options = {}) {
     const headerContent = buildDigestHeaderMessage(payload, digestDate);
     await postDmMessage(env, dmChannelId, { content: headerContent }, fetchImpl);
 
-    // 2. 注目（featured・最大5本）は1アイテム＝1つの embed で送信
+    // 2. 注目（featured・件数上限なし）は複数枚を1通（最大5枚・合計5,500字以内）にまとめて送信
     const { featured, other } = splitDigestItems(items);
-    for (const item of featured) {
-      const embed = buildDigestItemEmbed(item);
-      await postDmMessage(env, dmChannelId, { embeds: [embed] }, fetchImpl);
+    const featuredBatches = chunkFeaturedEmbeds(featured.map((item) => buildDigestItemEmbed(item)));
+    for (const embeds of featuredBatches) {
+      await postDmMessage(env, dmChannelId, { embeds }, fetchImpl);
     }
 
     // 3. その他の新着は1行要約＋リンクのコンパクト一覧 embed にまとめて送信（長文時のみ自動分割）

@@ -21,8 +21,6 @@ export interface PersonalKnowledgeDigestRow {
 
 export type DailyDigestPriority = 'featured' | 'other';
 
-export const FEATURED_MAX_ITEMS = 5;
-
 export interface DailyDigestItem {
   id: number;
   title: string;
@@ -349,7 +347,7 @@ export function buildDigestPrompt(date: string, rows: PersonalKnowledgeDigestRow
    - 具体的な学びがほとんど無いもの、タイトルだけの焼き直し、字幕取得失敗や解析エラーの残骸
    - 除外する場合は \`id\` と具体的な \`reason\`（20〜60字程度）を必ず書く。
 3. **2段階のランク付け（priority）**:
-   - \`"featured"\`（**最大 ${FEATURED_MAX_ITEMS} 本まで**）：特に見逃せない記事（急浮上した新メタ・ビルド変化／ハッとする新しいマクロ視点・高度なセオリー／メインピック6体の濃い実戦知見）。
+   - \`"featured"\`（**件数上限なし**）：特に見逃せない記事（急浮上した新メタ・ビルド変化／ハッとする新しいマクロ視点・高度なセオリー／メインピック6体の濃い実戦知見）。基準を満たす記事は件数を絞らずすべて \`"featured"\` にすること。
    - \`"other"\`：上記以外の通過記事（全レーンの有用な新着情報）。
 4. **要点（gist）と1行要約（one_liner）の品質**:
    - タイトルの言い換えは絶対禁止。本文に書かれていない数値や事実を捏造しない。
@@ -516,25 +514,14 @@ export function normalizeDigestPayload(
   }
 
   const sortedItems = sortDigestItems(normalizedItems, rowMap);
-  // featured が上限を超えた場合は上位 FEATURED_MAX_ITEMS 件だけ残し、超過分は other へ降格する
-  let featuredCount = 0;
-  const cappedItems: DailyDigestItem[] = sortedItems.map((item) => {
-    if (item.priority === 'featured') {
-      featuredCount += 1;
-      if (featuredCount > FEATURED_MAX_ITEMS) {
-        return { ...item, priority: 'other' };
-      }
-    }
-    return item;
-  });
-  const mergedTotal = cappedItems.reduce((sum, item) => sum + item.merged_count, 0);
+  const mergedTotal = sortedItems.reduce((sum, item) => sum + item.merged_count, 0);
 
   return {
     date,
-    items: cappedItems,
+    items: sortedItems,
     meta: {
       total: rows.length,
-      delivered: cappedItems.length,
+      delivered: sortedItems.length,
       merged: mergedTotal,
       omitted: omittedReasons.length,
       omitted_reasons: omittedReasons,

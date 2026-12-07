@@ -5,6 +5,7 @@ import {
   buildDigestHeaderMessage,
   buildDigestItemEmbed,
   buildOtherItemsEmbeds,
+  chunkFeaturedEmbeds,
   formatMonthDayJa,
   getDigestJstClock,
   isPilotDigestWindow,
@@ -314,11 +315,24 @@ test('buildDigestHeaderMessage / buildDigestItemEmbed / splitDigestItems / build
   assert.equal(embed.url, 'https://ktm-pilot.vercel.app/library?id=42');
   assert.equal(embed.footer.text, '🔥 注目 ｜ JG / Zyra');
 
-  // 旧ペイロード（priority なし）でも先頭5件のみ注目、残りはその他へ安全にフォールバック
+  // 旧ペイロード（priority なし）でも全件を注目として安全にフォールバック
   const legacyItems = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, title: `記事${i + 1}` }));
   const split = splitDigestItems(legacyItems);
-  assert.equal(split.featured.length, 5);
-  assert.equal(split.other.length, 2);
+  assert.equal(split.featured.length, 7);
+  assert.equal(split.other.length, 0);
+
+  // priority ありで注目が7件あっても上限カットされず全件 featured、かつ 5枚＋2枚の2通に束ねられる
+  const featuredSeven = Array.from({ length: 7 }, (_, i) => ({
+    id: i + 1,
+    priority: 'featured',
+    title: `注目記事${i + 1}`,
+    gist: '・具体的な学び',
+    article_url: `https://ktm-pilot.vercel.app/library?id=${i + 1}`,
+  }));
+  const splitSeven = splitDigestItems(featuredSeven);
+  assert.equal(splitSeven.featured.length, 7);
+  const batches = chunkFeaturedEmbeds(splitSeven.featured.map((item) => buildDigestItemEmbed(item)));
+  assert.deepEqual(batches.map((b) => b.length), [5, 2]);
 
   const otherEmbeds = buildOtherItemsEmbeds([
     {
