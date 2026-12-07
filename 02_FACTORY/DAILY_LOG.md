@@ -1,5 +1,34 @@
 ## 📅 2026-12-07（月）
 
+### 🛡️ 【Edge Worker / Ollama】ゲーム中・全画面視聴時の自動待機ガード ＆ CPUスレッド・優先度制限の実装
+
+**概要**:
+PC裏側で稼働する動画解析ワーカー（`youtube_worker.py` / `edge_worker_daemon.py`）が Ollama（`qwen2.5:7b`、VRAM 4.8GB・GPU 100%）や Whisper（CPU 高負荷）を無条件で実行し、ゲームプレイ中や YouTube 視聴時にリソース競合を起こす問題に対し、リソースガードと負荷抑制の3点セットを実装した。
+
+1. **設計判断（採用 / 不採用）**:
+   - **採用（ゲーム中・全画面視聴中の自動一時待機＋VRAM即解放）**: `scripts/resource_guard.py` を新設し、Windows API（`CreateToolhelp32Snapshot`＋`QueryFullProcessImageNameW` によるゲーム実行ファイル／`\steamapps\common\` 検知、および `SHQueryUserNotificationState` による全画面動画・全画面ゲーム検知）で負荷専有状態を数ミリ秒で判定。該当時は重いタスク（`youtube_queue_process` / `youtube_absorb` / `video_deep_dive` / `article_reanalyze`）の新規着手を `pending` のまま待機させ、Ollama へ `keep_alive: 0` を送って VRAM を即座に解放する。
+   - **採用（通常作業・ウィンドウYouTube視聴中の負荷抑制）**: `scripts/llm_fallback_adapter.py` を Ollama ネイティブ `/api/chat` へ切り替え、`options.num_thread`（16コア環境で既定 `4` スレッド＝約25%上限）と `keep_alive: "45s"` を適用。さらに `edge_worker_daemon.py` と `sovereign_supervisor.py` の子プロセスに `BELOW_NORMAL_PRIORITY_CLASS` と `OMP_NUM_THREADS=4` 等を付与し、CPU 100% 張り付きやブラウザ再生の音飛び・カクつきを防止。
+   - **不採用（没理由）**: ゲーム中・高負荷時に Gemini API へ自動逃がしする案は、ユーザー方針（トークン消費を抑え、PCが空いた時間にローカルで処理したい）に基づき不採用。また、YouTube タブを開いているだけで完全停止する案は BGM 再生中に解析が永久停止するため不採用とし、「全画面視聴時は完全待機＋ウィンドウ視聴時は低優先度＆スレッド制限」の2段階設計とした。
+2. **変更・新規ファイル**:
+   - `scripts/resource_guard.py`（新規） / `scripts/test_resource_guard.py`（新規）
+   - `scripts/llm_fallback_adapter.py`
+   - `03_SYSTEMS/v2_CORE/edge_worker_daemon.py`
+   - `scripts/youtube_worker.py`
+   - `scripts/sovereign_supervisor.py`
+3. **検証結果**:
+   - 全6ファイルの Python 構文チェック（`py_compile`）ゼロエラー。
+   - 単体テスト `scripts/test_resource_guard.py` 6/6 PASS。
+   - 実機ライブ検証にて稼働中の `League of Legends.exe` を即座に検知し `allowed=False reason='ゲーム起動中 (League of Legends.exe)' default_threads=4` を確認。
+
+**再利用可能な3行ナレッジ**:
+1. Ollama の OpenAI 互換エンドポイント（`/v1/chat/completions`）は `num_thread` や `keep_alive` の細かな制御が効きにくいため、リソース制御が必要な場合はネイティブ `/api/chat`（`format: "json"`, `stream: False`, `options.num_thread`, `keep_alive`）を使うのが確実。
+2. Windows のプロセス優先度低下（`BELOW_NORMAL_PRIORITY_CLASS`）は CPU 競合には極めて有効だが GPU/VRAM 占有は譲らないため、ゲーム中や全画面動画視聴時は `SHQueryUserNotificationState`＋プロセス検知で新規着手を止め、`keep_alive: 0` で VRAM を明示解放する組み合わせが最も効く。
+3. 動画解析ワーカーの待機判定を「次の動画に着手する直前」に置くことで、進行中の記事生成を破壊せず、DB整合性や生成品質への影響をゼロに保ったまま安全に一時停止・再開できる。
+
+- `[要検証]`: 次回 `sovereign_supervisor.py` 再起動後、ゲーム中・YouTube全画面視聴中に `edge_worker.log` へ `[ResourceGuard]` の待機＆VRAM解放ログが出ること、およびウィンドウ視聴中のCPU使用率が25〜30%程度に収まることを実測確認。
+
+---
+
 ### 📰 【05_PILOT / KTM Bot】パイロット新着DMの注目枠上限を撤廃 ＆ 複数カード1通まとめ配信化
 
 **概要**:

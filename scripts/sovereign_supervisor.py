@@ -50,8 +50,9 @@ PYTHON_EXE = ROOT_DIR / ".venv" / "Scripts" / "python.exe"
 PYTHONW_EXE = ROOT_DIR / ".venv" / "Scripts" / "pythonw.exe"
 NODE_EXE = "node"  # PATHから解決、または C:\Program Files\nodejs\node.exe
 
-# Windowsで子プロセスの黒いコマンド窓を表示させないフラグ
+# Windowsで子プロセスの黒いコマンド窓を表示させないフラグ＆低優先度フラグ
 CREATE_NO_WINDOW = 0x08000000
+BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 
 
 def log(msg: str):
@@ -66,11 +67,12 @@ def log(msg: str):
 
 
 class ManagedService:
-    def __init__(self, name: str, cmd: list[str], cwd: Path, log_file: Path | None = None):
+    def __init__(self, name: str, cmd: list[str], cwd: Path, log_file: Path | None = None, low_priority: bool = False):
         self.name = name
         self.cmd = [str(c) for c in cmd]
         self.cwd = str(cwd)
         self.log_file = log_file
+        self.low_priority = low_priority
         self.log_fp = None
         self.process: subprocess.Popen | None = None
         self.restart_count = 0
@@ -88,10 +90,11 @@ class ManagedService:
                 self.log_fp = open(self.log_file, "a", encoding="utf-8", buffering=1, errors="replace")
                 out_target = self.log_fp
 
+            flags = CREATE_NO_WINDOW | (BELOW_NORMAL_PRIORITY_CLASS if self.low_priority else 0)
             self.process = subprocess.Popen(
                 self.cmd,
                 cwd=self.cwd,
-                creationflags=CREATE_NO_WINDOW,
+                creationflags=flags,
                 stdout=out_target,
                 stderr=out_target,
             )
@@ -218,12 +221,13 @@ def main():
 
     # 管理対象サービスの定義
     services = [
-        # 1. Edge Worker (動画解析・再解析)
+        # 1. Edge Worker (動画解析・再解析) — 通常作業・YouTube視聴を邪魔しないよう低優先度起動
         ManagedService(
             name="Edge Worker (動画解析)",
             cmd=[PYTHON_EXE, "03_SYSTEMS/v2_CORE/edge_worker_daemon.py"],
             cwd=ROOT_DIR,
             log_file=ROOT_DIR / "03_SYSTEMS" / "logs" / "edge_worker.log",
+            low_priority=True,
         ),
         # 2. Match Watcher (試合リザルト自動記録)
         ManagedService(

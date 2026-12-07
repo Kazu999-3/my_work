@@ -28,6 +28,35 @@ if not logger.handlers:
 import signal
 import atexit
 
+# ゲーム中・全画面動画視聴中に新規着手を一時待機させる重いタスク（Ollama / Whisper / 動画解析）
+HEAVY_TASK_TYPES = frozenset({
+    "youtube_queue_process",
+    "youtube_absorb",
+    "video_deep_dive",
+    "article_reanalyze",
+})
+
+try:
+    import sys as _sys
+    _scripts_dir = str(Path("d:/my_work/scripts"))
+    if _scripts_dir not in _sys.path:
+        _sys.path.append(_scripts_dir)
+    from resource_guard import (
+        check_heavy_task_allowed,
+        unload_ollama_models,
+        get_default_worker_threads,
+        get_low_priority_creationflags,
+    )
+except Exception:
+    def check_heavy_task_allowed():
+        return True, ""
+    def unload_ollama_models(*args, **kwargs):
+        return []
+    def get_default_worker_threads():
+        return 4
+    def get_low_priority_creationflags(no_window: bool = True):
+        return 0
+
 TASK_TIMEOUT_SECONDS = 3600  # 60分（長尺動画解析や巨大一括バッチの自律解放）
 
 def _cleanup_daemon():
@@ -153,6 +182,20 @@ class EdgeWorkerDaemon(TaskDispatchMixin, SchedulerLoopsMixin):
                     # 処理できない種類は取らずに残し、クラウドワーカーに任せる（2026-10-20。起動後に追加された種類を「未サポート」で失敗にしていた）
                     if task_type not in SUPPORTED_TASK_TYPES:
                         continue
+
+                    # ゲーム起動中・全画面動画視聴中は重いローカル解析タスクの新規着手を一時待機し、VRAMを解放する
+                    if task_type in HEAVY_TASK_TYPES:
+                        allowed, guard_reason = check_heavy_task_allowed()
+                        if not allowed:
+                            now_ts = time.time()
+                            last_log = getattr(self, "_last_guard_log_ts", 0.0)
+                            if now_ts - last_log >= 300.0:
+                                logger.info(f"🎮 [ResourceGuard] {guard_reason} のため重いタスク ({task_type}) を一時待機します（pendingのまま保持）。")
+                                self._last_guard_log_ts = now_ts
+                            unloaded = unload_ollama_models()
+                            if unloaded:
+                                logger.info(f"🧹 [ResourceGuard] OllamaのVRAMを解放しました: {unloaded}")
+                            continue
                     
                     # 競合排他制御チェック
                     if self.is_task_conflicting(task_type):
@@ -216,12 +259,20 @@ class EdgeWorkerDaemon(TaskDispatchMixin, SchedulerLoopsMixin):
         # sys.stdout.reconfigure()するのではなく、ここで子プロセス全体にUTF-8を
         # 強制することで、このデーモン経由で起動する全タスクに一括対応する。
         env["PYTHONIOENCODING"] = "utf-8"
+        # Whisper / NumPy / PyTorch などがCPU 100%に張り付くのを防ぐスレッド上限（YouTube視聴等の裏でも軽く動かす）
+        worker_threads = str(get_default_worker_threads())
+        for thread_env in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+            env.setdefault(thread_env, worker_threads)
 
         cmd = [sys.executable, script_path]
         if args:
             cmd.extend(args)
             
-        logger.info(f"💾 サブプロセス起動 (Timeout: {timeout}s): {' '.join(cmd)}")
+        logger.info(f"💾 サブプロセス起動 (Timeout: {timeout}s, Threads: {worker_threads}): {' '.join(cmd)}")
+        run_kwargs = {}
+        creationflags = get_low_priority_creationflags(no_window=True)
+        if creationflags:
+            run_kwargs["creationflags"] = creationflags
         try:
             res = subprocess.run(
                 cmd,
@@ -232,7 +283,8 @@ class EdgeWorkerDaemon(TaskDispatchMixin, SchedulerLoopsMixin):
                 encoding="utf-8",
                 errors="replace",
                 check=False,
-                timeout=timeout
+                timeout=timeout,
+                **run_kwargs,
             )
         except subprocess.TimeoutExpired as te:
             logger.error(f"❌ サブプロセスがタイムアウトしました ({timeout}s): {script_path}")

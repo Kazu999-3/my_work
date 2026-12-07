@@ -73,6 +73,7 @@ except ImportError:
 
 from notify import notify, COLOR_OK, COLOR_WARN
 from video_filter import is_shorts_video
+from resource_guard import check_heavy_task_allowed, unload_ollama_models
 # 字幕→記事の2段階パイプライン（2026-10-19。旧 gemini_summarize の「7章固定・5,000字以上」を置き換え）
 from article_pipeline import (generate_article, vtt_to_timestamped_text, link_timestamps,
                               GeminiQuotaError)
@@ -834,6 +835,13 @@ def resolve_video_duration_sec(url, cached_duration_sec):
 
 
 def main():
+    allowed, guard_reason = check_heavy_task_allowed()
+    if not allowed:
+        unloaded = unload_ollama_models()
+        extra = f" / VRAM解放: {unloaded}" if unloaded else ""
+        print(f"🎮 [ResourceGuard] {guard_reason} のため動画解析を一時待機します（キューはpendingのまま保持{extra}）。")
+        return
+
     paused = _quota_paused_until()
     if paused:
         print(f"⏸ Gemini の利用上限に達したため {time.strftime('%H:%M', time.localtime(paused))} まで処理を見送ります。")
@@ -858,6 +866,12 @@ def main():
     processed = 0
     run_started = time.time()
     for it in items:
+        allowed, guard_reason = check_heavy_task_allowed()
+        if not allowed:
+            unloaded = unload_ollama_models()
+            extra = f" / VRAM解放: {unloaded}" if unloaded else ""
+            print(f"🎮 [ResourceGuard] {guard_reason} を検知したため、残りの動画は次回へ回して安全に待機します（{extra.lstrip(' / ') or 'pendingのまま保持'}）。")
+            break
         vid, url = it["id"], it["url"]
         if processed > 0 and time.time() - run_started > RUN_TIME_BUDGET_SEC:
             print(f"⏱ 実行開始から{int(time.time() - run_started)}秒経過したため、残り{len(items) - processed}本は次回に回します")

@@ -10,9 +10,19 @@ import urllib.request
 import urllib.error
 from typing import Optional
 
-OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
 ENABLE_LOCAL_EXTRACT = os.environ.get("ENABLE_LOCAL_EXTRACT", "1") not in ("0", "false", "False")
+OLLAMA_KEEP_ALIVE = os.environ.get("OLLAMA_KEEP_ALIVE", "45s")
+
+try:
+    from resource_guard import get_default_worker_threads
+except ImportError:
+    def get_default_worker_threads() -> int:
+        cores = os.cpu_count() or 8
+        return min(4, max(2, cores // 4))
+
+OLLAMA_NUM_THREAD = get_default_worker_threads()
 
 
 def is_ollama_available() -> bool:
@@ -29,11 +39,9 @@ def is_ollama_available() -> bool:
     return False
 
 
-def call_ollama_json(prompt: str, model: Optional[str] = None, temperature: float = 0.2) -> dict:
-    """Ollama の OpenAI 互換エンドポイントを叩いて JSON を取得"""
+def build_ollama_chat_payload(prompt: str, model: Optional[str] = None, temperature: float = 0.2) -> dict:
+    """Ollama ネイティブ /api/chat 向けペイロードを構築（num_thread と keep_alive を確実に適用）。"""
     target_model = model or OLLAMA_MODEL
-    url = f"{OLLAMA_BASE_URL}/v1/chat/completions"
-    
     # 長尺字幕による指示埋没（Lost in the middle）を防ぐサンドイッチガード
     suffix = (
         "\n\n------------------------\n"
@@ -47,7 +55,7 @@ def call_ollama_json(prompt: str, model: Optional[str] = None, temperature: floa
     )
     user_prompt = prompt if "【最重要: 出力指示】" in prompt else (prompt + suffix)
 
-    payload = {
+    return {
         "model": target_model,
         "messages": [
             {
@@ -56,9 +64,20 @@ def call_ollama_json(prompt: str, model: Optional[str] = None, temperature: floa
             },
             {"role": "user", "content": user_prompt}
         ],
-        "response_format": {"type": "json_object"},
-        "temperature": temperature
+        "format": "json",
+        "stream": False,
+        "keep_alive": OLLAMA_KEEP_ALIVE,
+        "options": {
+            "temperature": temperature,
+            "num_thread": OLLAMA_NUM_THREAD,
+        },
     }
+
+
+def call_ollama_json(prompt: str, model: Optional[str] = None, temperature: float = 0.2) -> dict:
+    """Ollama のネイティブ /api/chat エンドポイントを叩いて JSON を取得（CPUスレッド制限・短時間VRAM解放対応）"""
+    url = f"{OLLAMA_BASE_URL}/api/chat"
+    payload = build_ollama_chat_payload(prompt, model=model, temperature=temperature)
 
     req = urllib.request.Request(
         url,
@@ -69,7 +88,10 @@ def call_ollama_json(prompt: str, model: Optional[str] = None, temperature: floa
 
     with urllib.request.urlopen(req, timeout=180) as r:
         res = json.loads(r.read().decode("utf-8"))
-        content = res["choices"][0]["message"]["content"]
+        if "message" in res and isinstance(res["message"], dict):
+            content = res["message"].get("content", "")
+        else:
+            content = res["choices"][0]["message"]["content"]
         # Markdownの ```json ... ``` が混ざっていた場合の防御
         clean = content.strip()
         if clean.startswith("```"):
