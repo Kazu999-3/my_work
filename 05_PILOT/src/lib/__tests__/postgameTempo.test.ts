@@ -141,10 +141,57 @@ describe('Postgame Tempo: 重傷判定改善・味方デス・カジャ検知テ
     const min6 = report.replay.rows.find((r) => r.minute === 6);
     assert.ok(min6);
     assert.ok(min6.events.some((e) => e.includes('味方Yorickデス（TOP・敵JG関与）')));
-    assert.ok(min6.events.some((e) => e.includes('敵JG自陣侵入（カジャ疑い: +6CS）')));
+    assert.ok(min6.events.some((e) => e.includes('敵JG自陣TOP森侵入（カジャ疑い: +6CS）')));
     assert.equal(report.replay.invadeEvents?.length, 1);
     assert.equal(report.replay.invadeEvents?.[0].minute, 6);
-    assert.ok(report.prescriptions?.some((p) => p.id === 'counter_jungle'));
+    assert.equal(report.replay.invadeEvents?.[0].side, 'TOP');
+    const cj = report.prescriptions?.find((p) => p.id === 'counter_jungle');
+    assert.ok(cj);
+    assert.match(cj.title, /縦割り/);
+  });
+
+  test('カジャ時に逆サイド(BOT)で直前味方デスがあった場合は「無理な縦割り禁止」へ分岐すること', () => {
+    const match = buildBaseMatch();
+    const timeline = buildTimeline({
+      events: [
+        {
+          type: 'CHAMPION_KILL',
+          timestamp: 14 * 60_000 - 30_000, // 13:30 味方ADC(pid=4)デス
+          victimId: 4,
+          killerId: 9,
+          assistingParticipantIds: [],
+          position: { x: 13200, y: 1800 },
+        },
+      ],
+      enemyJgPositions: {
+        14: { x: 4200, y: 7800, jgCs: 88 }, // 自陣TOP森 (y > x) で前分78→88 (+10CS)
+      },
+    });
+
+    const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
+    const cj = report.prescriptions?.find((p) => p.id === 'counter_jungle');
+    assert.ok(cj);
+    assert.match(cj.title, /無理な縦割り禁止/);
+    assert.match(cj.triggerEvidence, /13:30に味方デス/);
+  });
+
+  test('細切れリコール直前に対人ダメージ発生がある場合は「小競り合い被弾→強制帰還」へ分岐すること', () => {
+    const match = buildBaseMatch();
+    const timeline = buildTimeline({
+      events: [
+        { type: 'ITEM_PURCHASED', participantId: 1, itemId: 3047, timestamp: 6 * 60_000 + 36_000 },
+        { type: 'ITEM_PURCHASED', participantId: 1, itemId: 2055, timestamp: 7 * 60_000 + 49_000 },
+      ],
+    });
+    // 6分時点で対人ダメージ +400 を付与
+    (timeline.info.frames[5].participantFrames as any)[1].damageStats = { totalDamageDoneToChampions: 100 };
+    (timeline.info.frames[6].participantFrames as any)[1].damageStats = { totalDamageDoneToChampions: 500 };
+
+    const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
+    const lr = report.prescriptions?.find((p) => p.id === 'low_gold_recall');
+    assert.ok(lr);
+    assert.match(lr.title, /小競り合い被弾/);
+    assert.match(lr.triggerEvidence, /対人交戦あり/);
   });
 
   test('所持金500G未満の細切れリコール・20分以降のCW空白・序盤味方8デス以上で各処方箋が生成されること', () => {

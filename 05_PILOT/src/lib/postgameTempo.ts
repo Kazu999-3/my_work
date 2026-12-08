@@ -186,7 +186,7 @@ export interface PostgameTempoReport {
     lossSegments: TempoLossSegment[];
     breakdown: { cause: MinuteRow['cause']; minutes: number; csDiff: number; goldDiff: number }[];
     final: { csDiff: number | null; goldDiff: number | null; xpDiff: number | null };
-    invadeEvents?: { minute: number; enemyJgCsDelta: number }[];
+    invadeEvents?: { minute: number; enemyJgCsDelta: number; side?: 'TOP' | 'BOT' }[];
   };
   recalls: RecallTempo[];
   buildAudit: {
@@ -356,7 +356,7 @@ export function analyzePostgameTempo(
   const myDeathTimes = deathTimesOf(myPid);
   const myRecallTimes = myTrips.filter((t) => t.kind === 'recall').map((t) => t.startMs);
   const rows: MinuteRow[] = [];
-  const invadeEvents: { minute: number; enemyJgCsDelta: number }[] = [];
+  const invadeEvents: { minute: number; enemyJgCsDelta: number; side: 'TOP' | 'BOT' }[] = [];
   let earlyAllyDeaths = 0;
   for (let m = 1; m <= untilMin; m++) {
     const lo = (m - 1) * 60000;
@@ -383,8 +383,9 @@ export function analyzePostgameTempo(
       const enemyJgFrame = frames[m]?.participantFrames?.[enemyJgPid];
       const dEnemyJgCs = jgCsAt(m, enemyJgPid) - jgCsAt(m - 1, enemyJgPid);
       if (enemyJgFrame?.position && classifyMapArea(enemyJgFrame.position, me.teamId) === '自陣森' && dEnemyJgCs >= 2) {
-        invadeEvents.push({ minute: m, enemyJgCsDelta: dEnemyJgCs });
-        timed.push({ ts: hi, text: `🚨 ${m}:00 敵JG自陣侵入（カジャ疑い: +${dEnemyJgCs}CS）` });
+        const side: 'TOP' | 'BOT' = (enemyJgFrame.position.y ?? 0) > (enemyJgFrame.position.x ?? 0) ? 'TOP' : 'BOT';
+        invadeEvents.push({ minute: m, enemyJgCsDelta: dEnemyJgCs, side });
+        timed.push({ ts: hi, text: `🚨 ${m}:00 敵JG自陣${side}森侵入（カジャ疑い: +${dEnemyJgCs}CS）` });
       }
     }
     for (const t of myTrips) {
@@ -588,7 +589,7 @@ export function analyzePostgameTempo(
   // ==========================================
   const prescriptions: TempoPrescription[] = [];
 
-  // 1. 低ゴールドの細切れリコール検知（所持金500G未満の通常帰還が2回以上、または前回帰還から3分以内に500G未満で再帰還）
+  // 1. 低ゴールドの細切れリコール検知（原因切り分け: 小競り合い被弾 / 味方デス直後 / 自発的早帰り）
   const normalRecalls = recalls.filter((r) => r.kind === 'recall');
   const lowGoldRecalls = normalRecalls.filter((r) => r.goldBefore !== null && r.goldBefore < 500);
   const rapidLowGoldRecall = normalRecalls.find((r, idx) => {
@@ -596,30 +597,121 @@ export function analyzePostgameTempo(
     return r.startMs - normalRecalls[idx - 1].startMs <= 180_000;
   });
   if (lowGoldRecalls.length >= 2 || rapidLowGoldRecall) {
-    const samples = (lowGoldRecalls.length >= 2 ? lowGoldRecalls : [rapidLowGoldRecall!])
-      .map((r) => `${r.timeStr}(${r.goldBefore}G)`)
-      .join(' / ');
-    prescriptions.push({
-      id: 'low_gold_recall',
-      severity: 'high',
-      title: '細切れリコールを統合して1stコア遅延を防ぐ',
-      triggerEvidence: `${samples} に所持金500G未満の帰還を検知`,
-      actionRule:
-        '所持金500G未満なら対面が帰還しても帰らず、手近な2〜3キャンプを狩り切って800〜1,200G帯の1回帰還に統合する（1stコア完成を2〜3分前倒し）。',
+    const targets = lowGoldRecalls.length >= 2 ? lowGoldRecalls : [rapidLowGoldRecall!];
+    const champDmgAt = (min: number) =>
+      frames[min]?.participantFrames?.[myPid]?.damageStats?.totalDamageDoneToChampions ?? 0;
+
+    let hadSkirmish = false;
+    let hadAllyDeathBefore = false;
+    const details = targets.map((r) => {
+      const m = Math.max(1, Math.min(frames.length - 1, Math.floor(r.startMs / 60_000)));
+      const dChampDmg = champDmgAt(m) - champDmgAt(Math.max(0, m - 1));
+      const allyDeathsNearby = kills.filter(
+        (k) => allyPids.includes(k.victimId) && k.victimId !== myPid && k.timestamp >= r.startMs - 60_000 && k.timestamp <= r.startMs,
+      ).length;
+      if (dChampDmg >= 250) hadSkirmish = true;
+      if (allyDeathsNearby > 0) hadAllyDeathBefore = true;
+      const reasonTag =
+        dChampDmg >= 250
+          ? `対人交戦あり:+${dChampDmg}dmg`
+          : allyDeathsNearby > 0
+          ? `直前味方デス${allyDeathsNearby}件`
+          : '交戦なし';
+      return `${r.timeStr}(${r.goldBefore}G・${reasonTag})`;
     });
+
+    if (hadSkirmish) {
+      prescriptions.push({
+        id: 'low_gold_recall',
+        severity: 'high',
+        title: '500G未満での小競り合い被弾→強制帰還を防ぐ',
+        triggerEvidence: `${details.join(' / ')}（直前の対人交戦に伴う低ゴールド帰還）`,
+        actionRule:
+          '所持金500G未満のタイミングで勝算の薄い小競り合い・ガンクに突っ込んでHPを削られた可能性が高い。800〜1,200G溜まるまでは無理な交戦を避け、HPを保ったままファームを完走してから1回で帰還する。',
+      });
+    } else if (hadAllyDeathBefore) {
+      prescriptions.push({
+        id: 'low_gold_recall',
+        severity: 'high',
+        title: '味方デス直後の「釣られ早帰り」を止め、残存キャンプを狩り切る',
+        triggerEvidence: `${details.join(' / ')}（対人交戦なし・味方デス直後の低ゴールド帰還）`,
+        actionRule:
+          '味方デスでガンク先が消えた直後に手持ち無沙汰で早帰りしている。対人被弾がないなら対面帰還に釣られず、残っている自陣キャンプを2〜3個狩り切って800〜1,200G帯で1回に統合する（狩れるキャンプ自体が無かった場合は直前の周回順を見直す）。',
+      });
+    } else {
+      prescriptions.push({
+        id: 'low_gold_recall',
+        severity: 'high',
+        title: '自発的な細切れリコールを統合して1stコア遅延を防ぐ',
+        triggerEvidence: `${details.join(' / ')}（交戦・味方デスなしの低ゴールド帰還）`,
+        actionRule:
+          '狩れるキャンプが残っていた状態で自発的に早帰りしている可能性が高い。所持金500G未満なら対面が帰還しても帰らず、残り2〜3キャンプを狩り切って800〜1,200G帯の1回帰還に統合する。',
+      });
+    }
   }
 
-  // 2. カジャ（敵JGの自陣森侵入）被弾検知
+  // 2. カジャ（敵JGの自陣森侵入）被弾検知（逆サイドのレーン主導権から縦割り可否まで判定）
   if (invadeEvents.length > 0) {
-    const evList = invadeEvents.map((e) => `${e.minute}:00(+${e.enemyJgCsDelta}CS)`).join(' / ');
-    prescriptions.push({
-      id: 'counter_jungle',
-      severity: 'high',
-      title: '自陣森カジャ時は「縦割りジャングル」でCSを相殺する',
-      triggerEvidence: `${evList} に敵JGの自陣森侵入（カジャ疑い）を検知`,
-      actionRule:
-        'アウタータワーが折れた側の自陣森は「敵の森」と割り切る。逆サイドへ顔を出した後は自陣森へ戻らず、敵JGの逆サイド森をクロスファームしてCS差を相殺する。',
-    });
+    const firstInvade = invadeEvents[0];
+    const invadeMin = firstInvade.minute;
+    const invadeTs = invadeMin * 60_000;
+    const oppSide: 'TOP' | 'BOT' = firstInvade.side === 'TOP' ? 'BOT' : 'TOP';
+    const oppLanes = oppSide === 'BOT' ? ['BOTTOM', 'UTILITY'] : ['TOP'];
+
+    const allyOppPids = match.participants
+      .filter((p) => p.teamId === me.teamId && oppLanes.includes(p.lane))
+      .map((p) => pidOf(p.puuid))
+      .filter((x): x is number => !!x);
+    const enemyOppPids = match.participants
+      .filter((p) => p.teamId !== me.teamId && oppLanes.includes(p.lane))
+      .map((p) => pidOf(p.puuid))
+      .filter((x): x is number => !!x);
+
+    const recentOppAllyDeath = kills.find(
+      (k) => allyOppPids.includes(k.victimId) && k.timestamp >= invadeTs - 45_000 && k.timestamp <= invadeTs,
+    );
+    const allyOppGold = allyOppPids.reduce((s, pid) => s + goldAt(invadeMin, pid), 0);
+    const enemyOppGold = enemyOppPids.reduce((s, pid) => s + goldAt(invadeMin, pid), 0);
+    const oppGoldDiff = allyOppPids.length > 0 && enemyOppPids.length > 0 ? allyOppGold - enemyOppGold : 0;
+    const oppLaneType = oppSide === 'BOT' ? 'BOT_LANE' : 'TOP_LANE';
+    const oppOuterLost = events.some(
+      (e) =>
+        e.type === 'BUILDING_KILL' &&
+        e.buildingType === 'TOWER_BUILDING' &&
+        e.towerType === 'OUTER_TURRET' &&
+        e.teamId === me.teamId &&
+        e.laneType === oppLaneType &&
+        e.timestamp <= invadeTs,
+    );
+
+    const canVertical = !recentOppAllyDeath && oppGoldDiff >= -500 && !oppOuterLost;
+    const evList = invadeEvents.map((e) => `${e.minute}:00(自陣${e.side}森・+${e.enemyJgCsDelta}CS)`).join(' / ');
+    const gStr = `${oppGoldDiff >= 0 ? '+' : ''}${oppGoldDiff}G`;
+
+    if (canVertical) {
+      prescriptions.push({
+        id: 'counter_jungle',
+        severity: 'high',
+        title: `自陣${firstInvade.side}森カジャ時は「逆サイド(${oppSide})へ縦割り」で相殺できた`,
+        triggerEvidence: `${evList} ／ 逆サイド${oppSide}は味方生存・G差${gStr}・タワー残存で主導権あり`,
+        actionRule: `逆サイド（${oppSide}）にレーン主導権があったため、自陣${firstInvade.side}森を守りに戻らず「縦割りジャングル」で敵${oppSide}側森へ侵入し、クロスファームでCS差を相殺するのが最適解。`,
+      });
+    } else {
+      const blockReasons = [
+        recentOppAllyDeath ? `直前${fmt(recentOppAllyDeath.timestamp)}に味方デス` : '',
+        oppGoldDiff < -500 ? `G差${gStr}で劣勢` : '',
+        oppOuterLost ? `${oppSide}アウター喪失済み` : '',
+      ]
+        .filter(Boolean)
+        .join('・');
+      prescriptions.push({
+        id: 'counter_jungle',
+        severity: 'medium',
+        title: `自陣${firstInvade.side}森カジャ時、逆サイド(${oppSide})主導権なし→無理な縦割り禁止`,
+        triggerEvidence: `${evList} ／ 逆サイド${oppSide}は主導権なし（${blockReasons}）`,
+        actionRule: `逆サイド（${oppSide}）にレーン主導権が無いため、無理に敵森へ縦割り侵入すると挟まれてデスする危険な状況。敵森へは入らず、安全圏のミニオン処理・視界確保・次のオブジェクト湧き逆算に割り切るのが正解。`,
+      });
+    }
   }
 
   // 3. 20分以降のコントロールワード空白検知（25分以上の試合・JG/SUP対象）
