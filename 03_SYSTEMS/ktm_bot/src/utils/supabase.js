@@ -4,9 +4,10 @@
 
 export async function fetchSupabase(env, table, query = "", method = "GET", body = null, customHeaders = {}) {
   const url = `${env.SUPABASE_URL}/rest/v1/${table}${query ? '?' + query : ''}`;
+  const supabaseKey = env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_KEY;
   const headers = {
-    "apikey": env.SUPABASE_KEY,
-    "Authorization": `Bearer ${env.SUPABASE_KEY}`,
+    "apikey": supabaseKey,
+    "Authorization": `Bearer ${supabaseKey}`,
     "Content-Type": "application/json",
     "Prefer": "return=representation",
     ...customHeaders

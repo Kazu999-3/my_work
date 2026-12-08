@@ -1,3 +1,39 @@
+## 📅 2026-12-08（火）
+
+### 🔐 【全システム横断】シークレット棚卸し台帳の作成 ＆ デュアル参照移行準備（Bot 指示文45 Phase 1〜Phase 2 Step 1）
+
+**概要**:
+Bot 指示文45（`03_SYSTEMS/ktm_bot/docs/specs/45-secret-inventory-and-naming.md`）に基づき、Vercel 2プロジェクト（`my-work-8jbd` / `ktm-pilot`）・Cloudflare Worker（`ktm-os-worker`）・GitHub Actions の全シークレット名（43ユニーク名）と全コード・ワークフロー・SQLマイグレーションの参照箇所を突き合わせて棚卸しを実施。あわせて5か所目として **Supabase Vault（`vault.decrypted_secrets`）の `vercel_cron_secret` / `github_dispatch_token`** を特定し、統合台帳の作成とダウンタイムゼロ移行のためのデュアル参照対応・Cloudflare Worker デプロイまで完了した（シークレットの値は一切読み出していない）。
+
+1. **調査結果と設計判断（採用 / 不採用）**:
+   - **重要発見（5か所目 Supabase Vault）**: `04_PORTAL/supabase/migrations/93,96,100,115,116` の `pg_cron` 関数が Vault の `vercel_cron_secret` で Portal `/api/cron/bot-backup` 等を叩いていることを特定。`CRON_SECRET` ローテーション時は Vercel / Cloudflare / GitHub Actions に加えて Supabase Vault も同時に更新する必要がある。
+   - **未使用・誤配置の特定**: GitHub Actions `CRON_SECRET`（参照0件）、Vercel Portal `DISCORD_KTM_CHANNEL_ID`（参照0件）および YouTube OAuth/Playlist 系4件（`05_PILOT` のみ参照で Portal からは0参照）を特定。逆に `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` は `ktm-pilot` に未登録だったため移行対象とした。
+   - **採用（デュアル参照による段階移行）**: 先にコード側を「新名優先・旧名フォールバック」へ更新してデプロイすることで、ダッシュボード上の改名・削除を分割実施しても本番を止めない構成とした。
+   - **採用（GitHub Actions `CRON_SECRET` のフォールバック順）**: GitHub Actions には既に古い残骸の `CRON_SECRET` が存在するため、移行期間中は `secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET` の順で参照。ローテーション時に `CRON_SECRET` 上書き＋`VERCEL_CRON_SECRET` 削除を行うことで無停止切替する。
+   - **不採用（Discord Bot Token の強制リセット統一）**: 再発行による即時切断リスクを避け、コード側のみデュアル参照（`DISCORD_BOT_TOKEN || DISCORD_TOKEN`）を先行導入し、値の差し替えは次の確認・更新タイミングへ送る方針とした。
+2. **新規・変更ファイル**:
+   - `03_SYSTEMS/docs/secrets-ledger.md`（新規：全シークレット統合台帳、値非記載）
+   - `01_INTEL/NEXUS_INDEX.md`（台帳へのリンク追記）
+   - `03_SYSTEMS/ktm_bot/src/index.js`, `src/handlers/scheduled.js`, `src/utils/supabase.js`, `src/utils/recruitmentAudit.js`
+   - `04_PORTAL/src/lib/edgeTask.ts`
+   - `05_PILOT/src/app/api/admin/tasks/trigger/route.ts`, `retry-all/route.ts`
+   - `.github/workflows/portal-weekly-crons.yml`, `soloq-coach-daily.yml`, `soloq-coach-poll.yml`, `soloq-history-sync.yml`, `onboarding-intro-watcher.yml`, `ktm-bot-cron-backup.yml`
+3. **検証結果**:
+   - `ktm_bot`: 単体テスト 13/13 PASS、全 JS 構文チェック `ALL_JS_SYNTAX_OK`、Cloudflare Worker 本番デプロイ成功（Version ID `4aa4a70f-7c64-45e6-a5c7-ec447cd24d36`）。
+   - `04_PORTAL`: `npx tsc --noEmit` ゼロエラー。
+   - `05_PILOT`: `npx tsc --noEmit` ゼロエラー。
+   - `.github/workflows/*.yml`: 全 YAML 構文チェック `ALL_YAML_OK`。
+
+**再利用可能な3行ナレッジ**:
+1. `CRON_SECRET` の参照元は Vercel / Cloudflare / GitHub Actions の3か所だけでなく、Supabase Vault（`vault.decrypted_secrets` の `vercel_cron_secret`）経由の `pg_cron` 関数も存在するため、ローテーション時は必ず4か所同時に更新する。
+2. GitHub Actions に「同名の古い残骸シークレット」が既に存在する場合、`secrets.NEW || secrets.OLD` と書くと移行前に残骸が優先されて本番が落ちる。`secrets.OLD || secrets.NEW` にし、新値設定と同時に旧名を削除することで無停止切替できる。
+3. Cloudflare Worker のような多ファイル参照環境では、エントリーポイント（`fetch` / `scheduled`）で `normalizeEnv(env)` を通して正規化すると、最小差分で全ハンドラにデュアル参照を安全に行き渡らせられる。
+
+- `[要検証]`: ユーザーによる `CRON_SECRET` 4か所ローテーション＋Portal再デプロイ完了後、`gh workflow run ktm-bot-cron-backup.yml -f mode=coach_daily` で HTTP 401 が解消し、振り返り生成が成功すること。
+- `[要検証]`: 残りの改名（`SUPABASE_SERVICE_ROLE_KEY`, `BOT_TRIGGER_KEY`, `BOT_WORKER_URL`, `GITHUB_ACTIONS_TOKEN`）および `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` の Pilot 移行・残骸削除完了後、旧名フォールバックを掃除して台帳を最終状態へ更新すること。
+
+---
+
 ## 📅 2026-12-07（月）
 
 ### 🛡️ 【Edge Worker / Ollama】ゲーム中・全画面視聴時の自動待機ガード ＆ CPUスレッド・優先度制限の実装

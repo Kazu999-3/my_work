@@ -15,7 +15,7 @@ export async function recordRecruitmentActivity(env, {
   metadata = {}
 }) {
   try {
-    if (!env?.SUPABASE_URL || !env?.SUPABASE_KEY) return;
+    if (!env?.SUPABASE_URL || !(env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_KEY)) return;
     await fetchSupabase(env, 'recruitment_activity_logs', '', 'POST', {
       message_id: String(messageId),
       recruitment_type: recruitmentType,

@@ -154,7 +154,7 @@ export async function runCoachDailyJob(env, options = {}) {
     }
 
     const endpoint = `${getPortalUrl(env)}/api/cron/soloq-coach`;
-    const secret = env?.PORTAL_CRON_SECRET || '';
+    const secret = env?.CRON_SECRET || env?.PORTAL_CRON_SECRET || '';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -236,7 +236,7 @@ export async function runCoachDailyJob(env, options = {}) {
       jstDate: jst.dateStr,
       jstTime: jst.timeStr,
       durationMs,
-      secretConfigured: Boolean(env?.PORTAL_CRON_SECRET),
+      secretConfigured: Boolean(env?.CRON_SECRET || env?.PORTAL_CRON_SECRET),
       error: errMsg.slice(0, 500),
     };
     if (recordRun) {

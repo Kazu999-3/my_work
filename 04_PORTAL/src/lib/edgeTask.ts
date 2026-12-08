@@ -58,7 +58,7 @@ export async function enqueueEdgeTask(taskType: string, payload: any = {}) {
     });
   }
 
-  const ghToken = process.env.GH_ACTIONS_TOKEN;
+  const ghToken = process.env.GITHUB_ACTIONS_TOKEN || process.env.GH_ACTIONS_TOKEN;
   if (ghToken && EDGE_CLOUD_WORKER_TASK_TYPES.has(taskType)) {
     try {
       await fetch('https://api.github.com/repos/Kazu999-3/my_work/actions/workflows/edge-cloud-worker.yml/dispatches', {

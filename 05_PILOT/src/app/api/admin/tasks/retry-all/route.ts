@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     }
 
     // GitHub Actions の定期実行は間隔が延びることがあるため、トークンがあれば即時起動する（無ければ次の定期実行で処理される）
-    const ghToken = process.env.GH_ACTIONS_TOKEN;
+    const ghToken = process.env.GITHUB_ACTIONS_TOKEN || process.env.GH_ACTIONS_TOKEN;
     let dispatched = false;
     if (ghToken && retried > 0) {
       const res = await fetch('https://api.github.com/repos/Kazu999-3/my_work/actions/workflows/edge-cloud-worker.yml/dispatches', {

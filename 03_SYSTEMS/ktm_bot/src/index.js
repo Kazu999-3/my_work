@@ -9,16 +9,29 @@ import { notifyAdminError } from './utils/alert.js';
 import { checkPendingIntros } from './handlers/jobs/introWatcher.js';
 
 
+// シークレット命名統一（指示文45）の移行期間中、新名優先・旧名フォールバックで正規化する
+function normalizeEnv(env) {
+  if (!env) return env;
+  return {
+    ...env,
+    DISCORD_TOKEN: env.DISCORD_BOT_TOKEN || env.DISCORD_TOKEN,
+    SUPABASE_KEY: env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY,
+    CRON_SECRET: env.CRON_SECRET || env.PORTAL_CRON_SECRET,
+  };
+}
+
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, rawEnv, ctx) {
+    const env = normalizeEnv(rawEnv);
     const url = new URL(request.url);
     const DISCORD_TOKEN = env.DISCORD_TOKEN;
     
     // チャンネル上の既存募集メッセージの本文を最新化するワンショットエンドポイント
-    // 2026-10-08: 認証が無く誰でも呼べたため、他の内部用エンドポイントと同じ x-gas-secret を必須にした
+    // 2026-10-08: 認証が無く誰でも呼べたため、他の内部用エンドポイントと同じ認証ヘッダーを必須にした
     if (url.pathname === '/sync-periodic-content') {
-      const expectedSecret = env.INTERNAL_GAS_SECRET;
-      if (!expectedSecret || request.headers.get('x-gas-secret') !== expectedSecret) {
+      const acceptedSecrets = [env.BOT_TRIGGER_KEY, env.INTERNAL_GAS_SECRET].filter(Boolean);
+      const providedSecret = request.headers.get('x-bot-trigger-key') || request.headers.get('x-gas-secret');
+      if (acceptedSecrets.length === 0 || !providedSecret || !acceptedSecrets.includes(providedSecret)) {
         return new Response('Unauthorized', { status: 401 });
       }
       try {
@@ -234,7 +247,8 @@ export default {
     }), { headers: { 'Content-Type': 'application/json' } });
   },
 
-  async scheduled(event, env, ctx) {
+  async scheduled(event, rawEnv, ctx) {
+    const env = normalizeEnv(rawEnv);
     ctx.waitUntil((async () => {
       try {
         await handleScheduledEvent(event, env, ctx);

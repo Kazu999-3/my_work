@@ -32,7 +32,7 @@ jobs:
     steps:
       - name: Sync recent SoloQ match history
         env:
-          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET }}
+          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "::warning::VERCEL_CRON_SECRET未設定のためスキップ"; exit 0; fi
           # curlの終了コードだけを見ると、401/500でも「success」扱いになり

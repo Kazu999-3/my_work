@@ -118,6 +118,8 @@ Sovereign OS のポータルサイト、API、エッジワーカーなど。
 - **[KTM Bot テスト仕様](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/)**: [`TEST_SPEC_WORKER.md`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/TEST_SPEC_WORKER.md) / [`TEST_SPEC_GAS.md`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/TEST_SPEC_GAS.md)
 - **[KTM Bot 利用ガイド (KTM_USER_GUIDE.md)](file:///d:/my_work/03_SYSTEMS/ktm_bot/KTM_USER_GUIDE.md)**:
   Discord コマンド（`/recruit` `/lane` `/balance` `/bet` `/tip` 等）のメンバー向け説明書。
+- **[シークレット・環境変数 統合台帳 (secrets-ledger.md)](file:///d:/my_work/03_SYSTEMS/docs/secrets-ledger.md)**:
+  Vercel（Portal/Pilot）・Cloudflare Worker・GitHub Actions・Supabase Vault の全シークレット名・命名規則・移行状態の SSoT（※値は一切非記載）。
 - **[03_SYSTEMS/v2_CORE (コアエンジン)](file:///d:/my_work/03_SYSTEMS/v2_CORE/)**:
   - **[edge_worker_daemon.py (エッジワーカー)](file:///d:/my_work/03_SYSTEMS/v2_CORE/edge_worker_daemon.py)**: Webhook 割り込み駆動の自動処理デーモン。
 - **[00_LOGS (実行ログ)](file:///d:/my_work/00_LOGS/)**:

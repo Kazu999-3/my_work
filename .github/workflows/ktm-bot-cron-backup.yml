@@ -55,8 +55,8 @@ jobs:
     steps:
       - name: Trigger scheduled handler
         env:
-          WORKER_URL: ${{ secrets.KTM_WORKER_URL }}
-          TRIGGER_KEY: ${{ secrets.KTM_TRIGGER_KEY }}
+          WORKER_URL: ${{ secrets.BOT_WORKER_URL || secrets.KTM_WORKER_URL }}
+          TRIGGER_KEY: ${{ secrets.BOT_TRIGGER_KEY || secrets.KTM_TRIGGER_KEY }}
           EVENT_NAME: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
           INPUT_MODE: ${{ github.event.inputs.mode }}

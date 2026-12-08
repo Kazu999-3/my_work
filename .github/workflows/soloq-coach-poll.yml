@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Trigger soloq-coach review check
         env:
-          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET }}
+          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "::warning::VERCEL_CRON_SECRET未設定のためスキップ"; exit 0; fi
           # 以前はcurlの終了コードだけを見ており、curl自体は通信できてさえいれば

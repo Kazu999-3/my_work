@@ -1,0 +1,95 @@
+---
+title: "Sovereign OS シークレット・環境変数 統合台帳"
+status: experimenting
+source_type: official
+published_at: 2026-12-08
+captured_at: 2026-12-08
+verified_at: 2026-12-08
+tags: [Security, Infrastructure, Secrets, Ledger, SSoT]
+---
+
+# 🔐 Sovereign OS シークレット・環境変数 統合台帳
+
+> **絶対原則**: 本ファイルには **シークレットの値（トークン・パスワード・キー文字列）を一切記載しない**。名前・置き場所・用途・コード参照箇所・移行状態のみを管理する単一の真実の源（SSoT）とする。
+> **出典**: Bot 指示文45（`03_SYSTEMS/ktm_bot/docs/specs/45-secret-inventory-and-naming.md`）および 2026-12-08 実コード全量調査。
+
+---
+
+## 📏 1. 命名規則（全プラットフォーム共通）
+
+1. **同一鍵＝同一名**: 同じ鍵・同じ値を複数プラットフォームに配置する場合、すべて同じ環境変数名に統一する。略称の揺れ（`GH_` vs `GITHUB_`、`KTM_` vs `BOT_`）を作らない。
+2. **プラットフォーム標準名の例外**:
+   - Vercel の `CRON_SECRET` はプラットフォーム標準名のため変更しない（他の全箇所を `CRON_SECRET` に揃える）。
+   - Next.js のブラウザ露出変数（`NEXT_PUBLIC_*`）はフレームワーク制約のため例外とする。
+   - Supabase Vault（`vault.decrypted_secrets`）の小文字スネークケース名（`vercel_cron_secret`, `github_dispatch_token`）は既存 SQL 関数から参照されているため名前を維持し、値のみ本台帳と同期管理する。
+3. **接頭辞の基準**:
+   - **外部サービス固有の鍵**: サービス名を先頭に置く（`DISCORD_BOT_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`, `GITHUB_ACTIONS_TOKEN`, `RIOT_API_KEY`, `GEMINI_API_KEY`, `YOUTUBE_*`）。
+   - **自前の内部連携シークレット**: 「受け手（守られる側）」の接頭辞を付ける（`PORTAL_BOT_SECRET`, `PILOT_DIGEST_SECRET`, `PILOT_SESSION_SECRET`, `PILOT_SECRET_TOKEN`, `BOT_TRIGGER_KEY`, `BOT_WORKER_URL`）。
+
+---
+
+## 🗺️ 2. 管理対象プラットフォーム（全5か所）
+
+| 略称 | プラットフォーム / プロジェクト | 2026-12-08 棚卸し件数 |
+|---|---|---|
+| **P** | Vercel `my-work-8jbd`（`04_PORTAL`） | 27件（26ユニーク名、Webhook Prod/Preview別） |
+| **Pi** | Vercel `ktm-pilot`（`05_PILOT`） | 13件 |
+| **CF** | Cloudflare Worker `ktm-os-worker`（`03_SYSTEMS/ktm_bot`） | 9件（全て Secret） |
+| **GH** | GitHub Actions Repository secrets（`Kazu999-3/my_work`） | 15件 |
+| **SV** | Supabase Vault（`vault.decrypted_secrets`） | 2件（`pg_cron` から参照） |
+
+---
+
+## 🔄 3. 改名・統一・削除・ローテーション対象一覧
+
+| 正式名（統一後） | 現在の別名・残骸 | 置き場所（現状） | 主なコード参照箇所 | ステータス / アクション |
+|---|---|---|---|---|
+| **`CRON_SECRET`** | `PORTAL_CRON_SECRET` (CF)<br>`VERCEL_CRON_SECRET` (GH)<br>`CRON_SECRET` (GH:旧残骸)<br>`vercel_cron_secret` (SV) | P, CF, GH, SV | `04_PORTAL/src/app/api/cron/*` 等12件<br>`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`.github/workflows/portal-weekly-crons.yml` 等5件<br>`04_PORTAL/supabase/migrations/93,96,100,115,116` | **🔄 ローテーション待ち**<br>4か所へ新値設定＋P再デプロイ＋旧名削除 |
+| **`BOT_TRIGGER_KEY`** | `KTM_TRIGGER_KEY` (GH)<br>`INTERNAL_GAS_SECRET` (CF) | P, CF, GH | `03_SYSTEMS/ktm_bot/src/index.js`<br>`04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **⏳ 移行準備済（デュアル参照）**<br>GHに新名作成→旧名/GAS名削除 |
+| **`BOT_WORKER_URL`** | `KTM_WORKER_URL` (GH) | P, GH | `04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **⏳ 移行準備済（デュアル参照）**<br>GHに新名作成→旧名削除 |
+| **`GITHUB_ACTIONS_TOKEN`** | `GH_ACTIONS_TOKEN` (P)<br>`github_dispatch_token` (SV) | P, CF, SV *(Pi未設定)* | `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`04_PORTAL/src/lib/edgeTask.ts`<br>`05_PILOT/src/app/api/admin/tasks/trigger`, `retry-all` | **⏳ 移行準備済（デュアル参照）**<br>Pへ新名作成（任意でPiへも）→旧名削除 |
+| **`DISCORD_BOT_TOKEN`** | `DISCORD_TOKEN` (CF) | P, CF | `04_PORTAL` 14ファイル + `scripts/` 19ファイル<br>`03_SYSTEMS/ktm_bot/src/` 11ファイル | **⏳ 移行準備済（デュアル参照）**<br>次回トークン確認・更新時にCFを統一 |
+| **`SUPABASE_SERVICE_ROLE_KEY`** | `SUPABASE_KEY` (P, CF) | P, Pi, CF, GH | `04_PORTAL/src/lib/supabaseAdmin.ts`, `edgeTask.ts`<br>`05_PILOT/src/lib/supabaseClient.ts`, `proxy.ts`<br>`03_SYSTEMS/ktm_bot/src/utils/supabase.js`<br>`.github/workflows/` 9件 | **⏳ 移行準備済（デュアル参照）**<br>Supabase管理画面の `service_role` をP/CFへ新名登録→旧名削除 |
+| *(削除)* | `DISCORD_KTM_CHANNEL_ID` (P) | P | **参照 0件** | **🗑️ 削除待ち（残骸）** |
+| *(Pi専用)* | `YOUTUBE_OAUTH_CLIENT_ID` (P)<br>`YOUTUBE_OAUTH_CLIENT_SECRET` (P)<br>`YOUTUBE_OAUTH_REFRESH_TOKEN` (P) | P, Pi | `05_PILOT/src/app/api/youtube/*` のみ<br>（`04_PORTAL` からは **参照 0件**） | **🗑️ P側のみ削除待ち**（Pi側は維持） |
+| **`YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID`** | *(Pに誤配置・Pi未設定)* | P *(Pi未設定)* | `05_PILOT/src/app/api/youtube/queue/route.ts`<br>`scripts/auto_close_terminal_errors.py` | **🚚 Piへ登録後、P側を削除** |
+
+---
+
+## ✅ 4. 現状維持シークレット一覧（命名統一済み・固有用途）
+
+| カテゴリ | 名前 | 置き場所 | 用途 |
+|---|---|---|---|
+| **内部連携** | `PORTAL_BOT_SECRET` | P, CF, GH | Bot / GitHub Actions → Portal の `X-Bot-Secret` 認証 |
+| | `PILOT_DIGEST_SECRET` | Pi, CF | Bot → Pilot の毎朝ダイジェスト API 認証 |
+| | `PILOT_SECRET_TOKEN` | Pi, GH | Pilot ログイン・管理 API 認証 |
+| **Supabase** | `NEXT_PUBLIC_SUPABASE_URL` | P, Pi | Next.js クライアント公開用 Supabase URL |
+| | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | P, Pi | Next.js クライアント公開用 anon キー |
+| | `SUPABASE_URL` | CF, GH | Cloudflare Worker / GitHub Actions 用 Supabase URL |
+| | `DATABASE_URL` | GH | Postgres 直接接続（`db-backup`, `migrate`, `health-report`） |
+| **外部API・共通** | `GEMINI_API_KEY` | P, Pi, GH | Gemini API キー |
+| | `RIOT_API_KEY` | P, Pi, GH | Riot Games API キー |
+| | `RIOT_GAME_NAME` | P, Pi | オーナー Riot ID（GameName） |
+| | `RIOT_TAG_LINE` | P, Pi | オーナー Riot ID（TagLine） |
+| | `GROQ_API_KEY` | GH | `absorber.yml` 音声文字起こし用 |
+| | `CLOUDFLARE_API_TOKEN` | GH | `ktm-bot-deploy.yml` Wrangler デプロイ用 |
+| | `BACKUP_PASSPHRASE` | GH | `db-backup.yml` バックアップ暗号化合言葉 |
+| | `YOUTUBE_COOKIES_TXT` | GH | `absorber.yml`, `ktm-cloud-worker.yml` yt-dlp 用 |
+| **Portal固有** | `ADMIN_PASSWORD` | P | Portal 管理者ログインパスワード |
+| | `ADMIN_SESSION_SECRET` | P | Portal セッション署名鍵 |
+| | `DISCORD_CLIENT_SECRET` | P | Discord OAuth ログイン用 |
+| | `DISCORD_GUILD_ID` | P | KTM Discord サーバー ID |
+| | `DISCORD_KTM_WEBHOOK_URL` | P *(Prod/Preview 2件)* | Discord 通知 Webhook（本番・検証で意図的に分離） |
+| | `VAPID_SUBJECT` | P | Web Push VAPID サブジェクト |
+| | `VAPID_PRIVATE_KEY` | P | Web Push VAPID 秘密鍵 |
+| | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | P | Web Push VAPID 公開鍵 |
+| **Pilot固有** | `PILOT_SESSION_SECRET` | Pi | Pilot セッション署名鍵 |
+
+---
+
+## 🧠 設計判断の経緯（没理由）
+- **採用（デュアル参照による段階移行）**: 先にコード側を「新名優先・旧名フォールバック」へ更新してデプロイすることで、ダッシュボード上の改名作業を分割しても本番が落ちない構造にした。
+- **採用（GitHub Actions `CRON_SECRET` のフォールバック順）**: GitHub Actions には既に古い残骸の `CRON_SECRET` が存在するため、移行期間中は `secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET` の順で参照する。これにより、ローテーション前は現行の `VERCEL_CRON_SECRET` で動き続け、ローテーション時に `CRON_SECRET` へ新値を上書き＋`VERCEL_CRON_SECRET` を削除した瞬間に無停止で切り替わる。
+- **不採用（Discord Bot Token の強制リセット統一）**: Discord Bot Token は再発行（Reset）すると既存接続が即切断されるため、値が手元に無い状態で無理に今リセットする案は不採用とし、コード側のみデュアル参照を先行導入する方針とした。
+
+> 💡 **思考トリガー**: 次回新しい定期ジョブや外部 API キーを追加するとき、Vercel・Cloudflare・GitHub Actions・Supabase Vault のどの組み合わせで共有するかを本台帳に1行追記してから登録すると、名前ズレや残骸の再発を防げるか？

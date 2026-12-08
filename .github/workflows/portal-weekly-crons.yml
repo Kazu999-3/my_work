@@ -40,7 +40,7 @@ jobs:
       - name: Execute Portal Cron Endpoint
         env:
           PORTAL_URL: https://my-work-8jbd.vercel.app
-          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET }}
+          CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET }}
           SCHEDULE: ${{ github.event.schedule }}
           INPUT_JOB: ${{ github.event.inputs.job }}
         run: |
