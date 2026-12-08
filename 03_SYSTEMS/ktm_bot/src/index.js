@@ -9,14 +9,13 @@ import { notifyAdminError } from './utils/alert.js';
 import { checkPendingIntros } from './handlers/jobs/introWatcher.js';
 
 
-// シークレット命名統一（指示文45）の移行期間中、新名優先・旧名フォールバックで正規化する
+// シークレット命名統一（指示文45）: 新名優先で正規化（DISCORD_TOKEN は次回更新までフォールバック維持）
 function normalizeEnv(env) {
   if (!env) return env;
   return {
     ...env,
     DISCORD_TOKEN: env.DISCORD_BOT_TOKEN || env.DISCORD_TOKEN,
     SUPABASE_KEY: env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY,
-    CRON_SECRET: env.CRON_SECRET || env.PORTAL_CRON_SECRET,
   };
 }
 
@@ -27,11 +26,10 @@ export default {
     const DISCORD_TOKEN = env.DISCORD_TOKEN;
     
     // チャンネル上の既存募集メッセージの本文を最新化するワンショットエンドポイント
-    // 2026-10-08: 認証が無く誰でも呼べたため、他の内部用エンドポイントと同じ認証ヘッダーを必須にした
     if (url.pathname === '/sync-periodic-content') {
-      const acceptedSecrets = [env.BOT_TRIGGER_KEY, env.INTERNAL_GAS_SECRET].filter(Boolean);
+      const expectedSecret = env.BOT_TRIGGER_KEY;
       const providedSecret = request.headers.get('x-bot-trigger-key') || request.headers.get('x-gas-secret');
-      if (acceptedSecrets.length === 0 || !providedSecret || !acceptedSecrets.includes(providedSecret)) {
+      if (!expectedSecret || !providedSecret || providedSecret !== expectedSecret) {
         return new Response('Unauthorized', { status: 401 });
       }
       try {
@@ -52,8 +50,8 @@ export default {
     // 超軽量自己紹介プリチェック（手動確認用・未処理がある時のみVercelを起動）
     if (url.pathname === '/check-intro-pending' && request.method === 'GET') {
       const authKey = url.searchParams.get('key');
-      const acceptedKeys = [env.INTERNAL_GAS_SECRET, env.BOT_TRIGGER_KEY].filter(Boolean);
-      if (acceptedKeys.length === 0 || !authKey || !acceptedKeys.includes(authKey)) {
+      const expectedKey = env.BOT_TRIGGER_KEY;
+      if (!expectedKey || !authKey || authKey !== expectedKey) {
         return new Response(JSON.stringify({ ok: false, error: 'Unauthorized' }), {
           status: 401,
           headers: { 'Content-Type': 'application/json' },
@@ -81,15 +79,13 @@ export default {
     // 手動で Scheduled Event をキックする管理者用エンドポイント
     if (url.pathname === '/trigger-scheduled' && request.method === 'GET') {
       const authKey = url.searchParams.get('key');
-      // 2026-10-20: 定期実行の保険（Supabase の pg_cron → ポータル → ここ）専用の合言葉 BOT_TRIGGER_KEY も受け付ける。
-      // INTERNAL_GAS_SECRET は GitHub Actions の保険（KTM_TRIGGER_KEY）でも使っているため、変えずに別の合言葉を足した
-      const acceptedKeys = [env.INTERNAL_GAS_SECRET, env.BOT_TRIGGER_KEY].filter(Boolean);
-      if (acceptedKeys.length === 0) {
-        console.error("INTERNAL_GAS_SECRET / BOT_TRIGGER_KEY is not configured; rejecting request.");
+      const expectedKey = env.BOT_TRIGGER_KEY;
+      if (!expectedKey) {
+        console.error("BOT_TRIGGER_KEY is not configured; rejecting request.");
         return new Response('Unauthorized', { status: 401 });
       }
 
-      if (!authKey || !acceptedKeys.includes(authKey)) {
+      if (!authKey || authKey !== expectedKey) {
         console.error('Unauthorized trigger attempt');
         return new Response('Unauthorized', { status: 401 });
       }

@@ -34,7 +34,11 @@ Bot 指示文45（`03_SYSTEMS/ktm_bot/docs/specs/45-secret-inventory-and-naming.
   - **Cloudflare Worker → Portal**（`coach_daily` / `bot_cron_runs` `id: 3975`）：**`status: success` / `httpStatus: 200`**（61,798ms）、未生成3試合（`JP1_617014052`, `JP1_617021571`, `JP1_617037216`）の振り返り生成を確認（残り0件）。
   - **GitHub Actions → Portal**（`soloq-coach-poll.yml` / Run `47998708106`）：**`status=200` / `success: true`** を確認。
   - ※15:00:20 の 401（`id: 3973`）は Vercel Portal 再デプロイの切替直前だったことによる一時的なタイミングズレと確定。
-- `[要検証]`: 残りの改名（`SUPABASE_SERVICE_ROLE_KEY`, `BOT_TRIGGER_KEY`, `BOT_WORKER_URL`, `GITHUB_ACTIONS_TOKEN`）および `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` の Pilot 移行・残骸削除完了後、旧名フォールバックを掃除して台帳を最終状態へ更新すること。
+- **残りのシークレット統一・残骸削除・コード掃除完了（17:03 JST）**:
+  - `SUPABASE_SERVICE_ROLE_KEY`（P/CF新名登録・旧 `SUPABASE_KEY` 2件削除）、`BOT_WORKER_URL`（GH登録・旧 `KTM_WORKER_URL` 削除）、`BOT_TRIGGER_KEY`（P/CF/GH3か所統一・旧 `KTM_TRIGGER_KEY` / `INTERNAL_GAS_SECRET` 削除）、`GITHUB_ACTIONS_TOKEN`（P新名登録・旧 `GH_ACTIONS_TOKEN` 削除）、および Portal 残骸4件（`DISCORD_KTM_CHANNEL_ID`, `YOUTUBE_OAUTH_*` 3件）の削除をすべて完了。
+  - `onboarding-intro-watcher.yml`（Run `48015770391`）で新 `BOT_WORKER_URL` + 新 `BOT_TRIGGER_KEY` + 新 `SUPABASE_SERVICE_ROLE_KEY` による **HTTP 200（`ok: true, checked: 15`）** を実測確認。
+  - ワークフロー6本および `ktm_bot` から完了分の旧名フォールバック参照を掃除し、`secrets-ledger.md` を最終状態（`status: verified`）へ更新。
+- `[要検証]`: `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` は Vercel 上で値コピー不可だったため未移行（YouTube プレイリスト URL またはローカル `.env` から `ktm-pilot` へ登録後、`my-work-8jbd` 側を削除する）。`DISCORD_TOKEN`（CF）は Bot 切断回避のため次回更新時までデュアル参照維持。
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: "Sovereign OS シークレット・環境変数 統合台帳"
-status: experimenting
+status: verified
 source_type: official
 published_at: 2026-12-08
 captured_at: 2026-12-08
@@ -45,14 +45,14 @@ tags: [Security, Infrastructure, Secrets, Ledger, SSoT]
 | 正式名（統一後） | 現在の別名・残骸 | 置き場所（現状） | 主なコード参照箇所 | ステータス / アクション |
 |---|---|---|---|---|
 | **`CRON_SECRET`** | `vercel_cron_secret` (SV)<br>*(旧 `PORTAL_CRON_SECRET` / `VERCEL_CRON_SECRET` 削除済)* | P, CF, GH, SV | `04_PORTAL/src/app/api/cron/*` 等12件<br>`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`.github/workflows/portal-weekly-crons.yml` 等5件<br>`04_PORTAL/supabase/migrations/93,96,100,115,116` | **✅ ローテーション＆疎通検証完了（2026-12-08）**<br>4か所統一・Portal再デプロイ・HTTP 200実測済 |
-| **`BOT_TRIGGER_KEY`** | `KTM_TRIGGER_KEY` (GH)<br>`INTERNAL_GAS_SECRET` (CF) | P, CF, GH | `03_SYSTEMS/ktm_bot/src/index.js`<br>`04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **⏳ 移行準備済（デュアル参照）**<br>GHに新名作成→旧名/GAS名削除 |
-| **`BOT_WORKER_URL`** | `KTM_WORKER_URL` (GH) | P, GH | `04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **⏳ 移行準備済（デュアル参照）**<br>GHに新名作成→旧名削除 |
-| **`GITHUB_ACTIONS_TOKEN`** | `GH_ACTIONS_TOKEN` (P)<br>`github_dispatch_token` (SV) | P, CF, SV *(Pi未設定)* | `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`04_PORTAL/src/lib/edgeTask.ts`<br>`05_PILOT/src/app/api/admin/tasks/trigger`, `retry-all` | **⏳ 移行準備済（デュアル参照）**<br>Pへ新名作成（任意でPiへも）→旧名削除 |
-| **`DISCORD_BOT_TOKEN`** | `DISCORD_TOKEN` (CF) | P, CF | `04_PORTAL` 14ファイル + `scripts/` 19ファイル<br>`03_SYSTEMS/ktm_bot/src/` 11ファイル | **⏳ 移行準備済（デュアル参照）**<br>次回トークン確認・更新時にCFを統一 |
-| **`SUPABASE_SERVICE_ROLE_KEY`** | `SUPABASE_KEY` (P, CF) | P, Pi, CF, GH | `04_PORTAL/src/lib/supabaseAdmin.ts`, `edgeTask.ts`<br>`05_PILOT/src/lib/supabaseClient.ts`, `proxy.ts`<br>`03_SYSTEMS/ktm_bot/src/utils/supabase.js`<br>`.github/workflows/` 9件 | **⏳ 移行準備済（デュアル参照）**<br>Supabase管理画面の `service_role` をP/CFへ新名登録→旧名削除 |
-| *(削除)* | `DISCORD_KTM_CHANNEL_ID` (P) | P | **参照 0件** | **🗑️ 削除待ち（残骸）** |
-| *(Pi専用)* | `YOUTUBE_OAUTH_CLIENT_ID` (P)<br>`YOUTUBE_OAUTH_CLIENT_SECRET` (P)<br>`YOUTUBE_OAUTH_REFRESH_TOKEN` (P) | P, Pi | `05_PILOT/src/app/api/youtube/*` のみ<br>（`04_PORTAL` からは **参照 0件**） | **🗑️ P側のみ削除待ち**（Pi側は維持） |
-| **`YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID`** | *(Pに誤配置・Pi未設定)* | P *(Pi未設定)* | `05_PILOT/src/app/api/youtube/queue/route.ts`<br>`scripts/auto_close_terminal_errors.py` | **🚚 Piへ登録後、P側を削除** |
+| **`BOT_TRIGGER_KEY`** | *(旧 `KTM_TRIGGER_KEY` / `INTERNAL_GAS_SECRET` 削除済)* | P, CF, GH | `03_SYSTEMS/ktm_bot/src/index.js`<br>`04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **✅ 統一＆疎通検証完了（2026-12-08）**<br>3か所新値統一・旧名削除・HTTP 200実測済 |
+| **`BOT_WORKER_URL`** | *(旧 `KTM_WORKER_URL` 削除済)* | P, GH | `04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **✅ 統一完了（2026-12-08）**<br>GH登録・旧名削除済 |
+| **`GITHUB_ACTIONS_TOKEN`** | `github_dispatch_token` (SV)<br>*(旧 `GH_ACTIONS_TOKEN` 削除済)* | P, CF, SV *(任意でPi)* | `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`04_PORTAL/src/lib/edgeTask.ts`<br>`05_PILOT/src/app/api/admin/tasks/trigger`, `retry-all` | **✅ 統一完了（2026-12-08）**<br>P新名登録・旧名削除済 |
+| **`DISCORD_BOT_TOKEN`** | `DISCORD_TOKEN` (CF) | P, CF | `04_PORTAL` 14ファイル + `scripts/` 19ファイル<br>`03_SYSTEMS/ktm_bot/src/` 11ファイル | **⏳ 意図的保留（デュアル参照済）**<br>Bot再発行による切断回避のため次回更新時に統一 |
+| **`SUPABASE_SERVICE_ROLE_KEY`** | *(旧 `SUPABASE_KEY` 削除済)* | P, Pi, CF, GH | `04_PORTAL/src/lib/supabaseAdmin.ts`, `edgeTask.ts`<br>`05_PILOT/src/lib/supabaseClient.ts`, `proxy.ts`<br>`03_SYSTEMS/ktm_bot/src/utils/supabase.js`<br>`.github/workflows/` 9件 | **✅ 統一＆疎通検証完了（2026-12-08）**<br>全4か所統一・旧名削除済 |
+| *(削除)* | `DISCORD_KTM_CHANNEL_ID` (P) | *(削除済)* | 参照 0件 | **✅ 削除完了（2026-12-08）** |
+| *(Pi専用)* | `YOUTUBE_OAUTH_CLIENT_ID` (P)<br>`YOUTUBE_OAUTH_CLIENT_SECRET` (P)<br>`YOUTUBE_OAUTH_REFRESH_TOKEN` (P) | Pi のみ *(P削除済)* | `05_PILOT/src/app/api/youtube/*` のみ | **✅ P側残骸3件削除完了（2026-12-08）** |
+| **`YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID`** | *(Pに誤配置・Pi未設定)* | P *(Pi未設定)* | `05_PILOT/src/app/api/youtube/queue/route.ts`<br>`scripts/auto_close_terminal_errors.py` | **⏳ 保留**<br>Vercel上でコピー不可のため、YouTubeプレイリストURLまたはローカル`.env`からPiへ設定後にP側を削除 |
 
 ---
 

@@ -14,9 +14,9 @@ jobs:
     steps:
       - name: Check pending intros via Cloudflare Worker and trigger Vercel if needed
         env:
-          KTM_WORKER_URL: ${{ secrets.BOT_WORKER_URL || secrets.KTM_WORKER_URL }}
-          KTM_TRIGGER_KEY: ${{ secrets.BOT_TRIGGER_KEY || secrets.KTM_TRIGGER_KEY }}
-          VERCEL_CRON_SECRET: ${{ secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET }}
+          KTM_WORKER_URL: ${{ secrets.BOT_WORKER_URL }}
+          KTM_TRIGGER_KEY: ${{ secrets.BOT_TRIGGER_KEY }}
+          VERCEL_CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
           PORTAL_URL: https://my-work-8jbd.vercel.app
         run: |
