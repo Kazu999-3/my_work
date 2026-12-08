@@ -29,7 +29,11 @@ Bot 指示文45（`03_SYSTEMS/ktm_bot/docs/specs/45-secret-inventory-and-naming.
 2. GitHub Actions に「同名の古い残骸シークレット」が既に存在する場合、`secrets.NEW || secrets.OLD` と書くと移行前に残骸が優先されて本番が落ちる。`secrets.OLD || secrets.NEW` にし、新値設定と同時に旧名を削除することで無停止切替できる。
 3. Cloudflare Worker のような多ファイル参照環境では、エントリーポイント（`fetch` / `scheduled`）で `normalizeEnv(env)` を通して正規化すると、最小差分で全ハンドラにデュアル参照を安全に行き渡らせられる。
 
-- `[要検証]`: ユーザーによる `CRON_SECRET` 4か所ローテーション＋Portal再デプロイ完了後、`gh workflow run ktm-bot-cron-backup.yml -f mode=coach_daily` で HTTP 401 が解消し、振り返り生成が成功すること。
+- **CRON_SECRET ローテーション実測検証完了（15:04 JST）**:
+  - 4か所（Vercel Portal / Cloudflare Worker / GitHub Actions / Supabase Vault `vercel_cron_secret`）更新＋Portal再デプロイ完了後、本番経路で実測検証を実施。
+  - **Cloudflare Worker → Portal**（`coach_daily` / `bot_cron_runs` `id: 3975`）：**`status: success` / `httpStatus: 200`**（61,798ms）、未生成3試合（`JP1_617014052`, `JP1_617021571`, `JP1_617037216`）の振り返り生成を確認（残り0件）。
+  - **GitHub Actions → Portal**（`soloq-coach-poll.yml` / Run `47998708106`）：**`status=200` / `success: true`** を確認。
+  - ※15:00:20 の 401（`id: 3973`）は Vercel Portal 再デプロイの切替直前だったことによる一時的なタイミングズレと確定。
 - `[要検証]`: 残りの改名（`SUPABASE_SERVICE_ROLE_KEY`, `BOT_TRIGGER_KEY`, `BOT_WORKER_URL`, `GITHUB_ACTIONS_TOKEN`）および `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` の Pilot 移行・残骸削除完了後、旧名フォールバックを掃除して台帳を最終状態へ更新すること。
 
 ---

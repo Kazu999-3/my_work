@@ -44,7 +44,7 @@ tags: [Security, Infrastructure, Secrets, Ledger, SSoT]
 
 | 正式名（統一後） | 現在の別名・残骸 | 置き場所（現状） | 主なコード参照箇所 | ステータス / アクション |
 |---|---|---|---|---|
-| **`CRON_SECRET`** | `PORTAL_CRON_SECRET` (CF)<br>`VERCEL_CRON_SECRET` (GH)<br>`CRON_SECRET` (GH:旧残骸)<br>`vercel_cron_secret` (SV) | P, CF, GH, SV | `04_PORTAL/src/app/api/cron/*` 等12件<br>`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`.github/workflows/portal-weekly-crons.yml` 等5件<br>`04_PORTAL/supabase/migrations/93,96,100,115,116` | **🔄 ローテーション待ち**<br>4か所へ新値設定＋P再デプロイ＋旧名削除 |
+| **`CRON_SECRET`** | `vercel_cron_secret` (SV)<br>*(旧 `PORTAL_CRON_SECRET` / `VERCEL_CRON_SECRET` 削除済)* | P, CF, GH, SV | `04_PORTAL/src/app/api/cron/*` 等12件<br>`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`.github/workflows/portal-weekly-crons.yml` 等5件<br>`04_PORTAL/supabase/migrations/93,96,100,115,116` | **✅ ローテーション＆疎通検証完了（2026-12-08）**<br>4か所統一・Portal再デプロイ・HTTP 200実測済 |
 | **`BOT_TRIGGER_KEY`** | `KTM_TRIGGER_KEY` (GH)<br>`INTERNAL_GAS_SECRET` (CF) | P, CF, GH | `03_SYSTEMS/ktm_bot/src/index.js`<br>`04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **⏳ 移行準備済（デュアル参照）**<br>GHに新名作成→旧名/GAS名削除 |
 | **`BOT_WORKER_URL`** | `KTM_WORKER_URL` (GH) | P, GH | `04_PORTAL/src/app/api/cron/bot-backup/route.ts`<br>`.github/workflows/ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml` | **⏳ 移行準備済（デュアル参照）**<br>GHに新名作成→旧名削除 |
 | **`GITHUB_ACTIONS_TOKEN`** | `GH_ACTIONS_TOKEN` (P)<br>`github_dispatch_token` (SV) | P, CF, SV *(Pi未設定)* | `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`<br>`04_PORTAL/src/lib/edgeTask.ts`<br>`05_PILOT/src/app/api/admin/tasks/trigger`, `retry-all` | **⏳ 移行準備済（デュアル参照）**<br>Pへ新名作成（任意でPiへも）→旧名削除 |
