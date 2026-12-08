@@ -38,7 +38,8 @@ Bot 指示文45（`03_SYSTEMS/ktm_bot/docs/specs/45-secret-inventory-and-naming.
   - `SUPABASE_SERVICE_ROLE_KEY`（P/CF新名登録・旧 `SUPABASE_KEY` 2件削除）、`BOT_WORKER_URL`（GH登録・旧 `KTM_WORKER_URL` 削除）、`BOT_TRIGGER_KEY`（P/CF/GH3か所統一・旧 `KTM_TRIGGER_KEY` / `INTERNAL_GAS_SECRET` 削除）、`GITHUB_ACTIONS_TOKEN`（P新名登録・旧 `GH_ACTIONS_TOKEN` 削除）、および Portal 残骸4件（`DISCORD_KTM_CHANNEL_ID`, `YOUTUBE_OAUTH_*` 3件）の削除をすべて完了。
   - `onboarding-intro-watcher.yml`（Run `48015770391`）で新 `BOT_WORKER_URL` + 新 `BOT_TRIGGER_KEY` + 新 `SUPABASE_SERVICE_ROLE_KEY` による **HTTP 200（`ok: true, checked: 15`）** を実測確認。
   - ワークフロー6本および `ktm_bot` から完了分の旧名フォールバック参照を掃除し、`secrets-ledger.md` を最終状態（`status: verified`）へ更新。
-- `[要検証]`: `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` は Vercel 上で値コピー不可だったため未移行（YouTube プレイリスト URL またはローカル `.env` から `ktm-pilot` へ登録後、`my-work-8jbd` 側を削除する）。`DISCORD_TOKEN`（CF）は Bot 切断回避のため次回更新時までデュアル参照維持。
+  - `YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID` も `ktm-pilot` へ移行登録完了し、`my-work-8jbd` 側の誤配置を削除。
+- `[要検証]`: `DISCORD_TOKEN`（CF）のみ Bot 切断回避のため次回更新時までデュアル参照維持。
 
 ---
 

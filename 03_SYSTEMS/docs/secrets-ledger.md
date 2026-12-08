@@ -52,7 +52,7 @@ tags: [Security, Infrastructure, Secrets, Ledger, SSoT]
 | **`SUPABASE_SERVICE_ROLE_KEY`** | *(旧 `SUPABASE_KEY` 削除済)* | P, Pi, CF, GH | `04_PORTAL/src/lib/supabaseAdmin.ts`, `edgeTask.ts`<br>`05_PILOT/src/lib/supabaseClient.ts`, `proxy.ts`<br>`03_SYSTEMS/ktm_bot/src/utils/supabase.js`<br>`.github/workflows/` 9件 | **✅ 統一＆疎通検証完了（2026-12-08）**<br>全4か所統一・旧名削除済 |
 | *(削除)* | `DISCORD_KTM_CHANNEL_ID` (P) | *(削除済)* | 参照 0件 | **✅ 削除完了（2026-12-08）** |
 | *(Pi専用)* | `YOUTUBE_OAUTH_CLIENT_ID` (P)<br>`YOUTUBE_OAUTH_CLIENT_SECRET` (P)<br>`YOUTUBE_OAUTH_REFRESH_TOKEN` (P) | Pi のみ *(P削除済)* | `05_PILOT/src/app/api/youtube/*` のみ | **✅ P側残骸3件削除完了（2026-12-08）** |
-| **`YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID`** | *(Pに誤配置・Pi未設定)* | P *(Pi未設定)* | `05_PILOT/src/app/api/youtube/queue/route.ts`<br>`scripts/auto_close_terminal_errors.py` | **⏳ 保留**<br>Vercel上でコピー不可のため、YouTubeプレイリストURLまたはローカル`.env`からPiへ設定後にP側を削除 |
+| **`YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID`** | *(P側誤配置削除済・Piへ移行済)* | Pi のみ | `05_PILOT/src/app/api/youtube/queue/route.ts`<br>`scripts/auto_close_terminal_errors.py` | **✅ 移行＆P側削除完了（2026-12-08）** |
 
 ---
 
