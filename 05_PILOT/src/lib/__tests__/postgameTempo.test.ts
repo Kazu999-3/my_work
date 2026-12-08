@@ -171,7 +171,7 @@ describe('Postgame Tempo: 重傷判定改善・味方デス・カジャ検知テ
     const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
     const cj = report.prescriptions?.find((p) => p.id === 'counter_jungle');
     assert.ok(cj);
-    assert.match(cj.title, /無理な縦割り禁止/);
+    assert.match(cj.title, /割り切り対象/);
     assert.match(cj.triggerEvidence, /13:30に味方デス/);
   });
 
@@ -190,8 +190,9 @@ describe('Postgame Tempo: 重傷判定改善・味方デス・カジャ検知テ
     const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
     const lr = report.prescriptions?.find((p) => p.id === 'low_gold_recall');
     assert.ok(lr);
-    assert.match(lr.title, /小競り合い被弾/);
+    assert.match(lr.title, /対人交戦→強制帰還/);
     assert.match(lr.triggerEvidence, /対人交戦あり/);
+    assert.match(lr.actionRule, /仕掛けたか／襲われたか/);
   });
 
   test('所持金500G未満の細切れリコール・20分以降のCW空白・序盤味方8デス以上で各処方箋が生成されること', () => {

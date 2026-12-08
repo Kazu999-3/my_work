@@ -617,17 +617,19 @@ export function analyzePostgameTempo(
           : allyDeathsNearby > 0
           ? `直前味方デス${allyDeathsNearby}件`
           : '交戦なし';
-      return `${r.timeStr}(${r.goldBefore}G・${reasonTag})`;
+      const area = classifyMapArea(frames[m]?.participantFrames?.[myPid]?.position, me.teamId);
+      const areaStr = area ? `・${area}` : '';
+      return `${r.timeStr}(${r.goldBefore}G・${reasonTag}${areaStr})`;
     });
 
     if (hadSkirmish) {
       prescriptions.push({
         id: 'low_gold_recall',
         severity: 'high',
-        title: '500G未満での小競り合い被弾→強制帰還を防ぐ',
+        title: '500G未満での対人交戦→強制帰還の原因を切り分ける',
         triggerEvidence: `${details.join(' / ')}（直前の対人交戦に伴う低ゴールド帰還）`,
         actionRule:
-          '所持金500G未満のタイミングで勝算の薄い小競り合い・ガンクに突っ込んでHPを削られた可能性が高い。800〜1,200G溜まるまでは無理な交戦を避け、HPを保ったままファームを完走してから1回で帰還する。',
+          '該当時刻のリプレイを30秒だけ見て「仕掛けたか／襲われたか」を切り分ける。①自分から仕掛けたなら500G未満での勝算の薄い交戦を抑え800〜1,200G帯まで完走、②襲われたなら敵JGの位置予測・入口ワード・遭遇時の距離管理（スキル温存）を修正する。',
       });
     } else if (hadAllyDeathBefore) {
       prescriptions.push({
@@ -707,9 +709,9 @@ export function analyzePostgameTempo(
       prescriptions.push({
         id: 'counter_jungle',
         severity: 'medium',
-        title: `自陣${firstInvade.side}森カジャ時、逆サイド(${oppSide})主導権なし→無理な縦割り禁止`,
+        title: `自陣${firstInvade.side}森カジャ：逆サイド(${oppSide})も主導権なし（割り切り対象）`,
         triggerEvidence: `${evList} ／ 逆サイド${oppSide}は主導権なし（${blockReasons}）`,
-        actionRule: `逆サイド（${oppSide}）にレーン主導権が無いため、無理に敵森へ縦割り侵入すると挟まれてデスする危険な状況。敵森へは入らず、安全圏のミニオン処理・視界確保・次のオブジェクト湧き逆算に割り切るのが正解。`,
+        actionRule: `逆サイド（${oppSide}）にもレーン主導権が無いため縦割り侵入は危険。この瞬間単体は盤面上の必然的な失点として割り切り（反省対象から外してOK）、無理に突っ込まず安全圏のミニオン処理・視界確保・次のオブジェクト準備へ切り替える。`,
       });
     }
   }
