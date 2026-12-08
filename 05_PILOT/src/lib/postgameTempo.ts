@@ -30,6 +30,20 @@ const LOSS_CS_PER_MIN = -3;
 /** 回復主体の敵: 試合全体の回復量中央値のこの倍率以上、かつ毎分この量以上 */
 const HEAVY_HEAL_MEDIAN_RATIO = 2;
 const HEAVY_HEAL_PER_MIN = 400;
+/**
+ * 戦闘中サステイン主体でない敵（JGペット回復や通常ライフスティールで totalHeal が増えるケース）向けの厳格基準。
+ * Riot API の totalHeal にはジャングルペット・スマイト・ミニオンLS・ベース回復が含まれるため、
+ * Khazix / Zeri / Lillia 等への重傷誤推奨を防ぐ。
+ */
+const NON_HEALER_MEDIAN_RATIO = 2.5;
+const NON_HEALER_PER_MIN = 750;
+const NON_HEALER_JG_PER_MIN = 900;
+const COMBAT_HEALER_CHAMPIONS = new Set([
+  'Aatrox', 'Briar', 'DrMundo', 'Fiddlesticks', 'Hecarim', 'Illaoi',
+  'Kayn', 'Maokai', 'Nami', 'Nilah', 'Nunu', 'Olaf', 'Renekton',
+  'Samira', 'Seraphine', 'Sona', 'Soraka', 'Swain', 'Sylas',
+  'Trundle', 'Vladimir', 'Volibear', 'Warwick', 'Yuumi', 'Zac',
+]);
 /** 靴の属性ミスマッチ判定: 敵のダメージのうちこの割合以上が片方の属性 */
 const DAMAGE_SKEW_RATIO = 0.6;
 /** 上位靴（2段階目）の完成目安（分） */
@@ -164,6 +178,7 @@ export interface PostgameTempoReport {
     lossSegments: TempoLossSegment[];
     breakdown: { cause: MinuteRow['cause']; minutes: number; csDiff: number; goldDiff: number }[];
     final: { csDiff: number | null; goldDiff: number | null; xpDiff: number | null };
+    invadeEvents?: { minute: number; enemyJgCsDelta: number }[];
   };
   recalls: RecallTempo[];
   buildAudit: {
@@ -187,6 +202,23 @@ const MONSTER_LABEL: Record<string, string> = {
   BARON_NASHOR: 'バロン',
   ATAKHAN: 'アタカン',
 };
+
+/** サモナーズリフト座標（0〜14870）から簡易エリア名を返す */
+function classifyMapArea(pos: { x?: number; y?: number } | undefined, myTeamId: number): string {
+  if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') return '';
+  const { x, y } = pos;
+  const inBlueBase = x < 3500 && y < 3500;
+  const inRedBase = x > 11400 && y > 11400;
+  if (inBlueBase) return myTeamId === 100 ? '自陣ベース' : '敵陣ベース';
+  if (inRedBase) return myTeamId === 200 ? '自陣ベース' : '敵陣ベース';
+  if (x < 2500 || y > 12400) return 'TOP';
+  if (y < 2500 || x > 12400) return 'BOT';
+  if (Math.abs(x - y) < 1300) return 'MID';
+  if (Math.abs(x + y - 14870) < 1500) return 'リバー';
+  const isBlueSide = x + y < 14870;
+  const isAllySide = myTeamId === 100 ? isBlueSide : !isBlueSide;
+  return isAllySide ? '自陣森' : '敵陣森';
+}
 
 interface Purchase { itemId: number; ts: number }
 
@@ -255,6 +287,8 @@ export function analyzePostgameTempo(
   }
   const allyPids = match.participants.filter((p) => p.teamId === me.teamId).map((p) => pidOf(p.puuid)).filter((x): x is number => !!x);
   const enemyPids = match.participants.filter((p) => p.teamId !== me.teamId).map((p) => pidOf(p.puuid)).filter((x): x is number => !!x);
+  const enemyJg = match.participants.find((p) => p.teamId !== me.teamId && p.lane === 'JUNGLE') || null;
+  const enemyJgPid = enemyJg ? pidOf(enemyJg.puuid) : undefined;
 
   const kills = events.filter((e) => e.type === 'CHAMPION_KILL');
   const deathTimesOf = (pid: number) => kills.filter((e) => e.victimId === pid).map((e) => e.timestamp as number);
@@ -263,6 +297,7 @@ export function analyzePostgameTempo(
     const pf = frames[min]?.participantFrames?.[pid];
     return pf ? (pf.minionsKilled || 0) + (pf.jungleMinionsKilled || 0) : 0;
   };
+  const jgCsAt = (min: number, pid: number) => frames[min]?.participantFrames?.[pid]?.jungleMinionsKilled ?? 0;
   const goldAt = (min: number, pid: number) => frames[min]?.participantFrames?.[pid]?.totalGold ?? 0;
   const xpAt = (min: number, pid: number) => frames[min]?.participantFrames?.[pid]?.xp ?? 0;
   const curGoldAt = (min: number, pid: number) => frames[min]?.participantFrames?.[pid]?.currentGold ?? null;
@@ -312,6 +347,7 @@ export function analyzePostgameTempo(
   const myDeathTimes = deathTimesOf(myPid);
   const myRecallTimes = myTrips.filter((t) => t.kind === 'recall').map((t) => t.startMs);
   const rows: MinuteRow[] = [];
+  const invadeEvents: { minute: number; enemyJgCsDelta: number }[] = [];
   for (let m = 1; m <= untilMin; m++) {
     const lo = (m - 1) * 60000;
     const hi = m * 60000;
@@ -323,6 +359,22 @@ export function analyzePostgameTempo(
       else if (k.killerId === myPid) push(k.timestamp, '⚔️', `キル（${champOfPid.get(k.victimId) || '?'}）`);
       else if (k.assistingParticipantIds?.includes(myPid)) push(k.timestamp, '🤝', `アシスト（${champOfPid.get(k.victimId) || '?'}）`);
       else if (oppPid && k.victimId === oppPid) push(k.timestamp, '🎯', `対面デス`);
+      else if (allyPids.includes(k.victimId)) {
+        const area = classifyMapArea(k.position, me.teamId);
+        const byEnemyJg =
+          !!enemyJgPid && (k.killerId === enemyJgPid || k.assistingParticipantIds?.includes(enemyJgPid));
+        const tags = [area, byEnemyJg ? '敵JG関与' : ''].filter(Boolean).join('・');
+        push(k.timestamp, '⚠️', `味方${champOfPid.get(k.victimId) || '?'}デス${tags ? `（${tags}）` : ''}`);
+      }
+    }
+    // 自分がJGのとき、敵JGが自陣森に侵入して中立CSを増やしていたらカジャ疑いとして記録
+    if (me.lane === 'JUNGLE' && enemyJgPid && m >= 2) {
+      const enemyJgFrame = frames[m]?.participantFrames?.[enemyJgPid];
+      const dEnemyJgCs = jgCsAt(m, enemyJgPid) - jgCsAt(m - 1, enemyJgPid);
+      if (enemyJgFrame?.position && classifyMapArea(enemyJgFrame.position, me.teamId) === '自陣森' && dEnemyJgCs >= 2) {
+        invadeEvents.push({ minute: m, enemyJgCsDelta: dEnemyJgCs });
+        timed.push({ ts: hi, text: `🚨 ${m}:00 敵JG自陣侵入（カジャ疑い: +${dEnemyJgCs}CS）` });
+      }
     }
     for (const t of myTrips) {
       if (t.kind !== 'start' && t.startMs > lo && t.startMs <= hi) {
@@ -456,7 +508,13 @@ export function analyzePostgameTempo(
     .filter((p) => p.teamId !== me.teamId)
     .filter((p) => {
       const h = p.rawTotalHeal ?? 0;
-      return h >= medianHeal * HEAVY_HEAL_MEDIAN_RATIO && h / Math.max(1, durationMin) >= HEAVY_HEAL_PER_MIN;
+      const perMin = h / Math.max(1, durationMin);
+      if (COMBAT_HEALER_CHAMPIONS.has(p.championName)) {
+        return h >= medianHeal * HEAVY_HEAL_MEDIAN_RATIO && perMin >= HEAVY_HEAL_PER_MIN;
+      }
+      // 戦闘中サステイン主体外の敵（JGペット回復や通常LSによる誤判定を防ぐ）
+      const minPerMin = p.lane === 'JUNGLE' ? NON_HEALER_JG_PER_MIN : NON_HEALER_PER_MIN;
+      return h >= medianHeal * NON_HEALER_MEDIAN_RATIO && perMin >= minPerMin;
     })
     .sort((a, b) => (b.rawTotalHeal ?? 0) - (a.rawTotalHeal ?? 0));
 
@@ -469,7 +527,7 @@ export function analyzePostgameTempo(
     .sort((a, b) => a.buy!.ts - b.buy!.ts);
 
   const gwDetails: string[] = [];
-  gwDetails.push(`回復量の試合中央値: ${Math.round(medianHeal).toLocaleString()}（回復主体の基準: その${HEAVY_HEAL_MEDIAN_RATIO}倍以上かつ毎分${HEAVY_HEAL_PER_MIN}以上）`);
+  gwDetails.push(`回復量の試合中央値: ${Math.round(medianHeal).toLocaleString()}（戦闘中回復主体: ${HEAVY_HEAL_MEDIAN_RATIO}倍以上かつ毎分${HEAVY_HEAL_PER_MIN}以上／それ以外はペット回復等の誤判定防止のため厳格基準）`);
   for (const h of heavyHealers) {
     gwDetails.push(`回復主体の敵: ${h.championName} ${Math.round(h.rawTotalHeal ?? 0).toLocaleString()}（毎分 ${Math.round((h.rawTotalHeal ?? 0) / Math.max(1, durationMin))}）`);
   }
@@ -532,6 +590,7 @@ export function analyzePostgameTempo(
         goldDiff: lastRow?.goldDiff ?? null,
         xpDiff: lastRow?.xpDiff ?? null,
       },
+      invadeEvents,
     },
     recalls,
     buildAudit: { boots, grievousWounds },

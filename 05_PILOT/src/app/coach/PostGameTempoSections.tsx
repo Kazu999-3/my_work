@@ -60,8 +60,19 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
                   ))}
                 </div>
                 <p className="text-[10px] text-stone-500 leading-relaxed">
-                  各分の「対面との差の増減」を、その分と直前1分に自分のデス/帰還があったかで3つに振り分けて合計しています。
+                  各分の「対面との差の増減」を、その分と直前1分に自分のデス/帰還があったかで3つに振り分けて合計しています。出来事欄には味方デス（エリア・敵JG関与）や敵JGの自陣森侵入（カジャ疑い）も表示します。
                 </p>
+
+                {report.replay.invadeEvents && report.replay.invadeEvents.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-800/60 text-[11px] text-amber-200 flex flex-wrap items-center gap-2">
+                    <span className="font-bold">🚨 カジャ疑い検知（15分まで {report.replay.invadeEvents.length}回）:</span>
+                    {report.replay.invadeEvents.map((ev) => (
+                      <span key={ev.minute} className="px-2 py-0.5 rounded bg-amber-900/50 font-mono text-[10px]">
+                        {ev.minute}:00 (+{ev.enemyJgCsDelta}CS)
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {/* ロス区間 */}
                 <div className="space-y-2">

@@ -1,0 +1,148 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { analyzePostgameTempo, type ItemMeta } from '../postgameTempo';
+
+describe('Postgame Tempo: 重傷判定改善・味方デス・カジャ検知テスト', () => {
+  const itemMeta = new Map<number, ItemMeta>([
+    [3075, { name: 'ソーンメイル', bootsTier: 0, armor: 75, magicResist: 0, appliesWounds: true }],
+    [3047, { name: 'プレート スチールキャップ', bootsTier: 2, armor: 25, magicResist: 0, appliesWounds: false }],
+  ]);
+
+  function buildBaseMatch(enemyOverrides: Partial<any>[] = []) {
+    const basePart = (overrides: Partial<any>) => ({
+      puuid: 'p',
+      riotIdName: 'n',
+      riotIdTagline: 'JP1',
+      championName: 'Dummy',
+      teamId: 100,
+      kills: 2,
+      deaths: 2,
+      assists: 5,
+      visionScore: 20,
+      totalMinionsKilled: 100,
+      neutralMinionsKilled: 0,
+      damageDealtToChampions: 10000,
+      totalDamageTaken: 15000,
+      damageDealtToObjectives: 3000,
+      totalHeal: 3000,
+      rawTotalHeal: 3000,
+      damageSelfMitigated: 5000,
+      physicalDamageDealtToChampions: 5000,
+      magicDamageDealtToChampions: 5000,
+      trueDamageDealtToChampions: 0,
+      goldEarned: 10000,
+      win: false,
+      lane: 'TOP',
+      ...overrides,
+    });
+
+    const allies = [
+      basePart({ puuid: 'me', championName: 'Sion', teamId: 100, lane: 'JUNGLE', rawTotalHeal: 12000 }),
+      basePart({ puuid: 'ally-top', championName: 'Yorick', teamId: 100, lane: 'TOP', rawTotalHeal: 4000 }),
+      basePart({ puuid: 'ally-mid', championName: 'Ryze', teamId: 100, lane: 'MIDDLE', rawTotalHeal: 3000 }),
+      basePart({ puuid: 'ally-adc', championName: 'Jhin', teamId: 100, lane: 'BOTTOM', rawTotalHeal: 2500 }),
+      basePart({ puuid: 'ally-sup', championName: 'Thresh', teamId: 100, lane: 'UTILITY', rawTotalHeal: 2000 }),
+    ];
+
+    const defaultEnemies = [
+      basePart({ puuid: 'enemy-jg', championName: 'Khazix', teamId: 200, lane: 'JUNGLE', rawTotalHeal: 17333 }),
+      basePart({ puuid: 'enemy-top', championName: 'KSante', teamId: 200, lane: 'TOP', rawTotalHeal: 5000 }),
+      basePart({ puuid: 'enemy-mid', championName: 'Vex', teamId: 200, lane: 'MIDDLE', rawTotalHeal: 3500 }),
+      basePart({ puuid: 'enemy-adc', championName: 'Zeri', teamId: 200, lane: 'BOTTOM', rawTotalHeal: 15726 }),
+      basePart({ puuid: 'enemy-sup', championName: 'Leona', teamId: 200, lane: 'UTILITY', rawTotalHeal: 3000 }),
+    ];
+
+    const enemies = defaultEnemies.map((e, i) => ({ ...e, ...(enemyOverrides[i] || {}) }));
+
+    return {
+      matchId: 'JP1_TEST',
+      gameDuration: 2043, // 34分03秒
+      gameStartTimestamp: Date.now(),
+      participants: [...allies, ...enemies],
+    };
+  }
+
+  function buildTimeline(opts: { events?: any[]; enemyJgPositions?: Record<number, { x: number; y: number; jgCs: number }> } = {}) {
+    const participants = [
+      { participantId: 1, puuid: 'me' },
+      { participantId: 2, puuid: 'ally-top' },
+      { participantId: 3, puuid: 'ally-mid' },
+      { participantId: 4, puuid: 'ally-adc' },
+      { participantId: 5, puuid: 'ally-sup' },
+      { participantId: 6, puuid: 'enemy-jg' },
+      { participantId: 7, puuid: 'enemy-top' },
+      { participantId: 8, puuid: 'enemy-mid' },
+      { participantId: 9, puuid: 'enemy-adc' },
+      { participantId: 10, puuid: 'enemy-sup' },
+    ];
+    const frames = [];
+    for (let m = 0; m <= 16; m++) {
+      const eOverride = opts.enemyJgPositions?.[m];
+      frames.push({
+        timestamp: m * 60_000,
+        participantFrames: {
+          1: { participantId: 1, totalGold: 500 + m * 350, currentGold: 400, minionsKilled: 0, jungleMinionsKilled: m * 6, xp: m * 400, position: { x: 4000, y: 7000 } },
+          6: {
+            participantId: 6,
+            totalGold: 500 + m * 350,
+            currentGold: 400,
+            minionsKilled: 0,
+            jungleMinionsKilled: eOverride ? eOverride.jgCs : m * 6,
+            xp: m * 400,
+            position: eOverride ? { x: eOverride.x, y: eOverride.y } : { x: 11000, y: 8000 }, // デフォルトは敵陣(Red)森
+          },
+        },
+        events: (opts.events || []).filter((e) => e.timestamp > (m - 1) * 60_000 && e.timestamp <= m * 60_000),
+      });
+    }
+    return { info: { participants, frames } };
+  }
+
+  test('Khazix(JG 509/分) と Zeri(ADC 462/分) のみの試合では重傷不要と判定されること', () => {
+    const match = buildBaseMatch();
+    const timeline = buildTimeline();
+    const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
+
+    assert.equal(report.buildAudit.grievousWounds.status, 'good');
+    assert.match(report.buildAudit.grievousWounds.verdict, /不要/);
+  });
+
+  test('Aatrox(TOP 752/分) のような明確な戦闘中回復主体がいる場合は重傷が必要と判定されること', () => {
+    const match = buildBaseMatch([
+      {},
+      { championName: 'Aatrox', rawTotalHeal: 25600 }, // 約752/分
+    ]);
+    const timeline = buildTimeline();
+    const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
+
+    assert.equal(report.buildAudit.grievousWounds.status, 'warn');
+    assert.match(report.buildAudit.grievousWounds.verdict, /Aatrox/);
+  });
+
+  test('15分テンポ逆再生に味方デス（エリア・敵JG関与）と敵JGの自陣森侵入（カジャ疑い）が記録されること', () => {
+    const match = buildBaseMatch();
+    const timeline = buildTimeline({
+      events: [
+        {
+          type: 'CHAMPION_KILL',
+          timestamp: 6 * 60_000 - 20_000, // 5:40 (6分行)
+          victimId: 2, // 味方Yorick
+          killerId: 7, // 敵TOP
+          assistingParticipantIds: [6], // 敵JG関与
+          position: { x: 1800, y: 13200 }, // TOPレーン
+        },
+      ],
+      enemyJgPositions: {
+        6: { x: 4200, y: 7800, jgCs: 36 }, // Blue自陣森 (x+y=12000 < 14870) で前分30→36 (+6CS)
+      },
+    });
+
+    const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
+    const min6 = report.replay.rows.find((r) => r.minute === 6);
+    assert.ok(min6);
+    assert.ok(min6.events.some((e) => e.includes('味方Yorickデス（TOP・敵JG関与）')));
+    assert.ok(min6.events.some((e) => e.includes('敵JG自陣侵入（カジャ疑い: +6CS）')));
+    assert.equal(report.replay.invadeEvents?.length, 1);
+    assert.equal(report.replay.invadeEvents?.[0].minute, 6);
+  });
+});

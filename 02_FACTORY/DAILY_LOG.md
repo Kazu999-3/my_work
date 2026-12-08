@@ -1,5 +1,33 @@
 ## 📅 2026-12-08（火）
 
+### 🔧 【05_PILOT】直近ソロQ3戦分析 ＆ 試合後詳細分析の3点改善（HTTP 422解消・重傷誤判定防止・味方デス/カジャ検知）
+
+**概要**:
+`Kazurin#4036` の直近ソロキュー3戦（`JP1_617037216` Swain SUP / `JP1_617021571` Sion JG / `JP1_617014052` Zyra JG）をパイロット画面上で深掘り分析した過程で発覚した3つの実戦・システム課題を修正・強化した。
+
+1. **原因と設計判断（採用 / 不採用）**:
+   - **修正①（`/api/lol/lane-diff` & `/api/lol/tactic-verify` の HTTP 422 解消）**: `fetchMatchDetails()` が返すフラット形式 `MatchResult`（`participants` / `gameDuration` / `lane`）と、解析側が期待していた生 Match-V5 形式（`info.participants` / `participantId` / `teamPosition`）の型不一致で全試合 422 になっていた問題を修正。両形式の後方互換を維持し、`riot.ts` の `ParticipantStats` にも `participantId` を保持するよう改善。
+   - **修正②（ビルド監査の重傷誤判定防止）**: Riot API の `totalHeal` には JGペット・スマイト・通常LS回復が合算されるため、Khazix（509/分）や Zeri（462/分）に対して重傷を誤推奨していた問題を修正。戦闘中サステイン主体チャンピオン（`COMBAT_HEALER_CHAMPIONS`）には通常基準（2倍・400/分）、それ以外には厳格基準（2.5倍・750/分、JGは900/分）を適用するハイブリッド判定を採用。
+   - **修正③（15分テンポ逆再生への味方デス＆敵JGカジャ検知追加）**: `postgameTempo.ts` の各分出来事欄に味方デス（座標エリア＋敵JG関与タグ）と、敵JGの自陣森侵入＋中立CS+2以上増加によるカジャ疑い検知（`invadeEvents` ＆ `PostGameTempoSections.tsx` バッジ）を追加。
+   - **不採用（没理由）**: チャンピオン名リストのみで重傷要否を決める案は新パッチや低回復試合への追従性が落ちるため不採用とし、実測回復量とのハイブリッド基準とした。
+2. **変更・新規ファイル**:
+   - `05_PILOT/src/lib/riot.ts`
+   - `05_PILOT/src/lib/laneDiffAnalyzer.ts` & `05_PILOT/src/lib/__tests__/laneDiffAnalyzer.test.ts`
+   - `05_PILOT/src/lib/tacticVerifier.ts` & `05_PILOT/src/lib/__tests__/tacticVerifier.test.ts`（新規）
+   - `05_PILOT/src/lib/postgameTempo.ts` & `05_PILOT/src/lib/__tests__/postgameTempo.test.ts`（新規）
+   - `05_PILOT/src/app/coach/PostGameTempoSections.tsx`
+3. **検証結果**:
+   - `05_PILOT`: `npm test` **166 / 166 PASS**（fail 0）、`npx tsc --noEmit` ゼロエラー、`npm run build` 成功。
+
+**再利用可能な3行ナレッジ**:
+1. `fetchMatchDetails()` は Match-V5 生JSONをフラット化した `MatchResult` を返すため、新しい解析関数を追加する際は `info.participants` ではなくフラット形式（または両対応）で受け取り、必ず実データ形状の回帰テストを置く。
+2. Riot API の `totalHeal`（`rawTotalHeal`）には JGペット・スマイト・ミニオンLS回復がすべて合算されるため、中央値倍率だけで重傷推奨を判定すると JG 全員や終盤 ADC で必ず誤爆する。
+3. 15分テンポ逆再生に「味方デス（エリア＋敵JG関与）」と「敵JGの自陣森侵入＋中立CS増（カジャ疑い）」を載せることで、細切れリコールや序盤CSロスの背景をリプレイを開かずに一次切り分けできる。
+
+- `[要検証]`: Vercel（`ktm-pilot`）デプロイ反映後、`/coach?tab=postgame` で `JP1_617021571`（Sion戦）と `JP1_617014052`（Zyra戦）を開き、`LaneDiffCard`・`TacticScoreCard` の表示復活、Sion戦の重傷「不要」判定、およびZyra戦の6分台の味方デス・カジャ表示を実機確認。
+
+---
+
 ### 🔐 【全システム横断】シークレット棚卸し台帳の作成 ＆ デュアル参照移行準備（Bot 指示文45 Phase 1〜Phase 2 Step 1）
 
 **概要**:

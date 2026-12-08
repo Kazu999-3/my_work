@@ -17,6 +17,7 @@ export class RiotRateLimitError extends Error {
 }
 
 interface ParticipantStats {
+  participantId?: number;
   puuid: string;
   riotIdName: string;
   riotIdTagline: string;
@@ -226,7 +227,8 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     return 'MIDDLE';
   };
 
-  const participants: ParticipantStats[] = data.info.participants.map((p: any) => ({
+  const participants: ParticipantStats[] = data.info.participants.map((p: any, idx: number) => ({
+    participantId: typeof p.participantId === 'number' ? p.participantId : idx + 1,
     puuid: p.puuid,
     riotIdName: p.riotIdGameName || p.summonerName,
     riotIdTagline: p.riotIdTagline || '',

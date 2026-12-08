@@ -33,18 +33,28 @@ export function verifyMatchTactics(
   timelineData: any,
   puuid: string
 ): TacticVerificationReport | null {
-  if (!matchDetails || !matchDetails.info || !timelineData || !timelineData.info) {
+  // Riot Match-V5 生形式 (matchDetails.info.participants) と
+  // fetchMatchDetails() のフラット形式 (matchDetails.participants) の両方に対応
+  const participants: any[] | undefined =
+    matchDetails?.info?.participants || matchDetails?.participants;
+  if (!Array.isArray(participants) || participants.length === 0 || !timelineData || !timelineData.info) {
     return null;
   }
 
-  const participant = matchDetails.info.participants?.find((p: any) => p.puuid === puuid);
-  if (!participant) return null;
+  const participantIdx = participants.findIndex((p: any) => p.puuid === puuid);
+  if (participantIdx < 0) return null;
+  const participant = participants[participantIdx];
 
-  const participantId = participant.participantId;
+  const timelineParticipants: any[] = timelineData.info.participants || [];
+  const participantId: number =
+    typeof participant.participantId === 'number'
+      ? participant.participantId
+      : (timelineParticipants.find((tp: any) => tp.puuid === puuid)?.participantId ?? participantIdx + 1);
   const championName = participant.championName || 'Unknown';
   const win = Boolean(participant.win);
   const frames = timelineData.info.frames || [];
-  const durationMin = Math.max(1, (matchDetails.info.gameDuration || 0) / 60);
+  const rawDuration = matchDetails?.info?.gameDuration ?? matchDetails?.gameDuration ?? 0;
+  const durationMin = Math.max(1, rawDuration / 60);
 
   const rules: TacticRuleCheck[] = [];
 
@@ -118,7 +128,10 @@ export function verifyMatchTactics(
     csAt10 = (participant.totalMinionsKilled || 0) + (participant.neutralMinionsKilled || 0);
   }
 
-  const isSupport = participant.teamPosition === 'UTILITY' || participant.individualPosition === 'UTILITY';
+  const isSupport =
+    participant.teamPosition === 'UTILITY' ||
+    participant.individualPosition === 'UTILITY' ||
+    participant.lane === 'UTILITY';
   const farmComplied = isSupport || csAt10 >= 65;
 
   rules.push({

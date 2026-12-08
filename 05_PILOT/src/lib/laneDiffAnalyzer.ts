@@ -78,32 +78,51 @@ export function analyzeLaneBreakdown(
   timelineData: any,
   targetPuuid: string
 ): LaneDiffReport | null {
-  if (!matchDetails?.info?.participants || !timelineData?.info?.frames) {
+  // Riot Match-V5 生形式 (matchDetails.info.participants) と
+  // fetchMatchDetails() のフラット形式 (matchDetails.participants) の両方に対応
+  const participants: any[] | undefined =
+    matchDetails?.info?.participants || matchDetails?.participants;
+  if (!Array.isArray(participants) || participants.length === 0 || !timelineData?.info?.frames) {
     return null;
   }
 
-  const participants: any[] = matchDetails.info.participants;
-  const self = participants.find((p: any) => p.puuid === targetPuuid);
-  if (!self) return null;
+  const timelineParticipants: any[] = timelineData?.info?.participants || [];
+  const resolveParticipantId = (p: any, idx: number): number => {
+    if (typeof p.participantId === 'number') return p.participantId;
+    const tl = timelineParticipants.find((tp: any) => tp.puuid === p.puuid);
+    if (typeof tl?.participantId === 'number') return tl.participantId;
+    return idx + 1;
+  };
+  const resolveRole = (p: any): string =>
+    p.teamPosition || p.individualPosition || p.lane || 'UNKNOWN';
 
-  const selfId = self.participantId;
+  const selfIdx = participants.findIndex((p: any) => p.puuid === targetPuuid);
+  if (selfIdx < 0) return null;
+  const self = participants[selfIdx];
+
+  const selfId = resolveParticipantId(self, selfIdx);
   const selfTeamId = self.teamId;
-  const selfRole = self.teamPosition || self.individualPosition || 'UNKNOWN';
+  const selfRole = resolveRole(self);
 
   // 対面プレイヤーの特定 (同じレーン・ロールの敵チームプレイヤー)
-  let enemy = participants.find(
-    (p: any) => p.teamId !== selfTeamId && (p.teamPosition === selfRole || p.individualPosition === selfRole)
+  let enemyIdx = participants.findIndex(
+    (p: any) => p.teamId !== selfTeamId && resolveRole(p) === selfRole && selfRole !== 'UNKNOWN'
   );
 
   // ポジション一致で見つからない場合は、敵チームの同じインデックス（1〜5 vs 6〜10）でフォールバック
-  if (!enemy) {
-    const selfIdxInTeam = participants.filter((p: any) => p.teamId === selfTeamId).findIndex((p: any) => p.participantId === selfId);
+  if (enemyIdx < 0) {
+    const selfTeamList = participants.filter((p: any) => p.teamId === selfTeamId);
+    const selfIdxInTeam = selfTeamList.findIndex((p: any) => p.puuid === targetPuuid);
     const enemies = participants.filter((p: any) => p.teamId !== selfTeamId);
-    enemy = enemies[selfIdxInTeam] || enemies[0];
+    const fallbackEnemy = enemies[selfIdxInTeam] || enemies[0];
+    if (fallbackEnemy) {
+      enemyIdx = participants.findIndex((p: any) => p.puuid === fallbackEnemy.puuid);
+    }
   }
 
-  if (!enemy) return null;
-  const enemyId = enemy.participantId;
+  if (enemyIdx < 0) return null;
+  const enemy = participants[enemyIdx];
+  const enemyId = resolveParticipantId(enemy, enemyIdx);
 
   // 0〜14分（最大15フレーム）の毎分スナップショットを抽出
   const frames: any[] = timelineData.info.frames;
@@ -301,7 +320,7 @@ export function analyzeLaneBreakdown(
   }
 
   return {
-    matchId: matchDetails.metadata?.matchId || matchDetails.info?.gameId || 'unknown',
+    matchId: matchDetails.metadata?.matchId || matchDetails.matchId || matchDetails.info?.gameId || 'unknown',
     selfParticipantId: selfId,
     enemyParticipantId: enemyId,
     selfRole,

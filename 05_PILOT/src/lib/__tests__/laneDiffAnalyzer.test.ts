@@ -153,4 +153,37 @@ describe('Lane Diff & Breakdown Analyzer Tests', () => {
     assert.equal(report.turningPoint.isPositive, true);
     assert.match(report.turningPoint.title, /ソロキル/);
   });
+
+  test('fetchMatchDetails() が返すフラットな MatchResult 形式でも正常に解析できること（422回帰テスト）', () => {
+    const flatMatch = {
+      matchId: 'JP1_617021571',
+      gameDuration: 2043,
+      participants: [
+        { puuid: dummyPuuid, teamId: 100, lane: 'JUNGLE', championName: 'Sion' },
+        { puuid: 'p2', teamId: 100, lane: 'TOP', championName: 'Garen' },
+        { puuid: dummyEnemyPuuid, teamId: 200, lane: 'JUNGLE', championName: 'Khazix' },
+        { puuid: 'p7', teamId: 200, lane: 'TOP', championName: 'KSante' },
+      ],
+    };
+    const timeline = {
+      info: {
+        participants: [
+          { participantId: 1, puuid: dummyPuuid },
+          { participantId: 2, puuid: 'p2' },
+          { participantId: 6, puuid: dummyEnemyPuuid },
+          { participantId: 7, puuid: 'p7' },
+        ],
+        frames: createMockFrames(14),
+      },
+    };
+
+    const report = analyzeLaneBreakdown(flatMatch, timeline, dummyPuuid);
+    assert.ok(report);
+    assert.equal(report.matchId, 'JP1_617021571');
+    assert.equal(report.selfParticipantId, 1);
+    assert.equal(report.enemyParticipantId, 6);
+    assert.equal(report.selfRole, 'JUNGLE');
+    assert.equal(report.selfChampion, 'Sion');
+    assert.equal(report.enemyChampion, 'Khazix');
+  });
 });

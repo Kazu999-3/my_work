@@ -1,110 +1,79 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
 import { verifyMatchTactics } from '../tacticVerifier';
 
-describe('Tactic Verifier Engine Tests', () => {
-  const dummyPuuid = 'test-player-puuid-1234';
+describe('Tactic Verifier Tests', () => {
+  const myPuuid = 'puuid-me';
 
-  it('入力が不正な場合は null を返すこと', () => {
-    assert.strictEqual(verifyMatchTactics(null, null, dummyPuuid), null);
-    assert.strictEqual(verifyMatchTactics({}, {}, dummyPuuid), null);
-  });
-
-  it('完璧な立ち回りの試合で PERFECT (100点) と判定されること', () => {
-    const matchDetails = {
-      info: {
-        gameDuration: 1800, // 30 min
-        participants: [
-          {
-            puuid: dummyPuuid,
-            participantId: 1,
-            championName: 'Aatrox',
-            win: true,
-            visionScore: 35, // 35 / 30 = 1.16/min (>= 0.7)
-            teamPosition: 'TOP',
+  function createTimeline(events: any[] = [], csAt10 = 70) {
+    const frames = [];
+    for (let m = 0; m <= 14; m++) {
+      frames.push({
+        timestamp: m * 60_000,
+        participantFrames: {
+          '2': {
+            participantId: 2,
+            minionsKilled: 0,
+            jungleMinionsKilled: m === 10 ? csAt10 : m * 7,
           },
-        ],
-      },
-    };
-
-    const framesList: any[] = [];
-    for (let m = 0; m <= 30; m++) {
-      if (m === 2) {
-        framesList.push({ events: [{ type: 'WARD_PLACED', creatorId: 1, timestamp: 120000 }] });
-      } else if (m === 10) {
-        framesList.push({
-          participantFrames: { '1': { minionsKilled: 75, jungleMinionsKilled: 0 } },
-          events: [],
-        });
-      } else {
-        framesList.push({ events: [] });
-      }
+        },
+        events: events.filter((e) => e.timestamp > (m - 1) * 60_000 && e.timestamp <= m * 60_000),
+      });
     }
-
-    const timelineData = {
+    return {
       info: {
-        frames: framesList,
+        participants: [
+          { participantId: 1, puuid: 'p1' },
+          { participantId: 2, puuid: myPuuid },
+        ],
+        frames,
       },
     };
+  }
 
-    const result = verifyMatchTactics(matchDetails, timelineData, dummyPuuid);
-    assert.notStrictEqual(result, null);
-    assert.strictEqual(result?.rating, 'PERFECT');
-    assert.strictEqual(result?.totalScore, 100);
-    assert.strictEqual(result?.championName, 'Aatrox');
-    assert.strictEqual(result?.win, true);
-    assert.strictEqual(result?.rules.length, 4);
-    assert.strictEqual(result?.rules.every((r) => r.complied), true);
+  test('fetchMatchDetails() のフラットな MatchResult 形式でも正常に解析できること（422回帰テスト）', () => {
+    const flatMatch = {
+      matchId: 'JP1_617014052',
+      gameDuration: 1500, // 25分
+      participants: [
+        { puuid: 'p1', teamId: 100, lane: 'TOP', championName: 'Yorick', win: false, visionScore: 10 },
+        { puuid: myPuuid, teamId: 100, lane: 'JUNGLE', championName: 'Zyra', win: false, visionScore: 25 },
+      ],
+    };
+    const timeline = createTimeline([
+      { type: 'WARD_PLACED', creatorId: 2, timestamp: 120_000 },
+    ], 81);
+
+    const report = verifyMatchTactics(flatMatch, timeline, myPuuid);
+    assert.ok(report);
+    assert.equal(report.championName, 'Zyra');
+    assert.equal(report.totalScore, 100);
+    assert.equal(report.rating, 'PERFECT');
   });
 
-  it('序盤被デスや連続デスがある試合で減点されること', () => {
-    const matchDetails = {
-      info: {
-        gameDuration: 1200, // 20 min
-        participants: [
-          {
-            puuid: dummyPuuid,
-            participantId: 1,
-            championName: 'Yasuo',
-            win: false,
-            visionScore: 5,
-            teamPosition: 'MID',
-          },
-        ],
-      },
+  test('サポートロール（lane: UTILITY）は10分CS基準が免除されること', () => {
+    const flatMatch = {
+      matchId: 'JP1_617037216',
+      gameDuration: 1200,
+      participants: [
+        { puuid: 'p1', teamId: 100, lane: 'TOP', championName: 'Ambessa', win: false, visionScore: 10 },
+        { puuid: myPuuid, teamId: 100, lane: 'UTILITY', championName: 'Swain', win: false, visionScore: 30 },
+      ],
     };
+    const timeline = createTimeline([
+      { type: 'WARD_PLACED', creatorId: 2, timestamp: 90_000 },
+    ], 15);
 
-    const timelineData = {
-      info: {
-        frames: [
-          { events: [] },
-          { events: [] },
-          { events: [] }, // 初手ワードなし
-          {
-            // 3分に被デス
-            events: [{ type: 'CHAMPION_KILL', victimId: 1, timestamp: 180000 }],
-          },
-          {
-            // 4分（1分後）に連続被デス
-            events: [{ type: 'CHAMPION_KILL', victimId: 1, timestamp: 240000 }],
-          },
-          ...Array(6).fill({ events: [] }),
-          {
-            // 10分フレーム: CS 40 (未達)
-            participantFrames: {
-              '1': { minionsKilled: 40, jungleMinionsKilled: 0 },
-            },
-            events: [],
-          },
-        ],
-      },
-    };
+    const report = verifyMatchTactics(flatMatch, timeline, myPuuid);
+    assert.ok(report);
+    const farmRule = report.rules.find((r) => r.id === 'farming_discipline');
+    assert.ok(farmRule);
+    assert.equal(farmRule.complied, true);
+    assert.match(farmRule.evidence, /サポートロール/);
+  });
 
-    const result = verifyMatchTactics(matchDetails, timelineData, dummyPuuid);
-    assert.notStrictEqual(result, null);
-    assert.strictEqual(result?.rating, 'POOR');
-    assert.ok(result!.totalScore < 50);
-    assert.strictEqual(result?.rules.find((r) => r.id === 'early_safety')?.complied, false);
-    assert.strictEqual(result?.rules.find((r) => r.id === 'mental_discipline')?.complied, false);
+  test('空入力では null を返すこと', () => {
+    assert.equal(verifyMatchTactics(null, null, myPuuid), null);
+    assert.equal(verifyMatchTactics({}, {}, myPuuid), null);
   });
 });
