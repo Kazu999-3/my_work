@@ -164,6 +164,14 @@ export interface BuildAuditCheck {
   details: string[];
 }
 
+export interface TempoPrescription {
+  id: 'low_gold_recall' | 'counter_jungle' | 'late_cw_gap' | 'ally_collapse_vision';
+  severity: 'high' | 'medium';
+  title: string;
+  triggerEvidence: string;
+  actionRule: string;
+}
+
 export interface PostgameTempoReport {
   matchId: string;
   myChampion: string;
@@ -185,6 +193,7 @@ export interface PostgameTempoReport {
     boots: BuildAuditCheck;
     grievousWounds: BuildAuditCheck;
   };
+  prescriptions?: TempoPrescription[];
   thresholds: typeof TEMPO_THRESHOLDS;
 }
 
@@ -348,6 +357,7 @@ export function analyzePostgameTempo(
   const myRecallTimes = myTrips.filter((t) => t.kind === 'recall').map((t) => t.startMs);
   const rows: MinuteRow[] = [];
   const invadeEvents: { minute: number; enemyJgCsDelta: number }[] = [];
+  let earlyAllyDeaths = 0;
   for (let m = 1; m <= untilMin; m++) {
     const lo = (m - 1) * 60000;
     const hi = m * 60000;
@@ -360,6 +370,7 @@ export function analyzePostgameTempo(
       else if (k.assistingParticipantIds?.includes(myPid)) push(k.timestamp, '🤝', `アシスト（${champOfPid.get(k.victimId) || '?'}）`);
       else if (oppPid && k.victimId === oppPid) push(k.timestamp, '🎯', `対面デス`);
       else if (allyPids.includes(k.victimId)) {
+        earlyAllyDeaths++;
         const area = classifyMapArea(k.position, me.teamId);
         const byEnemyJg =
           !!enemyJgPid && (k.killerId === enemyJgPid || k.assistingParticipantIds?.includes(enemyJgPid));
@@ -572,6 +583,79 @@ export function analyzePostgameTempo(
     };
   }
 
+  // ==========================================
+  // 具体的解決ルール（If-Then処方箋）の自動生成
+  // ==========================================
+  const prescriptions: TempoPrescription[] = [];
+
+  // 1. 低ゴールドの細切れリコール検知（所持金500G未満の通常帰還が2回以上、または前回帰還から3分以内に500G未満で再帰還）
+  const normalRecalls = recalls.filter((r) => r.kind === 'recall');
+  const lowGoldRecalls = normalRecalls.filter((r) => r.goldBefore !== null && r.goldBefore < 500);
+  const rapidLowGoldRecall = normalRecalls.find((r, idx) => {
+    if (idx === 0 || r.goldBefore === null || r.goldBefore >= 500) return false;
+    return r.startMs - normalRecalls[idx - 1].startMs <= 180_000;
+  });
+  if (lowGoldRecalls.length >= 2 || rapidLowGoldRecall) {
+    const samples = (lowGoldRecalls.length >= 2 ? lowGoldRecalls : [rapidLowGoldRecall!])
+      .map((r) => `${r.timeStr}(${r.goldBefore}G)`)
+      .join(' / ');
+    prescriptions.push({
+      id: 'low_gold_recall',
+      severity: 'high',
+      title: '細切れリコールを統合して1stコア遅延を防ぐ',
+      triggerEvidence: `${samples} に所持金500G未満の帰還を検知`,
+      actionRule:
+        '所持金500G未満なら対面が帰還しても帰らず、手近な2〜3キャンプを狩り切って800〜1,200G帯の1回帰還に統合する（1stコア完成を2〜3分前倒し）。',
+    });
+  }
+
+  // 2. カジャ（敵JGの自陣森侵入）被弾検知
+  if (invadeEvents.length > 0) {
+    const evList = invadeEvents.map((e) => `${e.minute}:00(+${e.enemyJgCsDelta}CS)`).join(' / ');
+    prescriptions.push({
+      id: 'counter_jungle',
+      severity: 'high',
+      title: '自陣森カジャ時は「縦割りジャングル」でCSを相殺する',
+      triggerEvidence: `${evList} に敵JGの自陣森侵入（カジャ疑い）を検知`,
+      actionRule:
+        'アウタータワーが折れた側の自陣森は「敵の森」と割り切る。逆サイドへ顔を出した後は自陣森へ戻らず、敵JGの逆サイド森をクロスファームしてCS差を相殺する。',
+    });
+  }
+
+  // 3. 20分以降のコントロールワード空白検知（25分以上の試合・JG/SUP対象）
+  if (match.gameDuration >= 1500 && (me.lane === 'JUNGLE' || me.lane === 'UTILITY')) {
+    const cwBuys = myPurchases.filter((p) => p.itemId === 2055);
+    const lateCwBuys = cwBuys.filter((p) => p.ts >= 20 * 60_000);
+    // 20分台前半（20:30まで）の1回を最後に以降10分以上途絶えた場合も空白として検知
+    const lastCwTs = cwBuys.length > 0 ? cwBuys[cwBuys.length - 1].ts : null;
+    const gapAfterLastCwSec = lastCwTs !== null ? match.gameDuration - Math.floor(lastCwTs / 1000) : match.gameDuration;
+    if (lateCwBuys.length === 0 || gapAfterLastCwSec >= 600) {
+      prescriptions.push({
+        id: 'late_cw_gap',
+        severity: 'medium',
+        title: '2コア完成後のスロット圧迫による視界空白を防ぐ',
+        triggerEvidence:
+          lastCwTs !== null
+            ? `最後のCW購入 ${fmt(lastCwTs)} 以降、試合終了（${fmt(match.gameDuration * 1000)}）まで約${Math.floor(gapAfterLastCwSec / 60)}分間CW購入なし`
+            : `試合全体でコントロールワード購入 0個`,
+        actionRule:
+          '2コア完成後は安い素材（400G帯）で6枠目を埋めず、バロン・ドラゴン湧き90秒前の帰還ではあえて1枠空けてCWを1〜2本確保する。',
+      });
+    }
+  }
+
+  // 4. 序盤15分の味方多発デスによるライン押し下げ検知
+  if (earlyAllyDeaths >= 8) {
+    prescriptions.push({
+      id: 'ally_collapse_vision',
+      severity: 'medium',
+      title: '味方序盤崩壊時の「単独視界取り禁止 ＆ 有利後即撤退」',
+      triggerEvidence: `15分までに味方が計${earlyAllyDeaths}デス（レーン主導権・マップ前線が押し下げられた展開）`,
+      actionRule:
+        '単独でリバー・森へフェイスチェックせず、味方2〜3人と合流できるターンだけ1段階ずつ視界を押し返す。バロン等で有利を掴んだ後も、キャリーが1人落ちた瞬間に即撤退してバフを温存する。',
+    });
+  }
+
   return {
     matchId: match.matchId,
     myChampion: me.championName,
@@ -594,6 +678,7 @@ export function analyzePostgameTempo(
     },
     recalls,
     buildAudit: { boots, grievousWounds },
+    prescriptions,
     thresholds: TEMPO_THRESHOLDS,
   };
 }

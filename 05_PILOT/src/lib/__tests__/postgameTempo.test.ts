@@ -144,5 +144,29 @@ describe('Postgame Tempo: 重傷判定改善・味方デス・カジャ検知テ
     assert.ok(min6.events.some((e) => e.includes('敵JG自陣侵入（カジャ疑い: +6CS）')));
     assert.equal(report.replay.invadeEvents?.length, 1);
     assert.equal(report.replay.invadeEvents?.[0].minute, 6);
+    assert.ok(report.prescriptions?.some((p) => p.id === 'counter_jungle'));
+  });
+
+  test('所持金500G未満の細切れリコール・20分以降のCW空白・序盤味方8デス以上で各処方箋が生成されること', () => {
+    const match = buildBaseMatch();
+    const allyDeathEvents = Array.from({ length: 8 }, (_, idx) => ({
+      type: 'CHAMPION_KILL',
+      timestamp: (idx + 2) * 60_000 + 10_000,
+      victimId: 2,
+      killerId: 7,
+      assistingParticipantIds: [],
+      position: { x: 1800, y: 13200 },
+    }));
+    const lowGoldRecalls = [
+      { type: 'ITEM_PURCHASED', participantId: 1, itemId: 3047, timestamp: 6 * 60_000 + 36_000 }, // 6:36 (6:00時点400G)
+      { type: 'ITEM_PURCHASED', participantId: 1, itemId: 2055, timestamp: 7 * 60_000 + 49_000 }, // 7:49 (7:00時点400G)
+    ];
+    const timeline = buildTimeline({ events: [...allyDeathEvents, ...lowGoldRecalls] });
+
+    const report = analyzePostgameTempo(match as any, timeline, 'me', itemMeta);
+    const ids = (report.prescriptions || []).map((p) => p.id);
+    assert.ok(ids.includes('low_gold_recall'), '細切れリコール処方箋が生成されること');
+    assert.ok(ids.includes('late_cw_gap'), '20分以降CW空白処方箋が生成されること');
+    assert.ok(ids.includes('ally_collapse_vision'), '味方序盤崩壊処方箋が生成されること');
   });
 });

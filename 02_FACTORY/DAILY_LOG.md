@@ -25,6 +25,9 @@
 3. 15分テンポ逆再生に「味方デス（エリア＋敵JG関与）」と「敵JGの自陣森侵入＋中立CS増（カジャ疑い）」を載せることで、細切れリコールや序盤CSロスの背景をリプレイを開かずに一次切り分けできる。
 
 - `[要検証]`: Vercel（`ktm-pilot`）デプロイ反映後、`/coach?tab=postgame` で `JP1_617021571`（Sion戦）と `JP1_617014052`（Zyra戦）を開き、`LaneDiffCard`・`TacticScoreCard` の表示復活、Sion戦の重傷「不要」判定、およびZyra戦の6分台の味方デス・カジャ表示を実機確認。
+- **実機確認完了 ＆ If-Then自動処方箋カード組み込み（2026-12-09 00:18 JST）**:
+  - 本番実機で両試合の全API（`lane-diff` / `tactic-verify` / `postgame-deep-analytics`）HTTP 200 を確認。Zyra戦で `14:00 (+4CS)` カジャ検知・`6:01`/`6:20` 両サイドデス、Sion戦でバイブル `PERFECT 100点`・15分味方12デス・重傷「不要」判定を確認。
+  - 追加要望を受け、`postgameTempo.ts` と `PostGameTempoSections.tsx` に実測データ駆動の **「具体的解決ルール（If-Then処方箋）」4種**（細切れリコール統合・カジャ時縦割りJG・20分以降CW空白防止・序盤味方崩壊時の単独視界禁止＆即撤退）を組み込み、`postgameTempo.test.ts` 4/4 PASS・`tsc --noEmit` ゼロエラー・`next build` 成功を確認。
 
 ---
 

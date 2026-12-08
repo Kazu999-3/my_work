@@ -1,6 +1,6 @@
 'use client';
 
-import { Rewind, Home, Shield, Info, TrendingDown } from 'lucide-react';
+import { Rewind, Home, Shield, Info, TrendingDown, Wrench } from 'lucide-react';
 import type { PostgameTempoReport, BuildAuditCheck, MinuteRow } from '@/lib/postgameTempo';
 
 // 15分テンポ逆再生・帰還テンポ・ビルド監査（lib/postgameTempo.ts の実測値）。
@@ -35,6 +35,45 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
               <Info className="w-4 h-4 shrink-0" />
               同じポジションの敵が特定できなかったため、テンポ逆再生の対面差分は表示していません。
             </div>
+          )}
+
+          {/* 0. 具体的解決ルール（If-Then処方箋） */}
+          {report.prescriptions && report.prescriptions.length > 0 && (
+            <section className="p-5 rounded-2xl bg-stone-900/90 border border-amber-800/60 space-y-3">
+              <h4 className="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-amber-400" /> この試合の具体的解決ルール（If-Then処方箋）
+              </h4>
+              <div className="space-y-2.5">
+                {report.prescriptions.map((p) => (
+                  <div
+                    key={p.id}
+                    className={`p-3.5 rounded-xl border space-y-1.5 ${
+                      p.severity === 'high'
+                        ? 'bg-rose-950/20 border-rose-800/60'
+                        : 'bg-amber-950/20 border-amber-800/50'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                          p.severity === 'high'
+                            ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                            : 'bg-amber-950/60 text-amber-300 border-amber-700/70'
+                        }`}
+                      >
+                        {p.severity === 'high' ? '優先度: 高' : '優先度: 中'}
+                      </span>
+                      <span className="text-xs font-black text-stone-100">{p.title}</span>
+                    </div>
+                    <p className="text-[11px] text-stone-400 font-mono">根拠: {p.triggerEvidence}</p>
+                    <p className="text-xs text-stone-200 leading-relaxed">
+                      <span className="font-bold text-amber-300">次戦ルール: </span>
+                      {p.actionRule}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* 1. テンポ逆再生 */}
