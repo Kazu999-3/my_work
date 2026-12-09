@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
     if (!supabase) {
       return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
     }
+    const sb = supabase;
 
     const { searchParams } = new URL(req.url);
     const q = searchParams.get('q') || '';
@@ -75,33 +76,64 @@ export async function GET(req: NextRequest) {
     let publishedMap: Record<string, string> = {};
     let videoIdPublishedMap: Record<string, string> = {};
 
+    // 1回リトライ付きの安全なクエリ実行ヘルパー（コールドスタート時の一時的な fetch failed 対策）
+    const runWithRetry = async <T,>(fn: () => Promise<T>): Promise<T> => {
+      try {
+        return await fn();
+      } catch {
+        await new Promise((r) => setTimeout(r, 250));
+        return await fn();
+      }
+    };
+
     if (cachedQueueMaps && now - cachedQueueMaps.timestamp < QUEUE_CACHE_TTL_MS) {
       channelMap = cachedQueueMaps.channelMap;
       videoIdMap = cachedQueueMaps.videoIdMap;
       publishedMap = cachedQueueMaps.publishedMap;
       videoIdPublishedMap = cachedQueueMaps.videoIdPublishedMap;
     } else {
-      const { data: queueRows } = await supabase
-        .from('youtube_queue')
-        .select('url, channel_name, published_at')
-        .limit(3000);
+      const Q_PAGE = 1000;
+      const Q_MAX_PAGES = 5;
+      const firstQ = await runWithRetry(async () =>
+        sb
+          .from('youtube_queue')
+          .select('url, channel_name, published_at', { count: 'exact' })
+          .range(0, Q_PAGE - 1)
+      );
+      const queueRows: any[] = [...(firstQ.data || [])];
+      const totalQ = Math.min(firstQ.count ?? queueRows.length, Q_PAGE * Q_MAX_PAGES);
+      if (totalQ > Q_PAGE) {
+        const restPages = Math.ceil(totalQ / Q_PAGE) - 1;
+        const restResults = await Promise.all(
+          Array.from({ length: restPages }, (_, idx) => {
+            const from = (idx + 1) * Q_PAGE;
+            return runWithRetry(async () =>
+              sb
+                .from('youtube_queue')
+                .select('url, channel_name, published_at')
+                .range(from, from + Q_PAGE - 1)
+            );
+          })
+        );
+        for (const r of restResults) {
+          if (r.data) queueRows.push(...r.data);
+        }
+      }
 
-      if (queueRows) {
-        for (const qr of queueRows) {
-          if (qr.url) {
-            const trimmedUrl = qr.url.trim();
-            const vid = extractYoutubeId(trimmedUrl);
+      for (const qr of queueRows) {
+        if (qr.url) {
+          const trimmedUrl = qr.url.trim();
+          const vid = extractYoutubeId(trimmedUrl);
 
-            if (qr.channel_name) {
-              const trimmedCh = qr.channel_name.trim();
-              channelMap[trimmedUrl] = trimmedCh;
-              if (vid) videoIdMap[vid] = trimmedCh;
-            }
+          if (qr.channel_name) {
+            const trimmedCh = qr.channel_name.trim();
+            channelMap[trimmedUrl] = trimmedCh;
+            if (vid) videoIdMap[vid] = trimmedCh;
+          }
 
-            if (qr.published_at) {
-              publishedMap[trimmedUrl] = qr.published_at;
-              if (vid) videoIdPublishedMap[vid] = qr.published_at;
-            }
+          if (qr.published_at) {
+            publishedMap[trimmedUrl] = qr.published_at;
+            if (vid) videoIdPublishedMap[vid] = qr.published_at;
           }
         }
       }
@@ -119,16 +151,17 @@ export async function GET(req: NextRequest) {
     } else {
       // 🛡️ Egress 防衛: 一覧では巨大な本文 (content) を取得しない (15MB ➔ 0.15MB へ99%削減)
       // ※ PostgREST の 1 リクエスト上限 (1,000件) を超える記事が切り捨てられないよう、
-      //    .range() で 1,000件ずつページング取得する（最大 10,000件・60秒キャッシュ維持）。
-      // ※ PostgRESTで .or() を複数回呼ぶと条件が上書き/競合するため、reanalysis_of の除外は取得後にJSで安全に判定する
+      //    1ページ目で総件数を取得し、残りページを並列取得する（最大 10,000件・60秒キャッシュ維持）。
       const PAGE_SIZE = 1000;
       const MAX_PAGES = 10;
-      const fetchedRows: any[] = [];
 
-      for (let page = 0; page < MAX_PAGES; page++) {
-        let pageQuery = supabase
+      const buildKnowledgePageQuery = (withCount: boolean) => {
+        let pageQuery = sb
           .from('personal_knowledge')
-          .select('id, title, author, champion, source_url, tags, genre, created_at, reanalysis_of, review_status')
+          .select(
+            'id, title, author, champion, source_url, tags, genre, created_at, reanalysis_of, review_status',
+            withCount ? { count: 'exact' } : undefined
+          )
           // 削除済み(__DELETED__)は出さない。ただしタグが ['__DELETED__'] だけの行は、旧ポータルの統合処理
           // （レーンガイド・辞典への統合）がタグを丸ごと置き換えて片付けた記事なので「統合済み」として出す（2026-10-07 ユーザー要望）。
           // 人が削除した記事は __USER_DELETED__ も付く（下の setDeleted）ため、ここには含まれない
@@ -139,21 +172,36 @@ export async function GET(req: NextRequest) {
         if (q) {
           pageQuery = pageQuery.or(`title.ilike.%${q}%,raw_content.ilike.%${q}%`);
         }
-
         if (champion) {
           pageQuery = pageQuery.ilike('champion', `%${champion}%`);
         }
-
         if (source) {
           pageQuery = pageQuery.eq('source_url', source);
         }
+        return pageQuery;
+      };
 
-        const from = page * PAGE_SIZE;
-        const { data: batch, error } = await pageQuery.range(from, from + PAGE_SIZE - 1);
-        if (error) throw error;
-        if (!batch || batch.length === 0) break;
-        fetchedRows.push(...batch);
-        if (batch.length < PAGE_SIZE) break;
+      const firstRes = await runWithRetry(async () =>
+        buildKnowledgePageQuery(true).range(0, PAGE_SIZE - 1)
+      );
+      if (firstRes.error) throw firstRes.error;
+
+      const fetchedRows: any[] = [...(firstRes.data || [])];
+      const totalEstimated = Math.min(firstRes.count ?? fetchedRows.length, PAGE_SIZE * MAX_PAGES);
+      if (totalEstimated > PAGE_SIZE) {
+        const remainingPages = Math.ceil(totalEstimated / PAGE_SIZE) - 1;
+        const pageResults = await Promise.all(
+          Array.from({ length: remainingPages }, (_, idx) => {
+            const from = (idx + 1) * PAGE_SIZE;
+            return runWithRetry(async () =>
+              buildKnowledgePageQuery(false).range(from, from + PAGE_SIZE - 1)
+            );
+          })
+        );
+        for (const pr of pageResults) {
+          if (pr.error) throw pr.error;
+          if (pr.data) fetchedRows.push(...pr.data);
+        }
       }
 
       const allRows = fetchedRows.filter(
@@ -347,6 +395,7 @@ export async function POST(req: NextRequest) {
     if (!supabase) {
       return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
     }
+    const sb = supabase;
 
     const body = await req.json();
     const { id } = body;

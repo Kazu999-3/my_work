@@ -75,9 +75,9 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                             📺 {a.channel}
                           </span>
                         )}
-                        {a.char_count && a.char_count > 0 && (
+                        {(a.char_count ?? 0) > 0 && (
                           <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 text-amber-400/90 font-mono border border-zinc-800 font-bold">
-                            約{a.char_count.toLocaleString()}字
+                            約{a.char_count!.toLocaleString()}字
                           </span>
                         )}
                       </div>

@@ -5,6 +5,78 @@ import { BookOpen, X, ExternalLink, Copy, Check, Trash2 } from "lucide-react";
 import { getChampIcon } from "@/lib/ddragonClient";
 import FreshnessBadge from "./FreshnessBadge";
 import type { ArticleDetail } from "./types";
+import type { ReactNode } from "react";
+
+// XSS安全な軽量Markdownインライン整形（**太字**のみを<strong>化）
+function renderInlineBold(text: string): ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={i} className="font-bold text-zinc-50">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    )
+  );
+}
+
+// XSS安全な軽量Markdownブロック整形（見出し・引用・箇条書き・区切り線）
+function renderArticleMarkdown(raw: string): ReactNode {
+  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={idx} className="h-2" />;
+        if (/^---+$/.test(trimmed)) {
+          return <hr key={idx} className="border-zinc-800 my-3" />;
+        }
+        if (trimmed.startsWith("### ")) {
+          return (
+            <h4 key={idx} className="text-xs sm:text-sm font-black text-amber-300 pt-2">
+              {renderInlineBold(trimmed.slice(4))}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith("## ")) {
+          return (
+            <h3 key={idx} className="text-sm sm:text-base font-black text-amber-200 pt-3 pb-1 border-b border-zinc-800">
+              {renderInlineBold(trimmed.slice(3))}
+            </h3>
+          );
+        }
+        if (trimmed.startsWith("# ")) {
+          return (
+            <h2 key={idx} className="text-base sm:text-lg font-black text-zinc-50 pt-3 pb-1">
+              {renderInlineBold(trimmed.slice(2))}
+            </h2>
+          );
+        }
+        if (trimmed.startsWith("> ")) {
+          return (
+            <blockquote
+              key={idx}
+              className="pl-3 py-1 border-l-2 border-amber-500/60 bg-amber-950/20 text-amber-200/90 text-xs rounded-r-md"
+            >
+              {renderInlineBold(trimmed.slice(2))}
+            </blockquote>
+          );
+        }
+        if (/^[-*・]\s+/.test(trimmed)) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-2">
+              <span className="text-amber-400 shrink-0">•</span>
+              <span>{renderInlineBold(trimmed.replace(/^[-*・]\s+/, ""))}</span>
+            </div>
+          );
+        }
+        return <p key={idx} className="leading-relaxed">{renderInlineBold(line)}</p>;
+      })}
+    </div>
+  );
+}
 
 // 記事詳細モーダル（旧パッチ警告・辞典/コーチ/レーンガイドへの導線・元ソース・本文、コピー/削除）
 // 2026-10-07: app/library/page.tsx（796行）から分割。表示内容・動作は分割前と同じ。
@@ -159,8 +231,8 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, copie
                       </a>
                     </div>
                   )}
-                  <div className="whitespace-pre-wrap">
-                    {detailArticle.content || detailArticle.raw_content || "本文がありません"}
+                  <div className="space-y-1">
+                    {renderArticleMarkdown(detailArticle.content || detailArticle.raw_content || "本文がありません")}
                   </div>
                 </>
               ) : (
