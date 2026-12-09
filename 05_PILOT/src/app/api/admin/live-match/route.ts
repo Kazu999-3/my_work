@@ -163,16 +163,21 @@ export async function POST(req: Request) {
             console.warn('[live-match] GLOBALマニュアルの取得に失敗（続行）:', dbErr);
           }
 
-          // 過去の教訓メモのロード
+          // 過去の教訓メモのロード（削除済除外＋最大10件・各500字上限でトークン＆Egress爆発を防止）
           let personalMemo = "";
           try {
             const { data: mData } = await supabase
               .from('personal_knowledge')
               .select('content')
               .eq('champion', favChamp)
-              .order('created_at', { ascending: false });
+              .or('tags.is.null,tags.not.cs.{__DELETED__}')
+              .order('created_at', { ascending: false })
+              .limit(10);
             if (mData && mData.length > 0) {
-              personalMemo = mData.map((m: any) => `- ${m.content}`).join("\n");
+              personalMemo = mData
+                .map((m: any) => `- ${String(m.content || '').slice(0, 500)}`)
+                .join("\n")
+                .slice(0, 4000);
             }
           } catch (dbErr) {
             console.warn('[live-match] 過去の教訓メモの取得に失敗（続行）:', dbErr);
@@ -193,7 +198,9 @@ export async function POST(req: Request) {
                 geminiApiKey,
                 knowledgeObj
               );
-            } catch (aiErr) {}
+            } catch (aiErr) {
+              console.warn('[live-match] Gemini 対策アドバイス生成に失敗（続行）:', aiErr);
+            }
           }
 
           // プレマッチ用の簡易分析および推奨カウンターを算出

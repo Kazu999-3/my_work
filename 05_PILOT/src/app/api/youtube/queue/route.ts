@@ -86,16 +86,36 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
 
     // 解析完了動画から生成された記事（personal_knowledge）を紐づける
+    // 🛡️ Egress 防衛: content / raw_content 全文は取得せず、表示中動画IDに対して source_url のみピンポイント照合する
     const items = (data || []) as any[];
     if (items.length > 0) {
       try {
-        const queueIds = new Set(items.map((r: any) => String(r.id)));
-        // 対象の動画IDを含む記事を検索（直近のナレッジ記事）
-        const { data: articles } = await supabase
-          .from('personal_knowledge')
-          .select('id, title, source_url, content, raw_content, tags')
-          .order('id', { ascending: false })
-          .limit(500);
+        const validIds = items
+          .map((r: any) => String(r.id || '').trim())
+          .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id));
+        const queueIds = new Set(validIds);
+
+        const articles: any[] = [];
+        const CHUNK = 20;
+        const chunks: string[][] = [];
+        for (let i = 0; i < validIds.length; i += CHUNK) {
+          chunks.push(validIds.slice(i, i + CHUNK));
+        }
+
+        const sb = supabase;
+        const chunkResults = await Promise.all(
+          chunks.map((chunk) =>
+            sb
+              .from('personal_knowledge')
+              .select('id, title, source_url, tags')
+              .or(chunk.map((vid) => `source_url.ilike.%${vid}%`).join(','))
+              .order('id', { ascending: false })
+              .limit(200)
+          )
+        );
+        for (const res of chunkResults) {
+          if (res.data) articles.push(...res.data);
+        }
 
         const byVideoId = new Map<string, any[]>();
         const attach = (videoId: string, a: any) => {
@@ -110,18 +130,10 @@ export async function GET(req: NextRequest) {
           byVideoId.set(videoId, list);
         };
 
-        for (const a of articles || []) {
+        for (const a of articles) {
           const src = String(a.source_url || '');
           const srcHits = src.match(/[A-Za-z0-9_-]{11}/g) || [];
-          let hit = false;
           for (const id of srcHits) {
-            if (queueIds.has(id)) { attach(id, a); hit = true; }
-          }
-          if (hit) continue;
-
-          const body = `${a.title || ''}\n${String(a.content || '').slice(0, 1000)}\n${String(a.raw_content || '').slice(0, 1000)}`;
-          const bodyHits = body.match(/[A-Za-z0-9_-]{11}/g) || [];
-          for (const id of bodyHits) {
             if (queueIds.has(id)) attach(id, a);
           }
         }

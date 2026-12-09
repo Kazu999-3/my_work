@@ -78,18 +78,28 @@ export default function ReviewPage() {
     setTimeout(() => setMessage(null), 7000);
   };
 
+  // 検索入力のデバウンス（1文字ごとのAPI連打・大量Egressを防止）
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   // silent: 再解析の完了待ちの自動更新。読み込み表示を出さず、編集中の内容と選択は残す
-  const load = useCallback(async (opts: { silent?: boolean } = {}) => {
+  // bypassCache: 承認・却下・再解析等の操作直後のみAPIキャッシュをバイパスする
+  const load = useCallback(async (opts: { silent?: boolean; bypassCache?: boolean } = {}) => {
     if (!opts.silent) setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (type) qs.set('type', type);
       if (channel) qs.set('channel', channel);
       if (lane && lane !== 'ALL') qs.set('lane', lane);
-      if (searchQuery.trim()) qs.set('q', searchQuery.trim());
+      if (debouncedSearch) qs.set('q', debouncedSearch);
       if (sort) qs.set('sort', sort);
       if (quality) qs.set('quality', quality);
-      qs.set('t', String(Date.now())); // キャッシュバイパスで常に最新の承認状態を取得
+      if (opts.bypassCache || opts.silent) {
+        qs.set('t', String(Date.now()));
+      }
 
       const res = await fetch(`/api/knowledge/review?${qs.toString()}`);
       const json = await res.json();
@@ -129,7 +139,7 @@ export default function ReviewPage() {
     } finally {
       if (!opts.silent) setLoading(false);
     }
-  }, [type, channel, lane, searchQuery, sort, quality]);
+  }, [type, channel, lane, debouncedSearch, sort, quality]);
 
   useEffect(() => { load(); }, [load]);
 

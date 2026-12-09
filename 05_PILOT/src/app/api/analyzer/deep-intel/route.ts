@@ -76,11 +76,16 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // ソロキュー（Ranked Solo 5v5 / queue=420）のマッチIDを最新35件取得
-      let matchIds = await fetchRankedSoloMatchIds(puuid, apiKey, 35);
-      if (matchIds.length === 0) {
-        // ソロキュー未プレイ時は直近ノーマル・全キューを取得
-        matchIds = await fetchRecentMatchIds(puuid, apiKey, 30);
+      // queueType に応じてマッチIDを最新35件取得（'all' は全キュー、'solo' は Ranked Solo 5v5 優先）
+      let matchIds: string[] = [];
+      if (queueType === 'all') {
+        matchIds = await fetchRecentMatchIds(puuid, apiKey, 35);
+      } else {
+        matchIds = await fetchRankedSoloMatchIds(puuid, apiKey, 35);
+        if (matchIds.length === 0) {
+          // ソロキュー未プレイ時は直近ノーマル・全キューを取得
+          matchIds = await fetchRecentMatchIds(puuid, apiKey, 30);
+        }
       }
 
       if (matchIds.length === 0) {

@@ -33,11 +33,20 @@ export async function getTimingContext(supabase: any, puuid: string, at: Date = 
   const hour = jst.getUTCHours();
   const dayLabel = DAY_LABELS[day];
 
-  const { data } = await supabase
-    .from('soloq_match_history')
-    .select('game_start_timestamp, win')
-    .eq('puuid', puuid);
-  const rows = data || [];
+  // PostgREST 1,000件上限で最新試合が欠落しないよう降順ソート＋ページング取得（最大5,000試合）
+  const PAGE = 1000;
+  const rows: any[] = [];
+  for (let p = 0; p < 5; p++) {
+    const { data, error } = await supabase
+      .from('soloq_match_history')
+      .select('game_start_timestamp, win')
+      .eq('puuid', puuid)
+      .order('game_start_timestamp', { ascending: false })
+      .range(p * PAGE, p * PAGE + PAGE - 1);
+    if (error || !data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE) break;
+  }
 
   const tally = (targetHour: number | null) => {
     let games = 0;

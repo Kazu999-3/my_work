@@ -25,6 +25,13 @@
 3. サーバー側メモリキャッシュ（`cachedAllArticles` 等）を使う API では、絞り込みクエリパラメータ（`q`, `source`, `champion` 等）の1つでも `isDefaultFetch` 判定から漏れると全体キャッシュが絞り込み結果で汚染される。
 
 - `[要検証]`: 残りのバッチ2（P1：動画解析キューの巨大Egress削減・承認画面キャッシュ常時無効化＆デバウンス・ソロQ時間帯分析のorder追加・ライブマッチ本文上限）およびバッチ3（P2：コーチ自由質問並列化・外部fetchタイムアウト統一・UX統一）の順次着手。
+- **全量リサーチ バッチ2（P1 残り5項目・7ファイル）一括修正完了（01:26 JST）**:
+  - **動画解析キュー（`api/youtube/queue/route.ts`）**：`personal_knowledge` から `content` / `raw_content` 全文 500 件を毎回取得していた巨大 Egress 浪費を廃止し、表示中 `queueIds`（11文字動画ID）に対して `source_url` のみを 20 件チャンク並列照合する構成へ改修（Egress 約 99% 削減＋500 件超の旧動画記事リンク復活）。
+  - **記事承認画面（`admin/review/page.tsx`・`api/knowledge/review/route.ts`）**：検索入力に 300ms デバウンスを導入し、通常ロード・検索時は `t=` によるキャッシュ常時バイパスを停止（操作直後・サイレント更新時のみバイパス）。`youtube_queue` チャンネル辞書も 500 件上限を並列ページング（最大 5,000 件）へ引き上げ。
+  - **ソロQ時間帯分析＆ヒートマップ（`lib/soloqTiming.ts`・`api/soloq/heatmap/route.ts`）**：`order('game_start_timestamp', { ascending: false })` 追加＋1,000 件ページング（最大 5,000 試合）で 1,000 試合超え時の最新試合欠落を解消。
+  - **AIコーチ深層分析（`api/analyzer/deep-intel/route.ts`）**：無視されていた `queueType === 'all'` 分岐を実装。
+  - **ライブマッチ（`api/admin/live-match/route.ts`）**：`personal_knowledge` 取得に `__DELETED__` 除外＋`.limit(10)`＋各記事 500 字（総計 4,000 字）上限を設定し、空 `catch (aiErr) {}` に `console.warn` ログを追加。
+  - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
 
 ---
 

@@ -70,22 +70,40 @@ export async function GET(req: NextRequest) {
       channelMap = channelMapCache.channelMap;
       videoIdMap = channelMapCache.videoIdMap;
     } else {
-      const { data: queueRows } = await supabase
+      const sb = supabase;
+      const Q_PAGE = 1000;
+      const firstQ = await sb
         .from('youtube_queue')
-        .select('url, channel_name')
+        .select('url, channel_name', { count: 'exact' })
         .order('updated_at', { ascending: false })
-        .limit(500);
+        .range(0, Q_PAGE - 1);
+      const queueRows: any[] = [...(firstQ.data || [])];
+      const totalQ = Math.min(firstQ.count ?? queueRows.length, Q_PAGE * 5);
+      if (totalQ > Q_PAGE) {
+        const restPages = Math.ceil(totalQ / Q_PAGE) - 1;
+        const restRes = await Promise.all(
+          Array.from({ length: restPages }, (_, idx) => {
+            const from = (idx + 1) * Q_PAGE;
+            return sb
+              .from('youtube_queue')
+              .select('url, channel_name')
+              .order('updated_at', { ascending: false })
+              .range(from, from + Q_PAGE - 1);
+          })
+        );
+        for (const r of restRes) {
+          if (r.data) queueRows.push(...r.data);
+        }
+      }
 
-      if (queueRows) {
-        for (const qr of queueRows) {
-          if (qr.url) {
-            const trimmedUrl = qr.url.trim();
-            const vid = extractYoutubeId(trimmedUrl);
-            if (qr.channel_name) {
-              const trimmedCh = qr.channel_name.trim();
-              channelMap[trimmedUrl] = trimmedCh;
-              if (vid) videoIdMap[vid] = trimmedCh;
-            }
+      for (const qr of queueRows) {
+        if (qr.url) {
+          const trimmedUrl = qr.url.trim();
+          const vid = extractYoutubeId(trimmedUrl);
+          if (qr.channel_name) {
+            const trimmedCh = qr.channel_name.trim();
+            channelMap[trimmedUrl] = trimmedCh;
+            if (vid) videoIdMap[vid] = trimmedCh;
           }
         }
       }

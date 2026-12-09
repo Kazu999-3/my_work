@@ -18,14 +18,21 @@ export async function GET(req: Request) {
     const { gameName, tagLine } = riotId;
     const puuid = await fetchPuuidByRiotId(gameName, tagLine, apiKey);
 
-    const { data, error } = await supabase
-      .from('soloq_match_history')
-      .select('game_start_timestamp, win')
-      .eq('puuid', puuid)
-      .order('game_start_timestamp', { ascending: false });
-    if (error) throw error;
-
-    const rows = data || [];
+    // PostgREST 1,000件上限を超えた試合も集計できるようページング取得（最大5,000試合）
+    const PAGE = 1000;
+    const rows: any[] = [];
+    for (let p = 0; p < 5; p++) {
+      const { data, error } = await supabase
+        .from('soloq_match_history')
+        .select('game_start_timestamp, win')
+        .eq('puuid', puuid)
+        .order('game_start_timestamp', { ascending: false })
+        .range(p * PAGE, p * PAGE + PAGE - 1);
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+      rows.push(...data);
+      if (data.length < PAGE) break;
+    }
     const cellMap: Record<string, { games: number; wins: number }> = {};
     rows.forEach((row: any) => {
       const utcMs = new Date(row.game_start_timestamp).getTime();
