@@ -6,6 +6,7 @@ import { Rewind, Home, Shield, Info, TrendingDown, Wrench, BookOpen, Target, Che
 import type { PostgameTempoReport, BuildAuditCheck, MinuteRow, TempoPrescription } from '@/lib/postgameTempo';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 import ProcessGrowthCard from './ProcessGrowthCard';
+import HighResMatchAnalyticsCard from './HighResMatchAnalyticsCard';
 import {
   getPrescriptionStudyLink,
   loadNextMatchRule,
@@ -87,6 +88,15 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
 
           {/* 0. 上達道場：勝ち負け以外のプロセス通信簿・ドリル・ゆにか推薦・卒業トラッカー */}
           <ProcessGrowthCard report={report} />
+
+          {/* 0.2 高解像度タイムライン分析（デス解剖・カウンター率・4:00通信簿・オブジェクト準備・動線マップ） */}
+          {report.highRes && (
+            <HighResMatchAnalyticsCard
+              highRes={report.highRes}
+              myChampion={report.myChampion}
+              opponentChampion={report.opponentChampion}
+            />
+          )}
 
           {/* 0.5 具体的解決ルール（If-Then処方箋） */}
           {report.prescriptions && report.prescriptions.length > 0 && (

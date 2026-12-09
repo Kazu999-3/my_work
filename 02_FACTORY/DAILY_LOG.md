@@ -1,5 +1,34 @@
 ## 📅 2026-12-10（木）
 
+### 🔬 【05_PILOT】高解像度コーチ分析エンジン 5 機能フルセット実装（Match-V5 追加APIコストゼロ・03:25 JST）
+
+**概要**:
+Riot Match-V5 タイムラインに既に含まれている未活用一次データ（`victimDamageReceived[]`、秒単位イベント座標、`WARD_PLACED`、`ITEM_PURCHASED` 等）を活用し、追加 API コストゼロでコーチ機能の解像度をリプレイ並みへ引き上げる 5 機能を実装・統合した。
+
+1. **新規・更新ファイル**:
+   - `05_PILOT/src/lib/coachHighResAnalytics.ts`（純粋関数 `analyzeHighResMatch`）
+   - `05_PILOT/src/lib/__tests__/coachHighResAnalytics.test.ts`（単体テスト）
+   - `05_PILOT/src/app/coach/HighResMatchAnalyticsCard.tsx`（SVG ミニマップ動線＋レンジスライダー＋4解析パネル）
+   - `05_PILOT/src/lib/postgameTempo.ts`（`PostgameTempoReport.highRes` として統合）
+   - `05_PILOT/src/app/coach/PostGameTempoSections.tsx`（画面へ統合）
+2. **実装した 5 機能**:
+   - ① **デス直前の被ダメ内訳自動解剖**：`victimDamageReceived[]` と味方距離から `tower_dive` / `isolated_catch` / `solo_kill` / `teamfight_burst` に自動分類。
+   - ② **敵JG露出 → 60秒以内のカウンターアクション成功率採点**：逆サイド視認から60秒以内の奪取・キル・タワー・カウンターアクション成否を自動採点。
+   - ③ **序盤 4:00 通信簿**：3:00/4:00 CS・Lv4到達・ゴールド・初動アクションから S〜C 評価。
+   - ④ **オブジェクト出現 60秒前の準備自動採点**：先行買い物・視界設置・直前デス回避の 0〜3 点満点。
+   - ⑤ **15分間ミニマップ動線ビューア**：SVG 青/赤折れ線＋秒単位イベントピン＋1〜15分レンジスライダー。
+3. **検証結果**:
+   - `05_PILOT`: `npx tsc --noEmit` ゼロエラー、`coachHighResAnalytics.test.ts` / `postgameTempo.test.ts` / `coachProcessReview.test.ts` **11 / 11 PASS（fail 0）**。
+
+**再利用可能な3行ナレッジ**:
+1. `MatchResult` 型は `riot.ts` から直接 export されていないため、`postgameTempo.ts` と同じく `Awaited<ReturnType<typeof fetchMatchDetails>>` で導出すると重複定義を防げる。
+2. `PostgameTempoReport` にオプショナルフィールド（`highRes?: HighResMatchAnalytics`）を生やす設計にすれば、APIルートや親ダッシュボードの props を一切壊さずに新解析パネルを差し込める。
+3. Riot Match-V5 の `victimDamageReceived[]`・`CHAMPION_KILL`・`WARD_PLACED`・`ITEM_PURCHASED` は既存のタイムライン取得にすべて含まれており、追加 API コストゼロでリプレイ並みの解像度を出せる。
+
+- `[要検証]`: 実試合（直近のソロQ・カスタム）でミニマップ SVG 座標の向き（左下ブルー陣地〜右上レッド陣地の Y 軸反転）と 4:00 通信簿のしきい値が実戦感覚に合うか目視確認する。
+- `[継続ウォッチ]`: パッチ更新に伴うジャングル1周目クリア速度（3:00/4:00 CS 目安）やオブジェクト湧き時間の変動を定点観測する。
+- `[発信候補]`: 「追加APIコストゼロ！Riot Match-V5 タイムラインからデス解剖・60秒前オブジェクト準備採点・15分ミニマップ動線を自動生成するAIコーチの裏側」の note 記事化。
+
 ### 🛡️ 【05_PILOT】攻略ライブラリ 3点改善 ＆ 全機能全量リサーチ・バッチ1（P0全4件＋P1 2件）一括修正
 
 **概要**:

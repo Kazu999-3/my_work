@@ -14,6 +14,7 @@
 
 import { fetchMatchDetails } from './riot';
 import { getLatestPatch } from './ddragonClient';
+import { analyzeHighResMatch, type HighResMatchAnalytics } from './coachHighResAnalytics';
 
 type MatchResult = Awaited<ReturnType<typeof fetchMatchDetails>>;
 
@@ -197,6 +198,7 @@ export interface PostgameTempoReport {
     grievousWounds: BuildAuditCheck;
   };
   prescriptions?: TempoPrescription[];
+  highRes?: HighResMatchAnalytics;
   thresholds: typeof TEMPO_THRESHOLDS;
 }
 
@@ -806,6 +808,7 @@ export function analyzePostgameTempo(
     recalls,
     buildAudit: { boots, grievousWounds },
     prescriptions,
+    highRes: analyzeHighResMatch(match, timeline, puuid),
     thresholds: TEMPO_THRESHOLDS,
   };
 }
