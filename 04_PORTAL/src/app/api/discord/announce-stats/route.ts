@@ -117,7 +117,8 @@ export async function POST(request: Request) {
     const res = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!res.ok) {

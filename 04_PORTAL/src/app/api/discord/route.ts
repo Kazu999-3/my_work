@@ -312,10 +312,14 @@ export async function POST(request: Request) {
       }
     ];
 
+    // @everyone / @here 等の意図しない全体メンションを構造的に防止
+    payload.allowed_mentions = { parse: [] };
+
     const res = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!res.ok) {

@@ -3,6 +3,7 @@ import { patchInteractionResponse, sendDiscordMessage, sendInteractionFollowup }
 import { handleLaneCommand, handleStatsCommand } from '../commands.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
 import { notifyAdminError } from '../../utils/alert.js';
+import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
 
 // 管理メニュー・クイック募集・MMR初期化・勝敗ボタン
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -55,6 +56,13 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
       return Response.json({ type: 7, data: { content: "⌛ Riot API と同期中です（最大5分）...", components: [] } });
     }
     if (value === 'admin_init_mmr') {
+      const adminIds = getAdminDiscordIds(env);
+      if (!adminIds.includes(String(userId))) {
+        return Response.json({
+          type: 4,
+          data: { content: "⚠️ MMRの一括初期化は管理者のみ実行できます。", flags: 64 }
+        });
+      }
       return Response.json({
         type: 4, data: {
           content: "🛡️ **MMRの一括初期化を実行しますか？**",

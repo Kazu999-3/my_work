@@ -10,8 +10,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { fromDiscordId, fromName, toDiscordId, toName, amount, message } = body;
 
-    const cleanAmount = Math.floor(Number(amount));
-    if (!cleanAmount || isNaN(cleanAmount) || cleanAmount <= 0) {
+    const rawNum = Number(amount);
+    const cleanAmount = Math.floor(rawNum);
+    if (!Number.isFinite(rawNum) || !Number.isSafeInteger(cleanAmount) || cleanAmount <= 0) {
       return NextResponse.json({ error: '1コイン以上の有効な金額（整数）を指定してください。' }, { status: 400 });
     }
 
@@ -88,12 +89,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: sendRes.error || 'コインの更新に失敗しました。' }, { status: 409 });
     }
 
-    await updatePlayerCoinsAndInventory({
+    const recvRes = await updatePlayerCoinsAndInventory({
       player: receiver,
       newCoins: newReceiverCoins,
       reason: 'tip_receive',
       reasonMetadata: { from: sender.name },
     });
+    if (!recvRes.success) {
+      console.error('[tip POST] receiver update failed, rolling back sender coins:', recvRes.error);
+      await updatePlayerCoinsAndInventory({
+        player: { ...sender, coins: newSenderCoins },
+        newCoins: senderCoins,
+        reason: 'tip_rollback',
+        reasonMetadata: { to: receiver.name, error: recvRes.error },
+      }).catch((rbErr) => console.error('[tip POST] rollback failed:', rbErr));
+      return NextResponse.json({ error: '受取先への反映に失敗したため、送金元へコインを返金しました。' }, { status: 500 });
+    }
 
     // Discord の埋め込みは説明文が4,096文字までで、超えると通知だけ失敗する（送金は成立）ため短く切る（2026-10-19）
     const tipMessage = (typeof message === 'string' ? message.trim().slice(0, 200) : '') || 'ナイスプレイ！';

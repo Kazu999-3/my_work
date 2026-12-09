@@ -295,8 +295,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     // ⚠️ body.odds は受け取らない。オッズはサーバーが算出した値のみを使う（下記参照）。
     const { discordId, playerName, team, amount, matchId } = body;
-    const parsedAmount = Math.floor(Number(amount));
-    if (!team || !parsedAmount || parsedAmount <= 0) {
+    const rawNum = Number(amount);
+    const parsedAmount = Math.floor(rawNum);
+    if (!team || !Number.isFinite(rawNum) || !Number.isSafeInteger(parsedAmount) || parsedAmount <= 0) {
       return NextResponse.json({ error: 'チームと有効な賭け金（1コイン以上の整数）を指定してください。' }, { status: 400 });
     }
 
@@ -482,29 +483,41 @@ export async function POST(req: Request) {
     const totalsBefore = await fetchPendingBetTotals(supabase, roundId);
     const serverOdds = calculateBetOdds(totalsBefore.blueAmount, totalsBefore.redAmount);
     const effectiveOdds = team.toUpperCase() === 'BLUE' ? serverOdds.blue : serverOdds.red;
-    try {
-      await supabase
-        .from('edge_tasks')
-        .insert({
-          task_type: 'custom_bet',
-          status: 'pending',
-          payload: {
-            player_name: player.name,
-            discord_id: player.discord_id || discordId || null,
-            team: team.toUpperCase(),
-            amount: betAmount,
-            odds: effectiveOdds,
-            match_id: matchId || null,
-            round_id: roundId, // このベットが属するラウンド(balancer_predictions.id)。精算時の照合キー
-            created_at: new Date().toISOString()
-          }
-        });
+    const { error: taskInsertErr } = await supabase
+      .from('edge_tasks')
+      .insert({
+        task_type: 'custom_bet',
+        status: 'pending',
+        payload: {
+          player_name: player.name,
+          discord_id: player.discord_id || discordId || null,
+          team: team.toUpperCase(),
+          amount: betAmount,
+          odds: effectiveOdds,
+          match_id: matchId || null,
+          round_id: roundId, // このベットが属するラウンド(balancer_predictions.id)。精算時の照合キー
+          created_at: new Date().toISOString()
+        }
+      });
 
+    if (taskInsertErr) {
+      console.error('[bet POST] edge_tasks insert failed, rolling back coins:', taskInsertErr);
+      // 控除したコインを返金ロールバック（コイン消失を防止）
+      await updatePlayerCoinsAndInventory({
+        player: { ...player, coins: newCoins },
+        newCoins: currentCoins,
+        reason: 'bet_rollback',
+        reasonMetadata: { team: team.toUpperCase(), amount: betAmount, error: taskInsertErr.message },
+      }).catch((rbErr) => console.error('[bet POST] rollback failed:', rbErr));
+      return NextResponse.json({ error: 'ベットの記録に失敗したため、コインを返金しました。もう一度お試しください。' }, { status: 500 });
+    }
+
+    try {
       // 💎 ベット金額の 5% をサーバー共有ジャックポット金庫へ自動積立
       const { addToJackpot } = await import('../../../lib/jackpot');
       await addToJackpot(Math.max(1, Math.floor(betAmount * 0.05)));
-    } catch (bErr) {
-      console.warn('[bet POST] edge_tasks / jackpot insert warning:', bErr);
+    } catch (jpErr) {
+      console.warn('[bet POST] jackpot insert warning:', jpErr);
     }
 
     const oddsText = ` (オッズ: x${effectiveOdds}倍)`;

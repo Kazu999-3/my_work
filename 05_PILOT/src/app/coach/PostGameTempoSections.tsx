@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Rewind, Home, Shield, Info, TrendingDown, Wrench, BookOpen, Target, Check, Bot } from 'lucide-react';
 import type { PostgameTempoReport, BuildAuditCheck, MinuteRow, TempoPrescription } from '@/lib/postgameTempo';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
+import ProcessGrowthCard from './ProcessGrowthCard';
 import {
   getPrescriptionStudyLink,
   loadNextMatchRule,
@@ -84,7 +85,10 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
             </div>
           )}
 
-          {/* 0. 具体的解決ルール（If-Then処方箋） */}
+          {/* 0. 上達道場：勝ち負け以外のプロセス通信簿・ドリル・ゆにか推薦・卒業トラッカー */}
+          <ProcessGrowthCard report={report} />
+
+          {/* 0.5 具体的解決ルール（If-Then処方箋） */}
           {report.prescriptions && report.prescriptions.length > 0 && (
             <section className="p-5 rounded-2xl bg-stone-900/90 border border-amber-800/60 space-y-3">
               <h4 className="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-2">

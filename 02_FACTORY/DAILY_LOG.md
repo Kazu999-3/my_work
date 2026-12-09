@@ -32,6 +32,17 @@
   - **AIコーチ深層分析（`api/analyzer/deep-intel/route.ts`）**：無視されていた `queueType === 'all'` 分岐を実装。
   - **ライブマッチ（`api/admin/live-match/route.ts`）**：`personal_knowledge` 取得に `__DELETED__` 除外＋`.limit(10)`＋各記事 500 字（総計 4,000 字）上限を設定し、空 `catch (aiErr) {}` に `console.warn` ログを追加。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **横断監査バッチ A（04_PORTAL ＆ ktm_bot セキュリティ・コイン保全）＆ 05_PILOT コーチ上達道場 5 機能実装（02:59 JST）**:
+  - **Part 1：バッチ A（`04_PORTAL` 7ファイル・`ktm_bot` 2ファイル）**：
+    - `botAuth.ts` の `verifyBotSecret()` を fail-closed 化（未設定時の無認証開放を廃止）。
+    - `api/discord/vc-status/route.ts` へ Bot／`requireAdmin()` 認証＋タイムアウト追加＋環境変数名露出除去。
+    - `api/discord/route.ts`・`announce-stats/route.ts` へ `allowed_mentions: { parse: [] }`＋タイムアウト追加（`@everyone` 悪用防止）。
+    - `api/bet/route.ts`・`api/bet/tip/route.ts`・`coinLedger.ts`：`Number.isFinite` / `isSafeInteger` 検証で `Infinity` 入力を遮断し、`edge_tasks` 登録失敗／受取加算失敗時のコイン返金ロールバック（`bet_rollback` / `tip_rollback`）を実装。
+    - `ktm_bot`：`modals.js`（`edit_recruit_modal`）へ募集主・管理者権限ガード追加、`adminQuickActions.js`（`admin_init_mmr`）へ管理者ガード追加。
+  - **Part 2：コーチ上達道場 5 機能（`05_PILOT` 4ファイル：勝敗非依存の学び）**：
+    - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
+    - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
+  - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
 - **コーチ 5 大ブラッシュアップ ＆ 全機能サイクル完全接続 Top 5（02:15 JST）**:
   - **フェーズ A＋B（コミット `1a29396b`）**：試合後 If-Then 処方箋から「📘 ゆにか記事で復習（`/library?channel=ゆにか/Yunika&q=...`）」直通リンクと「🎯 次戦の課題に設定（`lib/nextMatchRule.ts` 経由で `/pregame` 自動表示）」を追加。`personalKnowledgeSearch.ts` に JG 専門語（縦割り・3キャンプ・2スマイト・ターン制等）と出典種別（`📘 ゆにか` / `📺 動画`）を追加し、試合後画面から試合実測文脈付きで AI コーチへ直接質問可能にした。週報へ行動改善トラッキング（平均デス先週比＋次戦ルール連動）を追加。
   - **フェーズ C（サイクル完全接続 Top 5・11ファイル）**：
@@ -41,6 +52,17 @@
     4. `/api/coach/ask` の並列 DB 取得に `lane_guides`（該当レーン）と `matchup_sentinel` の `GLOBAL` 教本を追加。
     5. 内部符号・DB テーブル名露出を全廃（`/library` の `reference:*` タグ非表示、コーチ回答内の `D39` 等コード出力禁止、`/overlay` の `D5` / `味方Prio` / `対面の癖(Habit)` 整理、辞典・管理画面の `personal_knowledge` / `matchup_sentinel (enemy=GLOBAL)` を自然な日本語へ統一）。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **横断監査バッチ A（04_PORTAL ＆ ktm_bot セキュリティ・コイン保全）＆ 05_PILOT コーチ上達道場 5 機能実装（02:59 JST）**:
+  - **Part 1：バッチ A（`04_PORTAL` 7ファイル・`ktm_bot` 2ファイル）**：
+    - `botAuth.ts` の `verifyBotSecret()` を fail-closed 化（未設定時の無認証開放を廃止）。
+    - `api/discord/vc-status/route.ts` へ Bot／`requireAdmin()` 認証＋タイムアウト追加＋環境変数名露出除去。
+    - `api/discord/route.ts`・`announce-stats/route.ts` へ `allowed_mentions: { parse: [] }`＋タイムアウト追加（`@everyone` 悪用防止）。
+    - `api/bet/route.ts`・`api/bet/tip/route.ts`・`coinLedger.ts`：`Number.isFinite` / `isSafeInteger` 検証で `Infinity` 入力を遮断し、`edge_tasks` 登録失敗／受取加算失敗時のコイン返金ロールバック（`bet_rollback` / `tip_rollback`）を実装。
+    - `ktm_bot`：`modals.js`（`edit_recruit_modal`）へ募集主・管理者権限ガード追加、`adminQuickActions.js`（`admin_init_mmr`）へ管理者ガード追加。
+  - **Part 2：コーチ上達道場 5 機能（`05_PILOT` 4ファイル：勝敗非依存の学び）**：
+    - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
+    - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
+  - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
 - **全量リサーチ バッチ3（P2 磨き込み・10ファイル）一括修正完了（01:29 JST）**:
   - **AIコーチ自由質問（`api/coach/ask/route.ts`）**：`maxDuration = 60` 明示、`normalizeChampionName` によるチャンプ名正規化、3 つの DB クエリを `Promise.all` で並列化。
   - **外部 `fetch` タイムアウト統一（7ファイル）**：`ddragonClient.ts`（8秒）、`lolalytics/champion`・`mypool/counters`・`admin/tasks/trigger`・`admin/tasks/retry-all`・`youtube/playlist/add`・`youtube/queue`（各10秒）へ `AbortSignal.timeout` を適用。
@@ -49,6 +71,17 @@
     - `api/mypool/counters/route.ts` ＆ `MyPoolCountersClient.tsx`：`?champions=` 動的プール対応と「JG固定6体 / ⭐辞典のお気に入り連動」切替トグルを追加。
     - `ItemDictionaryModal.tsx`・`LaneMaintenanceModal.tsx`・`admin/dict-maintenance/page.tsx`：全 `alert()` をインラインエラーバナーへ統一。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **横断監査バッチ A（04_PORTAL ＆ ktm_bot セキュリティ・コイン保全）＆ 05_PILOT コーチ上達道場 5 機能実装（02:59 JST）**:
+  - **Part 1：バッチ A（`04_PORTAL` 7ファイル・`ktm_bot` 2ファイル）**：
+    - `botAuth.ts` の `verifyBotSecret()` を fail-closed 化（未設定時の無認証開放を廃止）。
+    - `api/discord/vc-status/route.ts` へ Bot／`requireAdmin()` 認証＋タイムアウト追加＋環境変数名露出除去。
+    - `api/discord/route.ts`・`announce-stats/route.ts` へ `allowed_mentions: { parse: [] }`＋タイムアウト追加（`@everyone` 悪用防止）。
+    - `api/bet/route.ts`・`api/bet/tip/route.ts`・`coinLedger.ts`：`Number.isFinite` / `isSafeInteger` 検証で `Infinity` 入力を遮断し、`edge_tasks` 登録失敗／受取加算失敗時のコイン返金ロールバック（`bet_rollback` / `tip_rollback`）を実装。
+    - `ktm_bot`：`modals.js`（`edit_recruit_modal`）へ募集主・管理者権限ガード追加、`adminQuickActions.js`（`admin_init_mmr`）へ管理者ガード追加。
+  - **Part 2：コーチ上達道場 5 機能（`05_PILOT` 4ファイル：勝敗非依存の学び）**：
+    - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
+    - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
+  - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
 - **コーチ 5 大ブラッシュアップ ＆ 全機能サイクル完全接続 Top 5（02:15 JST）**:
   - **フェーズ A＋B（コミット `1a29396b`）**：試合後 If-Then 処方箋から「📘 ゆにか記事で復習（`/library?channel=ゆにか/Yunika&q=...`）」直通リンクと「🎯 次戦の課題に設定（`lib/nextMatchRule.ts` 経由で `/pregame` 自動表示）」を追加。`personalKnowledgeSearch.ts` に JG 専門語（縦割り・3キャンプ・2スマイト・ターン制等）と出典種別（`📘 ゆにか` / `📺 動画`）を追加し、試合後画面から試合実測文脈付きで AI コーチへ直接質問可能にした。週報へ行動改善トラッキング（平均デス先週比＋次戦ルール連動）を追加。
   - **フェーズ C（サイクル完全接続 Top 5・11ファイル）**：
@@ -58,6 +91,17 @@
     4. `/api/coach/ask` の並列 DB 取得に `lane_guides`（該当レーン）と `matchup_sentinel` の `GLOBAL` 教本を追加。
     5. 内部符号・DB テーブル名露出を全廃（`/library` の `reference:*` タグ非表示、コーチ回答内の `D39` 等コード出力禁止、`/overlay` の `D5` / `味方Prio` / `対面の癖(Habit)` 整理、辞典・管理画面の `personal_knowledge` / `matchup_sentinel (enemy=GLOBAL)` を自然な日本語へ統一）。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **横断監査バッチ A（04_PORTAL ＆ ktm_bot セキュリティ・コイン保全）＆ 05_PILOT コーチ上達道場 5 機能実装（02:59 JST）**:
+  - **Part 1：バッチ A（`04_PORTAL` 7ファイル・`ktm_bot` 2ファイル）**：
+    - `botAuth.ts` の `verifyBotSecret()` を fail-closed 化（未設定時の無認証開放を廃止）。
+    - `api/discord/vc-status/route.ts` へ Bot／`requireAdmin()` 認証＋タイムアウト追加＋環境変数名露出除去。
+    - `api/discord/route.ts`・`announce-stats/route.ts` へ `allowed_mentions: { parse: [] }`＋タイムアウト追加（`@everyone` 悪用防止）。
+    - `api/bet/route.ts`・`api/bet/tip/route.ts`・`coinLedger.ts`：`Number.isFinite` / `isSafeInteger` 検証で `Infinity` 入力を遮断し、`edge_tasks` 登録失敗／受取加算失敗時のコイン返金ロールバック（`bet_rollback` / `tip_rollback`）を実装。
+    - `ktm_bot`：`modals.js`（`edit_recruit_modal`）へ募集主・管理者権限ガード追加、`adminQuickActions.js`（`admin_init_mmr`）へ管理者ガード追加。
+  - **Part 2：コーチ上達道場 5 機能（`05_PILOT` 4ファイル：勝敗非依存の学び）**：
+    - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
+    - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
+  - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
 
 ---
 

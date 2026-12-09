@@ -21,6 +21,7 @@ export type CoinReason =
   | 'match_settle'       // 試合精算（参加賞・勝利・MVP・各種賞）
   | 'match_settle_correction' // 試合の編集（勝敗・参加者の差し替え）に伴う精算の訂正（2026-10-17）
   | 'bet_place'          // 勝敗予想ベットの投入（マイナス）
+  | 'bet_rollback'       // 勝敗予想ベット記録失敗時の返金ロールバック
   | 'bet_payout'         // 勝敗予想ベットの的中払い戻し
   | 'slot'               // スロット（1スピンの純増減）
   | 'crash'              // ポロ・クラッシュ（2026-09-23 にゲームを削除。過去データが残るため型は維持）
@@ -30,6 +31,7 @@ export type CoinReason =
   | 'shop_purchase'      // ショップ購入
   | 'handicap'           // ハンデ発動
   | 'tip_send'           // チップ送金（送り手・マイナス）
+  | 'tip_rollback'       // チップ受取失敗時の返金ロールバック
   | 'tip_receive'        // チップ送金（受け手）
   | 'lottery_prize'      // 宝くじの当選・還元
   | 'scratch_card'       // 闇のスクラッチくじ

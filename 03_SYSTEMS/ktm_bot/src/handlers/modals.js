@@ -2,7 +2,7 @@ import { CONFIG, getPortalUrl } from '../config.js';
 import { sendDiscordMessage } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
 import { parseMessageData, parseStartTime , normalizeLaneInput, normalizeWeightInput } from '../utils/helpers.js';
-import { createRecruitment } from '../utils/recruitPermission.js';
+import { createRecruitment, getAdminDiscordIds } from '../utils/recruitPermission.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
 
 export async function handleModalSubmit(interaction, env, ctx) {
@@ -416,6 +416,13 @@ export async function handleModalSubmit(interaction, env, ctx) {
   }
 
   if (customId.startsWith('edit_recruit_modal:')) {
+    const metadataCheck = parseMessageData(interaction.message);
+    if (String(metadataCheck.owner || '') !== String(userId) && !getAdminDiscordIds(env).includes(String(userId))) {
+      return Response.json({
+        type: 4,
+        data: { content: "⚠️ この募集を編集できるのは募集主または管理者のみです。", flags: 64 }
+      });
+    }
     const getVal = (cid) => interaction.data.components.find(c => c.components[0].custom_id === cid).components[0].value;
     const metadata = parseMessageData(interaction.message);
     

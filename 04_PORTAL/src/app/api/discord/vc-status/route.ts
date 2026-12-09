@@ -12,6 +12,17 @@ const DEFAULT_VC_CHANNEL_IDS = [
 // Discord ボイスチャンネルの動的ステータス（吹き出し）API
 export async function POST(req: Request) {
   try {
+    // 2026-12-10: 無認証でのVCステータス書き換えを防止（Botシークレットまたは管理者セッション必須）
+    const { verifyBotSecretStrict } = await import('../../../../lib/botAuth');
+    const isBot = verifyBotSecretStrict(req).ok;
+    if (!isBot) {
+      const { requireAdmin } = await import('../../../../lib/authGuard');
+      const adminAuth = await requireAdmin();
+      if (!adminAuth.ok) {
+        return NextResponse.json({ success: false, error: adminAuth.error || '管理者認証が必要です。' }, { status: 403 });
+      }
+    }
+
     const body = await req.json();
     const { status } = body;
 
@@ -28,7 +39,7 @@ export async function POST(req: Request) {
     if (!botToken) {
       return NextResponse.json({
         success: false,
-        error: 'DISCORD_BOT_TOKEN が環境変数に設定されていません。'
+        error: 'サーバーのDiscord連携設定が未完了です。'
       }, { status: 500 });
     }
 
@@ -63,7 +74,8 @@ export async function POST(req: Request) {
               'Authorization': `Bot ${botToken}`,
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ status: newStatusText })
+            body: JSON.stringify({ status: newStatusText }),
+            signal: AbortSignal.timeout(8000),
           });
           return { channelId: cid, ok: vsRes.ok, status: vsRes.status };
         } catch (err: any) {

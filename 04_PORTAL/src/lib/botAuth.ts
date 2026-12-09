@@ -14,8 +14,9 @@
 export function verifyBotSecret(req: Request): { ok: boolean; error?: string } {
   const expected = (process.env.PORTAL_BOT_SECRET || '').trim();
   if (!expected) {
-    // 未設定の間は有効化しない（意図的なfail-open）。設定済みなら必須にする。
-    return { ok: true };
+    // 2026-12-10: 環境変数欠落時の無認証開放（fail-open）を廃止し、未設定時は必ず拒否する
+    console.error('[botAuth] PORTAL_BOT_SECRET is not configured');
+    return { ok: false, error: 'PORTAL_BOT_SECRET is not configured' };
   }
   const provided = (req.headers.get('x-bot-secret') || '').trim();
   if (provided && provided === expected) {
@@ -24,10 +25,6 @@ export function verifyBotSecret(req: Request): { ok: boolean; error?: string } {
   
   // シークレットが不一致、または未送信の場合
   console.warn(`[botAuth] Bot secret mismatch: provided=${provided ? 'PRESENT(length=' + provided.length + ')' : 'MISSING'}, expectedLength=${expected.length}`);
-  
-  // 2026-08-27〜09-30は「過渡期のブロック回避」として不一致でも通していたため、
-  // このチェックを使う全ルート(update-puuid/update-lane/sync-ranks/match-sync/notify-*)が
-  // 実質無認証だった。2026-09-29に鍵をGitHub/Cloudflare/Vercel/ローカル全箇所で揃えたため拒否に戻す。
   return { ok: false, error: 'Unauthorized (invalid bot secret)' };
 }
 
