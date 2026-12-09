@@ -25,6 +25,11 @@ import {
 import { getChampIcon } from '@/lib/ddragonClient';
 import ChampSelect from '@/app/coach/ChampSelect';
 import {
+  clearNextMatchRule,
+  loadNextMatchRule,
+  type NextMatchRule,
+} from '@/lib/nextMatchRule';
+import {
   resolveChampionDetail,
   getChampionJaName,
   extractKeyMatchupPoints,
@@ -121,6 +126,12 @@ export default function PregameBriefClient() {
     setRiotIdError(null);
     runLiveMatchScan(trimmed);
   };
+
+  // 試合後処方箋から引き継いだ次戦ルール（PDCA連携）
+  const [nextMatchRule, setNextMatchRule] = useState<NextMatchRule | null>(null);
+  useEffect(() => {
+    setNextMatchRule(loadNextMatchRule());
+  }, []);
 
   // 敵JGまたは自チャンプ変更時に、matchup_sentinel およびクリア速度を取得
   useEffect(() => {
@@ -450,6 +461,44 @@ export default function PregameBriefClient() {
       </div>
 
       <main className="max-w-4xl mx-auto p-3 sm:p-5 space-y-4">
+        {/* 🎯 試合後処方箋から引き継いだ次戦ルール（PDCA連携） */}
+        {nextMatchRule && (
+          <section className="rounded-2xl p-3.5 sm:p-4 border border-amber-400 bg-amber-50/95 shadow-xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black">
+                  🎯 試合後から引き継いだ次戦ルール
+                </span>
+                <span className="text-xs sm:text-sm font-black text-stone-900">{nextMatchRule.title}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  clearNextMatchRule();
+                  setNextMatchRule(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-bold text-stone-700 transition cursor-pointer"
+              >
+                ✓ 意識できた・クリア
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm font-bold text-stone-800 leading-relaxed">
+              {nextMatchRule.actionRule}
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-600">
+              <span className="font-mono">根拠: {nextMatchRule.triggerEvidence}</span>
+              {nextMatchRule.studyUrl && (
+                <Link
+                  href={nextMatchRule.studyUrl}
+                  className="text-sky-700 hover:text-sky-900 font-bold underline"
+                >
+                  📘 {nextMatchRule.studyLabel || 'ゆにか記事で復習'} ↗
+                </Link>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* 0. Riot ID 登録・自動検出バー（コーチページと coach_riot_id を共有） */}
         <section
           className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs space-y-2 ${

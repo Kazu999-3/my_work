@@ -16,6 +16,7 @@ import type {
   WeeklyRankProgress,
   DailyLpPoint,
 } from '@/lib/weeklyReport';
+import { loadNextMatchRule, type NextMatchRule } from '@/lib/nextMatchRule';
 
 interface WeeklyReportApiResponse {
   success: boolean;
@@ -160,6 +161,11 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
   const [data, setData] = useState<WeeklyReportApiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [activeRule, setActiveRule] = useState<NextMatchRule | null>(null);
+
+  useEffect(() => {
+    setActiveRule(loadNextMatchRule());
+  }, []);
 
   const loadReport = useCallback(async () => {
     const trimmed = (riotId || '').trim();
@@ -326,6 +332,61 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                 </>
               )}
             </div>
+          </div>
+
+          {/* 1.5 行動改善トラッキング（LP以外の実力指標：平均デス先週比 ＆ 次戦ルール連動） */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-black text-amber-300">
+                🎯 行動改善トラッキング（LP以外の実力指標）
+              </div>
+              {(() => {
+                const thisD = data.matchSummary.thisWeek.avgDeaths;
+                const lastD = data.matchSummary.lastWeek.avgDeaths;
+                const deathDiff =
+                  thisD !== null && lastD !== null ? Math.round((thisD - lastD) * 10) / 10 : null;
+                return (
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="text-zinc-300">
+                      平均デス:{' '}
+                      <b className="font-mono text-white">
+                        {thisD !== null ? `${thisD.toFixed(1)}回` : '記録なし'}
+                      </b>
+                    </span>
+                    {deathDiff !== null && (
+                      <span
+                        className={`font-bold text-[11px] ${
+                          deathDiff < 0
+                            ? 'text-emerald-400'
+                            : deathDiff > 0
+                              ? 'text-rose-400'
+                              : 'text-zinc-400'
+                        }`}
+                      >
+                        {deathDiff < 0
+                          ? `先週比 ${deathDiff}回（デス減少・改善中）`
+                          : deathDiff > 0
+                            ? `先週比 +${deathDiff}回（被デス増・要注意）`
+                            : '先週比 ±0回'}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
+              {activeRule && (
+                <div className="text-[11px] text-amber-200/90 pt-0.5">
+                  現在セット中の次戦ルール: <b>{activeRule.title}</b>（{activeRule.actionRule.slice(0, 60)}
+                  {activeRule.actionRule.length > 60 ? '…' : ''}）
+                </div>
+              )}
+            </div>
+            <Link
+              href="/pregame"
+              className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px] font-black transition"
+            >
+              <span>試合前ブリーフへ</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           {/* 2. チャンピオン別成績 ＆ 3. ランク進捗（2カラム） */}

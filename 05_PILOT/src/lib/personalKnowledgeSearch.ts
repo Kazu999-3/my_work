@@ -21,6 +21,7 @@ export interface PersonalKnowledgeRecord {
   title: string;
   content?: string | null;
   champion?: string | null;
+  author?: string | null;
   source_url?: string | null;
   tags?: string[] | null;
   created_at?: string | null;
@@ -33,6 +34,8 @@ export interface RankedPersonalKnowledge {
   title: string;
   excerpt: string;
   champion: string | null;
+  author: string | null;
+  sourceKind: 'yunika' | 'video' | 'note';
   sourceUrl: string | null;
   libraryUrl: string;
   score: number;
@@ -108,12 +111,13 @@ const KEYWORDS_MAP: { test: RegExp; terms: string[] }[] = [
   { test: /(リコール|ゴールド|買い物|アイテム|ビルド|コア|所持金|シャットダウン)/i, terms: ['リコール', 'ゴールド', 'アイテム', 'ビルド', 'コア'] },
   { test: /(フリーズ|プッシュ|ウェーブ|ミニオン|スロープッシュ)/i, terms: ['ウェーブ', 'フリーズ', 'ミニオン', 'プッシュ'] },
   { test: /(ローム|ロテ|寄|寄り)/i, terms: ['ローム', 'ロテート'] },
-  { test: /(インベード|カウンタージャングル|荒らし)/i, terms: ['インベード', 'カウンタージャングル'] },
-  { test: /(クリア|周回|ルート|ラプター|スマイト|初動|序盤|動き方|フルクリア|5分)/i, terms: ['クリア', '周回', 'ルート', '初動', '序盤', 'フルクリア'] },
-  { test: /(中盤|終盤|レイト)/i, terms: ['中盤', '終盤'] },
-  { test: /(視界|ワード|デワード|レンズ|ピンク)/i, terms: ['視界', 'ワード', 'レンズ'] },
+  { test: /(インベード|カウンタージャングル|カジャ|荒らし|縦割り|敵jg侵入|相手jg)/i, terms: ['インベード', 'カウンタージャングル', '縦割り', '相手jg', 'カジャ'] },
+  { test: /(クリア|周回|ルート|ラプター|ラプタースタート|スマイト|2スマイト|初動|序盤|動き方|フルクリア|3キャンプ|5分)/i, terms: ['クリア', '周回', 'ルート', 'ラプター', 'スマイト', '初動', '序盤', 'フルクリア', '3キャンプ'] },
+  { test: /(中盤|終盤|レイト|エンド判断)/i, terms: ['中盤', '終盤', 'エンド'] },
+  { test: /(視界|ワード|デワード|レンズ|赤トリ|ピンク|コントロールワード)/i, terms: ['視界', 'ワード', 'レンズ', '赤トリ'] },
   { test: /(集団戦|ポジショニング|エンゲージ|ピール|ファイト)/i, terms: ['集団戦', 'ポジショニング', 'エンゲージ', 'ピール'] },
-  { test: /(ガンク|カウンターガンク)/i, terms: ['ガンク'] },
+  { test: /(ガンク|カウンターガンク|カウンターアクション|レベル2ガンク|lv2ガンク)/i, terms: ['ガンク', 'カウンターガンク', 'カウンターアクション'] },
+  { test: /(ターン制|ターン|主導権|jg差|ジャングル差|ファーム差|レベル差|負け展開|負けてる|負けレーン)/i, terms: ['ターン', '主導権', 'jg差', 'ファーム差', 'レベル差', '負けてる', '負けレーン'] },
   { test: /(スカトル|蟹|カニ|グラブ|幼虫|ヘラルド|オブジェクト)/i, terms: ['スカトル', 'カニ', 'グラブ', 'ヘラルド', 'オブジェクト'] },
   { test: /(トレード|オールイン|キルライン|パワースパイク|lv1|lv2|lv3|lv6|レベル)/i, terms: ['トレード', 'オールイン', 'キルライン', 'パワースパイク'] },
   { test: /(ルーン|コンボ|スキル|立ち回り|対面|カウンター|テンポ|マクロ)/i, terms: ['ルーン', 'コンボ', 'スキル', '立ち回り', '対面', 'テンポ', 'マクロ'] },
@@ -493,6 +497,15 @@ export function rankPersonalKnowledge(
 
     if (score < MIN_RELEVANCE_SCORE) continue;
 
+    const srcUrl = record.source_url ? record.source_url.trim() : null;
+    const authorName = record.author ? record.author.trim() : null;
+    const sourceKind: 'yunika' | 'video' | 'note' =
+      (authorName && authorName.includes('ゆにか')) || (srcUrl && srcUrl.includes('note.com/lol_yunika'))
+        ? 'yunika'
+        : srcUrl && /youtu(\.be|be\.com)/i.test(srcUrl)
+          ? 'video'
+          : 'note';
+
     scored.push({
       mentionedMatched,
       item: {
@@ -500,7 +513,9 @@ export function rankPersonalKnowledge(
         title: record.title.trim(),
         excerpt: buildKnowledgeExcerpt(record.content, maxExcerptChars),
         champion: record.champion && record.champion !== 'Unknown' ? record.champion : null,
-        sourceUrl: record.source_url ? record.source_url.trim() : null,
+        author: authorName,
+        sourceKind,
+        sourceUrl: srcUrl,
         libraryUrl: `/library?id=${encodeURIComponent(String(record.id))}`,
         score,
       },
@@ -530,7 +545,7 @@ function sanitizeForPostgrestIlike(term: string): string {
   return term.replace(/[%_,()*\\]/g, '').trim();
 }
 
-const SELECT_COLUMNS = 'id, title, content, champion, source_url, tags, created_at, reanalysis_of, review_status';
+const SELECT_COLUMNS = 'id, title, content, champion, author, source_url, tags, created_at, reanalysis_of, review_status';
 
 /**
  * Supabase の personal_knowledge から候補を取得し、関連度上位3件を返す。

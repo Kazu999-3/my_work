@@ -1,7 +1,15 @@
 'use client';
 
-import { Rewind, Home, Shield, Info, TrendingDown, Wrench } from 'lucide-react';
-import type { PostgameTempoReport, BuildAuditCheck, MinuteRow } from '@/lib/postgameTempo';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { Rewind, Home, Shield, Info, TrendingDown, Wrench, BookOpen, Target, Check, Bot } from 'lucide-react';
+import type { PostgameTempoReport, BuildAuditCheck, MinuteRow, TempoPrescription } from '@/lib/postgameTempo';
+import CoachFreeQuestionCard from './CoachFreeQuestionCard';
+import {
+  getPrescriptionStudyLink,
+  loadNextMatchRule,
+  saveNextMatchRule,
+} from '@/lib/nextMatchRule';
 
 // 15分テンポ逆再生・帰還テンポ・ビルド監査（lib/postgameTempo.ts の実測値）。
 // 2026-10-06: 独立タブ「試合後: テンポ」を「試合後: 詳細分析」へ統合。試合の選択と
@@ -27,6 +35,45 @@ const STATUS_STYLE: Record<BuildAuditCheck['status'], { label: string; cls: stri
 export default function PostGameTempoSections({ report }: { report: PostgameTempoReport }) {
   const lossMinutes = new Set(report.replay.lossSegments.map((s) => s.minute));
   const hasOpp = !!report.opponentChampion;
+  const [savedRuleId, setSavedRuleId] = useState<string | null>(null);
+  const [showAskCoach, setShowAskCoach] = useState(false);
+
+  const matchContextSummary = [
+    `試合ID: ${report.matchId} / 自チャンプ: ${report.myChampion} vs 対面: ${report.opponentChampion || '不明'} (${report.position || 'JG'})`,
+    report.prescriptions && report.prescriptions.length > 0
+      ? `検出された課題(If-Then処方箋):\n${report.prescriptions.map((p) => `- ${p.title}: ${p.triggerEvidence} -> ${p.actionRule}`).join('\n')}`
+      : '',
+    report.replay.invadeEvents && report.replay.invadeEvents.length > 0
+      ? `敵JGカジャ疑い: ${report.replay.invadeEvents.map((e) => `${e.minute}:00(+${e.enemyJgCsDelta}CS)`).join(', ')}`
+      : '',
+    report.replay.lossSegments.length > 0
+      ? `最大テンポロス区間: ${report.replay.lossSegments.slice(0, 3).map((s) => `${s.minute}分(CS${s.dCsDiff}/G${s.dGoldDiff}/${s.cause})`).join(', ')}`
+      : '',
+  ].filter(Boolean).join('\n');
+
+  const postgameQuickQuestions = [
+    ...(report.prescriptions?.slice(0, 2).map((p) => `この試合の「${p.title}」を次戦で防ぐ具体的な動き方は？`) || []),
+    `${report.myChampion} vs ${report.opponentChampion || '敵JG'} で序盤テンポ負けしないルート選択は？`,
+    `この試合のテンポロス区間で取るべき最善アクションは？`,
+  ].slice(0, 4);
+
+  useEffect(() => {
+    const existing = loadNextMatchRule();
+    if (existing) setSavedRuleId(existing.id);
+  }, []);
+
+  const handleSetNextMission = (p: TempoPrescription) => {
+    const study = getPrescriptionStudyLink(p.id);
+    saveNextMatchRule({
+      id: p.id,
+      title: p.title,
+      actionRule: p.actionRule,
+      triggerEvidence: p.triggerEvidence,
+      studyUrl: study?.href,
+      studyLabel: study?.label,
+    });
+    setSavedRuleId(p.id);
+  };
 
   return (
     <div className="space-y-5">
@@ -70,8 +117,65 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
                       <span className="font-bold text-amber-300">次戦ルール: </span>
                       {p.actionRule}
                     </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSetNextMission(p)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                          savedRuleId === p.id
+                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70'
+                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-600/50'
+                        }`}
+                      >
+                        {savedRuleId === p.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>次戦ブリーフに設定済み</span>
+                          </>
+                        ) : (
+                          <>
+                            <Target className="w-3.5 h-3.5" />
+                            <span>次戦の課題に設定（/pregameへ引き継ぎ）</span>
+                          </>
+                        )}
+                      </button>
+                      {(() => {
+                        const study = getPrescriptionStudyLink(p.id);
+                        if (!study) return null;
+                        return (
+                          <Link
+                            href={study.href}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-950 hover:bg-stone-800 text-sky-300 border border-sky-800/60 transition"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span>📘 {study.label} ↗</span>
+                          </Link>
+                        );
+                      })()}
+                    </div>
                   </div>
                 ))}
+              </div>
+              <div className="pt-2 border-t border-stone-800/80">
+                <button
+                  type="button"
+                  onClick={() => setShowAskCoach((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-black transition cursor-pointer"
+                >
+                  <Bot className="w-4 h-4" />
+                  <span>{showAskCoach ? '試合文脈付きコーチ質問を閉じる' : 'この試合の実測データ付きでAIコーチに深掘り質問する'}</span>
+                </button>
+                {showAskCoach && (
+                  <div className="mt-3">
+                    <CoachFreeQuestionCard
+                      myChampion={report.myChampion}
+                      enemyChampion={report.opponentChampion || '敵JG'}
+                      lane={report.position || 'JG'}
+                      matchContext={matchContextSummary}
+                      quickQuestionsOverride={postgameQuickQuestions}
+                    />
+                  </div>
+                )}
               </div>
             </section>
           )}

@@ -259,8 +259,8 @@ export async function GET(req: NextRequest) {
 
           return {
             ...r,
-            // __DELETED__ / __INTEGRATED__ 等の内部状態タグは画面に出さない
-            tags: (r.tags || []).filter((t: string) => !/^__.+__$/.test(t)),
+            // __DELETED__ / __INTEGRATED__ や reference:Y1 等の内部管理タグは画面に出さない
+            tags: (r.tags || []).filter((t: string) => !/^__.+__$/.test(t) && !/^reference:/i.test(t)),
             integrated: isIntegratedTags(r.tags),
             channel: ch || 'その他・一般',
             char_count: 0,

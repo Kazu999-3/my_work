@@ -18,6 +18,7 @@ function LibraryApp() {
   // ?src=<元動画URL> … その動画から作られた記事の詳細を直接開く
   const initialSrc = searchParams?.get("src") || null;
   const initialLane = (searchParams?.get("lane")?.toUpperCase() as LibraryLane) || "ALL";
+  const initialChannel = searchParams?.get("channel") || "";
   const initialMatchup = searchParams?.get("matchup") === "1" || searchParams?.get("matchup") === "true";
 
   const [articles, setArticles] = useState<ArticleItem[]>([]);
@@ -39,7 +40,7 @@ function LibraryApp() {
 
   // 📺 チャンネル絞り込み ＆ ⇅ ソート
   const [channels, setChannels] = useState<{ name: string; count: number }[]>([]);
-  const [selectedChannel, setSelectedChannel] = useState<string>("");
+  const [selectedChannel, setSelectedChannel] = useState<string>(initialChannel);
   const [selectedSort, setSelectedSort] = useState<LibrarySort>('date_desc');
 
   // 選択中記事の詳細モーダル

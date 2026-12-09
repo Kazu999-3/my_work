@@ -9,6 +9,8 @@ interface LibrarySource {
   libraryUrl: string;
   sourceUrl: string | null;
   champion: string | null;
+  author?: string | null;
+  sourceKind?: 'yunika' | 'video' | 'note';
 }
 
 interface ChatMessage {
@@ -24,10 +26,14 @@ export default function CoachFreeQuestionCard({
   myChampion,
   enemyChampion,
   lane,
+  matchContext,
+  quickQuestionsOverride,
 }: {
   myChampion: string;
   enemyChampion: string;
   lane: string;
+  matchContext?: string;
+  quickQuestionsOverride?: string[];
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -86,6 +92,7 @@ export default function CoachFreeQuestionCard({
           lane,
           question: textToSend,
           history: historyPayload,
+          ...(matchContext ? { matchContext } : {}),
         }),
       });
 
@@ -115,12 +122,15 @@ export default function CoachFreeQuestionCard({
     }
   };
 
-  const quickQuestions = [
-    `Lv1〜2で勝つためのトレードのコツは？`,
-    `${enemyChampion} の主要スキルを避けるタイミングは？`,
-    `敵JGにガンクされた時の生存・回避方法は？`,
-    `Lv6オールインでキルを取る手順は？`,
-  ];
+  const quickQuestions =
+    quickQuestionsOverride && quickQuestionsOverride.length > 0
+      ? quickQuestionsOverride
+      : [
+          `Lv1〜2で勝つためのトレードのコツは？`,
+          `${enemyChampion} の主要スキルを避けるタイミングは？`,
+          `敵JGにガンクされた時の生存・回避方法は？`,
+          `Lv6オールインでキルを取る手順は？`,
+        ];
 
   return (
     <div id="coach-free-question" className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-4 scroll-mt-24">
@@ -184,35 +194,44 @@ export default function CoachFreeQuestionCard({
                       <span className="flex items-center gap-1 font-bold text-emerald-400">
                         <BookOpen className="w-3 h-3" /> 攻略ライブラリ知見:
                       </span>
-                      {m.librarySources.map((ls) => (
-                        <span
-                          key={String(ls.id)}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/70 text-emerald-200"
-                        >
-                          <a
-                            href={ls.libraryUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:underline inline-flex items-center gap-0.5"
-                            title="攻略ライブラリでこの記事を開く"
+                      {m.librarySources.map((ls) => {
+                        const isYunika = ls.sourceKind === 'yunika' || (ls.sourceUrl || '').includes('note.com/lol_yunika');
+                        const isVideo = ls.sourceKind === 'video' || /youtu(\.be|be\.com)/i.test(ls.sourceUrl || '');
+                        return (
+                          <span
+                            key={String(ls.id)}
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border ${
+                              isYunika
+                                ? 'bg-amber-950/40 border-amber-700/70 text-amber-200'
+                                : 'bg-emerald-950/40 border-emerald-800/70 text-emerald-200'
+                            }`}
                           >
-                            <span>{ls.title}</span>
-                            <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />
-                          </a>
-                          {ls.sourceUrl && (
+                            <span className="font-bold opacity-90">{isYunika ? '📘 ゆにか' : '📺 動画'}</span>
                             <a
-                              href={ls.sourceUrl}
+                              href={ls.libraryUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="ml-1 pl-1 border-l border-emerald-800/70 text-rose-300 hover:text-rose-200 hover:underline inline-flex items-center gap-0.5 shrink-0"
-                              title="元動画を開く"
+                              className="hover:underline inline-flex items-center gap-0.5"
+                              title="攻略ライブラリでこの記事を開く"
                             >
-                              <PlayCircle className="w-2.5 h-2.5 shrink-0" />
-                              <span>元動画</span>
+                              <span>{ls.title}</span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />
                             </a>
-                          )}
-                        </span>
-                      ))}
+                            {ls.sourceUrl && (
+                              <a
+                                href={ls.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ml-1 pl-1 border-l border-zinc-700/70 text-rose-300 hover:text-rose-200 hover:underline inline-flex items-center gap-0.5 shrink-0"
+                                title={isVideo ? '元動画を開く' : '元記事を開く'}
+                              >
+                                <PlayCircle className="w-2.5 h-2.5 shrink-0" />
+                                <span>{isVideo ? '元動画' : '元記事'}</span>
+                              </a>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                   {m.sources && m.sources.length > 0 && (
