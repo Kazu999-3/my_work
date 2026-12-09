@@ -109,6 +109,17 @@ export async function POST(req: Request) {
       totalTarget: TOTAL_TARGET,
     });
   } catch (err: any) {
+    if (err instanceof RiotRateLimitError) {
+      console.warn(`[soloq/history-sync] Riot APIレート制限 (retryAfter=${err.retryAfterSec ?? '不明'}秒):`, err.message);
+      const headers: Record<string, string> = {};
+      if (err.retryAfterSec !== null) {
+        headers['Retry-After'] = String(err.retryAfterSec);
+      }
+      return NextResponse.json(
+        { error: err.message, rateLimited: true, retryAfterSec: err.retryAfterSec },
+        { status: 429, headers },
+      );
+    }
     console.error('[soloq/history-sync] error:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

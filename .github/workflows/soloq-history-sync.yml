@@ -18,7 +18,7 @@ name: SoloQ History Sync
 #   Vercel Hobbyは1ジョブ1日1回までで、vercel.json には既に7本入っている。
 #   soloq-coach-poll.yml と同じ理由でGitHub Actions側に置く。
 #
-# 必要シークレット: VERCEL_CRON_SECRET（Vercel側の CRON_SECRET と同じ値）
+# 必要シークレット: CRON_SECRET（Vercel側の CRON_SECRET と同じ値）
 
 on:
   schedule:
@@ -34,22 +34,41 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then echo "::warning::VERCEL_CRON_SECRET未設定のためスキップ"; exit 0; fi
+          if [ -z "$CRON_SECRET" ]; then echo "::warning::CRON_SECRET未設定のためスキップ"; exit 0; fi
           # curlの終了コードだけを見ると、401/500でも「success」扱いになり
           # 履歴が何週間も更新されないのにワークフローは緑のまま、という
           # 今回まさに起きた状態を再現してしまう。本文とHTTPステータスを検査する。
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
-            "https://my-work-8jbd.vercel.app/api/soloq/history-sync" \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            -H "Content-Type: application/json" \
-            -d '{"offset":0}')
-          BODY=$(echo "$RESPONSE" | head -n -1)
-          STATUS=$(echo "$RESPONSE" | tail -n 1)
-          echo "status=$STATUS body=$BODY"
-          if [ "$STATUS" != "200" ]; then
-            echo "::error::soloq history-sync failed with HTTP $STATUS: $BODY"
-            exit 1
-          fi
-          # synced が取れない/0件でも異常ではない（新しい試合が無いだけ）。
-          # 取り込み件数はログに残して、後から「いつから増えていないか」を追えるようにする。
-          echo "synced=$(echo "$BODY" | grep -oE '"synced":[0-9]+' | head -1)"
+          # また、2026-12-08 の Riot API 一時 429 (Too Many Requests) で単発失敗した教訓から、
+          # 429 / 5xx / 通信エラー(000) の一時的な失敗のみ最大3回まで間隔を空けて再試行する。
+          MAX_ATTEMPTS=3
+          WAIT_SECS=(15 30)
+          STATUS=""
+          BODY=""
+          for ATTEMPT in $(seq 1 $MAX_ATTEMPTS); do
+            RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST \
+              "https://my-work-8jbd.vercel.app/api/soloq/history-sync" \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              -H "Content-Type: application/json" \
+              -d '{"offset":0}' || printf "\n000")
+            BODY=$(echo "$RESPONSE" | head -n -1)
+            STATUS=$(echo "$RESPONSE" | tail -n 1)
+            echo "attempt=$ATTEMPT/$MAX_ATTEMPTS status=$STATUS body=$BODY"
+            if [ "$STATUS" = "200" ]; then
+              # synced が取れない/0件でも異常ではない（新しい試合が無いだけ）。
+              # 取り込み件数はログに残して、後から「いつから増えていないか」を追えるようにする。
+              echo "synced=$(echo "$BODY" | grep -oE '"synced":[0-9]+' | head -1)"
+              exit 0
+            fi
+            # 429 / 5xx / 000（接続失敗）以外は恒久エラー（401等）なので即終了
+            if [ "$STATUS" != "429" ] && [ "$STATUS" != "000" ] && ! [[ "$STATUS" =~ ^5[0-9][0-9]$ ]]; then
+              echo "::error::soloq history-sync failed with HTTP $STATUS: $BODY"
+              exit 1
+            fi
+            if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
+              SLEEP_SEC=${WAIT_SECS[$((ATTEMPT - 1))]}
+              echo "::warning::一時的なエラー (HTTP $STATUS) のため ${SLEEP_SEC}秒後に再試行します (${ATTEMPT}/${MAX_ATTEMPTS})"
+              sleep "$SLEEP_SEC"
+            fi
+          done
+          echo "::error::soloq history-sync failed after ${MAX_ATTEMPTS} attempts with HTTP $STATUS: $BODY"
+          exit 1
