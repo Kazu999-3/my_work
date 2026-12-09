@@ -1,3 +1,76 @@
+## 📅 2026-12-09（水）
+
+### 📚 【05_PILOT / Supabase】SPEC 51：参考資料ライブラリ（reference_items）Y群159件の直接 upsert ＆ 検証スクリプト整備
+
+**概要**:
+`05_PILOT/docs/specs/51-yunika-reference-import.md`（SPEC 51）に基づき、ローカル配置の `local-data/pilot-import-items.json`（ゆにか記事146件＋掲示板13件、計159件・Y1〜Y159）をマイグレーション SQL に載せず、新規スクリプト経由で Supabase の `reference_items` テーブルへ直接 upsert した。
+
+1. **調査結果と設計判断（採用 / 不採用）**:
+   - **既存カラム構成の確認**: `128_reference_items.sql` / `129_reference_items_add_c_and_evaluations.sql` および実DB確認により、`verdict` / `target_project` / `adoption_note` は `metadata` JSONB ではなく独立カラムで管理されていることを確認（`metadata` 非空レコードは0件）。JSON の同名フィールドをそのまま独立カラムへマッピングした。
+   - **投入前実DB件数**: 合計 **183件**（A=10, B=12, C=12, D=115, E=22, F=12）。`seed_reference_items.py` はローカルのハードコード＋Markdown（164件）のみを読む仕様のため、Y群本文をリポジトリに埋め込まずに実DB全群を集計・一覧照会・検証できる専用CLI `scripts/import_reference_items.py` を新設した。
+   - **採用（段階導入・非公開保護）**: 今回は `reference_items` への投入のみに留め、`personal_knowledge` への連携は検索傾向変化への影響を考慮し次段階へ保留。投入用 JSON は `.gitignore`（`*.json`）対象であることを `git check-ignore -v` および `git status` で確認し、リポジトリには一切コミットしない構成とした。
+   - **不採用（没理由）**: `seed_reference_items.py` への Y群本文埋め込みやマイグレーション SQL 生成は、メンバー限定コンテンツの公開リポジトリ流出リスクがあるため不採用とした。
+2. **新規ファイル（データ非含有）**:
+   - `scripts/import_reference_items.py`（Supabase PostgREST 直接 upsert・別グループ衝突ガード・`--summary`・`--list`・`--verify-group`・`--dry-run` 対応）
+3. **実測検証結果**:
+   - **初回 upsert**: 159件（新規159 / 更新0、25件バッチ×7回）正常完了。
+   - **実DB検証（`--verify-group Y --expected-count 159`）**: `Y1`〜`Y159` 連番完全一致・本文空 **0件**・本文総文字数 **422,732文字**。
+   - **再実行冪等性テスト**: 2回目実行で新規 **0件** / 既存更新 **159件**、エラー・重複なし。
+   - **投入後全群集計（`--summary`）**: 合計 **342件**（A=10, B=12, C=12, D=115, E=22, F=12, Y=159）。既存183件の無傷を確認。
+
+**再利用可能な3行ナレッジ**:
+1. `reference_items` はマイグレーション 139 で一般ロールの書き込み RLS が削除されているため、外部スクリプトからの直接 upsert には `SUPABASE_SERVICE_ROLE_KEY`＋PostgREST `on_conflict=code`（`Prefer: resolution=merge-duplicates`）を使う。
+2. メンバー限定コンテンツ等の非公開本文を扱う投入タスクでは、マイグレーション SQL やローカル集計用マスター定義に本文を混ぜず、`.gitignore` 保護下のローカル JSON → 汎用 upsert スクリプト → 実DB照会（`--summary` / `--list`）へ分離するのが安全。
+3. 既存 `reference_items` の評価属性（`verdict` / `target_project` / `adoption_note`）は `metadata` ではなく独立カラムのため、新規グループ投入時も直接カラムへマッピングすることで評価UI・集計とそのまま整合する。
+
+- `[要検証]`: 次段階で Y群（159件）を `personal_knowledge` や Pilot の検索・評価フローへどの粒度（例：一次評価で「取り込み候補」のみ連携等）で接続するか検討。
+- **第2段階（Y群159件の一次仕分け・評価反映）完了（23:15 JST）**:
+  - `scripts/import_reference_items.py` に評価カラム部分更新機能（`--patch-eval`：本文・タイトル非変更、別グループ衝突ガード付き）を追加し、Y1〜Y159 の `verdict` / `adoption_note` を実DB反映。
+  - **仕分け結果（案B：主力チャンプ7件＋2026年環境・システム記事7件も取り込み候補へ格上げ）**：
+    - `取り込み候補`：**109 件**（JG普遍マクロ・原則 79 / 掲示板JG思考ログ 10 / 主力チャンプ 7〔ビルド最新パッチ優先注記〕 / JGカウンター 6 / 2026年環境メタ 5 / 2026年ペット 2）
+    - `参考`：**30 件**（非主力チャンプ 8 / 過去環境メタ・最新ルート 8 / クイズ・メンタル・読み物等 13 / ファイターアイテム論 1）
+    - `対象外`：**20 件**（旧パッチティア・ビルド・ルート 16 / 本文完全一致重複 `Y139` 1 / プラン案内 `Y147` 1 / 極短メモ `Y148, Y153` 2）
+  - **実測検証**：全342件中 `取り込み候補=119`（既存10+Y109）、`参考=49`（既存19+Y30）、`対象外=20`、`(NULL)=154`、`未評価=0`。Y1〜Y159 の本文総文字数（422,732文字）・本文空0件の維持を確認。
+- **第3段階（Y群「取り込み候補」109件の `personal_knowledge` 同期 ＆ `/library` チャンネル表示対応）完了（23:30 JST）**:
+  - `scripts/sync_reference_to_knowledge.py`（データ非含有・冪等同期・`--rollback` 対応）を新設し、Supabase `reference_items` の `Y群 × 取り込み候補` 109件を `personal_knowledge` へ同期。
+  - **安全設計**：`review_status='approved'`（承認キュー非圧迫）、`created_at` に元投稿日を設定（掲示板は `2026-11-01` 固定：日次ダイジェスト混入ゼロ＆最新動画知見の押し出し防止）、主力チャンプ7件（`Viego / Graves / Lillia×2 / Nocturne / Khazix / MonkeyKing`）へ正規 `champion` 付与＋旧ビルド注意注記、2026年環境7件へ環境注記、`tags` に `reference:Y<code>` を付与。
+  - **`/library` 対応**：`05_PILOT/src/app/api/library/route.ts` の取得カラムに `author` を追加し、YouTubeキュー未登録レコードのチャンネル名へ `r.author` をフォールバック設定（`/library` のチャンネル絞り込みで `ゆにか/Yunika` を表示可能に）。
+  - **実測検証**：初回 109件新規挿入 → 再実行で新規 **0件** / 更新 **109件**（重複ゼロ）、`approved=109`、当日 `created_at=0`、実検索テスト（`カウンターガンク` 1件、`champion='Lillia'` 2件）ヒット確認。`05_PILOT` は `npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+
+---
+
+### 🔧 【04_PORTAL / GitHub Actions】SoloQ History Sync 失敗の調査・修正（Riot API 429 リトライ強化 ＆ 手動実行成功確認）
+
+**概要**:
+2026-12-08 15:53 JST の `SoloQ History Sync`（Run `48005999460`）失敗および 12/8・12/9 両日の Daily Health Report（Issue #61）FAIL 指摘について原因を特定・修正し、本番デプロイおよび手動実行（`workflow_dispatch`）での成功を実測確認した。
+
+1. **原因と設計判断（採用 / 不採用）**:
+   - **直接原因**: `POST /api/soloq/history-sync` の冒頭で呼ぶ `fetchPuuidByRiotId()`（`04_PORTAL/src/lib/riot.ts`）が Riot API から一時的な HTTP `429 (Too Many Requests)` を受けた際、リトライも `RiotRateLimitError` 判定もなく一般例外で HTTP 500 を返して即死していた。さらにワークフロー側にも一時エラーのリトライが無かった。
+   - **12/9 レポートにも出た理由**: 12/8 15:53 JST の失敗以降、次の schedule 実行がまだ発火していなかったため、12/9 朝の Daily Health Report も直近の同一 failure（Run `48005999460`）を継続検知していた。
+   - **採用（多層リトライ＆429明示化）**:
+     1. `04_PORTAL/src/lib/riot.ts` に `fetchWithRateLimitRetry()` を追加（`Retry-After` または指数バックオフ、上限15秒×最大2回リトライ）し、`fetchPuuidByRiotId` / `fetchRecentMatchIds` へ適用。上限超過時は `RiotRateLimitError` を送出し、`fetchRankedSoloMatchIds` / `fetchRankedFlexMatchIds` でも 429 を空配列へ握りつぶさず再スローするよう改善。
+     2. `04_PORTAL/src/app/api/soloq/history-sync/route.ts` で `RiotRateLimitError` を HTTP 429 + `Retry-After` で返すよう分離。
+     3. `.github/workflows/soloq-history-sync.yml` に 429 / 5xx / 通信エラー(`000`) 向けの最大3回リトライ（15秒→30秒待機、401等の恒久エラーは即失敗）を追加し、コメント・警告文の旧シークレット名表記も `CRON_SECRET` に整合。
+   - **不採用（没理由）**: `fetchMatchDetails()` 側まで重いリトライを入れる案は、20試合ループで `RiotRateLimitError` 時に `nextOffset` で安全中断する既存設計と干渉し Vercel `maxDuration=60` を圧迫する恐れがあるため不採用とし、既存の安全中断設計を維持した。
+2. **変更・新規ファイル（コミット `66d74e6c`）**:
+   - `04_PORTAL/src/lib/riot.ts`
+   - `04_PORTAL/src/app/api/soloq/history-sync/route.ts`
+   - `04_PORTAL/src/lib/__tests__/riotRateLimit.test.ts`（新規：4件の回帰テスト）
+   - `.github/workflows/soloq-history-sync.yml`
+3. **検証結果**:
+   - `04_PORTAL`: `npm test` **217 / 217 PASS**（fail 0）、`npx tsc --noEmit` ゼロエラー、YAML構文チェック `YAML_OK`。
+   - Vercel 本番デプロイ（`Production – my-work-8jbd` / `66d74e6`）完了後、`gh workflow run soloq-history-sync.yml --ref master`（Run `48228538895`）を実行し、**5秒で `success`（`attempt=1/3 status=200` / `processed: 20, synced: 3, rateLimited: false`）** を実測確認。
+   - **横展開（`05_PILOT`）**: `05_PILOT/src/lib/riot.ts` にも同一の `fetchWithRateLimitRetry`（`fetchPuuidByRiotId` / `fetchRecentMatchIds` / `fetchRankedSoloMatchIds`）と `05_PILOT/src/lib/__tests__/riotRateLimit.test.ts`（4ケース）を横展開し、`npm test` **173 / 173 PASS（fail 0）**・`npx tsc --noEmit` ゼロエラーを確認。
+
+**再利用可能な3行ナレッジ**:
+1. Riot API の 429 は試合詳細ループだけでなく冒頭の `fetchPuuidByRiotId` / `fetchRecentMatchIds` でも単発で発生し得るため、クライアント層で `Retry-After` 尊重の短時間リトライ＋上限超過時の `RiotRateLimitError` 送出を統一すべき。
+2. `fetchRankedSoloMatchIds` のように `catch { return []; }` で全エラーを握りつぶすラッパーは、429 を「試合0件」と誤認して履歴更新を無音スキップする罠になるため、`RiotRateLimitError` だけは必ず再スローする。
+3. GitHub Actions の外部API呼び出しワークフローでは、401/403 等の恒久エラーは即失敗させつつ、429 / 5xx / 接続断(`000`) のみ間隔を空けて再試行することで、スケジュール遅延による他ジョブ衝突での誤報を防げる。
+
+- `[継続ウォッチ]`: 次回（12/10 朝）の Daily Health Report（Issue #61）で「定期ワークフロー」項目が ✅ に戻っていることを確認。
+
+---
+
 ## 📅 2026-12-08（火）
 
 ### 🔧 【05_PILOT】直近ソロQ3戦分析 ＆ 試合後詳細分析の3点改善（HTTP 422解消・重傷誤判定防止・味方デス/カジャ検知）

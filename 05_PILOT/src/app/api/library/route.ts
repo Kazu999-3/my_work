@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
       // ※ PostgRESTで .or() を複数回呼ぶと条件が上書き/競合するため、reanalysis_of の除外は取得後にJSで安全に判定する
       let query = supabase
         .from('personal_knowledge')
-        .select('id, title, champion, source_url, tags, genre, created_at, reanalysis_of, review_status')
+        .select('id, title, author, champion, source_url, tags, genre, created_at, reanalysis_of, review_status')
         // 削除済み(__DELETED__)は出さない。ただしタグが ['__DELETED__'] だけの行は、旧ポータルの統合処理
         // （レーンガイド・辞典への統合）がタグを丸ごと置き換えて片付けた記事なので「統合済み」として出す（2026-10-07 ユーザー要望）。
         // 人が削除した記事は __USER_DELETED__ も付く（下の setDeleted）ため、ここには含まれない
@@ -157,11 +157,13 @@ export async function GET(req: NextRequest) {
           const src = (r.source_url || '').trim();
           const srcVid = extractYoutubeId(src);
 
-          // チャンネル特定
+          // チャンネル特定（YouTubeキュー → author フォールバック）
           if (src && channelMap[src]) {
             ch = channelMap[src];
           } else if (srcVid && videoIdMap[srcVid]) {
             ch = videoIdMap[srcVid];
+          } else if (r.author && typeof r.author === 'string' && r.author.trim()) {
+            ch = r.author.trim();
           }
 
           // 公開日時特定 (YouTubeキュー ➔ 取込日 created_at)
