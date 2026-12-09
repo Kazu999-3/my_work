@@ -1,6 +1,6 @@
 {
-  "patch_version": "26.23",
-  "updated_at": "2026-12-07T00:57:00.766096+00:00",
+  "patch_version": "16.24.1",
+  "updated_at": "2026-12-09T06:47:47.964266+00:00",
   "status": "suspended",
   "queue": {
     "Aatrox": {
@@ -8,7 +8,7 @@
       "status": "review_needed",
       "updated_at": "2026-11-16T00:21:02.162767+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Ahri": {
       "name": "アーリ",
@@ -161,7 +161,7 @@
       "status": "review_needed",
       "updated_at": "2026-11-16T08:58:07.547361+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Diana": {
       "name": "ダイアナ",
@@ -183,9 +183,10 @@
     },
     "Ekko": {
       "name": "エコー",
-      "status": "completed",
+      "status": "review_needed",
       "updated_at": "2026-11-16T11:51:32.904231+00:00",
-      "error": null
+      "error": null,
+      "note": "Patch 16.24.1 modified: ['mpperlevel', 'hpregen']"
     },
     "Elise": {
       "name": "エリス",
@@ -216,7 +217,7 @@
       "status": "review_needed",
       "updated_at": "2026-11-16T11:56:59.475517+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Fizz": {
       "name": "フィズ",
@@ -313,14 +314,14 @@
       "status": "review_needed",
       "updated_at": "2026-11-08T08:15:03.177812+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Jax": {
       "name": "ジャックス",
       "status": "review_needed",
       "updated_at": "2026-11-08T08:16:12.178311+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Jayce": {
       "name": "ジェイス",
@@ -436,20 +437,21 @@
       "status": "review_needed",
       "updated_at": "2026-11-08T22:38:28.405888+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Leona": {
       "name": "レオナ",
-      "status": "completed",
+      "status": "review_needed",
       "updated_at": "2026-11-23T19:55:09.207274+00:00",
-      "error": null
+      "error": null,
+      "note": "Patch 16.24.1 modified: ['armor']"
     },
     "Lillia": {
       "name": "リリア",
       "status": "review_needed",
       "updated_at": "2026-11-09T04:07:21.391538+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Lissandra": {
       "name": "リサンドラ",
@@ -590,7 +592,7 @@
       "status": "review_needed",
       "updated_at": "2026-11-09T14:37:54.575784+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 modified: ['armorperlevel', 'spellblockperlevel']"
     },
     "Nunu": {
       "name": "ヌヌ＆ウィルンプ",
@@ -936,7 +938,7 @@
       "status": "review_needed",
       "updated_at": "2026-11-11T08:46:22.178674+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Viktor": {
       "name": "ビクター",
@@ -980,7 +982,7 @@
       "status": "review_needed",
       "updated_at": "2026-11-11T08:56:33.742171+00:00",
       "error": null,
-      "note": "Patch 16.23.1 core monitoring."
+      "note": "Patch 16.24.1 core monitoring."
     },
     "Yasuo": {
       "name": "ヤスオ",
@@ -1038,9 +1040,10 @@
     },
     "Ziggs": {
       "name": "ジグス",
-      "status": "pending",
+      "status": "review_needed",
       "updated_at": "2026-11-12T02:09:53.249478+00:00",
-      "error": null
+      "error": null,
+      "note": "Patch 16.24.1 modified: ['mp', 'mpperlevel']"
     },
     "Zilean": {
       "name": "ジリアン",

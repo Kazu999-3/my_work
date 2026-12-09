@@ -1,18 +1,63 @@
 {
-  "old_patch": "16.22.1",
-  "new_patch": "16.23.1",
-  "detected_at": "2026-11-18T03:43:29.010645+00:00",
+  "old_patch": "16.23.1",
+  "new_patch": "16.24.1",
+  "detected_at": "2026-12-09T06:47:47.963540+00:00",
   "total_champions": 173,
-  "modified_count": 1,
+  "modified_count": 4,
   "champions": [
     {
-      "id": "Azir",
-      "name": "アジール",
+      "id": "Ekko",
+      "name": "エコー",
       "type": "stats_changed",
       "diffs": {
-        "attackrange": {
-          "old": 525,
-          "new": 550
+        "mpperlevel": {
+          "old": 70,
+          "new": 60
+        },
+        "hpregen": {
+          "old": 9,
+          "new": 8
+        }
+      }
+    },
+    {
+      "id": "Leona",
+      "name": "レオナ",
+      "type": "stats_changed",
+      "diffs": {
+        "armor": {
+          "old": 43,
+          "new": 38
+        }
+      }
+    },
+    {
+      "id": "Nocturne",
+      "name": "ノクターン",
+      "type": "stats_changed",
+      "diffs": {
+        "armorperlevel": {
+          "old": 4.2,
+          "new": 4.6
+        },
+        "spellblockperlevel": {
+          "old": 1.55,
+          "new": 2.05
+        }
+      }
+    },
+    {
+      "id": "Ziggs",
+      "name": "ジグス",
+      "type": "stats_changed",
+      "diffs": {
+        "mp": {
+          "old": 480,
+          "new": 420
+        },
+        "mpperlevel": {
+          "old": 23.5,
+          "new": 40
         }
       }
     }
