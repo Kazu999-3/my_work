@@ -103,13 +103,20 @@ export async function POST(req: NextRequest) {
 
             // 3. 予備: reference_items テーブルからのDBフォールバック
             if (!tweetText && supabase) {
-              const cleanUrl = url.split('?')[0];
-              const { data: refItem } = await supabase
-                .from('reference_items')
-                .select('content, summary, title')
-                .or(`url.ilike.%${tweetId}%,url.ilike.%${cleanUrl}%`)
-                .limit(1)
-                .maybeSingle();
+              const safeCleanUrl = url.split('?')[0].replace(/[,()*%\\]/g, '');
+              const safeTweetId = tweetId.replace(/[^0-9]/g, '');
+              const orParts = [
+                safeTweetId ? `url.ilike.%${safeTweetId}%` : null,
+                safeCleanUrl ? `url.ilike.%${safeCleanUrl}%` : null,
+              ].filter(Boolean);
+              const { data: refItem } = orParts.length > 0
+                ? await supabase
+                    .from('reference_items')
+                    .select('content, summary, title')
+                    .or(orParts.join(','))
+                    .limit(1)
+                    .maybeSingle()
+                : { data: null };
               if (refItem) {
                 tweetText = `${refItem.title}\n要点: ${refItem.summary}\n${refItem.content || ''}`;
               }
@@ -120,11 +127,39 @@ export async function POST(req: NextRequest) {
             ? `[X投稿URL]: ${url}\n投稿本文: ${tweetText}\n${memo}`
             : `[X投稿URL]: ${url}\n${memo}`;
         } else {
-          // 一般Webページ
-          const webRes = await fetch(url, {
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-            signal: AbortSignal.timeout(10000),
-          }).catch(() => null);
+          // 一般Webページ（SSRF防御：http/https かつプライベートIP・ローカルホスト以外のみ許可）
+          const isSafePublicHttpUrl = (rawUrl: string): boolean => {
+            try {
+              const parsed = new URL(rawUrl);
+              if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+              const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+              if (
+                host === 'localhost' ||
+                host === '0.0.0.0' ||
+                host === '::1' ||
+                host.endsWith('.local') ||
+                host.endsWith('.internal') ||
+                /^127\./.test(host) ||
+                /^10\./.test(host) ||
+                /^192\.168\./.test(host) ||
+                /^169\.254\./.test(host) ||
+                /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+                /^(fc|fd|fe80)/i.test(host)
+              ) {
+                return false;
+              }
+              return true;
+            } catch {
+              return false;
+            }
+          };
+
+          const webRes = isSafePublicHttpUrl(url)
+            ? await fetch(url, {
+                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+                signal: AbortSignal.timeout(10000),
+              }).catch(() => null)
+            : null;
           if (webRes && webRes.ok) {
             const html = await webRes.text();
             // 簡易HTMLタグ除去

@@ -80,13 +80,15 @@ function renderArticleMarkdown(raw: string): ReactNode {
 
 // 記事詳細モーダル（旧パッチ警告・辞典/コーチ/レーンガイドへの導線・元ソース・本文、コピー/削除）
 // 2026-10-07: app/library/page.tsx（796行）から分割。表示内容・動作は分割前と同じ。
-export default function ArticleDetailModal({ detailArticle, detailLoading, copied, deleting, onCopy, onDelete, onClose }: {
+export default function ArticleDetailModal({ detailArticle, detailLoading, detailError, copied, deleting, onCopy, onDelete, onRetry, onClose }: {
   detailArticle: ArticleDetail | null;
   detailLoading: boolean;
+  detailError?: string | null;
   copied: boolean;
   deleting: boolean;
   onCopy: () => void;
   onDelete: () => void;
+  onRetry?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -236,7 +238,19 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, copie
                   </div>
                 </>
               ) : (
-                <div className="py-20 text-center text-zinc-500">記事の取得に失敗しました。</div>
+                <div className="py-16 text-center space-y-3">
+                  <div className="text-rose-400 font-bold text-xs sm:text-sm">
+                    {detailError || "記事の取得に失敗しました。"}
+                  </div>
+                  {onRetry && (
+                    <button
+                      onClick={onRetry}
+                      className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition cursor-pointer"
+                    >
+                      再試行する
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>

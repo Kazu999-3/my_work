@@ -46,6 +46,7 @@ function LibraryApp() {
   const [selectedId, setSelectedId] = useState<number | string | null>(initialId);
   const [detailArticle, setDetailArticle] = useState<ArticleDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   // 記事の削除（論理削除）と取り消し（2026-10-06）
@@ -151,6 +152,8 @@ function LibraryApp() {
   // 単一記事詳細取得
   const openDetail = async (id: number | string) => {
     setSelectedId(id);
+    setDetailArticle(null);
+    setDetailError(null);
     setDetailLoading(true);
     setCopied(false);
     try {
@@ -160,14 +163,19 @@ function LibraryApp() {
         body: JSON.stringify({ id }),
       });
       const data = await res.json();
-      if (res.ok && data.article) setDetailArticle(data.article);
-    } catch {}
-    finally {
+      if (res.ok && data.article) {
+        setDetailArticle(data.article);
+      } else {
+        setDetailError(data.error || `記事の取得に失敗しました (HTTP ${res.status})`);
+      }
+    } catch (e: any) {
+      setDetailError(e?.message || "通信エラーにより記事を取得できませんでした");
+    } finally {
       setDetailLoading(false);
     }
   };
 
-  const closeDetail = () => { setSelectedId(null); setDetailArticle(null); };
+  const closeDetail = () => { setSelectedId(null); setDetailArticle(null); setDetailError(null); };
 
   const handleDelete = async () => {
     if (!detailArticle || deleting) return;
@@ -360,10 +368,12 @@ function LibraryApp() {
         <ArticleDetailModal
           detailArticle={detailArticle}
           detailLoading={detailLoading}
+          detailError={detailError}
           copied={copied}
           deleting={deleting}
           onCopy={handleCopyContent}
           onDelete={handleDelete}
+          onRetry={() => openDetail(selectedId)}
           onClose={closeDetail}
         />
       )}

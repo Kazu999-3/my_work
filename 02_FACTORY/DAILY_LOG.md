@@ -1,3 +1,33 @@
+## 📅 2026-12-10（木）
+
+### 🛡️ 【05_PILOT】攻略ライブラリ 3点改善 ＆ 全機能全量リサーチ・バッチ1（P0全4件＋P1 2件）一括修正
+
+**概要**:
+本番 `/library` の実機確認で見つかった 3 点の改善（コミット `4ef5f763`）に続き、`05_PILOT/src` 全体の全量リサーチを実施し、P0（4件）・P1（7件）・P2（3群）の計14項目を洗い出した上で、最優先のバッチ1（P0 全4件＋辞典 `0` 表示バグ＋ライブラリ詳細 UI 修正）を一括修正・テスト・デプロイした。
+
+1. **`/library` 3点改善（コミット `4ef5f763`）**:
+   - `ArticleCard.tsx`: `{a.char_count && a.char_count > 0 && ...}` の React `0` 描画バグを修正し、カード上の不要な `0` 表示を解消。
+   - `api/library/route.ts`: `personal_knowledge` および `youtube_queue` の取得を「1ページ目 `count:'exact'`＋残り並列 `Promise.all`＋1回リトライ」へ改修し、コールドスタート時の遅延・一時 `fetch failed` 耐性を強化。
+   - `ArticleDetailModal.tsx`: XSS 安全な軽量 Markdown 整形（見出し・引用・箇条書き・太字・区切り線）を導入。
+2. **全量リサーチ バッチ1 一括修正（7ファイル）**:
+   - **[P0] `api/library/route.ts`**: `isDefaultFetch` に `!champion` を追加して `?champion=` による全体キャッシュ汚染を防止。`q` / `champion` の PostgREST 予約文字をサニタイズし、`q` 検索に `content.ilike` を追加（Y群本文が検索窓にヒットするように改善）。
+   - **[P0] `api/admin/ops-dashboard/route.ts`**: `pendingReviews` / `coveredChampsRows` を 1,000 件ページング取得へ変更し、PostgREST 上限による過少集計を解消。
+   - **[P0] `api/youtube/scout-champion/route.ts`**: GET/POST 共通の `fetchActiveKnowledgeChampions()` で 1,000 件ページング取得＋`__DELETED__` 除外を適用し、記事ありチャンプの「未開拓0件」誤判定を防止。
+   - **[P0] `api/knowledge/ingest/route.ts`**: `http/https` 限定＋プライベートIP・ループバック遮断の SSRF ガードと、`cleanUrl` / `tweetId` の `.or()` サニタイズを追加。
+   - **[P1] `BibleTab.tsx`**: 同種の React 数値 `0` 描画バグを修正。
+   - **[P1] `library/page.tsx` & `ArticleDetailModal.tsx`**: 詳細取得開始時の前記事チラつき解消と、失敗時のエラー表示＋再試行ボタンを追加（空 `catch {}` 廃止）。
+3. **検証結果**:
+   - `05_PILOT`: `npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+
+**再利用可能な3行ナレッジ**:
+1. Supabase PostgREST の 1 リクエスト上限（1,000件）は `.limit(2000)` や無指定クエリでも黙って切り捨てられるため、`personal_knowledge` / `youtube_queue` / `soloq_match_history` 等の伸長テーブルは必ず 1 ページ目 `count:'exact'`＋残り `.range()` 並列ページングで取得する。
+2. JSX の `{num && num > 0 && <El />}` は `num === 0` のとき数値 `0` をそのまま DOM に描画する定番バグになるため、必ず `{(num ?? 0) > 0 && <El />}` と書く。
+3. サーバー側メモリキャッシュ（`cachedAllArticles` 等）を使う API では、絞り込みクエリパラメータ（`q`, `source`, `champion` 等）の1つでも `isDefaultFetch` 判定から漏れると全体キャッシュが絞り込み結果で汚染される。
+
+- `[要検証]`: 残りのバッチ2（P1：動画解析キューの巨大Egress削減・承認画面キャッシュ常時無効化＆デバウンス・ソロQ時間帯分析のorder追加・ライブマッチ本文上限）およびバッチ3（P2：コーチ自由質問並列化・外部fetchタイムアウト統一・UX統一）の順次着手。
+
+---
+
 ## 📅 2026-12-09（水）
 
 ### 📚 【05_PILOT / Supabase】SPEC 51：参考資料ライブラリ（reference_items）Y群159件の直接 upsert ＆ 検証スクリプト整備
@@ -36,6 +66,10 @@
   - **安全設計**：`review_status='approved'`（承認キュー非圧迫）、`created_at` に元投稿日を設定（掲示板は `2026-11-01` 固定：日次ダイジェスト混入ゼロ＆最新動画知見の押し出し防止）、主力チャンプ7件（`Viego / Graves / Lillia×2 / Nocturne / Khazix / MonkeyKing`）へ正規 `champion` 付与＋旧ビルド注意注記、2026年環境7件へ環境注記、`tags` に `reference:Y<code>` を付与。
   - **`/library` 対応**：`05_PILOT/src/app/api/library/route.ts` の取得カラムに `author` を追加し、YouTubeキュー未登録レコードのチャンネル名へ `r.author` をフォールバック設定（`/library` のチャンネル絞り込みで `ゆにか/Yunika` を表示可能に）。
   - **実測検証**：初回 109件新規挿入 → 再実行で新規 **0件** / 更新 **109件**（重複ゼロ）、`approved=109`、当日 `created_at=0`、実検索テスト（`カウンターガンク` 1件、`champion='Lillia'` 2件）ヒット確認。`05_PILOT` は `npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **本番実機確認 ＆ `/api/library` PostgREST 1,000件上限バグ修正（2026-12-10 00:37 JST）**:
+  - **発見**：本番 `/library` をブラウザ実機確認したところ、`ゆにか/Yunika` チャンネルの表示は出たが件数が 109件ではなく **2件（Y1/Y2のみ）** だった。原因は `05_PILOT/src/app/api/library/route.ts` の `.limit(2000)` が Supabase PostgREST の 1 リクエスト上限（1,000件）で切り捨てられていたこと（`personal_knowledge` 総件数 5,166件）。
+  - **修正（コミット `9656e1fe`）**：`route.ts` を `.range(from, from + 999)` ループ（最大 10,000件、`created_at desc, id desc` タイブレーカー付き、本文 `content` 非取得・60秒キャッシュ維持）へ改修。`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS**。
+  - **本番再検証**：Vercel（`ktm-pilot`）本番反映後、ブラウザで `/library` を再確認し、LoL戦術アーカイブ総件数が `963件 ➔ 4,536件`、`ゆにか/Yunika` が **`2件 ➔ 109件`**（`全 109 件の戦術アーカイブ`、Y1/Y2 および掲示板 `JG思考ログ #001` 等のカード一覧正常表示）へ完全解消されたことを実測確認。
 
 ---
 

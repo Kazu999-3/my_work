@@ -57,6 +57,25 @@ function searchYoutubeVideos(query: string, maxResults = 3): Promise<YtdlpVideo[
 
 // ─────────────────────────────────────────────────────────────
 // GET: 未開拓チャンピオン一覧と統計の取得
+// personal_knowledge から有効な全記事の champion カラムを 1,000件上限を回避して取得する
+async function fetchActiveKnowledgeChampions(sb: NonNullable<typeof supabase>): Promise<{ champion: string | null }[]> {
+  const PAGE = 1000;
+  const rows: { champion: string | null }[] = [];
+  for (let p = 0; p < 10; p++) {
+    const { data, error } = await sb
+      .from('personal_knowledge')
+      .select('champion')
+      .or('tags.is.null,tags.not.cs.{__DELETED__}')
+      .order('id', { ascending: true })
+      .range(p * PAGE, p * PAGE + PAGE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    rows.push(...(data as { champion: string | null }[]));
+    if (data.length < PAGE) break;
+  }
+  return rows;
+}
+
 // ─────────────────────────────────────────────────────────────
 export async function GET(req: NextRequest) {
   try {
@@ -71,12 +90,8 @@ export async function GET(req: NextRequest) {
       champions = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
     }
 
-    // 2. personal_knowledge から最新の記事数を集計
-    const { data: pkData, error: pkErr } = await supabase
-      .from('personal_knowledge')
-      .select('champion');
-
-    if (pkErr) throw pkErr;
+    // 2. personal_knowledge から最新の記事数を集計（1,000件上限回避・削除済除外）
+    const pkData = await fetchActiveKnowledgeChampions(supabase);
 
     const countMap: Record<string, number> = {};
     (pkData || []).forEach((row: { champion: string | null }) => {
@@ -164,7 +179,7 @@ export async function POST(req: NextRequest) {
         champions = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
       }
 
-      const { data: pkData } = await supabase.from('personal_knowledge').select('champion');
+      const pkData = await fetchActiveKnowledgeChampions(supabase);
       const countMap: Record<string, number> = {};
       (pkData || []).forEach((row: { champion: string | null }) => {
         if (row.champion) countMap[row.champion.toLowerCase()] = (countMap[row.champion.toLowerCase()] || 0) + 1;

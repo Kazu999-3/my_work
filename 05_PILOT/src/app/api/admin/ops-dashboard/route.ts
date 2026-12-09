@@ -76,10 +76,40 @@ export async function GET() {
       supabase.from('matchup_log').select('id', { count: 'exact', head: true }),
       supabase.from('recruitments').select('created_at').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('recruitment_activity_logs').select('*').order('created_at', { ascending: false }).limit(40),
-      supabase.from('personal_knowledge').select('id, reanalysis_of, tags')
-        .eq('review_status', 'pending').or('tags.is.null,tags.not.cs.{__DELETED__}'),
-      supabase.from('personal_knowledge').select('champion')
-        .or('tags.is.null,tags.not.cs.{__DELETED__}'),
+      // PostgREST 1,000件上限で切り捨てられないようページングで全件取得
+      (async () => {
+        const PAGE = 1000;
+        const rows: any[] = [];
+        for (let p = 0; p < 10; p++) {
+          const { data, error } = await supabase
+            .from('personal_knowledge')
+            .select('id, reanalysis_of, tags')
+            .eq('review_status', 'pending')
+            .or('tags.is.null,tags.not.cs.{__DELETED__}')
+            .order('id', { ascending: true })
+            .range(p * PAGE, p * PAGE + PAGE - 1);
+          if (error || !data || data.length === 0) break;
+          rows.push(...data);
+          if (data.length < PAGE) break;
+        }
+        return { data: rows };
+      })(),
+      (async () => {
+        const PAGE = 1000;
+        const rows: any[] = [];
+        for (let p = 0; p < 10; p++) {
+          const { data, error } = await supabase
+            .from('personal_knowledge')
+            .select('champion')
+            .or('tags.is.null,tags.not.cs.{__DELETED__}')
+            .order('id', { ascending: true })
+            .range(p * PAGE, p * PAGE + PAGE - 1);
+          if (error || !data || data.length === 0) break;
+          rows.push(...data);
+          if (data.length < PAGE) break;
+        }
+        return { data: rows };
+      })(),
     ]);
 
     // (task_type, payload) ごとに最新の1件だけを見て、それが失敗のままのものを「要対応」とする。

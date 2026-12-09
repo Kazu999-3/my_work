@@ -140,8 +140,11 @@ export async function GET(req: NextRequest) {
       cachedQueueMaps = { channelMap, videoIdMap, publishedMap, videoIdPublishedMap, timestamp: now };
     }
 
-    // デフォルト一覧（q や source 等の特殊絞り込みが無い時）は 60 秒キャッシュを活用
-    const isDefaultFetch = !q && !source;
+    // デフォルト一覧（q / source / champion 等の絞り込みが無い時）のみ 60 秒キャッシュを活用
+    const isDefaultFetch = !q && !source && !champion;
+    const sanitizePostgrest = (s: string) => s.replace(/[,()*%\\]/g, ' ').trim();
+    const safeQ = q ? sanitizePostgrest(q) : '';
+    const safeChampion = champion ? sanitizePostgrest(champion) : '';
     let enrichedRows: any[] = [];
     let allRowsCount = 0;
 
@@ -169,11 +172,11 @@ export async function GET(req: NextRequest) {
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
 
-        if (q) {
-          pageQuery = pageQuery.or(`title.ilike.%${q}%,raw_content.ilike.%${q}%`);
+        if (safeQ) {
+          pageQuery = pageQuery.or(`title.ilike.%${safeQ}%,raw_content.ilike.%${safeQ}%,content.ilike.%${safeQ}%`);
         }
-        if (champion) {
-          pageQuery = pageQuery.ilike('champion', `%${champion}%`);
+        if (safeChampion) {
+          pageQuery = pageQuery.ilike('champion', `%${safeChampion}%`);
         }
         if (source) {
           pageQuery = pageQuery.eq('source_url', source);

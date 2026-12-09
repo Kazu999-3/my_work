@@ -343,9 +343,9 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                                   📺 {item.channel}
                                 </span>
                               )}
-                              {item.charCount && item.charCount > 0 && (
+                              {(item.charCount ?? 0) > 0 && (
                                 <span className="px-1.5 py-0.5 rounded-md bg-zinc-900 text-amber-400 font-mono border border-zinc-800 font-bold">
-                                  約{item.charCount.toLocaleString()}字
+                                  約{item.charCount!.toLocaleString()}字
                                 </span>
                               )}
                             </div>
