@@ -32,6 +32,15 @@
   - **AIコーチ深層分析（`api/analyzer/deep-intel/route.ts`）**：無視されていた `queueType === 'all'` 分岐を実装。
   - **ライブマッチ（`api/admin/live-match/route.ts`）**：`personal_knowledge` 取得に `__DELETED__` 除外＋`.limit(10)`＋各記事 500 字（総計 4,000 字）上限を設定し、空 `catch (aiErr) {}` に `console.warn` ログを追加。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **コーチ 5 大ブラッシュアップ ＆ 全機能サイクル完全接続 Top 5（02:15 JST）**:
+  - **フェーズ A＋B（コミット `1a29396b`）**：試合後 If-Then 処方箋から「📘 ゆにか記事で復習（`/library?channel=ゆにか/Yunika&q=...`）」直通リンクと「🎯 次戦の課題に設定（`lib/nextMatchRule.ts` 経由で `/pregame` 自動表示）」を追加。`personalKnowledgeSearch.ts` に JG 専門語（縦割り・3キャンプ・2スマイト・ターン制等）と出典種別（`📘 ゆにか` / `📺 動画`）を追加し、試合後画面から試合実測文脈付きで AI コーチへ直接質問可能にした。週報へ行動改善トラッキング（平均デス先週比＋次戦ルール連動）を追加。
+  - **フェーズ C（サイクル完全接続 Top 5・11ファイル）**：
+    1. `/pregame` に `MissionCard`（今日の 1 課題）を追加、試合中 HUD（`/overlay`）に「🎯 次戦ルール」を常時表示。
+    2. `PostGameReflectionForm` の「次の試合で意識すること」保存時に `saveNextMatchRule()` へ自動同期し、`/pregame` ＆ `/overlay` へ即反映。
+    3. `/api/coach/weekly-report` ＆ `WeeklyReportCard` に今週の課題達成率（`coach_missions`）と振り返り件数・平均メンタル（`soloq_reflections`）を統合。
+    4. `/api/coach/ask` の並列 DB 取得に `lane_guides`（該当レーン）と `matchup_sentinel` の `GLOBAL` 教本を追加。
+    5. 内部符号・DB テーブル名露出を全廃（`/library` の `reference:*` タグ非表示、コーチ回答内の `D39` 等コード出力禁止、`/overlay` の `D5` / `味方Prio` / `対面の癖(Habit)` 整理、辞典・管理画面の `personal_knowledge` / `matchup_sentinel (enemy=GLOBAL)` を自然な日本語へ統一）。
+  - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
 - **全量リサーチ バッチ3（P2 磨き込み・10ファイル）一括修正完了（01:29 JST）**:
   - **AIコーチ自由質問（`api/coach/ask/route.ts`）**：`maxDuration = 60` 明示、`normalizeChampionName` によるチャンプ名正規化、3 つの DB クエリを `Promise.all` で並列化。
   - **外部 `fetch` タイムアウト統一（7ファイル）**：`ddragonClient.ts`（8秒）、`lolalytics/champion`・`mypool/counters`・`admin/tasks/trigger`・`admin/tasks/retry-all`・`youtube/playlist/add`・`youtube/queue`（各10秒）へ `AbortSignal.timeout` を適用。
@@ -39,6 +48,15 @@
   - **UX最終仕上げ（01:34 JST・全14項目100%完了）**：
     - `api/mypool/counters/route.ts` ＆ `MyPoolCountersClient.tsx`：`?champions=` 動的プール対応と「JG固定6体 / ⭐辞典のお気に入り連動」切替トグルを追加。
     - `ItemDictionaryModal.tsx`・`LaneMaintenanceModal.tsx`・`admin/dict-maintenance/page.tsx`：全 `alert()` をインラインエラーバナーへ統一。
+  - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **コーチ 5 大ブラッシュアップ ＆ 全機能サイクル完全接続 Top 5（02:15 JST）**:
+  - **フェーズ A＋B（コミット `1a29396b`）**：試合後 If-Then 処方箋から「📘 ゆにか記事で復習（`/library?channel=ゆにか/Yunika&q=...`）」直通リンクと「🎯 次戦の課題に設定（`lib/nextMatchRule.ts` 経由で `/pregame` 自動表示）」を追加。`personalKnowledgeSearch.ts` に JG 専門語（縦割り・3キャンプ・2スマイト・ターン制等）と出典種別（`📘 ゆにか` / `📺 動画`）を追加し、試合後画面から試合実測文脈付きで AI コーチへ直接質問可能にした。週報へ行動改善トラッキング（平均デス先週比＋次戦ルール連動）を追加。
+  - **フェーズ C（サイクル完全接続 Top 5・11ファイル）**：
+    1. `/pregame` に `MissionCard`（今日の 1 課題）を追加、試合中 HUD（`/overlay`）に「🎯 次戦ルール」を常時表示。
+    2. `PostGameReflectionForm` の「次の試合で意識すること」保存時に `saveNextMatchRule()` へ自動同期し、`/pregame` ＆ `/overlay` へ即反映。
+    3. `/api/coach/weekly-report` ＆ `WeeklyReportCard` に今週の課題達成率（`coach_missions`）と振り返り件数・平均メンタル（`soloq_reflections`）を統合。
+    4. `/api/coach/ask` の並列 DB 取得に `lane_guides`（該当レーン）と `matchup_sentinel` の `GLOBAL` 教本を追加。
+    5. 内部符号・DB テーブル名露出を全廃（`/library` の `reference:*` タグ非表示、コーチ回答内の `D39` 等コード出力禁止、`/overlay` の `D5` / `味方Prio` / `対面の癖(Habit)` 整理、辞典・管理画面の `personal_knowledge` / `matchup_sentinel (enemy=GLOBAL)` を自然な日本語へ統一）。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
 
 ---

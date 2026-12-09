@@ -251,7 +251,7 @@ export default function MatchupTab({
               <BookOpen size={16} className="text-amber-400" />
               対面攻略記事バイブル ({filteredArticles.length}件)
             </h3>
-            <span className="text-[10px] text-zinc-500">ライブラリ（personal_knowledge）連動</span>
+            <span className="text-[10px] text-zinc-500">攻略ライブラリ連動</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

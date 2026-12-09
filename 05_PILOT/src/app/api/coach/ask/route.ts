@@ -62,15 +62,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '質問を入力してください' }, { status: 400 });
     }
 
-    // 1. データベースから自チャンプ＆対面の根拠データを並列取得
+    // 1. データベースから自チャンプ＆対面＆GLOBAL教本＆レーンガイドを並列取得
     const sources: string[] = [];
     let myFactsText = '';
     let enemyFactsText = '';
     let matchupMemoText = '';
+    let globalGuideText = '';
+    let laneGuideText = '';
+
+    const normalizedLaneKey = (() => {
+      const l = String(lane || '').toUpperCase();
+      if (l === 'JUNGLE' || l === 'JG') return 'JG';
+      if (l === 'MIDDLE' || l === 'MID') return 'MID';
+      if (l === 'BOTTOM' || l === 'ADC' || l === 'BOT') return 'ADC';
+      if (l === 'UTILITY' || l === 'SUP' || l === 'SUPPORT') return 'SUP';
+      return 'TOP';
+    })();
 
     if (supabase) {
       try {
-        const [{ data: myData }, { data: enemyData }, { data: sentinel }] = await Promise.all([
+        const [{ data: myData }, { data: enemyData }, { data: sentinel }, { data: globalSentinel }, { data: laneGuide }] = await Promise.all([
           supabase
             .from('champion_facts')
             .select('weaknesses, counter_champions, powerspikes, builds, patch')
@@ -87,6 +98,18 @@ export async function POST(request: NextRequest) {
             .eq('champion', normMyChampion)
             .eq('enemy', normEnemyChampion)
             .not('strategy', 'is', null)
+            .maybeSingle(),
+          supabase
+            .from('matchup_sentinel')
+            .select('strategy')
+            .eq('champion', normMyChampion)
+            .eq('enemy', 'GLOBAL')
+            .not('strategy', 'is', null)
+            .maybeSingle(),
+          supabase
+            .from('lane_guides')
+            .select('title, body')
+            .eq('lane', normalizedLaneKey)
             .maybeSingle(),
         ]);
 
@@ -109,6 +132,16 @@ export async function POST(request: NextRequest) {
         if (sentinel?.strategy) {
           sources.push(`vs ${normEnemyChampion} 特化戦術メモ`);
           matchupMemoText = `【実戦対面メモ】\n${sentinel.strategy}`;
+        }
+
+        if (globalSentinel?.strategy) {
+          sources.push(`${normMyChampion} 統合教本`);
+          globalGuideText = `【${normMyChampion} 全体方針・教本抜粋】\n${String(globalSentinel.strategy).slice(0, 800)}`;
+        }
+
+        if (laneGuide?.body) {
+          sources.push(`レーンガイド(${normalizedLaneKey})`);
+          laneGuideText = `【${laneGuide.title || `${normalizedLaneKey} レーンガイド`} 要旨】\n${String(laneGuide.body).slice(0, 600)}`;
         }
       } catch (dbErr) {
         console.warn('[Coach Ask] DBデータ取得失敗（LLM単体で回答します）:', dbErr);
@@ -170,6 +203,8 @@ export async function POST(request: NextRequest) {
       myFactsText ? `\n【自チャンプ(${normMyChampion})の正本データ】\n${myFactsText}` : '',
       enemyFactsText ? `\n【敵チャンプ(${normEnemyChampion})の正本データ】\n${enemyFactsText}` : '',
       matchupMemoText ? `\n【実戦対面メモ(vs ${normEnemyChampion})】\n${matchupMemoText}` : '',
+      globalGuideText ? `\n${globalGuideText}` : '',
+      laneGuideText ? `\n${laneGuideText}` : '',
       dynamicTacticsText ? `\n【動的参照：LoL公式戦術ライブラリ】\n${dynamicTacticsText}` : '',
       libraryKnowledgeText ? `\n【動的参照：攻略ライブラリ（ゆにか記事・動画知見の上位最大3件）】\n${libraryKnowledgeText}` : '',
     ].filter(Boolean).join('\n');

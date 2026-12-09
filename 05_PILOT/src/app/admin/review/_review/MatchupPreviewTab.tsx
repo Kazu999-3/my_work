@@ -10,7 +10,7 @@ export default function MatchupPreviewTab({ previewData }: { previewData: Previe
   return (
     <div className="space-y-3">
       <div className="text-[11px] text-zinc-400">
-        個別対面DB（`matchup_sentinel`）の対象マッチアップ行に、レーン属性とともに統合・追記されます。
+        個別対面メモ帳の対象マッチアップ行に、レーン属性とともに統合・追記されます。
       </div>
       {previews.length > 0 ? (
         previews.map((mp) => (

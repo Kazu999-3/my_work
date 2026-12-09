@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { loadNextMatchRule } from "@/lib/nextMatchRule";
 import Image from "next/image";
 import { getChampIcon } from "@/lib/ddragonClient";
 import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles } from "lucide-react";
@@ -292,12 +293,28 @@ export default function OverlayPage() {
           )}
         </div>
 
-        {/* 🧠 HUD リアルタイム戦況RAGインサイトバッジ */}
+        {/* 🎯 試合後・試合前から引き継いだ次戦ルール（HUD常時表示） */}
+        {(() => {
+          const rule = loadNextMatchRule();
+          if (!rule) return null;
+          return (
+            <div className="mt-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-emerald-500/35 bg-slate-950/85 px-3.5 py-1 shadow-[0_4px_16px_rgba(16,185,129,0.18)] backdrop-blur-md pointer-events-auto">
+              <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
+                🎯 次戦ルール
+              </span>
+              <span className="text-[11px] font-bold text-white truncate" title={rule.actionRule}>
+                {rule.title}: {rule.actionRule}
+              </span>
+            </div>
+          );
+        })()}
+
+        {/* 🧠 HUD リアルタイム戦況インサイトバッジ */}
         {tacticalInsight && (
           <div className="mt-2 flex w-fit items-center gap-2 rounded-full border border-amber-500/30 bg-slate-950/85 px-4 py-1 shadow-[0_4px_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/20 backdrop-blur-md animate-fade-in pointer-events-auto">
-            <span className="flex items-center gap-1 font-mono text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            <span className="flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
               <Sparkles className="h-2.5 w-2.5 text-amber-400" />
-              {tacticalInsight.code}
+              戦況ヒント
             </span>
             <span className="text-[11px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
               {tacticalInsight.title}
@@ -309,7 +326,7 @@ export default function OverlayPage() {
         )}
       </div>
 
-      {/* 画面左上: 全レーン主導権 (Prio) ＆ パワースパイク HUD */}
+      {/* 画面左上: 全レーン主導権 ＆ パワースパイク HUD */}
       {prioReport && (
         <div className="absolute top-4 left-4 space-y-2 pointer-events-auto w-64">
           <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-2">
@@ -317,7 +334,7 @@ export default function OverlayPage() {
               <span className="flex items-center gap-1.5 text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                 <Compass className="h-3.5 w-3.5 text-cyan-400" /> レーン主導権
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">JGレーダー</span>
+              <span className="text-[10px] text-slate-400 font-bold">レーン状況</span>
             </div>
 
             <div className="space-y-1.5">
@@ -329,7 +346,7 @@ export default function OverlayPage() {
                   : isEnemy
                   ? 'text-rose-300 bg-rose-950/70 border-rose-500/40'
                   : 'text-slate-300 bg-slate-900/70 border-slate-700/50';
-                const prioText = isAlly ? '味方Prio' : isEnemy ? '敵プッシュ' : '互角';
+                const prioText = isAlly ? '味方主導権' : isEnemy ? '敵プッシュ' : '互角';
 
                 return (
                   <div key={l.lane} className="flex items-center justify-between p-1.5 rounded-xl border border-slate-800/80 bg-slate-900/50 text-[11px]">
@@ -419,7 +436,7 @@ export default function OverlayPage() {
           <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md w-64 space-y-2.5">
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-200 border-b border-cyan-500/20 pb-1.5">
               <span className="flex items-center gap-1.5 text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                <Eye className="h-3.5 w-3.5 text-cyan-400" /> 対面の癖 (Habit)
+                <Eye className="h-3.5 w-3.5 text-cyan-400" /> 対面の傾向
               </span>
               <div className="flex items-center gap-1.5">
                 {enemy && (

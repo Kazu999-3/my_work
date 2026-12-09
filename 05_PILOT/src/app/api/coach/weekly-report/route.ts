@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
     const puuid = await fetchPuuidByRiotId(gameName.trim(), tagLine.trim(), apiKey);
 
     // 既存データのみ並列読み取り（書き込みなし）
-    const [matchRes, lpRes, reviewRes, targetTierRaw, leagues] = await Promise.all([
+    const [matchRes, lpRes, reviewRes, missionRes, reflectionRes, targetTierRaw, leagues] = await Promise.all([
       supabase
         .from('soloq_match_history')
         .select('game_start_timestamp, win, champion, kills, deaths, assists')
@@ -69,6 +69,18 @@ export async function GET(req: NextRequest) {
         .eq('puuid', puuid)
         .or('queue_id.is.null,queue_id.eq.420')
         .gte('created_at', weekRange.thisWeekStartIso),
+      supabase
+        .from('coach_missions')
+        .select('status')
+        .eq('puuid', puuid)
+        .gte('created_at', weekRange.thisWeekStartIso)
+        .in('status', ['achieved', 'failed']),
+      supabase
+        .from('soloq_reflections')
+        .select('mental_rating, next_focus_point')
+        .gte('created_at', weekRange.thisWeekStartIso)
+        .order('created_at', { ascending: false })
+        .limit(50),
       getTargetTier(),
       fetchLeagueByPuuid(puuid, apiKey).catch(() => []),
     ]);
@@ -76,6 +88,23 @@ export async function GET(req: NextRequest) {
     const matchRows = (matchRes.data || []) as SoloqMatchRow[];
     const lpRows = (lpRes.data || []) as LpHistoryRow[];
     const weeklySoloReviewsCount = typeof reviewRes.count === 'number' ? reviewRes.count : 0;
+
+    // 今週の課題達成率（coach_missions）と振り返り・平均メンタル（soloq_reflections）
+    const missionRows = (missionRes.data || []) as { status?: string | null }[];
+    const weeklyMissionTotal = missionRows.length;
+    const weeklyMissionAchieved = missionRows.filter((m) => m.status === 'achieved').length;
+    const reflectionRows = (reflectionRes.data || []) as {
+      mental_rating?: number | null;
+      next_focus_point?: string | null;
+    }[];
+    const mentalVals = reflectionRows
+      .map((r) => (typeof r.mental_rating === 'number' ? r.mental_rating : null))
+      .filter((v): v is number => v !== null && v > 0);
+    const weeklyAvgMental =
+      mentalVals.length > 0
+        ? Math.round((mentalVals.reduce((a, b) => a + b, 0) / mentalVals.length) * 10) / 10
+        : null;
+    const weeklyReflectionsCount = reflectionRows.length;
 
     const soloLeague = Array.isArray(leagues)
       ? (leagues as any[]).find((r) => r.queueType === 'RANKED_SOLO_5x5')
@@ -113,6 +142,15 @@ export async function GET(req: NextRequest) {
       matchSummary,
       rankProgress,
       weeklySoloReviewsCount,
+      weeklyMissionStats: {
+        total: weeklyMissionTotal,
+        achieved: weeklyMissionAchieved,
+        rate: weeklyMissionTotal > 0 ? Math.round((weeklyMissionAchieved / weeklyMissionTotal) * 100) : null,
+      },
+      weeklyReflectionStats: {
+        count: weeklyReflectionsCount,
+        avgMental: weeklyAvgMental,
+      },
     });
   } catch (e: any) {
     console.error('[coach/weekly-report] Error:', e);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { NotebookPen } from 'lucide-react';
+import { saveNextMatchRule } from '@/lib/nextMatchRule';
 
 // この試合の振り返り（2026-10-06）。独立タブだった「📝 振り返りノート」を試合後タブへ吸収した。
 // 保存先は従来どおり soloq_reflections（match_id で1試合1件）。チャンピオン・勝敗・KDA・CSは
@@ -83,6 +84,15 @@ export default function PostGameReflectionForm({ matchId, champion, enemyChampio
       if (!res.ok || !json.success) throw new Error(json.error || '保存に失敗しました');
       const msgs = [{ ok: true, text: '振り返りを保存しました' }];
       if (json.matchupSync) msgs.push({ ok: json.matchupSync.ok, text: json.matchupSync.message });
+      if (nextFocus.trim()) {
+        saveNextMatchRule({
+          id: `reflection_${matchId}`,
+          title: `試合後振り返り（${champion} vs ${enemyChampion || '対面'}）`,
+          actionRule: nextFocus.trim(),
+          triggerEvidence: `試合 ${matchId}（${isWin ? '勝利' : '敗北'} / ${kda}）`,
+        });
+        msgs.push({ ok: true, text: '「次戦で意識すること」を /pregame ＆ /overlay へ自動反映しました' });
+      }
       setStatus(msgs);
       setSavedSnapshot(snapshot);
     } catch (e: any) {

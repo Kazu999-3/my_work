@@ -28,7 +28,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                         )}
                       </h3>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        ライブラリ（personal_knowledge）から自動抽出された、OTP極意・負け筋回避・立ち回りメモ
+                        攻略ライブラリから自動抽出された、OTP極意・負け筋回避・立ち回りメモ
                       </p>
                     </div>
                   </div>

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
 import ChampSelect from '@/app/coach/ChampSelect';
+import MissionCard from '@/app/coach/MissionCard';
 import {
   clearNextMatchRule,
   loadNextMatchRule,
@@ -497,6 +498,11 @@ export default function PregameBriefClient() {
               )}
             </div>
           </section>
+        )}
+
+        {/* 🎯 今日の1課題（1試合1課題ループ：/coach と共通） */}
+        {riotId && riotId.includes('#') && (
+          <MissionCard riotId={riotId} />
         )}
 
         {/* 0. Riot ID 登録・自動検出バー（コーチページと coach_riot_id を共有） */}

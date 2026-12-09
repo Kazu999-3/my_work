@@ -9,7 +9,7 @@ export default function StrategyPreviewTab({ previewData }: { previewData: Previ
   return (
                       <div className="space-y-3">
                         <div className="text-[11px] text-zinc-400">
-                          マスター教本（`matchup_sentinel`）の末尾に、以下の節見出しとともに追記されます。
+                          チャンピオン教本（全体方針）の末尾に、以下の節見出しとともに追記されます。
                         </div>
                         {previewData?.championPreviews && previewData.championPreviews.length > 0 ? (
                           previewData.championPreviews.map((cp) => (

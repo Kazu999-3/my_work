@@ -29,6 +29,8 @@ interface WeeklyReportApiResponse {
   matchSummary?: WeeklyMatchSummary;
   rankProgress?: WeeklyRankProgress;
   weeklySoloReviewsCount?: number;
+  weeklyMissionStats?: { total: number; achieved: number; rate: number | null };
+  weeklyReflectionStats?: { count: number; avgMental: number | null };
   error?: string;
 }
 
@@ -368,6 +370,25 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                           : deathDiff > 0
                             ? `先週比 +${deathDiff}回（被デス増・要注意）`
                             : '先週比 ±0回'}
+                      </span>
+                    )}
+                    {data.weeklyMissionStats && data.weeklyMissionStats.total > 0 && (
+                      <span className="text-zinc-300">
+                        課題達成:{' '}
+                        <b className="font-mono text-emerald-300">
+                          {data.weeklyMissionStats.achieved}/{data.weeklyMissionStats.total} ({data.weeklyMissionStats.rate}%)
+                        </b>
+                      </span>
+                    )}
+                    {data.weeklyReflectionStats && data.weeklyReflectionStats.count > 0 && (
+                      <span className="text-zinc-300">
+                        振り返り:{' '}
+                        <b className="font-mono text-sky-300">{data.weeklyReflectionStats.count}件</b>
+                        {data.weeklyReflectionStats.avgMental !== null && (
+                          <span className="text-zinc-400 ml-1">
+                            (平均メンタル {data.weeklyReflectionStats.avgMental}/5)
+                          </span>
+                        )}
                       </span>
                     )}
                   </div>

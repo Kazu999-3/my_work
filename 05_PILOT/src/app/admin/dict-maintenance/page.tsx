@@ -499,7 +499,7 @@ function DictMaintenanceContent() {
                     </span>
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Supabase <code>matchup_sentinel</code> (enemy=GLOBAL) に保存され、辞典のバイブルタブ最上部に表示されます。
+                    チャンピオン教本（全体方針）として保存され、辞典のバイブルタブ最上部に表示されます。
                   </p>
                 </div>
 
