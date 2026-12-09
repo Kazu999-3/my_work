@@ -16,6 +16,42 @@ export class RiotRateLimitError extends Error {
   }
 }
 
+export interface RateLimitRetryOptions {
+  maxRetries?: number;
+  maxWaitSec?: number;
+  fetchFn?: typeof fetch;
+  sleepFn?: (ms: number) => Promise<void>;
+}
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Riot API の一時的な 429 (Too Many Requests) に対して Retry-After を尊重しつつ
+ * 短時間だけ自動リトライするヘルパー（04_PORTAL と統一）。
+ */
+export async function fetchWithRateLimitRetry(
+  url: string,
+  options: RateLimitRetryOptions = {},
+): Promise<Response> {
+  const maxRetries = options.maxRetries ?? 2;
+  const maxWaitSec = options.maxWaitSec ?? 15;
+  const fetchFn = options.fetchFn ?? fetch;
+  const sleepFn = options.sleepFn ?? defaultSleep;
+
+  let res = await fetchFn(url, { cache: 'no-store' });
+  for (let attempt = 0; attempt < maxRetries && res.status === 429; attempt++) {
+    const rawRetryAfter = Number(res.headers.get('retry-after'));
+    const baseWaitSec =
+      Number.isFinite(rawRetryAfter) && rawRetryAfter > 0
+        ? rawRetryAfter
+        : 2 * Math.pow(2, attempt); // 2秒 → 4秒
+    const waitSec = Math.min(Math.max(baseWaitSec, 1), maxWaitSec);
+    await sleepFn(waitSec * 1000);
+    res = await fetchFn(url, { cache: 'no-store' });
+  }
+  return res;
+}
+
 interface ParticipantStats {
   participantId?: number;
   puuid: string;
@@ -82,11 +118,23 @@ export function stripInvisibleChars(s: string): string {
   return s.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '').trim();
 }
 
-export async function fetchPuuidByRiotId(rawGameName: string, rawTagLine: string, apiKey: string): Promise<string> {
+export async function fetchPuuidByRiotId(
+  rawGameName: string,
+  rawTagLine: string,
+  apiKey: string,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string> {
   const gameName = stripInvisibleChars(rawGameName);
   const tagLine = stripInvisibleChars(rawTagLine);
   const url = `${RIOT_API_BASE_ASIA}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetchWithRateLimitRetry(url, retryOptions);
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get('retry-after'));
+    throw new RiotRateLimitError(
+      `Riot IDの検索に失敗しました (${gameName}#${tagLine}): Too Many Requests`,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    );
+  }
   if (!res.ok) {
     throw new Error(`Riot IDの検索に失敗しました (${gameName}#${tagLine}): ${res.statusText}`);
   }
@@ -112,13 +160,26 @@ export async function fetchRecentCustomMatchId(puuid: string, apiKey: string): P
   return data[0]; // 最新の試合ID
 }
 
-export async function fetchRecentMatchIds(puuid: string, apiKey: string, count: number = 20, queue?: number, start: number = 0): Promise<string[]> {
+export async function fetchRecentMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 20,
+  queue?: number,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
   let url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}&api_key=${apiKey}`;
   if (queue !== undefined) {
     url += `&queue=${queue}`;
   }
-  const res = await fetch(url, { cache: 'no-store' });
-  
+  const res = await fetchWithRateLimitRetry(url, retryOptions);
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get('retry-after'));
+    throw new RiotRateLimitError(
+      `Riot API: 試合履歴の取得がレート制限に到達しました。`,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    );
+  }
   if (!res.ok) {
     throw new Error(`Riot API: 試合履歴の取得に失敗しました。(${res.statusText})`);
   }
@@ -130,10 +191,18 @@ export async function fetchRecentMatchIds(puuid: string, apiKey: string, count: 
 // パーソナルコーチはランク戦を前提に助言するため、ノーマル/ARAM等を混ぜない。
 // 以前は「420で取得 → 失敗したらキュー無指定で再取得」というフォールバックがあり、
 // ランク戦が無い人にはノーマルの試合が紛れ込んでいた。ここでは失敗時も空を返す。
-export async function fetchRankedSoloMatchIds(puuid: string, apiKey: string, count: number = 20, start: number = 0): Promise<string[]> {
+// ただし 429 レート制限は「0件」と誤認させないよう呼び出し元へ再スローする。
+export async function fetchRankedSoloMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 20,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
   try {
-    return await fetchRecentMatchIds(puuid, apiKey, count, 420, start);
-  } catch {
+    return await fetchRecentMatchIds(puuid, apiKey, count, 420, start, retryOptions);
+  } catch (e) {
+    if (e instanceof RiotRateLimitError) throw e;
     return [];
   }
 }
