@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '../../../lib/supabaseAdmin';
 import { calculateNemesisClash } from '../../../lib/nemesisClash';
+import { getCustomDayWindowJst5 } from '../../../lib/balancer/todayStats';
+import { updateCustomVoiceChannelStatus } from '../../../lib/discordNotify';
 
 export async function POST(request: Request) {
   try {
@@ -318,6 +320,30 @@ export async function POST(request: Request) {
 
     if (!res.ok) {
       throw new Error(`Discord API Error: ${res.status} ${res.statusText}`);
+    }
+
+    // 🔊 Discord VCチャンネルステータスを本日の試合数に合わせて自動カウントアップして更新
+    try {
+      const window = getCustomDayWindowJst5(new Date());
+      const { count } = await supabase
+        .from('ktm_matches')
+        .select('*', { count: 'exact', head: true })
+        .gte('created_at', window.startIso)
+        .lte('created_at', window.endIso);
+
+      const matchNum = (count || 0) + 1;
+      let newVcStatus = `🎮 ${matchNum}戦目進行中 (途中交代歓迎)`;
+      if (body.isFestivalMode) {
+        newVcStatus = '🎪 締めメイヘム中！';
+      } else if (matchNum === 3) {
+        newVcStatus = '🔥 3戦目進行中 (最終決戦)';
+      } else if (matchNum >= 4) {
+        newVcStatus = `⚔️ ${matchNum}戦目進行中 (延長戦)`;
+      }
+
+      await updateCustomVoiceChannelStatus(newVcStatus);
+    } catch (vcErr) {
+      console.warn('[discord route] VCステータス自動カウントアップエラー（続行）:', vcErr);
     }
 
     // 待機者の Pity（spectator_pity）は試合の記録時（/api/match/record）に1回だけ付ける。以前はここでも +10 しており、

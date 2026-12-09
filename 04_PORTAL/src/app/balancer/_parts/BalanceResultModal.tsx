@@ -268,8 +268,8 @@ export default function BalanceResultModal({
 
           {/* 案タブ ＆ カスタム環境サマリー */}
           {proposals.length > 1 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-2.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border pb-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {proposals.map((prop: BalanceResult, idx: number): React.ReactElement => {
                   const pBlue = prop.teamBlue || prop.blueTeam || [];
                   const pRed = prop.teamRed || prop.redTeam || [];
@@ -294,7 +294,7 @@ export default function BalanceResultModal({
                         setBalanceResult(prop);
                         setSelectedProposalIdx(idx);
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer border ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border shrink-0 ${
                         selectedProposalIdx === idx
                           ? 'bg-primary-600 text-white border-primary-500 shadow-xs'
                           : 'bg-surface-subtle hover:bg-surface-hover text-foreground-soft border-border'
@@ -317,7 +317,7 @@ export default function BalanceResultModal({
               </div>
 
               {analysis && (
-                <div className="flex items-center gap-2 text-xs font-mono text-muted bg-surface-subtle px-2.5 py-1 rounded-lg border border-border shrink-0 self-start sm:self-auto">
+                <div className="flex items-center gap-2 text-xs font-mono text-muted bg-surface-subtle px-2.5 py-1 rounded-lg border border-border shrink-0">
                   <span className="font-bold text-foreground flex items-center gap-1">
                     <Globe className="w-3.5 h-3.5 text-primary-600" />
                     <span>環境: {analysis.level === 'HIGH_DIFFERENCE' ? '格差大' : analysis.level === 'CLOSE' ? '実力拮抗' : '標準的'}</span>

@@ -108,17 +108,26 @@ export async function POST(request: Request) {
     // 待機プレイヤーの Pity +10 は試合の記録時（/api/match/record）に、実際に行われたチーム分けの待機者へ1回だけ付ける。
     // 以前はここ（チーム分けを出すたびに自動保存される）で付けており、やり直すほど加算されていた（2026-10-19）
 
-    // 🔊 Discord VCチャンネル名を「〇戦目進行中・交代歓迎」に自動更新
+    // 🔊 Discord VCチャンネル名を本日の試合数に合わせて自動更新
     try {
       const { updateCustomVoiceChannelStatus } = await import('../../../../lib/discordNotify');
-      // 本日（直近15時間以内）の試合数を取得して何試合目かを算出
-      const todayCutoff = new Date(Date.now() - 15 * 60 * 60 * 1000).toISOString();
+      const { getCustomDayWindowJst5 } = await import('../../../../lib/balancer/todayStats');
+      const window = getCustomDayWindowJst5(new Date());
       const { count } = await supabase
         .from('ktm_matches')
         .select('*', { count: 'exact', head: true })
-        .gte('played_at', todayCutoff);
+        .gte('created_at', window.startIso)
+        .lte('created_at', window.endIso);
       const matchNum = (count || 0) + 1;
-      await updateCustomVoiceChannelStatus(`${matchNum}戦目進行中・交代歓迎`);
+      let newVcStatus = `🎮 ${matchNum}戦目進行中 (途中交代歓迎)`;
+      if (balanceResult.isFestivalMode) {
+        newVcStatus = '🎪 締めメイヘム中！';
+      } else if (matchNum === 3) {
+        newVcStatus = '🔥 3戦目進行中 (最終決戦)';
+      } else if (matchNum >= 4) {
+        newVcStatus = `⚔️ ${matchNum}戦目進行中 (延長戦)`;
+      }
+      await updateCustomVoiceChannelStatus(newVcStatus);
     } catch (vcErr) {
       console.warn('[balancer/pending] VC名更新エラー（続行）:', vcErr);
     }

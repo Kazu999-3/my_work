@@ -118,11 +118,13 @@ export function useResultActions({ balanceResult, proposals, players, handicapNa
       }
       if (onConfirm) onConfirm(balanceResult);
 
-      // 🔊 Discord VCステータスを自動更新（手動操作不要）
-      try {
-        const statusKey = balanceResult.isFestivalMode ? 'mayhem' : (bo3State?.gameNumber ? `game${bo3State.gameNumber}` : 'game1');
-        updateVcStatus(statusKey).catch(err => console.warn('[VC Auto-Update] failed:', err));
-      } catch {}
+      // 🔊 Discord VCステータスはサーバー側（/api/discord）で本日の試合数に合わせて自動カウントアップ。
+      // BO3シリーズなどクライアント側で特定のゲーム番号が確定している場合のみ上書き。
+      if (bo3State?.gameNumber) {
+        try {
+          updateVcStatus(`game${bo3State.gameNumber}`).catch(err => console.warn('[VC Auto-Update] failed:', err));
+        } catch {}
+      }
     } catch (err: any) {
       setMessage({ type: "error", text: err.message });
     } finally {

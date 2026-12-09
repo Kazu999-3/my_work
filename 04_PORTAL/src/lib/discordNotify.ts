@@ -183,10 +183,16 @@ export async function notifyPortalError(params: PortalErrorLogParams): Promise<b
 
   if (context && Object.keys(context).length > 0) {
     try {
-      const ctxStr = JSON.stringify(context, null, 2);
+      const cleanedContext = { ...context };
+      if (typeof cleanedContext.userAgent === 'string' && cleanedContext.userAgent.length > 50) {
+        // userAgent を短縮表示（不要な長大文字列によるコンテキスト圧迫を防止）
+        const ua = cleanedContext.userAgent;
+        cleanedContext.userAgent = ua.includes('Chrome') ? 'Chrome (Desktop/Mobile)' : ua.includes('Firefox') ? 'Firefox' : ua.includes('Safari') ? 'Safari' : ua.slice(0, 40);
+      }
+      const ctxStr = JSON.stringify(cleanedContext, null, 2);
       fields.push({
         name: '📦 付加情報 (Context)',
-        value: `\`\`\`json\n${ctxStr.slice(0, 400)}\n\`\`\``,
+        value: `\`\`\`json\n${ctxStr.slice(0, 500)}\n\`\`\``,
         inline: false,
       });
     } catch {}
@@ -200,8 +206,10 @@ export async function notifyPortalError(params: PortalErrorLogParams): Promise<b
     timestamp: new Date().toISOString(),
   };
 
+  const statusBadge = statusCode ? ` (HTTP ${statusCode})` : '';
+  const methodPrefix = method ? `${method} ` : '';
   const payload = {
-    content: `⚠️ **【${appLabel}】** \`${path}\` で失敗が発生しました`,
+    content: `⚠️ **【${appLabel}】** \`${methodPrefix}${path}\`${statusBadge} で失敗が発生しました`,
     embeds: [embed],
     // エラー文には外部から送られた文字列が入るため、@everyone 等のメンションを一切鳴らさない
     allowed_mentions: { parse: [] },

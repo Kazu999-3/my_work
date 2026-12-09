@@ -130,9 +130,27 @@ def main():
     client_id = os.environ.get("YOUTUBE_OAUTH_CLIENT_ID") or ""
     client_secret = os.environ.get("YOUTUBE_OAUTH_CLIENT_SECRET") or ""
 
-    if len(sys.argv) >= 3:
+    if len(sys.argv) >= 2 and sys.argv[1].endswith('.json') and os.path.exists(sys.argv[1]):
+        with open(sys.argv[1], encoding='utf-8') as f:
+            j = json.load(f)
+            sec = j.get('installed') or j.get('web') or {}
+            client_id = sec.get('client_id', '')
+            client_secret = sec.get('client_secret', '')
+            print(f"📁 指定された認証設定ファイルを読み込みました: {Path(sys.argv[1]).name}")
+    elif len(sys.argv) >= 3:
         client_id = sys.argv[1].strip()
         client_secret = sys.argv[2].strip()
+    elif not client_id or not client_secret:
+        # 自動検出: ~/Downloads またはカレントディレクトリの client_secret*.json
+        import glob
+        cands = glob.glob(os.path.expanduser(r"~\Downloads\client_secret_*.json")) + glob.glob("client_secret_*.json")
+        if cands:
+            with open(cands[0], encoding='utf-8') as f:
+                j = json.load(f)
+                sec = j.get('installed') or j.get('web') or {}
+                client_id = sec.get('client_id', '')
+                client_secret = sec.get('client_secret', '')
+                print(f"📁 自動検出された認証設定ファイルを読み込みました: {Path(cands[0]).name}")
 
     if not client_id or not client_secret:
         print("=" * 60)

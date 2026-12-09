@@ -109,7 +109,7 @@ export function generatePreMatchBriefing(result: {
     : {
         phase: '中盤〜終盤 (15分以降)',
         title: 'ドラゴン主導権と集団戦エンゲージ',
-        strategy: '無理な個人チェイスを避け、D40の1000G即リコールでアイテム差を作ってからドラゴン前の視界制圧で集団戦を制す。',
+        strategy: '無理な個人チェイスを避け、1000G即リコールでアイテム差を作ってからドラゴン前の視界制圧で集団戦を制す。',
         bibleCode: 'D40 / D37',
       };
 

@@ -21,18 +21,46 @@ export default function ApiErrorWatcher() {
     const originalFetch = window.fetch.bind(window);
     const lastSent = new Map<string, number>();
 
-    const report = (method: string, path: string, status: number, contentType: string) => {
+    const report = async (method: string, path: string, status: number, contentType: string, res: Response) => {
       const key = `${method} ${path} ${status}`;
       const now = Date.now();
       if (now - (lastSent.get(key) || 0) < DEDUPE_MS) return;
       lastSent.set(key, now);
+
+      let serverError = '';
+      try {
+        const text = await res.clone().text();
+        if (text) {
+          try {
+            const data = JSON.parse(text);
+            serverError = data.error || data.message || data.details || (typeof data === 'string' ? data : '');
+          } catch {
+            // HTMLや非JSONテキストの場合
+            if (contentType.includes('text/html')) {
+              serverError = 'HTMLが返却されました（APIが存在しないか、サーバーがダウンしています）';
+            } else {
+              serverError = text.slice(0, 300);
+            }
+          }
+        }
+      } catch {}
+
+      const reasonHeader = serverError ? `\n【原因】: ${serverError}` : (contentType.includes('text/html') ? '\n【原因】: HTMLが返却されました（APIが存在しないか、サーバーがダウンしています）' : '');
+
       originalFetch('/api/logs/error', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: `画面から呼んだ API が失敗: ${method} ${path} → ${status}${contentType.includes('text/html') ? '（HTMLが返った＝API自体が存在しない/落ちている可能性）' : ''}`,
-          path: window.location.pathname,
-          userAgent: navigator.userAgent,
+          message: `${method} ${path} → HTTP ${status}${reasonHeader}`,
+          path, // 実際に失敗したAPIのパスを設定（画面ではなくAPI名が一目で分かる）
+          method,
+          statusCode: status,
+          context: {
+            呼び出し元画面: window.location.pathname,
+            失敗API: `${method} ${path}`,
+            HTTPステータス: status,
+            サーバーエラー詳細: serverError || 'なし',
+          },
           source: 'CLIENT',
         }),
       }).catch(() => {});
@@ -45,7 +73,7 @@ export default function ApiErrorWatcher() {
         const isOwnApi = url.origin === window.location.origin && url.pathname.startsWith('/api/') && url.pathname !== '/api/logs/error';
         if (isOwnApi && (res.status === 404 || res.status >= 500)) {
           const method = (init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase();
-          report(method, url.pathname, res.status, res.headers.get('content-type') || '');
+          report(method, url.pathname, res.status, res.headers.get('content-type') || '', res);
         }
       } catch {
         // 監視の失敗で本来の処理を止めない

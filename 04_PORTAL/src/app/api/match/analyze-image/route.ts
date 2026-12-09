@@ -197,7 +197,21 @@ ${championsText}
     } else if (userMessage.includes('429')) {
       userMessage = 'Gemini APIの無料枠制限（クォータ制限）に達しました（429）。しばらく時間を置いてからもう一度貼り付けていただくか、手動で入力してください。';
     }
-    
+
+    // 🔔 サーバー側からもDiscordへ直接エラーを通知（パッと見で何が悪いか一目で分かるように生エラーと判定理由を記録）
+    try {
+      const { reportApiError } = await import('../../../../lib/apiHandler');
+      reportApiError({
+        route: '/api/match/analyze-image',
+        error: err,
+        statusCode: 500,
+        context: {
+          原因判定: userMessage,
+          生エラー: err?.message || '不明なエラー',
+        },
+      });
+    } catch {}
+
     return NextResponse.json({ status: "ERROR", error: userMessage }, { status: 500 });
   }
 }

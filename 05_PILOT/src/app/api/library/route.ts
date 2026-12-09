@@ -118,33 +118,45 @@ export async function GET(req: NextRequest) {
       allRowsCount = enrichedRows.length;
     } else {
       // 🛡️ Egress 防衛: 一覧では巨大な本文 (content) を取得しない (15MB ➔ 0.15MB へ99%削減)
+      // ※ PostgREST の 1 リクエスト上限 (1,000件) を超える記事が切り捨てられないよう、
+      //    .range() で 1,000件ずつページング取得する（最大 10,000件・60秒キャッシュ維持）。
       // ※ PostgRESTで .or() を複数回呼ぶと条件が上書き/競合するため、reanalysis_of の除外は取得後にJSで安全に判定する
-      let query = supabase
-        .from('personal_knowledge')
-        .select('id, title, author, champion, source_url, tags, genre, created_at, reanalysis_of, review_status')
-        // 削除済み(__DELETED__)は出さない。ただしタグが ['__DELETED__'] だけの行は、旧ポータルの統合処理
-        // （レーンガイド・辞典への統合）がタグを丸ごと置き換えて片付けた記事なので「統合済み」として出す（2026-10-07 ユーザー要望）。
-        // 人が削除した記事は __USER_DELETED__ も付く（下の setDeleted）ため、ここには含まれない
-        .or('tags.is.null,tags.not.cs.{__DELETED__},tags.eq.{__DELETED__}')
-        .order('created_at', { ascending: false });
+      const PAGE_SIZE = 1000;
+      const MAX_PAGES = 10;
+      const fetchedRows: any[] = [];
 
-      if (q) {
-        query = query.or(`title.ilike.%${q}%,raw_content.ilike.%${q}%`);
+      for (let page = 0; page < MAX_PAGES; page++) {
+        let pageQuery = supabase
+          .from('personal_knowledge')
+          .select('id, title, author, champion, source_url, tags, genre, created_at, reanalysis_of, review_status')
+          // 削除済み(__DELETED__)は出さない。ただしタグが ['__DELETED__'] だけの行は、旧ポータルの統合処理
+          // （レーンガイド・辞典への統合）がタグを丸ごと置き換えて片付けた記事なので「統合済み」として出す（2026-10-07 ユーザー要望）。
+          // 人が削除した記事は __USER_DELETED__ も付く（下の setDeleted）ため、ここには含まれない
+          .or('tags.is.null,tags.not.cs.{__DELETED__},tags.eq.{__DELETED__}')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false });
+
+        if (q) {
+          pageQuery = pageQuery.or(`title.ilike.%${q}%,raw_content.ilike.%${q}%`);
+        }
+
+        if (champion) {
+          pageQuery = pageQuery.ilike('champion', `%${champion}%`);
+        }
+
+        if (source) {
+          pageQuery = pageQuery.eq('source_url', source);
+        }
+
+        const from = page * PAGE_SIZE;
+        const { data: batch, error } = await pageQuery.range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!batch || batch.length === 0) break;
+        fetchedRows.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
       }
 
-      if (champion) {
-        query = query.ilike('champion', `%${champion}%`);
-      }
-
-      if (source) {
-        query = query.eq('source_url', source);
-      }
-
-      // 全件取得してカテゴリ集計＆チャンネル抽出＆フィルタリング
-      const { data, error } = await query.limit(2000);
-      if (error) throw error;
-
-      const allRows = (data || []).filter(
+      const allRows = fetchedRows.filter(
         (r: any) => r.reanalysis_of == null || r.review_status === 'approved'
       );
       allRowsCount = allRows.length;

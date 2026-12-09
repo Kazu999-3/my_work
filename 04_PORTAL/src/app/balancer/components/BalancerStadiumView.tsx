@@ -123,7 +123,7 @@ export default function BalancerStadiumView({
                   </span>
                 </div>
                 <p className="text-[11px] text-faint">
-                  チーム構成・MMR格差から戦術バイブル（D原則）を即時照合
+                  チーム構成・MMR格差から試合展開・勝ち筋を即時分析
                 </p>
               </div>
             </div>
@@ -147,9 +147,6 @@ export default function BalancerStadiumView({
                       <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary-400 flex items-center gap-1">
                         <Swords size={12} />
                         <span>最重要激突区間</span>
-                      </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary-950 border border-primary-700/50 text-primary-300 font-bold">
-                        {briefing.keyMatchup.bibleCode}
                       </span>
                     </div>
                     <div className="text-xs font-black text-white mb-1">
@@ -178,9 +175,6 @@ export default function BalancerStadiumView({
                           <span className="text-[9px] bg-secondary-500 text-white px-1 rounded font-black">自軍</span>
                         )}
                       </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary-950 border border-secondary-700/50 text-secondary-300 font-bold">
-                        {briefing.blueWinCondition.bibleCode}
-                      </span>
                     </div>
                     <div className="text-xs font-black text-secondary-200 mb-1">
                       {briefing.blueWinCondition.title}
@@ -207,9 +201,6 @@ export default function BalancerStadiumView({
                         {mySide === 'RED' && (
                           <span className="text-[9px] bg-danger-500 text-white px-1 rounded font-black">自軍</span>
                         )}
-                      </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-danger-950 border border-danger-700/50 text-danger-300 font-bold">
-                        {briefing.redWinCondition.bibleCode}
                       </span>
                     </div>
                     <div className="text-xs font-black text-danger-200 mb-1">
