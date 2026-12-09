@@ -33,10 +33,14 @@ export async function GET(req: Request) {
     );
     if (mError) throw mError;
 
-    const { data: rawMatches, error: rawmError } = await supabase
-      .from('ktm_matches')
-      .select('id, winning_team')
-      .in('winning_team', ['BLUE', 'RED']);
+    const { data: rawMatches, error: rawmError } = await fetchAllRows((from, to) =>
+      supabase
+        .from('ktm_matches')
+        .select('id, winning_team')
+        .in('winning_team', ['BLUE', 'RED'])
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
     if (rawmError) throw rawmError;
 
     const matchWinMap = new Map<string, string>();

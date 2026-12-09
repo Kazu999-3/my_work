@@ -43,6 +43,10 @@
     - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
     - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
   - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
+- **横断監査バッチ B＋C ＆ Match-V5 秒単位イベント座標ハイブリッド化（03:09 JST）**:
+  - **`04_PORTAL` バッチ B（7ファイル）**：`mentorship/matches`, `lib/mmr.ts`, `leaderboard`, `leaderboard/meta`, `stats/winrates`, `synergy`, `nemesisClash` の `ktm_matches` / `ktm_match_participants` 1,000 件上限切り捨てをすべて `fetchAllRows()` へ統一（`tsc --noEmit` ゼロエラー）。
+  - **`ktm_bot` バッチ B＋C（5ファイル）**：`utils/api.js`（`AbortSignal.timeout(10s/15s)`＋`Retry-After` 上限 5 秒キャップ）、`utils/supabase.js`（10 秒タイムアウト）、`handlers/commands.js`（`/recruit` 初期バッジ PATCH 前の最新メッセージ再取得マージで直後参加者の上書き消失を防止、`Pity` ➔ `優先枠補正ポイント`、`#🤖コマンド` ➔ チャンネルメンション）、`handlers/bet.js`（`/coins`・`/casino` の明示 `GET` 指定）、`handlers/scheduled.js`（JST 月曜 09:00〜09:09 相乗り枠へ前週末カード自動締切＆期限切れ募集掃除を編入し孤立解消）。全 5 ファイル `node --check` `ALL_BOT_OK`。
+  - **`05_PILOT` 座標ハイブリッド化（`lib/postgameTempo.ts`）**：1 分スナップショットの間に Match-V5 `events[]` の秒単位座標（本人キル/デス/アシストの発生エリア、敵JGの逆サイド露出検知→カウンター好機通知、プレート獲得・タワー破壊座標、分末自エリア `myArea`）を時系列統合。`tsc --noEmit` ゼロエラー・`postgameTempo.test.ts` & `coachProcessReview.test.ts` **10 / 10 PASS**。
 - **コーチ 5 大ブラッシュアップ ＆ 全機能サイクル完全接続 Top 5（02:15 JST）**:
   - **フェーズ A＋B（コミット `1a29396b`）**：試合後 If-Then 処方箋から「📘 ゆにか記事で復習（`/library?channel=ゆにか/Yunika&q=...`）」直通リンクと「🎯 次戦の課題に設定（`lib/nextMatchRule.ts` 経由で `/pregame` 自動表示）」を追加。`personalKnowledgeSearch.ts` に JG 専門語（縦割り・3キャンプ・2スマイト・ターン制等）と出典種別（`📘 ゆにか` / `📺 動画`）を追加し、試合後画面から試合実測文脈付きで AI コーチへ直接質問可能にした。週報へ行動改善トラッキング（平均デス先週比＋次戦ルール連動）を追加。
   - **フェーズ C（サイクル完全接続 Top 5・11ファイル）**：
@@ -63,6 +67,10 @@
     - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
     - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
   - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
+- **横断監査バッチ B＋C ＆ Match-V5 秒単位イベント座標ハイブリッド化（03:09 JST）**:
+  - **`04_PORTAL` バッチ B（7ファイル）**：`mentorship/matches`, `lib/mmr.ts`, `leaderboard`, `leaderboard/meta`, `stats/winrates`, `synergy`, `nemesisClash` の `ktm_matches` / `ktm_match_participants` 1,000 件上限切り捨てをすべて `fetchAllRows()` へ統一（`tsc --noEmit` ゼロエラー）。
+  - **`ktm_bot` バッチ B＋C（5ファイル）**：`utils/api.js`（`AbortSignal.timeout(10s/15s)`＋`Retry-After` 上限 5 秒キャップ）、`utils/supabase.js`（10 秒タイムアウト）、`handlers/commands.js`（`/recruit` 初期バッジ PATCH 前の最新メッセージ再取得マージで直後参加者の上書き消失を防止、`Pity` ➔ `優先枠補正ポイント`、`#🤖コマンド` ➔ チャンネルメンション）、`handlers/bet.js`（`/coins`・`/casino` の明示 `GET` 指定）、`handlers/scheduled.js`（JST 月曜 09:00〜09:09 相乗り枠へ前週末カード自動締切＆期限切れ募集掃除を編入し孤立解消）。全 5 ファイル `node --check` `ALL_BOT_OK`。
+  - **`05_PILOT` 座標ハイブリッド化（`lib/postgameTempo.ts`）**：1 分スナップショットの間に Match-V5 `events[]` の秒単位座標（本人キル/デス/アシストの発生エリア、敵JGの逆サイド露出検知→カウンター好機通知、プレート獲得・タワー破壊座標、分末自エリア `myArea`）を時系列統合。`tsc --noEmit` ゼロエラー・`postgameTempo.test.ts` & `coachProcessReview.test.ts` **10 / 10 PASS**。
 - **全量リサーチ バッチ3（P2 磨き込み・10ファイル）一括修正完了（01:29 JST）**:
   - **AIコーチ自由質問（`api/coach/ask/route.ts`）**：`maxDuration = 60` 明示、`normalizeChampionName` によるチャンプ名正規化、3 つの DB クエリを `Promise.all` で並列化。
   - **外部 `fetch` タイムアウト統一（7ファイル）**：`ddragonClient.ts`（8秒）、`lolalytics/champion`・`mypool/counters`・`admin/tasks/trigger`・`admin/tasks/retry-all`・`youtube/playlist/add`・`youtube/queue`（各10秒）へ `AbortSignal.timeout` を適用。
@@ -82,6 +90,10 @@
     - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
     - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
   - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
+- **横断監査バッチ B＋C ＆ Match-V5 秒単位イベント座標ハイブリッド化（03:09 JST）**:
+  - **`04_PORTAL` バッチ B（7ファイル）**：`mentorship/matches`, `lib/mmr.ts`, `leaderboard`, `leaderboard/meta`, `stats/winrates`, `synergy`, `nemesisClash` の `ktm_matches` / `ktm_match_participants` 1,000 件上限切り捨てをすべて `fetchAllRows()` へ統一（`tsc --noEmit` ゼロエラー）。
+  - **`ktm_bot` バッチ B＋C（5ファイル）**：`utils/api.js`（`AbortSignal.timeout(10s/15s)`＋`Retry-After` 上限 5 秒キャップ）、`utils/supabase.js`（10 秒タイムアウト）、`handlers/commands.js`（`/recruit` 初期バッジ PATCH 前の最新メッセージ再取得マージで直後参加者の上書き消失を防止、`Pity` ➔ `優先枠補正ポイント`、`#🤖コマンド` ➔ チャンネルメンション）、`handlers/bet.js`（`/coins`・`/casino` の明示 `GET` 指定）、`handlers/scheduled.js`（JST 月曜 09:00〜09:09 相乗り枠へ前週末カード自動締切＆期限切れ募集掃除を編入し孤立解消）。全 5 ファイル `node --check` `ALL_BOT_OK`。
+  - **`05_PILOT` 座標ハイブリッド化（`lib/postgameTempo.ts`）**：1 分スナップショットの間に Match-V5 `events[]` の秒単位座標（本人キル/デス/アシストの発生エリア、敵JGの逆サイド露出検知→カウンター好機通知、プレート獲得・タワー破壊座標、分末自エリア `myArea`）を時系列統合。`tsc --noEmit` ゼロエラー・`postgameTempo.test.ts` & `coachProcessReview.test.ts` **10 / 10 PASS**。
 - **コーチ 5 大ブラッシュアップ ＆ 全機能サイクル完全接続 Top 5（02:15 JST）**:
   - **フェーズ A＋B（コミット `1a29396b`）**：試合後 If-Then 処方箋から「📘 ゆにか記事で復習（`/library?channel=ゆにか/Yunika&q=...`）」直通リンクと「🎯 次戦の課題に設定（`lib/nextMatchRule.ts` 経由で `/pregame` 自動表示）」を追加。`personalKnowledgeSearch.ts` に JG 専門語（縦割り・3キャンプ・2スマイト・ターン制等）と出典種別（`📘 ゆにか` / `📺 動画`）を追加し、試合後画面から試合実測文脈付きで AI コーチへ直接質問可能にした。週報へ行動改善トラッキング（平均デス先週比＋次戦ルール連動）を追加。
   - **フェーズ C（サイクル完全接続 Top 5・11ファイル）**：
@@ -102,6 +114,10 @@
     - `lib/coachProcessReview.ts`（＋単体テスト `coachProcessReview.test.ts` 4件）＆ `coach/ProcessGrowthCard.tsx` を新設し、`PostGameTempoSections.tsx` へ統合。
     - ① 味方運ゼロの **プロセス通信簿（5項目・100点・S〜D評価）**、② **勝ち試合の隠れミス＆負け試合の再現すべき好判断**、③ **実戦盤面 1分意思決定ドリル（3択クイズ＋ゆにか原則解説）**、④ **今の弱点に効くゆにか記事 TOP 3 レコメンド**、⑤ **悪癖の卒業トラッカー（5試合連続ゼロで卒業＆再発アラート）** を一括実装。
   - **検証**：`04_PORTAL` `tsc --noEmit` ゼロエラー・`npm test` **217 / 217 PASS**、`ktm_bot` `node --check` `BOT_SYNTAX_OK`、`05_PILOT` `tsc --noEmit` ゼロエラー・`npm test` **177 / 177 PASS（fail 0）**。
+- **横断監査バッチ B＋C ＆ Match-V5 秒単位イベント座標ハイブリッド化（03:09 JST）**:
+  - **`04_PORTAL` バッチ B（7ファイル）**：`mentorship/matches`, `lib/mmr.ts`, `leaderboard`, `leaderboard/meta`, `stats/winrates`, `synergy`, `nemesisClash` の `ktm_matches` / `ktm_match_participants` 1,000 件上限切り捨てをすべて `fetchAllRows()` へ統一（`tsc --noEmit` ゼロエラー）。
+  - **`ktm_bot` バッチ B＋C（5ファイル）**：`utils/api.js`（`AbortSignal.timeout(10s/15s)`＋`Retry-After` 上限 5 秒キャップ）、`utils/supabase.js`（10 秒タイムアウト）、`handlers/commands.js`（`/recruit` 初期バッジ PATCH 前の最新メッセージ再取得マージで直後参加者の上書き消失を防止、`Pity` ➔ `優先枠補正ポイント`、`#🤖コマンド` ➔ チャンネルメンション）、`handlers/bet.js`（`/coins`・`/casino` の明示 `GET` 指定）、`handlers/scheduled.js`（JST 月曜 09:00〜09:09 相乗り枠へ前週末カード自動締切＆期限切れ募集掃除を編入し孤立解消）。全 5 ファイル `node --check` `ALL_BOT_OK`。
+  - **`05_PILOT` 座標ハイブリッド化（`lib/postgameTempo.ts`）**：1 分スナップショットの間に Match-V5 `events[]` の秒単位座標（本人キル/デス/アシストの発生エリア、敵JGの逆サイド露出検知→カウンター好機通知、プレート獲得・タワー破壊座標、分末自エリア `myArea`）を時系列統合。`tsc --noEmit` ゼロエラー・`postgameTempo.test.ts` & `coachProcessReview.test.ts` **10 / 10 PASS**。
 
 ---
 

@@ -33,10 +33,14 @@ export async function GET() {
     }
 
     // 3. 試合の勝敗情報を取得
-    const { data: matches, error: mError } = await supabase
-      .from('ktm_matches')
-      .select('id, winning_team')
-      .in('winning_team', ['BLUE', 'RED']);
+    const { data: matches, error: mError } = await fetchAllRows((from, to) =>
+      supabase
+        .from('ktm_matches')
+        .select('id, winning_team')
+        .in('winning_team', ['BLUE', 'RED'])
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
 
     if (mError || !matches) {
       console.error("Failed to fetch matches:", mError);

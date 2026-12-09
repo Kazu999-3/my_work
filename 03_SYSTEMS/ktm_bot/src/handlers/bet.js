@@ -16,7 +16,7 @@ export async function handleCoinsCommand(interaction, env, ctx) {
 
   ctx.waitUntil((async () => {
     try {
-      const data = await fetchPortalAPI(env, `/api/bet?discordId=${discordId}&name=${encodeURIComponent(playerName)}`);
+      const data = await fetchPortalAPI(env, `/api/bet?discordId=${discordId}&name=${encodeURIComponent(playerName)}`, null, "GET");
 
       // ⚠️ 2026-09-29 是正: 以前は `data?.userCoins ?? 1000` で、**取得に失敗しても
       // 1000コインを実際の残高として表示**していた（新規プレイヤーの初期値と同じ数字なので
@@ -91,7 +91,7 @@ export async function handleCasinoCommand(interaction, env, ctx) {
 
   ctx.waitUntil((async () => {
     try {
-      const data = await fetchPortalAPI(env, '/api/bet');
+      const data = await fetchPortalAPI(env, '/api/bet', null, "GET");
       const ranking = data?.ranking || [];
 
       const lines = ranking.map((p, i) => {

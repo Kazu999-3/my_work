@@ -101,16 +101,36 @@ export function handleRecruitDirect(interaction, env, ctx) {
           }
 
           // 募集主・初期参加者のアクティブマークを取得して即時反映
+          // ※直後に他メンバーが参加している可能性があるため、PATCH前に最新メッセージを再取得してマージする
           try {
+            const latestRes = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
+              headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}` },
+              signal: AbortSignal.timeout(8_000),
+            });
+            let mergedMeta = metadata;
+            if (latestRes.ok) {
+              const latestMsg = await latestRes.json();
+              const latestParsed = parseMessageData(latestMsg);
+              if (latestParsed && Array.isArray(latestParsed.joined)) {
+                mergedMeta = {
+                  ...metadata,
+                  ...latestParsed,
+                  joined: Array.from(new Set([...metadata.joined, ...latestParsed.joined])),
+                  names: { ...metadata.names, ...(latestParsed.names || {}) },
+                  badges: { ...(latestParsed.badges || {}), ...metadata.badges },
+                };
+              }
+            }
             for (const id of initialJoined) {
-              metadata.badges[id] = getPlayerActiveMark(pMap.get(String(id)));
+              mergedMeta.badges[id] = getPlayerActiveMark(pMap.get(String(id)));
             }
             await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
               method: 'PATCH',
               headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                embeds: [createRecruitEmbed(metadata)],
-              })
+                embeds: [createRecruitEmbed(mergedMeta)],
+              }),
+              signal: AbortSignal.timeout(8_000),
             });
           } catch (bErr) {
             console.warn('Initial badges patch error:', bErr);
@@ -172,7 +192,7 @@ export function handleStatsCommand(interaction, env, ctx) {
         fields: [
           { name: "🏆 総合", value: `${s.total.g}戦 ${s.total.w}勝 勝率${s.total.g > 0 ? (s.total.w/s.total.g*100).toFixed(1) : "0.0"}%`, inline: true },
           { name: "🕒 直近5試合", value: recentIcons || "データなし", inline: true },
-          { name: "🏮 現在の不運度 (Pity)", value: `**${data.pity || 0}** pts`, inline: true },
+          { name: "🏮 優先枠補正ポイント", value: `**${data.pity || 0}** pts`, inline: true },
           { name: "📍 ポジション別 (MMR)", value: Object.entries(s.roles).map(([r, rs]) => {
               // ⚠️ 2026-09-29 是正: 以前は `data.mmrs[r] || 1200` で、**MMRが取得できない
               // ロールに 1200 という架空の数値を表示**していた（バーの長さもその値で描いていた）。
@@ -215,7 +235,7 @@ export function handleStatsCommand(interaction, env, ctx) {
       }
 
       await sendDiscordMessage(`channels/${CONFIG.STATS_CHANNEL_ID}/messages`, env.DISCORD_TOKEN, "POST", { embeds: [embed] });
-      await patchInteractionResponse(appId, token, { content: "✅ #🤖コマンド に発表しました！", components });
+      await patchInteractionResponse(appId, token, { content: `✅ <#${CONFIG.STATS_CHANNEL_ID}> に発表しました！`, components });
     } catch (e) { 
       console.error(e); 
       try {

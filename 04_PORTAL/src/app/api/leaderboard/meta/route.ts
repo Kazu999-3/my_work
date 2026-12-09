@@ -16,10 +16,14 @@ export async function GET() {
     );
     if (partError) throw partError;
 
-    const { data: matchWins, error: matchWinsError } = await supabase
-      .from('ktm_matches')
-      .select('id, winning_team')
-      .in('winning_team', ['BLUE', 'RED']);
+    const { data: matchWins, error: matchWinsError } = await fetchAllRows((from, to) =>
+      supabase
+        .from('ktm_matches')
+        .select('id, winning_team')
+        .in('winning_team', ['BLUE', 'RED'])
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
     if (matchWinsError) throw matchWinsError;
 
     const winMap: Record<string, string> = {};

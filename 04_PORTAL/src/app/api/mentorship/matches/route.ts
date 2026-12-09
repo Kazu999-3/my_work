@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { fetchAllRows } from '../../../../lib/fetchAll';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { getAuthSession } from '../../../../lib/authGuard';
 import { verifyBotSecret } from '../../../../lib/botAuth';
@@ -306,11 +307,13 @@ export async function GET() {
     const matchDateMap = new Map<number, Date>(); // match_id -> Date
 
     try {
-      const { data: ptRows } = await supabase
-        .from('ktm_match_participants')
-        .select('match_id, discord_id, player_name, created_at')
-        .order('id', { ascending: false })
-        .limit(3000);
+      const { data: ptRows } = await fetchAllRows((from, to) =>
+        supabase
+          .from('ktm_match_participants')
+          .select('match_id, discord_id, player_name, created_at')
+          .order('id', { ascending: false })
+          .range(from, to)
+      );
 
       if (ptRows) {
         for (const row of ptRows) {

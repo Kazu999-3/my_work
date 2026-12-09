@@ -147,6 +147,9 @@ export interface MinuteRow {
   dCsDiff: number | null;
   dGoldDiff: number | null;
   cause: 'death' | 'recall' | 'lane';
+  /** 分末スナップショット時点の自エリア */
+  myArea?: string;
+  /** 秒単位イベント座標（キル/デス/オブジェクト/プレート/敵JG視認）を統合した出来事リスト */
   events: string[];
 }
 
@@ -365,17 +368,35 @@ export function analyzePostgameTempo(
     const push = (ts: number, icon: string, text: string) => timed.push({ ts, text: `${icon} ${fmt(ts)} ${text}` });
     for (const k of kills) {
       if (k.timestamp <= lo || k.timestamp > hi) continue;
-      if (k.victimId === myPid) push(k.timestamp, '💀', `デス（${champOfPid.get(k.killerId) || 'タワー/ミニオン'}）`);
-      else if (k.killerId === myPid) push(k.timestamp, '⚔️', `キル（${champOfPid.get(k.victimId) || '?'}）`);
-      else if (k.assistingParticipantIds?.includes(myPid)) push(k.timestamp, '🤝', `アシスト（${champOfPid.get(k.victimId) || '?'}）`);
-      else if (oppPid && k.victimId === oppPid) push(k.timestamp, '🎯', `対面デス`);
-      else if (allyPids.includes(k.victimId)) {
+      const area = classifyMapArea(k.position, me.teamId);
+      const areaSuffix = area ? `・${area}` : '';
+      const byEnemyJg =
+        !!enemyJgPid && (k.killerId === enemyJgPid || k.assistingParticipantIds?.includes(enemyJgPid));
+
+      if (k.victimId === myPid) {
+        push(k.timestamp, '💀', `デス（${champOfPid.get(k.killerId) || 'タワー/ミニオン'}${areaSuffix}）`);
+      } else if (k.killerId === myPid) {
+        push(k.timestamp, '⚔️', `キル（${champOfPid.get(k.victimId) || '?'}${areaSuffix}）`);
+      } else if (k.assistingParticipantIds?.includes(myPid)) {
+        push(k.timestamp, '🤝', `アシスト（${champOfPid.get(k.victimId) || '?'}${areaSuffix}）`);
+      } else if (oppPid && k.victimId === oppPid) {
+        push(k.timestamp, '🎯', `対面デス${area ? `（${area}）` : ''}`);
+      } else if (allyPids.includes(k.victimId)) {
         earlyAllyDeaths++;
-        const area = classifyMapArea(k.position, me.teamId);
-        const byEnemyJg =
-          !!enemyJgPid && (k.killerId === enemyJgPid || k.assistingParticipantIds?.includes(enemyJgPid));
         const tags = [area, byEnemyJg ? '敵JG関与' : ''].filter(Boolean).join('・');
         push(k.timestamp, '⚠️', `味方${champOfPid.get(k.victimId) || '?'}デス${tags ? `（${tags}）` : ''}`);
+      }
+
+      // 座標ハイブリッド補完：敵JGがキル/アシストで秒単位座標に露出した瞬間、自分の位置が逆サイドならカウンター好機として明示
+      if (me.lane === 'JUNGLE' && byEnemyJg && k.position && k.victimId !== myPid && k.killerId !== myPid) {
+        const enemySide: 'TOP' | 'BOT' = (k.position.y ?? 0) > (k.position.x ?? 0) ? 'TOP' : 'BOT';
+        const myPos = frames[Math.min(m, frames.length - 1)]?.participantFrames?.[myPid]?.position;
+        if (myPos) {
+          const mySide: 'TOP' | 'BOT' = (myPos.y ?? 0) > (myPos.x ?? 0) ? 'TOP' : 'BOT';
+          if (mySide !== enemySide) {
+            push(k.timestamp, '📍', `敵JG${enemySide}側露出（秒単位座標）→ 逆${mySide}側カウンター好機`);
+          }
+        }
       }
     }
     // 自分がJGのとき、敵JGが自陣森に侵入して中立CSを増やしていたらカジャ疑いとして記録
@@ -397,11 +418,22 @@ export function analyzePostgameTempo(
       if (t.kind === 'recall' && t.startMs > lo && t.startMs <= hi) push(t.startMs, '↩️', `対面が帰還`);
     }
     for (const e of events) {
-      if (e.type === 'ELITE_MONSTER_KILL' && e.timestamp > lo && e.timestamp <= hi) {
+      if (e.timestamp <= lo || e.timestamp > hi) continue;
+      if (e.type === 'ELITE_MONSTER_KILL') {
         const ours = allyPids.includes(e.killerId) || e.killerTeamId === me.teamId;
         push(e.timestamp, '🐉', `${ours ? '味方' : '敵'}が${MONSTER_LABEL[e.monsterType] || e.monsterType}を獲得`);
+      } else if (e.type === 'TURRET_PLATE_DESTROYED' && e.killerId === myPid) {
+        const plateArea = classifyMapArea(e.position, me.teamId);
+        push(e.timestamp, '🏰', `プレート獲得${plateArea ? `（${plateArea}）` : ''}`);
+      } else if (e.type === 'BUILDING_KILL' && e.buildingType === 'TOWER_BUILDING') {
+        const lostOurs = e.teamId === me.teamId;
+        const bArea = classifyMapArea(e.position, me.teamId);
+        push(e.timestamp, '🗼', `${lostOurs ? '味方' : '敵'}タワー破壊${bArea ? `（${bArea}）` : ''}`);
       }
     }
+
+    const myFramePos = frames[m]?.participantFrames?.[myPid]?.position;
+    const myArea = myFramePos ? classifyMapArea(myFramePos, me.teamId) : undefined;
 
     const windowLo = (m - 2) * 60000;
     const inWindow = (ts: number) => ts > windowLo && ts <= hi;
@@ -424,6 +456,7 @@ export function analyzePostgameTempo(
       dCsDiff: csDiff !== null && prevCsDiff !== null ? csDiff - prevCsDiff : null,
       dGoldDiff: goldDiff !== null && prevGoldDiff !== null ? goldDiff - prevGoldDiff : null,
       cause,
+      myArea,
       events: timed.sort((a, b) => a.ts - b.ts).map((t) => t.text),
     });
   }

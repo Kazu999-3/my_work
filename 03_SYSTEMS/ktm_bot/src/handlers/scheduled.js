@@ -669,6 +669,32 @@ async function runScheduledJob(event, env, ctx) {
         skipDedupe: false,
         recordRun: true,
       });
+      // 月曜 JST 09:00〜09:09 の相乗り枠で前週末カードの自動締切＆期限切れ募集掃除を実行（wrangler cron 5本上限対策）
+      try {
+        const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+        if (jstNow.getUTCDay() === 1 && jstNow.getUTCHours() === 9 && jstNow.getUTCMinutes() < 10) {
+          const chId = CONFIG.PERIODIC_RECRUIT_CHANNEL_ID || CONFIG.RECRUIT_CHANNEL_ID;
+          const recent = await fetchRecentBotMessages(env, chId);
+          for (const m of recent.slice(0, MAX_CARDS_PER_RUN)) {
+            const title = m.embeds?.[0]?.title || '';
+            if ((title.includes('土曜・実力均等カスタム') || title.includes('土曜・本戦カスタム') || title.includes('日曜・お祭りカスタム')) && !isClosedCard(m)) {
+              const closedEmbed = { ...m.embeds[0], title: markTitleClosed(title), color: 0x7f8c8d };
+              const disabledComponents = (m.components || []).map((row) => ({
+                ...row,
+                components: row.components.map((btn) => ({ ...btn, disabled: true }))
+              }));
+              await fetchWithRetry(`https://discord.com/api/v10/channels/${m.channel_id || chId}/messages/${m.id}`, {
+                method: 'PATCH',
+                headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ embeds: [closedEmbed], components: disabledComponents })
+              }).catch(() => {});
+            }
+          }
+          await cleanupStaleAdhocRecruitments(env);
+        }
+      } catch (monErr) {
+        console.warn('[Scheduled] 月曜相乗りクローズ失敗:', monErr);
+      }
     }
     return introResult;
   } else if (mode === "coach_daily") {

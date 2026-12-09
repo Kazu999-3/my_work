@@ -13,7 +13,7 @@ export async function fetchSupabase(env, table, query = "", method = "GET", body
     ...customHeaders
   };
 
-  const options = { method, headers };
+  const options = { method, headers, signal: AbortSignal.timeout(10_000) };
   if (body) options.body = JSON.stringify(body);
 
   const res = await fetch(url, options);

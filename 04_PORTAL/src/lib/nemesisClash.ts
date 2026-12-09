@@ -83,12 +83,16 @@ export async function calculateNemesisClash(
 
   const matchIds = Array.from(new Set(participants.map((p: any) => p.match_id)));
 
-  // 2. 該当試合の勝敗を一括取得
-  const { data: matches, error: mErr } = await supabase
-    .from('ktm_matches')
-    .select('id, winning_team')
-    .in('id', matchIds)
-    .in('winning_team', ['BLUE', 'RED']);
+  // 2. 該当試合の勝敗を一括取得（1,000件上限回避）
+  const { data: matches, error: mErr } = await fetchAllRows((from, to) =>
+    supabase
+      .from('ktm_matches')
+      .select('id, winning_team')
+      .in('id', matchIds)
+      .in('winning_team', ['BLUE', 'RED'])
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
   if (mErr) throw mErr;
 

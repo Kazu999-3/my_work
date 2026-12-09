@@ -8,17 +8,21 @@ export async function fetchWithRetry(url, options = {}, retries = 3, baseDelayMs
   let lastRes = null;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
-      const res = await fetch(url, options);
+      const reqOptions = options.signal
+        ? options
+        : { ...options, signal: AbortSignal.timeout(10_000) };
+      const res = await fetch(url, reqOptions);
       if (res.status === 429 || res.status >= 500) {
         lastRes = res;
         const ra = Number(res.headers.get('retry-after'));
-        const wait = ra > 0 ? ra * 1000 : baseDelayMs * (attempt + 1);
+        // Retry-After が異常に長い場合でも Worker ハングを防ぐため上限 5 秒にキャップ
+        const wait = ra > 0 ? Math.min(ra * 1000, 5000) : baseDelayMs * (attempt + 1);
         if (attempt < retries - 1) { await new Promise(r => setTimeout(r, wait)); continue; }
         return res; // 最終試行はそのまま返す（呼び出し側で判定）
       }
       return res; // 成功 or 4xx(リトライ不要)
     } catch (e) {
-      // ネットワーク例外 → 少し待って再試行
+      // ネットワーク例外・タイムアウト → 少し待って再試行
       if (attempt < retries - 1) { await new Promise(r => setTimeout(r, baseDelayMs * (attempt + 1))); continue; }
       throw e;
     }
@@ -97,7 +101,7 @@ export async function fetchPortalAPI(env, endpointPath, payload, method = "POST"
     headers["X-Bot-Secret"] = env.PORTAL_BOT_SECRET;
   }
 
-  const options = { method, headers };
+  const options = { method, headers, signal: AbortSignal.timeout(15_000) };
   
   if (payload && (method === "POST" || method === "PUT" || method === "PATCH")) {
     options.body = JSON.stringify(payload);
