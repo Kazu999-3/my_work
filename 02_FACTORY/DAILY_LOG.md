@@ -32,6 +32,11 @@
   - **AIコーチ深層分析（`api/analyzer/deep-intel/route.ts`）**：無視されていた `queueType === 'all'` 分岐を実装。
   - **ライブマッチ（`api/admin/live-match/route.ts`）**：`personal_knowledge` 取得に `__DELETED__` 除外＋`.limit(10)`＋各記事 500 字（総計 4,000 字）上限を設定し、空 `catch (aiErr) {}` に `console.warn` ログを追加。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
+- **全量リサーチ バッチ3（P2 磨き込み・10ファイル）一括修正完了（01:29 JST）**:
+  - **AIコーチ自由質問（`api/coach/ask/route.ts`）**：`maxDuration = 60` 明示、`normalizeChampionName` によるチャンプ名正規化、3 つの DB クエリを `Promise.all` で並列化。
+  - **外部 `fetch` タイムアウト統一（7ファイル）**：`ddragonClient.ts`（8秒）、`lolalytics/champion`・`mypool/counters`・`admin/tasks/trigger`・`admin/tasks/retry-all`・`youtube/playlist/add`・`youtube/queue`（各10秒）へ `AbortSignal.timeout` を適用。
+  - **UX・保守性**：`lane-guides/page.tsx` の `activeLane` を `?lane=` URL クエリと同期（リロード時の選択レーン維持）、`error.tsx` のログ送信先 URL を `NEXT_PUBLIC_ERROR_LOG_URL` 環境変数化。
+  - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
 
 ---
 

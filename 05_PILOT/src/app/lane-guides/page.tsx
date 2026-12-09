@@ -2,6 +2,7 @@
 
 import InlineBold from "@/components/InlineBold";
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { 
   BookOpen, Sparkles, RefreshCw, ChevronRight, Layers, 
@@ -24,10 +25,20 @@ interface LaneOption {
 }
 
 function LaneGuidesApp() {
+  const searchParams = useSearchParams();
+  const initialLaneParam = (searchParams?.get('lane') || '').toUpperCase();
   const [guides, setGuides] = useState<LaneGuide[]>([]);
   const [lanes, setLanes] = useState<LaneOption[]>([]);
   const [totalCanonical, setTotalCanonical] = useState<number>(173);
-  const [activeLane, setActiveLane] = useState<string>('JG');
+  const [activeLane, setActiveLaneState] = useState<string>(initialLaneParam || 'JG');
+  const setActiveLane = useCallback((nextLane: string) => {
+    setActiveLaneState(nextLane);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('lane', nextLane);
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
   const [activeSectionFilter, setActiveSectionFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -43,9 +54,9 @@ function LaneGuidesApp() {
         setGuides(data.guides || []);
         setLanes(data.lanes || []);
         if (data.totalCanonicalChampions) setTotalCanonical(data.totalCanonicalChampions);
-        if (selectJgDefault && data.guides && data.guides.length > 0) {
+        if (selectJgDefault && !initialLaneParam && data.guides && data.guides.length > 0) {
           const hasJg = data.guides.some((g: LaneGuide) => g.lane === 'JG');
-          setActiveLane(hasJg ? 'JG' : data.guides[0].lane);
+          setActiveLaneState(hasJg ? 'JG' : data.guides[0].lane);
         }
       } else {
         setFetchError(data?.error || `レーンガイドの取得に失敗しました（HTTP ${res.status}）`);

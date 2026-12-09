@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
         method: 'POST',
         headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ ref: 'master' }),
+        signal: AbortSignal.timeout(10000),
       }).catch(() => null);
       dispatched = !!res?.ok;
     }

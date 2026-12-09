@@ -34,11 +34,13 @@ async function getDDragonChampMap() {
   }
   const vRes = await fetch('https://ddragon.leagueoflegends.com/api/versions.json', {
     next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(10000),
   });
   const versions = await vRes.json();
   const version = versions[0];
   const cRes = await fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/champion.json`, {
     next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(10000),
   });
   const cJson = await cRes.json();
   const champByKey = new Map<number, DDragonChampEntry>();

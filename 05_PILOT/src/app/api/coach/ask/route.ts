@@ -39,6 +39,8 @@ function validateAndSanitizeCoachAnswer(text: string): string {
   return s.trim();
 }
 
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -50,12 +52,15 @@ export async function POST(request: NextRequest) {
       history = [],
     } = body;
 
+    const normMyChampion = normalizeChampionName(String(myChampion || '')) || String(myChampion || 'Darius');
+    const normEnemyChampion = normalizeChampionName(String(enemyChampion || '')) || String(enemyChampion || 'Aatrox');
+
     const trimmedQuestion = String(question || '').trim();
     if (!trimmedQuestion) {
       return NextResponse.json({ error: '質問を入力してください' }, { status: 400 });
     }
 
-    // 1. データベースから自チャンプ＆対面の根拠データを取得
+    // 1. データベースから自チャンプ＆対面の根拠データを並列取得
     const sources: string[] = [];
     let myFactsText = '';
     let enemyFactsText = '';
@@ -63,14 +68,28 @@ export async function POST(request: NextRequest) {
 
     if (supabase) {
       try {
-        const { data: myData } = await supabase
-          .from('champion_facts')
-          .select('weaknesses, counter_champions, powerspikes, builds, patch')
-          .eq('champion', myChampion)
-          .maybeSingle();
+        const [{ data: myData }, { data: enemyData }, { data: sentinel }] = await Promise.all([
+          supabase
+            .from('champion_facts')
+            .select('weaknesses, counter_champions, powerspikes, builds, patch')
+            .eq('champion', normMyChampion)
+            .maybeSingle(),
+          supabase
+            .from('champion_facts')
+            .select('weaknesses, counter_champions, patch')
+            .eq('champion', normEnemyChampion)
+            .maybeSingle(),
+          supabase
+            .from('matchup_sentinel')
+            .select('strategy')
+            .eq('champion', normMyChampion)
+            .eq('enemy', normEnemyChampion)
+            .not('strategy', 'is', null)
+            .maybeSingle(),
+        ]);
 
         if (myData) {
-          sources.push(`${myChampion} 辞典データ (Patch ${myData.patch || '現行'})`);
+          sources.push(`${normMyChampion} 辞典データ (Patch ${myData.patch || '現行'})`);
           const parts = [];
           if (myData.weaknesses) parts.push(`【弱み・隙】\n${myData.weaknesses}`);
           if (myData.counter_champions) parts.push(`【苦手な相手】\n${myData.counter_champions}`);
@@ -78,29 +97,15 @@ export async function POST(request: NextRequest) {
           myFactsText = parts.join('\n\n');
         }
 
-        const { data: enemyData } = await supabase
-          .from('champion_facts')
-          .select('weaknesses, counter_champions, patch')
-          .eq('champion', enemyChampion)
-          .maybeSingle();
-
         if (enemyData) {
-          sources.push(`${enemyChampion} 辞典データ`);
+          sources.push(`${normEnemyChampion} 辞典データ`);
           if (enemyData.weaknesses) {
             enemyFactsText = `【敵の弱み・隙】\n${enemyData.weaknesses}`;
           }
         }
 
-        const { data: sentinel } = await supabase
-          .from('matchup_sentinel')
-          .select('strategy')
-          .eq('champion', myChampion)
-          .eq('enemy', enemyChampion)
-          .not('strategy', 'is', null)
-          .maybeSingle();
-
         if (sentinel?.strategy) {
-          sources.push(`vs ${enemyChampion} 特化戦術メモ`);
+          sources.push(`vs ${normEnemyChampion} 特化戦術メモ`);
           matchupMemoText = `【実戦対面メモ】\n${sentinel.strategy}`;
         }
       } catch (dbErr) {

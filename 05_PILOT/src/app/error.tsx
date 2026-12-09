@@ -7,7 +7,8 @@ import { useEffect } from 'react';
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production') return;
-    fetch('https://my-work-8jbd.vercel.app/api/logs/error', {
+    const errorLogUrl = process.env.NEXT_PUBLIC_ERROR_LOG_URL || 'https://my-work-8jbd.vercel.app/api/logs/error';
+    fetch(errorLogUrl, {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain' },

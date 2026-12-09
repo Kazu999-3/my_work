@@ -40,6 +40,7 @@ async function getYoutubeAccessToken(): Promise<string | null> {
         refresh_token: refreshToken,
         grant_type: 'refresh_token',
       }),
+      signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) {
       console.warn('⚠️ [YouTube API] アクセストークン更新失敗:', await res.text());

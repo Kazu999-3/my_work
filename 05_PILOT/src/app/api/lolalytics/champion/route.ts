@@ -38,14 +38,16 @@ let ddragonCache: {
 
 async function getDDragonData() {
   if (ddragonCache) return ddragonCache;
-  const vRes = await fetch("https://ddragon.leagueoflegends.com/api/versions.json");
+  const vRes = await fetch("https://ddragon.leagueoflegends.com/api/versions.json", {
+    signal: AbortSignal.timeout(10000),
+  });
   const versions = await vRes.json();
   const version = versions[0];
 
   const [cRes, iRes, rRes] = await Promise.all([
-    fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/champion.json`),
-    fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/item.json`),
-    fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/runesReforged.json`),
+    fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/champion.json`, { signal: AbortSignal.timeout(10000) }),
+    fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/item.json`, { signal: AbortSignal.timeout(10000) }),
+    fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/ja_JP/runesReforged.json`, { signal: AbortSignal.timeout(10000) }),
   ]);
 
   const cJson = await cRes.json();
