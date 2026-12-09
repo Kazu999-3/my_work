@@ -32,6 +32,11 @@ function DictMaintenanceContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadSuccess, setLoadSuccess] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const showError = (msg: string) => {
+    setSaveError(msg);
+    setTimeout(() => setSaveError(null), 5000);
+  };
 
   // データState
   const [roles, setRoles] = useState<string[]>([]);
@@ -172,13 +177,14 @@ function DictMaintenanceContent() {
       const data = await res.json();
       if (data.success) {
         setSavedSnapshot(currentSnapshot);
+        setSaveError(null);
         setSaveSuccess("所属レーンを正常に保存しました");
         setTimeout(() => setSaveSuccess(null), 3000);
       } else {
-        alert(`保存失敗: ${data.error}`);
+        showError(`保存失敗: ${data.error}`);
       }
     } catch (e: any) {
-      alert(`通信エラー: ${e.message}`);
+      showError(`通信エラー: ${e.message}`);
     }
   };
 
@@ -198,14 +204,15 @@ function DictMaintenanceContent() {
       });
       const data = await res.json();
       if (data.success) {
+        setSaveError(null);
         setSaveSuccess("👑 統合マスター教本をDBに正常保存しました（履歴作成完了）");
         setTimeout(() => setSaveSuccess(null), 3500);
         loadChampionData(currentChamp.id);
       } else {
-        alert(`保存失敗: ${data.error}`);
+        showError(`保存失敗: ${data.error}`);
       }
     } catch (e: any) {
-      alert(`通信エラー: ${e.message}`);
+      showError(`通信エラー: ${e.message}`);
     }
   };
 
@@ -229,13 +236,14 @@ function DictMaintenanceContent() {
       const data = await res.json();
       if (data.success) {
         setSavedSnapshot(currentSnapshot);
+        setSaveError(null);
         setSaveSuccess("基本戦術情報を正常保存しました");
         setTimeout(() => setSaveSuccess(null), 3000);
       } else {
-        alert(`保存失敗: ${data.error}`);
+        showError(`保存失敗: ${data.error}`);
       }
     } catch (e: any) {
-      alert(`通信エラー: ${e.message}`);
+      showError(`通信エラー: ${e.message}`);
     }
   };
 
@@ -255,14 +263,15 @@ function DictMaintenanceContent() {
       });
       const data = await res.json();
       if (data.success) {
+        setSaveError(null);
         setSaveSuccess("過去バージョンへ復元しました");
         setTimeout(() => setSaveSuccess(null), 3000);
         loadChampionData(currentChamp.id);
       } else {
-        alert(`復元失敗: ${data.error}`);
+        showError(`復元失敗: ${data.error}`);
       }
     } catch (e: any) {
-      alert(`通信エラー: ${e.message}`);
+      showError(`通信エラー: ${e.message}`);
     }
   };
 
@@ -417,6 +426,13 @@ function DictMaintenanceContent() {
             <div className="p-3 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-2 animate-in fade-in">
               <Check size={16} />
               <span>{saveSuccess}</span>
+            </div>
+          )}
+
+          {/* エラー通知バナー */}
+          {saveError && (
+            <div className="p-3 rounded-xl bg-rose-950/60 text-rose-300 border border-rose-500/40 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+              <span>⚠️ {saveError}</span>
             </div>
           )}
 

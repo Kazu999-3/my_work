@@ -36,6 +36,9 @@
   - **AIコーチ自由質問（`api/coach/ask/route.ts`）**：`maxDuration = 60` 明示、`normalizeChampionName` によるチャンプ名正規化、3 つの DB クエリを `Promise.all` で並列化。
   - **外部 `fetch` タイムアウト統一（7ファイル）**：`ddragonClient.ts`（8秒）、`lolalytics/champion`・`mypool/counters`・`admin/tasks/trigger`・`admin/tasks/retry-all`・`youtube/playlist/add`・`youtube/queue`（各10秒）へ `AbortSignal.timeout` を適用。
   - **UX・保守性**：`lane-guides/page.tsx` の `activeLane` を `?lane=` URL クエリと同期（リロード時の選択レーン維持）、`error.tsx` のログ送信先 URL を `NEXT_PUBLIC_ERROR_LOG_URL` 環境変数化。
+  - **UX最終仕上げ（01:34 JST・全14項目100%完了）**：
+    - `api/mypool/counters/route.ts` ＆ `MyPoolCountersClient.tsx`：`?champions=` 動的プール対応と「JG固定6体 / ⭐辞典のお気に入り連動」切替トグルを追加。
+    - `ItemDictionaryModal.tsx`・`LaneMaintenanceModal.tsx`・`admin/dict-maintenance/page.tsx`：全 `alert()` をインラインエラーバナーへ統一。
   - **検証**：`npx tsc --noEmit` ゼロエラー、`npm test` **173 / 173 PASS（fail 0）**。
 
 ---

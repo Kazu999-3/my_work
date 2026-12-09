@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { PersonalMatchupMemo } from '@/app/pregame/_pregame/pregameHelpers';
 import type { PersonalMatchupRecord } from '@/lib/mypoolCounters';
+import { usePilotSettings } from '@/app/_champions/usePilotSettings';
 
 interface CounterCardItem {
   enemyId: string;
@@ -60,6 +61,8 @@ function readSavedRiotId(): string {
 }
 
 export default function MyPoolCountersClient() {
+  const { favorites } = usePilotSettings();
+  const [poolMode, setPoolMode] = useState<'default' | 'favorites'>('default');
   const [riotId, setRiotId] = useState('');
   const [riotIdDraft, setRiotIdDraft] = useState('');
   const [riotIdError, setRiotIdError] = useState('');
@@ -67,11 +70,16 @@ export default function MyPoolCountersClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchCounters = useCallback(async (targetRiotId: string) => {
+  const fetchCounters = useCallback(async (targetRiotId: string, mode: 'default' | 'favorites' = poolMode, favList: string[] = favorites) => {
     setLoading(true);
     setError('');
     try {
-      const qs = targetRiotId ? `?summoner=${encodeURIComponent(targetRiotId)}` : '';
+      const params = new URLSearchParams();
+      if (targetRiotId) params.set('summoner', targetRiotId);
+      if (mode === 'favorites' && favList.length > 0) {
+        params.set('champions', favList.slice(0, 12).join(','));
+      }
+      const qs = params.toString() ? `?${params.toString()}` : '';
       const res = await fetch(`/api/mypool/counters${qs}`, { credentials: 'include' });
       const json: ApiResponse = await res.json();
       if (!res.ok || !json.success) {
@@ -83,7 +91,7 @@ export default function MyPoolCountersClient() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [poolMode, favorites]);
 
   useEffect(() => {
     const saved = readSavedRiotId();
@@ -91,8 +99,8 @@ export default function MyPoolCountersClient() {
       setRiotId(saved);
       setRiotIdDraft(saved);
     }
-    fetchCounters(saved);
-  }, [fetchCounters]);
+    fetchCounters(saved, poolMode, favorites);
+  }, [fetchCounters, poolMode, favorites]);
 
   const handleSaveRiotId = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,11 +129,39 @@ export default function MyPoolCountersClient() {
           <div>
             <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
               <ShieldAlert className="w-6 h-6 text-rose-400 shrink-0" />
-              <span>🎯 マイプール対策（JG 固定6体・苦手対面トップ3）</span>
+              <span>
+                🎯 マイプール対策（{poolMode === 'favorites' && favorites.length > 0 ? `辞典お気に入り${Math.min(favorites.length, 12)}体` : 'JG 固定6体'}・苦手対面トップ3）
+              </span>
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
-              メイン6体の敵JG苦手対面トップ3（Lolalytics勝率低い順）に、個人戦績（キュー別）と対面メモを重ねて1画面で確認できます。
+              対象プールの敵JG苦手対面トップ3（Lolalytics勝率低い順）に、個人戦績（キュー別）と対面メモを重ねて1画面で確認できます。
             </p>
+            {favorites.length > 0 && (
+              <div className="flex items-center gap-1.5 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setPoolMode('default')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    poolMode === 'default'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  JG 固定6体
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPoolMode('favorites')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    poolMode === 'favorites'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  ⭐ 辞典のお気に入り連動 ({Math.min(favorites.length, 12)}体)
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">

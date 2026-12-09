@@ -45,13 +45,15 @@ export default function ItemDictionaryModal({
   }, [isOpen, currentCustomDict, initialKey, initialValue]);
 
   // 新規登録・更新
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const handleAddOrUpdate = () => {
     const k = inputKey.trim();
     const v = inputValue.trim();
     if (!k || !v) {
-      alert('「変換前」と「変換後」の両方を入力してください。');
+      setErrorMsg('「変換前」と「変換後」の両方を入力してください。');
       return;
     }
+    setErrorMsg(null);
 
     const updated = { ...localDict, [k]: v };
     setLocalDict(updated);
@@ -86,6 +88,7 @@ export default function ItemDictionaryModal({
   // 保存処理（APIへ送信）
   const handleSaveAll = async () => {
     setIsSaving(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/items/dictionary', {
         method: 'POST',
@@ -101,10 +104,10 @@ export default function ItemDictionaryModal({
           onClose();
         }, 800);
       } else {
-        alert(`保存に失敗しました: ${data.error || '不明なエラー'}`);
+        setErrorMsg(`保存に失敗しました: ${data.error || '不明なエラー'}`);
       }
     } catch (err: any) {
-      alert(`保存中に通信エラーが発生しました: ${err.message}`);
+      setErrorMsg(`保存中に通信エラーが発生しました: ${err.message}`);
     } finally {
       setIsSaving(false);
     }
@@ -128,6 +131,11 @@ export default function ItemDictionaryModal({
               <p className="text-xs text-zinc-400">
                 英語アイテム名や誤訳を登録し、正しい日本語名へ自動変換します。
               </p>
+              {errorMsg && (
+                <div className="mt-2 px-3 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs font-bold">
+                  ⚠️ {errorMsg}
+                </div>
+              )}
             </div>
           </div>
           <button

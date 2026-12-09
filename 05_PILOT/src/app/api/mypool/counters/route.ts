@@ -86,24 +86,53 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const summoner = (searchParams.get('summoner') || '').trim();
+    const championsParam = (searchParams.get('champions') || '').trim();
 
     const { version, champByKey } = await getDDragonChampMap();
 
-    // 1. 固定6体分の Lolalytics 敵JGカウンターデータを並列取得
+    // クエリでチャンピオン一覧（辞典のお気に入り等）が渡された場合は動的プールを構築（最大12体・未指定時は固定6体）
+    const champByIdLower = new Map<string, DDragonChampEntry>();
+    for (const c of champByKey.values()) {
+      champByIdLower.set(c.id.toLowerCase(), c);
+    }
+    const knownPoolById = new Map(MY_POOL_CHAMPIONS.map((c) => [c.id.toLowerCase(), c]));
+    let targetPool = MY_POOL_CHAMPIONS;
+    if (championsParam) {
+      const requested = championsParam
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 12);
+      const dynamicPool = requested
+        .map((rawId) => {
+          const key = rawId.toLowerCase();
+          if (knownPoolById.has(key)) return knownPoolById.get(key)!;
+          const dd = champByIdLower.get(key);
+          if (!dd) return null;
+          const slug = dd.id === 'MonkeyKing' ? 'wukong' : dd.id.toLowerCase();
+          return { id: dd.id, jpName: dd.name, lolalyticsSlug: slug, aliases: [dd.id, dd.name, slug] };
+        })
+        .filter((x): x is { id: string; jpName: string; lolalyticsSlug: string; aliases: string[] } => x !== null);
+      if (dynamicPool.length > 0) {
+        targetPool = dynamicPool;
+      }
+    }
+
+    // 1. 対象プール分の Lolalytics 敵JGカウンターデータを並列取得
     const lolalyticsResults = await Promise.all(
-      MY_POOL_CHAMPIONS.map(async (champ) => ({
+      targetPool.map(async (champ) => ({
         champId: champ.id,
         raw: await fetchJgCountersForSlug(champ.lolalyticsSlug),
       })),
     );
     const rawByChampId = new Map(lolalyticsResults.map((r) => [r.champId, r.raw]));
 
-    // 2. matchup_sentinel から6体分の対面知識を一括取得
+    // 2. matchup_sentinel から対象プール分の対面知識を一括取得
     let sentinelRows: { champion?: string | null; enemy?: string | null; strategy?: string | null }[] = [];
     if (supabase) {
       try {
         const champFilterNames = Array.from(
-          new Set(MY_POOL_CHAMPIONS.flatMap((c) => [c.id, c.jpName, c.lolalyticsSlug])),
+          new Set(targetPool.flatMap((c) => [c.id, c.jpName, c.lolalyticsSlug])),
         );
         const orExpr = champFilterNames.map((n) => `champion.ilike.%${n}%`).join(',');
         const { data } = await supabase
@@ -145,8 +174,8 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 4. 6体分の表示用データを構築
-    const pool = MY_POOL_CHAMPIONS.map((champ) => {
+    // 4. 対象プール分の表示用データを構築
+    const pool = targetPool.map((champ) => {
       const raw = rawByChampId.get(champ.id);
       const topDifficult = selectTopDifficultJgCounters(raw, champByKey, 3);
 

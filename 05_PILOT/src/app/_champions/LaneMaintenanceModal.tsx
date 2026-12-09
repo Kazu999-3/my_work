@@ -103,8 +103,10 @@ export default function LaneMaintenanceModal({
   }, [champions, search, filterRole, localRoles]);
 
   // 保存処理
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const handleSave = async () => {
     setIsSaving(true);
+    setErrorMsg(null);
     try {
       // 変更があった差分または全体を送信
       const res = await fetch('/api/champions/roles', {
@@ -121,10 +123,10 @@ export default function LaneMaintenanceModal({
           onClose();
         }, 800);
       } else {
-        alert(`保存に失敗しました: ${data.error || '不明なエラー'}`);
+        setErrorMsg(`保存に失敗しました: ${data.error || '不明なエラー'}`);
       }
     } catch (err: any) {
-      alert(`保存中に通信エラーが発生しました: ${err.message}`);
+      setErrorMsg(`保存中に通信エラーが発生しました: ${err.message}`);
     } finally {
       setIsSaving(false);
     }
@@ -143,6 +145,11 @@ export default function LaneMaintenanceModal({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-zinc-100 flex items-center gap-2">
+                {errorMsg && (
+                  <span className="text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 px-2.5 py-1 rounded-lg">
+                    ⚠️ {errorMsg}
+                  </span>
+                )}
                 <span>🛠️ チャンピオン・レーン所属メンテナンス</span>
               </h2>
               <p className="text-xs text-zinc-400">
