@@ -7,8 +7,7 @@ name: Daily Health Report
 # あわせて変更履歴(knowledge_revisions)の間引きを行う（90日超・対象ごとに最新5件を残す）。
 
 on:
-  schedule:
-    - cron: '30 21 * * *'  # 毎日 UTC21:30 = JST 06:30（バックアップ 03:00・戦績同期 05:40 の後）
+  # 指示文44 後片付け (2026-12-10): Bot dispatch が定刻実行できていることを確認済みのため schedule を削除（手動実行のみ維持）
   workflow_dispatch:
     inputs:
       dry_run:

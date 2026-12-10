@@ -98,6 +98,7 @@ export async function GET(req: NextRequest) {
         sb
           .from('youtube_queue')
           .select('url, channel_name, published_at', { count: 'exact' })
+          .order('id', { ascending: true })
           .range(0, Q_PAGE - 1)
       );
       const queueRows: any[] = [...(firstQ.data || [])];
@@ -111,6 +112,7 @@ export async function GET(req: NextRequest) {
               sb
                 .from('youtube_queue')
                 .select('url, channel_name, published_at')
+                .order('id', { ascending: true })
                 .range(from, from + Q_PAGE - 1)
             );
           })

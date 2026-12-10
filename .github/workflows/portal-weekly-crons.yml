@@ -5,14 +5,7 @@ name: Portal Scheduled Crons (Vercel Offload)
 # Vercel側CronおよびSupabase pg_cronの毎時空振りポーリングを全廃。
 
 on:
-  schedule:
-    # ※ onboarding-daily (0 11 * * *) は Bot Worker の 5分監視 (intro_watch) と重複するため停止（手動実行は維持）
-    # 毎週月曜 09:00 JST (00:00 UTC) - sync-matches
-    - cron: '0 0 * * 1'
-    # 毎週火曜 00:00 JST (月曜 15:00 UTC) - freshness-check
-    - cron: '0 15 * * 1'
-    # 毎週日曜 22:00 JST (日曜 13:00 UTC) - lottery (宝くじ抽選)
-    - cron: '0 13 * * 0'
+  # 指示文44 後片付け (2026-12-10): Bot dispatch が定刻実行できていることを確認済みのため schedule を削除（手動実行のみ維持）
   workflow_dispatch:
     inputs:
       job:

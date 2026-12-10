@@ -1,5 +1,30 @@
 ## 📅 2026-12-10（木）
 
+### 🧹 【後片付け】ページング安定ソート付与・指示文44 GHAスケジュール撤去・9656e1f混入調査（13:05 JST）
+
+**概要**:
+昨夜〜本日の変更に対するレビュー指摘 3 点をすべて確認・修正した。
+
+1. **コミット `9656e1f` への Portal 15ファイル混入調査**:
+   - `git show 9656e1f` および `DAILY_LOG.md`（L1194〜1251）を照合し、混入していた Portal 変更は以前の別セッションで実装済みだった未コミット差分（チーム分け発表時の Discord VC ステータス自動カウントアップ改善・`ApiErrorWatcher` 詳細化・試合記録UI改善等）が `/api/library` 修正コミット時に巻き込まれたものと判明。機能自体は正規実装のため無断削除せず、挙動と動作場所を詳細報告した。
+2. **Range ページングの安定ソート（`order=id.asc`）付与**:
+   - `03_SYSTEMS/ktm_bot/src/handlers/ranking.js`（`ktm_match_participants`, `ktm_matches`）
+   - `03_SYSTEMS/ktm_bot/src/utils/recruitmentLedger.js`（`ktm_match_participants`）
+   - `05_PILOT/src/app/api/library/route.ts`（`youtube_queue` 1ページ目＆並列残りページ）
+   - 1,000 件超え時のページ間重複・欠落によるランキング／チャンネル辞書ズレを防止。
+3. **指示文 44 後片付け（GHA `schedule:` 削除）**:
+   - `.github/workflows/health-report.yml` および `.github/workflows/portal-weekly-crons.yml` から `schedule:` を削除し `workflow_dispatch:` のみ残存。
+   - `.github/workflows/soloq-coach-daily.yml` の `schedule:` は Bot 側 `coach_daily` 401 障害の唯一の代替経路としてそのまま維持。
+
+**再利用可能な3行ナレッジ**:
+1. PostgREST の `.range()` / `Range` ヘッダによるページング取得は、必ず一意キー（`order=id.asc` 等）を明示しないと 1,000 件超えでページ境界の重複・欠落が起きる。
+2. コミット前には必ず `git status --short` で対象外の未コミット差分が混ざっていないか確認し、必要ファイルだけを明示的に `git add` する。
+3. スケジュール移行（GHA → Bot dispatch）の後片付け時は、障害中の経路（`soloq-coach-daily.yml`）を巻き添えで止めないよう個別確認を徹底する。
+
+- `[要検証]`: Bot 側 `coach_daily` の 401 解消が確認でき次第、`soloq-coach-daily.yml` の `schedule:` 削除可否を再判断する。
+- `[継続ウォッチ]`: 1,000 件超の `ktm_match_participants` 取得時に `/ranking` の集計値がポータル側と一致すること。
+- `[発信候補]`: なし（内部運用の後片付け）。
+
 ### 🏆 【完全仕上げ】複数試合まとめ診断・全ワークスペース脆弱性0件化・Portal alert()一掃・note拡散導線作成（13:00 JST）
 
 **概要**:

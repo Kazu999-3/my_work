@@ -256,7 +256,7 @@ export async function fetchPlayerRowsMap(env, discordIds) {
       fetchSupabaseAll(
         env,
         'ktm_match_participants',
-        `discord_id=in.(${uniqueIds.join(',')})&select=discord_id,player_name,created_at`
+        `discord_id=in.(${uniqueIds.join(',')})&select=discord_id,player_name,created_at&order=id.asc`
       ).catch((err) => {
         console.warn('fetch match_participants error:', err);
         return null;
