@@ -147,39 +147,48 @@ function CoachPageContent() {
           </div>
         </div>
 
-        {/* Riot ID バー（コンパクト配置・非stickyで縦スペースを確保） */}
-        <CoachRiotIdBar />
-
-        {/* ナビゲーションタブ */}
-        <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto [&>button]:shrink-0">
-          {TABS.map(({ key, label, Icon }) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === key
-                  ? 'bg-amber-500 text-zinc-950 font-black shadow-md'
-                  : 'bg-zinc-900/60 border border-zinc-800 text-zinc-300 hover:text-white'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{label}</span>
-            </button>
-          ))}
+        {/* ナビゲーションタブ（最上部へ配置し、IDバーはタブ下へスリム配置） */}
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2 flex-wrap">
+          <div className="flex items-center gap-2 overflow-x-auto [&>button]:shrink-0">
+            {TABS.map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === key
+                    ? 'bg-amber-500 text-zinc-950 font-black shadow-md'
+                    : 'bg-zinc-900/60 border border-zinc-800 text-zinc-300 hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* タブ 1: 試合前（SPEC 53: マッチアップ選択 → 結論3点 → 序盤プランに集約） */}
+        {/* タブ 1: 試合前（SPEC 53: マッチアップ選択を最上部へ・初期表示は結論中心） */}
         {activeTab === 'blueprint' && (
           <div className="space-y-4">
-            {/* クイック選択プリセット（JG中心） */}
+            {/* 対面設計図カード（マッチアップ選択が最上部） */}
+            <MatchupBlueprintCard
+              myChampion={myChamp}
+              enemyChampion={enemyChamp}
+              lane={lane}
+              onMyChampionChange={(v) => { setMyChamp(v); setIsSampleView(false); }}
+              onEnemyChampionChange={(v) => { setEnemyChamp(v); setIsSampleView(false); }}
+              onLaneChange={handleLaneChange}
+            />
+
+            {/* クイック選択プリセット（下段へ配置） */}
             <div className="p-2.5 bg-zinc-900/60 border border-zinc-800 rounded-xl flex items-center gap-2 overflow-x-auto text-xs">
               <span className="text-[11px] font-bold text-zinc-400 shrink-0">定番対面:</span>
               {[
-                { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'JarvanIV vs LeeSin (JG)' },
-                { my: 'Zyra', enemy: 'Vi', lane: 'JUNGLE', label: 'Zyra vs Vi (JG)' },
-                { my: 'Darius', enemy: 'Aatrox', lane: 'TOP', label: 'Darius vs Aatrox (TOP)' },
-                { my: 'Zed', enemy: 'Ahri', lane: 'MID', label: 'Zed vs Ahri (MID)' },
-                { my: 'Jinx', enemy: 'Lucian', lane: 'ADC', label: 'Jinx vs Lucian (ADC)' },
+                { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'ジャーヴァンIV vs リー・シン (JG)' },
+                { my: 'Zyra', enemy: 'Vi', lane: 'JUNGLE', label: 'ザイラ vs ヴァイ (JG)' },
+                { my: 'Darius', enemy: 'Aatrox', lane: 'TOP', label: 'ダリウス vs エイトロックス (TOP)' },
+                { my: 'Zed', enemy: 'Ahri', lane: 'MID', label: 'ゼド vs アーリ (MID)' },
+                { my: 'Jinx', enemy: 'Lucian', lane: 'ADC', label: 'ジンクス vs ルシアン (ADC)' },
               ].map((p) => (
                 <button
                   key={p.label}
@@ -194,33 +203,23 @@ function CoachPageContent() {
                 </button>
               ))}
             </div>
-
-            {isSampleView && (
-              <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                サンプル表示中（{myChamp} vs {enemyChamp} / {lane === 'JUNGLE' ? 'JG' : lane}）— 下のプルダウンから対面を選ぶと即座に切り替わります。
-              </div>
-            )}
-
-            {/* 対面設計図カード */}
-            <MatchupBlueprintCard
-              myChampion={myChamp}
-              enemyChampion={enemyChamp}
-              lane={lane}
-              onMyChampionChange={(v) => { setMyChamp(v); setIsSampleView(false); }}
-              onEnemyChampionChange={(v) => { setEnemyChamp(v); setIsSampleView(false); }}
-              onLaneChange={handleLaneChange}
-            />
           </div>
         )}
 
         {/* タブ 2: スタッツ深層分析 */}
         {activeTab === 'analyzer' && (
-          <StatsAnalyzerTab />
+          <div className="space-y-4">
+            <CoachRiotIdBar />
+            <StatsAnalyzerTab />
+          </div>
         )}
 
         {/* タブ: 試合後（詳細分析・試合メモ・集団戦・自動振り返り） */}
         {activeTab === 'postgame' && (
-          <PostGameTab initialMatchId={searchParams.get('matchId')} />
+          <div className="space-y-4">
+            <CoachRiotIdBar />
+            <PostGameTab initialMatchId={searchParams.get('matchId')} />
+          </div>
         )}
 
 

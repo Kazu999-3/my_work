@@ -247,6 +247,13 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
         <div className="rounded-xl border border-rose-800/70 bg-rose-950/30 p-3 text-xs text-rose-300">
           ⚠️ {error}
         </div>
+      ) : data?.matchSummary && data?.rankProgress && data.matchSummary.thisWeek.games === 0 && (data.weeklySoloReviewsCount ?? 0) === 0 ? (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+          <span>今週のソロQ記録なし（{data.weekRange.thisWeekStartDate}〜）— ランク戦をプレイすると自動で集計されます。</span>
+          <Link href="/coach?tab=postgame" className="text-amber-300 hover:text-amber-200 font-bold whitespace-nowrap">
+            試合後タブへ →
+          </Link>
+        </div>
       ) : data?.matchSummary && data?.rankProgress ? (
         <div className="space-y-4">
           {/* 1. 今週のソロキュー KPI（先週比つき） */}

@@ -103,8 +103,8 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                           >
                             世界統計(Em+)勝率: {formatWinRate(currentLaneMeta.winRate, 1)}
                           </span>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-medium">
-                            BAN: {currentLaneMeta.banRate}%
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-mono font-medium">
+                            BAN: {Number.isFinite(Number(currentLaneMeta.banRate)) ? `${Number(currentLaneMeta.banRate).toFixed(1)}%` : '—'}
                           </span>
                           {currentLaneMeta.games ? (
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-mono hidden sm:inline">

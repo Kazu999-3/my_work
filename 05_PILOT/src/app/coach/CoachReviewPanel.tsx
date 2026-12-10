@@ -2,6 +2,7 @@
 
 import LiteMarkdown from "@/components/LiteMarkdown";
 import { useState, useEffect, useCallback } from 'react';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 // ============================================================
 // 自動振り返りの履歴 ＆ 傾向分析（2026-09-30新設）
@@ -259,8 +260,8 @@ export default function CoachReviewPanel({
                     );
                   })()}
                   <span className="text-xs font-black text-zinc-100 dark:text-stone-100 truncate">
-                    {a.champion}
-                    {a.enemyChampion ? ` vs ${a.enemyChampion}` : ''}
+                    {getChampionJaName(a.champion)}
+                    {a.enemyChampion ? ` vs ${getChampionJaName(a.enemyChampion)}` : ''}
                   </span>
                   <span className="text-[11px] text-zinc-400 font-mono">
                     {a.kda} ({a.kdaRatio})

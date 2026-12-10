@@ -113,59 +113,8 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
           )}
         </div>
 
-        {/* 右側: チャンネル絞り込み ＆ ソート ＆ 検索 ＆ 詳細ボタン */}
+        {/* 右側: 詳細フィルター開閉ボタン＋リロード（チャンネル・並び順・検索は折りたたみ内へ集約） */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* 📺 チャンネル */}
-          <div className="relative flex items-center">
-            <Tv className="w-3.5 h-3.5 text-red-400 absolute left-2.5 pointer-events-none" />
-            <select
-              value={channel}
-              onChange={(e) => setChannel(e.target.value)}
-              className={`pl-8 pr-3 py-1.5 rounded-lg text-xs font-bold border transition appearance-none cursor-pointer ${
-                channel ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm' : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-              }`}
-              aria-label="チャンネル絞り込み"
-            >
-              <option value="">全チャンネル</option>
-              {channels.map((ch) => (
-                <option key={ch.name} value={ch.name}>
-                  {ch.name} ({ch.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* ⇅ ソート */}
-          <div className="relative flex items-center">
-            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 pointer-events-none" />
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 font-medium hover:border-zinc-700 transition appearance-none cursor-pointer"
-              aria-label="並び替え"
-            >
-              <option value="facts_desc">💡 事実・知見数順（高密度優先）</option>
-              <option value="created_asc">⏳ 登録古い順</option>
-              <option value="created_desc">📅 登録新しい順</option>
-              <option value="channel_asc">📺 チャンネル順</option>
-              <option value="volume_desc">📚 ボリューム順</option>
-              <option value="title_asc">🔤 タイトル順</option>
-            </select>
-          </div>
-
-          {/* 🔍 検索 */}
-          <div className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="検索..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-500/60 w-32 sm:w-40 transition"
-            />
-          </div>
-
-          {/* ⚙️ 詳細フィルター開閉ボタン */}
           <button
             onClick={() => setShowAdvanced(!showAdvanced)}
             className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
@@ -283,7 +232,54 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
       </div>
 
       {showAdvanced && (
-      <div className="pt-2 border-t border-zinc-800/60 space-y-2">
+      <div className="pt-2 border-t border-zinc-800/60 space-y-2.5">
+        {/* チャンネル・並び順・検索（折りたたみ内へ収容） */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex items-center">
+            <Tv className="w-3.5 h-3.5 text-red-400 absolute left-2.5 pointer-events-none" />
+            <select
+              value={channel}
+              onChange={(e) => setChannel(e.target.value)}
+              className={`pl-8 pr-3 py-1.5 rounded-lg text-xs font-bold border transition appearance-none cursor-pointer ${
+                channel ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm' : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+              }`}
+              aria-label="チャンネル絞り込み"
+            >
+              <option value="">全チャンネル</option>
+              {channels.map((ch) => (
+                <option key={ch.name} value={ch.name}>
+                  {ch.name} ({ch.count})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="relative flex items-center">
+            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 pointer-events-none" />
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 font-medium hover:border-zinc-700 transition appearance-none cursor-pointer"
+              aria-label="並び替え"
+            >
+              <option value="facts_desc">事実・知見数順（高密度優先）</option>
+              <option value="created_asc">登録古い順</option>
+              <option value="created_desc">登録新しい順</option>
+              <option value="channel_asc">チャンネル順</option>
+              <option value="volume_desc">ボリューム順</option>
+              <option value="title_asc">タイトル順</option>
+            </select>
+          </div>
+          <div className="relative flex items-center">
+            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="検索..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-500/60 w-40 sm:w-52 transition"
+            />
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-1">
           <button
             onClick={() => setLane('ALL')}

@@ -269,17 +269,26 @@ export function extractKeyMatchupPoints(
     }
   }
 
+function cleanSinglePoint(raw: string): string {
+  const s = raw.replace(/^[・\s]+/, '').trim();
+  const firstPeriod = s.indexOf('。');
+  if (firstPeriod > 0 && firstPeriod <= 140) {
+    return s.slice(0, firstPeriod + 1);
+  }
+  return s;
+}
+
   // ③ 自分の詳細 facts
   const myDetail = resolveChampionDetail(myChampId);
   if (myDetail?.facts?.weaknesses && myDetail.facts.weaknesses.length > 0 && points.length < 3) {
-    const w = myDetail.facts.weaknesses[0].replace(/^[・\s]+/, '').slice(0, 90);
+    const w = cleanSinglePoint(myDetail.facts.weaknesses[0]);
     points.push(`【自陣の隙】${w}`);
   }
 
   // ④ 敵の詳細 facts
   const enemyDetail = resolveChampionDetail(enemyChampId);
   if (enemyDetail?.facts?.strengths && enemyDetail.facts.strengths.length > 0 && points.length < 3) {
-    const s = enemyDetail.facts.strengths[0].replace(/^[・\s]+/, '').slice(0, 90);
+    const s = cleanSinglePoint(enemyDetail.facts.strengths[0]);
     points.push(`【敵の強み】${s}`);
   }
 
@@ -495,7 +504,9 @@ export function getEnemyJgAlertTiming(
   }
 
   if (detail?.facts?.powerSpikes) {
-    const firstLine = detail.facts.powerSpikes.split('\n')[0].replace(/^[・\s]+/, '').slice(0, 100);
+    const rawLine = detail.facts.powerSpikes.split('\n')[0].replace(/^[・\s]+/, '').trim();
+    const pIdx = rawLine.indexOf('。');
+    const firstLine = pIdx > 0 && pIdx <= 140 ? rawLine.slice(0, pIdx + 1) : rawLine;
     spikes.push(`【スパイク】${firstLine}`);
   } else {
     spikes.push('【スパイク】Lv3（全スキル解禁）およびLv6（アルティメット習得時）に警戒。');

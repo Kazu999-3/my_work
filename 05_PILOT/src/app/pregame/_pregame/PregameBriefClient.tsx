@@ -658,14 +658,8 @@ export default function PregameBriefClient() {
           </section>
         )}
 
-        {/* 1. ヘッダー：自分JG vs 敵JG */}
+        {/* 1. ヘッダー：自分JG vs 敵JG（重複サンプルバナーは撤去し上部チップ1つに統一） */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
-          {!isLiveActive && (
-            <div className="flex items-center justify-between gap-2 bg-amber-950/35 border border-amber-700/60/80 text-amber-200 px-3 py-1.5 rounded-xl text-[11px] font-bold">
-              <span>📋 サンプル表示中 — 試合が検出されると実際の顔ぶれに自動で切り替わります</span>
-              <span className="text-[10px] font-black text-amber-300 shrink-0">未検出</span>
-            </div>
-          )}
           <div className="flex items-center justify-between gap-3">
           {/* 自分 */}
           <div className="flex items-center gap-2.5 min-w-0">

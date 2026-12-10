@@ -15,7 +15,7 @@ import type { PersonalMatchupMemo } from '@/app/pregame/_pregame/pregameHelpers'
 import type { PersonalMatchupRecord } from '@/lib/mypoolCounters';
 import { usePilotSettings } from '@/app/_champions/usePilotSettings';
 import { getWinRateTextClass, formatWinRate } from '@/lib/winRateStyle';
-import { formatChampionEnglishName } from '@/app/_champions/champDisplayHelper';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 interface CounterCardItem {
   enemyId: string;
@@ -263,11 +263,10 @@ export default function MyPoolCountersClient() {
                     />
                     <div>
                       <div className="flex items-center gap-2">
-                        <h2 className="text-base md:text-lg font-black text-white">{champ.jpName}</h2>
+                        <h2 className="text-base md:text-lg font-black text-white">{getChampionJaName(champ.id) || champ.jpName}</h2>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-700/60">
                           JG
                         </span>
-                        <span className="text-xs font-mono text-zinc-400">{formatChampionEnglishName(champ.id)}</span>
                       </div>
                       <p className="text-[11px] text-zinc-400">
                         敵JG 苦手対面トップ3（勝率低い順・50%以上=緑 / 未満=赤）
@@ -305,10 +304,7 @@ export default function MyPoolCountersClient() {
                               />
                               <div className="min-w-0">
                                 <div className="text-sm font-black text-white truncate">
-                                  vs {counter.enemyJpName}
-                                </div>
-                                <div className="text-[10px] font-mono text-zinc-400 truncate">
-                                  {formatChampionEnglishName(counter.enemyId)}
+                                  vs {getChampionJaName(counter.enemyId) || counter.enemyJpName}
                                 </div>
                               </div>
                             </div>
@@ -323,19 +319,20 @@ export default function MyPoolCountersClient() {
                             </div>
                           </div>
 
-                          {/* 個人戦績（キュー別） */}
+                          {/* 個人戦績（データ不足時は1行コンパクト表示） */}
+                          {data.personalStatus === 'no_riot_id' || data.personalStatus === 'error' || !counter.personal || counter.personal.totalGames === 0 ? (
+                            <div className="text-[11px] text-zinc-400 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-900/60 border border-zinc-800/70">
+                              <Swords className="w-3 h-3 text-zinc-500 shrink-0" />
+                              <span>
+                                個人戦績: {data.personalStatus === 'no_riot_id' ? 'ID未登録' : '対戦記録なし'}
+                              </span>
+                            </div>
+                          ) : (
                           <div className="rounded-lg bg-zinc-900/90 border border-zinc-800/90 px-2.5 py-2 space-y-1">
                             <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
                               <Swords className="w-3 h-3 text-amber-400" />
                               <span>個人戦績（自動振り返り集計）</span>
                             </div>
-                            {data.personalStatus === 'no_riot_id' ? (
-                              <p className="text-[11px] text-zinc-500">データ不足（Riot ID 未登録）</p>
-                            ) : data.personalStatus === 'error' || !counter.personal ? (
-                              <p className="text-[11px] text-zinc-500">データ不足（取得失敗）</p>
-                            ) : counter.personal.totalGames === 0 ? (
-                              <p className="text-[11px] text-zinc-500">データ不足（対戦記録なし）</p>
-                            ) : (
                               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                 {counter.personal.solo.games > 0 && (
                                   <span className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-200 font-mono">
@@ -348,8 +345,8 @@ export default function MyPoolCountersClient() {
                                   </span>
                                 )}
                               </div>
-                            )}
                           </div>
+                          )}
 
                           {/* 対策要点（matchup_sentinel） */}
                           <div className="space-y-1.5">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { getChampIcon } from "@/lib/ddragonClient";
+import { getChampionJaName } from "@/app/_champions/champDisplayHelper";
 import FreshnessBadge from "./FreshnessBadge";
 import type { ArticleItem } from "./types";
 
@@ -98,7 +99,7 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                               className="w-4 h-4 rounded-full object-cover border border-amber-400/40"
                               onError={(ev) => { (ev.target as HTMLElement).style.display = 'none'; }}
                             />
-                            <span>{c} 辞典 ↗</span>
+                            <span>{getChampionJaName(c)} 辞典 ↗</span>
                           </Link>
                         ))}
 

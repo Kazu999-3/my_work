@@ -247,136 +247,147 @@ export default function MatchupBlueprintCard({
       </div>
 
       {/* 2. 3段階フェーズ別 戦術手順書 */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-4">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3 flex-wrap gap-2">
+      {/* 2. 結論3点（初期表示は結論のみ・序盤〜終盤の長文詳細は折りたたみ） */}
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg space-y-3">
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5 flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <Swords className="w-5 h-5 text-amber-400" />
-            <h3 className="text-sm font-black text-white uppercase tracking-wider">
-              ⚔️ 3段階{currentLane === 'JUNGLE' ? '周回・戦術' : 'レーン戦術'}手順書（{currentLane}: {enemyChamp} 対策）
+            <Swords className="w-4 h-4 text-amber-400" />
+            <h3 className="text-sm font-black text-white">
+              結論3点（{currentLane === 'JUNGLE' ? 'JG' : currentLane}: {enemyChamp} 対策）
             </h3>
           </div>
           <div className="flex items-center gap-2">
             {blueprint.phases_are_generic ? (
-              <span className="text-[10px] text-zinc-400 bg-zinc-950 px-2 py-0.5 rounded border border-zinc-800 flex items-center gap-1.5">
-                <span>📋 {currentLane}共通フロー</span>
-                <a href="#coach-free-question" className="text-amber-400 underline font-bold hover:text-amber-300">
-                  対面特化は質問で聞く ↓
-                </a>
+              <span className="text-[10px] text-zinc-400 bg-zinc-950 px-2 py-0.5 rounded border border-zinc-800">
+                {currentLane === 'JUNGLE' ? 'JG' : currentLane}共通フロー
               </span>
             ) : (
-              <span className="text-[11px] text-amber-400 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/60">
-                ⭐ {enemyChamp} 専用対策
+              <span className="text-[11px] text-amber-300 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/60">
+                {enemyChamp} 専用対策
               </span>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {blueprint.phases.map((p, idx) => (
+        {/* 結論サマリー（1行×3フェーズ） */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          {blueprint.phases.map((p) => (
             <div
               key={p.phase}
-              className="p-4 rounded-xl bg-zinc-950 border border-zinc-800/90 hover:border-amber-800/60 transition-colors flex flex-col justify-between space-y-3"
+              className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1.5"
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono font-bold text-amber-400 bg-amber-950/40 px-2 py-0.5 rounded border border-amber-900/40">
-                    {p.phase}
-                  </span>
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
-                    {p.badge}
-                  </span>
-                </div>
-                <h4 className="text-xs font-bold text-white leading-snug">{p.title}</h4>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">{p.action}</p>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-900/40">
+                  {p.phase}
+                </span>
+                <span className="text-[10px] font-bold text-zinc-400">{p.badge}</span>
               </div>
-
-              <div className="pt-2 border-t border-zinc-900 text-[10px] text-emerald-400 font-medium flex items-start gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span><strong>成功基準:</strong> {p.win_trigger}</span>
-              </div>
+              <h4 className="text-xs font-black text-white leading-snug">{p.title}</h4>
+              <p className="text-[11px] text-emerald-400 leading-snug">
+                <CheckCircle2 className="w-3 h-3 inline mr-1 -mt-0.5" />
+                {p.win_trigger}
+              </p>
             </div>
           ))}
         </div>
-      </div>
 
-      {/* 3. 初動3分のレーンプラン（選択中レーンに即時追従） */}
-      <EarlyJunglePathingCard
-        myChampion={myChamp}
-        enemyChampion={enemyChamp}
-        lane={currentLane}
-        myFastestClearSec={data?.jungle_clear?.my ?? null}
-        enemyFastestClearSec={data?.jungle_clear?.enemy ?? null}
-      />
+        {/* 序盤〜終盤の長文詳細・初動プラン・弱みメモは折りたたみ */}
+        <details className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5">
+          <summary className="cursor-pointer text-xs font-bold text-amber-300 hover:text-amber-200 select-none">
+            序盤〜終盤の詳細手順・初動プラン・弱みメモを開く
+          </summary>
+          <div className="pt-3 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {blueprint.phases.map((p) => (
+                <div
+                  key={`detail-${p.phase}`}
+                  className="p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-1.5"
+                >
+                  <div className="text-[11px] font-black text-amber-300">{p.phase}: {p.title}</div>
+                  <p className="text-[11px] text-zinc-300 leading-relaxed">{p.action}</p>
+                </div>
+              ))}
+            </div>
 
-      {/* 4. 実戦の罠・没理由・苦手な相手（champion_facts連動） */}
-      {rejected && (rejected.weaknesses || rejected.counter_champions || rejected.matchup_memo) && (
-        <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-3">
-          <div className="flex items-center gap-2 border-b border-zinc-800 pb-2.5">
-            <Shield className="w-5 h-5 text-amber-400" />
-            <h3 className="text-sm font-black text-white tracking-wide">
-              🛡️ 実戦の罠・自陣弱み ＆ 対面特化メモ
-            </h3>
-            {(rejected.current_patch || rejected.source_patch) && (
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800 text-amber-300 border border-zinc-700 ml-auto">
-                パッチ {String(rejected.current_patch || rejected.source_patch).replace(/^1(\d)\./, '2$1.')}
-              </span>
-            )}
-          </div>
+            <EarlyJunglePathingCard
+              myChampion={myChamp}
+              enemyChampion={enemyChamp}
+              lane={currentLane}
+              myFastestClearSec={data?.jungle_clear?.my ?? null}
+              enemyFastestClearSec={data?.jungle_clear?.enemy ?? null}
+            />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            {rejected.weaknesses && (
-              <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-400 flex items-center gap-1.5 text-[11px]">
-                    <AlertTriangle className="w-3.5 h-3.5" /> {myChamp} の主な弱み・隙
-                  </span>
-                  {rejected.weaknesses.length > 120 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllWeakness((prev) => !prev)}
-                      className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <span>{showAllWeakness ? '折りたたむ' : '全文表示'}</span>
-                      {showAllWeakness ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                    </button>
+            {rejected && (rejected.weaknesses || rejected.counter_champions || rejected.matchup_memo) && (
+              <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
+                  <Shield className="w-4 h-4 text-amber-400" />
+                  <h4 className="text-xs font-black text-white">
+                    実戦の罠・自陣弱み ＆ 対面特化メモ
+                  </h4>
+                  {(rejected.current_patch || rejected.source_patch) && (
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800 text-amber-300 border border-zinc-700 ml-auto">
+                      パッチ {String(rejected.current_patch || rejected.source_patch).replace(/^1(\d)\./, '2$1.')}
+                    </span>
                   )}
                 </div>
-                <p className={`text-zinc-300 text-[11px] leading-relaxed whitespace-pre-wrap ${showAllWeakness ? '' : 'line-clamp-4'}`}>
-                  {rejected.weaknesses}
-                </p>
-              </div>
-            )}
 
-            {rejected.counter_champions && (
-              <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1.5">
-                <span className="font-bold text-rose-400 flex items-center gap-1.5 text-[11px]">
-                  <Target className="w-3.5 h-3.5" /> 苦手なカウンターチャンピオン
-                </span>
-                <p className="text-zinc-300 text-[11px] leading-relaxed">
-                  {rejected.counter_champions}
-                </p>
-                {rejected.is_enemy_counter && (
-                  <div className="mt-2 p-2 rounded bg-rose-950/80 border border-rose-800 text-rose-200 text-[10px] font-bold">
-                    ⚠️ 警戒: 対面の {enemyChamp} は相性的に不利な相手として登録されています！
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {rejected.weaknesses && (
+                    <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-amber-400 flex items-center gap-1.5 text-[11px]">
+                          <AlertTriangle className="w-3.5 h-3.5" /> {myChamp} の主な弱み・隙
+                        </span>
+                        {rejected.weaknesses.length > 120 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllWeakness((prev) => !prev)}
+                            className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <span>{showAllWeakness ? '折りたたむ' : '全文表示'}</span>
+                            {showAllWeakness ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                          </button>
+                        )}
+                      </div>
+                      <p className={`text-zinc-300 text-[11px] leading-relaxed whitespace-pre-wrap ${showAllWeakness ? '' : 'line-clamp-4'}`}>
+                        {rejected.weaknesses}
+                      </p>
+                    </div>
+                  )}
+
+                  {rejected.counter_champions && (
+                    <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1.5">
+                      <span className="font-bold text-rose-400 flex items-center gap-1.5 text-[11px]">
+                        <Target className="w-3.5 h-3.5" /> 苦手なカウンターチャンピオン
+                      </span>
+                      <p className="text-zinc-300 text-[11px] leading-relaxed">
+                        {rejected.counter_champions}
+                      </p>
+                      {rejected.is_enemy_counter && (
+                        <div className="mt-2 p-2 rounded bg-rose-950/80 border border-rose-800 text-rose-200 text-[10px] font-bold">
+                          警戒: 対面の {enemyChamp} は相性的に不利な相手として登録されています
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {rejected.matchup_memo && (
+                  <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-800/40 space-y-1 text-xs">
+                    <span className="font-bold text-amber-300 flex items-center gap-1.5 text-[11px]">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      対面特化メモ
+                    </span>
+                    <p className="text-zinc-200 text-[11px] leading-relaxed whitespace-pre-wrap">
+                      {rejected.matchup_memo}
+                    </p>
                   </div>
                 )}
               </div>
             )}
           </div>
-
-          {rejected.matchup_memo && (
-            <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-800/40 space-y-1 text-xs">
-              <span className="font-bold text-amber-300 flex items-center gap-1.5 text-[11px]">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                対面特化メモ（Matchup Sentinel SSoT）
-              </span>
-              <p className="text-zinc-200 text-[11px] leading-relaxed whitespace-pre-wrap">
-                {rejected.matchup_memo}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+        </details>
+      </div>
 
       {/* 5. 🤖 AI戦術コーチへの自由質問（チャット相談） */}
       <CoachFreeQuestionCard

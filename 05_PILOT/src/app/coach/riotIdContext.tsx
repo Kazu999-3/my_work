@@ -62,55 +62,79 @@ export function useCoachRiotId() {
 export function CoachRiotIdBar() {
   const { riotId, setRiotId, loaded } = useCoachRiotId();
   const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState(false);
   useEffect(() => { setDraft(riotId); }, [riotId]);
 
   const valid = draft.trim().includes('#');
   const changed = draft.trim() !== riotId;
 
+  // SPEC 53: 初期表示は1行コンパクトバー（未登録時または「変更」クリック時のみ入力欄を展開）
+  const showEditor = editing || (loaded && !riotId);
+
   return (
-    <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-      <form
-        onSubmit={(e) => { e.preventDefault(); if (valid) setRiotId(draft); }}
-        className="flex flex-col sm:flex-row sm:items-center gap-2"
-      >
-        <label className="text-[11px] font-bold text-zinc-400 shrink-0">自分のRiot ID</label>
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="名前#JP1"
-          className="flex-1 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
-        />
+    <div className="px-3 py-2 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="text-[11px] font-bold text-zinc-400 shrink-0">対象ID:</span>
+          {riotId ? (
+            <span className="font-mono font-bold text-amber-300 text-xs">{riotId}</span>
+          ) : (
+            <span className="text-[11px] text-amber-400 font-bold">未登録</span>
+          )}
+          <span className="text-zinc-700">|</span>
+          {PRESET_ACCOUNTS.map((acc) => {
+            const active = riotId.toLowerCase() === acc.id.toLowerCase();
+            return (
+              <button
+                key={acc.id}
+                type="button"
+                onClick={() => { setRiotId(acc.id); setEditing(false); }}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${
+                  active
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
+                    : 'bg-zinc-950/70 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                }`}
+              >
+                {acc.label}
+              </button>
+            );
+          })}
+        </div>
         <button
-          type="submit"
-          disabled={!valid || !changed}
-          className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-black cursor-pointer disabled:opacity-40"
+          type="button"
+          onClick={() => setEditing((v) => !v)}
+          className="text-[11px] font-bold text-zinc-400 hover:text-amber-300 underline cursor-pointer shrink-0"
         >
-          {riotId && !changed ? '保存済み' : '保存'}
+          {showEditor && riotId ? '閉じる' : 'ID変更'}
         </button>
-      </form>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] font-bold text-zinc-500">クイック切替:</span>
-        {PRESET_ACCOUNTS.map((acc) => {
-          const active = riotId.toLowerCase() === acc.id.toLowerCase();
-          return (
-            <button
-              key={acc.id}
-              type="button"
-              onClick={() => setRiotId(acc.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                active
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
-                  : 'bg-zinc-950/70 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700'
-              }`}
-            >
-              {acc.label}
-            </button>
-          );
-        })}
-        {loaded && !riotId && (
-          <span className="text-[10px] text-amber-400 ml-auto">全タブの分析にこのIDを使います。</span>
-        )}
       </div>
+
+      {showEditor && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) {
+              setRiotId(draft);
+              setEditing(false);
+            }
+          }}
+          className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 border-t border-zinc-800/80"
+        >
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="名前#JP1"
+            className="flex-1 px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
+          />
+          <button
+            type="submit"
+            disabled={!valid || !changed}
+            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer disabled:opacity-40"
+          >
+            保存
+          </button>
+        </form>
+      )}
     </div>
   );
 }

@@ -218,7 +218,7 @@ export default function OverlayPage() {
           {showSamplePreview && (
             <div className="w-full rounded-xl border border-amber-500/30 bg-zinc-950 p-3 text-left space-y-2">
               <div className="flex items-center justify-between text-[11px] border-b border-zinc-800 pb-1.5">
-                <span className="font-black text-amber-300">JarvanIV (Lv6) vs LeeSin</span>
+                <span className="font-black text-amber-300">ジャーヴァンIV (Lv6) vs リー・シン</span>
                 <span className="font-mono text-zinc-300">06:15 / CS 42 (+6)</span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px]">

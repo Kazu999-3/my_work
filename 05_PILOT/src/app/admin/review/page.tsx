@@ -708,14 +708,21 @@ export default function ReviewPage() {
           </div>
         )}
 
-        {/* SPEC 39・42: 承認待ち滞留サマリー（全件基準・絞り込み側と同一の3区分内訳） */}
-        <ReviewBacklogSummary
-          summary={backlogSummary || summarizeReviewBacklog(items)}
-          activeSearchQuery={searchQuery}
-          onSelectChampionFilter={(term) => setSearchQuery(term)}
-          groupByChampion={groupByChampion}
-          setGroupByChampion={setGroupByChampion}
-        />
+        {/* SPEC 53: サマリー・内訳は折りたたみへ収容し、最初の承認カードをファーストビューに表示 */}
+        <details className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2">
+          <summary className="cursor-pointer text-xs font-bold text-zinc-300 hover:text-amber-300 select-none flex items-center justify-between gap-2">
+            <span>滞留サマリー・3区分内訳を開く（表示中 {total}件 / 全 {totalAll}件）</span>
+          </summary>
+          <div className="pt-3">
+            <ReviewBacklogSummary
+              summary={backlogSummary || summarizeReviewBacklog(items)}
+              activeSearchQuery={searchQuery}
+              onSelectChampionFilter={(term) => setSearchQuery(term)}
+              groupByChampion={groupByChampion}
+              setGroupByChampion={setGroupByChampion}
+            />
+          </div>
+        </details>
 
         <ReviewControlBar
           type={type} setType={setType} channel={channel} setChannel={setChannel} channels={channels}
