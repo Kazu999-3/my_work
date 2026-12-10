@@ -24,7 +24,7 @@ const TH = 'text-left font-black text-muted text-[11px] uppercase tracking-wide 
 const TD = 'px-3 py-2 text-foreground-soft border-t border-border';
 
 /** 還元率バッジ。数値そのままを出し、良し悪しを色で補足する */
-function RtpBadge({ rtp }: { rtp: number }) {
+function RtpBadge({ rtp, label }: { rtp: number; label?: string }) {
   const tone =
     rtp >= 0.95
       ? 'bg-success-50 text-success-900 border-success-edge'
@@ -33,7 +33,7 @@ function RtpBadge({ rtp }: { rtp: number }) {
       : 'bg-danger-50 text-danger-900 border-danger-edge';
   return (
     <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-black ${tone}`}>
-      RTP {(rtp * 100).toFixed(1)}%
+      {label || `RTP ${(rtp * 100).toFixed(1)}%`}
     </span>
   );
 }
@@ -191,7 +191,7 @@ export default function CasinoRulesPage() {
         {/* ジグスPlinko */}
         <section className={CARD}>
           <h2 className={H2}>
-            💣 ジグスPlinko <RtpBadge rtp={0.97} />
+            💣 ジグスPlinko <RtpBadge rtp={0.966} label="RTP 96.4〜96.8%" />
           </h2>
           <p className="text-xs text-muted mb-3">
             ボールを上から落とし、10段のピンをランダムに跳ねながら11個のポケットのいずれかに落ちます。
@@ -287,7 +287,7 @@ export default function CasinoRulesPage() {
         {/* バカラ */}
         <section className={CARD}>
           <h2 className={H2}>
-            🃏 KTMバカラ <RtpBadge rtp={0.991} />
+            🃏 KTMバカラ <RtpBadge rtp={0.991} label="RTP 99.1% (BANKER)" />
           </h2>
           <p className="text-xs text-muted mb-3">
             8デッキを使った本格ルール（ナチュラル8・9、プレイヤー5以下ドロー、バンカーの3枚目条件表）で進行します。
@@ -387,7 +387,7 @@ export default function CasinoRulesPage() {
         {/* 闇のスクラッチくじ */}
         <section className={CARD}>
           <h2 className={H2}>
-            🥠 闇のスクラッチくじ <RtpBadge rtp={0.897} />
+            🥠 闇のスクラッチくじ <RtpBadge rtp={0.957} />
           </h2>
           <p className="text-xs text-muted mb-3">
             ショップにて1回150コインで購入し、その場で銀色の膜を削る即時抽選スピードくじです。

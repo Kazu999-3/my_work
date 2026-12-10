@@ -824,7 +824,9 @@ export default function PlayerMyPage() {
         <div className="glass-panel border border-danger-edge-soft p-8 rounded-3xl max-w-md w-full text-center space-y-6">
           <div className="text-5xl text-danger-600 flex justify-center"><Shield className="w-12 h-12" /></div>
           <h1 className="text-xl font-extrabold text-foreground">プレイヤーが見つかりません</h1>
-          <p className="text-muted-strong text-xs">指定された Discord ID ({id}) の名簿登録が存在しないか削除されました。</p>
+          <p className="text-muted-strong text-xs">
+            指定されたプレイヤー（{(() => { try { return decodeURIComponent(String(id || '')); } catch { return String(id || ''); } })()}）の名簿登録が見つかりませんでした。Riot ID（サモナー名#タグ）や名前の表記をご確認ください。
+          </p>
           <Link href="/leaderboard" className="px-6 py-2.5 bg-surface-subtle border border-black/10 text-foreground-subtle rounded-xl hover:bg-[#c89b3c] hover:text-black font-bold transition-all text-xs inline-block">
             リーダーボードに戻る
           </Link>

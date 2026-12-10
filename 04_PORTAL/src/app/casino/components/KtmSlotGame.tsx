@@ -116,7 +116,7 @@ export default function KtmSlotGame({ userCoins, onBalanceChange }: KtmSlotGameP
               KTMスロット
             </h2>
             <p className="text-xs text-faint">
-              3つの絵柄を揃えて一攫千金！ジェム揃いで最大 **50倍** ジャックポット！
+              3つの絵柄を揃えて一攫千金！ジェム揃いで最大 <strong className="text-primary-300 font-black">50倍</strong> ジャックポット！
             </p>
           </div>
         </div>

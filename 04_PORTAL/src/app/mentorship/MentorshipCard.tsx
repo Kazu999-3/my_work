@@ -252,6 +252,10 @@ export function MentorshipCard({
           const otherTags: string[] = [];
 
           profile.tags.forEach((tag) => {
+            // 内部システムタグ（duration:30_DAYS 等）はそのまま表示しない
+            if (/^(duration|meta|sys|internal):/i.test(String(tag || '').trim())) {
+              return;
+            }
             if (tag.includes('VC') || tag.includes('通話')) {
               styleTags.push({ raw: tag, label: 'VC通話', icon: '🎙️' });
             } else if (tag.includes('聞き専')) {

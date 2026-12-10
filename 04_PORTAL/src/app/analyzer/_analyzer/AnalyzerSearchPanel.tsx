@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, Sparkles, RefreshCw, Clock } from 'lucide-react';
+import { toast } from '../../../components/Toaster';
 
 // 検索バー・目標ランク・実行ボタン・最近の検索/サンプル候補
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -22,6 +23,10 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!summonerInput.trim()) {
+              toast.error('Riot ID（サモナー名#タグ）を入力してください');
+              return;
+            }
             handleRunAnalysis();
           }}
           className="flex flex-col md:flex-row items-stretch md:items-center gap-3"
@@ -34,7 +39,7 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
               type="text"
               value={summonerInput}
               onChange={(e) => setSummonerInput(e.target.value)}
-              placeholder="サモナー名#タグ (例: Kazurin#4036, yukizo#7867, Hide on bush#KR1)"
+              placeholder="サモナー名#タグ (例: Kazurin#4036, yukizo#7867)"
               className="w-full pl-10 pr-3 py-2.5 bg-background border border-border rounded-2xl text-xs font-bold text-foreground placeholder:text-faint focus:outline-none focus:border-primary-edge-strong focus:bg-surface transition"
             />
           </div>

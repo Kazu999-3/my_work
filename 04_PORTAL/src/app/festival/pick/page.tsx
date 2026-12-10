@@ -309,8 +309,9 @@ export default function FestivalPickPage() {
             <button
               type="button"
               onClick={() => setShowTournamentDraftModal(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-rose-600 hover:from-blue-500 hover:to-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition cursor-pointer"
-              title="プロ大会形式（Blue 1体目 ➔ Red 1・2体目 ➔ Blue 2・3体目...）で5v5のチャンピオンピックをシミュレート"
+              disabled={activeCount === 0}
+              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-rose-600 hover:from-blue-500 hover:to-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              title={activeCount === 0 ? '対象チャンピオンが0件のため開始できません' : 'プロ大会形式（Blue 1体目 ➔ Red 1・2体目 ➔ Blue 2・3体目...）で5v5のチャンピオンピックをシミュレート'}
             >
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
               <span>⚔️ 大会式ドラフト (5v5)</span>

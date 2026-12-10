@@ -129,8 +129,10 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
               <span className="text-xs">参加</span>
               <span className={`text-2xl font-black leading-none ${canBalance ? 'text-success-700' : 'text-primary-700'}`}>{activeCount}</span>
               <span className="text-xs opacity-60">人</span>
-              {canBalance ? (
+              {activeCount === 10 ? (
                 <span className="text-xs text-success-700 font-black border-l border-success-edge pl-2">✅ 準備完了！</span>
+              ) : activeCount > 10 ? (
+                <span className="text-xs text-success-700 font-black border-l border-success-edge pl-2">✅ 実行可（待機 {activeCount - 10}名）</span>
               ) : (
                 <span className="text-xs text-primary-700 font-bold border-l border-primary-edge pl-2">あと {10 - activeCount} 人必要</span>
               )}

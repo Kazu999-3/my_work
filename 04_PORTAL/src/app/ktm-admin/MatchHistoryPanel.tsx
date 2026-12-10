@@ -687,8 +687,8 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
       })()}
 
       <div className="space-y-4">
-        {matches
-          .filter(match => {
+        {(() => {
+          const filteredMatches = matches.filter(match => {
             // 試合種別フィルター
             if (matchTypeFilter === 'NORMAL' && !isNormalMatch(match)) return false;
             if (matchTypeFilter === 'EVENT' && !isEventMatch(match)) return false;
@@ -711,8 +711,23 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
             }
 
             return true;
-          })
-          .map(match => {
+          });
+
+          if (matches.length > 0 && filteredMatches.length === 0) {
+            return (
+              <div className="text-center p-10 bg-surface/90 border border-border rounded-3xl space-y-2">
+                <div className="text-2xl">🔍</div>
+                <h3 className="text-sm font-black text-foreground">
+                  選択中のフィルター条件に一致する試合履歴はありません
+                </h3>
+                <p className="text-xs text-muted-strong">
+                  種別フィルター（すべて／通常／お祭り）やプレイヤー検索条件を変更してお試しください。
+                </p>
+              </div>
+            );
+          }
+
+          return filteredMatches.map(match => {
           const isExpanded = expandedMatchIds.has(match.id);
           const isFestival = isEventMatch(match);
           const blueTeam = match.participants.filter(p => p.team === 'BLUE');
@@ -1021,7 +1036,8 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
               )}
             </div>
           );
-        })}
+        });
+        })()}
         {matches.length === 0 && (
           <div className="text-center p-10 bg-surface/90 border border-border rounded-3xl space-y-3">
             <div className="w-14 h-14 rounded-2xl bg-surface-subtle border border-border flex items-center justify-center text-2xl mx-auto mb-2">
