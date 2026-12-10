@@ -439,6 +439,13 @@ export async function runPostGameReview(opts: {
     if (myParticipantId) {
       const frames: any[] = timeline?.info?.frames || [];
       const allKillTimestamps: number[] = [];
+      const allKillRecords: {
+        timestamp: number;
+        killerTeam: number | undefined;
+        victimTeam: number | undefined;
+        victimId: number;
+        victimChamp: string;
+      }[] = [];
       const rawDeaths: {
         timestamp: number;
         min: number;
@@ -448,8 +455,10 @@ export async function runPostGameReview(opts: {
         teamGoldDiffAtDeath: number | null;
         pos?: { x: number; y: number };
         spatialInfo?: ReturnType<typeof analyzeSpatialContext>;
+        wasFarmingMyJungle: boolean;
       }[] = [];
       let previousTeamGoldDiff: number | null = null;
+      let prevMyJungleCs: number | null = null;
 
       for (let fIdx = 0; fIdx < frames.length; fIdx++) {
         const frame = frames[fIdx];
@@ -460,8 +469,10 @@ export async function runPostGameReview(opts: {
         const goldEntries = Object.keys(pFrames);
 
         // 5分フレームのJG CS記録
-        if (min === 5 && myJungleCsAt5Min === null && pFrames[String(myParticipantId)]) {
-          myJungleCsAt5Min = pFrames[String(myParticipantId)]?.jungleMinionsKilled ?? null;
+        const curMyJungleCs: number | null = pFrames[String(myParticipantId)]?.jungleMinionsKilled ?? null;
+        const gainedJungleCsThisMin = prevMyJungleCs !== null && curMyJungleCs !== null && curMyJungleCs > prevMyJungleCs;
+        if (min === 5 && myJungleCsAt5Min === null && curMyJungleCs !== null) {
+          myJungleCsAt5Min = curMyJungleCs;
         }
 
         // 同フレームにおける全参加者の位置情報リスト
@@ -521,6 +532,13 @@ export async function runPostGameReview(opts: {
             allKillTimestamps.push(ev.timestamp);
             const killerChamp = participantIdToChampion.get(ev.killerId) || '敵';
             const victimChamp = participantIdToChampion.get(ev.victimId) || '味方';
+            allKillRecords.push({
+              timestamp: ev.timestamp,
+              killerTeam: participantIdToTeam.get(ev.killerId),
+              victimTeam: participantIdToTeam.get(ev.victimId),
+              victimId: ev.victimId,
+              victimChamp,
+            });
             const evPos = ev.position || pFrames[String(ev.victimId)]?.position;
 
             let spatialInfo: ReturnType<typeof analyzeSpatialContext> | undefined = undefined;
@@ -544,6 +562,7 @@ export async function runPostGameReview(opts: {
                 teamGoldDiffAtDeath: currentTeamGoldDiff,
                 pos: evPos,
                 spatialInfo,
+                wasFarmingMyJungle: Boolean(gainedJungleCsThisMin && spatialInfo?.isInMyJungle),
               });
 
               if (evPos) {
@@ -615,9 +634,12 @@ export async function runPostGameReview(opts: {
             }
           }
         }
+        if (curMyJungleCs !== null) prevMyJungleCs = curMyJungleCs;
       }
 
       const FIGHT_WINDOW_MS = 20000;
+      const PRIOR_ALLY_DEATH_WINDOW_MS = 30000;
+      const TRADE_WINDOW_MS = 15000;
       let topWorstDeath: WorstDeathInfo | null = null;
       let maxImpactScore = -1;
 
@@ -626,12 +648,48 @@ export async function runPostGameReview(opts: {
           0,
           allKillTimestamps.filter((t) => Math.abs(t - d.timestamp) <= FIGHT_WINDOW_MS).length - 1
         );
-        const fightNote = nearbyFightKills > 0
-          ? `、前後20秒以内に他に${nearbyFightKills}件のキルが発生(集団戦の最中)`
-          : d.spatialInfo?.isolationLevel === 'ISOLATED'
-            ? `、味方最寄りまで距離${d.spatialInfo.closestAllyDistance}（完全孤立）`
-            : '、味方近傍での被キャッチ';
-        
+        const priorAllyDeaths = allKillRecords
+          .filter(
+            (k) =>
+              k.victimTeam === me.teamId &&
+              k.victimId !== myParticipantId &&
+              k.timestamp < d.timestamp &&
+              d.timestamp - k.timestamp <= PRIOR_ALLY_DEATH_WINDOW_MS,
+          )
+          .map((k) => ({
+            champ: k.victimChamp,
+            secBefore: Math.max(1, Math.round((d.timestamp - k.timestamp) / 1000)),
+          }));
+        const allyTradeKills = allKillRecords.filter(
+          (k) => k.killerTeam === me.teamId && Math.abs(k.timestamp - d.timestamp) <= TRADE_WINDOW_MS,
+        ).length;
+
+        const isInvadedInMyJungle = Boolean(d.spatialInfo?.isInMyJungle && (d.wasFarmingMyJungle || priorAllyDeaths.length > 0));
+        const isGoodTradeDeath = allyTradeKills >= 2;
+
+        const contextTags: string[] = [];
+        if (d.wasFarmingMyJungle) {
+          contextTags.push('直前まで自陣JGファーム中');
+        }
+        if (priorAllyDeaths.length > 0) {
+          contextTags.push(
+            `直前に味方死亡(${priorAllyDeaths.map((a) => `${a.secBefore}秒前:${a.champ}`).join('・')})`,
+          );
+        }
+        if (isInvadedInMyJungle) {
+          contextTags.push('自陣ジャングルへの敵インベード被弾');
+        } else if (isGoodTradeDeath) {
+          contextTags.push(`集団戦トレードデス(前後15秒に味方が${allyTradeKills}キル獲得)`);
+        }
+
+        const fightNote = contextTags.length > 0
+          ? ` [${contextTags.join(' / ')}]`
+          : nearbyFightKills > 0
+            ? `、前後20秒以内に他に${nearbyFightKills}件のキルが発生(集団戦の最中)`
+            : d.spatialInfo?.isolationLevel === 'ISOLATED'
+              ? `、味方最寄りまで距離${d.spatialInfo.closestAllyDistance}（完全孤立）`
+              : '、味方近傍での被キャッチ';
+
         const locNote = d.spatialInfo ? `【${d.spatialInfo.areaName}】(周囲味方${d.spatialInfo.alliesCountNearby}人/敵${d.spatialInfo.enemiesCountNearby}人)` : '';
         deathTimeline.push(`${d.min}分${d.sec}秒(${d.phase}): ${d.killer}に討伐 ${locNote}${d.teamGoldDiffAtDeath !== null ? `（総ゴールド差: ${d.teamGoldDiffAtDeath >= 0 ? '+' : ''}${d.teamGoldDiffAtDeath}G）` : ''}${fightNote}`);
         deathEvents.push({ min: d.min, phase: d.phase, killer: d.killer, teamGoldDiffAtDeath: d.teamGoldDiffAtDeath, nearbyFightKills });
@@ -641,7 +699,11 @@ export async function runPostGameReview(opts: {
         const reasons: string[] = [];
         const lessons: string[] = [];
 
-        if (d.spatialInfo?.isolationLevel === 'ISOLATED') {
+        if (isInvadedInMyJungle) {
+          impactScore += 25;
+          reasons.push('味方デス後に自陣ジャングルでファーム継続中、敵のインベードを受けて討伐');
+          lessons.push('味方が落ちた直後は敵JGが自陣へ侵入してくるため、キャンプを中断して即座に撤退・別サイドへ切り替える');
+        } else if (d.spatialInfo?.isolationLevel === 'ISOLATED') {
           impactScore += 30;
           reasons.push('味方から大きく離れた孤立位置での被キャッチ');
           lessons.push('視界のない敵陣深部への単独進入を控え、味方の寄れる範囲でアクションを起こす');
@@ -651,15 +713,18 @@ export async function runPostGameReview(opts: {
           reasons.push('ドラゴン・ヘラルドが絡む重要時間帯でのデス');
           lessons.push('中盤の重要オブジェクト沸き45秒前は被弾リスクを下げ、リコールと川の視界確保を徹底');
         }
-        if (d.teamGoldDiffAtDeath !== null && d.teamGoldDiffAtDeath > 1000) {
+        if (d.teamGoldDiffAtDeath !== null && d.teamGoldDiffAtDeath > 1000 && !isGoodTradeDeath) {
           impactScore += 25;
           reasons.push('味方有利時（リード時）のシャットダウンゴールド献上');
           lessons.push('有利時ほど焦って深追いせず、オブジェクト確定獲得で安全に差を広げる');
         }
-        if (nearbyFightKills === 0) {
+        if (nearbyFightKills === 0 && !isGoodTradeDeath) {
           impactScore += 10;
           reasons.push('味方のトレードキルが発生しなかった無駄死に');
           lessons.push('人数不利（1v多）になる危険ゾーンを察知して事前に下がる');
+        }
+        if (isGoodTradeDeath) {
+          impactScore = Math.max(5, impactScore - 15);
         }
 
         if (impactScore > maxImpactScore) {
