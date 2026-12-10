@@ -89,7 +89,7 @@ export default function GlobalNavbar() {
           </Link>
 
           {/* PC向けメニューバー (日常メイン + 管理・運用ドロップダウン) */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 text-xs font-bold min-w-0">
+          <nav className="hidden xl:flex items-center gap-1 2xl:gap-1.5 text-xs font-bold min-w-0">
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
@@ -188,7 +188,7 @@ export default function GlobalNavbar() {
             {/* スマホ・タブレット用ハンバーガーボタン */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white transition-colors"
+              className="xl:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white transition-colors"
               aria-label="メニューを開く"
             >
               {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -200,7 +200,7 @@ export default function GlobalNavbar() {
 
       {/* 📱 スマホ・タブレット用全画面ドロワーメニュー */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-16 px-4 pb-24 space-y-4 animate-in fade-in slide-in-from-top-4 duration-150 overflow-y-auto">
+        <div className="xl:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-16 px-4 pb-24 space-y-4 animate-in fade-in slide-in-from-top-4 duration-150 overflow-y-auto">
           {/* 日常メニュー */}
           <div>
             <div className="text-xs font-bold text-zinc-500 uppercase tracking-wider px-2 mb-2">

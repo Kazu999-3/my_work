@@ -4,6 +4,7 @@ import { callHybridLlm } from '@/lib/ollamaClient';
 import { normalizeChampionName } from '@/lib/championNames';
 import { searchReferenceItems } from '@/lib/referenceSearch';
 import { searchPersonalKnowledgeFromDb } from '@/lib/personalKnowledgeSearch';
+import { getCalendarPatch } from '@/lib/ddragonClient';
 
 /**
  * SPEC 10: AIコーチ回答のバリデーションとサニタイズ
@@ -62,6 +63,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '質問を入力してください' }, { status: 400 });
     }
 
+    const currentPatch = await getCalendarPatch().catch(() => '26.24');
+
     // 1. データベースから自チャンプ＆対面＆GLOBAL教本＆レーンガイドを並列取得
     const sources: string[] = [];
     let myFactsText = '';
@@ -114,7 +117,7 @@ export async function POST(request: NextRequest) {
         ]);
 
         if (myData) {
-          sources.push(`${normMyChampion} 辞典データ (Patch ${myData.patch || '現行'})`);
+          sources.push(`${normMyChampion} 辞典データ (辞典更新: Patch ${myData.patch || '不明'})`);
           const parts = [];
           if (myData.weaknesses) parts.push(`【弱み・隙】\n${myData.weaknesses}`);
           if (myData.counter_champions) parts.push(`【苦手な相手】\n${myData.counter_champions}`);
@@ -199,6 +202,7 @@ export async function POST(request: NextRequest) {
     // 2. システムプロンプトの構築
     const contextInfo = [
       `【コンテキスト】`,
+      `- 現行パッチ (Riot公式DataDragon自動取得): ${currentPatch}`,
       `- 自チャンピオン: ${normMyChampion}`,
       `- 対面相手: ${normEnemyChampion}`,
       `- レーン: ${lane}`,
@@ -234,7 +238,7 @@ ${trimmedQuestion}
 5. 【厳格】スキル名はRiot公式の正式日本語名（例: ViのQは「真っ向勝負」、Rは「強行突入」）を用い、中国語や不正確な訳語を使用しないこと。
 6. 【厳格】「約何秒」「○○」などの未記入プレースホルダーは絶対に出力せず、具体的な秒数（例: 約8秒）または「スキルの空振り直後」などの具体的な状況を明記すること。
 7. 【論理検証】Q（チャージ突進）とR（確定突入）など、異なるスキルの効果や仕様を混同・混線させないこと。
-8. 【時期の扱い】攻略ライブラリ（ゆにか記事・動画知見）に過去の時期（1年以上前など）の記事が含まれる場合、現在のパッチ仕様として断定せず、当時の記事である旨を踏まえつつ「今も通用する原則」と「現行パッチで変わりうる数値・仕様」を分けて伝えること。
+8. 【時期とパッチの扱い】現行パッチ番号は必ず上記コンテキストの「Riot公式DataDragon自動取得値（${currentPatch}）」を正とすること。辞典データの最終更新パッチ（例: 26.21）を現行パッチと混同・断定してはならない。また攻略ライブラリ（ゆにか記事・動画知見）に過去の時期（1年以上前など）の記事が含まれる場合、現在のパッチ仕様として断定せず、当時の記事である旨を踏まえつつ「今も通用する原則」と「現行パッチで変わりうる数値・仕様」を分けて伝えること。
 9. 【定量的思考原則（参考資料ライブラリより活用）】:
    - 先出し判断（D1）: 先出しはロールではなくチャンピオンのブラインド耐性で判断する。
    - ターン同期（D4）: 有利トレードやプッシュ後は居座らず、味方とリコールテンポ（ターン）を同期させる。

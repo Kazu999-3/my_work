@@ -288,7 +288,7 @@ export default function MyPoolCountersClient() {
                         <span className="text-xs font-mono text-zinc-500">{champ.id}</span>
                       </div>
                       <p className="text-[11px] text-zinc-400">
-                        敵JG 苦手対面トップ3（Lolalytics勝率低い順）
+                        敵JG ワースト対面トップ3（Lolalytics勝率低い順・勝率50%未満を優先）
                       </p>
                     </div>
                   </div>
@@ -370,7 +370,7 @@ export default function MyPoolCountersClient() {
                           <div className="space-y-1.5">
                             <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
                               <BookOpen className="w-3 h-3 text-sky-400" />
-                              <span>対策要点（matchup_sentinel）</span>
+                              <span>対策要点（対面メモ）</span>
                             </div>
                             {counter.tacticPoints.length > 0 ? (
                               <ul className="space-y-1 text-[11px] text-zinc-200 leading-relaxed list-disc pl-4">

@@ -113,7 +113,8 @@ function summarizeError(msg: string | null): string {
 
 function ago(iso: string | null | undefined): string {
   if (!iso) return '記録なし';
-  const sec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (sec < 5) return 'たった今';
   if (sec < 60) return `${sec}秒前`;
   if (sec < 3600) return `${Math.floor(sec / 60)}分前`;
   if (sec < 86400) return `${Math.floor(sec / 3600)}時間前`;
@@ -385,12 +386,21 @@ export default function OpsDashboardPage() {
                 {Object.keys(stats.cloudWorkers).length === 0 && (
                   <p className="text-[11px] text-zinc-500">クラウドワーカーの実行記録がありません。</p>
                 )}
-                {Object.entries(stats.cloudWorkers).map(([key, w]) => (
+                {Object.entries(stats.cloudWorkers).map(([key, w]) => {
+                  const ageMs = w.updated_at ? Math.max(0, Date.now() - new Date(w.updated_at).getTime()) : Infinity;
+                  const staleLimitMs = key === 'hud_heartbeat' ? 30 * 60 * 1000 : 48 * 3600 * 1000;
+                  const isStale = ageMs > staleLimitMs;
+                  const displayLabel = CLOUD_WORKER_LABELS[key] || (key === 'hud_heartbeat' ? '試合中HUD連動' : key);
+                  const displayStatus = isStale ? '停止・待機中' : (w.status || '不明');
+                  const statusCls = isStale
+                    ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                    : (STATUS_STYLE[w.status || ''] || 'bg-zinc-900 text-zinc-400 border-zinc-700');
+                  return (
                   <div key={key} className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black text-white">{CLOUD_WORKER_LABELS[key] || key}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLE[w.status || ''] || 'bg-zinc-900 text-zinc-400 border-zinc-700'}`}>
-                        {w.status || '不明'}
+                      <span className="text-xs font-black text-white">{displayLabel}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusCls}`}>
+                        {displayStatus}
                       </span>
                     </div>
                     <div className="text-[10px] text-zinc-500">最終実行: {ago(w.updated_at)}</div>
@@ -400,7 +410,8 @@ export default function OpsDashboardPage() {
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </Card>
 

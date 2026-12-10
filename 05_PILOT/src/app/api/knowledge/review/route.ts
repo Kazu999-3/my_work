@@ -116,17 +116,24 @@ export async function GET(req: NextRequest) {
     if (!bypassCache && pendingItemsCache && (now - pendingItemsCache.timestamp < CACHE_TTL_PENDING_MS)) {
       allRows = pendingItemsCache.data;
     } else {
-      let baseQuery = supabase
-        .from('personal_knowledge')
-        .select('id, title, content, champion, parent_id, is_atomic, source_url, tags, created_at, reanalysis_of, analysis_meta')
-        .eq('review_status', 'pending')
-        .or('tags.is.null,tags.not.cs.{__DELETED__}')
-        .order('created_at', { ascending: true })
-        .limit(200);
-
-      const { data, error } = await baseQuery;
-      if (error) throw error;
-      allRows = data || [];
+      // ops-dashboard と実効未承認件数を完全一致させるため、200件打ち切りを廃止しページングで全件取得
+      const PENDING_PAGE = 1000;
+      const fetched: any[] = [];
+      for (let page = 0; page < 3; page++) {
+        const { data, error } = await supabase
+          .from('personal_knowledge')
+          .select('id, title, content, champion, parent_id, is_atomic, source_url, tags, created_at, reanalysis_of, analysis_meta')
+          .eq('review_status', 'pending')
+          .or('tags.is.null,tags.not.cs.{__DELETED__}')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(page * PENDING_PAGE, page * PENDING_PAGE + PENDING_PAGE - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        fetched.push(...data);
+        if (data.length < PENDING_PAGE) break;
+      }
+      allRows = fetched;
       pendingItemsCache = { data: allRows, timestamp: now };
     }
 
@@ -297,7 +304,7 @@ export async function GET(req: NextRequest) {
 
         // 既存の champion カラムを解決した日本語名
         const currentChampParts = String(r.champion || '')
-          .split(/[,、/|]\s*|\s+/)
+          .split(/[,、/|]+/)
           .filter(Boolean);
         const currentChampNamesJa = await Promise.all(
           currentChampParts.map((c) => getChampionNameJa(c))
@@ -500,7 +507,7 @@ export async function GET(req: NextRequest) {
             bibleStats.todayApproved++;
           }
           if (r.champion && r.champion !== NO_CHAMPION) {
-            const parts = String(r.champion).split(/[,、/|]\s*|\s+/).filter(Boolean);
+            const parts = String(r.champion).split(/[,、/|]+/).map((s) => s.trim()).filter(Boolean);
             for (const p of parts) {
               champCountMap[p] = (champCountMap[p] || 0) + 1;
             }

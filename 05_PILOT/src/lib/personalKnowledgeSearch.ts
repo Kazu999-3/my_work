@@ -487,13 +487,25 @@ export function rankPersonalKnowledge(
       score += 2;
     }
 
-    // 3. レーン文脈による関連度ブースト
+    // 3. レーン文脈による関連度ブースト ＆ 異レーン誤混入ペナルティ
     for (const lTerm of contextLaneTerms) {
       if (queryTermSet.has(lTerm)) continue;
       if (titleLower.includes(lTerm)) {
         score += 3;
       } else if (contentLower.includes(lTerm)) {
         score += 1;
+      }
+    }
+
+    // 非JGレーン（TOP/MID/ADC/SUP）の質問かつ質問文自体にJG系語が含まれない場合、
+    // タイトルに明確にJG専用と分かる記事（Aatrox JG / Zyra JG / フルクリア等）が混入するのを防ぐ
+    const normalizedLaneUpper = (options.lane || '').toUpperCase();
+    const isNonJgLane = ['TOP', 'MID', 'MIDDLE', 'BOT', 'ADC', 'BOTTOM', 'SUP', 'SUPPORT', 'UTILITY'].includes(normalizedLaneUpper);
+    const queryHasJgIntent = /(^|[^a-z])jg([^a-z]|$)|ジャングル|スカトル|蟹|カニ|ラプター|中立|フルクリア|カジャ|インベード|スマイト/i.test(options.query);
+    if (isNonJgLane && !queryHasJgIntent) {
+      const titleIsJgSpecific = /(^|[^a-z])jg([^a-z]|$)|ジャングル|フルクリア|ラプタースタート|カジャ|スマイト/i.test(titleLower);
+      if (titleIsJgSpecific) {
+        score -= 14;
       }
     }
 

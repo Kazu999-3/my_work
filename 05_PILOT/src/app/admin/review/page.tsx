@@ -38,6 +38,7 @@ export default function ReviewPage() {
   const [lane, setLane] = useState<LaneKey | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sort, setSort] = useState<string>('created_asc');
+  const [displayLimit, setDisplayLimit] = useState<number>(50);
   const [groupByChampion, setGroupByChampion] = useState<boolean>(false);
   const [channels, setChannels] = useState<{ name: string; count: number }[]>([]);
   const [laneCounts, setLaneCounts] = useState<Record<string, number>>({});
@@ -97,6 +98,7 @@ export default function ReviewPage() {
       if (debouncedSearch) qs.set('q', debouncedSearch);
       if (sort) qs.set('sort', sort);
       if (quality) qs.set('quality', quality);
+      qs.set('limit', String(displayLimit));
       if (opts.bypassCache || opts.silent) {
         qs.set('t', String(Date.now()));
       }
@@ -139,7 +141,7 @@ export default function ReviewPage() {
     } finally {
       if (!opts.silent) setLoading(false);
     }
-  }, [type, channel, lane, debouncedSearch, sort, quality]);
+  }, [type, channel, lane, debouncedSearch, sort, quality, displayLimit]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -956,6 +958,25 @@ export default function ReviewPage() {
                 />
               ))}
         </div>
+
+        {/* 描画上限と総件数の明示＋さらに読み込む */}
+        {!loading && total > 0 && (
+          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-400">
+            <span>
+              該当 <b className="text-zinc-100 font-mono">{total}</b> 件中{' '}
+              <b className="text-amber-300 font-mono">{items.length}</b> 件を表示中
+            </span>
+            {items.length < total && (
+              <button
+                type="button"
+                onClick={() => setDisplayLimit((prev) => prev + 50)}
+                className="px-4 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-bold transition-colors"
+              >
+                さらに50件読み込む（残り {total - items.length} 件）
+              </button>
+            )}
+          </div>
+        )}
 
         {/* 👁️ 統合先プレビュー＆修正モーダル */}
         {previewModalItem && (

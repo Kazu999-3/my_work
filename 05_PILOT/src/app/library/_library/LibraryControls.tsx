@@ -21,6 +21,7 @@ export default function LibraryControls({
   search,
   setSearch,
   totalCount,
+  loading,
   channels,
   selectedChannel,
   selectedSort,
@@ -39,6 +40,7 @@ export default function LibraryControls({
   search: string;
   setSearch: (v: string) => void;
   totalCount: number;
+  loading?: boolean;
   channels: { name: string; count: number }[];
   selectedChannel: string;
   selectedSort: LibrarySort;
@@ -130,7 +132,11 @@ export default function LibraryControls({
 
           <div className="flex items-center gap-2 flex-wrap">
             <div className="text-xs text-zinc-400 font-bold px-1">
-              全 <strong className="text-amber-400">{totalCount}</strong> 件の戦術アーカイブ
+              {loading ? (
+                <span className="text-zinc-400">検索中...</span>
+              ) : (
+                <>全 <strong className="text-amber-400">{totalCount}</strong> 件の戦術アーカイブ</>
+              )}
             </div>
           </div>
         </div>

@@ -69,8 +69,10 @@ export async function GET() {
         .not('id', 'in', `(${HEARTBEAT_IDS.join(',')})`),
       supabase.from('matchup_sentinel').select('champion')
         .eq('enemy', 'GLOBAL').not('strategy', 'is', null).neq('strategy', ''),
+      // /api/library と完全に同一条件（統合済み __DELETED__ 単独タグを含む、未承認再解析を除外）でライブラリ総数を統一
       supabase.from('personal_knowledge').select('id', { count: 'exact', head: true })
-        .or('tags.is.null,tags.not.cs.{__DELETED__}'),
+        .or('tags.is.null,tags.not.cs.{__DELETED__},tags.eq.{__DELETED__}')
+        .or('reanalysis_of.is.null,review_status.eq.approved'),
       supabase.from('lane_guides').select('lane', { count: 'exact', head: true }),
       supabase.from('matchup_sentinel').select('matchup_id', { count: 'exact', head: true }).neq('enemy', 'GLOBAL'),
       supabase.from('matchup_log').select('id', { count: 'exact', head: true }),

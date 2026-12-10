@@ -68,24 +68,35 @@ function LibraryApp() {
   ) => {
     if (append) setLoadingMore(true); else setLoading(true);
     setFetchError(null);
+    const url = `/api/library?q=${encodeURIComponent(query)}&category=${cat}&channel=${encodeURIComponent(chan)}&sort=${sort}&limit=60&offset=${offset}&lane=${lane}&matchupOnly=${matchup}`;
+    const maxAttempts = append ? 1 : 3;
     try {
-      const res = await fetch(
-        `/api/library?q=${encodeURIComponent(query)}&category=${cat}&channel=${encodeURIComponent(chan)}&sort=${sort}&limit=60&offset=${offset}&lane=${lane}&matchupOnly=${matchup}`
-      );
-      const data = await res.json();
-      if (res.ok && data.articles) {
-        if (append) setArticles((prev) => [...prev, ...data.articles]);
-        else setArticles(data.articles);
-        setTotalCount(data.total || data.articles.length);
-        if (data.counts) setCounts(data.counts);
-        if (data.channels) setChannels(data.channels);
-        if (data.laneCounts) setLaneCounts(data.laneCounts);
-      } else {
-        setFetchError(data?.error || `攻略ライブラリの取得に失敗しました（HTTP ${res.status}）`);
+      let lastErrMsg = "";
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const res = await fetch(url);
+          const data = await res.json();
+          if (res.ok && data.articles) {
+            if (append) setArticles((prev) => [...prev, ...data.articles]);
+            else setArticles(data.articles);
+            setTotalCount(data.total || data.articles.length);
+            if (data.counts) setCounts(data.counts);
+            if (data.channels) setChannels(data.channels);
+            if (data.laneCounts) setLaneCounts(data.laneCounts);
+            lastErrMsg = "";
+            break;
+          }
+          lastErrMsg = data?.error || `攻略ライブラリの取得に失敗しました（HTTP ${res.status}）`;
+        } catch (err: any) {
+          lastErrMsg = `通信エラーにより攻略ライブラリを取得できませんでした: ${err?.message || ""}`;
+        }
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 800 * attempt));
+        }
       }
-    } catch (e: any) {
-      console.error("ライブラリ取得エラー:", e);
-      setFetchError(`通信エラーにより攻略ライブラリを取得できませんでした: ${e?.message || ""}`);
+      if (lastErrMsg) {
+        setFetchError(lastErrMsg);
+      }
     } finally {
       if (append) setLoadingMore(false); else setLoading(false);
     }
@@ -248,6 +259,7 @@ function LibraryApp() {
           search={search}
           setSearch={setSearch}
           totalCount={totalCount}
+          loading={loading}
           channels={channels}
           selectedChannel={selectedChannel}
           selectedSort={selectedSort}

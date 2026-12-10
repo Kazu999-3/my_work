@@ -188,7 +188,7 @@ export default function OverlayPage() {
               <span className={`relative inline-flex rounded-full h-2 w-2 ${connError ? 'bg-rose-500' : 'bg-cyan-500'}`}></span>
             </span>
             <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-              {connError ? `KTM HUD: 接続エラー (${connError})` : 'KTM HUD: 試合待機中 (127.0.0.1:2999)'}
+              {connError ? `KTM HUD: 接続エラー (${connError})` : 'KTM HUD: LoL試合待機中'}
             </span>
           </div>
           <p className="text-[11px] text-zinc-400">
