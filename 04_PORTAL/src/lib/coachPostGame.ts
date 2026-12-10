@@ -320,20 +320,38 @@ export interface PostGameReviewResult {
   recallEfficiency?: RecallEfficiencyInfo | null;
 }
 
+/** 許可対象外のキュー（例: ノーマル取得に混入した ARAM 等）をAI消費なしでスキップするための専用エラー */
+export class SkippedQueueError extends Error {
+  queueId: number | undefined;
+  constructor(queueId: number | undefined) {
+    super(`対象外キュー (queueId=${queueId ?? 'unknown'}) のため分析をスキップしました`);
+    this.name = 'SkippedQueueError';
+    this.queueId = queueId;
+  }
+}
+
 /**
- * 直近(または指定)のランクソロ1試合を分析し、coach_analysesへ構造化保存する。
+ * 直近(または指定)の試合を分析し、coach_analysesへ構造化保存する。
  * matchIdを省略すると「一番最新のランクソロ試合」を対象にする(手動ボタンと同じ挙動)。
  * 指定すると、その特定の試合を対象にする(Cronが未分析分を1件ずつ処理するのに使う)。
+ * gameName/tagLine/puuid を指定すると、サブアカウント（例: Kazu#4036 のノーマル）も対象にできる。
  */
-export async function runPostGameReview(opts: { matchId?: string; focus?: string } = {}): Promise<PostGameReviewResult> {
+export async function runPostGameReview(opts: {
+  matchId?: string;
+  focus?: string;
+  gameName?: string;
+  tagLine?: string;
+  puuid?: string;
+  allowedQueueIds?: Set<number>;
+} = {}): Promise<PostGameReviewResult> {
   const apiKey = process.env.RIOT_API_KEY!;
-  const gameName = process.env.RIOT_GAME_NAME!;
-  const tagLine = process.env.RIOT_TAG_LINE!;
-  if (!apiKey || !gameName || !tagLine) {
+  const gameName = opts.gameName || process.env.RIOT_GAME_NAME!;
+  const tagLine = opts.tagLine || process.env.RIOT_TAG_LINE!;
+  if (!apiKey || (!opts.puuid && (!gameName || !tagLine))) {
     throw new Error('Riot API環境変数が未設定です。');
   }
 
-  const puuid = await fetchPuuidByRiotId(gameName, tagLine, apiKey);
+  const puuid = opts.puuid || await fetchPuuidByRiotId(gameName, tagLine, apiKey);
 
   let targetMatchId = opts.matchId;
   if (!targetMatchId) {
@@ -343,6 +361,9 @@ export async function runPostGameReview(opts: { matchId?: string; focus?: string
   }
 
   const match = await fetchMatchDetails(targetMatchId, apiKey);
+  if (opts.allowedQueueIds && (typeof match.queueId !== 'number' || !opts.allowedQueueIds.has(match.queueId))) {
+    throw new SkippedQueueError(match.queueId);
+  }
   const me = match.participants.find((p: any) => p.puuid === puuid);
   if (!me) throw new Error('自分のデータが見つかりません。');
 

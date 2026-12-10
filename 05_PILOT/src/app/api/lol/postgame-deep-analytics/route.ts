@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   fetchPuuidByRiotId,
-  fetchRankedSoloMatchIds,
-  fetchRecentMatchIds,
+  fetchCoachMatchIds,
   fetchMatchDetails,
   fetchMatchTimeline,
 } from '@/lib/riot';
@@ -59,8 +58,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Riot ID（名前#タグ）を入力してください。' }, { status: 400 });
     }
 
-    let matchIds = await fetchRankedSoloMatchIds(puuid, apiKey, 6);
-    if (matchIds.length === 0) matchIds = await fetchRecentMatchIds(puuid, apiKey, 6);
+    const matchIds = await fetchCoachMatchIds(puuid, apiKey, 6);
     if (matchIds.length === 0) {
       return NextResponse.json({ error: '直近の試合履歴が見つかりませんでした。' }, { status: 404 });
     }

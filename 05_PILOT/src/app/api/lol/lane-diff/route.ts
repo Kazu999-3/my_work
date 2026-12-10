@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   fetchPuuidByRiotId,
-  fetchRankedSoloMatchIds,
+  fetchCoachMatchIds,
   fetchMatchDetails,
   fetchMatchTimeline,
 } from '@/lib/riot';
@@ -46,9 +46,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'puuid または riotId が必要です。' }, { status: 400 });
     }
 
-    // matchId が指定されていない場合は直近のソロQ試合を取得
+    // matchId が指定されていない場合は直近の試合（ソロQ優先、無ければノーマル）を取得
     if (!matchId) {
-      const matches = await fetchRankedSoloMatchIds(puuid, apiKey, 1);
+      const matches = await fetchCoachMatchIds(puuid, apiKey, 1);
       if (!matches || matches.length === 0) {
         return NextResponse.json({ error: '直近の試合履歴が見つかりません。' }, { status: 404 });
       }

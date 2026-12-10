@@ -153,10 +153,14 @@ export async function fetchRecentMatchIds(
   queue?: number,
   start: number = 0,
   retryOptions?: RateLimitRetryOptions,
+  type?: 'ranked' | 'normal' | 'tourney' | 'tutorial',
 ): Promise<string[]> {
   let url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}&api_key=${apiKey}`;
   if (queue !== undefined) {
     url += `&queue=${queue}`;
+  }
+  if (type) {
+    url += `&type=${type}`;
   }
   const res = await fetchWithRateLimitRetry(url, retryOptions);
   if (res.status === 429) {
@@ -204,6 +208,23 @@ export async function fetchRankedFlexMatchIds(
 ): Promise<string[]> {
   try {
     return await fetchRecentMatchIds(puuid, apiKey, count, 440, start, retryOptions);
+  } catch (e) {
+    if (e instanceof RiotRateLimitError) throw e;
+    return [];
+  }
+}
+
+// ノーマル戦（type=normal: ドラフト400 / ブラインド430 / スイフト480 / クイック490 等）の試合IDを取得する。
+// ランク未到達のサブアカウント（Kazu#4036等）の自動振り返り用。
+export async function fetchNormalMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 20,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
+  try {
+    return await fetchRecentMatchIds(puuid, apiKey, count, undefined, start, retryOptions, 'normal');
   } catch (e) {
     if (e instanceof RiotRateLimitError) throw e;
     return [];

@@ -1,9 +1,20 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
-import { fetchPuuidByRiotId, fetchRankedSoloMatchIds, fetchRankedFlexMatchIds } from '../../../../lib/riot';
-import { runPostGameReview } from '../../../../lib/coachPostGame';
+import {
+  fetchPuuidByRiotId,
+  fetchRankedSoloMatchIds,
+  fetchRankedFlexMatchIds,
+  fetchNormalMatchIds,
+} from '../../../../lib/riot';
+import { runPostGameReview, SkippedQueueError } from '../../../../lib/coachPostGame';
 import { createAdminNotification } from '../../../../lib/notify';
-import { selectUnanalyzedMatchIds, QUEUE_SOLO_DUO, QUEUE_FLEX } from '../../../../lib/coachQueueHelper';
+import {
+  selectUnanalyzedMatchIds,
+  parseNormalCoachRiotIds,
+  QUEUE_SOLO_DUO,
+  QUEUE_FLEX,
+  NORMAL_SR_QUEUE_IDS,
+} from '../../../../lib/coachQueueHelper';
 
 // ============================================================
 // ソロQ試合後の自動分析 (課題#47)
@@ -34,6 +45,22 @@ async function setSetting(key: string, value: any) {
   await supabase.from('ktm_settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
 }
 
+async function resolveCachedPuuid(
+  cacheKey: string,
+  riotId: string,
+  gameName: string,
+  tagLine: string,
+  apiKey: string,
+): Promise<string> {
+  const cached = await getSetting(cacheKey);
+  if (cached?.riotId === riotId && cached?.puuid) {
+    return String(cached.puuid);
+  }
+  const puuid = await fetchPuuidByRiotId(gameName, tagLine, apiKey);
+  await setSetting(cacheKey, { riotId, puuid });
+  return puuid;
+}
+
 export async function GET(req: Request) {
   // CRON_SECRET未設定時fail-openパターンの修正(2026-08-05発覚、api/cron/route.tsと同じ修正)。
   // Gemini呼び出しを伴うため、外部から連打されるとクォータ枯渇に直結する。
@@ -57,54 +84,107 @@ export async function GET(req: Request) {
     // puuid は Riot ID が変わらない限り同じなので保存して使い回す。2026-10-20: 毎時 Riot ID から引き直しており、
     // 他の同期と重なった回に回数制限（429）で 500 になっていた（毎朝の健康診断に毎日出ていた）
     const riotId = `${gameName}#${tagLine}`;
-    const cached = await getSetting('soloq_owner_puuid');
-    let puuid: string = cached?.riotId === riotId && cached?.puuid ? cached.puuid : '';
-    if (!puuid) {
-      try {
-        puuid = await fetchPuuidByRiotId(gameName, tagLine, apiKey);
-      } catch (e: any) {
-        if (/Too Many Requests/i.test(e?.message || '')) {
-          return NextResponse.json({ skipped: true, reason: 'Riot APIの回数制限。次の回に回します' });
-        }
-        throw e;
+    let puuid = '';
+    try {
+      puuid = await resolveCachedPuuid('soloq_owner_puuid', riotId, gameName, tagLine, apiKey);
+    } catch (e: any) {
+      if (/Too Many Requests/i.test(e?.message || '')) {
+        return NextResponse.json({ skipped: true, reason: 'Riot APIの回数制限。次の回に回します' });
       }
-      await setSetting('soloq_owner_puuid', { riotId, puuid });
+      throw e;
     }
 
     // 2026-12-02 (Pilot 指示文29): 対象をソロ(420)直近10試合＋フレックス(440)直近10試合に拡張。
-    // 未分析マーカーはキュー別に独立管理し、1試合完了ごとに進めて途中打ち切り後も翌日に再開できるようにする。
+    // 2026-12-10: サブアカウント（既定 Kazu#4036）のノーマル戦（サモナーズリフト 400/430/480/490）直近10試合も追加。
+    // 未分析マーカーはキュー・アカウント別に独立管理し、1試合完了ごとに進めて途中打ち切り後も翌日に再開できるようにする。
     const [soloMatchIds, flexMatchIds] = await Promise.all([
       fetchRankedSoloMatchIds(puuid, apiKey, 10),
       fetchRankedFlexMatchIds(puuid, apiKey, 10),
     ]);
-
-    if (!soloMatchIds.length && !flexMatchIds.length) {
-      return NextResponse.json({ noGame: true, elapsedMs: Date.now() - startedAt });
-    }
 
     const [soloLastAnalyzed, flexLastAnalyzed] = await Promise.all([
       getSetting('soloq_last_analyzed_match'),
       getSetting('flex_last_analyzed_match'),
     ]);
 
-    const queueConfigs = [
+    interface QueueJobConfig {
+      key: 'solo' | 'flex' | 'normal';
+      riotId: string;
+      gameName: string;
+      tagLine: string;
+      puuid: string;
+      isSubAccount: boolean;
+      defaultQueueId: number;
+      allowedQueueIds?: Set<number>;
+      label: string;
+      markerKey: string;
+      matchIds: string[];
+      unanalyzed: string[];
+    }
+
+    const queueConfigs: QueueJobConfig[] = [
       {
-        key: 'solo' as const,
-        queueId: QUEUE_SOLO_DUO,
+        key: 'solo',
+        riotId,
+        gameName,
+        tagLine,
+        puuid,
+        isSubAccount: false,
+        defaultQueueId: QUEUE_SOLO_DUO,
         label: 'ソロQ',
         markerKey: 'soloq_last_analyzed_match',
         matchIds: soloMatchIds,
         unanalyzed: selectUnanalyzedMatchIds(soloMatchIds, soloLastAnalyzed),
       },
       {
-        key: 'flex' as const,
-        queueId: QUEUE_FLEX,
+        key: 'flex',
+        riotId,
+        gameName,
+        tagLine,
+        puuid,
+        isSubAccount: false,
+        defaultQueueId: QUEUE_FLEX,
         label: 'フレックス',
         markerKey: 'flex_last_analyzed_match',
         matchIds: flexMatchIds,
         unanalyzed: selectUnanalyzedMatchIds(flexMatchIds, flexLastAnalyzed),
       },
     ];
+
+    // ノーマル対象サブアカウント（例: Kazu#4036）の試合を取得
+    const normalTargets = parseNormalCoachRiotIds(process.env.COACH_NORMAL_RIOT_IDS);
+    const latestNormalByRiotId: Record<string, string | null> = {};
+    for (const target of normalTargets) {
+      try {
+        const subCacheKey = `coach_puuid_cache:${target.riotId.toLowerCase()}`;
+        const subPuuid = await resolveCachedPuuid(subCacheKey, target.riotId, target.gameName, target.tagLine, apiKey);
+        const normalMatchIds = await fetchNormalMatchIds(subPuuid, apiKey, 10);
+        latestNormalByRiotId[target.riotId] = normalMatchIds[0] ?? null;
+        const markerKey = `normal_last_analyzed_match:${target.riotId.toLowerCase()}`;
+        const lastAnalyzed = await getSetting(markerKey);
+        queueConfigs.push({
+          key: 'normal',
+          riotId: target.riotId,
+          gameName: target.gameName,
+          tagLine: target.tagLine,
+          puuid: subPuuid,
+          isSubAccount: target.riotId.toLowerCase() !== riotId.toLowerCase(),
+          defaultQueueId: 400,
+          allowedQueueIds: NORMAL_SR_QUEUE_IDS,
+          label: 'ノーマル',
+          markerKey,
+          matchIds: normalMatchIds,
+          unanalyzed: selectUnanalyzedMatchIds(normalMatchIds, lastAnalyzed),
+        });
+      } catch (subErr: any) {
+        console.warn(`[soloq-coach] ノーマル対象 ${target.riotId} の取得をスキップ:`, subErr?.message || subErr);
+      }
+    }
+
+    const totalGamesFound = queueConfigs.reduce((sum, q) => sum + q.matchIds.length, 0);
+    if (totalGamesFound === 0) {
+      return NextResponse.json({ noGame: true, elapsedMs: Date.now() - startedAt });
+    }
 
     const totalPending = queueConfigs.reduce((sum, q) => sum + q.unanalyzed.length, 0);
     if (totalPending === 0) {
@@ -113,17 +193,20 @@ export async function GET(req: Request) {
         latest: {
           solo: soloMatchIds[0] ?? null,
           flex: flexMatchIds[0] ?? null,
+          normal: latestNormalByRiotId,
         },
         elapsedMs: Date.now() - startedAt,
       });
     }
 
     const analyzedList: string[] = [];
-    const byQueue = { solo: 0, flex: 0 };
+    const byQueue = { solo: 0, flex: 0, normal: 0 };
     const remaining = {
-      solo: queueConfigs[0].unanalyzed.length,
-      flex: queueConfigs[1].unanalyzed.length,
+      solo: queueConfigs.filter((q) => q.key === 'solo').reduce((s, q) => s + q.unanalyzed.length, 0),
+      flex: queueConfigs.filter((q) => q.key === 'flex').reduce((s, q) => s + q.unanalyzed.length, 0),
+      normal: queueConfigs.filter((q) => q.key === 'normal').reduce((s, q) => s + q.unanalyzed.length, 0),
     };
+    let skippedNonSrNormal = 0;
     let truncated = false;
 
     // 未分析の試合をキューごとに古い順で処理し、完了した分だけマーカーを進める
@@ -137,24 +220,33 @@ export async function GET(req: Request) {
         }
 
         try {
-          const review = await runPostGameReview({ matchId: targetMatchId });
+          const review = await runPostGameReview({
+            matchId: targetMatchId,
+            puuid: q.puuid,
+            gameName: q.gameName,
+            tagLine: q.tagLine,
+            allowedQueueIds: q.allowedQueueIds,
+          });
           const { result, weaknesses, advice } = review;
 
+          const riotIdParam = q.isSubAccount ? `&riotId=${encodeURIComponent(q.riotId)}` : '';
           const matchupMemoPath = result.enemyChampion
-            ? `/coach?tab=postgame&matchId=${encodeURIComponent(targetMatchId)}&champion=${encodeURIComponent(result.champion)}&enemy=${encodeURIComponent(result.enemyChampion)}`
-            : `/coach?tab=postgame&matchId=${encodeURIComponent(targetMatchId)}`;
+            ? `/coach?tab=postgame&matchId=${encodeURIComponent(targetMatchId)}&champion=${encodeURIComponent(result.champion)}&enemy=${encodeURIComponent(result.enemyChampion)}${riotIdParam}`
+            : `/coach?tab=postgame&matchId=${encodeURIComponent(targetMatchId)}${riotIdParam}`;
 
           try {
             const weaknessLine2 = weaknesses.length > 0 ? `⚠️ ${weaknesses.join(' / ')}\n\n` : '';
+            const accountSuffix = q.isSubAccount ? ` [${q.riotId}]` : '';
             await createAdminNotification({
               type: 'coach_review',
-              title: `${result.win ? '🏆' : '💀'} ${q.label}振り返り (${result.champion})`,
+              title: `${result.win ? '🏆' : '💀'} ${q.label}振り返り${accountSuffix} (${result.champion})`,
               body: `KDA ${result.kda} (${result.kdaRatio}) / CS ${result.csPerMin}\n${weaknessLine2}${advice}`.slice(0, 500),
               url: matchupMemoPath,
               icon: `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${result.champion}_0.jpg`,
               data: {
                 matchId: targetMatchId,
-                queueId: q.queueId,
+                queueId: result.queueId ?? q.defaultQueueId,
+                riotId: q.riotId,
                 champion: result.champion,
                 enemyChampion: result.enemyChampion,
                 win: result.win,
@@ -169,7 +261,14 @@ export async function GET(req: Request) {
           byQueue[q.key] += 1;
           remaining[q.key] = Math.max(0, remaining[q.key] - 1);
         } catch (matchErr: any) {
-          console.error(`[soloq-coach] Match ${targetMatchId} (${q.label}) processing error:`, matchErr);
+          if (matchErr instanceof SkippedQueueError) {
+            // type=normal に混入した ARAM 等の非サモナーズリフト試合は AI を呼ばずマーカーだけ進める
+            await setSetting(q.markerKey, targetMatchId);
+            skippedNonSrNormal += 1;
+            remaining[q.key] = Math.max(0, remaining[q.key] - 1);
+            continue;
+          }
+          console.error(`[soloq-coach] Match ${targetMatchId} (${q.label}/${q.riotId}) processing error:`, matchErr);
           // 一時的な失敗（Gemini/Riotのレート制限・高負荷）なら、ここで打ち切って次回この試合から再試行する。
           if (/レート制限|高負荷|429|503|Too Many Requests|RESOURCE_EXHAUSTED|fetch failed|timeout/i.test(matchErr?.message || '')) {
             break;
@@ -183,6 +282,7 @@ export async function GET(req: Request) {
       count: analyzedList.length,
       analyzed: analyzedList,
       byQueue,
+      skippedNonSrNormal,
       remaining,
       truncated,
       elapsedMs: Date.now() - startedAt,

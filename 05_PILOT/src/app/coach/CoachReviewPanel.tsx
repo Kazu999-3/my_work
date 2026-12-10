@@ -49,6 +49,7 @@ export default function CoachReviewPanel({
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const [trendSummary, setTrendSummary] = useState<string>('');
+  const [trendQueueScope, setTrendQueueScope] = useState<'solo' | 'normal' | null>(null);
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendError, setTrendError] = useState('');
 
@@ -139,6 +140,7 @@ export default function CoachReviewPanel({
       if (!res.ok) throw new Error(data.error || '傾向分析に失敗しました');
       if (!data.summary) throw new Error(data.message || '集計できるデータが足りません');
       setTrendSummary(data.summary);
+      setTrendQueueScope(data.queueScope === 'normal' ? 'normal' : 'solo');
     } catch (e: any) {
       setTrendError(e.message);
     } finally {
@@ -161,7 +163,7 @@ export default function CoachReviewPanel({
           <div className="min-w-0">
             <div className="text-xs font-black text-zinc-100 dark:text-stone-100">📈 蓄積した振り返りの傾向分析</div>
             <p className="text-[11px] text-zinc-400 mt-0.5">
-              繰り返し出ている弱点と次のフォーカスをまとめます（ソロQのみ集計・フレックスは除外）。AIを1回呼ぶので、押した時だけ実行します。
+              繰り返し出ている弱点と次のフォーカスをまとめます（ソロQを優先集計・ランク未到達アカウントはノーマル戦を集計）。AIを1回呼ぶので、押した時だけ実行します。
             </p>
           </div>
           <button
@@ -174,8 +176,13 @@ export default function CoachReviewPanel({
         </div>
         {trendError && <p className="text-xs text-rose-400 dark:text-rose-400">❌ {trendError}</p>}
         {trendSummary && (
-          <div className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 whitespace-pre-wrap leading-relaxed">
-            {trendSummary}
+          <div className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 whitespace-pre-wrap leading-relaxed space-y-1">
+            {trendQueueScope === 'normal' && (
+              <div className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/70 mb-1">
+                対象: ノーマル戦の蓄積
+              </div>
+            )}
+            <div>{trendSummary}</div>
           </div>
         )}
       </div>
@@ -191,7 +198,7 @@ export default function CoachReviewPanel({
         <p className="text-sm text-rose-400 dark:text-rose-400">❌ {error}</p>
       ) : analyses.length === 0 ? (
         <p className="text-sm text-zinc-400 py-4">
-          まだ自動振り返りがありません。ランク戦が終わると自動で生成されます。
+          まだ自動振り返りがありません。ランク戦（または対象アカウントのノーマル戦）が終わると自動で生成されます。
         </p>
       ) : (
         <div className="space-y-2">
@@ -217,15 +224,21 @@ export default function CoachReviewPanel({
                   >
                     {a.win ? '勝' : '負'}
                   </span>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
-                      a.queueId === 440
-                        ? 'bg-indigo-950/50 text-indigo-300 border-indigo-700/70'
-                        : 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
-                    }`}
-                  >
-                    {a.queueId === 440 ? 'Flex' : 'Solo/Duo'}
-                  </span>
+                  {(() => {
+                    const isFlex = a.queueId === 440;
+                    const isNormal = a.queueId === 400 || a.queueId === 430 || a.queueId === 480 || a.queueId === 490;
+                    const cls = isFlex
+                      ? 'bg-indigo-950/50 text-indigo-300 border-indigo-700/70'
+                      : isNormal
+                        ? 'bg-teal-950/50 text-teal-300 border-teal-700/70'
+                        : 'bg-zinc-800/80 text-zinc-300 border-zinc-700';
+                    const label = isFlex ? 'Flex' : isNormal ? 'Normal' : 'Solo/Duo';
+                    return (
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${cls}`}>
+                        {label}
+                      </span>
+                    );
+                  })()}
                   <span className="text-xs font-black text-zinc-100 dark:text-stone-100 truncate">
                     {a.champion}
                     {a.enemyChampion ? ` vs ${a.enemyChampion}` : ''}

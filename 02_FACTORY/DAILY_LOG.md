@@ -1,5 +1,33 @@
 ## 📅 2026-12-10（木）
 
+### 🎮 【05_PILOT / 04_PORTAL】サブアカウント `Kazu#4036` のノーマル戦をコーチ機能・自動振り返り対象に追加（23:55 JST）
+
+**概要**:
+ランク未到達のサブアカウント `Kazu#4036` でプレイするサモナーズリフトのノーマル戦（ドラフト `400` / ブラインド `430` / スイフトプレイ `480` / クイックプレイ `490`）を、`Kazurin#4036` のランク戦と同様に自動振り返り＆Pilotコーチ全機能の対象へ追加した。
+
+1. **日次自動振り返り Cron（`04_PORTAL`）**:
+   - `04_PORTAL/src/lib/riot.ts`: `fetchRecentMatchIds` の `type` パラメータ対応と `fetchNormalMatchIds`（`type=normal`）を新設。
+   - `04_PORTAL/src/lib/coachQueueHelper.ts`（＋単体テスト）: `NORMAL_SR_QUEUE_IDS`（`400/430/480/490`）、`isNormalSrQueue`、`parseNormalCoachRiotIds`（環境変数 `COACH_NORMAL_RIOT_IDS` 未指定時は既定 `Kazu#4036`）を追加。
+   - `04_PORTAL/src/lib/coachPostGame.ts`: `runPostGameReview` が任意の `gameName`/`tagLine`/`puuid`/`allowedQueueIds` を受け取れるよう拡張。`type=normal` に混入した ARAM 等の非サモナーズリフト試合は `SkippedQueueError` で Gemini 消費ゼロのままスキップ。
+   - `04_PORTAL/src/app/api/cron/soloq-coach/route.ts`: 既存の `Kazurin#4036`（ソロQ＋フレックス）に加え、`Kazu#4036` のノーマル戦直近10試合を独立 PUUID キャッシュ・独立マーカー（`normal_last_analyzed_match:kazu#4036`）で自動処理。通知URLへ `&riotId=Kazu%234036` を付与。
+2. **Pilot コーチ画面・API（`05_PILOT`）**:
+   - `05_PILOT/src/lib/riot.ts`: `fetchNormalMatchIds` および `fetchCoachMatchIds`（ソロQ優先 → 0件時ノーマルフォールバック）を新設。
+   - `05_PILOT/src/app/coach/riotIdContext.tsx`: URL クエリ `?riotId=...` 優先反映と `Kazurin#4036 (ランク)` / `Kazu#4036 (ノーマル)` のワンクリック切替ボタンを追加。
+   - `05_PILOT/src/app/coach/CoachReviewPanel.tsx` ＆ `05_PILOT/src/app/api/coach/reviews/route.ts`: 履歴へ `Normal` バッジを追加。傾向分析はソロQ3件以上のアカウントでは従来どおりソロQのみで厳密分離しつつ、ソロQ3件未満かつノーマル3件以上のアカウントではノーマル戦から集計可能に拡張。
+   - `05_PILOT/src/app/api/coach/mission/route.ts` / `lane-diff/route.ts` / `tactic-verify/route.ts` / `postgame-deep-analytics/route.ts`: `fetchCoachMatchIds` へ統一し、ランク戦0件アカウントでも全カードが動作するよう対応。
+3. **検証結果**:
+   - `04_PORTAL`: 単体テスト 221/221 合格、`npx tsc --noEmit` エラー 0。
+   - `05_PILOT`: 単体テスト 181/181 合格、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 消費 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. Riot Match-V5 の `type=normal` は 1 リクエストでドラフト(`400`)・スイフト(`480`)・クイック(`490`)等をまとめて取得できるが、非SRモード混入を防ぐため `match.queueId` のホワイトリスト検証をタイムライン取得・LLM呼び出し前に挟むと安全かつ無料枠を守れる。
+2. 複数アカウント（メインのランク＋サブのノーマル）を日次Cronで扱う場合、PUUIDキャッシュと未分析マーカーをアカウント別に `ktm_settings` で分離し、通知リンクに `?riotId=...` を載せると開いた瞬間に正しいアカウントへ切り替わる。
+3. 傾向分析の「ソロQ厳密分離」と「ランク未到達サブ垢のノーマル分析」は、ソロQ件数しきい値（3件未満時のみノーマルへフォールバック）で両立できる。
+
+- `[要検証]`: 次回の `SoloQ Coach Daily`（05:23 JST、または手動 `workflow_dispatch`）実行後に、`Kazu#4036` のノーマル振り返りが `coach_analyses` に保存され Pilot `/coach` で `Normal` バッジ付き表示されること。
+- `[継続ウォッチ]`: `Kazu#4036` が Lv30 到達してランク戦を開始したタイミングで、メイン同様にランク対象へ切り替えるか検討する。
+- `[発信候補]`: なし（個人コーチ機能拡張）。
+
 ### 🎯 【05_PILOT】SPEC 52 残データ＆表示項目（ヌヌ/レナータ・TF矛盾・ウーコン勝率・JG Deadlock・内部ID）全件修正（14:00 JST）
 
 **概要**:

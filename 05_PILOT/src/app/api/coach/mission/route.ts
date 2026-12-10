@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { getRiotId, RIOT_ID_REQUIRED_MESSAGE } from '@/lib/riotIdParam';
-import { fetchPuuidByRiotId, fetchRankedSoloMatchIds, fetchMatchDetails, RiotRateLimitError } from '@/lib/riot';
+import { fetchPuuidByRiotId, fetchCoachMatchIds, fetchMatchDetails, RiotRateLimitError } from '@/lib/riot';
 import { getTargetTier, tierNeedsDivision } from '@/lib/coachSettings';
 import { BENCHMARK_WINDOW_DAYS } from '@/lib/coachTargetMetrics';
 import {
@@ -67,11 +67,11 @@ async function createMission(params: {
   history: MissionHistoryEntry[]; exclude?: MissionMetricKey[]; latestMatchId: string | null;
 }) {
   const role = mainRole(params.details.map((x) => x.m));
-  if (!role) return { mission: null, notice: '直近のランク戦が見つからないため、課題を作れません' };
+  if (!role) return { mission: null, notice: '直近の試合が見つからないため、課題を作れません' };
   const sameRole = params.details.filter((x) => x.m.role === role).map((x) => x.m.metrics);
   const bench = await loadBenchmark(role);
   const plan = selectMission({ role, recent: sameRole, benchmark: bench?.values || null, history: params.history, exclude: params.exclude });
-  if (!plan) return { mission: null, notice: `${role} の直近のランク戦が3試合未満のため、まだ課題を作れません` };
+  if (!plan) return { mission: null, notice: `${role} の直近試合が3試合未満のため、まだ課題を作れません` };
 
   const { data, error } = await supabase!
     .from('coach_missions')
@@ -130,7 +130,7 @@ async function handle(req: Request, action: 'view' | 'skip') {
   const riotIdStr = `${riotId.gameName}#${riotId.tagLine}`;
 
   const puuid = await fetchPuuidByRiotId(riotId.gameName, riotId.tagLine, apiKey);
-  const matchIds = await fetchRankedSoloMatchIds(puuid, apiKey, RECENT_MATCHES);
+  const matchIds = await fetchCoachMatchIds(puuid, apiKey, RECENT_MATCHES);
   const latestMatchId = matchIds[0] || null;
 
   const { data: active } = await supabase.from('coach_missions').select('*').eq('puuid', puuid).eq('status', 'active').maybeSingle();

@@ -10,6 +10,58 @@
 
 export const QUEUE_SOLO_DUO = 420;
 export const QUEUE_FLEX = 440;
+export const QUEUE_NORMAL_DRAFT = 400;
+export const QUEUE_NORMAL_BLIND = 430;
+export const QUEUE_SWIFTPLAY = 480;
+export const QUEUE_QUICKPLAY = 490;
+
+/** サモナーズリフトのノーマル系キューID（ARAM 450 や特殊モードは除外） */
+export const NORMAL_SR_QUEUE_IDS = new Set<number>([
+  QUEUE_NORMAL_DRAFT,
+  QUEUE_NORMAL_BLIND,
+  QUEUE_SWIFTPLAY,
+  QUEUE_QUICKPLAY,
+]);
+
+export const DEFAULT_COACH_NORMAL_RIOT_IDS = 'Kazu#4036';
+
+export function isNormalSrQueue(queueId: number | null | undefined): boolean {
+  return typeof queueId === 'number' && NORMAL_SR_QUEUE_IDS.has(queueId);
+}
+
+export interface RiotIdTarget {
+  riotId: string;
+  gameName: string;
+  tagLine: string;
+}
+
+/**
+ * 環境変数 COACH_NORMAL_RIOT_IDS（カンマ区切り、未設定時は既定値 Kazu#4036）をパースする。
+ * 空文字（明示無効化: "none" / "-"）の場合は空配列を返す。
+ */
+export function parseNormalCoachRiotIds(raw?: string | null): RiotIdTarget[] {
+  const source = raw === undefined || raw === null || raw.trim() === ''
+    ? DEFAULT_COACH_NORMAL_RIOT_IDS
+    : raw.trim();
+  if (source.toLowerCase() === 'none' || source === '-') return [];
+
+  const seen = new Set<string>();
+  const targets: RiotIdTarget[] = [];
+  for (const part of source.split(',')) {
+    const trimmed = part.trim();
+    const hashIdx = trimmed.indexOf('#');
+    if (hashIdx <= 0 || hashIdx === trimmed.length - 1) continue;
+    const gameName = trimmed.slice(0, hashIdx).trim();
+    const tagLine = trimmed.slice(hashIdx + 1).trim();
+    if (!gameName || !tagLine) continue;
+    const riotId = `${gameName}#${tagLine}`;
+    const key = riotId.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    targets.push({ riotId, gameName, tagLine });
+  }
+  return targets;
+}
 
 export function selectUnanalyzedMatchIds(
   matchIds: string[],
@@ -39,5 +91,6 @@ export function selectUnanalyzedMatchIds(
 
 export function getQueueDisplayLabel(queueId: number | null | undefined): string {
   if (queueId === QUEUE_FLEX) return 'フレックス';
+  if (isNormalSrQueue(queueId)) return 'ノーマル';
   return 'ソロQ';
 }

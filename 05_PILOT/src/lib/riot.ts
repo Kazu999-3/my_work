@@ -167,10 +167,14 @@ export async function fetchRecentMatchIds(
   queue?: number,
   start: number = 0,
   retryOptions?: RateLimitRetryOptions,
+  type?: 'ranked' | 'normal' | 'tourney' | 'tutorial',
 ): Promise<string[]> {
   let url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}&api_key=${apiKey}`;
   if (queue !== undefined) {
     url += `&queue=${queue}`;
+  }
+  if (type) {
+    url += `&type=${type}`;
   }
   const res = await fetchWithRateLimitRetry(url, retryOptions);
   if (res.status === 429) {
@@ -201,6 +205,52 @@ export async function fetchRankedSoloMatchIds(
 ): Promise<string[]> {
   try {
     return await fetchRecentMatchIds(puuid, apiKey, count, 420, start, retryOptions);
+  } catch (e) {
+    if (e instanceof RiotRateLimitError) throw e;
+    return [];
+  }
+}
+
+/** サモナーズリフトのノーマル系キューID（ドラフト400 / ブラインド430 / スイフト480 / クイック490） */
+export const NORMAL_SR_QUEUE_IDS = new Set<number>([400, 430, 480, 490]);
+
+export function isNormalSrQueue(queueId: number | null | undefined): boolean {
+  return typeof queueId === 'number' && NORMAL_SR_QUEUE_IDS.has(queueId);
+}
+
+/** ノーマル戦（type=normal）の試合ID一覧を取得する */
+export async function fetchNormalMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 20,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
+  try {
+    return await fetchRecentMatchIds(puuid, apiKey, count, undefined, start, retryOptions, 'normal');
+  } catch (e) {
+    if (e instanceof RiotRateLimitError) throw e;
+    return [];
+  }
+}
+
+/**
+ * コーチ機能用の直近試合ID取得。
+ * ソロQ(420)を優先し、ランク戦が0件のアカウント（例: Kazu#4036）はノーマル戦(type=normal)へフォールバックする。
+ */
+export async function fetchCoachMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 10,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
+  const solo = await fetchRankedSoloMatchIds(puuid, apiKey, count, start, retryOptions);
+  if (solo.length > 0) return solo;
+  const normal = await fetchNormalMatchIds(puuid, apiKey, count, start, retryOptions);
+  if (normal.length > 0) return normal;
+  try {
+    return await fetchRecentMatchIds(puuid, apiKey, count, undefined, start, retryOptions);
   } catch (e) {
     if (e instanceof RiotRateLimitError) throw e;
     return [];

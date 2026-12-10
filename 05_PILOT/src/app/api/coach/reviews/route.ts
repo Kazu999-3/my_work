@@ -56,16 +56,32 @@ export async function POST(req: NextRequest) {
 
     if (mode === 'trends') {
       const limit = Math.min(50, Math.max(5, Number(body.limit) || 20));
-      // Pilot 指示文29: ソロQの傾向集計にフレックス(440)を混ぜないよう queue_id で厳密に分離する
-      const { data: rows, error } = await supabase
+      // Pilot 指示文29: ソロQの傾向集計にフレックス(440)・ノーマルを混ぜないよう queue_id で厳密に分離する。
+      // ただしランク未到達アカウント（例: Kazu#4036）のようにソロQが3件未満の場合は、
+      // ノーマル（400/430/480/490）の蓄積から傾向分析を行えるようフォールバックする。
+      const { data: soloRows, error } = await supabase
         .from('coach_analyses').select('*').eq('puuid', puuid)
         .or('queue_id.is.null,queue_id.eq.420')
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw error;
-      const analyses = (rows || []).filter((r: any) => r.queue_id !== 440);
+      let analyses = (soloRows || []).filter((r: any) => r.queue_id !== 440);
+      let queueScope: 'solo' | 'normal' = 'solo';
+
+      if (analyses.length < 3) {
+        const { data: normalRows, error: normalErr } = await supabase
+          .from('coach_analyses').select('*').eq('puuid', puuid)
+          .in('queue_id', [400, 430, 480, 490])
+          .order('created_at', { ascending: false }).limit(limit);
+        if (normalErr) throw normalErr;
+        if ((normalRows || []).length >= 3) {
+          analyses = normalRows || [];
+          queueScope = 'normal';
+        }
+      }
+
       if (analyses.length < 3) {
         return NextResponse.json({
-          mode: 'trends', enough: false, count: analyses.length,
+          mode: 'trends', enough: false, count: analyses.length, queueScope,
           message: '傾向分析には自動振り返りの蓄積が3件以上必要です。',
         });
       }
@@ -130,6 +146,7 @@ ${habitAudit.objectiveThrowDeaths.slice(0, 3).map((d) => `  - ${d.deathFormatted
       return NextResponse.json({
         mode: 'trends',
         enough: true,
+        queueScope,
         count: analyses.length,
         winRate,
         totalDeaths,

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { fetchMatchDetails, fetchMatchTimeline, fetchPuuidByRiotId, fetchRankedSoloMatchIds } from '@/lib/riot';
+import { fetchMatchDetails, fetchMatchTimeline, fetchPuuidByRiotId, fetchCoachMatchIds } from '@/lib/riot';
 import { verifyMatchTactics, type TacticVerificationReport } from '@/lib/tacticVerifier';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     }
 
     if (!matchId) {
-      const matches = await fetchRankedSoloMatchIds(puuid, apiKey, 1);
+      const matches = await fetchCoachMatchIds(puuid, apiKey, 1);
       if (!matches || matches.length === 0) {
         return NextResponse.json({ error: '直近の試合履歴が見つかりません。' }, { status: 404 });
       }
