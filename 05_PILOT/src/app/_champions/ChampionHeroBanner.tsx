@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getChampIcon, getChampSplash } from "@/lib/ddragonClient";
 import { Swords, ChevronDown, ChevronUp, Timer, Star, Bot, ExternalLink, History } from "lucide-react";
 import type { ChampionDetail, DetailTab } from "./types";
+import { formatChampionEnglishName } from "./champDisplayHelper";
 
 // ヒーローバナー＆基本情報＋アクションボタン群＋CD早見表
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -51,7 +52,7 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                         {selectedDetail.jpName}
                       </h1>
                       <span className="text-xs font-bold text-zinc-400">
-                        ({selectedDetail.id})
+                        ({formatChampionEnglishName(selectedDetail.id)})
                       </span>
                       <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
                         {selectedDetail.title}
@@ -103,7 +104,7 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                                 : "bg-rose-500/20 text-rose-300 border-rose-500/40"
                             }`}
                           >
-                            勝率: {currentLaneMeta.winRate}%
+                            世界統計(Em+)勝率: {currentLaneMeta.winRate}%
                           </span>
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-medium">
                             BAN: {currentLaneMeta.banRate}%

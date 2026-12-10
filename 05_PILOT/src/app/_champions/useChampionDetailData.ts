@@ -7,6 +7,7 @@ import { translateItem } from "@/lib/itemTranslator";
 import { getLaneTempoMetrics, getStageTactics } from "@/lib/tempoMetrics";
 import { getDynamicPickGuide } from "@/lib/pickGuideDynamic";
 import type { ChampionDetail, BuildPreset } from "./types";
+import { lookupLaneMetaEntry } from "./champDisplayHelper";
 
 // 選択中チャンピオン（URL ?c=）から計算する表示用の値。2026-10-07 app/page.tsx から分離（計算内容は分離前と同じ）。
 export function useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, customItemDict, buildPreset, laneMeta }: {
@@ -61,7 +62,7 @@ export function useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, c
   const currentLaneMeta = useMemo(() => {
     if (!selectedDetail) return null;
     const laneKey = currentRole === "BOT" ? "ADC" : currentRole;
-    return laneMeta?.lanes?.[laneKey]?.[selectedDetail.id] || null;
+    return lookupLaneMetaEntry(laneMeta, laneKey, selectedDetail.id);
   }, [selectedDetail, currentRole, laneMeta]);
 
   // アーキタイプ判定

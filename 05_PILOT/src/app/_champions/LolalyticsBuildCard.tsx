@@ -47,7 +47,7 @@ export default function LolalyticsBuildCard({
         </div>
         {data.stats?.games ? (
           <span className="text-[10px] text-zinc-400 font-mono">
-            母数: {data.stats.games.toLocaleString()} 試合
+            世界Em+全体母数: {data.stats.games.toLocaleString()} 試合
           </span>
         ) : null}
       </div>

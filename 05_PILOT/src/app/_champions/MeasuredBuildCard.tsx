@@ -44,9 +44,14 @@ export default function MeasuredBuildCard({ build }: { build: MeasuredBuild }) {
           <span className="text-[11px] text-zinc-400 mt-1 block">{build.skillOrder ? `${pct(build.skillRate)} がこの順` : ""}</span>
         </div>
       </div>
-      <p className="text-[10px] text-zinc-500 leading-relaxed">
-        実測: 直近30日のランク戦 {build.samples}試合（{build.tiers.join("・")} 前後、パッチ {build.patches.map((p) => String(p).replace(/^1(\d)\./, "2$1.")).join("・")}）／ この構成での勝率 {build.winRate}%
-      </p>
+      <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 text-[10px] text-zinc-400 leading-relaxed space-y-0.5">
+        <div>
+          📊 <strong className="text-zinc-200">独自リプレイ実測</strong>: 直近30日のランク戦 <strong className="font-mono text-amber-300">{build.samples}試合</strong>（{build.tiers.join("・")} 前後、パッチ {build.patches.map((p) => String(p).replace(/^1(\d)\./, "2$1.")).join("・")}）／ この構成での実測勝率 <strong className="font-mono text-zinc-100">{build.winRate}%</strong>
+        </div>
+        <div className="text-zinc-500">
+          ※ 上部の世界統計（Lolalytics Em+ 全体）とは集計帯・母数が異なるため、勝率や母数が異なります。
+        </div>
+      </div>
     </div>
   );
 }

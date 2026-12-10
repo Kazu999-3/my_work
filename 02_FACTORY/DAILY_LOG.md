@@ -1,5 +1,29 @@
 ## 📅 2026-12-10（木）
 
+### 🎯 【05_PILOT】SPEC 52 残データ＆表示項目（ヌヌ/レナータ・TF矛盾・ウーコン勝率・JG Deadlock・内部ID）全件修正（14:00 JST）
+
+**概要**:
+Gemini API 消費 0 回で、SPEC 52 のデータ由来・表示併記項目 5 点を DB 直接修正＋表示ロジック改善で一括解消した。
+
+1. **ヌヌ＆ウィランプ / レナータ・グラスクのティア・勝率空欄解消**:
+   - DB の `ktm_settings.opgg_lane_meta_stats` に `JG:Nunu` / `SUP:Renata` 正規化キーを追加（元は `Nunu & Willump` / `Renata Glasc` でキー不一致）。
+   - `05_PILOT/src/app/_champions/champDisplayHelper.ts` を新設し、`ChampionListView.tsx` / `useChampionDetailData.ts` にエイリアス照合＋英語表示名整形（`MonkeyKing` ➔ `Wukong` 等）を適用。
+2. **ツイステッド・フェイト (`TwistedFate`) 詳細の矛盾解消**:
+   - OP.GG / Mobalytics / Lolalytics 2026 の現行メタ根拠（MID 主流＝AP：RoA ➔ リッチベイン ➔ RFC・秘儀の彗星）に合わせ、`champion_facts` の `TwistedFate` 行を AP 主流へ統一（AD オンヒットは TOP・構成次第の代替ビルドとして明記、パッチ `26.24` 更新）。
+3. **ウーコン詳細の勝率・母数併記整理**:
+   - `ChampionHeroBanner.tsx`（`世界統計(Em+)勝率`）、`LolalyticsBuildCard.tsx`（`世界Em+全体母数`）、`MeasuredBuildCard.tsx`（`📊 独自リプレイ実測`＋母集団差の注記）で両者の定義が一目で分かる表示へ整理。
+4. **`/lane-guides`（JG）の Deadlock 混在除去＆最終更新日更新**:
+   - `lane_guides` (`lane='JG'`) から `### 📺 I Found DR. MUNDO in DEADLOCK 😎` セクション（1,278文字）を完全除去し、`updated_at` を 2026-12-10 へ更新。
+
+**再利用可能な3行ナレッジ**:
+1. DataDragon 内部 ID（`Nunu`, `Renata`, `MonkeyKing`）と外部統計キー（`Nunu & Willump`, `Renata Glasc`, `Wukong`）のズレは、DB 正規化とフロント側エイリアス解決の二重ガードで恒久防止できる。
+2. 異なる母集団の実測値（世界 Em+ 全体 41 万戦 vs 独自収集 374 戦）を並べる画面では、単に「勝率」と書かず「世界統計(Em+)勝率」と「独自リプレイ実測」のように母集団名をラベルに含める。
+3. 動画解析で別ゲーム動画（Deadlock 等）が誤混入した際は、セクション見出し単位の正規表現でピンポイント除去すれば Gemini 再生成トークンを 0 に抑えられる。
+
+- `[要検証]`: 本番 `https://ktm-pilot.vercel.app` でヌヌ・レナータ・TF・ウーコン・`/lane-guides` の表示を実機確認。
+- `[継続ウォッチ]`: 次回 `opgg_lane_meta_stats` 自動更新時も `Nunu` / `Renata` が `champDisplayHelper` 経由で空欄にならないこと。
+- `[発信候補]`: なし（データ品質改善）。
+
 ### 🛡️ 【全件監査対応】Pilot SPEC 52（21件）＆ Portal SPEC 31（21件）否定的実操作監査 一括対応（13:45 JST）
 
 **概要**:

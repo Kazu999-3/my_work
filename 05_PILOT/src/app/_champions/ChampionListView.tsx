@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getChampIcon } from "@/lib/ddragonClient";
 import { Search, Star, X, Target } from "lucide-react";
 import type { ChampionSummary, ChampSort } from "./types";
+import { formatChampionEnglishName, lookupLaneMetaEntry } from "./champDisplayHelper";
 
 // 👑 チャンピオン一覧（検索・フィルター・カードグリッド）
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -169,11 +170,12 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
               {filteredChampions.map((c) => {
                 const isFav = favorites.includes(c.id);
                 const cardRole = roleFilter !== "ALL" ? (roleFilter === "BOT" ? "ADC" : roleFilter) : (c.roles[0] === "BOT" ? "ADC" : c.roles[0] || "TOP");
-                let cardMeta = laneMeta?.lanes?.[cardRole]?.[c.id];
+                let cardMeta = lookupLaneMetaEntry(laneMeta, cardRole, c.id);
                 if (!cardMeta && roleFilter === "ALL") {
                   for (const lane of ["TOP", "JG", "MID", "ADC", "SUP"]) {
-                    if (laneMeta?.lanes?.[lane]?.[c.id]) {
-                      cardMeta = laneMeta.lanes[lane][c.id];
+                    const hit = lookupLaneMetaEntry(laneMeta, lane, c.id);
+                    if (hit) {
+                      cardMeta = hit;
                       break;
                     }
                   }
@@ -219,7 +221,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                       <div className="flex items-center justify-between gap-1 mt-0.5">
                         {c.jpName.toLowerCase() !== c.id.toLowerCase() ? (
                           <span className="text-[10px] text-zinc-500 font-mono truncate">
-                            {c.id}
+                            {formatChampionEnglishName(c.id)}
                           </span>
                         ) : (
                           <span />
