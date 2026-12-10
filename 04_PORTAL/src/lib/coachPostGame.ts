@@ -16,6 +16,12 @@ import { getChampionKnowledge } from './championKnowledge';
 import { callGeminiWithRetry } from './geminiClient';
 import { analyzeSpatialContext, SpatialEvent } from './mapCoordinates';
 import { getPlayerStylePromptContext } from './playerStyleProfile';
+import {
+  getDefensiveItemsAtTimestamp,
+  calcHpPercent,
+  buildBuildAuditBlock,
+  type TimelineItemEvent,
+} from './coachBuildContext';
 
 async function callGemini(prompt: string, cacheKey?: string): Promise<string> {
   return callGeminiWithRetry(prompt, {
@@ -415,6 +421,7 @@ export async function runPostGameReview(opts: {
   const mapEvents: SpatialEvent[] = [];
   const earlyLv1to6Events: string[] = [];
   const myItemPurchases: { timestamp: number; sec: number; min: number; itemId: number; itemName: string }[] = [];
+  let resolvedItemNames = new Map<number, string>();
   let myJungleCsAt5Min: number | null = null;
   let worstDeath: WorstDeathInfo | null = null;
   let recallEfficiency: RecallEfficiencyInfo | null = null;
@@ -435,10 +442,12 @@ export async function runPostGameReview(opts: {
     });
 
     const { completedIds: completedItemIds, itemNames: ddragonItemNames } = await getCompletedItemMetadata();
+    resolvedItemNames = ddragonItemNames;
 
     if (myParticipantId) {
       const frames: any[] = timeline?.info?.frames || [];
       const allKillTimestamps: number[] = [];
+      const timelineItemEvents: TimelineItemEvent[] = [];
       const allKillRecords: {
         timestamp: number;
         killerTeam: number | undefined;
@@ -451,11 +460,14 @@ export async function runPostGameReview(opts: {
         min: number;
         sec: number;
         phase: string;
+        killerId: number;
         killer: string;
         teamGoldDiffAtDeath: number | null;
         pos?: { x: number; y: number };
         spatialInfo?: ReturnType<typeof analyzeSpatialContext>;
         wasFarmingMyJungle: boolean;
+        myHpPct: number | null;
+        killerHpPct: number | null;
       }[] = [];
       let previousTeamGoldDiff: number | null = null;
       let prevMyJungleCs: number | null = null;
@@ -518,6 +530,22 @@ export async function runPostGameReview(opts: {
           const evMin = Math.floor(ev.timestamp / 60000);
           const evSec = Math.floor((ev.timestamp % 60000) / 1000);
 
+          if (
+            ev.type === 'ITEM_PURCHASED' ||
+            ev.type === 'ITEM_SOLD' ||
+            ev.type === 'ITEM_DESTROYED' ||
+            ev.type === 'ITEM_UNDO'
+          ) {
+            timelineItemEvents.push({
+              type: ev.type,
+              timestamp: ev.timestamp,
+              participantId: ev.participantId,
+              itemId: ev.itemId,
+              beforeId: ev.beforeId,
+              afterId: ev.afterId,
+            });
+          }
+
           if (ev.type === 'ITEM_PURCHASED' && ev.participantId === myParticipantId) {
             if (completedItemIds.has(ev.itemId)) {
               myItemPurchases.push({
@@ -553,16 +581,21 @@ export async function runPostGameReview(opts: {
 
             if (ev.victimId === myParticipantId) {
               const phase = evMin <= 10 ? '序盤' : evMin <= 20 ? '中盤' : '終盤';
+              const myFrameStats = pFrames[String(myParticipantId)]?.championStats;
+              const killerFrameStats = pFrames[String(ev.killerId)]?.championStats;
               rawDeaths.push({
                 timestamp: ev.timestamp,
                 min: evMin,
                 sec: evSec,
                 phase,
+                killerId: ev.killerId,
                 killer: killerChamp,
                 teamGoldDiffAtDeath: currentTeamGoldDiff,
                 pos: evPos,
                 spatialInfo,
                 wasFarmingMyJungle: Boolean(gainedJungleCsThisMin && spatialInfo?.isInMyJungle),
+                myHpPct: calcHpPercent(myFrameStats?.health, myFrameStats?.healthMax),
+                killerHpPct: calcHpPercent(killerFrameStats?.health, killerFrameStats?.healthMax),
               });
 
               if (evPos) {
@@ -666,8 +699,22 @@ export async function runPostGameReview(opts: {
 
         const isInvadedInMyJungle = Boolean(d.spatialInfo?.isInMyJungle && (d.wasFarmingMyJungle || priorAllyDeaths.length > 0));
         const isGoodTradeDeath = allyTradeKills >= 2;
+        const killerDefItems = getDefensiveItemsAtTimestamp(
+          timelineItemEvents,
+          d.killerId,
+          d.timestamp,
+          ddragonItemNames,
+        );
 
         const contextTags: string[] = [];
+        if (d.myHpPct !== null || d.killerHpPct !== null) {
+          const myHpStr = d.myHpPct !== null ? `自分直前HP${d.myHpPct}%` : '';
+          const killerHpStr = d.killerHpPct !== null ? `${d.killer}直前HP${d.killerHpPct}%` : '';
+          const defStr = killerDefItems.length > 0 ? `(当時耐久装備: ${killerDefItems.join(', ')})` : '';
+          contextTags.push([myHpStr, `${killerHpStr}${defStr}`].filter(Boolean).join(' vs '));
+        } else if (killerDefItems.length > 0) {
+          contextTags.push(`${d.killer}当時耐久装備: ${killerDefItems.join(', ')}`);
+        }
         if (d.wasFarmingMyJungle) {
           contextTags.push('直前まで自陣JGファーム中');
         }
@@ -920,6 +967,13 @@ export async function runPostGameReview(opts: {
   ].filter(Boolean).join('\n');
 
   const visionBlock = buildVisionComparisonBlock(me, enemyLaner, gameMins, isJungle);
+  const buildAuditBlock = buildBuildAuditBlock({
+    me,
+    enemyLaner,
+    enemies,
+    myItemPurchases,
+    itemNames: resolvedItemNames,
+  });
 
   const prompt = `あなたはLoLプロフェッショナルコーチです。特にジャングル（JG）の戦術理論、最序盤のルート選択、パワースパイク、オブジェクト判断、および連敗防止メンタルに精通しています。
 以下の客観データを元に、抽象論を排して具体的に振り返り・添削を行ってください。
@@ -939,6 +993,9 @@ ${teamBlock}
 
 【視界データ（試合データの実測）】
 ${visionBlock}
+
+【ビルド選択と相手装備（試合データの実測）】
+${buildAuditBlock}
 
 【弱点・課題特定】
 ${weaknesses.length > 0 ? weaknesses.map((w) => `・${w}`).join('\n') : '・特になし'}
@@ -960,12 +1017,13 @@ ${knowledgeCtx ? `参考ナレッジ:\n${knowledgeCtx}\n` : ''}
 ${focus ? `\n=== この試合で意識すると宣言した「今日の焦点」===\n${focus}\n` : ''}
 
 【コーチング指示】
-以下の構成で日本語600字程度でアドバイスし、最後に必ずJSONブロックを出力してください:
+以下の構成で日本語750字程度でアドバイスし、最後に必ずJSONブロックを出力してください:
 0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【チーム状況】を見て、結果が自分の動きによるものか、他レーンの負け（対面とのゴールド差・デス数）によるものかを分けて評価すること。他レーンが大きく負けていた場合は、それを前提に「自分がどう助けられたか／どう被害を減らせたか」を述べる。
 1. ${me.win ? '勝因' : '負けた根本要因'}・テンポの分析: ${isJungle ? 'JG視点での最序盤(Lv1〜6)のルート・スカトル争奪・ガンク成否、および【チャンピオン辞典の基準タイム（フルクリアや1コア完成時間）との比較】を踏まえたテンポ評価' : '序盤のレーン主導権とターニングポイント、アイテム完成テンポ'}。
-2. ${isJungle ? '対面JGとのパワースパイク比較: 自分と相手のどちらがどの時間帯に強かったか、無理な戦闘を仕掛けていなかったか。' : '対面とのレーン戦: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。不利な時間帯に無理なトレードをしていなかったか、ウェーブの位置は適切だったか。'}
-3. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動（※入力データに存在する根拠のみから選び、ワード設置場所・ディープワード等データ不在のテーマは採用しないこと）。
-${focus ? `4. 今日の焦点の達成度: 「${focus}」を【達成】または【未達成】と明記した上で根拠を述べる。` : ''}
+2. ${isJungle ? '対面JGとのパワースパイク比較＆デス判断の検証: 自分と相手のどちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、「仕掛け/バーストを狙ってよかった場面」と「ギブすべきだった場面」を具体的に切り分けること。' : '対面とのレーン戦＆デス判断の検証: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、仕掛けるべきだったか引くべきだったかを具体的に述べること。'}
+3. ビルド選択の振り返り: 【ビルド選択と相手装備】の実測購入順と敵の耐久装備（MR靴・シールドボウ・デスダンス・ゾーニャ等）を比較し、2nd/3rdコアの順序や代替アイテム案（例：バースト重視 vs 貫通・継続火力・防御アイテム）でより最適だった選択肢がないか具体的に検証すること。
+4. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動（※入力データに存在する根拠のみから選び、ワード設置場所・ディープワード等データ不在のテーマは採用しないこと）。
+${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】または【未達成】と明記した上で根拠を述べる。` : ''}
 
 必ず末尾に以下のJSONを出力してください:
 \`\`\`json
