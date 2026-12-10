@@ -4,6 +4,7 @@ import LiteMarkdown from "@/components/LiteMarkdown";
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { getChampIcon } from '@/lib/ddragonClient';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import { AlertCircle, RefreshCw, Layers, Zap, BarChart3, Info, Bot, ChevronDown, ChevronUp } from 'lucide-react';
 import type { PostgameTempoReport } from '@/lib/postgameTempo';
 import PostGameTempoSections from './PostGameTempoSections';
@@ -327,7 +328,7 @@ export default function PostGameDeepAnalyticsDashboard({
                       className="w-6 h-6 rounded-full border border-stone-700 shrink-0"
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     />
-                    <span className="text-[11px] font-black truncate">{m.championName}</span>
+                    <span className="text-[11px] font-black truncate">{getChampionJaName(m.championName)}</span>
                   </div>
                   <div className="flex items-center justify-between text-[10px] font-mono text-stone-400">
                     <span className="font-bold">{m.kdaStr}</span>
@@ -356,8 +357,8 @@ export default function PostGameDeepAnalyticsDashboard({
               className="w-4 h-4 rounded-full"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
-            {data.my_champion}
-            {data.enemy_champion && <span className="text-stone-400">vs {data.enemy_champion}</span>}
+            {getChampionJaName(data.my_champion)}
+            {data.enemy_champion && <span className="text-stone-400">vs {getChampionJaName(data.enemy_champion)}</span>}
             <span className="text-stone-500 font-mono text-[10px]">({pos})</span>
           </span>
           <span className="text-xs font-mono text-stone-400">KDA {data.kda_str}</span>

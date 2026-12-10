@@ -317,7 +317,7 @@ export default function CoachReviewPanel({
                         <>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[11px] font-bold text-amber-300">
-                              📝 ひとことメモ（{a.champion} vs {a.enemyChampion}）
+                              📝 ひとことメモ（{getChampionJaName(a.champion)} vs {getChampionJaName(a.enemyChampion)}）
                             </span>
                             <span className="text-[10px] text-zinc-500">
                               次回の /pregame「あなたのメモ」に表示
@@ -337,7 +337,7 @@ export default function CoachReviewPanel({
                               onChange={(e) =>
                                 setMemoDrafts((prev) => ({ ...prev, [a.matchId]: e.target.value }))
                               }
-                              placeholder={`例: ${a.enemyChampion}相手はLv3のスカトルを避けて逆側スタート`}
+                              placeholder={`例: ${getChampionJaName(a.enemyChampion)}相手はLv3のスカトルを避けて逆側スタート`}
                               className="flex-1 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/70"
                             />
                             <button

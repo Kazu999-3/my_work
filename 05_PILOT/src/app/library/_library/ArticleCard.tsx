@@ -49,7 +49,7 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                         {/* ⚔️ 対面バッジ */}
                         {a.isMatchup && a.matchupLabel && (
                           <span className="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-black">
-                            ⚔️ {a.matchupLabel}
+                            ⚔️ {a.matchupLabel.split(/\s*vs\s*/i).map((part) => getChampionJaName(part)).join(' vs ')}
                           </span>
                         )}
                       </div>
@@ -116,7 +116,7 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
 
                         {a.tags && Array.isArray(a.tags) && a.tags.slice(0, 2).map((t) => (
                           <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-950 text-zinc-400 border border-zinc-800 text-[10px]">
-                            {t}
+                            {getChampionJaName(t)}
                           </span>
                         ))}
                       </div>

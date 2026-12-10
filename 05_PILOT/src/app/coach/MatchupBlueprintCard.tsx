@@ -6,6 +6,7 @@ import {
   Zap, Shield, Sparkles, AlertTriangle, CheckCircle2, Swords, Eye, Compass, Target, Clock, BookOpen, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 
@@ -253,7 +254,7 @@ export default function MatchupBlueprintCard({
           <div className="flex items-center gap-2">
             <Swords className="w-4 h-4 text-amber-400" />
             <h3 className="text-sm font-black text-white">
-              結論3点（{currentLane === 'JUNGLE' ? 'JG' : currentLane}: {enemyChamp} 対策）
+              結論3点（{currentLane === 'JUNGLE' ? 'JG' : currentLane}: {getChampionJaName(enemyChamp)} 対策）
             </h3>
           </div>
           <div className="flex items-center gap-2">
@@ -263,7 +264,7 @@ export default function MatchupBlueprintCard({
               </span>
             ) : (
               <span className="text-[11px] text-amber-300 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/60">
-                {enemyChamp} 専用対策
+                {getChampionJaName(enemyChamp)} 専用対策
               </span>
             )}
           </div>
@@ -271,7 +272,9 @@ export default function MatchupBlueprintCard({
 
         {/* 結論サマリー（1行×3フェーズ） */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          {blueprint.phases.map((p) => (
+          {blueprint.phases.map((p) => {
+            const cleanText = (t: string) => t.replace(/[（(][A-Za-z][A-Za-z0-9'\s.-]{1,20}[）)]/g, '');
+            return (
             <div
               key={p.phase}
               className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1.5"
@@ -282,13 +285,14 @@ export default function MatchupBlueprintCard({
                 </span>
                 <span className="text-[10px] font-bold text-zinc-400">{p.badge}</span>
               </div>
-              <h4 className="text-xs font-black text-white leading-snug">{p.title}</h4>
+              <h4 className="text-xs font-black text-white leading-snug">{cleanText(p.title)}</h4>
               <p className="text-[11px] text-emerald-400 leading-snug">
                 <CheckCircle2 className="w-3 h-3 inline mr-1 -mt-0.5" />
-                {p.win_trigger}
+                {cleanText(p.win_trigger)}
               </p>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* 序盤〜終盤の長文詳細・初動プラン・弱みメモは折りたたみ */}
@@ -336,7 +340,7 @@ export default function MatchupBlueprintCard({
                     <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-amber-400 flex items-center gap-1.5 text-[11px]">
-                          <AlertTriangle className="w-3.5 h-3.5" /> {myChamp} の主な弱み・隙
+                          <AlertTriangle className="w-3.5 h-3.5" /> {getChampionJaName(myChamp)} の主な弱み・隙
                         </span>
                         {rejected.weaknesses.length > 120 && (
                           <button
@@ -365,7 +369,7 @@ export default function MatchupBlueprintCard({
                       </p>
                       {rejected.is_enemy_counter && (
                         <div className="mt-2 p-2 rounded bg-rose-950/80 border border-rose-800 text-rose-200 text-[10px] font-bold">
-                          警戒: 対面の {enemyChamp} は相性的に不利な相手として登録されています
+                          警戒: 対面の {getChampionJaName(enemyChamp)} は相性的に不利な相手として登録されています
                         </div>
                       )}
                     </div>

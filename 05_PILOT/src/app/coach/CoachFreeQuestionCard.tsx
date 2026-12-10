@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Bot, Send, Sparkles, User, Loader2, BookOpen, HelpCircle, MessageSquare, ExternalLink, PlayCircle } from 'lucide-react';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 interface LibrarySource {
   id: number | string;
@@ -47,7 +48,7 @@ export default function CoachFreeQuestionCard({
       {
         id: 'welcome',
         role: 'assistant',
-        content: `こんにちは！この対面（${lane}: ${myChampion} vs ${enemyChampion}）の戦術コーチです。Lv1トレード、キルライン、スキルの避け方、集団戦の立ち回りなど、何でも自由に質問してください。`,
+        content: `こんにちは！この対面（${lane === 'JUNGLE' ? 'JG' : lane}: ${getChampionJaName(myChampion)} vs ${getChampionJaName(enemyChampion)}）の戦術コーチです。Lv1トレード、キルライン、スキルの避け方、集団戦の立ち回りなど、何でも自由に質問してください。`,
         timestamp: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
       },
     ]);
@@ -128,7 +129,7 @@ export default function CoachFreeQuestionCard({
       ? quickQuestionsOverride
       : [
           `Lv1〜2で勝つためのトレードのコツは？`,
-          `${enemyChampion} の主要スキルを避けるタイミングは？`,
+          `${getChampionJaName(enemyChampion)} の主要スキルを避けるタイミングは？`,
           `敵JGにガンクされた時の生存・回避方法は？`,
           `Lv6オールインでキルを取る手順は？`,
         ];
@@ -154,10 +155,10 @@ export default function CoachFreeQuestionCard({
         {/* 引き継がれた文脈バッジ */}
         <div className="flex items-center gap-1.5 self-start sm:self-auto text-[11px] font-bold px-2.5 py-1 rounded-xl bg-zinc-950 border border-zinc-800 text-amber-300">
           <span>🎯 文脈:</span>
-          <span className="text-white">{myChampion}</span>
+          <span className="text-white">{getChampionJaName(myChampion)}</span>
           <span className="text-zinc-500">vs</span>
-          <span className="text-rose-300">{enemyChampion}</span>
-          <span className="text-zinc-500">({lane})</span>
+          <span className="text-rose-300">{getChampionJaName(enemyChampion)}</span>
+          <span className="text-zinc-500">({lane === 'JUNGLE' ? 'JG' : lane})</span>
         </div>
       </div>
 
