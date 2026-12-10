@@ -455,3 +455,200 @@ export function analyzeHighResMatch(
     minimap: { myPath, enemyPath, pins },
   };
 }
+
+// ============================================================
+// 直近 10〜20 試合横断の「高解像度まとめ診断」
+// ============================================================
+
+export interface HighResMatchSnapshot {
+  matchId: string;
+  champion: string;
+  analyzedAt: string;
+  deathsByCategory: Record<DeathCauseCategory, number>;
+  counterOpportunities: number;
+  counterSucceeded: number;
+  earlyGrade: 'S' | 'A' | 'B' | 'C' | null;
+  objCount: number;
+  objScoreSum: number;
+  objPreBoughtCount: number;
+  objPreWardedCount: number;
+  objNoPreDeathCount: number;
+}
+
+export interface HighResTrendSummary {
+  sampleSize: number;
+  totalDeaths: number;
+  deathBreakdown: {
+    category: DeathCauseCategory;
+    label: string;
+    count: number;
+    pct: number;
+  }[];
+  topDeathCategory: DeathCauseCategory | null;
+  counterOpportunities: number;
+  counterSucceeded: number;
+  counterRatePct: number | null;
+  earlyGrades: Record<'S' | 'A' | 'B' | 'C', number>;
+  objCount: number;
+  objAvgScore: number | null;
+  objBuyRatePct: number | null;
+  objWardRatePct: number | null;
+  objSurviveRatePct: number | null;
+  objWeakestAxis: 'buy' | 'ward' | 'survive' | null;
+  focusHeadline: string;
+}
+
+const DEATH_LABEL_MAP: Record<DeathCauseCategory, string> = {
+  tower_dive: 'タワーダイブ死',
+  isolated_catch: '孤立キャッチ死',
+  solo_kill: 'ソロキル敗北',
+  teamfight_burst: '集団戦バースト死',
+};
+
+/** 1試合の HighResMatchAnalytics から複数試合集計用の軽量スナップショットを抽出 */
+export function extractHighResSnapshot(
+  matchId: string,
+  champion: string,
+  highRes: HighResMatchAnalytics,
+): HighResMatchSnapshot {
+  const deathsByCategory: Record<DeathCauseCategory, number> = {
+    tower_dive: 0,
+    isolated_catch: 0,
+    solo_kill: 0,
+    teamfight_burst: 0,
+  };
+  for (const d of highRes.deathAutopsies) {
+    deathsByCategory[d.category] = (deathsByCategory[d.category] || 0) + 1;
+  }
+
+  let objScoreSum = 0;
+  let objPreBoughtCount = 0;
+  let objPreWardedCount = 0;
+  let objNoPreDeathCount = 0;
+  for (const o of highRes.objectivePreps) {
+    objScoreSum += o.prepScore;
+    if (o.preBought) objPreBoughtCount += 1;
+    if (o.preWarded) objPreWardedCount += 1;
+    if (o.noPreDeath) objNoPreDeathCount += 1;
+  }
+
+  return {
+    matchId,
+    champion,
+    analyzedAt: new Date().toISOString(),
+    deathsByCategory,
+    counterOpportunities: highRes.counterActionAudit.opportunities,
+    counterSucceeded: highRes.counterActionAudit.succeeded,
+    earlyGrade: highRes.earlyFourMin?.grade ?? null,
+    objCount: highRes.objectivePreps.length,
+    objScoreSum,
+    objPreBoughtCount,
+    objPreWardedCount,
+    objNoPreDeathCount,
+  };
+}
+
+/** 複数試合スナップショットを横断集計し、1試合のブレを除いた「本当の癖」を抽出 */
+export function aggregateHighResTrends(snapshots: HighResMatchSnapshot[]): HighResTrendSummary {
+  const deduped = new Map<string, HighResMatchSnapshot>();
+  for (const s of snapshots) {
+    if (s && s.matchId) deduped.set(s.matchId, s);
+  }
+  const list = [...deduped.values()].slice(0, 20);
+  const sampleSize = list.length;
+
+  const deathCounts: Record<DeathCauseCategory, number> = {
+    tower_dive: 0,
+    isolated_catch: 0,
+    solo_kill: 0,
+    teamfight_burst: 0,
+  };
+  let counterOpportunities = 0;
+  let counterSucceeded = 0;
+  const earlyGrades: Record<'S' | 'A' | 'B' | 'C', number> = { S: 0, A: 0, B: 0, C: 0 };
+  let objCount = 0;
+  let objScoreSum = 0;
+  let objPreBoughtCount = 0;
+  let objPreWardedCount = 0;
+  let objNoPreDeathCount = 0;
+
+  for (const s of list) {
+    for (const k of Object.keys(deathCounts) as DeathCauseCategory[]) {
+      deathCounts[k] += s.deathsByCategory?.[k] || 0;
+    }
+    counterOpportunities += s.counterOpportunities || 0;
+    counterSucceeded += s.counterSucceeded || 0;
+    if (s.earlyGrade && earlyGrades[s.earlyGrade] !== undefined) {
+      earlyGrades[s.earlyGrade] += 1;
+    }
+    objCount += s.objCount || 0;
+    objScoreSum += s.objScoreSum || 0;
+    objPreBoughtCount += s.objPreBoughtCount || 0;
+    objPreWardedCount += s.objPreWardedCount || 0;
+    objNoPreDeathCount += s.objNoPreDeathCount || 0;
+  }
+
+  const totalDeaths = Object.values(deathCounts).reduce((a, b) => a + b, 0);
+  const deathBreakdown = (Object.keys(deathCounts) as DeathCauseCategory[])
+    .map((category) => ({
+      category,
+      label: DEATH_LABEL_MAP[category],
+      count: deathCounts[category],
+      pct: totalDeaths > 0 ? Math.round((deathCounts[category] / totalDeaths) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const topDeathCategory = deathBreakdown[0]?.count > 0 ? deathBreakdown[0].category : null;
+  const counterRatePct =
+    counterOpportunities > 0 ? Math.round((counterSucceeded / counterOpportunities) * 100) : null;
+
+  const objAvgScore = objCount > 0 ? Math.round((objScoreSum / objCount) * 10) / 10 : null;
+  const objBuyRatePct = objCount > 0 ? Math.round((objPreBoughtCount / objCount) * 100) : null;
+  const objWardRatePct = objCount > 0 ? Math.round((objPreWardedCount / objCount) * 100) : null;
+  const objSurviveRatePct = objCount > 0 ? Math.round((objNoPreDeathCount / objCount) * 100) : null;
+
+  let objWeakestAxis: 'buy' | 'ward' | 'survive' | null = null;
+  if (objCount > 0) {
+    const axes: { key: 'buy' | 'ward' | 'survive'; pct: number }[] = [
+      { key: 'buy', pct: objBuyRatePct ?? 100 },
+      { key: 'ward', pct: objWardRatePct ?? 100 },
+      { key: 'survive', pct: objSurviveRatePct ?? 100 },
+    ];
+    axes.sort((a, b) => a.pct - b.pct);
+    objWeakestAxis = axes[0].key;
+  }
+
+  // 最優先テーマの自動サマリー
+  let focusHeadline = '試合データを蓄積中です。直近試合を開くか一括集計すると癖が見えてきます。';
+  if (sampleSize > 0) {
+    if (topDeathCategory === 'isolated_catch' && deathBreakdown[0].pct >= 40) {
+      focusHeadline = `全${totalDeaths}デスの ${deathBreakdown[0].pct}% が「孤立キャッチ死」。敵JGが見えていない時の深追いを最優先で減らしましょう。`;
+    } else if (objWardRatePct !== null && objWardRatePct < 45) {
+      focusHeadline = `オブジェクト60秒前の視界設置率が ${objWardRatePct}% と最大のボトルネック。湧き1分前のコントロールワード設置を習慣化しましょう。`;
+    } else if (counterRatePct !== null && counterRatePct < 45) {
+      focusHeadline = `敵JG露出時の60秒以内カウンター率が ${counterRatePct}%。逆サイド露出を見たら即座に中立・プレート・オブジェクトへ変換しましょう。`;
+    } else if (topDeathCategory) {
+      focusHeadline = `直近${sampleSize}試合の最多デス要因は「${DEATH_LABEL_MAP[topDeathCategory]}（${deathBreakdown[0].pct}%）」。ここを1試合1回減らすだけで勝率が安定します。`;
+    } else {
+      focusHeadline = `直近${sampleSize}試合は全体的に高水準の安定感です。今のプロセスを維持しましょう。`;
+    }
+  }
+
+  return {
+    sampleSize,
+    totalDeaths,
+    deathBreakdown,
+    topDeathCategory,
+    counterOpportunities,
+    counterSucceeded,
+    counterRatePct,
+    earlyGrades,
+    objCount,
+    objAvgScore,
+    objBuyRatePct,
+    objWardRatePct,
+    objSurviveRatePct,
+    objWeakestAxis,
+    focusHeadline,
+  };
+}

@@ -1,5 +1,30 @@
 ## 📅 2026-12-10（木）
 
+### 🏆 【完全仕上げ】複数試合まとめ診断・全ワークスペース脆弱性0件化・Portal alert()一掃・note拡散導線作成（13:00 JST）
+
+**概要**:
+追加の 4 項目（コーチ複数試合トレンド診断・GitHub 脆弱性解消・Portal `alert()` 置換・note 販売導線）をすべて一括実装・検証した。
+
+1. **高解像度 5 機能の直近 20 試合まとめ診断（`05_PILOT`）**:
+   - `lib/coachHighResAnalytics.ts`（＋単体テスト `coachHighResAnalytics.test.ts`）に `extractHighResSnapshot` / `aggregateHighResTrends` を追加。
+   - `api/pilot/settings/route.ts` へ `pilot_highres_history` を追加し、`HighResMatchAnalyticsCard.tsx` から開いた試合を自動でクラウド＆ローカル蓄積（最大 20 試合）。1 試合のブレを除いた「デス内訳バー」「敵JG露出カウンター率」「4:00 通信簿分布」「オブジェクト 60 秒前準備の弱点軸」「最優先テーマ」を表示。
+2. **全ワークスペースの依存パッケージ脆弱性を 0 件化**:
+   - `04_PORTAL`: `cross-spawn` (Critical) / `minimatch` (Low) を非破壊 `npm audit fix` で **0 vulnerabilities** へ解消。
+   - `03_SYSTEMS/ktm_bot`: `ws` (High, `wrangler`/`miniflare` 配下) を非破壊 `npm audit fix` で **0 vulnerabilities** へ解消（`05_PILOT` と合わせ全 3 プロジェクト **0 件**）。
+3. **Portal のネイティブ `alert()` 一掃（`04_PORTAL` 4 ファイル・6 箇所）**:
+   - `OnboardingChannelsPanel.tsx`, `ReplayPathsPanel.tsx`, `MentorshipHubPanel.tsx`, `MentorshipProfileModal.tsx` の `alert()` をすべて `toast.error` / インライン状態表示へ置換。
+4. **note 有料記事の X 拡散導線パッケージ作成**:
+   - `02_FACTORY/PROMO/THREADS/jg_tempo_carry_bible_promo.md` を作成（`note-sales-funnel` 4層構造＋`ai-smell-removal` 適用、X ツリー 3 パターン＋Discord 共有文）。
+
+**再利用可能な3行ナレッジ**:
+1. 1試合解析の軽量スナップショットを `ktm_settings` へ最大20件ローリング蓄積する設計なら、Riot API レート制限を踏まずに「複数試合まとめ診断」を無料で育てられる。
+2. GitHub Dependabot アラートは `npm audit --omit=dev` だけでなく devDependencies 込みの `npm audit` を全サブプロジェクト（`04_PORTAL` / `05_PILOT` / `ktm_bot`）で確認すると正体を即特定でき、多くは `--force` なしの安全な `npm audit fix` で解消できる。
+3. note 拡散ポストは1回で終わらせず「常識破壊（1:1の罠）」「タイマー（ドラゴン30秒前）」「保存狙い（5項目チェック）」の 3 角度を用意し、数字が止まった段（インプレッション / 保存 / クリック）だけ差し替える。
+
+- `[要検証]`: `jg_tempo_carry_bible.md` 公開後に `[note URL]` を差し替えてパターン A を投稿し、48時間後の保存率とクリック率を計測する。
+- `[継続ウォッチ]`: GitHub デフォルトブランチの Dependabot 警告がプッシュ後に 0 件へ下がるか確認する。
+- `[発信候補]`: 「直近20試合のデス解剖＆オブジェクト準備スコアを自動集計して自分の弱点軸を暴くAIコーチの作り方」。
+
 ### 🔧 【横断仕上げ】Discord Bot・定期GHA・05_PILOT・04_PORTAL 残課題フルパッケージ改善（12:50 JST）
 
 **概要**:

@@ -558,10 +558,11 @@ export default function OnboardingChannelsPanel() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'クリーンアップに失敗しました');
       const delCount = data.deleted?.length || 0;
-      alert(`クリーンアップ完了: ${delCount}件の退出者チャンネルを削除しました（スキップ: ${data.skipped || 0}件）`);
+      setError(null);
+      setResult({ ok: true, message: `クリーンアップ完了: ${delCount}件の退出者チャンネルを削除しました（スキップ: ${data.skipped || 0}件）` } as any);
       load();
     } catch (e: any) {
-      alert(`エラー: ${e.message}`);
+      setError(`エラー: ${e.message}`);
     } finally {
       setCleaningDeparted(false);
     }

@@ -19,7 +19,7 @@ export async function GET() {
     const { data: settingsData, error: settingsError } = await supabase
       .from('ktm_settings')
       .select('key, value')
-      .in('key', ['pilot_fav_champions', 'pilot_item_dict', 'lolalytics_lane_meta_stats', 'opgg_lane_meta_stats', 'pilot_next_match_rule']);
+      .in('key', ['pilot_fav_champions', 'pilot_item_dict', 'lolalytics_lane_meta_stats', 'opgg_lane_meta_stats', 'pilot_next_match_rule', 'pilot_highres_history']);
 
     if (settingsError) {
       console.warn('ktm_settings 取得エラー:', settingsError);
@@ -29,6 +29,7 @@ export async function GET() {
     let itemDict: Record<string, string> = {};
     let laneMeta: any = null;
     let nextMatchRule: any = null;
+    let highResHistory: any[] = [];
 
     if (settingsData) {
       for (const row of settingsData) {
@@ -40,6 +41,8 @@ export async function GET() {
           laneMeta = row.value;
         } else if (row.key === 'pilot_next_match_rule' && row.value && typeof row.value === 'object') {
           nextMatchRule = row.value;
+        } else if (row.key === 'pilot_highres_history' && Array.isArray(row.value)) {
+          highResHistory = row.value;
         }
       }
     }
@@ -84,6 +87,7 @@ export async function GET() {
       laneMeta,
       opggMeta: laneMeta, // 互換性のため維持
       nextMatchRule,
+      highResHistory,
     });
   } catch (err: any) {
     console.error('pilot/settings GET エラー:', err);
@@ -176,6 +180,19 @@ export async function PUT(req: Request) {
         );
       if (error) throw error;
       return NextResponse.json({ success: true, nextMatchRule: value });
+    }
+
+    // 高解像度分析の直近20試合履歴のクラウド同期
+    if (key === 'highResHistory' || key === 'pilot_highres_history') {
+      const list = Array.isArray(value) ? value.slice(0, 20) : [];
+      const { error } = await supabase
+        .from('ktm_settings')
+        .upsert(
+          { key: 'pilot_highres_history', value: list, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
+      if (error) throw error;
+      return NextResponse.json({ success: true, highResHistory: list });
     }
 
     return NextResponse.json({ success: false, error: `未対応のキーです: ${key}` }, { status: 400 });

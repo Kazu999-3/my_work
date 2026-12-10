@@ -200,7 +200,7 @@ export default function ReplayPathsPanel({ isAdmin: propIsAdmin, viewKey, onKeyE
       });
       loadList();
     } catch (e: any) {
-      alert(`取り消しに失敗しました: ${e.message}`);
+      setError(`取り消しに失敗しました: ${e.message}`);
     }
   };
 
@@ -219,7 +219,7 @@ export default function ReplayPathsPanel({ isAdmin: propIsAdmin, viewKey, onKeyE
       }
       loadList();
     } catch (e: any) {
-      alert(`削除に失敗しました: ${e.message}`);
+      setError(`削除に失敗しました: ${e.message}`);
     }
   };
 

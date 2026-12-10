@@ -8,6 +8,7 @@ import { getKtmRank, RANKS as MMR_RANKS } from '../../lib/mmr';
 import { getChampIcon } from '../../lib/ddragonClient';
 import { DURATION_OPTIONS } from '../../lib/mentorshipConstants';
 import { Search, Plus, X, Sparkles, Volume2, Video, Swords, BookOpen, Clock, Shield, Check, Users } from 'lucide-react';
+import { toast } from '../../components/Toaster';
 
 interface MentorshipProfileModalProps {
   isOpen: boolean;
@@ -512,8 +513,8 @@ export function MentorshipProfileModal({
                     type="button"
                     onClick={() => {
                       if (!canBeMentor && !initialProfile) {
-                        alert(
-                          `先輩カードを登録できるのは、定期カスタムに15戦以上参加した「👑 常連」または「🎖️ 経験者」メンバー限定です。\n（現在のステータス: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）\nまずは「教えてほしい (後輩)」として相談したり、定期カスタムへの参加経験を重ねましょう！`
+                        toast.error(
+                          `先輩カードは定期カスタム15戦以上の「👑 常連／🎖️ 経験者」限定です（現在: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）。まずは「教えてほしい (後輩)」からご参加ください！`
                         );
                         return;
                       }

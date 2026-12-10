@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeHighResMatch } from '../coachHighResAnalytics';
+import { analyzeHighResMatch, extractHighResSnapshot, aggregateHighResTrends } from '../coachHighResAnalytics';
 import { fetchMatchDetails } from '../riot';
 
 type MatchResult = Awaited<ReturnType<typeof fetchMatchDetails>>;
@@ -184,4 +184,25 @@ test('高解像度5機能（デス解剖・カウンター採点・4:00通信簿
   assert.equal(res.minimap.myPath.length, 10);
   assert.equal(res.minimap.enemyPath.length, 10);
   assert.ok(res.minimap.pins.length >= 2);
+});
+
+test('複数試合まとめ診断がデス内訳・カウンター率・オブジェクト弱点軸を正確に集計する', () => {
+  const { match, timeline } = makeFixture();
+  const single = analyzeHighResMatch(match, timeline, 'ME');
+  const snap1 = extractHighResSnapshot('JP1_1', 'Zyra', single);
+  const snap2 = {
+    ...snap1,
+    matchId: 'JP1_2',
+    objCount: 2,
+    objScoreSum: 3,
+    objPreBoughtCount: 2,
+    objPreWardedCount: 0,
+    objNoPreDeathCount: 1,
+  };
+  const trend = aggregateHighResTrends([snap1, snap2]);
+  assert.equal(trend.sampleSize, 2);
+  assert.equal(trend.totalDeaths, 2);
+  assert.equal(trend.objCount, 3);
+  assert.equal(trend.objWeakestAxis, 'ward');
+  assert.ok(trend.focusHeadline.length > 10);
 });

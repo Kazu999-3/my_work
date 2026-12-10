@@ -92,6 +92,7 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
           {/* 0.2 高解像度タイムライン分析（デス解剖・カウンター率・4:00通信簿・オブジェクト準備・動線マップ） */}
           {report.highRes && (
             <HighResMatchAnalyticsCard
+              matchId={report.matchId}
               highRes={report.highRes}
               myChampion={report.myChampion}
               opponentChampion={report.opponentChampion}

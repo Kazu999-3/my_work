@@ -1,9 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Crosshair, Map as MapIcon, Skull, Timer, ShieldAlert, CheckCircle2, XCircle, BookOpen } from 'lucide-react';
-import type { HighResMatchAnalytics, DeathCauseCategory } from '@/lib/coachHighResAnalytics';
+import { Crosshair, Map as MapIcon, Skull, Timer, ShieldAlert, CheckCircle2, XCircle, BookOpen, BarChart3 } from 'lucide-react';
+import {
+  extractHighResSnapshot,
+  aggregateHighResTrends,
+  type HighResMatchAnalytics,
+  type DeathCauseCategory,
+  type HighResMatchSnapshot,
+} from '@/lib/coachHighResAnalytics';
+
+const HISTORY_STORAGE_KEY = 'pilot_highres_history_v1';
 
 const DEATH_STUDY_LINK: Record<DeathCauseCategory, { label: string; href: string }> = {
   tower_dive: {
@@ -32,10 +40,12 @@ const PIN_COLOR: Record<'kill' | 'death' | 'objective' | 'enemy_jg', string> = {
 };
 
 export default function HighResMatchAnalyticsCard({
+  matchId,
   highRes,
   myChampion,
   opponentChampion,
 }: {
+  matchId?: string;
   highRes: HighResMatchAnalytics;
   myChampion: string;
   opponentChampion: string | null;
@@ -45,6 +55,63 @@ export default function HighResMatchAnalyticsCard({
     highRes.minimap.myPath[highRes.minimap.myPath.length - 1]?.minute || 15,
   );
   const [untilMin, setUntilMin] = useState<number>(Math.min(10, maxMin));
+  const [history, setHistory] = useState<HighResMatchSnapshot[]>([]);
+
+  // 試合を開くたびに軽量スナップショットをローカル＆クラウド(ktm_settings)へ自動蓄積（最大20試合）
+  useEffect(() => {
+    if (!matchId) return;
+    let active = true;
+    const currentSnap = extractHighResSnapshot(matchId, myChampion, highRes);
+
+    const mergeAndSave = (base: HighResMatchSnapshot[]) => {
+      const map = new Map<string, HighResMatchSnapshot>();
+      map.set(currentSnap.matchId, currentSnap);
+      for (const item of base) {
+        if (item?.matchId && !map.has(item.matchId)) map.set(item.matchId, item);
+      }
+      return [...map.values()].slice(0, 20);
+    };
+
+    let localList: HighResMatchSnapshot[] = [];
+    try {
+      const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) localList = parsed;
+      }
+    } catch {}
+
+    const initialMerged = mergeAndSave(localList);
+    setHistory(initialMerged);
+    try {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(initialMerged));
+    } catch {}
+
+    (async () => {
+      try {
+        const res = await fetch('/api/pilot/settings', { cache: 'no-store' });
+        const data = res.ok ? await res.json() : null;
+        const remoteList: HighResMatchSnapshot[] = Array.isArray(data?.highResHistory) ? data.highResHistory : [];
+        const synced = mergeAndSave([...initialMerged, ...remoteList]);
+        if (!active) return;
+        setHistory(synced);
+        try {
+          window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(synced));
+        } catch {}
+        fetch('/api/pilot/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: 'pilot_highres_history', value: synced }),
+        }).catch(() => {});
+      } catch {}
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [matchId, myChampion, highRes]);
+
+  const trend = useMemo(() => aggregateHighResTrends(history), [history]);
 
   const visibleMy = highRes.minimap.myPath.filter((p) => p.minute <= untilMin);
   const visibleEnemy = highRes.minimap.enemyPath.filter((p) => p.minute <= untilMin);
@@ -354,6 +421,99 @@ export default function HighResMatchAnalyticsCard({
                   ))
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 直近 最大20試合まとめ診断（1試合のブレを除いた本当の癖） */}
+      {trend.sampleSize >= 1 && (
+        <div className="p-4 rounded-xl bg-stone-950 border border-indigo-800/50 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black text-indigo-300 flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4 text-indigo-400" />
+              直近 {trend.sampleSize} 試合まとめ診断（最大20試合を自動蓄積・クラウド同期）
+            </span>
+            <span className="text-[10px] font-mono text-stone-400">
+              総デス: {trend.totalDeaths} / オブジェクト: {trend.objCount}件
+            </span>
+          </div>
+
+          <p className="text-xs font-bold text-indigo-100 bg-indigo-950/40 border border-indigo-700/40 rounded-lg px-3 py-2">
+            🎯 {trend.focusHeadline}
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
+            {/* デス内訳バー */}
+            <div className="p-2.5 rounded-lg bg-stone-900/70 border border-stone-800 space-y-1.5">
+              <div className="font-bold text-rose-300">デス原因の内訳</div>
+              {trend.totalDeaths === 0 ? (
+                <p className="text-stone-500">デスデータなし</p>
+              ) : (
+                trend.deathBreakdown.filter((b) => b.count > 0).map((b) => (
+                  <div key={b.category} className="space-y-0.5">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-stone-200">{b.label}</span>
+                      <span className="font-mono text-stone-400">{b.count}回 ({b.pct}%)</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-stone-800 overflow-hidden">
+                      <div className="h-full bg-rose-500/80 rounded-full" style={{ width: `${b.pct}%` }} />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* カウンター率 & 4:00通信簿分布 */}
+            <div className="p-2.5 rounded-lg bg-stone-900/70 border border-stone-800 space-y-2">
+              <div>
+                <div className="font-bold text-purple-300">敵JG露出カウンター率</div>
+                <div className="text-sm font-black font-mono text-white mt-0.5">
+                  {trend.counterRatePct !== null
+                    ? `${trend.counterRatePct}% (${trend.counterSucceeded}/${trend.counterOpportunities})`
+                    : '該当機会なし'}
+                </div>
+              </div>
+              <div>
+                <div className="font-bold text-amber-300">序盤 4:00 通信簿分布</div>
+                <div className="flex gap-2 font-mono text-[10px] text-stone-200 mt-0.5">
+                  <span>S:{trend.earlyGrades.S}</span>
+                  <span>A:{trend.earlyGrades.A}</span>
+                  <span>B:{trend.earlyGrades.B}</span>
+                  <span>C:{trend.earlyGrades.C}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* オブジェクト60秒前準備の平均と弱点軸 */}
+            <div className="p-2.5 rounded-lg bg-stone-900/70 border border-stone-800 space-y-1.5">
+              <div className="font-bold text-emerald-300">
+                オブジェクト60秒前準備（平均 {trend.objAvgScore !== null ? `${trend.objAvgScore}/3` : '-'}）
+              </div>
+              {trend.objCount === 0 ? (
+                <p className="text-stone-500">対象イベントなし</p>
+              ) : (
+                <div className="space-y-1 text-[10px] font-mono">
+                  <div className="flex justify-between">
+                    <span className={trend.objWeakestAxis === 'buy' ? 'text-rose-300 font-bold' : 'text-stone-300'}>
+                      先行買い物{trend.objWeakestAxis === 'buy' ? ' (弱点)' : ''}
+                    </span>
+                    <span>{trend.objBuyRatePct}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className={trend.objWeakestAxis === 'ward' ? 'text-rose-300 font-bold' : 'text-stone-300'}>
+                      視界設置{trend.objWeakestAxis === 'ward' ? ' (弱点)' : ''}
+                    </span>
+                    <span>{trend.objWardRatePct}%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className={trend.objWeakestAxis === 'survive' ? 'text-rose-300 font-bold' : 'text-stone-300'}>
+                      直前デス回避{trend.objWeakestAxis === 'survive' ? ' (弱点)' : ''}
+                    </span>
+                    <span>{trend.objSurviveRatePct}%</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

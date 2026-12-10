@@ -1295,8 +1295,8 @@ export default function MentorshipHubPanel() {
               type="button"
               onClick={() => {
                 if (activeTab === 'MENTOR' && !canBeMentor) {
-                  alert(
-                    `先輩カードを登録できるのは、定期カスタムに15戦以上参加した「👑 常連」または「🎖️ 経験者」メンバー限定です。\n（現在のステータス: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）\nまずは「弟子カード」を登録して相談したり、定期カスタムへの参加経験を重ねましょう！`
+                  toast.error(
+                    `先輩カードは定期カスタム15戦以上の「👑 常連／🎖️ 経験者」限定です（現在: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）。まずは弟子カードからご参加ください！`
                   );
                   return;
                 }
