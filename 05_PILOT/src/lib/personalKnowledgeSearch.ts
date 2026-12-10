@@ -38,6 +38,8 @@ export interface RankedPersonalKnowledge {
   sourceKind: 'yunika' | 'video' | 'note';
   sourceUrl: string | null;
   libraryUrl: string;
+  createdAt: string | null;
+  publishedLabel: string | null;
   score: number;
 }
 
@@ -112,13 +114,13 @@ const KEYWORDS_MAP: { test: RegExp; terms: string[] }[] = [
   { test: /(フリーズ|プッシュ|ウェーブ|ミニオン|スロープッシュ)/i, terms: ['ウェーブ', 'フリーズ', 'ミニオン', 'プッシュ'] },
   { test: /(ローム|ロテ|寄|寄り)/i, terms: ['ローム', 'ロテート'] },
   { test: /(インベード|カウンタージャングル|カジャ|荒らし|縦割り|敵jg侵入|相手jg)/i, terms: ['インベード', 'カウンタージャングル', '縦割り', '相手jg', 'カジャ'] },
-  { test: /(クリア|周回|ルート|ラプター|ラプタースタート|スマイト|2スマイト|初動|序盤|動き方|フルクリア|3キャンプ|5分)/i, terms: ['クリア', '周回', 'ルート', 'ラプター', 'スマイト', '初動', '序盤', 'フルクリア', '3キャンプ'] },
+  { test: /(クリア|周回|ルート|ラプター|ラプタースタート|中立|中立管理|キャンプ|ファーム|スマイト|2スマイト|初動|序盤|動き方|フルクリア|3キャンプ|5分)/i, terms: ['中立', '中立管理', 'ラプター', 'キャンプ', 'クリア', '周回', 'ルート', 'スマイト', 'フルクリア', '3キャンプ'] },
   { test: /(中盤|終盤|レイト|エンド判断)/i, terms: ['中盤', '終盤', 'エンド'] },
   { test: /(視界|ワード|デワード|レンズ|赤トリ|ピンク|コントロールワード)/i, terms: ['視界', 'ワード', 'レンズ', '赤トリ'] },
   { test: /(集団戦|ポジショニング|エンゲージ|ピール|ファイト)/i, terms: ['集団戦', 'ポジショニング', 'エンゲージ', 'ピール'] },
   { test: /(ガンク|カウンターガンク|カウンターアクション|レベル2ガンク|lv2ガンク)/i, terms: ['ガンク', 'カウンターガンク', 'カウンターアクション'] },
   { test: /(ターン制|ターン|主導権|jg差|ジャングル差|ファーム差|レベル差|負け展開|負けてる|負けレーン)/i, terms: ['ターン', '主導権', 'jg差', 'ファーム差', 'レベル差', '負けてる', '負けレーン'] },
-  { test: /(スカトル|蟹|カニ|グラブ|幼虫|ヘラルド|オブジェクト)/i, terms: ['スカトル', 'カニ', 'グラブ', 'ヘラルド', 'オブジェクト'] },
+  { test: /(スカトル|蟹|カニ|グラブ|幼虫|ヘラルド|オブジェクト)/i, terms: ['スカトル', '蟹', 'カニ', 'グラブ', 'ヘラルド', 'オブジェクト'] },
   { test: /(トレード|オールイン|キルライン|パワースパイク|lv1|lv2|lv3|lv6|レベル)/i, terms: ['トレード', 'オールイン', 'キルライン', 'パワースパイク'] },
   { test: /(ルーン|コンボ|スキル|立ち回り|対面|カウンター|テンポ|マクロ)/i, terms: ['ルーン', 'コンボ', 'スキル', '立ち回り', '対面', 'テンポ', 'マクロ'] },
   { test: /(ザイラ|zyra)/i, terms: ['ザイラ', 'zyra'] },
@@ -505,6 +507,8 @@ export function rankPersonalKnowledge(
         : srcUrl && /youtu(\.be|be\.com)/i.test(srcUrl)
           ? 'video'
           : 'note';
+    const createdAt = record.created_at ? String(record.created_at) : null;
+    const publishedLabel = formatPublishedLabel(createdAt);
 
     scored.push({
       mentionedMatched,
@@ -517,12 +521,15 @@ export function rankPersonalKnowledge(
         sourceKind,
         sourceUrl: srcUrl,
         libraryUrl: `/library?id=${encodeURIComponent(String(record.id))}`,
+        createdAt,
+        publishedLabel,
         score,
       },
     });
   }
 
   // 二段方式: 名指しチャンピオンが質問に含まれる場合、該当知見を最優先グループとして先に並べる
+  let selected: RankedPersonalKnowledge[];
   if (mentionedChampions.length > 0) {
     const primary = scored
       .filter((s) => s.mentionedMatched)
@@ -532,13 +539,38 @@ export function rankPersonalKnowledge(
       .filter((s) => !s.mentionedMatched)
       .sort((a, b) => b.item.score - a.item.score)
       .map((s) => s.item);
-    return [...primary, ...secondary].slice(0, limit);
+    selected = [...primary, ...secondary].slice(0, limit);
+  } else {
+    selected = scored
+      .sort((a, b) => b.item.score - a.item.score)
+      .slice(0, limit)
+      .map((s) => s.item);
   }
 
-  return scored
-    .sort((a, b) => b.item.score - a.item.score)
-    .slice(0, limit)
-    .map((s) => s.item);
+  // ゆにか一般論（マクロ・中立・ガンク・オブジェクト判断等）の専用枠を最低1枠確保:
+  // 関連度しきい値(MIN_RELEVANCE_SCORE)を満たすゆにか記事が存在するのに、
+  // チャンピオン特化動画で全枠が埋まった場合、最下位1枠を最高スコアのゆにか記事に差し替える。
+  if (limit >= 1 && !selected.some((item) => item.sourceKind === 'yunika')) {
+    const bestYunika = scored
+      .filter((s) => s.item.sourceKind === 'yunika')
+      .sort((a, b) => b.item.score - a.item.score)[0]?.item;
+    if (bestYunika) {
+      if (selected.length < limit) {
+        selected = [...selected, bestYunika];
+      } else {
+        selected = [...selected.slice(0, limit - 1), bestYunika];
+      }
+    }
+  }
+
+  return selected;
+}
+
+function formatPublishedLabel(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月`;
 }
 
 function sanitizeForPostgrestIlike(term: string): string {
@@ -572,7 +604,7 @@ export async function searchPersonalKnowledgeFromDb(
     const filterTerms = queryTerms
       .map(sanitizeForPostgrestIlike)
       .filter((t) => t.length >= 2)
-      .slice(0, 8);
+      .slice(0, 12);
 
     if (filterTerms.length === 0 && mentionedChampions.length === 0) return [];
 
@@ -628,11 +660,33 @@ export async function searchPersonalKnowledgeFromDb(
       return (data || []) as PersonalKnowledgeRecord[];
     })();
 
-    const [champRows, keywordRows] = await Promise.all([champPromise, keywordPromise]);
+    // ③ ゆにか記事専用クエリ（created_at が元投稿日で古いため、最新150件の動画記事に埋もれて門前払いされるのを防ぐ）
+    const yunikaPromise = (async (): Promise<PersonalKnowledgeRecord[]> => {
+      if (filterTerms.length === 0) return [];
+      const orClauses = filterTerms.flatMap((t) => [
+        `title.ilike.%${t}%`,
+        `content.ilike.%${t}%`,
+      ]);
+      const { data, error } = await supabase
+        .from('personal_knowledge')
+        .select(SELECT_COLUMNS)
+        .ilike('author', '%ゆにか%')
+        .or(orClauses.join(','))
+        .not('content', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(30);
+      if (error) {
+        console.warn('[personalKnowledgeSearch] ゆにか専用DB取得エラー（続行）:', error.message);
+        return [];
+      }
+      return (data || []) as PersonalKnowledgeRecord[];
+    })();
+
+    const [champRows, keywordRows, yunikaRows] = await Promise.all([champPromise, keywordPromise, yunikaPromise]);
 
     // id で重複排除してマージ
     const mergedMap = new Map<string, PersonalKnowledgeRecord>();
-    for (const row of [...champRows, ...keywordRows]) {
+    for (const row of [...champRows, ...keywordRows, ...yunikaRows]) {
       const key = String(row.id);
       if (!mergedMap.has(key)) mergedMap.set(key, row);
     }

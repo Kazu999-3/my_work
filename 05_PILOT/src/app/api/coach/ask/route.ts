@@ -174,7 +174,8 @@ export async function POST(request: NextRequest) {
       ? matchedLibraryItems
           .map((item, idx) => {
             const kindLabel = item.sourceKind === 'yunika' ? 'ゆにか記事' : '動画知見';
-            return `- [${kindLabel}${idx + 1}] ${item.title}${item.champion ? ` (対象: ${item.champion})` : ''}:\n  抜粋: ${item.excerpt}`;
+            const periodTag = item.publishedLabel ? `・${item.publishedLabel}頃` : '';
+            return `- [${kindLabel}${idx + 1}${periodTag}] ${item.title}${item.champion ? ` (対象: ${item.champion})` : ''}:\n  抜粋: ${item.excerpt}`;
           })
           .join('\n')
       : '';
@@ -186,6 +187,8 @@ export async function POST(request: NextRequest) {
       champion: item.champion,
       author: item.author,
       sourceKind: item.sourceKind,
+      createdAt: item.createdAt,
+      publishedLabel: item.publishedLabel,
     }));
 
     if (sources.length === 0 && librarySources.length === 0) {
@@ -231,7 +234,8 @@ ${trimmedQuestion}
 5. 【厳格】スキル名はRiot公式の正式日本語名（例: ViのQは「真っ向勝負」、Rは「強行突入」）を用い、中国語や不正確な訳語を使用しないこと。
 6. 【厳格】「約何秒」「○○」などの未記入プレースホルダーは絶対に出力せず、具体的な秒数（例: 約8秒）または「スキルの空振り直後」などの具体的な状況を明記すること。
 7. 【論理検証】Q（チャージ突進）とR（確定突入）など、異なるスキルの効果や仕様を混同・混線させないこと。
-8. 【定量的思考原則（参考資料ライブラリより活用）】:
+8. 【時期の扱い】攻略ライブラリ（ゆにか記事・動画知見）に過去の時期（1年以上前など）の記事が含まれる場合、現在のパッチ仕様として断定せず、当時の記事である旨を踏まえつつ「今も通用する原則」と「現行パッチで変わりうる数値・仕様」を分けて伝えること。
+9. 【定量的思考原則（参考資料ライブラリより活用）】:
    - 先出し判断（D1）: 先出しはロールではなくチャンピオンのブラインド耐性で判断する。
    - ターン同期（D4）: 有利トレードやプッシュ後は居座らず、味方とリコールテンポ（ターン）を同期させる。
    - 序盤ダイブ基準（D59）: 序盤のタワーダイブは「3ウェーブ（約15体）を溜めて3:15前後にタワーへ押し込む」具体的目安を持つ。

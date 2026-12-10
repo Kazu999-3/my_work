@@ -244,4 +244,59 @@ describe('personalKnowledgeSearch (Pilot 指示文30・31)', () => {
     assert.ok(terms.includes('序盤'));
     assert.ok(!terms.includes('気をつける'));
   });
+
+  it('SPEC 51: スカトル質問で漢字「蟹」タイトルのゆにか記事がヒットし時期ラベルが付く', () => {
+    const records: PersonalKnowledgeRecord[] = [
+      {
+        id: 501,
+        title: 'JG思考ログ #010 「蟹に命をかけるな！」',
+        content: 'スカトル（蟹）を巡る序盤のファイト判断。レーン主導権がないのに蟹に命をかけると試合が終わる。'.repeat(2),
+        champion: 'Unknown',
+        author: 'ゆにか/Yunika',
+        source_url: 'https://note.com/lol_yunika/n/test10',
+        created_at: '2024-05-15T00:00:00Z',
+        tags: [],
+      },
+    ];
+    const results = rankPersonalKnowledge(records, {
+      query: '序盤のスカトル争いで気をつけることは？',
+      lane: 'TOP',
+      myChampion: 'Darius',
+      enemyChampion: 'Aatrox',
+      limit: 3,
+    });
+    assert.equal(results.length, 1);
+    assert.equal(results[0].sourceKind, 'yunika');
+    assert.equal(results[0].publishedLabel, '2024年5月');
+  });
+
+  it('SPEC 51: ザイラ対Viの中立・ラプター質問でもチャンプ動画に押し出されずゆにか記事が最低1枠入る', () => {
+    const records: PersonalKnowledgeRecord[] = [
+      { id: 601, title: 'ザイラJGフルクリア1', content: 'ザイラのラプタースタートと中立管理の解説動画。'.repeat(3), champion: 'Zyra', source_url: 'https://youtu.be/aaa', created_at: '2026-11-01T00:00:00Z' },
+      { id: 602, title: 'ザイラJGフルクリア2', content: 'ザイラ対Viの序盤ラプター周回と中立管理。'.repeat(3), champion: 'Zyra', source_url: 'https://youtu.be/bbb', created_at: '2026-11-02T00:00:00Z' },
+      { id: 603, title: 'ザイラJGフルクリア3', content: 'ザイラのラプター・中立キャンプ管理ガイド。'.repeat(3), champion: 'Zyra', source_url: 'https://youtu.be/ccc', created_at: '2026-11-03T00:00:00Z' },
+      {
+        id: 604,
+        title: 'JG思考ログ #006 「JG差は中立管理で生まれる！」',
+        content: 'ラプターや中立キャンプの湧き時間を管理するだけでJG差がつく。無理なガンクより中立管理を優先する原則。'.repeat(2),
+        champion: 'Unknown',
+        author: 'ゆにか/Yunika',
+        source_url: 'https://note.com/lol_yunika/n/test06',
+        created_at: '2024-03-10T00:00:00Z',
+      },
+    ];
+    const results = rankPersonalKnowledge(records, {
+      query: 'ザイラ対Viでの中立管理とラプター管理のコツは？',
+      lane: 'JG',
+      myChampion: 'Zyra',
+      myChampionJa: 'ザイラ',
+      enemyChampion: 'Vi',
+      enemyChampionJa: 'ヴァイ',
+      limit: 3,
+    });
+    assert.equal(results.length, 3);
+    assert.ok(results.some((r) => r.sourceKind === 'yunika' && r.id === 604));
+    const yunika = results.find((r) => r.id === 604)!;
+    assert.equal(yunika.publishedLabel, '2024年3月');
+  });
 });

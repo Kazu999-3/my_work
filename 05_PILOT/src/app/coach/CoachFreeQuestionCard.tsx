@@ -11,6 +11,7 @@ interface LibrarySource {
   champion: string | null;
   author?: string | null;
   sourceKind?: 'yunika' | 'video' | 'note';
+  publishedLabel?: string | null;
 }
 
 interface ChatMessage {
@@ -206,7 +207,10 @@ export default function CoachFreeQuestionCard({
                                 : 'bg-emerald-950/40 border-emerald-800/70 text-emerald-200'
                             }`}
                           >
-                            <span className="font-bold opacity-90">{isYunika ? '📘 ゆにか' : '📺 動画'}</span>
+                            <span className="font-bold opacity-90">
+                              {isYunika ? '📘 ゆにか' : '📺 動画'}
+                              {ls.publishedLabel ? `(${ls.publishedLabel})` : ''}
+                            </span>
                             <a
                               href={ls.libraryUrl}
                               target="_blank"
