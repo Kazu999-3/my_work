@@ -581,8 +581,11 @@ export async function runPostGameReview(opts: {
 
             if (ev.victimId === myParticipantId) {
               const phase = evMin <= 10 ? '序盤' : evMin <= 20 ? '中盤' : '終盤';
-              const myFrameStats = pFrames[String(myParticipantId)]?.championStats;
-              const killerFrameStats = pFrames[String(ev.killerId)]?.championStats;
+              // Riot Timeline は frames[fIdx].events（例: 17:00〜17:59）の後に frames[fIdx].participantFrames（18:00）が記録されるため、
+              // イベント発生前のHPを取るには直前フレーム frames[fIdx - 1] を参照する。
+              const preEventPFrames = fIdx > 0 ? (frames[fIdx - 1]?.participantFrames || pFrames) : pFrames;
+              const myFrameStats = preEventPFrames[String(myParticipantId)]?.championStats;
+              const killerFrameStats = preEventPFrames[String(ev.killerId)]?.championStats;
               rawDeaths.push({
                 timestamp: ev.timestamp,
                 min: evMin,
