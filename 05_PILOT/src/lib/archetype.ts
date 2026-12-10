@@ -78,12 +78,12 @@ export function detectChampionArchetype(
 
   // 6. サポート / エンチャンター
   if (tags.includes('Support') && (info?.magic || 0) > (info?.attack || 0)) {
-    const ENCHANTERS = ['lulu', 'nami', 'janna', 'soraka', 'sona', 'milio', 'yuumi', 'renataglasc'];
+    const ENCHANTERS = ['lulu', 'nami', 'janna', 'soraka', 'sona', 'milio', 'yuumi', 'renataglasc', 'renata'];
     if (ENCHANTERS.includes(id)) return 'enchanter';
   }
 
-  // 7. メイジタグ
-  if (tags.includes('Mage')) {
+  // 7. メイジタグ・高魔力メイジ（tags がレーン名のみの場合のフォールバック含む）
+  if (tags.includes('Mage') || id === 'twistedfate' || ((info?.magic || 0) >= 7 && (info?.magic || 0) > (info?.attack || 0))) {
     return 'ap_mage';
   }
 
