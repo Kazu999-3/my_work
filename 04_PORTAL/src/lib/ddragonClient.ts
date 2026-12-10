@@ -10,7 +10,9 @@ let cachedLatestPatch = DDRAGON_FALLBACK_PATCH;
 
 export async function initLatestPatch() {
   try {
-    const res = await fetch("https://ddragon.leagueoflegends.com/api/versions.json");
+    const res = await fetch("https://ddragon.leagueoflegends.com/api/versions.json", {
+      signal: AbortSignal.timeout(8_000),
+    });
     if (res.ok) {
       const versions = await res.json();
       if (Array.isArray(versions) && versions.length > 0 && versions[0]) {

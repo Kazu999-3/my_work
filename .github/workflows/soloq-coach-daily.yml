@@ -16,6 +16,9 @@ on:
     - cron: '23 20 * * *'   # 毎日 05:23 JST（前日夜のランク戦をまとめて振り返り生成）
   workflow_dispatch:
 
+permissions:
+  issues: write
+
 jobs:
   daily-review:
     runs-on: ubuntu-latest
@@ -41,3 +44,18 @@ jobs:
           fi
           echo "count=$(echo "$BODY" | grep -oE '"count":[0-9]+' | head -1)"
           echo "truncated=$(echo "$BODY" | grep -oE '"truncated":(true|false)' | head -1)"
+
+      - name: 失敗をIssueで通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="🚨 定期ジョブ失敗: SoloQ Coach Daily"
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "$TITLE in:title" --json number --jq '.[0].number' || echo "")
+          BODY="SoloQ Coach 日次振り返り生成に失敗しました。\n\n- 実行ログ: $RUN_URL"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "$(printf '%b' "$BODY")"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$(printf '%b' "$BODY")"
+          fi

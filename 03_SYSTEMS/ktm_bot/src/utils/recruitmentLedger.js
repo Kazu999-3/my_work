@@ -5,7 +5,7 @@
  * アトミックな UPSERT による同時押し耐性と SSoT (Single Source of Truth) を実現する。
  */
 
-import { fetchSupabase } from './supabase.js';
+import { fetchSupabase, fetchSupabaseAll } from './supabase.js';
 import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge, getPlayerActiveMark } from './ktmRank.js';
 import { RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier } from './recruitmentStatus.js';
 
@@ -253,7 +253,7 @@ export async function fetchPlayerRowsMap(env, discordIds) {
         'ktm_players',
         `discord_id=in.(${uniqueIds.join(',')})&select=${PLAYER_SELECT}`
       ),
-      fetchSupabase(
+      fetchSupabaseAll(
         env,
         'ktm_match_participants',
         `discord_id=in.(${uniqueIds.join(',')})&select=discord_id,player_name,created_at`

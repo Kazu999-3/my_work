@@ -25,6 +25,9 @@ on:
     - cron: '40 20 * * *'   # 毎日 05:40 JST（前日夜のソロQを取り込む）
   workflow_dispatch:
 
+permissions:
+  issues: write
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -72,3 +75,18 @@ jobs:
           done
           echo "::error::soloq history-sync failed after ${MAX_ATTEMPTS} attempts with HTTP $STATUS: $BODY"
           exit 1
+
+      - name: 失敗をIssueで通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="🚨 定期ジョブ失敗: SoloQ History Sync"
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "$TITLE in:title" --json number --jq '.[0].number' || echo "")
+          BODY="ソロQ試合履歴の定期同期に失敗しました。\n\n- 実行ログ: $RUN_URL"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "$(printf '%b' "$BODY")"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$(printf '%b' "$BODY")"
+          fi

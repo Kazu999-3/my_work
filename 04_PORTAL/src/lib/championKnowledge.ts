@@ -35,12 +35,22 @@ export async function getChampionKnowledge(
 
   const maxNotes = opts.maxNotes ?? 5;
   const maxNoteChars = opts.maxNoteChars ?? 400;
-  const variations = getChampionSearchVariations(champion);
+  const sanitizeOrToken = (s: string) => s.replace(/[,()%*\\]/g, '').trim();
+  const variations = getChampionSearchVariations(champion).map(sanitizeOrToken).filter(Boolean);
+  if (variations.length === 0) return empty;
   const orQuery = variations.map((v) => `champion.ilike.%${v}%`).join(',');
 
   const [{ data: facts }, { data: notes }, { data: corrections }] = await Promise.all([
-    supabase.from('champion_facts').select('*').or(orQuery).limit(1),
-    supabase.from('champion_notes').select('*').or(orQuery).limit(40),
+    supabase
+      .from('champion_facts')
+      .select('champion, patch, strengths, weaknesses, power_spikes, build_runes, full_clear_time, jg_type, jg_description, counter_champions')
+      .or(orQuery)
+      .limit(1),
+    supabase
+      .from('champion_notes')
+      .select('title, body, patch, enemy, source, created_at')
+      .or(orQuery)
+      .limit(40),
     // 一斉ファクトチェックで人間が確定させた訂正情報。ここに差し込むことで
     // 再生成・コーチ助言・マッチアップ分析など全AI生成の共通入口で
     // 同じ誤りを繰り返さないようにする(再発防止)。

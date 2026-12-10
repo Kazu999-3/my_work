@@ -15,11 +15,11 @@ export async function GET() {
       }, { status: 500 });
     }
 
-    // 1. ktm_settings からお気に入り、アイテム辞書、Lolalyticsメタを取得
+    // 1. ktm_settings からお気に入り、アイテム辞書、Lolalyticsメタ、次戦ルールを取得
     const { data: settingsData, error: settingsError } = await supabase
       .from('ktm_settings')
       .select('key, value')
-      .in('key', ['pilot_fav_champions', 'pilot_item_dict', 'lolalytics_lane_meta_stats', 'opgg_lane_meta_stats']);
+      .in('key', ['pilot_fav_champions', 'pilot_item_dict', 'lolalytics_lane_meta_stats', 'opgg_lane_meta_stats', 'pilot_next_match_rule']);
 
     if (settingsError) {
       console.warn('ktm_settings 取得エラー:', settingsError);
@@ -28,6 +28,7 @@ export async function GET() {
     let favorites: string[] = [];
     let itemDict: Record<string, string> = {};
     let laneMeta: any = null;
+    let nextMatchRule: any = null;
 
     if (settingsData) {
       for (const row of settingsData) {
@@ -37,6 +38,8 @@ export async function GET() {
           itemDict = row.value;
         } else if ((row.key === 'lolalytics_lane_meta_stats' || row.key === 'opgg_lane_meta_stats') && row.value && typeof row.value === 'object') {
           laneMeta = row.value;
+        } else if (row.key === 'pilot_next_match_rule' && row.value && typeof row.value === 'object') {
+          nextMatchRule = row.value;
         }
       }
     }
@@ -80,6 +83,7 @@ export async function GET() {
       laneRoles,
       laneMeta,
       opggMeta: laneMeta, // 互換性のため維持
+      nextMatchRule,
     });
   } catch (err: any) {
     console.error('pilot/settings GET エラー:', err);
@@ -156,6 +160,22 @@ export async function PUT(req: Request) {
         return NextResponse.json({ success: true });
       }
       return NextResponse.json({ success: false, error: '無効なlaneRolesデータ形式です' }, { status: 400 });
+    }
+
+    // 次戦ルールのクラウド同期（PC・スマホ・/pregame・/overlay間で共有）
+    if (key === 'nextMatchRule' || key === 'pilot_next_match_rule') {
+      if (value === null) {
+        await supabase.from('ktm_settings').delete().eq('key', 'pilot_next_match_rule');
+        return NextResponse.json({ success: true, nextMatchRule: null });
+      }
+      const { error } = await supabase
+        .from('ktm_settings')
+        .upsert(
+          { key: 'pilot_next_match_rule', value, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
+      if (error) throw error;
+      return NextResponse.json({ success: true, nextMatchRule: value });
     }
 
     return NextResponse.json({ success: false, error: `未対応のキーです: ${key}` }, { status: 400 });

@@ -20,6 +20,8 @@ import {
 
 // 連打・並行アクセスによる二重通知防止用キャッシュ (messageId -> timestamp)
 const lastOneNotifyLock = new Map();
+// 満員成立時の報酬・通知二重発火防止ロック (messageId -> timestamp)
+const fullRewardLock = new Map();
 
 
 // 募集カードの操作（参加・ロール参加・観戦・離脱・締切・削除・編集・代理追加・10人化）。どのボタンにも該当しなかった場合の最後の処理
@@ -206,7 +208,30 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
     }
 
     // 最新のアクティブ参加者一覧を取得してカード metadata を再構築
-    const activeAfter = await fetchActiveParticipants(env, recruitment.id);
+    let activeAfter = await fetchActiveParticipants(env, recruitment.id);
+
+    // 同時押しによる定員超過・ロール重複のレース条件ガード（後着を自動ロールバック）
+    if (auditAction === 'JOIN' && auditStyle !== 'spectate') {
+      const sortByJoinedOrder = (list) =>
+        [...list].sort((a, b) => new Date(a.created_at || a.updated_at || 0).getTime() - new Date(b.created_at || b.updated_at || 0).getTime());
+
+      const nonSpec = sortByJoinedOrder(activeAfter.filter((p) => p.style !== 'spectator'));
+      const overCapacity = nonSpec.length > metadata.maxCount && nonSpec.slice(metadata.maxCount).some((p) => p.discord_id === userId);
+      let roleConflict = false;
+      if (!overCapacity && customId.startsWith('join_role:')) {
+        const targetRole = customId.split(':')[1];
+        const sameRole = sortByJoinedOrder(nonSpec.filter((p) => p.primary_lane === targetRole));
+        if (sameRole.length > 1 && sameRole[0].discord_id !== userId) {
+          roleConflict = true;
+        }
+      }
+      if (overCapacity || roleConflict) {
+        await cancelParticipant(env, { recruitmentId: recruitment.id, discordId: userId }).catch(() => {});
+        activeAfter = await fetchActiveParticipants(env, recruitment.id);
+        auditAction = null;
+      }
+    }
+
     const playerMap = await fetchPlayerRowsMap(env, activeAfter.map((p) => p.discord_id));
     if (playerRow && !playerMap.has(userId)) {
       playerMap.set(userId, playerRow);
@@ -374,8 +399,26 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
   }
 
   // 自動締切 & メンション (チーム分けは手動ボタンで実行)
-  if (metadata.joined.length >= metadata.maxCount && (customId.startsWith('join_any') || customId.startsWith('join_role:'))) {
-    ctx.waitUntil((async () => {
+  // 「満員未満 → 満員到達」の瞬間のみ発火＋同一カード15分ロックで二重報酬を防止
+  const isJustReachedFull =
+    prevJoinedCount < metadata.maxCount &&
+    metadata.joined.length >= metadata.maxCount &&
+    (customId.startsWith('join_any') || customId.startsWith('join_role:'));
+
+  if (isJustReachedFull) {
+    const msgId = interaction.message.id;
+    const nowFull = Date.now();
+    const lastFullAt = fullRewardLock.get(msgId) || 0;
+    const shouldFireFullSideEffects = nowFull - lastFullAt >= 15 * 60 * 1000;
+    if (shouldFireFullSideEffects) {
+      fullRewardLock.set(msgId, nowFull);
+      if (fullRewardLock.size > 200) {
+        const oldestKey = fullRewardLock.keys().next().value;
+        if (oldestKey) fullRewardLock.delete(oldestKey);
+      }
+    }
+
+    if (shouldFireFullSideEffects) ctx.waitUntil((async () => {
       const mentions = [...new Set([metadata.owner, ...metadata.joined])].map(id => `<@${id}>`).join(" ");
 
       // 満員時に参加者の希望レーン状況をまとめて投稿（チーム分けの参考に）。
@@ -429,6 +472,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       try {
         const { fetchPortalAPI } = await import('../../utils/api.js');
         await fetchPortalAPI(env, '/api/bet/recruit-reward', {
+          recruitmentMessageId: interaction.message.id,
           mode: metadata.mode,
           ownerDiscordId: metadata.owner,
           ownerName: metadata.names[metadata.owner],

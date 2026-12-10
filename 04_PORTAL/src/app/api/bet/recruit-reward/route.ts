@@ -14,7 +14,24 @@ export async function POST(req: Request) {
   }
   try {
     const body = await req.json();
-    const { mode, ownerDiscordId, ownerName, joinedDiscordIds, joinedNames } = body;
+    const { recruitmentMessageId, mode, ownerDiscordId, ownerName, joinedDiscordIds, joinedNames } = body;
+
+    // 冪等チェック: 同一募集カード（recruitmentMessageId）への満員ボーナス二重付与をDBレベルで防止
+    if (recruitmentMessageId) {
+      const { data: existingLedger } = await supabase
+        .from('ktm_coin_ledger')
+        .select('id')
+        .eq('reason', 'match_settle')
+        .contains('metadata', { recruitmentMessageId: String(recruitmentMessageId) })
+        .limit(1);
+      if (existingLedger && existingLedger.length > 0) {
+        return NextResponse.json({
+          success: true,
+          alreadyRewarded: true,
+          message: 'この募集の成立ボーナスは既に付与済みです。',
+        });
+      }
+    }
 
     const isCustom = (mode === 'カスタム' || mode === '定期カスタム');
     const ownerReward = isCustom ? 200 : 100;
@@ -34,7 +51,7 @@ export async function POST(req: Request) {
           player: owner,
           newCoins: cur + ownerReward,
           reason: 'match_settle',
-          reasonMetadata: { kind: 'recruit_owner' },
+          reasonMetadata: { kind: 'recruit_owner', ...(recruitmentMessageId ? { recruitmentMessageId: String(recruitmentMessageId) } : {}) },
         });
       }
     }
@@ -64,7 +81,7 @@ export async function POST(req: Request) {
           player: pPlayer,
           newCoins: cur + participantReward,
           reason: 'match_settle',
-          reasonMetadata: { kind: 'recruit_participant' },
+          reasonMetadata: { kind: 'recruit_participant', ...(recruitmentMessageId ? { recruitmentMessageId: String(recruitmentMessageId) } : {}) },
         });
       }
     }

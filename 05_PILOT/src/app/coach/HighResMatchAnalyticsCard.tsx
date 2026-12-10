@@ -1,8 +1,28 @@
 'use client';
 
 import { useState } from 'react';
-import { Crosshair, Map as MapIcon, Skull, Timer, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
-import type { HighResMatchAnalytics } from '@/lib/coachHighResAnalytics';
+import Link from 'next/link';
+import { Crosshair, Map as MapIcon, Skull, Timer, ShieldAlert, CheckCircle2, XCircle, BookOpen } from 'lucide-react';
+import type { HighResMatchAnalytics, DeathCauseCategory } from '@/lib/coachHighResAnalytics';
+
+const DEATH_STUDY_LINK: Record<DeathCauseCategory, { label: string; href: string }> = {
+  tower_dive: {
+    label: 'ダイブ対処を復習',
+    href: `/library?q=${encodeURIComponent('ダイブ')}`,
+  },
+  isolated_catch: {
+    label: '視界・孤立回避を復習',
+    href: `/library?channel=${encodeURIComponent('ゆにか/Yunika')}&q=${encodeURIComponent('ワード')}`,
+  },
+  solo_kill: {
+    label: '1v1・ファイト判断を復習',
+    href: `/library?q=${encodeURIComponent('ファイト')}`,
+  },
+  teamfight_burst: {
+    label: '集団戦立ち回りを復習',
+    href: `/library?channel=${encodeURIComponent('ゆにか/Yunika')}&q=${encodeURIComponent('集団戦')}`,
+  },
+};
 
 const PIN_COLOR: Record<'kill' | 'death' | 'objective' | 'enemy_jg', string> = {
   kill: '#34d399',      // emerald
@@ -134,18 +154,30 @@ export default function HighResMatchAnalyticsCard({
             <p className="text-[11px] text-emerald-400 font-bold">✨ 0デス試合！素晴らしい生存管理です。</p>
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {highRes.deathAutopsies.map((d, i) => (
-                <div key={i} className="p-2 rounded-lg bg-stone-900/80 border border-stone-800 space-y-0.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-black text-stone-100">
-                      <span className="font-mono text-rose-300 mr-1.5">{d.timeStr}</span>
-                      {d.categoryLabel}
-                    </span>
-                    <span className="text-[10px] text-stone-400 font-mono">敵{d.attackersCount}人</span>
+              {highRes.deathAutopsies.map((d, i) => {
+                const study = DEATH_STUDY_LINK[d.category];
+                return (
+                  <div key={i} className="p-2 rounded-lg bg-stone-900/80 border border-stone-800 space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-black text-stone-100">
+                        <span className="font-mono text-rose-300 mr-1.5">{d.timeStr}</span>
+                        {d.categoryLabel}
+                      </span>
+                      <span className="text-[10px] text-stone-400 font-mono">敵{d.attackersCount}人</span>
+                    </div>
+                    <p className="text-[10px] text-stone-400 leading-snug">{d.summary}</p>
+                    {study && (
+                      <Link
+                        href={study.href}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        {study.label}
+                      </Link>
+                    )}
                   </div>
-                  <p className="text-[10px] text-stone-400 leading-snug">{d.summary}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -186,6 +218,14 @@ export default function HighResMatchAnalyticsCard({
                       生{op.noPreDeath ? '○' : '×'}
                     </span>
                     <b className="text-amber-300">{op.prepScore}/3</b>
+                    {op.prepScore <= 1 && (
+                      <Link
+                        href={`/library?channel=${encodeURIComponent('ゆにか/Yunika')}&q=${encodeURIComponent('オブジェクト')}`}
+                        className="text-sky-300 hover:text-sky-200 underline underline-offset-2 font-sans"
+                      >
+                        復習
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}

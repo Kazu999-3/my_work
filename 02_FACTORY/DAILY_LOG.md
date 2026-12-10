@@ -1,5 +1,34 @@
 ## 📅 2026-12-10（木）
 
+### 🔧 【横断仕上げ】Discord Bot・定期GHA・05_PILOT・04_PORTAL 残課題フルパッケージ改善（12:50 JST）
+
+**概要**:
+3領域（Bot＋GHA / 05_PILOT / 04_PORTAL）に残っていた P0 残課題・運用監視漏れ・学習体験ギャップ・Egress/タイムアウトを一括で修正・検証した。
+
+1. **Discord Bot（`ktm_bot`）＆ 定期処理（GHA）**:
+   - `handlers/buttons/recruitCard.js` & `04_PORTAL/api/bet/recruit-reward/route.ts`: 同時押しによる定員超過・ロール重複の後着自動ロールバックを実装。満員ボーナス発火を「未満→満員到達の瞬間」＋15分ロック＋`recruitmentMessageId` による `ktm_coin_ledger` DB 冪等チェックで二重付与を完全防止。
+   - `utils/supabase.js`, `utils/recruitmentLedger.js`, `handlers/ranking.js`: `fetchSupabaseAll()`（Range ページング）を新設し、Bot 側の `ktm_match_participants` / `ktm_matches` 1,000 件切り捨てを解消。
+   - `handlers/modals.js`: 管理者モーダル 2 種（`admin_fix_match_modal`, `admin_adjust_mmr_modal`）を即 `type: 5` 応答＋`ctx.waitUntil` へ改修し Discord 3 秒制限を解消。
+   - `src/index.js`: 定数時間比較 `timingSafeEqualStr` とヘッダー優先抽出 `extractTriggerSecret` を導入し、古い `x-gas-secret` 参照を撤去。
+   - `.github/workflows`（`portal-weekly-crons.yml`, `soloq-coach-daily.yml`, `soloq-history-sync.yml`, `youtube-monitor.yml`）: Worker 5分監視と重複していた日次オンボーディング Cron を停止し、4 本すべてに `if: failure()` 時の GitHub Issue 自動通知（重複起票防止付き）を追加。
+2. **パイロット（`05_PILOT`）**:
+   - `api/pilot/settings/route.ts`, `lib/nextMatchRule.ts`, `app/overlay/page.tsx`: 次戦ルール（`pilot_next_match_rule`）を `ktm_settings` へクラウド同期化し、PC・スマホ・試合中 HUD 間で自動引き継ぎ可能にした。
+   - `app/coach/HighResMatchAnalyticsCard.tsx`: デス原因自動解剖（4分類）とオブジェクト 60 秒前準備不足行から、攻略ライブラリ（ゆにか記事＆関連動画）への直通復習リンクを追加。
+   - `app/library/DailyDigestCard.tsx` & `app/library/page.tsx`: これまで画面導線がなかった `/api/digest`（デイリー解析ダイジェスト）を攻略ライブラリ上部に日付切替付きで新設。
+3. **ポータル（`04_PORTAL`）**:
+   - `lib/championKnowledge.ts` & `lib/coachPostGame.ts`: `.or()` 入力の PostgREST 予約文字サニタイズを追加し、`champion_facts` / `champion_notes` の `select('*')` を必要カラム明示へ変更。
+   - `lib/riot.ts`（9箇所）& `lib/ddragonClient.ts`: 外部 `fetch` に `AbortSignal.timeout(8s/10s)` を統一導入。
+   - `lib/discordRoleSync.ts`: 内部環境変数名（`DISCORD_BOT_TOKEN` 等）のユーザー向けメッセージ露出を除去。
+
+**再利用可能な3行ナレッジ**:
+1. Discord Bot の満員報酬のような副作用は「フロント側（Worker）の遷移条件厳格化＋短時間ロック」だけでなく、サーバー側（Portal）で `recruitmentMessageId` による台帳冪等チェックを併用して初めて二重付与を防げる。
+2. GitHub Actions の失敗通知は新しい Webhook シークレットを増やさず、標準 `GITHUB_TOKEN`＋`issues: write`＋`gh issue list` の重複チェック付き Issue 通知に統一すると保守コストが最小になる。
+3. `05_PILOT` の軽量設定（次戦ルール等）は `ktm_settings`（JSONB key-value）へ相乗りさせれば、新規テーブルやマイグレーションなしで端末間クラウド同期を実現できる。
+
+- `[要検証]`: 満員募集成立時に `ktm_coin_ledger.metadata.recruitmentMessageId` が記録され、同一カード再送時に `alreadyRewarded: true` で弾かれることを次回カスタム募集で確認する。
+- `[継続ウォッチ]`: GHA 失敗時 Issue 自動通知が誤検知せず、障害時のみ確実に起票されるか運用観察する。
+- `[発信候補]`: 「個人開発の Discord Bot × Next.js × GitHub Actions で『同時押し・1,000件上限・3秒制限・サイレント失敗』を一掃した設計パターン集」。
+
 ### 🔬 【05_PILOT】高解像度コーチ分析エンジン 5 機能フルセット実装（Match-V5 追加APIコストゼロ・03:25 JST）
 
 **概要**:

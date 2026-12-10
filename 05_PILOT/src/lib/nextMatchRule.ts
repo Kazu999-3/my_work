@@ -70,6 +70,12 @@ export function saveNextMatchRule(rule: Omit<NextMatchRule, 'savedAt'>): NextMat
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(full));
     } catch {}
+    // クラウド(ktm_settings)へも非同期で同期（PC・スマホ・/overlay間共有）
+    fetch('/api/pilot/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'pilot_next_match_rule', value: full }),
+    }).catch(() => {});
   }
   return full;
 }
@@ -79,4 +85,34 @@ export function clearNextMatchRule(): void {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {}
+  fetch('/api/pilot/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: 'pilot_next_match_rule', value: null }),
+  }).catch(() => {});
+}
+
+/** クラウド保存された次戦ルールを取得し、ローカルより新しければ同期して返す */
+export async function syncNextMatchRuleFromCloud(): Promise<NextMatchRule | null> {
+  const local = loadNextMatchRule();
+  if (typeof window === 'undefined') return local;
+  try {
+    const res = await fetch('/api/pilot/settings', { cache: 'no-store' });
+    if (!res.ok) return local;
+    const data = await res.json();
+    const remote = data?.nextMatchRule as NextMatchRule | null | undefined;
+    if (!remote || typeof remote.actionRule !== 'string') return local;
+
+    const localTs = local?.savedAt ? new Date(local.savedAt).getTime() : 0;
+    const remoteTs = remote.savedAt ? new Date(remote.savedAt).getTime() : 0;
+    if (remoteTs >= localTs) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+      } catch {}
+      return remote;
+    }
+    return local;
+  } catch {
+    return local;
+  }
 }

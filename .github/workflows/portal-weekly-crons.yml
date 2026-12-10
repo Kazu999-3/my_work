@@ -6,8 +6,7 @@ name: Portal Scheduled Crons (Vercel Offload)
 
 on:
   schedule:
-    # 毎日 20:00 JST (11:00 UTC) - オンボーディング自己紹介＆新着チェック（ゴールデンタイムに1日1回だけ実行）
-    - cron: '0 11 * * *'
+    # ※ onboarding-daily (0 11 * * *) は Bot Worker の 5分監視 (intro_watch) と重複するため停止（手動実行は維持）
     # 毎週月曜 09:00 JST (00:00 UTC) - sync-matches
     - cron: '0 0 * * 1'
     # 毎週火曜 00:00 JST (月曜 15:00 UTC) - freshness-check
@@ -32,6 +31,9 @@ on:
 concurrency:
   group: portal-scheduled-crons
   cancel-in-progress: false
+
+permissions:
+  issues: write
 
 jobs:
   run-cron:
@@ -102,3 +104,18 @@ jobs:
           fi
 
           exit $ERR
+
+      - name: 失敗をIssueで通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="🚨 定期ジョブ失敗: Portal Scheduled Crons"
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "$TITLE in:title" --json number --jq '.[0].number' || echo "")
+          BODY="Portal定期Cronの実行に失敗しました。\n\n- 実行ログ: $RUN_URL"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "$(printf '%b' "$BODY")"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$(printf '%b' "$BODY")"
+          fi

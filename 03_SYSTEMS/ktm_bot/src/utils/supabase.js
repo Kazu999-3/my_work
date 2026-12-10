@@ -28,6 +28,25 @@ export async function fetchSupabase(env, table, query = "", method = "GET", body
   return null;
 }
 
+/**
+ * PostgREST の暗黙 1,000 件上限を超えないよう Range ヘッダで全件ページング取得する
+ */
+export async function fetchSupabaseAll(env, table, query = "", { pageSize = 1000, maxPages = 10 } = {}) {
+  const all = [];
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const to = from + pageSize - 1;
+    const rows = await fetchSupabase(env, table, query, "GET", null, {
+      Range: `${from}-${to}`,
+      "Range-Unit": "items",
+    });
+    if (!Array.isArray(rows) || rows.length === 0) break;
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return all;
+}
+
 export async function getPlayersByNames(env, names) {
   if (!names || names.length === 0) return [];
   // PostgREST で in 句を使って取得

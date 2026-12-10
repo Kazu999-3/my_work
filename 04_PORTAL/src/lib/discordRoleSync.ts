@@ -308,7 +308,7 @@ export async function setupDiscordRoles(): Promise<{
     return {
       success: false,
       roles: { new: '', light: '', regular: '', experienced: '', returning: '' },
-      message: 'DISCORD_BOT_TOKEN または DISCORD_GUILD_ID が設定されていません。',
+      message: 'Discord連携の設定が未完了です。管理者に確認してください。',
     };
   }
 

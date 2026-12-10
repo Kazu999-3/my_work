@@ -19,6 +19,27 @@ function normalizeEnv(env) {
   };
 }
 
+// 定数時間でのシークレット比較（タイミング攻撃防止）
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
+
+// ヘッダー（x-bot-trigger-key / Authorization Bearer）優先、後方互換で ?key= も許容
+function extractTriggerSecret(request, url) {
+  const fromHeader = request.headers.get('x-bot-trigger-key');
+  if (fromHeader) return fromHeader;
+  const auth = request.headers.get('authorization');
+  if (auth && auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
+  return url.searchParams.get('key');
+}
+
 export default {
   async fetch(request, rawEnv, ctx) {
     const env = normalizeEnv(rawEnv);
@@ -28,8 +49,8 @@ export default {
     // チャンネル上の既存募集メッセージの本文を最新化するワンショットエンドポイント
     if (url.pathname === '/sync-periodic-content') {
       const expectedSecret = env.BOT_TRIGGER_KEY;
-      const providedSecret = request.headers.get('x-bot-trigger-key') || request.headers.get('x-gas-secret');
-      if (!expectedSecret || !providedSecret || providedSecret !== expectedSecret) {
+      const providedSecret = extractTriggerSecret(request, url);
+      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
         return new Response('Unauthorized', { status: 401 });
       }
       try {
@@ -49,9 +70,9 @@ export default {
 
     // 超軽量自己紹介プリチェック（手動確認用・未処理がある時のみVercelを起動）
     if (url.pathname === '/check-intro-pending' && request.method === 'GET') {
-      const authKey = url.searchParams.get('key');
+      const authKey = extractTriggerSecret(request, url);
       const expectedKey = env.BOT_TRIGGER_KEY;
-      if (!expectedKey || !authKey || authKey !== expectedKey) {
+      if (!expectedKey || !timingSafeEqualStr(authKey, expectedKey)) {
         return new Response(JSON.stringify({ ok: false, error: 'Unauthorized' }), {
           status: 401,
           headers: { 'Content-Type': 'application/json' },
@@ -78,14 +99,14 @@ export default {
 
     // 手動で Scheduled Event をキックする管理者用エンドポイント
     if (url.pathname === '/trigger-scheduled' && request.method === 'GET') {
-      const authKey = url.searchParams.get('key');
+      const authKey = extractTriggerSecret(request, url);
       const expectedKey = env.BOT_TRIGGER_KEY;
       if (!expectedKey) {
         console.error("BOT_TRIGGER_KEY is not configured; rejecting request.");
         return new Response('Unauthorized', { status: 401 });
       }
 
-      if (!authKey || authKey !== expectedKey) {
+      if (!timingSafeEqualStr(authKey, expectedKey)) {
         console.error('Unauthorized trigger attempt');
         return new Response('Unauthorized', { status: 401 });
       }

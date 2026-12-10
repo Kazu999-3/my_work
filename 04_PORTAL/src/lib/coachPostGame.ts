@@ -27,9 +27,15 @@ async function callGemini(prompt: string, cacheKey?: string): Promise<string> {
   });
 }
 
+const sanitizeOrToken = (s: string) => s.replace(/[,()%*\\]/g, '').trim();
+
 async function searchKnowledge(keywords: string[]): Promise<string> {
   if (keywords.length === 0) return '';
-  const expandedKeywords = keywords.flatMap((k) => getChampionSearchVariations(k));
+  const expandedKeywords = keywords
+    .flatMap((k) => getChampionSearchVariations(k))
+    .map(sanitizeOrToken)
+    .filter(Boolean);
+  if (expandedKeywords.length === 0) return '';
 
   const champOr = expandedKeywords.map((k) => `champion.ilike.%${k}%`).join(',');
   const { data: champData } = await supabase
@@ -76,7 +82,8 @@ async function searchMatchupSentinel(champion: string): Promise<string> {
     console.warn('[coachPostGame] getChampionKnowledge失敗、matchup_sentinelにフォールバック:', e);
   }
 
-  const variations = getChampionSearchVariations(champion);
+  const variations = getChampionSearchVariations(champion).map(sanitizeOrToken).filter(Boolean);
+  if (variations.length === 0) return '';
   const champQueries = variations.map((v) => `champion.ilike.%${v}%`).join(',');
 
   const { data: globalData } = await supabase
@@ -117,7 +124,8 @@ async function searchMatchupSentinel(champion: string): Promise<string> {
 
 async function fetchPowerSpikeContext(champion: string): Promise<string> {
   if (!champion) return '';
-  const variations = getChampionSearchVariations(champion);
+  const variations = getChampionSearchVariations(champion).map(sanitizeOrToken).filter(Boolean);
+  if (variations.length === 0) return '';
   const orQuery = variations.map((v) => `champion.ilike.%${v}%`).join(',');
 
   const { data } = await supabase

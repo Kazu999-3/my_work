@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { loadNextMatchRule } from "@/lib/nextMatchRule";
+import { loadNextMatchRule, syncNextMatchRuleFromCloud, type NextMatchRule } from "@/lib/nextMatchRule";
 import Image from "next/image";
 import { getChampIcon } from "@/lib/ddragonClient";
 import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles } from "lucide-react";
@@ -57,6 +57,15 @@ export default function OverlayPage() {
   }, [data]);
   const [lastUpdated, setLastUpdated] = useState<number>(Date.now());
   const [compact, setCompact] = useState<boolean>(false);
+  const [nextRule, setNextRule] = useState<NextMatchRule | null>(null);
+
+  // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
+  useEffect(() => {
+    setNextRule(loadNextMatchRule());
+    syncNextMatchRuleFromCloud().then((r) => {
+      if (r) setNextRule(r);
+    });
+  }, []);
 
   // M キーでミニモード/通常モードをトグル切替
   useEffect(() => {
@@ -294,20 +303,16 @@ export default function OverlayPage() {
         </div>
 
         {/* 🎯 試合後・試合前から引き継いだ次戦ルール（HUD常時表示） */}
-        {(() => {
-          const rule = loadNextMatchRule();
-          if (!rule) return null;
-          return (
-            <div className="mt-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-emerald-500/35 bg-slate-950/85 px-3.5 py-1 shadow-[0_4px_16px_rgba(16,185,129,0.18)] backdrop-blur-md pointer-events-auto">
-              <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
-                🎯 次戦ルール
-              </span>
-              <span className="text-[11px] font-bold text-white truncate" title={rule.actionRule}>
-                {rule.title}: {rule.actionRule}
-              </span>
-            </div>
-          );
-        })()}
+        {nextRule && (
+          <div className="mt-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-emerald-500/35 bg-slate-950/85 px-3.5 py-1 shadow-[0_4px_16px_rgba(16,185,129,0.18)] backdrop-blur-md pointer-events-auto">
+            <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
+              🎯 次戦ルール
+            </span>
+            <span className="text-[11px] font-bold text-white truncate" title={nextRule.actionRule}>
+              {nextRule.title}: {nextRule.actionRule}
+            </span>
+          </div>
+        )}
 
         {/* 🧠 HUD リアルタイム戦況インサイトバッジ */}
         {tacticalInsight && (

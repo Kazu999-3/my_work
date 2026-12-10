@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, X, Undo2 } from "lucide-react";
 import LibraryControls from "./_library/LibraryControls";
+import DailyDigestCard from "./DailyDigestCard";
 import ArticleCard from "./_library/ArticleCard";
 import ArticleDetailModal from "./_library/ArticleDetailModal";
 import type { ArticleDetail, ArticleItem, LibraryCategory, LibrarySort, LibraryLane } from "./_library/types";
@@ -238,6 +239,8 @@ function LibraryApp() {
             YouTube・X・コーチングノートから収集・構造化した戦術知見のアーカイブです。レーンやチャンネル、キーワードで検索して確認できます。
           </p>
         </div>
+
+        <DailyDigestCard />
 
         <LibraryControls
           activeCategory={activeCategory}
