@@ -38,6 +38,21 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
         {/* 左側: メインタブ（目的直結の4択のみ常時表示） */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
+            onClick={() => {
+              setLane('JG');
+              setQuality('determined');
+            }}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition ${
+              lane === 'JG' && quality === 'determined'
+                ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-sm'
+                : 'bg-amber-950/40 border-amber-700/60 text-amber-300 hover:bg-amber-900/40'
+            }`}
+            title="JG（メインプール）かつチャンピオン確定済みの記事に一発絞り込み"
+          >
+            未承認×JG確定
+          </button>
+
+          <button
             onClick={() => setQuality('')}
             title="全審査対象記事（確定・複数・未定の合計と一致します）"
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
@@ -233,8 +248,42 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
         </div>
       )}
 
-      {/* 下段: レーン絞り込みタブ ＆ 件数サマリー */}
-      <div className="pt-2 border-t border-zinc-800/60 flex flex-wrap items-center justify-between gap-2">
+      {/* 下段: 件数サマリー（レーン・主力抽出は詳細フィルタ展開時のみ表示してファーストビューを圧縮） */}
+      <div className="pt-2 border-t border-zinc-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="text-[11px] font-bold text-zinc-300 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+          <span>{showAdvanced ? 'レーン・主力チャンプ絞り込みを閉じる' : 'レーン・主力チャンプでさらに絞り込む'}</span>
+          {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+
+        {/* 件数サマリー & フィルターリセット */}
+        <div className="flex items-center gap-2 text-xs">
+          {(channel || lane !== 'ALL' || searchQuery || type || quality) && (
+            <button
+              onClick={() => {
+                setChannel('');
+                setLane('ALL');
+                setSearchQuery('');
+                setType('');
+                setQuality('');
+              }}
+              className="text-amber-400/80 hover:text-amber-300 text-[11px] underline cursor-pointer"
+            >
+              すべて解除
+            </button>
+          )}
+          <span className="text-zinc-400 text-xs">
+            表示中: <b className="text-amber-300 font-mono">{total}</b>件 / 全体: <span className="font-mono">{totalAll}</span>件
+          </span>
+        </div>
+      </div>
+
+      {showAdvanced && (
+      <div className="pt-2 border-t border-zinc-800/60 space-y-2">
         <div className="flex flex-wrap items-center gap-1">
           <button
             onClick={() => setLane('ALL')}
@@ -264,28 +313,6 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             );
           })}
         </div>
-
-        {/* 件数サマリー & フィルターリセット */}
-        <div className="flex items-center gap-2 text-xs">
-          {(channel || lane !== 'ALL' || searchQuery || type || quality) && (
-            <button
-              onClick={() => {
-                setChannel('');
-                setLane('ALL');
-                setSearchQuery('');
-                setType('');
-                setQuality('');
-              }}
-              className="text-amber-400/80 hover:text-amber-300 text-[11px] underline cursor-pointer"
-            >
-              すべて解除
-            </button>
-          )}
-          <span className="text-zinc-400 text-xs">
-            表示中: <b className="text-amber-300 font-mono">{total}</b>件 / 全体: <span className="font-mono">{totalAll}</span>件
-          </span>
-        </div>
-      </div>
 
       {/* 主力チャンプ即時抽出チップバー */}
       <div className="pt-2 border-t border-zinc-800/40 flex flex-wrap items-center gap-1.5 text-xs">
@@ -332,6 +359,8 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
           </button>
         )}
       </div>
+      </div>
+      )}
     </div>
   );
 }

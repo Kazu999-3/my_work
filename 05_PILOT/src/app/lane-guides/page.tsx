@@ -1,12 +1,12 @@
 'use client';
 
-import InlineBold from "@/components/InlineBold";
+import LiteMarkdown from "@/components/LiteMarkdown";
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { 
-  BookOpen, Sparkles, RefreshCw, ChevronRight, Layers, 
-  Clock, ExternalLink, Compass, Swords, Shield, Zap, Filter
+  BookOpen, Sparkles, RefreshCw, Compass, ChevronRight, ChevronDown, ChevronUp,
+  ExternalLink, Swords, Search, X
 } from 'lucide-react';
 import LaneGuideOptimizeModal from './_parts/LaneGuideOptimizeModal';
 
@@ -40,6 +40,8 @@ function LaneGuidesApp() {
     }
   }, []);
   const [activeSectionFilter, setActiveSectionFilter] = useState<string>('ALL');
+  const [chapterQuery, setChapterQuery] = useState<string>('');
+  const [openChapterIds, setOpenChapterIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isOptimizeModalOpen, setIsOptimizeModalOpen] = useState(false);
@@ -122,11 +124,24 @@ function LaneGuidesApp() {
     }));
   }, [sections]);
 
-  // フィルタリングされたセクション
+  // レーン切替時は第1章のみ初期展開（SPEC 53: 30画面超の全章展開を解消）
+  useEffect(() => {
+    if (sections.length > 0) {
+      setOpenChapterIds(new Set([sections[0].id]));
+    } else {
+      setOpenChapterIds(new Set());
+    }
+  }, [activeLane, sections.length]);
+
+  // フィルタリングされたセクション（章内検索対応）
   const displayedSections = useMemo(() => {
-    if (activeSectionFilter === 'ALL') return sections;
-    return sections.filter((s) => s.id === activeSectionFilter);
-  }, [sections, activeSectionFilter]);
+    let list = activeSectionFilter === 'ALL' ? sections : sections.filter((s) => s.id === activeSectionFilter);
+    const q = chapterQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter((s) => s.title.toLowerCase().includes(q) || s.content.toLowerCase().includes(q));
+    }
+    return list;
+  }, [sections, activeSectionFilter, chapterQuery]);
 
   return (
     <div className="min-h-screen bg-[#101012] text-zinc-100 flex flex-col font-sans">
@@ -280,64 +295,134 @@ function LaneGuidesApp() {
                   <h1 className="text-lg sm:text-xl font-black text-zinc-100">
                     {currentGuide.title}
                   </h1>
-                  <button
-                    onClick={() => setIsOptimizeModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 hover:border-amber-500/50 text-amber-300 text-xs font-black transition cursor-pointer shadow-sm"
-                    title="第8章の蓄積知見を体系的各章へ統合・再構築"
-                  >
-                    <Sparkles size={13} className="text-amber-400" />
-                    <span>🧠 AIガイド最適化・再構築</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (openChapterIds.size >= displayedSections.length) {
+                          setOpenChapterIds(displayedSections.length > 0 ? new Set([displayedSections[0].id]) : new Set());
+                        } else {
+                          setOpenChapterIds(new Set(displayedSections.map((s) => s.id)));
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-bold transition cursor-pointer"
+                    >
+                      {openChapterIds.size >= displayedSections.length ? '第1章のみに戻す' : '全章を展開'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 章内検索バー */}
+                <div className="relative mt-3">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={chapterQuery}
+                    onChange={(e) => setChapterQuery(e.target.value)}
+                    placeholder="章内キーワード検索（例: スカトル、レベル3、ガンク、ドラゴン...）"
+                    className="w-full pl-9 pr-8 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
+                  />
+                  {chapterQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setChapterQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* 章ごとの構造化カード一覧 */}
-              {displayedSections.map((sec) => {
-                const lines = sec.content.split('\n').map((l) => l.trim()).filter(Boolean);
-                const emptyMentionCount = lines.filter((l) => l.includes('※該当言及なし')).length;
-                const substantiveLines = lines.filter((l) => !l.includes('※該当言及なし') && !l.startsWith('###'));
-                const isMostlyEmpty = emptyMentionCount >= 3 && substantiveLines.length === 0;
+              {/* 章ごとのアコーディオンカード一覧 */}
+              {displayedSections.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between gap-2 text-xs text-zinc-400">
+                  <span>「{chapterQuery}」に一致する章が見つかりませんでした。</span>
+                  <button
+                    type="button"
+                    onClick={() => { setChapterQuery(''); setActiveSectionFilter('ALL'); }}
+                    className="text-amber-300 font-bold hover:underline cursor-pointer"
+                  >
+                    検索をリセット
+                  </button>
+                </div>
+              ) : displayedSections.map((sec) => {
+                const rawLines = sec.content.split('\n');
+                const cleanedLines = rawLines.filter((l) => !/※該当言及なし|情報不足/.test(l));
+                const emptyMentionCount = rawLines.length - cleanedLines.length;
+                const cleanedContent = cleanedLines.join('\n').trim();
+                const isMostlyEmpty = !cleanedContent;
+                const isExpanded = Boolean(chapterQuery.trim()) || openChapterIds.has(sec.id);
 
                 return (
                   <section
                     key={sec.id}
                     id={sec.id}
-                    className="bg-zinc-900 border border-zinc-800 hover:border-zinc-700/80 rounded-2xl p-5 sm:p-6 shadow-sm transition space-y-3 scroll-mt-20"
+                    className="bg-zinc-900 border border-zinc-800 hover:border-zinc-700/80 rounded-2xl shadow-sm transition scroll-mt-20 overflow-hidden"
                   >
-                    <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2.5 gap-2">
-                      <h2 className="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2">
-                        <span className="w-1.5 h-4 bg-amber-500 rounded-full inline-block" />
-                        <span>{sec.title}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenChapterIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(sec.id)) next.delete(sec.id);
+                          else next.add(sec.id);
+                          return next;
+                        })
+                      }
+                      className="w-full flex items-center justify-between px-5 py-3.5 text-left gap-2 cursor-pointer hover:bg-zinc-850/60"
+                    >
+                      <h2 className="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2 min-w-0">
+                        <span className="w-1.5 h-4 bg-amber-500 rounded-full shrink-0" />
+                        <span className="break-words">{sec.title}</span>
                       </h2>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isMostlyEmpty && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        {emptyMentionCount > 0 && (
                           <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-bold">
-                            該当なし {emptyMentionCount}件
+                            該当なし {emptyMentionCount}件省略
                           </span>
                         )}
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-500 font-mono border border-zinc-800">
-                          CHAPTER #{sec.index + 1}
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 font-mono border border-zinc-800">
+                          第{sec.index + 1}章
                         </span>
+                        {isExpanded ? <ChevronUp size={16} className="text-zinc-400" /> : <ChevronDown size={16} className="text-zinc-400" />}
                       </div>
-                    </div>
+                    </button>
 
-                    {isMostlyEmpty ? (
-                      <details className="text-xs text-zinc-400">
-                        <summary className="cursor-pointer font-bold text-zinc-400 hover:text-zinc-200 select-none">
-                          現在この章に該当する言及はありません（{emptyMentionCount}項目を折りたたんでいます・クリックで展開）
-                        </summary>
-                        <div className="mt-3 text-xs text-zinc-400 leading-relaxed whitespace-pre-wrap font-sans space-y-2 border-t border-zinc-800/70 pt-3">
-                          <InlineBold text={sec.content} />
-                        </div>
-                      </details>
-                    ) : (
-                      <div className="text-xs sm:text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap font-sans space-y-3">
-                        <InlineBold text={sec.content} />
+                    {isExpanded && (
+                      <div className="px-5 pb-5 pt-2 border-t border-zinc-800/80">
+                        {isMostlyEmpty ? (
+                          <p className="text-xs text-zinc-400">
+                            現在この章には実戦知見が未蓄積です（該当なし {emptyMentionCount}項目）。
+                          </p>
+                        ) : (
+                          <LiteMarkdown
+                            text={cleanedContent}
+                            className="text-xs sm:text-sm text-zinc-200 leading-relaxed space-y-2"
+                          />
+                        )}
                       </div>
                     )}
                   </section>
                 );
               })}
+
+              {/* 管理アクション（最下部折りたたみへ移管） */}
+              <details className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-xs text-zinc-400">
+                <summary className="cursor-pointer font-bold text-zinc-300 hover:text-white select-none">
+                  管理操作（AIガイド最適化・再構築）
+                </summary>
+                <div className="pt-3 flex items-center justify-between gap-2 flex-wrap">
+                  <span>第8章の蓄積知見を各章へ統合・再構築します。</span>
+                  <button
+                    onClick={() => setIsOptimizeModalOpen(true)}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition cursor-pointer"
+                  >
+                    <Sparkles size={13} className="text-amber-400" />
+                    <span>AIガイド最適化・再構築を開く</span>
+                  </button>
+                </div>
+              </details>
 
               {/* 🧭 ガイド末尾の深掘り・AI相談フッター */}
               <div className="bg-gradient-to-r from-amber-500/10 via-zinc-900 to-cyan-500/10 border border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

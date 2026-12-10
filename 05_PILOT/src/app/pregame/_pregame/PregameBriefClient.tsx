@@ -249,8 +249,8 @@ export default function PregameBriefClient() {
         setIsLiveActive(false);
         setDetectMessage(
           data.isPreMatch
-            ? 'ℹ️ 現在試合外のため未検出です（サンプルを表示中）'
-            : 'ℹ️ ライブ試合が見つかりませんでした（サンプルを表示中）'
+            ? '現在試合外のため未検出です（手動またはサンプル表示中）'
+            : 'ライブ試合が見つかりませんでした（手動またはサンプル表示中）'
         );
       }
     } catch (e: any) {
@@ -358,81 +358,60 @@ export default function PregameBriefClient() {
   }, [myChamp, enemyChamp]);
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 pb-16 selection:bg-amber-500/20">
-      {/* 🚀 ファーストビュー最優先: スティッキー操作バー */}
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200/90 px-3 py-2.5 shadow-xs">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-16 selection:bg-amber-950/350/20">
+      {/* 🚀 ファーストビュー最優先: 操作バー（SPEC 53: ダークテーマ統一・重複サンプル警告1本化） */}
+      <div className="sticky top-0 z-30 bg-zinc-950/95 backdrop-blur border-b border-zinc-800 px-3 py-2.5 shadow-xs">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full shrink-0 animate-pulse bg-emerald-500" />
-            <h1 className="text-xs sm:text-sm font-black tracking-tight truncate">
-              ⚡ 試合前ブリーフ <span className="text-[10px] text-stone-500 font-bold hidden sm:inline">(/pregame)</span>
+            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isLiveActive ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} />
+            <h1 className="text-xs sm:text-sm font-black tracking-tight text-white truncate">
+              試合前ブリーフ
             </h1>
             <span
               className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${
                 isLiveActive
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70'
                   : riotIdLoaded && !riotId
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-stone-100 text-stone-700 border-stone-300'
+                  ? 'bg-amber-950/60 text-amber-300 border-amber-700/70'
+                  : 'bg-zinc-900 text-amber-300 border-zinc-700'
               }`}
             >
               {isLiveActive
-                ? '🔴 ライブ検出済'
+                ? 'ライブ検出済'
                 : riotIdLoaded && !riotId
-                ? '⚠️ Riot ID未登録'
-                : 'ℹ️ 試合未検出'}
+                ? 'Riot ID未登録'
+                : 'サンプル表示中'}
             </span>
-            {!isLiveActive && (
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 bg-amber-100 text-amber-950 border border-amber-300">
-                サンプル表示中
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => runLiveMatchScan()}
               disabled={autoDetecting}
-              className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-black transition flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-xl bg-amber-950/350 hover:bg-amber-400 text-zinc-950 text-xs font-black transition flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
               title="ライブゲームを再検出"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${autoDetecting ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{autoDetecting ? '検出中...' : '再検出'}</span>
+              <span>{autoDetecting ? '検出中...' : '再検出'}</span>
             </button>
 
             <button
               onClick={() => setShowManualEditor(!showManualEditor)}
-              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold border border-stone-200 transition flex items-center gap-1 cursor-pointer"
+              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-700 transition flex items-center gap-1 cursor-pointer"
               title="チャンピオン手動設定"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">手動設定</span>
             </button>
-
-            <Link
-              href="/mypool"
-              className="px-2 py-1.5 rounded-xl text-rose-600 hover:text-rose-800 hover:bg-rose-50 text-xs font-bold transition flex items-center gap-0.5"
-              title="メインJG 6体の苦手対面トップ3と対策要点"
-            >
-              <span>🎯 マイプール</span>
-            </Link>
-
-            <Link
-              href="/coach"
-              className="px-2 py-1.5 rounded-xl text-stone-500 hover:text-stone-900 text-xs font-bold transition flex items-center gap-0.5"
-            >
-              <span>コーチ</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
           </div>
         </div>
 
         {riotIdLoaded && riotId && !isLiveActive && (
           <div className="max-w-4xl mx-auto mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-            <div className="flex items-center gap-1.5 font-bold text-stone-600">
+            <div className="flex items-center gap-1.5 font-bold text-zinc-400">
               <Radio
                 className={`w-3 h-3 shrink-0 ${
-                  isPollingActive ? 'text-emerald-600 animate-pulse' : 'text-stone-400'
+                  isPollingActive ? 'text-emerald-400 animate-pulse' : 'text-zinc-500'
                 }`}
               />
               <span>
@@ -446,17 +425,10 @@ export default function PregameBriefClient() {
             <button
               type="button"
               onClick={() => setPollingEnabled((v) => !v)}
-              className="px-2 py-0.5 rounded-lg border border-stone-300 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold transition cursor-pointer"
+              className="px-2 py-0.5 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold transition cursor-pointer"
             >
               {pollingEnabled ? '自動検出を止める' : '自動検出を再開'}
             </button>
-          </div>
-        )}
-
-        {detectMessage && (
-          <div className="max-w-4xl mx-auto mt-1.5 text-[10px] font-bold text-stone-600 flex items-center gap-1 truncate">
-            <Radio className="w-3 h-3 text-amber-500 shrink-0" />
-            <span className="truncate">{detectMessage}</span>
           </div>
         )}
       </div>
@@ -464,13 +436,13 @@ export default function PregameBriefClient() {
       <main className="max-w-4xl mx-auto p-3 sm:p-5 space-y-4">
         {/* 🎯 試合後処方箋から引き継いだ次戦ルール（PDCA連携） */}
         {nextMatchRule && (
-          <section className="rounded-2xl p-3.5 sm:p-4 border border-amber-400 bg-amber-50/95 shadow-xs space-y-2">
+          <section className="rounded-2xl p-3.5 sm:p-4 border border-amber-600/60 bg-amber-950/40 shadow-xs space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black">
+                <span className="px-2 py-0.5 rounded-md bg-amber-950/350 text-white text-[10px] font-black">
                   🎯 試合後から引き継いだ次戦ルール
                 </span>
-                <span className="text-xs sm:text-sm font-black text-stone-900">{nextMatchRule.title}</span>
+                <span className="text-xs sm:text-sm font-black text-zinc-100">{nextMatchRule.title}</span>
               </div>
               <button
                 type="button"
@@ -478,20 +450,20 @@ export default function PregameBriefClient() {
                   clearNextMatchRule();
                   setNextMatchRule(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-bold text-stone-700 transition cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-700 text-[11px] font-bold text-zinc-300 transition cursor-pointer"
               >
                 ✓ 意識できた・クリア
               </button>
             </div>
-            <p className="text-xs sm:text-sm font-bold text-stone-800 leading-relaxed">
+            <p className="text-xs sm:text-sm font-bold text-zinc-200 leading-relaxed">
               {nextMatchRule.actionRule}
             </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
               <span className="font-mono">根拠: {nextMatchRule.triggerEvidence}</span>
               {nextMatchRule.studyUrl && (
                 <Link
                   href={nextMatchRule.studyUrl}
-                  className="text-sky-700 hover:text-sky-900 font-bold underline"
+                  className="text-sky-300 hover:text-sky-200 font-bold underline"
                 >
                   📘 {nextMatchRule.studyLabel || 'ゆにか記事で復習'} ↗
                 </Link>
@@ -509,12 +481,12 @@ export default function PregameBriefClient() {
         <section
           className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs space-y-2 ${
             riotIdLoaded && !riotId
-              ? 'bg-amber-50/90 border-amber-400'
-              : 'bg-white border-stone-200/90'
+              ? 'bg-amber-950/40 border-amber-600/60'
+              : 'bg-zinc-900 border-zinc-800'
           }`}
         >
           {riotIdLoaded && !riotId && (
-            <div className="flex items-start gap-2 text-xs font-bold text-amber-950">
+            <div className="flex items-start gap-2 text-xs font-bold text-amber-200">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <p>
                 Riot IDが未登録です。下の入力欄に「名前#タグ」を登録すると、自動でライブ試合を検出します（コーチ画面と共通保存）。
@@ -525,7 +497,7 @@ export default function PregameBriefClient() {
           <form onSubmit={handleSaveRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
             <label
               htmlFor="pregame-riot-id"
-              className="text-[11px] font-black text-stone-700 shrink-0 flex items-center gap-1"
+              className="text-[11px] font-black text-zinc-300 shrink-0 flex items-center gap-1"
             >
               <Search className="w-3.5 h-3.5 text-amber-600" />
               <span>自分の Riot ID</span>
@@ -540,33 +512,37 @@ export default function PregameBriefClient() {
                 if (riotIdError) setRiotIdError(null);
               }}
               placeholder="名前#JP1"
-              className="flex-1 bg-white border border-stone-300 rounded-xl px-3 py-1.5 text-xs font-bold text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
+              className="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
             />
             <button
               type="submit"
               disabled={autoDetecting}
-              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50"
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50 ${
+                riotId && riotIdDraft.trim() === riotId
+                  ? 'bg-amber-950/350 hover:bg-amber-400 text-zinc-950'
+                  : 'bg-emerald-600 hover:bg-emerald-950/350 text-white'
+              }`}
             >
-              {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : '保存して自動検出'}
+              {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : 'IDを保存して検出'}
             </button>
           </form>
 
           {riotIdError && (
-            <p className="text-[11px] font-bold text-rose-600">{riotIdError}</p>
+            <p className="text-[11px] font-bold text-rose-400">{riotIdError}</p>
           )}
         </section>
 
         {/* 手動設定パネル（折りたたみドロワー） */}
         {showManualEditor && (
-          <section className="bg-white rounded-2xl p-4 border border-amber-500/40 shadow-xs space-y-4 animate-in fade-in duration-150">
+          <section className="bg-zinc-900 rounded-2xl p-4 border border-amber-500/40 shadow-xs space-y-4 animate-in fade-in duration-150">
             <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-              <h2 className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+              <h2 className="text-xs font-black text-amber-200 flex items-center gap-1.5">
                 <SlidersHorizontal className="w-4 h-4 text-amber-500" />
                 <span>対面 ＆ 各レーン顔ぶれ手動設定</span>
               </h2>
               <button
                 onClick={() => setShowManualEditor(false)}
-                className="text-xs text-stone-400 hover:text-stone-700 font-bold"
+                className="text-xs text-stone-400 hover:text-zinc-300 font-bold"
               >
                 ✕ 閉じる
               </button>
@@ -574,7 +550,7 @@ export default function PregameBriefClient() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-bold text-stone-600 block mb-1">
+                <label className="text-[11px] font-bold text-zinc-400 block mb-1">
                   🌲 自分ジャングラー
                 </label>
                 <ChampSelect
@@ -584,7 +560,7 @@ export default function PregameBriefClient() {
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-stone-600 block mb-1">
+                <label className="text-[11px] font-bold text-zinc-400 block mb-1">
                   ⚔️ 敵ジャングラー
                 </label>
                 <ChampSelect
@@ -601,8 +577,8 @@ export default function PregameBriefClient() {
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(['TOP', 'MID'] as const).map((lKey) => (
-                  <div key={lKey} className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1.5">
-                    <span className="text-[10px] font-black text-stone-700">{lKey}</span>
+                  <div key={lKey} className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1.5">
+                    <span className="text-[10px] font-black text-zinc-300">{lKey}</span>
                     <div className="flex items-center gap-1">
                       <input
                         type="text"
@@ -614,7 +590,7 @@ export default function PregameBriefClient() {
                           }))
                         }
                         placeholder="味方"
-                        className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                        className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
                       />
                       <span className="text-[10px] text-stone-400 font-bold">vs</span>
                       <input
@@ -627,13 +603,13 @@ export default function PregameBriefClient() {
                           }))
                         }
                         placeholder="敵"
-                        className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                        className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
                       />
                     </div>
                   </div>
                 ))}
-                <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1.5">
-                  <span className="text-[10px] font-black text-stone-700">BOT (ADC + SUP)</span>
+                <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1.5">
+                  <span className="text-[10px] font-black text-zinc-300">BOT (ADC + SUP)</span>
                   <div className="flex items-center gap-1">
                     <input
                       type="text"
@@ -642,7 +618,7 @@ export default function PregameBriefClient() {
                         setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, ally: e.target.value } }))
                       }
                       placeholder="味方ADC"
-                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
                     />
                     <span className="text-[10px] text-stone-400 font-bold">vs</span>
                     <input
@@ -652,7 +628,7 @@ export default function PregameBriefClient() {
                         setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemy: e.target.value } }))
                       }
                       placeholder="敵ADC"
-                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
                     />
                   </div>
                   <div className="flex items-center gap-1">
@@ -663,7 +639,7 @@ export default function PregameBriefClient() {
                         setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, allySup: e.target.value } }))
                       }
                       placeholder="味方SUP"
-                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
                     />
                     <span className="text-[10px] text-stone-400 font-bold">vs</span>
                     <input
@@ -673,7 +649,7 @@ export default function PregameBriefClient() {
                         setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemySup: e.target.value } }))
                       }
                       placeholder="敵SUP"
-                      className="w-1/2 bg-white border border-stone-200 rounded px-2 py-1 text-xs font-bold"
+                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
                     />
                   </div>
                 </div>
@@ -683,11 +659,11 @@ export default function PregameBriefClient() {
         )}
 
         {/* 1. ヘッダー：自分JG vs 敵JG */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-3">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
           {!isLiveActive && (
-            <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300/80 text-amber-950 px-3 py-1.5 rounded-xl text-[11px] font-bold">
+            <div className="flex items-center justify-between gap-2 bg-amber-950/35 border border-amber-700/60/80 text-amber-200 px-3 py-1.5 rounded-xl text-[11px] font-bold">
               <span>📋 サンプル表示中 — 試合が検出されると実際の顔ぶれに自動で切り替わります</span>
-              <span className="text-[10px] font-black text-amber-700 shrink-0">未検出</span>
+              <span className="text-[10px] font-black text-amber-300 shrink-0">未検出</span>
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
@@ -703,10 +679,10 @@ export default function PregameBriefClient() {
               />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider block">
+              <span className="text-[10px] font-black text-amber-200 uppercase tracking-wider block">
                 自分 JG
               </span>
-              <div className="text-sm sm:text-base font-black text-stone-900 truncate">
+              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
                 {getChampionJaName(myChamp)}
               </div>
               <span className="text-[10px] text-stone-400 font-mono">{myChamp}</span>
@@ -714,7 +690,7 @@ export default function PregameBriefClient() {
           </div>
 
           <div className="text-center px-2 shrink-0">
-            <span className="text-xs font-black text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/30">
+            <span className="text-xs font-black text-amber-500 bg-amber-950/350/10 px-2.5 py-1 rounded-full border border-amber-500/30">
               VS
             </span>
           </div>
@@ -722,10 +698,10 @@ export default function PregameBriefClient() {
           {/* 敵 */}
           <div className="flex items-center gap-2.5 justify-end text-right min-w-0">
             <div className="min-w-0">
-              <span className="text-[10px] font-black text-rose-700 uppercase tracking-wider block">
+              <span className="text-[10px] font-black text-rose-300 uppercase tracking-wider block">
                 敵対面 JG
               </span>
-              <div className="text-sm sm:text-base font-black text-stone-900 truncate">
+              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
                 {getChampionJaName(enemyChamp)}
               </div>
               <span className="text-[10px] text-stone-400 font-mono">{enemyChamp}</span>
@@ -744,15 +720,15 @@ export default function PregameBriefClient() {
         </section>
 
         {/* 2. 対面の要点（最重要3点） */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-2.5">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-            <h2 className="text-xs font-black text-stone-900 flex items-center gap-1.5 uppercase tracking-wider">
+            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Target className="w-4 h-4 text-amber-500" />
               <span>対面の要点（最重要3点）</span>
             </h2>
             <Link
               href={`/?c=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&t=matchup`}
-              className="text-[10px] text-amber-600 hover:text-amber-700 font-bold flex items-center gap-0.5"
+              className="text-[10px] text-amber-600 hover:text-amber-300 font-bold flex items-center gap-0.5"
             >
               <span>対面タブ ↗</span>
             </Link>
@@ -762,9 +738,9 @@ export default function PregameBriefClient() {
             {matchupPoints.map((point, i) => (
               <div
                 key={i}
-                className="flex items-start gap-2 bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 text-xs text-stone-800 font-medium leading-relaxed"
+                className="flex items-start gap-2 bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 text-xs text-zinc-200 font-medium leading-relaxed"
               >
-                <span className="w-4 h-4 rounded-full bg-amber-500 text-stone-950 font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                <span className="w-4 h-4 rounded-full bg-amber-950/350 text-stone-950 font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                   {i + 1}
                 </span>
                 <p className="flex-1">{point}</p>
@@ -776,7 +752,7 @@ export default function PregameBriefClient() {
           {personalMemos.length > 0 && (
             <div className="pt-2 border-t border-stone-100 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-amber-900 flex items-center gap-1">
+                <span className="text-[11px] font-black text-amber-200 flex items-center gap-1">
                   <span>📝 あなたのメモ</span>
                 </span>
                 <span className="text-[10px] font-bold text-stone-400">
@@ -786,9 +762,9 @@ export default function PregameBriefClient() {
               {personalMemos.map((m, idx) => (
                 <div
                   key={`${m.date}-${idx}`}
-                  className="bg-amber-50/80 border border-amber-300/80 rounded-xl p-2.5 text-xs text-amber-950 leading-relaxed space-y-0.5"
+                  className="bg-amber-950/35/80 border border-amber-700/60/80 rounded-xl p-2.5 text-xs text-amber-200 leading-relaxed space-y-0.5"
                 >
-                  <div className="text-[10px] font-bold text-amber-700">{m.date}</div>
+                  <div className="text-[10px] font-bold text-amber-300">{m.date}</div>
                   <p className="font-bold whitespace-pre-wrap">{m.text}</p>
                 </div>
               ))}
@@ -797,18 +773,18 @@ export default function PregameBriefClient() {
         </section>
 
         {/* 3. 序盤プラン（初動3分・クリア方針） */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-2.5">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-            <h2 className="text-xs font-black text-stone-900 flex items-center gap-1.5 uppercase tracking-wider">
+            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Compass className="w-4 h-4 text-amber-500" />
               <span>序盤プラン（最初のクリア方針）</span>
             </h2>
-            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200">
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-zinc-800/80 text-zinc-300 border border-zinc-800">
               {earlyPlan.badge}
             </span>
           </div>
 
-          <p className="text-xs text-stone-700 leading-relaxed font-bold bg-amber-50/60 p-2.5 rounded-xl border border-amber-200/60">
+          <p className="text-xs text-zinc-300 leading-relaxed font-bold bg-amber-950/35/60 p-2.5 rounded-xl border border-amber-800/60/60">
             💡 {earlyPlan.summary}
           </p>
 
@@ -816,23 +792,23 @@ export default function PregameBriefClient() {
             {earlyPlan.steps.map((st, idx) => (
               <div
                 key={idx}
-                className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1"
+                className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1"
               >
                 <span className="font-mono font-black text-[10px] text-amber-600 block">
                   STEP {idx + 1}
                 </span>
-                <p className="text-[11px] text-stone-700 leading-snug font-medium">{st}</p>
+                <p className="text-[11px] text-zinc-300 leading-snug font-medium">{st}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 4. ガンク判断パネル（TOP/MID/BOT） */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-3">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <div className="flex items-center gap-1.5">
               <Swords className="w-4 h-4 text-amber-500" />
-              <h2 className="text-xs font-black text-stone-900 uppercase tracking-wider">
+              <h2 className="text-xs font-black text-zinc-100 uppercase tracking-wider">
                 ガンク判断パネル（3レーン）
               </h2>
             </div>
@@ -845,47 +821,47 @@ export default function PregameBriefClient() {
             {gankLanes.map((g) => {
               const badgeClass =
                 g.status === '狙い目'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  ? 'bg-emerald-950/35 text-emerald-300 border-emerald-700/60'
                   : g.status === '危険'
-                  ? 'bg-rose-50 text-rose-800 border-rose-300'
+                  ? 'bg-rose-950/35 text-rose-300 border-rose-700/60'
                   : g.status === '普通'
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-stone-100 text-stone-600 border-stone-300';
+                  ? 'bg-amber-950/35 text-amber-200 border-amber-700/60'
+                  : 'bg-zinc-800/80 text-zinc-400 border-zinc-700';
 
               return (
                 <div
                   key={g.lane}
-                  className="bg-stone-50 rounded-xl p-3 border border-stone-200/80 flex flex-col justify-between space-y-2"
+                  className="bg-zinc-950 rounded-xl p-3 border border-zinc-800/80 flex flex-col justify-between space-y-2"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-stone-800">{g.laneLabel}</span>
+                      <span className="text-xs font-black text-zinc-200">{g.laneLabel}</span>
                       <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${badgeClass}`}>
                         {g.status}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-stone-700 py-1">
-                      <span className="text-emerald-700 truncate">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 py-1">
+                      <span className="text-emerald-300 truncate">
                         {(g.allyChamps.length > 0 ? g.allyChamps : [g.allyChamp])
                           .map(getChampionJaName)
                           .join('＋')}
                       </span>
                       <span className="text-stone-300 text-[10px] shrink-0">vs</span>
-                      <span className="text-rose-700 truncate">
+                      <span className="text-rose-300 truncate">
                         {(g.enemyChamps.length > 0 ? g.enemyChamps : [g.enemyChamp])
                           .map(getChampionJaName)
                           .join('＋')}
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-stone-600 leading-relaxed font-medium bg-white p-2 rounded-lg border border-stone-200/60">
+                    <p className="text-[11px] text-zinc-400 leading-relaxed font-medium bg-zinc-900 p-2 rounded-lg border border-zinc-800/60">
                       {g.reason}
                     </p>
                   </div>
 
                   {g.status === 'データ不足（未判定）' && (
-                    <div className="pt-1.5 border-t border-stone-200/60 text-[9px] text-stone-500 font-medium space-y-0.5">
+                    <div className="pt-1.5 border-t border-zinc-800/60 text-[9px] text-zinc-400 font-medium space-y-0.5">
                       <span className="font-bold text-stone-400 block">未整備データ（推測回避）:</span>
                       {g.missingDataNotes.map((note, nIdx) => (
                         <div key={nIdx}>・{note}</div>
@@ -899,14 +875,14 @@ export default function PregameBriefClient() {
         </section>
 
         {/* 5. 敵JGの警戒タイミング */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-2.5">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-            <h2 className="text-xs font-black text-stone-900 flex items-center gap-1.5 uppercase tracking-wider">
+            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <AlertTriangle className="w-4 h-4 text-rose-500" />
               <span>敵JGの警戒タイミング ＆ 主要スキル</span>
             </h2>
-            <span className="text-[10px] font-bold text-stone-500">
-              インベード警戒: <strong className="text-rose-600">{enemyAlert.invadeRisk}</strong>
+            <span className="text-[10px] font-bold text-zinc-400">
+              インベード警戒: <strong className="text-rose-400">{enemyAlert.invadeRisk}</strong>
             </span>
           </div>
 
@@ -918,7 +894,7 @@ export default function PregameBriefClient() {
               {enemyAlert.spikes.map((sp, i) => (
                 <div
                   key={i}
-                  className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 text-[11px] text-stone-700 font-medium leading-relaxed"
+                  className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-300 font-medium leading-relaxed"
                 >
                   {sp}
                 </div>
@@ -933,13 +909,13 @@ export default function PregameBriefClient() {
                 enemyAlert.keySkills.map((sk, i) => (
                   <div
                     key={i}
-                    className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 text-[11px] text-stone-700 font-medium leading-relaxed"
+                    className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-300 font-medium leading-relaxed"
                   >
                     {sk}
                   </div>
                 ))
               ) : (
-                <div className="text-[11px] text-stone-400 bg-stone-50 p-2.5 rounded-xl border border-stone-200/70">
+                <div className="text-[11px] text-stone-400 bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70">
                   スキルCD登録なし
                 </div>
               )}
@@ -948,47 +924,47 @@ export default function PregameBriefClient() {
         </section>
 
         {/* 6. 自分のビルド・ルーン要点 */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-2.5">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-            <h2 className="text-xs font-black text-stone-900 flex items-center gap-1.5 uppercase tracking-wider">
+            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Zap className="w-4 h-4 text-amber-500" />
               <span>自分のビルド・ルーン要点</span>
             </h2>
-            <span className="text-[10px] font-bold text-stone-500">
-              スキル上げ: <strong className="text-stone-800">{myBuild.skillOrder}</strong>
+            <span className="text-[10px] font-bold text-zinc-400">
+              スキル上げ: <strong className="text-zinc-200">{myBuild.skillOrder}</strong>
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1">
+            <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1">
               <span className="text-[10px] font-bold text-stone-400 block">1st コア目標</span>
-              <span className="text-xs font-black text-amber-950 block">{myBuild.firstCore}</span>
+              <span className="text-xs font-black text-amber-200 block">{myBuild.firstCore}</span>
             </div>
 
-            <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1">
+            <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1">
               <span className="text-[10px] font-bold text-stone-400 block">主要コア</span>
-              <span className="text-xs font-bold text-stone-700 block truncate">
+              <span className="text-xs font-bold text-zinc-300 block truncate">
                 {myBuild.coreItems.join(' → ') || '標準ビルド'}
               </span>
             </div>
 
-            <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/70 space-y-1">
+            <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1">
               <span className="text-[10px] font-bold text-stone-400 block">キーストーン</span>
-              <span className="text-xs font-black text-stone-800 block truncate">{myBuild.runes}</span>
+              <span className="text-xs font-black text-zinc-200 block truncate">{myBuild.runes}</span>
             </div>
           </div>
         </section>
 
         {/* 7. 関連資料：この対面の記事・動画 */}
-        <section className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs space-y-2.5">
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-            <h2 className="text-xs font-black text-stone-900 flex items-center gap-1.5 uppercase tracking-wider">
+            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <BookOpen className="w-4 h-4 text-amber-500" />
               <span>関連資料（{myChamp} vs {enemyChamp}）</span>
             </h2>
             <Link
               href={`/library?q=${encodeURIComponent(enemyChamp)}`}
-              className="text-[10px] text-amber-600 hover:text-amber-700 font-bold"
+              className="text-[10px] text-amber-600 hover:text-amber-300 font-bold"
             >
               ライブラリ検索 ↗
             </Link>
@@ -999,17 +975,17 @@ export default function PregameBriefClient() {
               {relatedIntel.map((item) => {
                 const stageBadgeClass =
                   item.matchStage === 'pair'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    ? 'bg-emerald-950/35 text-emerald-300 border-emerald-800/60'
                     : item.matchStage === 'enemy'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200';
+                    ? 'bg-rose-950/35 text-rose-300 border-rose-800/60'
+                    : 'bg-amber-950/35 text-amber-300 border-amber-800/60';
                 return (
                   <a
                     key={`${item.type}-${item.id}`}
                     href={item.url || `/library?id=${item.id}`}
                     target={item.type === 'video' ? '_blank' : undefined}
                     rel={item.type === 'video' ? 'noopener noreferrer' : undefined}
-                    className="bg-stone-50 hover:bg-stone-100 p-2.5 rounded-xl border border-stone-200/70 transition flex flex-col justify-between gap-1 group"
+                    className="bg-zinc-950 hover:bg-zinc-800/80 p-2.5 rounded-xl border border-zinc-800/70 transition flex flex-col justify-between gap-1 group"
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[10px] font-black text-amber-600">
@@ -1019,7 +995,7 @@ export default function PregameBriefClient() {
                         {item.stageLabel}
                       </span>
                     </div>
-                    <p className="text-[11px] font-bold text-stone-800 group-hover:text-amber-600 line-clamp-2 leading-snug">
+                    <p className="text-[11px] font-bold text-zinc-200 group-hover:text-amber-600 line-clamp-2 leading-snug">
                       {item.title}
                     </p>
                     <span className="text-[9px] text-stone-400 flex items-center gap-0.5 mt-1">
@@ -1031,7 +1007,7 @@ export default function PregameBriefClient() {
               })}
             </div>
           ) : (
-            <div className="text-xs text-stone-500 bg-stone-50 p-3 rounded-xl border border-stone-200/70">
+            <div className="text-xs text-zinc-400 bg-zinc-950 p-3 rounded-xl border border-zinc-800/70">
               この対面に特化したライブラリ記事・動画は未登録です。汎用バイブルを参照してください。
             </div>
           )}

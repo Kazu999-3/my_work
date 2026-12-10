@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, TrendingUp, Zap, Target } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, TrendingUp, Zap, Target, ChevronDown, ChevronUp } from 'lucide-react';
 import { useCoachRiotId } from './riotIdContext';
 import WeeklyReportCard from './_analyzer/WeeklyReportCard';
 import AnalyzerSearchPanel from './_analyzer/AnalyzerSearchPanel';
@@ -13,6 +13,9 @@ import OverviewTab from './_analyzer/OverviewTab';
 import ChampionsTab from './_analyzer/ChampionsTab';
 import SessionTab from './_analyzer/SessionTab';
 import PsychologyTab from './_analyzer/PsychologyTab';
+import PlayRecommendationCard from './PlayRecommendationCard';
+import TimingHeatmapCard from './TimingHeatmapCard';
+import RankGoalCard from './RankGoalCard';
 
 // スタッツ分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
 // それまでの 05 版はスキル指数・チャンピオン戦績表・連戦疲労の3つだけの簡易版だった。
@@ -30,7 +33,8 @@ export default function StatsAnalyzerTab() {
   const [activeTab, setActiveTab] = useState<'overview' | 'champions' | 'session' | 'psychology'>('overview');
   const [selectedChampId, setSelectedChampId] = useState<string>('');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  const filledFromSaved = useRef(false);
+  const [showExtras, setShowExtras] = useState(false);
+  const autoRanForId = useRef<string>('');
 
   useEffect(() => {
     try {
@@ -41,11 +45,12 @@ export default function StatsAnalyzerTab() {
     }
   }, []);
 
-  // コーチ画面で保存した自分の Riot ID を検索欄の初期値にする（1回だけ。入力中は上書きしない）
+  // SPEC 53: 保存済みの自分の Riot ID があれば、初期表示から自動で解析を実行する（空表示にしない）
   useEffect(() => {
-    if (!filledFromSaved.current && riotId) {
-      filledFromSaved.current = true;
-      setSummonerInput((cur) => cur || riotId);
+    if (riotId && riotId.includes('#') && autoRanForId.current !== riotId) {
+      autoRanForId.current = riotId;
+      setSummonerInput(riotId);
+      handleRunAnalysis(riotId);
     }
   }, [riotId]);
 
@@ -108,10 +113,8 @@ export default function StatsAnalyzerTab() {
     report?.championProfiles?.find((c: any) => c.id === selectedChampId) || report?.championProfiles?.[0];
 
   return (
-    <div className="space-y-6">
-      {/* Pilot 指示文34: スタッツ分析タブ先頭に週間レポートカードを配置 */}
-      <WeeklyReportCard riotId={riotId} />
-
+    <div className="space-y-5">
+      {/* SPEC 53: 解析本体を週間サマリーより上に配置 */}
       <AnalyzerSearchPanel
         targetTier={targetTier} setTargetTier={setTargetTier} summonerInput={summonerInput} setSummonerInput={setSummonerInput}
         loading={loading} handleRunAnalysis={handleRunAnalysis} recentSearches={recentSearches}
@@ -219,6 +222,39 @@ export default function StatsAnalyzerTab() {
           {activeTab === 'session' && report.sessionAnalytics && <SessionTab report={report} />}
           {activeTab === 'psychology' && report.sessionAnalytics?.playstyleMbti && <PsychologyTab report={report} />}
         </div>
+      )}
+
+      {/* 週間サマリー（解析本体の下へ配置） */}
+      <WeeklyReportCard riotId={riotId} />
+
+      {/* SPEC 53: 試合前から移管した補助分析（時間帯ヒートマップ・ランク目標・次戦判定）を折りたたみ収容 */}
+      {riotId && (
+        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60">
+          <button
+            type="button"
+            onClick={() => setShowExtras((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-black text-zinc-200 cursor-pointer"
+          >
+            <span>補助分析（次戦判定・曜日×時間帯ヒートマップ・ランク目標）</span>
+            {showExtras ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+          </button>
+          {showExtras && (
+            <div className="px-4 pb-4 space-y-4 border-t border-zinc-800/80 pt-3">
+              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2">
+                <h4 className="text-xs font-black text-zinc-200">次の試合に行くべきか</h4>
+                <PlayRecommendationCard riotId={riotId} />
+              </div>
+              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2">
+                <h4 className="text-xs font-black text-zinc-200">曜日×時間帯 勝率ヒートマップ</h4>
+                <TimingHeatmapCard riotId={riotId} />
+              </div>
+              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2">
+                <h4 className="text-xs font-black text-zinc-200">ランク目標と到達見込み</h4>
+                <RankGoalCard riotId={riotId} />
+              </div>
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

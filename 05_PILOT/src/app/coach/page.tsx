@@ -10,29 +10,28 @@ import {
 import MatchupBlueprintCard from './MatchupBlueprintCard';
 import StatsAnalyzerTab from './StatsAnalyzerTab';
 import PostGameTab from './PostGameTab';
-import { PreGameTop, PreGameBottom } from './PreGameExtras';
 import { CoachRiotIdProvider, CoachRiotIdBar } from './riotIdContext';
 
 type TabKey = 'blueprint' | 'postgame' | 'analyzer';
 
-// 試合の流れ（前 → 中 → 後 → 振り返り）の順に並べる。スタッツ分析は試合単位でないので最後
+// 試合の流れ（前 → 後 → スタッツ）の順に並べる
 const TABS: { key: TabKey; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: 'blueprint', label: '⚔️ 試合前', Icon: Swords },
-  { key: 'postgame', label: '📈 試合後', Icon: TrendingUp },
-  { key: 'analyzer', label: '📊 スタッツ分析', Icon: BarChart3 },
+  { key: 'blueprint', label: '試合前', Icon: Swords },
+  { key: 'postgame', label: '試合後', Icon: TrendingUp },
+  { key: 'analyzer', label: 'スタッツ分析', Icon: BarChart3 },
 ];
 
 const normalizeCoachLane = (raw?: string | null): string => {
   const up = (raw || '').trim().toUpperCase();
-  if (!up) return 'TOP';
+  if (!up) return 'JUNGLE';
   if (up === 'JG' || up === 'JUNGLE') return 'JUNGLE';
   if (up === 'BOT' || up === 'BOTTOM' || up === 'ADC') return 'ADC';
   if (up === 'SUP' || up === 'SUPPORT' || up === 'UTILITY') return 'SUP';
   if (up === 'TOP' || up === 'MID' || up === 'MIDDLE') return up === 'MIDDLE' ? 'MID' : up;
   if (typeof console !== 'undefined') {
-    console.warn(`[coach] 未知のレーンキー "${raw}" が指定されたため、既定値 TOP にフォールバックしました`);
+    console.warn(`[coach] 未知のレーンキー "${raw}" が指定されたため、既定値 JUNGLE にフォールバックしました`);
   }
-  return 'TOP';
+  return 'JUNGLE';
 };
 
 const DEFAULT_MATCHUP_BY_LANE: Record<string, { my: string; enemy: string }> = {
@@ -148,21 +147,19 @@ function CoachPageContent() {
           </div>
         </div>
 
-        {/* Riot ID バー（スクロール追従 sticky 配置で常に届く） */}
-        <div className="sticky top-2 z-30 shadow-xl shadow-zinc-950/80">
-          <CoachRiotIdBar />
-        </div>
+        {/* Riot ID バー（コンパクト配置・非stickyで縦スペースを確保） */}
+        <CoachRiotIdBar />
 
-        {/* ナビゲーションタブ（時系列順。スマホでは横スクロール） */}
+        {/* ナビゲーションタブ */}
         <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto [&>button]:shrink-0">
           {TABS.map(({ key, label, Icon }) => (
             <button
               key={key}
               onClick={() => setActiveTab(key)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === key
-                  ? 'bg-amber-600 text-white shadow-md'
-                  : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-white'
+                  ? 'bg-amber-500 text-zinc-950 font-black shadow-md'
+                  : 'bg-zinc-900/60 border border-zinc-800 text-zinc-300 hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -171,95 +168,36 @@ function CoachPageContent() {
           ))}
         </div>
 
-        {/* タブ 1: 試合前（対面設計図） */}
+        {/* タブ 1: 試合前（SPEC 53: マッチアップ選択 → 結論3点 → 序盤プランに集約） */}
         {activeTab === 'blueprint' && (
-          <div className="space-y-6">
-            {/* ⚡ 試合前ブリーフ（/pregame）へのクイック遷移バナー */}
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-base">⚡</span>
-                <div>
-                  <div className="text-xs font-black text-amber-300">
-                    JG専用 試合前ブリーフ（/pregame）新設！
-                  </div>
-                  <div className="text-[11px] text-zinc-300">
-                    ライブゲーム自動検出から対面要点・序盤プラン・ガンク判断を1画面に集約。
-                  </div>
-                </div>
-              </div>
-              <Link
-                href="/pregame"
-                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-black transition shrink-0 flex items-center gap-1 shadow-xs"
-              >
-                <span>ブリーフを開く</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <PreGameTop />
-
-            {/* クイック選択プリセット */}
-            <div className="p-3 bg-zinc-900/60 border border-zinc-800 rounded-xl flex items-center gap-3 overflow-x-auto text-xs">
-              <span className="text-[11px] font-bold text-zinc-400 shrink-0 flex items-center gap-1">
-                <Zap className="w-3.5 h-3.5 text-amber-400" /> 定番マッチアップ例:
-              </span>
-              <button
-                onClick={() => { setMyChamp('Zyra'); setEnemyChamp('Vi'); setLane('JUNGLE'); }}
-                className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors ${
-                  myChamp === 'Zyra' && enemyChamp === 'Vi' && lane === 'JUNGLE'
-                    ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
-                    : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
-                }`}
-              >
-                Zyra vs Vi (JG)
-              </button>
-              <button
-                onClick={() => { setMyChamp('Darius'); setEnemyChamp('Aatrox'); setLane('TOP'); }}
-                className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors ${
-                  myChamp === 'Darius' && enemyChamp === 'Aatrox' && lane === 'TOP'
-                    ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
-                    : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
-                }`}
-              >
-                Darius vs Aatrox (TOP)
-              </button>
-              <button
-                onClick={() => { setMyChamp('JarvanIV'); setEnemyChamp('LeeSin'); setLane('JUNGLE'); }}
-                className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors ${
-                  myChamp === 'JarvanIV' && enemyChamp === 'LeeSin' && lane === 'JUNGLE'
-                    ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
-                    : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
-                }`}
-              >
-                JarvanIV vs LeeSin (JG)
-              </button>
-              <button
-                onClick={() => { setMyChamp('Zed'); setEnemyChamp('Ahri'); setLane('MID'); }}
-                className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors ${
-                  myChamp === 'Zed' && enemyChamp === 'Ahri' && lane === 'MID'
-                    ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
-                    : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
-                }`}
-              >
-                Zed vs Ahri (MID)
-              </button>
-              <button
-                onClick={() => { setMyChamp('Jinx'); setEnemyChamp('Lucian'); setLane('ADC'); }}
-                className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors ${
-                  myChamp === 'Jinx' && enemyChamp === 'Lucian' && lane === 'ADC'
-                    ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
-                    : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
-                }`}
-              >
-                Jinx vs Lucian (ADC)
-              </button>
+          <div className="space-y-4">
+            {/* クイック選択プリセット（JG中心） */}
+            <div className="p-2.5 bg-zinc-900/60 border border-zinc-800 rounded-xl flex items-center gap-2 overflow-x-auto text-xs">
+              <span className="text-[11px] font-bold text-zinc-400 shrink-0">定番対面:</span>
+              {[
+                { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'JarvanIV vs LeeSin (JG)' },
+                { my: 'Zyra', enemy: 'Vi', lane: 'JUNGLE', label: 'Zyra vs Vi (JG)' },
+                { my: 'Darius', enemy: 'Aatrox', lane: 'TOP', label: 'Darius vs Aatrox (TOP)' },
+                { my: 'Zed', enemy: 'Ahri', lane: 'MID', label: 'Zed vs Ahri (MID)' },
+                { my: 'Jinx', enemy: 'Lucian', lane: 'ADC', label: 'Jinx vs Lucian (ADC)' },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  onClick={() => { setMyChamp(p.my); setEnemyChamp(p.enemy); setLane(p.lane); setIsSampleView(false); }}
+                  className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors cursor-pointer ${
+                    myChamp === p.my && enemyChamp === p.enemy && lane === p.lane
+                      ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
+                      : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
             </div>
 
             {isSampleView && (
-              <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-2 flex-wrap">
-                <span>
-                  👀 <strong>サンプル表示中:</strong> 初期例（{myChamp} vs {enemyChamp} / {lane === 'JUNGLE' ? 'JG' : lane}）を表示しています。自分のチャンピオンを選ぶと実戦向けに切り替わります。
-                </span>
+              <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                サンプル表示中（{myChamp} vs {enemyChamp} / {lane === 'JUNGLE' ? 'JG' : lane}）— 下のプルダウンから対面を選ぶと即座に切り替わります。
               </div>
             )}
 
@@ -272,8 +210,6 @@ function CoachPageContent() {
               onEnemyChampionChange={(v) => { setEnemyChamp(v); setIsSampleView(false); }}
               onLaneChange={handleLaneChange}
             />
-
-            <PreGameBottom />
           </div>
         )}
 

@@ -3,9 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { getChampIcon, getChampSplash } from "@/lib/ddragonClient";
-import { Swords, ChevronDown, ChevronUp, Timer, Star, Bot, ExternalLink, History } from "lucide-react";
+import { Swords, ChevronDown, ChevronUp, Timer, Star, ExternalLink } from "lucide-react";
 import type { ChampionDetail, DetailTab } from "./types";
 import { formatChampionEnglishName } from "./champDisplayHelper";
+import { getWinRateBadgeClass, formatWinRate } from "@/lib/winRateStyle";
 
 // ヒーローバナー＆基本情報＋アクションボタン群＋CD早見表
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -51,9 +52,11 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                       <h1 className="text-lg sm:text-xl font-black text-zinc-100">
                         {selectedDetail.jpName}
                       </h1>
-                      <span className="text-xs font-bold text-zinc-400">
-                        ({formatChampionEnglishName(selectedDetail.id)})
-                      </span>
+                      {selectedDetail.jpName.toLowerCase() !== formatChampionEnglishName(selectedDetail.id).toLowerCase() && (
+                        <span className="text-xs font-bold text-zinc-400">
+                          ({formatChampionEnglishName(selectedDetail.id)})
+                        </span>
+                      )}
                       <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
                         {selectedDetail.title}
                       </span>
@@ -96,15 +99,9 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                             {currentRole} {currentLaneMeta.rank}位
                           </span>
                           <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded font-bold border ${
-                              currentLaneMeta.winRate >= 52
-                                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                                : currentLaneMeta.winRate >= 50
-                                ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
-                                : "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                            }`}
+                            className={`text-[10px] px-1.5 py-0.2 rounded font-bold border font-mono ${getWinRateBadgeClass(currentLaneMeta.winRate)}`}
                           >
-                            世界統計(Em+)勝率: {currentLaneMeta.winRate}%
+                            世界統計(Em+)勝率: {formatWinRate(currentLaneMeta.winRate, 1)}
                           </span>
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-medium">
                             BAN: {currentLaneMeta.banRate}%
@@ -134,30 +131,20 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                   </div>
                 </div>
 
-                {/* アクションボタン群（VS直接比較 / CD表 / AIコーチ / ライブラリ / レーン切替） */}
+                {/* アクションボタン群（対面比較・CD表・レーン切替。編集履歴は管理系へ移管） */}
                 <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
-                  {/* ⚔️ VS直接比較モード トグルボタン */}
+                  {/* ⚔️ 対面VS比較（比較＋コーチ導線を1つに統合） */}
                   <button
                     onClick={() => setVsMode(!vsMode)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer shadow-sm ${
                       vsMode
-                        ? "bg-rose-600 text-white border-rose-500 shadow-rose-950/50 scale-102"
+                        ? "bg-rose-600 text-white border-rose-500 shadow-rose-950/50"
                         : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700"
                     }`}
                   >
                     <Swords size={14} className={vsMode ? "text-white" : "text-rose-400"} />
-                    <span>{vsMode ? "VS比較を閉じる" : "⚔️ 対面VS直接比較"}</span>
+                    <span>{vsMode ? "対面比較を閉じる" : "対面比較"}</span>
                   </button>
-
-                  {/* 🤖 AIコーチ設計図へジャンプ */}
-                  <Link
-                    href={`/coach?my=${selectedDetail.id}${vsEnemyId ? `&enemy=${vsEnemyId}` : ''}`}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-700/60 text-amber-300 text-xs font-bold transition shadow-sm"
-                    title="このチャンピオンの即死キルライン・初動JGルート・3段階手順を開く"
-                  >
-                    <Bot size={14} className="text-amber-400" />
-                    <span>🤖 AIコーチ設計図</span>
-                  </Link>
 
                   {/* CD早見表トグル */}
                   <button
@@ -172,17 +159,6 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                     <Timer size={14} className="text-amber-400" />
                     <span>{showCdTable ? "CD表を閉じる" : "CD表"}</span>
                     {showCdTable ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                  </button>
-
-                  {/* 📜 編集・統合履歴モーダルを開く */}
-                  <button
-                    type="button"
-                    onClick={() => setIsRevisionModalOpen(true)}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border-zinc-700"
-                    title="各項目の編集・統合履歴を確認"
-                  >
-                    <History size={14} className="text-amber-400" />
-                    <span>編集・統合履歴</span>
                   </button>
 
                   {/* レーンセレクター（対象チャンピオンの所属レーンのみ表示） */}

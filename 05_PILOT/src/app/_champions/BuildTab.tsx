@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { getPresetBuildDetails, type ChampionArchetype } from "@/lib/archetype";
-import { Zap, BookOpen, Edit3 } from "lucide-react";
+import { Zap, BookOpen, Edit3, ChevronDown, ChevronUp } from "lucide-react";
 import { getStageTactics } from "@/lib/tempoMetrics";
 import type { ChampionDetail, BuildPreset, MeasuredBuild } from "./types";
 import MeasuredBuildCard from "./MeasuredBuildCard";
@@ -26,34 +27,61 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
   // 実測ビルドがある時、「標準コア」は実測カードで表示する（対タンク・対バーストは型ごとの一般例のまま）
   const showMeasured = !!measuredBuild && buildPreset === "standard";
   const { data: lolalyticsData, loading: lolalyticsLoading } = useLolalyticsData(selectedDetail?.id, currentRole);
+  const hasLolalytics = Boolean(lolalyticsData?.builds || lolalyticsData?.runes);
+  // SPEC 53: ビルド統計2系統（世界統計 + 独自実測）の二重展開を解消し、Lolalytics統計がある場合はシチュエーション別/独自実測を折りたたみに統合
+  const [showSubBuilds, setShowSubBuilds] = useState(false);
   return (
               <div className="space-y-4">
-                {/* 🛡️ Lolalytics 実戦ビルド ＆ ルーン統計カード */}
+                {/* 🛡️ Lolalytics 実戦ビルド ＆ ルーン統計カード（メイン1系統） */}
                 <LolalyticsBuildCard
                   data={lolalyticsData}
                   loading={lolalyticsLoading}
                   currentRole={currentRole}
                 />
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowSubBuilds((v) => !v)}
+                      className="flex items-center gap-2 text-left cursor-pointer"
+                    >
                       <span className="text-sm font-black text-zinc-100">
-                        シチュエーション別ビルド分岐
+                        シチュエーション別ビルド分岐{measuredBuild ? " ＆ 独自リプレイ実測" : ""}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        {archetype === "ap_mage" ? "⚡ APメイジ" :
-                         archetype === "ap_assassin" ? "🗡️ APアサシン" :
-                         archetype === "ad_assassin" ? "🗡️ 脅威アサシン" :
-                         archetype === "tank" ? "🛡️ 耐久タンク" :
-                         archetype === "marksman" ? "🏹 マークスマン" :
-                         archetype === "enchanter" ? "✨ サポート" : "⚔️ ADファイター"}
+                        {archetype === "ap_mage" ? "APメイジ" :
+                         archetype === "ap_assassin" ? "APアサシン" :
+                         archetype === "ad_assassin" ? "脅威アサシン" :
+                         archetype === "tank" ? "耐久タンク" :
+                         archetype === "marksman" ? "マークスマン" :
+                         archetype === "enchanter" ? "サポート" : "ADファイター"}
                       </span>
-                      <span className="text-[10px] bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded-full font-bold">
-                        敵構成に合わせて即時選択
-                      </span>
-                    </div>
+                      {hasLolalytics && (
+                        <span className="text-[11px] text-zinc-400 flex items-center gap-0.5 font-bold">
+                          {showSubBuilds ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                          {showSubBuilds ? "閉じる" : "詳細を開く"}
+                        </span>
+                      )}
+                    </button>
 
-                    <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                    {/* 📖 アイテム辞書モーダル起動ボタン */}
+                    <button
+                      onClick={() => {
+                        setDictFocusKey(undefined);
+                        setDictFocusValue(undefined);
+                        setIsItemDictModalOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-amber-300 border border-amber-500/40 text-xs font-bold transition cursor-pointer shadow-xs"
+                      title="アイテム名の翻訳・辞書登録を開く"
+                    >
+                      <BookOpen size={13} className="text-amber-400" />
+                      <span>アイテム辞書</span>
+                    </button>
+                  </div>
+
+                  {(!hasLolalytics || showSubBuilds) && (
+                  <div className="mt-3 pt-3 border-t border-zinc-800/80">
+                    <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 w-fit mb-2">
                       <button
                         onClick={() => setBuildPreset("standard")}
                         className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
@@ -85,21 +113,6 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
                         対バースト (高耐久)
                       </button>
                     </div>
-
-                    {/* 📖 アイテム辞書モーダル起動ボタン */}
-                    <button
-                      onClick={() => {
-                        setDictFocusKey(undefined);
-                        setDictFocusValue(undefined);
-                        setIsItemDictModalOpen(true);
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-amber-300 border border-amber-500/40 text-xs font-bold transition cursor-pointer shadow-xs ml-auto sm:ml-0"
-                      title="アイテム名の翻訳・辞書登録を開く"
-                    >
-                      <BookOpen size={13} className="text-amber-400" />
-                      <span>アイテム辞書</span>
-                    </button>
-                  </div>
 
                   {/* 2026-10-07: ビルドの根拠を明示する。おすすめアイテム・ルーンは出典の無い AI 推定のことが多く、
                       無い時は型ごとの一般例（lib/archetype.ts の固定値）で埋めているため */}
@@ -180,6 +193,8 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
                         {currentBuild.runesDesc}
                       </span>
                     </div>
+                  </div>
+                  )}
                   </div>
                   )}
                 </div>

@@ -14,6 +14,8 @@ import {
 import type { PersonalMatchupMemo } from '@/app/pregame/_pregame/pregameHelpers';
 import type { PersonalMatchupRecord } from '@/lib/mypoolCounters';
 import { usePilotSettings } from '@/app/_champions/usePilotSettings';
+import { getWinRateTextClass, formatWinRate } from '@/lib/winRateStyle';
+import { formatChampionEnglishName } from '@/app/_champions/champDisplayHelper';
 
 interface CounterCardItem {
   enemyId: string;
@@ -191,56 +193,36 @@ export default function MyPoolCountersClient() {
           </div>
         </div>
 
-        {/* Riot ID 状態 & 統計ソース表示 */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-bold text-zinc-200 flex items-center gap-1">
-                <UserCheck className="w-4 h-4 text-emerald-400" />
-                個人戦績（coach_analyses）:
+        {/* 統計ソース ＆ 現在の対象ID（コンパクト1行表示・ID変更は最下部へ移管） */}
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-zinc-200 flex items-center gap-1">
+              <UserCheck className="w-4 h-4 text-emerald-400" />
+              個人戦績:
+            </span>
+            {riotId ? (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-950/50 border border-emerald-700/70 text-emerald-300 font-mono text-[11px]">
+                {riotId}
               </span>
-              {riotId ? (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-950/50 border border-emerald-700/70 text-emerald-300 font-mono text-[11px]">
-                  {riotId}
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full bg-amber-950/50 border border-amber-700/70 text-amber-300 text-[11px] font-bold">
-                  Riot ID 未登録（登録すると個人戦績を重ねて表示）
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-zinc-500">
-              統計ソース: {data?.source || 'Lolalytics'}（{data?.period || '過去30日 / Emerald+ / Global Ranked (JG対面)'}・サンプル80戦以上）
-            </p>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full bg-amber-950/50 border border-amber-700/70 text-amber-300 text-[11px] font-bold">
+                Riot ID 未登録（下部から登録可能）
+              </span>
+            )}
           </div>
-
-          <form onSubmit={handleSaveRiotId} className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={riotIdDraft}
-              onChange={(e) => setRiotIdDraft(e.target.value)}
-              placeholder="Riot ID (名前#タグ)"
-              className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 w-48"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition cursor-pointer disabled:opacity-50"
-            >
-              {riotId ? 'ID変更' : 'ID登録'}
-            </button>
-            {riotIdError && <span className="text-[11px] text-rose-400">{riotIdError}</span>}
-          </form>
+          <p className="text-[11px] text-zinc-300">
+            出典: {data?.source || 'Lolalytics'}（{data?.period || '過去30日 / Emerald+ / JG対面'}）
+          </p>
         </div>
 
-        {/* 6体クイックジャンプバー */}
+        {/* 6体クイックジャンプバー（sticky追従） */}
         {data?.pool && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="sticky top-14 z-20 -mx-2 px-2 py-2 bg-zinc-950/90 backdrop-blur-md border-y border-zinc-800/80 flex items-center gap-2 overflow-x-auto">
             {data.pool.map((c) => (
               <a
                 key={c.id}
                 href={`#pool-${c.id}`}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-500/60 text-xs font-bold text-zinc-200 transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-500/60 text-xs font-bold text-zinc-200 transition whitespace-nowrap shrink-0"
               >
                 <img
                   src={champIconUrl(c.id)}
@@ -285,10 +267,10 @@ export default function MyPoolCountersClient() {
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-700/60">
                           JG
                         </span>
-                        <span className="text-xs font-mono text-zinc-500">{champ.id}</span>
+                        <span className="text-xs font-mono text-zinc-400">{formatChampionEnglishName(champ.id)}</span>
                       </div>
                       <p className="text-[11px] text-zinc-400">
-                        敵JG ワースト対面トップ3（Lolalytics勝率低い順・勝率50%未満を優先）
+                        敵JG 苦手対面トップ3（勝率低い順・50%以上=緑 / 未満=赤）
                       </p>
                     </div>
                   </div>
@@ -296,8 +278,11 @@ export default function MyPoolCountersClient() {
 
                 {/* 苦手対面トップ3 */}
                 {!champ.hasLolalyticsData || champ.counters.length === 0 ? (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 text-xs text-zinc-400">
-                    ⚠️ データ不足（Lolalytics の敵JG対面統計を取得できませんでした）
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-zinc-400">
+                    <span>対面統計データ不足のため未表示です。</span>
+                    <Link href={`/?c=${champ.id}`} className="text-amber-300 hover:text-amber-200 font-bold whitespace-nowrap">
+                      辞典で確認 →
+                    </Link>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -322,18 +307,18 @@ export default function MyPoolCountersClient() {
                                 <div className="text-sm font-black text-white truncate">
                                   vs {counter.enemyJpName}
                                 </div>
-                                <div className="text-[10px] font-mono text-zinc-500 truncate">
-                                  {counter.enemyId}
+                                <div className="text-[10px] font-mono text-zinc-400 truncate">
+                                  {formatChampionEnglishName(counter.enemyId)}
                                 </div>
                               </div>
                             </div>
 
                             <div className="text-right shrink-0">
-                              <div className="text-sm font-black font-mono text-rose-400">
-                                {counter.winRate.toFixed(1)}%
+                              <div className={`text-sm font-black font-mono ${getWinRateTextClass(counter.winRate)}`}>
+                                {formatWinRate(counter.winRate, 1)}
                               </div>
-                              <div className="text-[10px] font-mono text-zinc-500">
-                                n={counter.games.toLocaleString()}戦
+                              <div className="text-[10px] font-mono text-zinc-400">
+                                {counter.games.toLocaleString()}戦
                               </div>
                             </div>
                           </div>
@@ -428,6 +413,31 @@ export default function MyPoolCountersClient() {
             ))}
           </div>
         ) : null}
+
+        {/* Riot ID 登録・変更（最下部へ移管） */}
+        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-zinc-300">
+            <span className="font-bold text-zinc-100">個人戦績の対象 Riot ID 設定</span>
+            <span className="text-zinc-400 ml-2">（コーチ・ブリーフと共通保存）</span>
+          </div>
+          <form onSubmit={handleSaveRiotId} className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={riotIdDraft}
+              onChange={(e) => setRiotIdDraft(e.target.value)}
+              placeholder="Riot ID (名前#タグ)"
+              className="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 w-48"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition cursor-pointer disabled:opacity-50"
+            >
+              {riotId ? 'ID変更' : 'ID登録'}
+            </button>
+            {riotIdError && <span className="text-[11px] text-rose-400">{riotIdError}</span>}
+          </form>
+        </section>
       </div>
     </div>
   );

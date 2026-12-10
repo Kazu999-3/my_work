@@ -49,6 +49,11 @@ export default function DailyDigestCard() {
 
   const itemCount = digest?.items?.length ?? 0;
 
+  // SPEC 53: 未生成ダイジェスト枠は生成後のみ表示する
+  if (!loading && !digest) {
+    return null;
+  }
+
   return (
     <section className="rounded-xl bg-zinc-900/70 border border-zinc-800 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">

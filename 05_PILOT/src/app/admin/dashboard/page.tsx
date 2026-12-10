@@ -369,6 +369,12 @@ export default function OpsDashboardPage() {
           )
         )}
 
+        {/* SPEC 53: 要対応以外は折りたたみセクションへ分離 */}
+        <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-4">
+          <summary className="cursor-pointer text-xs font-black text-zinc-200 hover:text-white select-none">
+            運用詳細を開く（PC・クラウドワーカー / 定期カスタム・カジノ / 辞典カバー率）
+          </summary>
+          <div className="pt-3 space-y-4">
         {/* PCワーカー */}
         <WorkerStatusPanel />
 
@@ -715,6 +721,8 @@ export default function OpsDashboardPage() {
             </Card>
           </>
         )}
+          </div>
+        </details>
       </div>
     </div>
   );

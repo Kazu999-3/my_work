@@ -182,12 +182,15 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </div>
           )}
 
-          {/* SPEC 27: 自動振り返りの見える化（保存済み Riot ID があればタブを開いた時点で自動表示） */}
+          {/* ① 今日の1課題（試合前との重複をここに一本化） */}
+          <MissionCard riotId={activeRiotId} />
+
+          {/* ② 自動振り返り（最新1件のみ初期展開、2件目以降は折りたたみ） */}
           <section className="rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-amber-400" />
-                <span>🤖 自動振り返り（最新履歴 ＆ ひとことメモ）</span>
+                <span>自動振り返り（最新履歴 ＆ ひとことメモ）</span>
               </h3>
               <span className="text-[10px] font-bold text-zinc-400">
                 対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
@@ -196,12 +199,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
           </section>
 
-          {/* 2026-10-19: 試合後に開くと、課題の達成を判定して次の課題を出す */}
-          <MissionCard riotId={activeRiotId} />
-          {/* 2026-10-19: 序盤0〜14分のレーン戦の勝敗分岐点アナライザー */}
-          <LaneDiffCard riotId={activeRiotId} matchId={matchId || undefined} />
-          {/* 2026-10-19: 攻略バイブル・定石知識の実戦遵守スコア */}
-          <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
+          {/* ③ 1試合の深層分析 */}
           <div id="postgame-deep-analytics" className="scroll-mt-16">
             <PostGameDeepAnalyticsDashboard
               summonerName={activeRiotId}
@@ -211,8 +209,16 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             />
           </div>
 
-          {/* SPEC 27: 旧自己記録の履歴パネルは撤去せず、一本化の注記を付けて残す */}
-          <Collapsible title="📂 過去の自己記録履歴（2026-08-25以前・現在は自動振り返りに一本化）">
+          {/* ④ 補助スコア（初期折りたたみ：開いた時だけ詳細を取得） */}
+          <Collapsible title="詳細スコア（0〜14分レーン差・定石遵守スコア）">
+            <div className="space-y-4 pt-2">
+              <LaneDiffCard riotId={activeRiotId} matchId={matchId || undefined} />
+              <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
+            </div>
+          </Collapsible>
+
+          {/* 旧自己記録の履歴パネル */}
+          <Collapsible title="過去の自己記録履歴（2026-08-25以前）">
             <div className="space-y-2 pt-1">
               <MySoloQDashboard />
             </div>

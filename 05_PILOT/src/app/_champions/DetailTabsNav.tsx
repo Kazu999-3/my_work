@@ -11,71 +11,74 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
   selectedDetail: ChampionDetail;
 }) {
   return (
-            <div id="champ-tabs-nav" className="flex flex-wrap items-center gap-1.5 p-1 bg-zinc-900 rounded-xl border border-zinc-800 scroll-mt-4">
-              <button
-                onClick={() => setActiveTab("build")}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                  activeTab === "build"
-                    ? "bg-amber-500 text-zinc-950 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-                }`}
-              >
-                <Swords size={14} /> ⚔️ 戦略・シチュエーション別ビルド
-              </button>
-              <button
-                onClick={() => setActiveTab("matchup")}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                  activeTab === "matchup"
-                    ? "bg-amber-500 text-zinc-950 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-                }`}
-              >
-                <ShieldAlert size={14} /> 🥊 対面相性 ＆ キルライン
-                {(() => {
-                  const memoCount = selectedDetail.matchups?.length || 0;
-                  const articleCount = selectedDetail.libraryKnowledge?.filter(k => /vs|対面/i.test(k.title))?.length || 0;
-                  const total = memoCount + articleCount;
-                  return total > 0 ? (
-                    <span className="px-1.5 py-0.2 rounded-full bg-zinc-800 text-amber-300 text-[10px]">
-                      {total}
+            <div className="relative">
+              <div id="champ-tabs-nav" className="flex flex-nowrap overflow-x-auto items-center gap-1.5 p-1 pr-8 bg-zinc-900 rounded-xl border border-zinc-800 scroll-mt-4">
+                <button
+                  onClick={() => setActiveTab("build")}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeTab === "build"
+                      ? "bg-amber-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                  }`}
+                >
+                  <Swords size={14} /> ビルド
+                </button>
+                <button
+                  onClick={() => setActiveTab("matchup")}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeTab === "matchup"
+                      ? "bg-amber-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                  }`}
+                >
+                  <ShieldAlert size={14} /> 対面相性
+                  {(() => {
+                    const memoCount = selectedDetail.matchups?.length || 0;
+                    const articleCount = selectedDetail.libraryKnowledge?.filter(k => /vs|対面/i.test(k.title))?.length || 0;
+                    const total = memoCount + articleCount;
+                    return total > 0 ? (
+                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${activeTab === "matchup" ? "bg-zinc-950 text-amber-400" : "bg-zinc-800 text-amber-300"}`}>
+                        {total}
+                      </span>
+                    ) : null;
+                  })()}
+                </button>
+                <button
+                  onClick={() => setActiveTab("bible")}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeTab === "bible"
+                      ? "bg-amber-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                  }`}
+                >
+                  <BookOpen size={14} /> バイブル
+                  {selectedDetail.videoBibles && selectedDetail.videoBibles.length > 0 ? (
+                    <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold">
+                      {selectedDetail.videoBibles.length}
                     </span>
-                  ) : null;
-                })()}
-              </button>
-              <button
-                onClick={() => setActiveTab("bible")}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                  activeTab === "bible"
-                    ? "bg-amber-500 text-zinc-950 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-                }`}
-              >
-                <BookOpen size={14} /> 🧠 プロの思考録・バイブル
-                {selectedDetail.videoBibles && selectedDetail.videoBibles.length > 0 ? (
-                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold">
-                    動画{selectedDetail.videoBibles.length}本
-                  </span>
-                ) : selectedDetail.bible ? (
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                ) : null}
-              </button>
-              <button
-                onClick={() => setActiveTab("library")}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                  activeTab === "library"
-                    ? "bg-amber-500 text-zinc-950 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-                }`}
-              >
-                <BookOpen size={14} /> 📒 ライブラリ攻略知見
-                {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 ? (
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                    activeTab === "library" ? "bg-zinc-950 text-amber-400" : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                  }`}>
-                    {selectedDetail.libraryKnowledge.length}件
-                  </span>
-                ) : null}
-              </button>
+                  ) : selectedDetail.bible ? (
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  ) : null}
+                </button>
+                <button
+                  onClick={() => setActiveTab("library")}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeTab === "library"
+                      ? "bg-amber-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                  }`}
+                >
+                  <BookOpen size={14} /> 攻略知見
+                  {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 ? (
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                      activeTab === "library" ? "bg-zinc-950 text-amber-400" : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                    }`}>
+                      {selectedDetail.libraryKnowledge.length}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
+              <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 rounded-r-xl bg-gradient-to-l from-zinc-950/90 to-transparent sm:hidden" />
             </div>
   );
 }

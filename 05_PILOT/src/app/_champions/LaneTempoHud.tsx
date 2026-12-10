@@ -2,6 +2,7 @@
 
 import { Swords, Zap, Shield, Clock, Activity } from "lucide-react";
 import { getLaneTempoMetrics } from "@/lib/tempoMetrics";
+import { getWinRateTextClass, formatWinRate } from "@/lib/winRateStyle";
 import type { MeasuredSpikes } from "./types";
 
 // ⏱️⚡ レーン別実戦指標 ＆ パワースパイク推移ミニHUD
@@ -98,16 +99,18 @@ export default function LaneTempoHud({ currentRole, spikeValues, measuredSpikes,
                   ] as const).map((ph) => {
                     const m = measuredSpikes?.[ph.key];
                     const width = m ? m.winRate : (spikeValues[ph.key] / 10) * 100;
+                    const textCls = m ? getWinRateTextClass(m.winRate) : ph.text;
+                    const barCls = m ? (m.winRate >= 50 ? "bg-emerald-500" : "bg-rose-500") : ph.bar;
                     return (
                       <div key={ph.key} className="bg-zinc-950 p-1.5 rounded-lg border border-zinc-800">
                         <div className="flex justify-between items-center text-[10px] text-zinc-400 mb-1 px-0.5">
                           <span>{ph.label}</span>
-                          <span className={`font-bold ${ph.text}`}>{m ? `${Math.round(m.winRate)}%` : `${spikeValues[ph.key]}/10`}</span>
+                          <span className={`font-bold font-mono ${textCls}`}>{m ? formatWinRate(m.winRate, 1) : `${spikeValues[ph.key]}/10`}</span>
                         </div>
                         <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                          <div className={`${ph.bar} h-full rounded-full transition-all duration-500`} style={{ width: `${width}%` }} />
+                          <div className={`${barCls} h-full rounded-full transition-all duration-500`} style={{ width: `${width}%` }} />
                         </div>
-                        {m && <div className="text-[9px] text-zinc-500 mt-1">{ph.sub}で終わった{m.games}試合</div>}
+                        {m && <div className="text-[9px] text-zinc-500 mt-1">{ph.sub}で終わった{m.games.toLocaleString()}試合</div>}
                       </div>
                     );
                   })}

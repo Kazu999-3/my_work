@@ -1,6 +1,7 @@
 "use client";
 
 import type { MeasuredBuild } from "./types";
+import { getWinRateTextClass, formatWinRate } from "@/lib/winRateStyle";
 
 // 実測ビルド（2026-10-07）。直近30日・同じロールのランク試合から集計した、各スロットで最も多い選択と採用率。
 // 集計: champion_build_summary（migration 90）。収集: rank_benchmark_collector.py（毎日、目標ランク帯の試合の10人分）
@@ -46,7 +47,7 @@ export default function MeasuredBuildCard({ build }: { build: MeasuredBuild }) {
       </div>
       <div className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 text-[10px] text-zinc-400 leading-relaxed space-y-0.5">
         <div>
-          📊 <strong className="text-zinc-200">独自リプレイ実測</strong>: 直近30日のランク戦 <strong className="font-mono text-amber-300">{build.samples}試合</strong>（{build.tiers.join("・")} 前後、パッチ {build.patches.map((p) => String(p).replace(/^1(\d)\./, "2$1.")).join("・")}）／ この構成での実測勝率 <strong className="font-mono text-zinc-100">{build.winRate}%</strong>
+          📊 <strong className="text-zinc-200">独自リプレイ実測</strong>: 直近30日のランク戦 <strong className="font-mono text-amber-300">{build.samples}試合</strong>（{build.tiers.join("・")} 前後、パッチ {build.patches.map((p) => String(p).replace(/^1(\d)\./, "2$1.")).join("・")}）／ 実測勝率 <strong className={`font-mono ${getWinRateTextClass(build.winRate)}`}>{formatWinRate(build.winRate, 1)}</strong>
         </div>
         <div className="text-zinc-500">
           ※ 上部の世界統計（Lolalytics Em+ 全体）とは集計帯・母数が異なるため、勝率や母数が異なります。

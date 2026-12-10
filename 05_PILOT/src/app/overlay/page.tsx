@@ -57,6 +57,7 @@ export default function OverlayPage() {
   }, [data]);
   const [lastUpdated, setLastUpdated] = useState<number>(Date.now());
   const [compact, setCompact] = useState<boolean>(false);
+  const [showSamplePreview, setShowSamplePreview] = useState<boolean>(false);
   const [nextRule, setNextRule] = useState<NextMatchRule | null>(null);
 
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
@@ -177,28 +178,65 @@ export default function OverlayPage() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  // ゲーム未起動時の待機画面
+  // ゲーム未起動時の待機画面（SPEC 53: 表示プレビュー・ステータス色点凡例・コントラスト改善）
   if (!data.inGame) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-transparent select-none p-4">
-        <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-cyan-500/30 bg-slate-950/90 px-5 py-4 text-xs text-cyan-200 shadow-[0_4px_24px_rgba(6,182,212,0.15)] ring-1 ring-cyan-500/20 backdrop-blur-md max-w-sm text-center">
-          <div className="flex items-center gap-2 font-semibold">
-            <span className="relative flex h-2 w-2">
+      <div className="flex min-h-screen w-screen items-center justify-center bg-zinc-950/95 select-none p-4">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-md w-full text-center">
+          <div className="flex items-center gap-2 font-black text-sm">
+            <span className="relative flex h-2.5 w-2.5">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${connError ? 'bg-rose-400' : 'bg-cyan-400'}`}></span>
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${connError ? 'bg-rose-500' : 'bg-cyan-500'}`}></span>
+              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${connError ? 'bg-rose-500' : 'bg-cyan-500'}`}></span>
             </span>
-            <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+            <span>
               {connError ? `KTM HUD: 接続エラー (${connError})` : 'KTM HUD: LoL試合待機中'}
             </span>
           </div>
-          <p className="text-[11px] text-zinc-400">
+
+          <p className="text-xs text-zinc-200 leading-relaxed">
             {connError
               ? 'ローカルサーバーとの通信を確認してください。再接続を自動試行しています。'
               : 'LoLを起動して試合（またはプラクティス）に入ると自動でHUDへ切り替わります。'}
           </p>
+
+          {/* ステータス色点の凡例 */}
+          <div className="w-full rounded-xl bg-zinc-950/80 border border-zinc-800 px-3 py-2 flex items-center justify-center gap-4 text-[11px] text-zinc-300">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />試合中</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-400" />試合待機</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" />未接続</span>
+          </div>
+
+          {/* 表示プレビュー（サンプルHUD）トグル */}
+          <button
+            type="button"
+            onClick={() => setShowSamplePreview((v) => !v)}
+            className="w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-black text-xs transition cursor-pointer"
+          >
+            {showSamplePreview ? 'サンプルプレビューを閉じる' : '試合中の表示プレビュー（サンプル）を見る'}
+          </button>
+
+          {showSamplePreview && (
+            <div className="w-full rounded-xl border border-amber-500/30 bg-zinc-950 p-3 text-left space-y-2">
+              <div className="flex items-center justify-between text-[11px] border-b border-zinc-800 pb-1.5">
+                <span className="font-black text-amber-300">JarvanIV (Lv6) vs LeeSin</span>
+                <span className="font-mono text-zinc-300">06:15 / CS 42 (+6)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-lg bg-zinc-900 p-2 border border-zinc-800">
+                  <div className="text-zinc-400 text-[10px]">次オブジェクト</div>
+                  <div className="font-bold text-emerald-300">グラブ湧き 08:00</div>
+                </div>
+                <div className="rounded-lg bg-zinc-900 p-2 border border-zinc-800">
+                  <div className="text-zinc-400 text-[10px]">次戦ルール</div>
+                  <div className="font-bold text-amber-200">Lv6前に無理な単騎侵入しない</div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <a
             href="/"
-            className="mt-1 px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold border border-zinc-700 transition"
+            className="mt-1 px-4 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold border border-zinc-700 transition"
           >
             ← 辞典トップへ戻る
           </a>

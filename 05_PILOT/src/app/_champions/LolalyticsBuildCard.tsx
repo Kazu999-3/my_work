@@ -3,6 +3,7 @@
 import React from "react";
 import { Zap, ShieldCheck, Trophy, Sparkles } from "lucide-react";
 import type { LolalyticsData } from "./useLolalyticsData";
+import { getWinRateBadgeClass, getWinRateTextClass, formatWinRate } from "@/lib/winRateStyle";
 
 export default function LolalyticsBuildCard({
   data,
@@ -71,8 +72,8 @@ export default function LolalyticsBuildCard({
                       {entry.items.map((i) => i.name).join(" ")}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-black text-[11px]">
-                        勝率 {entry.winRate}%
+                      <span className={`px-1.5 py-0.5 rounded border font-mono font-black text-[11px] ${getWinRateBadgeClass(entry.winRate)}`}>
+                        勝率 {formatWinRate(entry.winRate, 1)}
                       </span>
                       <span className="text-[10px] text-zinc-500 font-mono">
                         {entry.games.toLocaleString()}戦
@@ -100,8 +101,8 @@ export default function LolalyticsBuildCard({
                       {entry.items.map((i) => i.name).join(" ➔ ")}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-black text-[11px]">
-                        勝率 {entry.winRate}%
+                      <span className={`px-1.5 py-0.5 rounded border font-mono font-black text-[11px] ${getWinRateBadgeClass(entry.winRate)}`}>
+                        勝率 {formatWinRate(entry.winRate, 1)}
                       </span>
                       <span className="text-[10px] text-zinc-500 font-mono">
                         {entry.games.toLocaleString()}戦
@@ -125,8 +126,8 @@ export default function LolalyticsBuildCard({
                     className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-950/70 border border-zinc-800/60 text-xs"
                   >
                     <span className="text-zinc-300 font-bold">{entry.items[0]?.name}</span>
-                    <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                      {entry.winRate}%
+                    <span className={`text-[10px] font-mono font-bold ${getWinRateTextClass(entry.winRate)}`}>
+                      {formatWinRate(entry.winRate, 1)}
                     </span>
                   </div>
                 ))}
@@ -144,8 +145,8 @@ export default function LolalyticsBuildCard({
                   <ShieldCheck size={13} className="text-amber-400" />
                   最多ピックルーン（鉄板）
                 </span>
-                <span className="text-emerald-400 font-mono font-bold">
-                  勝率 {pickRune.winRate}% ({pickRune.games.toLocaleString()}戦)
+                <span className={`font-mono font-bold ${getWinRateTextClass(pickRune.winRate)}`}>
+                  勝率 {formatWinRate(pickRune.winRate, 1)} ({pickRune.games.toLocaleString()}戦)
                 </span>
               </div>
               <div className="space-y-1 text-zinc-300">
@@ -168,8 +169,8 @@ export default function LolalyticsBuildCard({
                   <Trophy size={13} />
                   最高勝率ルーン（高勝率特化）
                 </span>
-                <span className="text-emerald-300 font-mono font-bold">
-                  勝率 {winRune.winRate}% ({winRune.games.toLocaleString()}戦)
+                <span className={`font-mono font-bold ${getWinRateTextClass(winRune.winRate)}`}>
+                  勝率 {formatWinRate(winRune.winRate, 1)} ({winRune.games.toLocaleString()}戦)
                 </span>
               </div>
               <div className="space-y-1 text-zinc-300">

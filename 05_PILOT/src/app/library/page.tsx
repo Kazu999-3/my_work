@@ -18,7 +18,8 @@ function LibraryApp() {
   const initialId = searchParams?.get("id") || searchParams?.get("article") || null;
   // ?src=<元動画URL> … その動画から作られた記事の詳細を直接開く
   const initialSrc = searchParams?.get("src") || null;
-  const initialLane = (searchParams?.get("lane")?.toUpperCase() as LibraryLane) || "ALL";
+  // SPEC 53: 初期レーンをJG、初期表示件数を20件＋もっと見るへ
+  const initialLane = (searchParams?.get("lane")?.toUpperCase() as LibraryLane) || "JG";
   const initialChannel = searchParams?.get("channel") || "";
   const initialMatchup = searchParams?.get("matchup") === "1" || searchParams?.get("matchup") === "true";
 
@@ -68,7 +69,7 @@ function LibraryApp() {
   ) => {
     if (append) setLoadingMore(true); else setLoading(true);
     setFetchError(null);
-    const url = `/api/library?q=${encodeURIComponent(query)}&category=${cat}&channel=${encodeURIComponent(chan)}&sort=${sort}&limit=60&offset=${offset}&lane=${lane}&matchupOnly=${matchup}`;
+    const url = `/api/library?q=${encodeURIComponent(query)}&category=${cat}&channel=${encodeURIComponent(chan)}&sort=${sort}&limit=20&offset=${offset}&lane=${lane}&matchupOnly=${matchup}`;
     const maxAttempts = append ? 1 : 3;
     try {
       let lastErrMsg = "";

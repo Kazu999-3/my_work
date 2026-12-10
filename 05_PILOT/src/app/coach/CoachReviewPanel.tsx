@@ -45,8 +45,8 @@ export default function CoachReviewPanel({
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  // 2026-10-08: ユーザー要望で全件を開いた状態で始める。閉じたものだけを覚える（以前は1件だけ開く作り）
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // SPEC 53: 初期表示は最新1件のみ展開し、2件目以降は折りたたみ（縦長スクロール解消）
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const [trendSummary, setTrendSummary] = useState<string>('');
   const [trendQueueScope, setTrendQueueScope] = useState<'solo' | 'normal' | null>(null);
@@ -72,7 +72,9 @@ export default function CoachReviewPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '取得に失敗しました');
-      setAnalyses(data.analyses || []);
+      const list: Analysis[] = data.analyses || [];
+      setAnalyses(list);
+      setExpanded(list.length > 0 ? new Set([list[0].matchId]) : new Set());
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -202,9 +204,26 @@ export default function CoachReviewPanel({
         </p>
       ) : (
         <div className="space-y-2">
-          <div className="text-[11px] text-zinc-500">直近{analyses.length}件</div>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <span>直近{analyses.length}件（最新1件を展開中・クリックで開閉）</span>
+            {analyses.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (expanded.size >= analyses.length) {
+                    setExpanded(new Set([analyses[0].matchId]));
+                  } else {
+                    setExpanded(new Set(analyses.map((x) => x.matchId)));
+                  }
+                }}
+                className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
+              >
+                {expanded.size >= analyses.length ? '最新1件だけに戻す' : 'すべて展開する'}
+              </button>
+            )}
+          </div>
           {analyses.map((a) => {
-            const open = !collapsed.has(a.matchId);
+            const open = expanded.has(a.matchId);
             return (
               <div
                 key={a.matchId}
@@ -212,7 +231,7 @@ export default function CoachReviewPanel({
               >
                 <button
                   type="button"
-                  onClick={() => setCollapsed((prev) => { const next = new Set(prev); if (open) next.add(a.matchId); else next.delete(a.matchId); return next; })}
+                  onClick={() => setExpanded((prev) => { const next = new Set(prev); if (open) next.delete(a.matchId); else next.add(a.matchId); return next; })}
                   className="w-full flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-left hover:bg-zinc-950 dark:hover:bg-stone-800/40 transition-colors cursor-pointer"
                 >
                   <span

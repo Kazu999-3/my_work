@@ -136,7 +136,7 @@ const COMPARE_ROWS: { key: keyof MatchStats; label: string; unit?: string; lower
   { key: 'control_wards_bought', label: 'コントロールワード購入' },
 ];
 
-type DetailTab = 'lane' | 'target' | 'tempo' | 'fight' | 'jg' | 'map' | 'bible' | 'note';
+type DetailTab = 'core' | 'vod' | 'bible' | 'note';
 
 const signed = (v: number) => (v > 0 ? `+${v.toLocaleString()}` : v.toLocaleString());
 const diffColor = (v: number | null) => (v == null || v === 0 ? 'text-stone-300' : v > 0 ? 'text-emerald-400' : 'text-rose-400');
@@ -156,14 +156,15 @@ export default function PostGameDeepAnalyticsDashboard({
 
   const currentMatchId = controlledMatchId || internalMatchId;
   // 2026-10-08: ユーザー要望で最初から開いた状態にする（以前は閉じた状態で始まっていた）
-  const [reviewExpanded, setReviewExpanded] = useState(true);
-  const [detailTab, setDetailTab] = useState<DetailTab>('lane');
+  const [reviewExpanded, setReviewExpanded] = useState(false);
+  const [detailTab, setDetailTab] = useState<DetailTab>('core');
+  const [showMoreCore, setShowMoreCore] = useState(false);
   const [focusedFightId, setFocusedFightId] = useState<string | null>(null);
 
   // SPEC 36: 自動振り返り行の「深層分析・VOD検証を見る」から遷移時はVOD検証タブを開く
   useEffect(() => {
     if (focusVodToken && focusVodToken > 0) {
-      setDetailTab('jg');
+      setDetailTab('vod');
     }
   }, [focusVodToken]);
 
@@ -245,17 +246,14 @@ export default function PostGameDeepAnalyticsDashboard({
       : [];
   const review = data.auto_review;
 
+  // SPEC 53: 深層分析の小タブを最大8個 → 4個に集約
   const detailTabs: { key: DetailTab; label: string }[] = [
-    { key: 'lane', label: '⚔️ 対面比較' },
-    { key: 'target', label: '🎯 目標ランク比較' },
-    { key: 'tempo', label: '⏱️ テンポ・ビルド' },
-    ...(data.fight_verification && data.fight_verification.items.length > 0 ? [{ key: 'fight' as const, label: '📍 ファイト検証' }] : []),
-    ...(data.tactical_bible_audit ? [{ key: 'bible' as const, label: '📘 戦術バイブル (D原則)' }] : []),
-    { key: 'jg', label: '🎬 JG分析・VOD検証' },
-    ...(data.path_map && data.path_map.tracks.length > 0 ? [{ key: 'map' as const, label: '🗺️ 道筋マップ' }] : []),
+    { key: 'core', label: '⚔️ 対面・テンポ・ビルド' },
+    { key: 'vod', label: '🎬 ファイト・VOD・動線' },
+    ...(data.tactical_bible_audit ? [{ key: 'bible' as const, label: '📘 戦術バイブル' }] : []),
     { key: 'note', label: '📝 振り返りメモ' },
   ];
-  const activeTab: DetailTab = detailTabs.some((t) => t.key === detailTab) ? detailTab : 'lane';
+  const activeTab: DetailTab = detailTabs.some((t) => t.key === detailTab) ? detailTab : 'core';
   const selectedMatchMeta = data.recent_matches.find((m) => m.matchId === data.selected_match_id);
   const selectedMatchDateStr = selectedMatchMeta?.gameStartTimestamp
     ? new Date(selectedMatchMeta.gameStartTimestamp).toLocaleString('ja-JP', {
@@ -505,7 +503,7 @@ export default function PostGameDeepAnalyticsDashboard({
                           type="button"
                           onClick={() => {
                             setFocusedFightId(fightId);
-                            setDetailTab('fight');
+                            setDetailTab('vod');
                           }}
                           className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-700/60 hover:bg-amber-500/25 transition cursor-pointer"
                         >
@@ -566,37 +564,56 @@ export default function PostGameDeepAnalyticsDashboard({
         ))}
       </div>
 
-      {activeTab === 'target' && (
-        <TargetComparisonCard
-          role={data.my_position}
-          thisMatch={{
-            cs_per_min: sm.me.cs_per_min,
-            cs_at_15: lane && lane.minute === 15 ? lane.me.cs : null,
-            deaths: sm.me.deaths,
-            vision_per_min: sm.me.vision_per_min,
-            kill_participation: sm.me.kill_participation,
-            damage_share: sm.me.damage_share,
-            control_wards_bought: sm.me.control_wards_bought,
-          }}
-          recentAvg={data.role_recent.avg}
-          recentCount={data.role_recent.count}
-        />
+      {activeTab === 'core' && (
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowMoreCore((v) => !v)}
+              className="text-[11px] font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+            >
+              {showMoreCore ? '目標ランク比較・テンポ/ビルド詳細を閉じる' : '目標ランク比較・テンポ/ビルド詳細も見る'}
+            </button>
+          </div>
+          {showMoreCore && (
+            <div className="space-y-4">
+              <TargetComparisonCard
+                role={data.my_position}
+                thisMatch={{
+                  cs_per_min: sm.me.cs_per_min,
+                  cs_at_15: lane && lane.minute === 15 ? lane.me.cs : null,
+                  deaths: sm.me.deaths,
+                  vision_per_min: sm.me.vision_per_min,
+                  kill_participation: sm.me.kill_participation,
+                  damage_share: sm.me.damage_share,
+                  control_wards_bought: sm.me.control_wards_bought,
+                }}
+                recentAvg={data.role_recent.avg}
+                recentCount={data.role_recent.count}
+              />
+              {data.tempo && <PostGameTempoSections report={data.tempo} />}
+            </div>
+          )}
+        </div>
       )}
 
-      {activeTab === 'map' && data.path_map && (
-        <PathMapCard report={data.path_map} patch={data.ddragon_patch} />
+      {activeTab === 'vod' && (
+        <div className="space-y-4">
+          {data.fight_verification && (
+            <FightVerificationCard
+              key={data.selected_match_id}
+              report={data.fight_verification}
+              patch={data.ddragon_patch}
+              focusItemId={focusedFightId}
+            />
+          )}
+          {data.path_map && (
+            <PathMapCard report={data.path_map} patch={data.ddragon_patch} />
+          )}
+        </div>
       )}
 
-      {activeTab === 'fight' && data.fight_verification && (
-        <FightVerificationCard
-          key={data.selected_match_id}
-          report={data.fight_verification}
-          patch={data.ddragon_patch}
-          focusItemId={focusedFightId}
-        />
-      )}
-
-      {activeTab === 'jg' && (
+      {activeTab === 'vod' && (
         <div className="space-y-4">
           {data.jg_analysis ? (
             <>
@@ -620,7 +637,7 @@ export default function PostGameDeepAnalyticsDashboard({
         </div>
       )}
 
-      {activeTab === 'lane' && (
+      {activeTab === 'core' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 1. レーン戦 */}
         <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 space-y-3">
@@ -806,16 +823,6 @@ export default function PostGameDeepAnalyticsDashboard({
           </div>
         </div>
       )}
-
-      {/* 15分テンポ逆再生・帰還テンポ・ビルド監査（旧「テンポ」タブ） */}
-      {activeTab === 'tempo' && (data.tempo ? (
-        <PostGameTempoSections report={data.tempo} />
-      ) : (
-        <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 text-[11px] text-stone-400 flex items-center gap-2">
-          <Info className="w-4 h-4 shrink-0" />
-          テンポ逆再生・帰還・ビルド監査を表示できません（{data.tempo_error || '理由不明'}）。
-        </div>
-      ))}
 
       {/* 2026-10-08: 集団戦レビューはユーザー判断で外した */}
 

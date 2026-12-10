@@ -3,9 +3,10 @@
 import React from "react";
 import Link from "next/link";
 import { getChampIcon } from "@/lib/ddragonClient";
-import { Search, Star, X, Target } from "lucide-react";
+import { Search, Star, X } from "lucide-react";
 import type { ChampionSummary, ChampSort } from "./types";
 import { formatChampionEnglishName, lookupLaneMetaEntry } from "./champDisplayHelper";
+import { getWinRateTextClass, formatWinRate, TIER_COLOR_LEGEND } from "@/lib/winRateStyle";
 
 // 👑 チャンピオン一覧（検索・フィルター・カードグリッド）
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -63,44 +64,21 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                 {/* お気に入りのみトグル */}
                 <button
                   onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
                     showFavoritesOnly
                       ? "bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm"
-                      : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                      : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-white"
                   }`}
                   title="お気に入りのみ表示"
                 >
-                  <Star size={13} fill={showFavoritesOnly ? "currentColor" : "none"} className={showFavoritesOnly ? "text-amber-400" : ""} />
-                  <span className="hidden sm:inline">お気に入り</span>
+                  <Star size={14} fill={showFavoritesOnly ? "currentColor" : "none"} className={showFavoritesOnly ? "text-amber-400" : ""} />
+                  <span>お気に入り</span>
                   {favorites.length > 0 && (
-                    <span className="text-[10px] px-1 rounded bg-zinc-800 font-mono text-zinc-300">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 font-mono text-zinc-200">
                       {favorites.length}
                     </span>
                   )}
                 </button>
-
-                {/* 🎯 対面相性チェッカートグル */}
-                <button
-                  onClick={() => setShowMatchupPicker(!showMatchupPicker)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 shadow-sm ${
-                    showMatchupPicker
-                      ? "bg-rose-500 text-white border-rose-400 shadow-rose-500/20"
-                      : "bg-rose-950/40 text-rose-300 border-rose-800/60 hover:bg-rose-900/50"
-                  }`}
-                  title="相手JGを選択して最適ピックを逆引き"
-                >
-                  <Target size={14} />
-                  <span>🎯 対面チェッカー</span>
-                </button>
-
-                {/* ⚡ 試合前ブリーフ（/pregame） */}
-                <Link
-                  href="/pregame"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 transition shrink-0 shadow-sm"
-                  title="ライブゲーム自動検出・JG専用試合前30秒ブリーフ"
-                >
-                  <span>⚡ 試合前ブリーフ</span>
-                </Link>
               </div>
 
               {/* ロールタブ ＆ ソートセレクター */}
@@ -112,36 +90,54 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                       onClick={() => setRoleFilter(r)}
                       className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
                         roleFilter === r
-                          ? "bg-amber-500 text-zinc-950 shadow-sm font-black scale-102"
+                          ? "bg-amber-500 text-zinc-950 shadow-sm font-black"
                           : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80"
                       }`}
                     >
-                      {r === "BOT" ? "BOT (ADC)" : r}
+                      {r === "BOT" ? "BOT" : r}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex items-center gap-1.5 p-1 bg-zinc-950 rounded-xl border border-zinc-800 shrink-0">
-                  <span className="text-[11px] font-bold text-zinc-400 pl-1.5 hidden sm:inline">⇅ 並び替え:</span>
+                <div className="flex items-center gap-1.5 px-2 py-1 bg-zinc-950 rounded-xl border border-zinc-700/80 shrink-0">
+                  <span className="text-[11px] font-bold text-zinc-300 whitespace-nowrap">並び替え:</span>
                   <select
+                    aria-label="並び替え"
                     value={champSort}
                     onChange={(e) => setChampSort(e.target.value as any)}
-                    className="bg-zinc-900 text-zinc-200 border border-zinc-700/80 rounded-lg px-2.5 py-1 text-xs font-bold focus:outline-none focus:border-amber-500 cursor-pointer"
+                    className="bg-zinc-900 text-amber-300 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-black focus:outline-none focus:border-amber-500 cursor-pointer"
                   >
-                    <option value="tier">👑 ティア順 (Lolalytics)</option>
-                    <option value="name_ja">🔤 名前順 (五十音)</option>
-                    <option value="name_en">🔤 英語名 (A-Z)</option>
-                    <option value="win_rate">📈 勝率順</option>
-                    <option value="knowledge">📚 ナレッジ数順</option>
+                    <option value="tier">ティア順（お気に入り優先）</option>
+                    <option value="win_rate">勝率順</option>
+                    <option value="name_ja">名前順（五十音）</option>
+                    <option value="name_en">英語名（A-Z）</option>
+                    <option value="knowledge">知見数順</option>
                   </select>
                 </div>
               </div>
             </div>
 
-            {/* 一覧カウンター */}
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 px-1 flex-wrap gap-1">
-              <span>全 <strong className="text-zinc-200">{filteredChampions.length}</strong> 体 {roleFilter !== "ALL" && <span className="text-[10px] text-zinc-500">（複数レーン兼任チャンプ含む）</span>}</span>
-              <span>通称エイリアス・お気に入り・レーン所属カスタム対応</span>
+            {/* 一覧カウンター ＆ 色・アイコン凡例（1か所に明示） */}
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 px-1 flex-wrap gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span>
+                  表示 <strong className="text-zinc-100">{filteredChampions.length}</strong> 体
+                </span>
+                <span className="text-zinc-600">|</span>
+                <span>
+                  勝率: <strong className="text-emerald-400">50%以上=緑</strong> / <strong className="text-rose-400">未満=赤</strong>
+                </span>
+                <span className="text-zinc-600 hidden sm:inline">|</span>
+                <span className="hidden sm:inline">★ お気に入り登録 / 🤖 AIコーチへ直行</span>
+              </div>
+              <div className="flex items-center gap-1 flex-wrap">
+                <span className="text-[10px] text-zinc-500">ティア凡例:</span>
+                {TIER_COLOR_LEGEND.slice(0, 4).map((t) => (
+                  <span key={t.tier} className={`text-[9px] px-1.5 py-0.5 rounded border font-black ${t.badgeCls}`}>
+                    {t.tier}
+                  </span>
+                ))}
+              </div>
             </div>
 
             {/* コンパクトなチャンピオンカードグリッド / 0件時 */}
@@ -206,15 +202,15 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         <span className="font-bold text-xs text-zinc-100 truncate group-hover:text-amber-400 transition">
                           {c.jpName}
                         </span>
-                        {/* お気に入り星ボタン */}
+                        {/* お気に入り星ボタン（タップ対象拡大） */}
                         <button
                           onClick={(e) => toggleFavorite(c.id, e)}
                           aria-label={isFav ? "お気に入りを解除" : "お気に入りに追加"}
-                          className={`p-1 rounded hover:scale-110 transition shrink-0 cursor-pointer ${
-                            isFav ? "text-amber-400" : "text-zinc-600 hover:text-zinc-400 opacity-70 hover:opacity-100"
+                          className={`min-w-[28px] min-h-[28px] flex items-center justify-center rounded-lg hover:bg-zinc-800 transition shrink-0 cursor-pointer ${
+                            isFav ? "text-amber-400" : "text-zinc-500 hover:text-zinc-300"
                           }`}
                         >
-                          <Star size={13} fill={isFav ? "currentColor" : "none"} />
+                          <Star size={14} fill={isFav ? "currentColor" : "none"} />
                         </button>
                       </div>
 
@@ -258,8 +254,8 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                             >
                               {cardMeta.tier === "OP" ? "OP" : `T${cardMeta.tierNum}`}
                             </span>
-                            <span className="text-[9px] text-zinc-400 font-medium" title="勝率">
-                              勝率 {cardMeta.winRate}%
+                            <span className={`text-[10px] font-mono font-black ${getWinRateTextClass(cardMeta.winRate)}`} title="世界統計勝率">
+                              {formatWinRate(cardMeta.winRate, 1)}
                             </span>
                           </div>
                         ) : (
@@ -274,7 +270,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         <Link
                           href={`/coach?my=${c.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="px-1.5 py-0.2 rounded bg-amber-950/70 hover:bg-amber-900 text-amber-300 border border-amber-800/60 font-sans font-bold hover:scale-105 transition text-[10px] ml-auto flex items-center gap-0.5 shrink-0"
+                          className="min-w-[28px] min-h-[26px] px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900 text-amber-300 border border-amber-800/60 font-sans font-bold transition text-[11px] ml-auto flex items-center justify-center shrink-0"
                           title={`${c.jpName}のAI戦術コーチを開く`}
                         >
                           <span>🤖</span>

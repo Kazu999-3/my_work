@@ -34,7 +34,8 @@ function PilotApp() {
   const rawChampParam = searchParams.get("c");
 
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("ALL");
+  // SPEC 53: 辞典初期値をJG（お気に入り優先ソートは filterAndSortChampions 側で反映）
+  const [roleFilter, setRoleFilter] = useState("JG");
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [champSort, setChampSort] = useState<ChampSort>("tier");
 
