@@ -365,7 +365,26 @@ function getPickGuide(champId, roles = []) {
   }
 }
 
+function syncCurrentPatch() {
+  const srcPatchPath = path.join(INTEL_DIR, '_LOL/current_patch.json');
+  const dstPatchPath = path.join(OUTPUT_DIR, 'current_patch.json');
+  try {
+    if (fs.existsSync(srcPatchPath)) {
+      const raw = fs.readFileSync(srcPatchPath, 'utf-8');
+      JSON.parse(raw); // 破損チェック
+      if (!fs.existsSync(OUTPUT_DIR)) fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+      fs.writeFileSync(dstPatchPath, raw, 'utf-8');
+      console.log(`🔄 [Patch Sync] 現行パッチ情報を同期しました: ${dstPatchPath}`);
+    }
+  } catch (e) {
+    console.warn('⚠️ [Patch Sync] current_patch.json 同期スキップ:', e.message);
+  }
+}
+
 async function main() {
+  // 現行パッチ情報は常に 01_INTEL/_LOL/current_patch.json から同期（Egress 0MB）
+  syncCurrentPatch();
+
   // 🛡️ Egress防衛（Zero Egress Policy）:
   // 事前生成済みデータ（champions_summary.json, champions_detail_map.json）が存在し、
   // 明示的な --force-sync 引数がない場合は、Supabaseへの大容量フェッチ（50MB+）を完全スキップする。

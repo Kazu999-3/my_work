@@ -10,6 +10,7 @@ import { formatLaneGuideSection, mergeArticleToLaneGuide, appendSectionToLaneGui
 import { previewChampionFactsMerge, executeChampionFactsMerge, FactFieldKey } from '@/lib/championFactsMerge';
 import { decomposeArticle, saveDecomposedInsights, DecomposedInsight } from '@/lib/knowledgeDecompose';
 import { assessArticleDensity, extractArticleSummary, detectIsShortVideo } from '@/lib/articleDensity';
+import { calculateFreshness } from '@/lib/patchFreshness';
 import { detectChampionsFromText } from '@/lib/championDetector';
 import { summarizeReviewBacklog } from '@/app/admin/review/_review/backlogSummary';
 
@@ -702,7 +703,8 @@ export async function POST(req: NextRequest) {
 
       // 2. 分解知見が得られた場合は各教本へ直接統合
       if (insights && insights.length > 0) {
-        const saveRes = await saveDecomposedInsights(db, Number(id), insights, targetUrl, { autoApprove: true });
+        const extraTags = body.autoApproved ? [AUTO_APPROVED_TAG] : [];
+        const saveRes = await saveDecomposedInsights(db, Number(id), insights, targetUrl, { autoApprove: true, extraTags });
         invalidateReviewCache();
         const champsStr = saveRes.integratedChamps?.length > 0 ? ` (${saveRes.integratedChamps.join(', ')})` : '';
         const matchStr = saveRes.integratedMatchups?.length > 0 ? ` ⚔️ 対面DB（${saveRes.integratedMatchups.join(', ')}）` : '';
@@ -859,6 +861,7 @@ export async function POST(req: NextRequest) {
 
       // 2. 安全基準でフィルタリング（単一チャンプ特定 & 濃厚 & 複数タグなし & 現行パッチ相当）
       const eligibleRows: any[] = [];
+      const multiCandidates: { id: number; title: string }[] = [];
       const skippedReasons: Record<string, number> = {};
       for (const row of pendingRows || []) {
         const rawChamp = String(row?.champion || '').trim();
@@ -872,6 +875,19 @@ export async function POST(req: NextRequest) {
         if (!decision.eligible) {
           const reasonKey = decision.reason || 'other';
           skippedReasons[reasonKey] = (skippedReasons[reasonKey] || 0) + 1;
+
+          // 複数チャンピオン記事で800字以上・密度合格・現行パッチ相当なら自動分解候補として記録（最大5件）
+          if (
+            (reasonKey === 'multi_champion_tag' || reasonKey === 'multiple_champions') &&
+            multiCandidates.length < 5
+          ) {
+            const bodyLen = (row.content || row.raw_content || '').trim().length;
+            const density = assessArticleDensity(row.content || row.raw_content || '', row.analysis_meta);
+            const freshness = calculateFreshness(row.title || '', row.content || '', row.created_at);
+            if (bodyLen >= minLength && density.level !== 'thin' && (!excludeOldPatch || !freshness.isOldPatch)) {
+              multiCandidates.push({ id: row.id, title: row.title || '(無題)' });
+            }
+          }
           continue;
         }
         eligibleRows.push({ ...row, resolvedChampion: resolved });
@@ -895,6 +911,7 @@ export async function POST(req: NextRequest) {
           dryRun: true,
           excludeOldPatch,
           totalEligible,
+          multiCandidates,
           skippedReasons,
           topEligibleChampions,
           sample: eligibleRows.slice(0, 5).map((r) => ({
@@ -912,6 +929,7 @@ export async function POST(req: NextRequest) {
           processedCount: 0,
           remainingCount: 0,
           approvedItems: [],
+          multiCandidates,
           skippedReasons,
           message: 'オートパスの安全基準（単一チャンプ・800字以上・現行パッチ相当）を満たす記事はありませんでした',
         });
@@ -1033,6 +1051,7 @@ export async function POST(req: NextRequest) {
         remainingCount,
         integratedChampions: champResult.integrated.length,
         approvedItems,
+        multiCandidates,
         skippedReasons,
         message: `⚡ ${targetBatch.length}件の良質記事を自動承認して教本へ統合しました（残り対象: ${remainingCount}件）`,
       });

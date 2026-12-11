@@ -5,6 +5,46 @@ import { callGeminiWithRetry } from '@/lib/geminiClient';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
+// 週次自動最適化の対象一覧を返す（文字数が長い教本や直近7日以内に更新された教本を優先）
+export async function GET(req: NextRequest) {
+  try {
+    if (!supabase) {
+      return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
+    }
+    const { searchParams } = new URL(req.url);
+    const minChars = Math.max(4000, parseInt(searchParams.get('minChars') || '12000', 10) || 12000);
+    const limit = Math.min(20, Math.max(1, parseInt(searchParams.get('limit') || '5', 10) || 5));
+
+    const { data, error } = await supabase
+      .from('matchup_sentinel')
+      .select('champion, strategy, created_at')
+      .eq('enemy', 'GLOBAL');
+
+    if (error) throw error;
+
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const targets = (data || [])
+      .filter((r: any) => {
+        const len = (r.strategy || '').trim().length;
+        const isRecent = r.created_at ? new Date(r.created_at).getTime() >= sevenDaysAgo : false;
+        // 記事統合直後の長文教本、または十分に長い教本を対象にする
+        return len >= minChars || (isRecent && len >= 7000 && (r.strategy || '').includes('## 【記事】'));
+      })
+      .map((r: any) => ({
+        championId: r.champion,
+        length: (r.strategy || '').length,
+        created_at: r.created_at,
+      }))
+      .sort((a, b) => b.length - a.length)
+      .slice(0, limit);
+
+    return NextResponse.json({ success: true, total: targets.length, targets });
+  } catch (e: any) {
+    console.error('[champions/optimize] GET エラー:', e);
+    return NextResponse.json({ error: e.message || '対象取得に失敗しました' }, { status: 500 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (!supabase) {
@@ -38,10 +78,28 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `該当する教本 (${championId} vs GLOBAL) が見つかりません` }, { status: 404 });
       }
 
+      // 安全のため変更前の教本を knowledge_revisions に退避（1クリック復元用）
+      const trimmed = optimizedStrategy.trim();
+      if (record.strategy && record.strategy !== trimmed) {
+        try {
+          await db.from('knowledge_revisions').insert({
+            target_type: 'matchup_sentinel',
+            target_key: `champ_${championId}_global`,
+            field: 'strategy',
+            before_text: record.strategy,
+            after_text: trimmed,
+            source_title: body.sourceTitle || 'AI教本最適化',
+            source_id: null,
+          });
+        } catch (revErr) {
+          console.warn('[champions/optimize] 履歴保存スキップ:', revErr);
+        }
+      }
+
       const { error: upErr } = await db
         .from('matchup_sentinel')
         .update({
-          strategy: optimizedStrategy.trim(),
+          strategy: trimmed,
         })
         .eq('id', record.id);
 

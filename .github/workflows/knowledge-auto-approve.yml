@@ -77,6 +77,7 @@ jobs:
               sys.exit(0)
 
           all_approved = []
+          multi_candidates = []
           last_remaining = 0
           last_skipped = {}
 
@@ -92,16 +93,38 @@ jobs:
                   raise RuntimeError(f"auto_pass failed on batch {batch_no}: {out}")
               items = out.get("approvedItems") or []
               all_approved.extend(items)
+              if not multi_candidates:
+                  multi_candidates = out.get("multiCandidates") or []
               last_remaining = int(out.get("remainingCount") or 0)
               last_skipped = out.get("skippedReasons") or last_skipped
               print(f"[batch {batch_no}] approved={len(items)} remaining={last_remaining}")
               if len(items) == 0 or last_remaining <= 0:
                   break
 
-          print(f"合計自動承認: {len(all_approved)}件 / 残り対象: {last_remaining}件 / 保留内訳: {last_skipped}")
+          # 複数チャンピオン記事の自動分解 ➔ 自動統合（1日最大3件）
+          decomposed_items = []
+          for mc in multi_candidates[:3]:
+              try:
+                  dec = call_review({
+                      "action": "decompose_auto",
+                      "id": mc["id"],
+                      "autoApproved": True,
+                  })
+                  if dec.get("success"):
+                      decomposed_items.append({
+                          "id": mc["id"],
+                          "title": mc["title"],
+                          "count": dec.get("count", 1),
+                          "champs": dec.get("integratedChamps") or [],
+                      })
+                      print(f"[decompose_auto] #{mc['id']} -> {dec.get('count', 1)}件 ({dec.get('integratedChamps')})")
+              except Exception as e:
+                  print(f"::warning::decompose_auto failed for #{mc['id']}: {e}")
 
-          if len(all_approved) == 0:
-              print("自動承認対象0件のため Discord 通知はスキップします")
+          print(f"合計自動承認: {len(all_approved)}件 / 複数チャンプ自動分解: {len(decomposed_items)}件 / 残り対象: {last_remaining}件 / 保留内訳: {last_skipped}")
+
+          if len(all_approved) == 0 and len(decomposed_items) == 0:
+              print("自動承認・分解対象0件のため Discord 通知はスキップします")
               sys.exit(0)
 
           if not bot_secret:
@@ -118,6 +141,13 @@ jobs:
               lines.append(f"- **[{champ}]** {title} (`#{item.get('id')}`)")
           if len(all_approved) > 15:
               lines.append(f"- …ほか {len(all_approved) - 15}件")
+
+          if decomposed_items:
+              lines.append("")
+              lines.append(f"✂️ **複数チャンプ記事の自動分解・統合: {len(decomposed_items)}件**")
+              for d in decomposed_items:
+                  champs = ", ".join(d["champs"][:4]) if d["champs"] else "各教本"
+                  lines.append(f"- {d['title'][:50]} → {d['count']}知見 ({champs})")
 
           if last_remaining > 0:
               lines.append(f"\n⏳ 残り対象: {last_remaining}件（次回自動で続行）")

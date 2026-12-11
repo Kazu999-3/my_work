@@ -186,7 +186,7 @@ export async function saveDecomposedInsights(
   parentArticleId: number,
   insights: DecomposedInsight[],
   sourceUrl?: string | null,
-  opts: { autoApprove?: boolean } = { autoApprove: true }
+  opts: { autoApprove?: boolean; extraTags?: string[] } = { autoApprove: true }
 ): Promise<{ count: number; savedIds: number[]; integratedChamps: string[]; integratedMatchups: string[] }> {
   if (insights.length === 0) return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [] };
 
@@ -239,7 +239,7 @@ export async function saveDecomposedInsights(
         titleToUse = `${insight.title} [#${parentArticleId}-${idx + 1}-${Date.now().toString(36).slice(-4)}]`;
         insight.title = titleToUse;
       }
-      const tagsToUse = [...(insight.tags || [])];
+      const tagsToUse = [...(insight.tags || []), ...(opts.extraTags || [])];
       if (insight.enemyChampion) {
         tagsToUse.push(`vs_${insight.enemyChampion}`);
       }

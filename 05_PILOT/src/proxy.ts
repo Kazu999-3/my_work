@@ -39,11 +39,16 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // GitHub Actions や常駐スクリプト（辞典統合、自動プレイリスト退避等）は Cookie を持てないため Bearer トークンで受け付ける
-  if (
-    nextUrl.pathname === '/api/knowledge/integrate' ||
-    nextUrl.pathname === '/api/youtube/playlist/add'
-  ) {
+  // GitHub Actions や常駐スクリプト（辞典統合、自動承認、最適化、自動リトライ等）は Cookie を持てないため Bearer トークンで受け付ける
+  const BEARER_ALLOWED_PATHS = new Set([
+    '/api/knowledge/integrate',
+    '/api/knowledge/review',
+    '/api/youtube/playlist/add',
+    '/api/champions/optimize',
+    '/api/lane-guides/optimize',
+    '/api/admin/tasks/auto-retry',
+  ]);
+  if (BEARER_ALLOWED_PATHS.has(nextUrl.pathname)) {
     const auth = request.headers.get('authorization') || '';
     if (auth.startsWith('Bearer ')) {
       const token = auth.slice(7).trim();

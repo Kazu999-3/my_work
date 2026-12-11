@@ -1,5 +1,34 @@
 ## 📅 2026-12-12（土）
 
+### ⚡ 【05_PILOT / GitHub Actions】完全自動化4本柱（パッチ自動同期・週次教本最適化・複数チャンプ自動分解・一時エラー自動リトライ）を実装（05:50 JST）
+
+**概要**:
+ユーザー選定の②〜⑤（①の旧パッチ自動アーカイブは「変更なければ古くても有効」のため不採用）を一気通貫で実装し、05_PILOT の自律運用を強化した。
+
+1. **Bearer認証の安全拡張（`05_PILOT/src/proxy.ts`）**:
+   - GitHub Actions から `PILOT_SECRET_TOKEN` で叩く `/api/knowledge/review` / `/api/champions/optimize` / `/api/lane-guides/optimize` / `/api/admin/tasks/auto-retry` を `BEARER_ALLOWED_PATHS` に追加。
+2. **② 現行パッチ番号の自動同期（`compile_champions.mjs` / `patchFreshness.ts` ＋ `patchFreshness.test.ts`）**:
+   - `prebuild` で `01_INTEL/_LOL/current_patch.json` を `05_PILOT/src/data/current_patch.json` へ自動同期（Egress 0MB）。
+   - `normalizeCalendarPatch`（`16.24.1` ➔ `26.24`）を追加し、`DEFAULT_CURRENT_PATCH` を自動導出。
+3. **③ 教本・レーンガイドの週次AI自動スリム化（`champions/optimize` / `lane-guides/optimize` / `knowledge-weekly-optimize.yml`）**:
+   - 毎週日曜 04:17 JST に肥大化／直近更新の教本（最大5体）とレーンガイド（最大2レーン）を自動最適化し Discord 通知。
+   - 適用前に `knowledge_revisions` へ `before_text` を退避し、元の25%未満に縮む欠損時は安全ブレーキでスキップ。
+4. **④ 複数チャンプ記事の自動分解 ➔ 統合（`knowledgeDecompose.ts` / `knowledge/review` / `knowledge-auto-approve.yml`）**:
+   - `auto_pass` が抽出した複数チャンプ候補（800字以上・密度合格・現行パッチ相当）を毎日最大3件 `decompose_auto` で自動分解・統合し、`__AUTO_APPROVED__` タグ付与。
+5. **⑤ 一時エラータスクの自動リトライ（`transientTaskRetry.ts` ＋ `transientTaskRetry.test.ts` / `auto-retry/route.ts` / `edge-cloud-worker.yml`）**:
+   - 429・タイムアウト・503・通信切断などの一時エラーのみを抽出し、同一キー24h以内3回未満の上限付きで `edge-cloud-worker.yml` 実行前に自動再起票（恒久エラーは除外）。
+6. **検証結果**:
+   - `05_PILOT`: 単体テスト 199/199 合格、`npx tsc --noEmit` エラー 0、`npm run build` 成功（`Patch Sync` 動作確認済み、Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. GitHub Actions から Next.js API を叩く際は、`proxy.ts` の `BEARER_ALLOWED_PATHS` にパスが登録されていないと 401 で弾かれるため、API新設・自動化時は必ずセットで点検する。
+2. ビルド前スクリプト（`compile_champions.mjs`）で `01_INTEL/_LOL/current_patch.json` を `src/data/` へ同期すると、クライアント／サーバー双方が Egress 0MB かつコード修正ゼロで最新パッチに追従できる。
+3. AI最適化やタスク自動リトライには必ず「極端な短縮のスキップ（25%下限）」「24h以内3回上限＋恒久エラー除外」などのブレーキを組み込むことで暴走を防げる。
+
+- `[要検証]`: Vercel デプロイ反映後、`Knowledge Auto-Approve Daily` と `Knowledge Weekly Optimize` を `dry_run=true` で1回ずつ手動実行して疎通確認。
+- `[継続ウォッチ]`: 毎時の `edge-cloud-worker.yml` で一時エラータスクが自動復旧すること、および日曜 04:17 JST の週次最適化サマリーが Discord に届くこと。
+- `[発信候補]`: なし（完全自動化基盤整備）。
+
 ### 🤖 【05_PILOT / GitHub Actions】生成記事の安全自動承認（毎日06:17 JST）＋1クリック事後取り消し（オプトアウト方式）実装（05:30 JST）
 
 **概要**:

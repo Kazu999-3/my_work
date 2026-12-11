@@ -1,0 +1,157 @@
+name: Knowledge Weekly Optimize
+
+# チャンピオン教本 ＆ レーン攻略バイブルの肥大化・重複を週1回自動で整理・スリム化するワークフロー。
+#
+# 【設計（4行シート・2026-12-12）】
+# - きっかけ: 毎週日曜 04:17 JST（土曜 19:17 UTC）＋ 手動実行（workflow_dispatch）
+# - 作業: 肥大化または直近更新されたチャンピオン教本（最大5体）とレーンガイド（最大2レーン）を
+#         1件ずつ preview → 安全検証 → apply で重複整理・目次化する
+# - 出口: 結果を Discord へサマリー通知（変更前は knowledge_revisions に退避）
+# - ブレーキ: 最適化後の文字数が元の25%未満に欠損した場合は適用せずスキップ
+
+on:
+  schedule:
+    - cron: '17 19 * * 6'   # 毎週日曜 04:17 JST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '最適化対象の一覧確認だけ行う'
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  weekly-optimize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Optimize bloated champion guides and lane guides
+        env:
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
+          PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          if [ -z "$PILOT_TOKEN" ]; then
+            echo "::error::PILOT_SECRET_TOKEN が未設定のため最適化を実行できません"
+            exit 1
+          fi
+
+          python3 - << 'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+
+          token = os.environ["PILOT_TOKEN"].strip()
+          bot_secret = os.environ.get("PORTAL_BOT_SECRET", "").strip()
+          dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
+
+          BASE = "https://ktm-pilot.vercel.app"
+
+          def api(path: str, method: str = "GET", payload: dict | None = None) -> dict:
+              data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+              req = urllib.request.Request(
+                  f"{BASE}{path}",
+                  data=data,
+                  method=method,
+                  headers={
+                      "Content-Type": "application/json",
+                      "Authorization": f"Bearer {token}",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=130) as res:
+                  return json.loads(res.read().decode("utf-8"))
+
+          champ_list = api("/api/champions/optimize?limit=5").get("targets") or []
+          lane_list = api("/api/lane-guides/optimize?limit=2").get("targets") or []
+          print(f"対象: チャンピオン教本={len(champ_list)}件 / レーンガイド={len(lane_list)}件")
+
+          if dry_run:
+              print("champ_targets:", json.dumps(champ_list, ensure_ascii=False))
+              print("lane_targets:", json.dumps(lane_list, ensure_ascii=False))
+              sys.exit(0)
+
+          results = []
+
+          for c in champ_list:
+              cid = c["championId"]
+              try:
+                  prev = api("/api/champions/optimize", "POST", {"action": "preview", "championId": cid})
+                  cur_txt = (prev.get("currentStrategy") or "").strip()
+                  opt_txt = (prev.get("optimizedStrategy") or "").strip()
+                  if not opt_txt or len(opt_txt) < max(1200, int(len(cur_txt) * 0.25)):
+                      print(f"[skip] {cid}: 最適化結果が短すぎるためスキップ ({len(cur_txt)} -> {len(opt_txt)})")
+                      continue
+                  api("/api/champions/optimize", "POST", {
+                      "action": "apply",
+                      "championId": cid,
+                      "optimizedStrategy": opt_txt,
+                      "sourceTitle": "週次AI自動最適化",
+                  })
+                  results.append(f"📘 **[{cid}]** {len(cur_txt):,}字 → {len(opt_txt):,}字")
+                  print(f"[ok] {cid}: {len(cur_txt)} -> {len(opt_txt)}")
+              except Exception as e:
+                  print(f"::warning::{cid} 最適化失敗: {e}")
+
+          for l in lane_list:
+              lane = l["lane"]
+              try:
+                  prev = api("/api/lane-guides/optimize", "POST", {"action": "preview", "lane": lane})
+                  cur_txt = (prev.get("currentBody") or "").strip()
+                  opt_txt = (prev.get("optimizedBody") or "").strip()
+                  if not opt_txt or len(opt_txt) < max(1200, int(len(cur_txt) * 0.25)):
+                      print(f"[skip] lane={lane}: 最適化結果が短すぎるためスキップ ({len(cur_txt)} -> {len(opt_txt)})")
+                      continue
+                  api("/api/lane-guides/optimize", "POST", {
+                      "action": "apply",
+                      "lane": lane,
+                      "optimizedBody": opt_txt,
+                      "sourceTitle": "週次AI自動最適化",
+                  })
+                  results.append(f"🗺️ **[{lane}ガイド]** {len(cur_txt):,}字 → {len(opt_txt):,}字")
+                  print(f"[ok] lane={lane}: {len(cur_txt)} -> {len(opt_txt)}")
+              except Exception as e:
+                  print(f"::warning::lane={lane} 最適化失敗: {e}")
+
+          if not results:
+              print("最適化適用0件のため Discord 通知をスキップします")
+              sys.exit(0)
+
+          if bot_secret:
+              msg = "✨ **週次AI教本スリム化（自動最適化）を完了しました**\n\n" + "\n".join(results)
+              msg += "\n\n※変更前テキストは `knowledge_revisions` に保存済みです。"
+              nreq = urllib.request.Request(
+                  "https://my-work-8jbd.vercel.app/api/logs/error",
+                  data=json.dumps({
+                      "kind": "health_report",
+                      "app": "weekly_optimize",
+                      "worst": "OK",
+                      "counts": {"ok": len(results), "warn": 0, "fail": 0},
+                      "body": msg[:3900],
+                  }, ensure_ascii=False).encode("utf-8"),
+                  method="POST",
+                  headers={"Content-Type": "application/json", "x-bot-secret": bot_secret},
+              )
+              try:
+                  with urllib.request.urlopen(nreq, timeout=20) as nres:
+                      print(f"Discord 通知完了: HTTP {nres.status}")
+              except Exception as e:
+                  print(f"::warning::Discord 通知失敗: {e}")
+          PY
+
+      - name: 失敗をIssueで通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="🚨 定期ジョブ失敗: Knowledge Weekly Optimize"
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "$TITLE in:title" --json number --jq '.[0].number' || echo "")
+          BODY="週次の教本自動スリム化ジョブに失敗しました。\n\n- 実行ログ: $RUN_URL"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "$(printf '%b' "$BODY")"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$(printf '%b' "$BODY")"
+          fi

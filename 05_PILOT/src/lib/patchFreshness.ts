@@ -1,5 +1,24 @@
 // パッチ鮮度・バージョン推定および旧パッチ判定ユーティリティ
 // 2026-10-06 新設: 攻略記事・動画の鮮度管理 ＆ 検索汚染防止（ジョージぱぱ原則）
+// 2026-12-12 改修: current_patch.json（patch-watchdog.yml が自動更新）から現行パッチを自動同期
+
+import currentPatchData from '@/data/current_patch.json';
+
+/**
+ * DataDragon / current_patch.json の表記（例: "16.24.1"）を
+ * カレンダーパッチ表記（例: "26.24"）へ正規化する。
+ */
+export function normalizeCalendarPatch(rawPatch: string | null | undefined, fallback = '26.24'): string {
+  const m = String(rawPatch || '').trim().match(/(\d+)\.(\d+)/);
+  if (!m) return fallback;
+  let major = parseInt(m[1], 10);
+  const minor = parseInt(m[2], 10);
+  // 2026年 Season 16 (16.x) はカレンダーパッチ 26.x に対応
+  if (major === 16) major = 26;
+  return `${major}.${minor}`;
+}
+
+export const DEFAULT_CURRENT_PATCH = normalizeCalendarPatch((currentPatchData as { current_patch?: string })?.current_patch);
 
 export interface FreshnessInfo {
   publishedAt: string | null;     // YYYY-MM-DD 形式
@@ -28,7 +47,7 @@ export function calculateFreshness(
   title: string = '',
   content: string = '',
   rawPublishedAt: string | null | undefined,
-  currentCalendarPatch: string = '26.23'
+  currentCalendarPatch: string = DEFAULT_CURRENT_PATCH
 ): FreshnessInfo {
   const textToScan = `${title} ${content.slice(0, 800)}`.toLowerCase();
   

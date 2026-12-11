@@ -49,6 +49,21 @@ jobs:
           pip install -q -r 03_SYSTEMS/requirements.txt
           pip install -q yt-dlp
 
+      - name: Auto-retry transient failed tasks
+        continue-on-error: true
+        env:
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
+        run: |
+          if [ -z "$PILOT_TOKEN" ]; then
+            echo "PILOT_SECRET_TOKEN 未設定のため自動リトライをスキップします"
+            exit 0
+          fi
+          curl -sS --max-time 30 -X POST "https://ktm-pilot.vercel.app/api/admin/tasks/auto-retry" \
+            -H "Authorization: Bearer $PILOT_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"limit":20}' || true
+          echo ""
+
       - name: Process edge_tasks queue
         id: worker
         continue-on-error: true

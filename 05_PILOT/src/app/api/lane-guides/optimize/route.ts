@@ -6,6 +6,44 @@ import { callGeminiWithRetry } from '@/lib/geminiClient';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
+// 週次自動最適化の対象レーン一覧を返す
+export async function GET(req: NextRequest) {
+  try {
+    if (!supabase) {
+      return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
+    }
+    const { searchParams } = new URL(req.url);
+    const minChars = Math.max(3000, parseInt(searchParams.get('minChars') || '10000', 10) || 10000);
+    const limit = Math.min(10, Math.max(1, parseInt(searchParams.get('limit') || '2', 10) || 2));
+
+    const { data, error } = await supabase
+      .from('lane_guides')
+      .select('lane, body, updated_at');
+
+    if (error) throw error;
+
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const targets = (data || [])
+      .filter((r: any) => {
+        const len = (r.body || '').trim().length;
+        const isRecent = r.updated_at ? new Date(r.updated_at).getTime() >= sevenDaysAgo : false;
+        return len >= minChars || (isRecent && len >= 6000 && (r.body || '').includes('第8章'));
+      })
+      .map((r: any) => ({
+        lane: r.lane,
+        length: (r.body || '').length,
+        updated_at: r.updated_at,
+      }))
+      .sort((a, b) => b.length - a.length)
+      .slice(0, limit);
+
+    return NextResponse.json({ success: true, total: targets.length, targets });
+  } catch (e: any) {
+    console.error('[lane-guides/optimize] GET エラー:', e);
+    return NextResponse.json({ error: e.message || '対象取得に失敗しました' }, { status: 500 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (!supabase) {
@@ -28,18 +66,35 @@ export async function POST(req: NextRequest) {
 
       const { data: record, error: selErr } = await db
         .from('lane_guides')
-        .select('title, source_count')
+        .select('title, body, source_count')
         .eq('lane', targetLane)
         .maybeSingle();
 
       if (selErr) throw selErr;
+
+      const trimmed = optimizedBody.trim();
+      if (record?.body && record.body !== trimmed) {
+        try {
+          await db.from('knowledge_revisions').insert({
+            target_type: 'lane_guide',
+            target_key: targetLane,
+            field: 'body',
+            before_text: record.body,
+            after_text: trimmed,
+            source_title: body.sourceTitle || 'AIレーンガイド最適化',
+            source_id: null,
+          });
+        } catch (revErr) {
+          console.warn('[lane-guides/optimize] 履歴保存スキップ:', revErr);
+        }
+      }
 
       const { error: upErr } = await db
         .from('lane_guides')
         .upsert({
           lane: targetLane,
           title: record?.title || `${laneInfo.name} レーン攻略ガイド`,
-          body: optimizedBody.trim(),
+          body: trimmed,
           source_count: record?.source_count || 1,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'lane' });
