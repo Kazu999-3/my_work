@@ -481,7 +481,7 @@ export default function PregameBriefClient() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-md bg-amber-950/350 text-white text-[10px] font-black">
-                  今の課題（次の試合）
+                  次戦の1点ルール（試合後から引き継ぎ）
                 </span>
                 <span className="text-xs sm:text-sm font-black text-zinc-100">{nextMatchRule.title}</span>
               </div>

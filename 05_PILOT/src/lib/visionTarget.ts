@@ -6,7 +6,7 @@
 
 export const VISION_PER_MIN_DEFINITION = '視界スコア ÷ 試合時間（分）（対象期間の試合平均）';
 
-const ROLE_FALLBACK_VISION: Record<string, number> = {
+export const VISION_TARGET_BY_ROLE: Record<string, number> = {
   JUNGLE: 1.0,
   JG: 1.0,
   UTILITY: 2.0,
@@ -33,7 +33,7 @@ export function getVisionPerMinTarget(
     };
   }
   const key = (role || 'JUNGLE').toUpperCase();
-  const fallback = ROLE_FALLBACK_VISION[key] ?? 1.0;
+  const fallback = VISION_TARGET_BY_ROLE[key] ?? 1.0;
   return {
     target: fallback,
     sourceLabel: `ロール基準目安 ${fallback.toFixed(1)}/分`,

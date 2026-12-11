@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { fetchPuuidByRiotId, fetchRecentMatchIds, fetchMatchDetails } from '@/lib/riot';
+import { fetchPuuidByRiotId, fetchRankedSoloMatchIds, fetchRecentMatchIds, fetchMatchDetails } from '@/lib/riot';
 import {
   MY_POOL_CHAMPIONS,
   selectTopDifficultJgCounters,
@@ -161,13 +161,12 @@ export async function GET(req: NextRequest) {
             .select('match_id, champion, enemy_champion, win, queue_id')
             .eq('puuid', puuid)
             .order('created_at', { ascending: false })
-            .limit(500);
+            .limit(1000);
           if (error) throw error;
 
           const seenMatchIds = new Set<string>();
           const mergedRows: CoachAnalysisSummaryRow[] = [];
           for (const r of (data || []) as any[]) {
-            // SPEC 56 (×1): enemy_champion が揃っている行のみ既取得扱いとし、欠損行はRiot実試合から補完させる
             if (r.match_id && r.enemy_champion) {
               seenMatchIds.add(String(r.match_id));
             }
@@ -181,12 +180,16 @@ export async function GET(req: NextRequest) {
             }
           }
 
-          // SPEC 56 (×1): 直近50試合から最大30試合を10件チャンク並列で安全補完し、実試合（ジャーヴァンⅣ vs ヴィエゴ等）と一致させる
+          // SPEC 56: ランク戦＋直近全キューから未登録試合を5件チャンク＋350ms間隔で安全補完（429回避）
           try {
-            const recentIds = await fetchRecentMatchIds(puuid, apiKey, 50);
-            const missingIds = recentIds.filter((id) => !seenMatchIds.has(id)).slice(0, 30);
-            for (let i = 0; i < missingIds.length; i += 10) {
-              const chunk = missingIds.slice(i, i + 10);
+            const [rankedIds, recentIds] = await Promise.all([
+              fetchRankedSoloMatchIds(puuid, apiKey, 40).catch(() => [] as string[]),
+              fetchRecentMatchIds(puuid, apiKey, 30).catch(() => [] as string[]),
+            ]);
+            const uniqueIds = Array.from(new Set([...rankedIds, ...recentIds]));
+            const missingIds = uniqueIds.filter((id) => !seenMatchIds.has(id)).slice(0, 25);
+            for (let i = 0; i < missingIds.length; i += 5) {
+              const chunk = missingIds.slice(i, i + 5);
               const details = await Promise.all(
                 chunk.map((id) => fetchMatchDetails(id, apiKey).catch(() => null)),
               );
@@ -202,6 +205,9 @@ export async function GET(req: NextRequest) {
                   win: me.win,
                   queue_id: (d as any).queueId ?? 420,
                 });
+              }
+              if (i + 5 < missingIds.length) {
+                await new Promise((r) => setTimeout(r, 350));
               }
             }
           } catch (riotErr) {

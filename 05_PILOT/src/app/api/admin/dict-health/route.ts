@@ -44,11 +44,11 @@ export async function GET(req: Request) {
       return Number.isFinite(maj) && Number.isFinite(min) ? { maj, min } : null;
     };
     const curParts = normPatchParts(currentPatch);
+    // SPEC 56: 辞典鮮度の要対応基準を「現行パッチ未満」に厳密統一（実態：現行準拠1体・要更新172体と一致させる）
     const isPatchFresh = (raw: string) => {
       const p = normPatchParts(raw);
       if (!p || !curParts) return false;
-      if (p.maj === curParts.maj) return Math.abs(curParts.min - p.min) <= 2;
-      return false;
+      return p.maj === curParts.maj && p.min >= curParts.min;
     };
 
     // 正本173体を基準に集計（SPEC 56 △4: 16.xx→26.xx正規化＋2パッチ以内を有効扱いへ統一）

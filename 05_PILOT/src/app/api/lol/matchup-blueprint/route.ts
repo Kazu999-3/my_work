@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { normalizeChampionName } from '@/lib/championNames';
 import { resolveRosterChampion } from '@/lib/championRoster';
 import { getCalendarPatch } from '@/lib/ddragonClient';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 // 2026-10-08: 「Lv6 推定致死量バースト」を削除（ユーザー判断）。敵のダメージは約45体分の手書きの係数、
 // 自分の体力は誰でも1150・防御も固定で、根拠の無い数字を「409 DMG」と実測のように出していた。
@@ -92,12 +93,19 @@ async function buildRejectedIntel(myChamp: string, enemyChamp: string) {
     if (facts) {
       const isUsable = (v: any) =>
         typeof v === 'string' && v.trim() && !v.includes('情報不足') && !v.includes('判断できません');
-      // SPEC 10: 見出しで後続文を切り落とさず、文頭の「また、」「さらに、」などの断片化接続詞を自然に除去
+      // SPEC 56: 断片（接続詞始まり・箇条書き記号の残骸・極短断片）を生成/抽出側で排除し、英語表記も日本語化
       const cleanText = (v: string) => {
-        let t = v.trim();
-        // 文頭の接続詞（また、/さらに、/そして、/なお、/・等）を整形
-        t = t.replace(/^(?:また[、,\s]|さらに[、,\s]|そして[、,\s]|なお[、,\s]|・\s*)+/g, '');
-        return t.trim();
+        const lines = String(v || '')
+          .replace(/\r\n/g, '\n')
+          .split('\n')
+          .map((line) =>
+            line
+              .trim()
+              .replace(/^(?:[・\-\*•\d]+[\.\)）]?\s*|また[、,\s]|さらに[、,\s]|そして[、,\s]|なお[、,\s]|ただし[、,\s]|しかし[、,\s]|一方で[、,\s]|そのため[、,\s]|加えて[、,\s])+/g, '')
+              .trim()
+          )
+          .filter((line) => line.length >= 10 && !/[、,]$/.test(line));
+        return localizeCoachText(lines.join('\n')).trim();
       };
 
       if (isUsable(facts.weaknesses)) result.weaknesses = cleanText(facts.weaknesses);
@@ -143,7 +151,7 @@ async function buildRejectedIntel(myChamp: string, enemyChamp: string) {
       }
     }
 
-    if (sentinel?.strategy) result.matchup_memo = String(sentinel.strategy).trim();
+    if (sentinel?.strategy) result.matchup_memo = localizeCoachText(String(sentinel.strategy).trim());
   } catch (e) {
     console.error('[matchup-blueprint] rejected intel の取得に失敗:', e);
   }

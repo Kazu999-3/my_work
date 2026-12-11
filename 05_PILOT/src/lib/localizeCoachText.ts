@@ -1,5 +1,6 @@
 import championsSummary from '@/data/champions_summary.json';
 import { formatRankJa } from './rankDisplay';
+import { VISION_TARGET_BY_ROLE } from './visionTarget';
 
 /**
  * SPEC 54/55: AI生成文・対面メモ・分析テキスト内に残る英語表記
@@ -61,14 +62,40 @@ const TERM_REPLACEMENTS: [RegExp, string][] = [
   [/\bEclipse\b/g, '赤月の刃'],
   [/\bDragon\b/g, 'ドラゴン'],
   [/^\s*#+\s*Summary\b/gim, '### 要約'],
-  [/^\s*#+\s*Weaknesses\b/gim, '### 弱点・課題'],
+  [/^\s*#+\s*Strengths?\b/gim, '### 強み・良かった点'],
+  [/^\s*#+\s*Weaknesses?\b/gim, '### 弱点・課題'],
+  [/^\s*#+\s*Bottleneck\b/gim, '### 最優先課題'],
   [/^\s*#+\s*Action\s+Plan\b/gim, '### 次戦アクション'],
   [/^\s*#+\s*Overview\b/gim, '### 全体振り返り'],
   [/^\s*#+\s*Next\s+Match\b/gim, '### 次の試合の意識点'],
-  [/^\s*#+\s*Key\s+Takeaways\b/gim, '### 重要ポイント'],
+  [/^\s*#+\s*Key\s+Takeaways?\b/gim, '### 重要ポイント'],
+  [/^\s*#+\s*Win\s+Conditions?\b/gim, '### 勝ち筋'],
+  [/^\s*#+\s*Vision\b/gim, '### 視界管理'],
+  [/^\s*#+\s*Early(?:\s+Game)?\b/gim, '### 序盤'],
+  [/^\s*#+\s*Mid(?:\s+Game)?\b/gim, '### 中盤'],
+  [/^\s*#+\s*Late(?:\s+Game)?\b/gim, '### 終盤'],
+  [/^\s*#+\s*Phase\s*1\b/gim, '### 序盤（フェーズ1）'],
+  [/^\s*#+\s*Phase\s*2\b/gim, '### 中盤（フェーズ2）'],
+  [/^\s*#+\s*Phase\s*3\b/gim, '### 終盤（フェーズ3）'],
+  [/\bStrengths?\s*[:：]/gi, '強み：'],
+  [/\bWeaknesses?\s*[:：]/gi, '弱点・課題：'],
+  [/\bBottleneck\s*[:：]/gi, '最優先課題：'],
+  [/\bWin\s+Conditions?\s*[:：]/gi, '勝ち筋：'],
+  [/\bAction\s+Plan\s*[:：]/gi, '次戦アクション：'],
+  [/\bSummary\s*[:：]/gi, '要約：'],
+  [/\bKey\s+Takeaways?\s*[:：]/gi, '重要ポイント：'],
+  [/\bVision\s*[:：]/gi, '視界管理：'],
+  [/\bEarly\s+Game\s*[:：]/gi, '序盤：'],
+  [/\bMid\s+Game\s*[:：]/gi, '中盤：'],
+  [/\bLate\s+Game\s*[:：]/gi, '終盤：'],
+  [/\bWIN\b/g, '勝利'],
+  [/\bLOSS\b/g, '敗北'],
 ];
 
-export function localizeCoachText(text?: string | null): string {
+export function localizeCoachText(
+  text?: string | null,
+  options?: { visionTarget?: number; role?: string | null }
+): string {
   if (!text) return '';
   let result = String(text);
 
@@ -79,6 +106,16 @@ export function localizeCoachText(text?: string | null): string {
     urls.push(m);
     return token;
   });
+
+  // 0. 過去AI文・検証文に埋め込まれた旧視界基準（0.5以上 / 0.7以上）を単一基準へ正規化
+  const unifiedTarget =
+    typeof options?.visionTarget === 'number' && Number.isFinite(options.visionTarget) && options.visionTarget > 0
+      ? options.visionTarget
+      : VISION_TARGET_BY_ROLE[(options?.role || 'TOP').toUpperCase()] ?? 0.8;
+  const targetStr = unifiedTarget.toFixed(1);
+  result = result
+    .replace(/(基準[:：]\s*)0\.[57](\s*以上)?/g, `$1${targetStr}$2`)
+    .replace(/(目標[:：\s]*)0\.[57](\s*(?:\/分|以上))/g, `$1${targetStr}$2`);
 
   // 1. 英語ランク表記の日本語化（Emerald IV -> エメラルドIV 等）
   result = formatRankJa(result);

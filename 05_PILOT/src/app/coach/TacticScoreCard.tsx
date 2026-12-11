@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, AlertTriangle, BookOpen, Award, CheckCircle2 } from 'lucide-react';
 import type { TacticVerificationReport } from '@/lib/tacticVerifier';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 export default function TacticScoreCard({ riotId, matchId }: { riotId: string; matchId?: string }) {
   const [report, setReport] = useState<TacticVerificationReport | null>(null);
@@ -84,7 +85,7 @@ export default function TacticScoreCard({ riotId, matchId }: { riotId: string; m
       </div>
 
       <p className="text-xs text-zinc-300 bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-800/80 leading-relaxed">
-        {report.summaryMessage}
+        {localizeCoachText(report.summaryMessage)}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -105,7 +106,7 @@ export default function TacticScoreCard({ riotId, matchId }: { riotId: string; m
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
               )}
             </div>
-            <div className="text-[10px] text-zinc-400">{rule.evidence}</div>
+            <div className="text-[10px] text-zinc-400">{localizeCoachText(rule.evidence)}</div>
           </div>
         ))}
       </div>

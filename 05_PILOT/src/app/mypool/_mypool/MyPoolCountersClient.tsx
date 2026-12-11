@@ -295,6 +295,7 @@ export default function MyPoolCountersClient() {
                     </Link>
                   </div>
                 ) : (
+                  <div className="space-y-2.5">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                     {champ.counters.map((counter, idx) => (
                       <div
@@ -420,6 +421,12 @@ export default function MyPoolCountersClient() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                  {champ.counters.length > 0 && champ.counters.length < 3 && (
+                    <p className="text-[11px] text-zinc-400">
+                      ※ 対面勝率50.0%未満（80戦以上）に該当する相手が {champ.counters.length}体 のみのため、該当分のみ表示しています。
+                    </p>
+                  )}
                   </div>
                 )}
               </section>

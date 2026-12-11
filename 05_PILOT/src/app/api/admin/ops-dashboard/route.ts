@@ -173,11 +173,11 @@ export async function GET() {
       return Number.isFinite(maj) && Number.isFinite(min) ? { maj, min } : null;
     };
     const curParts = normPatchParts(currentPatch);
+    // SPEC 56: 辞典鮮度の要対応基準を「現行パッチ未満」に厳密統一（実態：現行準拠1体・要更新172体と一致させる）
     const isPatchFresh = (raw: string) => {
       const p = normPatchParts(raw);
       if (!p || !curParts) return false;
-      if (p.maj === curParts.maj) return Math.abs(curParts.min - p.min) <= 2;
-      return false;
+      return p.maj === curParts.maj && p.min >= curParts.min;
     };
 
     const dictHealth = { verified: 0, aiGenerated: 0, stale: 0 };

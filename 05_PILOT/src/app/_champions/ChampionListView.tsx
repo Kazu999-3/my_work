@@ -275,9 +275,9 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                           <div className="flex items-center gap-1 overflow-hidden">
                             <span
                               className="text-[9px] px-1 py-0.2 rounded bg-zinc-900 text-zinc-500 border border-zinc-800 whitespace-nowrap"
-                              title="試合数不足のためティア未算出"
+                              title="統計の試合数が基準未満のためティア未算出"
                             >
-                              ティア未算出
+                              試合数不足（未算出）
                             </span>
                             {c.roles.slice(1).map((r) => (
                               <span key={r} className="text-[8px] px-1 rounded bg-zinc-800/80 text-zinc-400 font-mono">

@@ -3,6 +3,7 @@ import championGankDict from '@/data/champion_gank_dict.json';
 import { JG_MATCHUP_PROFILES } from '@/data/jg_matchups';
 import { detectChampionArchetype, getPresetBuildDetails } from '@/lib/archetype';
 import { translateItem } from '@/lib/itemTranslator';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 import type { LiveRosterEntry } from '@/app/coach/ScoutTab';
 import type { ChampionDetail } from '@/app/_champions/types';
 
@@ -243,15 +244,39 @@ export function extractKeyMatchupPoints(
 ): string[] {
   const points: string[] = [];
 
+  const cleanPointText = (raw: string): string => {
+    let s = String(raw || '').trim();
+    // 先頭の箇条書き記号・番号・接続詞始まりを除去
+    s = s.replace(
+      /^(?:[・\-\*•\d]+[\.\)）]?\s*|また[、,\s]|さらに[、,\s]|そして[、,\s]|なお[、,\s]|ただし[、,\s]|しかし[、,\s]|一方で[、,\s]|そのため[、,\s]|加えて[、,\s])+/g,
+      ''
+    ).trim();
+    const firstPeriod = s.indexOf('。');
+    if (firstPeriod > 0 && firstPeriod <= 140) {
+      s = s.slice(0, firstPeriod + 1);
+    }
+    return localizeCoachText(s).trim();
+  };
+
+  const isCompleteSentence = (s: string, minLen = 6): boolean => {
+    if (!s || s.length < minLen) return false;
+    // 読点や接続助詞で途切れた断片を除外
+    if (/[、,]$/.test(s)) return false;
+    if (/(?:また|さらに|そして|しかし|ただし|なお)$/.test(s)) return false;
+    return true;
+  };
+
   // ① matchup_sentinel の直接メモがあれば最優先（ただし「本人のメモ」と分析エラー文言は除外）
   const genericStrategy = stripPersonalMatchupMemos(sentinelStrategy);
   if (genericStrategy) {
     const lines = genericStrategy
       .split(/\n+/)
-      .map((l) => l.replace(/^[・\-\*\d\.\s]+/, '').trim())
-      .filter((l) => l && !OTHER_SECTION_HEADER_RE.test(l) && !isMatchupErrorLine(l));
+      .map((l) => l.trim())
+      .filter((l) => l && !OTHER_SECTION_HEADER_RE.test(l) && !isMatchupErrorLine(l))
+      .map((l) => cleanPointText(l))
+      .filter((l) => isCompleteSentence(l));
     for (const l of lines) {
-      if (points.length < 3 && l.length > 5) points.push(l);
+      if (points.length < 3) points.push(l);
     }
   }
 
@@ -262,21 +287,12 @@ export function extractKeyMatchupPoints(
       (a) => a.myChampId.toLowerCase() === myChampId.toLowerCase()
     );
     if (specificAdvice && points.length < 3) {
-      points.push(`【対面法則】${specificAdvice.headline}（${specificAdvice.keyRule}）`);
+      points.push(localizeCoachText(`【対面法則】${specificAdvice.headline}（${specificAdvice.keyRule}）`));
     }
     if (enemyProf.coreWeakness && points.length < 3) {
-      points.push(`【敵JGの急所】${enemyProf.coreWeakness}`);
+      points.push(localizeCoachText(`【敵JGの急所】${enemyProf.coreWeakness}`));
     }
   }
-
-function cleanSinglePoint(raw: string): string {
-  const s = raw.replace(/^[・\s]+/, '').trim();
-  const firstPeriod = s.indexOf('。');
-  if (firstPeriod > 0 && firstPeriod <= 140) {
-    return s.slice(0, firstPeriod + 1);
-  }
-  return s;
-}
 
 // SPEC 56: 対面と無関係な他チャンピオン（Jinx/Zeri等）の言及や途中切れ断片を除外して安全な1文を選ぶ
 const UNRELATED_SAMPLE_CHAMPS_RE = /\b(Jinx|Zeri|Vayne|Kaisa|Kai'Sa|Ezreal|Caitlyn|Lucian|Smolder)\b|ジンクス|ゼリ|ヴェイン/i;
@@ -284,8 +300,8 @@ const UNRELATED_SAMPLE_CHAMPS_RE = /\b(Jinx|Zeri|Vayne|Kaisa|Kai'Sa|Ezreal|Caitl
 function pickCleanFactLine(lines: string[], myId: string, enemyId: string): string | null {
   const allowSet = new Set([myId.toLowerCase(), enemyId.toLowerCase()]);
   for (const raw of lines) {
-    const cleaned = cleanSinglePoint(raw);
-    if (!cleaned || cleaned.length < 10) continue;
+    const cleaned = cleanPointText(raw).replace(/^【[^】]+】\s*/, '').trim();
+    if (!isCompleteSentence(cleaned, 10)) continue;
     // 途中切れ（句点・括弧閉じで終わらず不自然に短い断片）や無関係チャンプ言及を回避
     const m = cleaned.match(UNRELATED_SAMPLE_CHAMPS_RE);
     if (m && !allowSet.has(m[0].toLowerCase())) continue;

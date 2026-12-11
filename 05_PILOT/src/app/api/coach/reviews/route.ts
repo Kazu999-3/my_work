@@ -74,38 +74,47 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const mappedAnalyses = (rows || []).map((row: any) => {
+        const mid = String(row.match_id || '');
+        // soloq_match_history に実在する試合はソロキュー(420)、次にRiot実測queueId、最後にDB値を正とする
+        const resolvedQueueId = soloHistoryMatchIds.has(mid)
+          ? 420
+          : resolvedQueueByMatchId.has(mid)
+            ? resolvedQueueByMatchId.get(mid)!
+            : typeof row.queue_id === 'number'
+              ? row.queue_id
+              : null;
+        return {
+          matchId: row.match_id,
+          queueId: resolvedQueueId,
+          win: row.win,
+          champion: row.champion,
+          enemyChampion: row.enemy_champion,
+          role: row.role,
+          kda: `${row.kills}/${row.deaths}/${row.assists}`,
+          kdaRatio: row.kda_ratio === null ? 'Perfect' : String(row.kda_ratio),
+          csPerMin: String(row.cs_per_min),
+          visionPerMin: String(row.vision_per_min),
+          weaknesses: row.weaknesses || [],
+          advice: row.advice || '',
+          focus: row.focus,
+          focusAchieved: row.focus_achieved,
+          notes: row.notes || '',
+          playedAt: playedAtByMatchId.get(mid) || null,
+          createdAt: row.created_at,
+        };
+      });
+
+      // SPEC 56: 並び順を「試合日時降順（未取得時は生成日時）」に統一し、「最新1件」を実際の最新試合に一致させる
+      mappedAnalyses.sort((a: any, b: any) => {
+        const ta = new Date(a.playedAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.playedAt || b.createdAt || 0).getTime();
+        return tb - ta;
+      });
+
       return NextResponse.json({
         mode: 'history',
-        analyses: (rows || []).map((row: any) => {
-          const mid = String(row.match_id || '');
-          // soloq_match_history に実在する試合はソロキュー(420)、次にRiot実測queueId、最後にDB値を正とする
-          const resolvedQueueId = soloHistoryMatchIds.has(mid)
-            ? 420
-            : resolvedQueueByMatchId.has(mid)
-              ? resolvedQueueByMatchId.get(mid)!
-              : typeof row.queue_id === 'number'
-                ? row.queue_id
-                : null;
-          return {
-            matchId: row.match_id,
-            queueId: resolvedQueueId,
-            win: row.win,
-            champion: row.champion,
-            enemyChampion: row.enemy_champion,
-            role: row.role,
-            kda: `${row.kills}/${row.deaths}/${row.assists}`,
-            kdaRatio: row.kda_ratio === null ? 'Perfect' : String(row.kda_ratio),
-            csPerMin: String(row.cs_per_min),
-            visionPerMin: String(row.vision_per_min),
-            weaknesses: row.weaknesses || [],
-            advice: row.advice || '',
-            focus: row.focus,
-            focusAchieved: row.focus_achieved,
-            notes: row.notes || '',
-            playedAt: playedAtByMatchId.get(mid) || null,
-            createdAt: row.created_at,
-          };
-        }),
+        analyses: mappedAnalyses,
       });
     }
 
