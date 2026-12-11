@@ -2,6 +2,7 @@
 
 import { Target } from "lucide-react";
 import { getDynamicPickGuide } from "@/lib/pickGuideDynamic";
+import { localizeCoachText } from "@/lib/localizeCoachText";
 
 // 🎯 ピック判断ガイド
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -64,7 +65,7 @@ export default function PickGuideCard({ dynamicPickGuide }: {
                         <span className="text-[10px] text-zinc-500">有利:</span>
                         {dynamicPickGuide.counterPick.targets.map((tgt, i) => (
                           <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-purple-300 font-bold">
-                            {tgt}
+                            {localizeCoachText(tgt)}
                           </span>
                         ))}
                       </div>

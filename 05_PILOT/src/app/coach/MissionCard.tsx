@@ -138,17 +138,62 @@ export default function MissionCard({ riotId }: { riotId: string }) {
       {m && data?.notice && <p className="text-[11px] text-stone-500">{data.notice}</p>}
 
       {(data?.stats?.total ?? 0) > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-400">
-          <span>これまで {data!.stats.achieved}/{data!.stats.total} 達成</span>
-          <span className="flex gap-1" aria-label="直近の結果（古い順）">
-            {recent.map((h) => (
-              <span
-                key={h.id}
-                title={`${describeTarget(h.metric, Number(h.target))} → ${h.actual}`}
-                className={`w-2.5 h-2.5 rounded-full ${h.status === 'achieved' ? 'bg-emerald-500' : 'bg-rose-500/70'}`}
-              />
-            ))}
-          </span>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-400">
+            <span>これまで {data!.stats.achieved}/{data!.stats.total} 達成</span>
+            <span className="flex gap-1" aria-label="直近の結果（古い順）">
+              {recent.map((h) => {
+                const roleLabel = ROLE_LABEL[h.role] || h.role || '—';
+                const dateLabel = h.created_at
+                  ? new Date(h.created_at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
+                  : '';
+                const basisLabel = h.benchmark != null
+                  ? `根拠:${h.target_tier ? formatRankJa(h.target_tier) : '目標ランク'}平均${Number(h.benchmark)}に向けた段階目標`
+                  : '当時の直近平均からの段階目標';
+                return (
+                  <span
+                    key={h.id}
+                    title={`${dateLabel} [${roleLabel}] ${describeTarget(h.metric, Number(h.target))} → 実測 ${h.actual}（${basisLabel}）`}
+                    className={`w-2.5 h-2.5 rounded-full ${h.status === 'achieved' ? 'bg-emerald-500' : 'bg-rose-500/70'}`}
+                  />
+                );
+              })}
+            </span>
+          </div>
+          {recent.length > 0 && (
+            <div className="space-y-1">
+              <div className="flex flex-wrap gap-1.5">
+                {recent.slice(-4).reverse().map((h) => {
+                  const roleLabel = ROLE_LABEL[h.role] || h.role || '—';
+                  const dateLabel = h.created_at
+                    ? new Date(h.created_at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
+                    : '';
+                  const basisText = h.benchmark != null
+                    ? `${h.target_tier ? formatRankJa(h.target_tier) : '目標ランク'}平均${Number(h.benchmark)}基準`
+                    : '段階目標';
+                  const ok = h.status === 'achieved';
+                  return (
+                    <span
+                      key={`chip-${h.id}`}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] ${
+                        ok
+                          ? 'bg-emerald-950/30 border-emerald-800/50 text-emerald-300'
+                          : 'bg-stone-950/70 border-stone-800 text-stone-300'
+                      }`}
+                    >
+                      <span className="font-mono text-stone-400">{dateLabel}</span>
+                      <span className="px-1 rounded bg-stone-800 text-stone-200 font-bold">{roleLabel}</span>
+                      <span>{describeTarget(h.metric, Number(h.target))}</span>
+                      <span className="text-stone-400">({basisText})</span>
+                    </span>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-stone-500">
+                ※ 履歴の数値は当時のロール・直近平均・目標ランク平均から算出された過去の段階目標です（現在の目標とは条件が異なります）。
+              </p>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,5 +1,23 @@
 // チャンピオン個別データに基づくピック判断ガイド（先出し・後出し・勝ち筋）動的生成モジュール
 import { ChampionArchetype } from "./archetype";
+import { localizeCoachText } from "./localizeCoachText";
+
+function cleanStandaloneSentence(raw?: string | null): string {
+  if (!raw) return "";
+  let s = String(raw).trim();
+  // 文頭の箇条書き記号・接続詞（さらに、/また、/そして、/なお、/加えて、等）を除去して単独完結文にする
+  s = s.replace(
+    /^(?:[・\-\*•\d]+[\.\)）]?\s*|さらに[、,\s]|また[、,\s]|そして[、,\s]|なお[、,\s]|加えて[、,\s]|ただし[、,\s]|しかし[、,\s]|一方で[、,\s]|そのため[、,\s]|しかも[、,\s])+/g,
+    ""
+  ).trim();
+  const firstPeriod = s.indexOf("。");
+  if (firstPeriod > 0 && firstPeriod <= 140) {
+    s = s.slice(0, firstPeriod + 1);
+  }
+  s = localizeCoachText(s).trim();
+  if (s.length < 10 || /[、,]$/.test(s)) return "";
+  return s;
+}
 
 export interface DynamicPickGuide {
   blindPick: {
@@ -109,7 +127,13 @@ export function getDynamicPickGuide(input: PickGuideInput): DynamicPickGuide {
   let winCondition = "";
 
   if (strengths && strengths.length > 0) {
-    winCondition = strengths[0];
+    for (const st of strengths) {
+      const cleaned = cleanStandaloneSentence(st);
+      if (cleaned) {
+        winCondition = cleaned;
+        break;
+      }
+    }
   }
 
   switch (archetype) {
@@ -157,15 +181,15 @@ export function getDynamicPickGuide(input: PickGuideInput): DynamicPickGuide {
     blindPick: {
       rating,
       label,
-      reason,
+      reason: localizeCoachText(reason),
     },
     counterPick: {
-      targets,
-      situation,
+      targets: targets.map((t) => localizeCoachText(t)),
+      situation: localizeCoachText(situation),
     },
     whenToPick: {
-      teamSynergy,
-      winCondition,
+      teamSynergy: localizeCoachText(teamSynergy),
+      winCondition: localizeCoachText(winCondition),
     },
   };
 }

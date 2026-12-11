@@ -456,10 +456,10 @@ export default function PostGameDeepAnalyticsDashboard({
           {review && (
             <div className="space-y-1.5">
               {review.weaknesses.length > 0 && (
-                <p className="text-[11px]"><span className="font-bold text-rose-400">弱点: </span><span className="text-stone-300">{review.weaknesses.join(' / ')}</span></p>
+                <p className="text-[11px]"><span className="font-bold text-rose-400">弱点: </span><span className="text-stone-300">{review.weaknesses.map((w) => localizeCoachText(w)).join(' / ')}</span></p>
               )}
               {review.focus && (
-                <p className="text-[11px]"><span className="font-bold text-amber-300">次に意識すること: </span><span className="text-stone-300">{review.focus}</span></p>
+                <p className="text-[11px]"><span className="font-bold text-amber-300">次に意識すること: </span><span className="text-stone-300">{localizeCoachText(review.focus)}</span></p>
               )}
               <LiteMarkdown
                 text={localizeCoachText(review.advice)}

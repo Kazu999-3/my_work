@@ -9,6 +9,7 @@ import type { ChampionDetail, MatchupItem, LibraryKnowledgeItem } from "./types"
 import FactClaimList from "./FactClaimList";
 import { useLolalyticsData } from "./useLolalyticsData";
 import LolalyticsMatchupCard from "./LolalyticsMatchupCard";
+import { localizeCoachText } from "@/lib/localizeCoachText";
 
 // 相手チャンピオン名（日本語または英語ID）から英語IDと日本語名を逆引き
 const allChamps = Object.values(championsDetailMap as Record<string, any>);
@@ -387,7 +388,7 @@ export default function MatchupTab({
             ) : selectedDetail.facts?.mustBan && selectedDetail.facts.mustBan.length > 0 && (
               <div className="bg-rose-950/40 p-2.5 rounded-xl border border-rose-500/50 text-rose-200">
                 <span className="font-black block text-[10px] text-rose-400 uppercase mb-0.5">🚨 マストBAN推奨</span>
-                <span className="font-bold leading-relaxed">{selectedDetail.facts.mustBan.join(" / ")}</span>
+                <span className="font-bold leading-relaxed">{selectedDetail.facts.mustBan.map((b) => localizeCoachText(b)).join(" / ")}</span>
               </div>
             )}
 
@@ -399,7 +400,7 @@ export default function MatchupTab({
                 {selectedDetail.facts.counters.map((c, idx) => (
                   <div key={idx} className="flex items-start gap-2 bg-zinc-950 p-2.5 rounded-xl border border-rose-500/20 text-zinc-300 leading-relaxed">
                     <span className="text-rose-400 font-black mt-0.5">✕</span>
-                    <span className="leading-relaxed">{c}</span>
+                    <span className="leading-relaxed">{localizeCoachText(c)}</span>
                   </div>
                 ))}
               </div>
@@ -414,7 +415,7 @@ export default function MatchupTab({
             ) : selectedDetail.facts?.weaknesses && selectedDetail.facts.weaknesses.length > 0 && (
               <div className="mt-2 bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-800/80 text-zinc-400 text-[11px] leading-relaxed">
                 <span className="text-amber-400 font-bold block mb-0.5">⚠️ 立ち回りの注意点・弱点</span>
-                {selectedDetail.facts.weaknesses.join(" ")}
+                {selectedDetail.facts.weaknesses.map((w) => localizeCoachText(w)).join(" ")}
               </div>
             )}
           </div>
