@@ -11,6 +11,7 @@ import {
   type ReviewBacklogSummaryData,
 } from './_review/backlogSummary';
 import ReviewControlBar from './_review/ReviewControlBar';
+import RecentAutoApprovedPanel from './_review/RecentAutoApprovedPanel';
 import ReviewItemCard from './_review/ReviewItemCard';
 import PreviewModal from './_review/PreviewModal';
 import DecomposeModal from './_review/DecomposeModal';
@@ -55,6 +56,7 @@ export default function ReviewPage() {
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [processingMap, setProcessingMap] = useState<Record<number, "approving" | "rejecting">>({});
   const [busy, setBusy] = useState(false);
+  const [recentAutoRefresh, setRecentAutoRefresh] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
@@ -412,6 +414,7 @@ export default function ReviewPage() {
       }
 
       showMessage(`🎉 合計${totalProcessed}件の良質記事を教本・レーンガイドへ自動統合しました！`, 'success');
+      setRecentAutoRefresh((n) => n + 1);
       load();
     } catch (e: any) {
       showMessage(`オートパス失敗: ${e.message}`, 'error');
@@ -724,6 +727,13 @@ export default function ReviewPage() {
             />
           </div>
         </details>
+
+        {/* 🤖 最近の自動承認履歴（おかしな統合を1クリックで取り消す） */}
+        <RecentAutoApprovedPanel
+          refreshSignal={recentAutoRefresh}
+          onRolledBack={() => load({ silent: true, bypassCache: true })}
+          onNotify={showMessage}
+        />
 
         <ReviewControlBar
           type={type} setType={setType} channel={channel} setChannel={setChannel} channels={channels}

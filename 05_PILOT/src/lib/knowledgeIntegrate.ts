@@ -37,7 +37,15 @@ async function resolveChampions(raw: string | null): Promise<string[]> {
 }
 
 
-async function recordRevision(sb: SupabaseClient, key: string, field: string, before: string | null, after: string, sourceTitle: string) {
+async function recordRevision(
+  sb: SupabaseClient,
+  key: string,
+  field: string,
+  before: string | null,
+  after: string,
+  sourceTitle: string,
+  sourceId?: number | string | null
+) {
   if (before === after) return;
   try {
     await sb.from('knowledge_revisions').insert({
@@ -47,7 +55,7 @@ async function recordRevision(sb: SupabaseClient, key: string, field: string, be
       before_text: before,
       after_text: after,
       source_title: sourceTitle,
-      source_id: null,
+      source_id: sourceId != null ? String(sourceId) : null,
     });
   } catch (e) {
     console.warn('[knowledgeIntegrate] 履歴の保存に失敗:', e);
@@ -101,10 +109,10 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
   }
 
   // チャンピオン単位でまとめて1回だけ読み書きする
-  const byChampion = new Map<string, { title: string; body: string; sourceUrl: string | null }[]>();
+  const byChampion = new Map<string, { articleId: number; title: string; body: string; sourceUrl: string | null }[]>();
   for (const r of resolved) {
     for (const c of r.champions) {
-      byChampion.set(c, [...(byChampion.get(c) || []), { title: r.title, body: r.body, sourceUrl: r.sourceUrl }]);
+      byChampion.set(c, [...(byChampion.get(c) || []), { articleId: r.a.id, title: r.title, body: r.body, sourceUrl: r.sourceUrl }]);
     }
   }
 
@@ -117,8 +125,14 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
       if (selErr) throw selErr;
 
       let strategy: string = existing?.strategy || '';
-      for (const { title, body, sourceUrl } of items) {
-        strategy = upsertArticleSection(strategy, title, body, sourceUrl);
+      const perArticleRevisions: { articleId: number; title: string; before: string | null; after: string }[] = [];
+      for (const { articleId, title, body, sourceUrl } of items) {
+        const prev = perArticleRevisions.length === 0 ? (existing ? existing.strategy || '' : null) : strategy;
+        const next = upsertArticleSection(strategy, title, body, sourceUrl);
+        if (next !== (prev ?? '')) {
+          perArticleRevisions.push({ articleId, title, before: prev, after: next });
+        }
+        strategy = next;
       }
 
       const { error: upErr } = await sb.from('matchup_sentinel').upsert({
@@ -132,8 +146,10 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
       }, { onConflict: 'matchup_id' });
       if (upErr) throw upErr;
 
-      await recordRevision(sb, matchupId, 'strategy', existing ? existing.strategy || '' : null, strategy,
-        `攻略ライブラリから統合（${items.length}件の記事）`);
+      // 記事単位で source_id を紐付けて履歴保存（1クリック取り消し・ロールバック対応）
+      for (const rev of perArticleRevisions) {
+        await recordRevision(sb, matchupId, 'strategy', rev.before, rev.after, rev.title, rev.articleId);
+      }
       result.champions.push(champion);
     } catch (e: any) {
       failedChampions.add(champion);

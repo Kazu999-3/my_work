@@ -1,5 +1,33 @@
 ## 📅 2026-12-12（土）
 
+### 🤖 【05_PILOT / GitHub Actions】生成記事の安全自動承認（毎日06:17 JST）＋1クリック事後取り消し（オプトアウト方式）実装（05:30 JST）
+
+**概要**:
+手動承認の負担をなくすため、安全基準を満たす生成記事を毎日自動で承認・教本統合し、万が一おかしな統合があった場合だけ管理画面から1クリックで元に戻せるオプトアウト方式へ移行した。
+
+1. **安全自動承認フィルタ（`05_PILOT/src/lib/autoApproveFilter.ts` ＋ 単体テスト `autoApproveFilter.test.ts`）**:
+   - ユーザー確定の「安全重視」方針に基づき、単一チャンプ特定済・800字以上・密度合格・現行パッチ相当（旧パッチ3パッチ以上前を除外）のみ自動承認対象にする純粋関数を実装。
+   - 自動承認記事へ `__AUTO_APPROVED__` タグを付与し、DBマイグレーションゼロで履歴追跡を可能にした。
+2. **履歴紐付け強化 ＆ 1クリック取り消しAPI（`knowledgeIntegrate.ts` / `api/knowledge/review/route.ts`）**:
+   - `knowledgeIntegrate.ts` の `recordRevision` で記事単位の `source_id` を `knowledge_revisions` に記録するよう改善（`matchup_sentinel` / `champion_facts` 双方を記事IDで逆引き可能に）。
+   - `GET /api/knowledge/review?mode=recent_auto`（最近自動承認した30件＋復元履歴数）と `POST action=rollback_auto`（`knowledge_revisions.before_text` から教本・辞典項目を復元し、`champion_notes` 削除＋記事を `rejected` または `pending` へ戻す）を実装。
+   - `action=auto_pass` の裏処理待機時間を `2s → 12s` に延長し、デフォルト上限20件＋`approvedItems` 返却に対応。
+3. **管理画面UI（`RecentAutoApprovedPanel.tsx` / `admin/review/page.tsx`）**:
+   - 承認画面上部に「最近の自動承認履歴（1クリックで取り消す）」パネルを追加し、「未承認へ戻す」「↩ 取り消して不採用」ボタンを配置。
+4. **定時実行 ＆ Discord通知（`.github/workflows/knowledge-auto-approve.yml`）**:
+   - 毎日 06:17 JST に最大60件（20件×3バッチ）を `PILOT_SECRET_TOKEN` で自動実行し、1件以上統合された日のみ `PORTAL_BOT_SECRET` 経由で Discord へサマリー＋取り消し画面リンクを通知（失敗時はIssue自動起票）。
+5. **検証結果**:
+   - `05_PILOT`: 単体テスト 200/200 合格、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. オプトアウト方式（自動実行＋事後取り消し）を安全に運用するには、自動実行より先に「記事IDで `knowledge_revisions.before_text` を逆引き復元できるロールバック経路」を揃えるのが鉄則。
+2. `personal_knowledge.tags` に `__AUTO_APPROVED__` / `__ROLLED_BACK__` タグを刻む設計にすると、DBマイグレーションなしで「最近の自動承認一覧」と手動承認を明確に分離できる。
+3. 既存の `PILOT_SECRET_TOKEN` と `PORTAL_BOT_SECRET` を再利用することで、新しいシークレット追加ゼロのまま GitHub Actions 定時自動承認＋Discord 通知まで完結できる。
+
+- `[要検証]`: Vercel デプロイ完了後、GitHub Actions の `Knowledge Auto-Approve Daily` を `dry_run=true` で1回手動実行し、対象件数と認証が通ることを確認。
+- `[継続ウォッチ]`: 毎日 06:17 JST の自動承認サマリーが Discord に届き、必要に応じて管理画面から1クリック取り消しが機能すること。
+- `[発信候補]`: なし（運用完全自動化）。
+
 ### 🧹 【05_PILOT / scripts】生成記事の承認画面（/admin/review）の全カード初期展開・情報整理・英語プロンプトオウム返し除外（05:10 JST）
 
 **概要**:

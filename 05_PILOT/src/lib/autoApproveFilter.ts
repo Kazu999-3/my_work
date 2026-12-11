@@ -1,0 +1,95 @@
+import { assessArticleDensity } from './articleDensity';
+import { calculateFreshness } from './patchFreshness';
+
+export const AUTO_APPROVED_TAG = '__AUTO_APPROVED__';
+export const ROLLED_BACK_TAG = '__ROLLED_BACK__';
+
+const SUPERSEDED_TAGS = ['__DELETED__', '__SUPERSEDED__', '__DECOMPOSED__'];
+const INVALID_CHAMPIONS = new Set(['', 'UNKNOWN', 'NONE', 'NULL', 'なし', '未設定', '全般', '共通', '未指定']);
+
+export interface AutoApproveCandidate {
+  id: number;
+  title?: string | null;
+  content?: string | null;
+  raw_content?: string | null;
+  champion?: string | null;
+  tags?: string[] | null;
+  is_atomic?: boolean | null;
+  analysis_meta?: any;
+  created_at?: string | null;
+}
+
+export interface AutoApproveOptions {
+  minLength?: number;
+  excludeOldPatch?: boolean;
+  currentCalendarPatch?: string;
+}
+
+export interface AutoApproveDecision {
+  eligible: boolean;
+  reason?: string;
+}
+
+/**
+ * 自動承認（オプトアウト方式）の安全基準判定（純粋関数）。
+ *
+ * 安全基準:
+ * - 分割知見 / 削除・旧版・分解済みタグなし
+ * - 複数チャンピオン / ティアリストタグなし
+ * - 単一チャンピオン名（Unknown・カンマ区切り等を除外）
+ * - 文字数 minLength 以上（既定 800）
+ * - 密度判定が thin でない
+ * - excludeOldPatch=true の場合、旧パッチ（3パッチ以上前 / 旧シーズン）を除外
+ */
+export function evaluateAutoApproveEligibility(
+  row: AutoApproveCandidate | null | undefined,
+  resolvedChampion: string | null,
+  options: AutoApproveOptions = {}
+): AutoApproveDecision {
+  if (!row) return { eligible: false, reason: 'empty_row' };
+  const tags = Array.isArray(row.tags) ? row.tags : [];
+  if (tags.some((t) => SUPERSEDED_TAGS.includes(t))) {
+    return { eligible: false, reason: 'superseded_or_deleted' };
+  }
+  if (row.is_atomic) return { eligible: false, reason: 'atomic_item' };
+  if (tags.includes('複数チャンピオン') || tags.includes('ティアリスト')) {
+    return { eligible: false, reason: 'multi_champion_tag' };
+  }
+
+  const rawChamp = String(row.champion || '').trim();
+  if (!rawChamp || INVALID_CHAMPIONS.has(rawChamp.toUpperCase())) {
+    return { eligible: false, reason: 'unknown_champion' };
+  }
+  if (rawChamp.includes(',') || rawChamp.includes('、') || rawChamp.includes('/')) {
+    return { eligible: false, reason: 'multiple_champions' };
+  }
+  if (!resolvedChampion) {
+    return { eligible: false, reason: 'unresolved_champion' };
+  }
+
+  const body = (row.content || row.raw_content || '').trim();
+  const minLength = typeof options.minLength === 'number' ? Math.max(300, options.minLength) : 800;
+  if (body.length < minLength) {
+    return { eligible: false, reason: 'too_short' };
+  }
+
+  const density = assessArticleDensity(body, row.analysis_meta);
+  if (density.level === 'thin') {
+    return { eligible: false, reason: 'thin_density' };
+  }
+
+  const excludeOldPatch = options.excludeOldPatch !== false;
+  if (excludeOldPatch) {
+    const freshness = calculateFreshness(
+      row.title || '',
+      body,
+      row.created_at,
+      options.currentCalendarPatch
+    );
+    if (freshness.isOldPatch) {
+      return { eligible: false, reason: 'old_patch' };
+    }
+  }
+
+  return { eligible: true };
+}

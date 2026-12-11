@@ -1,0 +1,164 @@
+name: Knowledge Auto-Approve Daily
+
+# 生成記事の自動承認 ＆ 教本統合（オプトアウト方式）を毎日定時で実行するワークフロー。
+#
+# 【設計（4行シート・2026-12-12）】
+# - きっかけ: 毎日 06:17 JST（21:17 UTC）に自動起動 ＋ 手動実行（workflow_dispatch）
+# - 作業: 05_PILOT の /api/knowledge/review (action=auto_pass) を呼び、
+#         安全基準（単一チャンプ特定済・800字以上・密度合格・現行パッチ相当）を満たす
+#         未承認記事を最大60件（20件×3バッチ）まで自動承認・教本統合する
+# - 出口: 1件以上統合できた日のみ、04_PORTAL の /api/logs/error 経由で Discord へ
+#         サマリーと「1クリック取り消し画面」へのリンクを通知する
+# - ブレーキ: 旧パッチ・複数チャンプ・Unknown・薄い記事は自動通過させず保留。
+#             誤統合時は /admin/review の「最近の自動承認履歴」から1クリックで復元可能。
+#
+# 必要シークレット:
+#   - PILOT_SECRET_TOKEN（Vercel ktm-pilot の同名環境変数）
+#   - PORTAL_BOT_SECRET（Discord通知用・未設定時は通知スキップ）
+
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 毎日 06:17 JST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '承認を実行せず対象件数だけ確認する'
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  auto-approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run safe auto-approve batches and notify Discord
+        env:
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
+          PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          if [ -z "$PILOT_TOKEN" ]; then
+            echo "::error::PILOT_SECRET_TOKEN が未設定のため自動承認を実行できません"
+            exit 1
+          fi
+
+          python3 - << 'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          pilot_token = os.environ["PILOT_TOKEN"].strip()
+          bot_secret = os.environ.get("PORTAL_BOT_SECRET", "").strip()
+          dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
+
+          endpoint = "https://ktm-pilot.vercel.app/api/knowledge/review"
+
+          def call_review(payload: dict) -> dict:
+              req = urllib.request.Request(
+                  endpoint,
+                  data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                  method="POST",
+                  headers={
+                      "Content-Type": "application/json",
+                      "Authorization": f"Bearer {pilot_token}",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=90) as res:
+                  return json.loads(res.read().decode("utf-8"))
+
+          if dry_run:
+              out = call_review({"action": "auto_pass", "dryRun": True, "minLength": 800, "excludeOldPatch": True})
+              print("[DRY_RUN]", json.dumps(out, ensure_ascii=False, indent=2))
+              sys.exit(0)
+
+          all_approved = []
+          last_remaining = 0
+          last_skipped = {}
+
+          # 最大3バッチ（20件×3=60件）でタイムアウト・暴走を防止
+          for batch_no in range(1, 4):
+              out = call_review({
+                  "action": "auto_pass",
+                  "limit": 20,
+                  "minLength": 800,
+                  "excludeOldPatch": True,
+              })
+              if not out.get("success"):
+                  raise RuntimeError(f"auto_pass failed on batch {batch_no}: {out}")
+              items = out.get("approvedItems") or []
+              all_approved.extend(items)
+              last_remaining = int(out.get("remainingCount") or 0)
+              last_skipped = out.get("skippedReasons") or last_skipped
+              print(f"[batch {batch_no}] approved={len(items)} remaining={last_remaining}")
+              if len(items) == 0 or last_remaining <= 0:
+                  break
+
+          print(f"合計自動承認: {len(all_approved)}件 / 残り対象: {last_remaining}件 / 保留内訳: {last_skipped}")
+
+          if len(all_approved) == 0:
+              print("自動承認対象0件のため Discord 通知はスキップします")
+              sys.exit(0)
+
+          if not bot_secret:
+              print("PORTAL_BOT_SECRET 未設定のため Discord 通知をスキップします")
+              sys.exit(0)
+
+          lines = [
+              f"🤖 **生成記事を自動で {len(all_approved)}件 承認・教本統合しました**",
+              "",
+          ]
+          for item in all_approved[:15]:
+              champ = item.get("championNameJa") or item.get("champion") or "不明"
+              title = (item.get("title") or "(無題)")[:60]
+              lines.append(f"- **[{champ}]** {title} (`#{item.get('id')}`)")
+          if len(all_approved) > 15:
+              lines.append(f"- …ほか {len(all_approved) - 15}件")
+
+          if last_remaining > 0:
+              lines.append(f"\n⏳ 残り対象: {last_remaining}件（次回自動で続行）")
+
+          lines.append("\n↩ おかしな統合があれば管理画面の「最近の自動承認履歴」から1クリックで取り消せます:")
+          lines.append("https://ktm-pilot.vercel.app/admin/review")
+
+          notify_body = {
+              "kind": "health_report",
+              "app": "auto_approve",
+              "worst": "OK",
+              "counts": {"ok": len(all_approved), "warn": 0, "fail": 0},
+              "body": "\n".join(lines)[:3900],
+          }
+          nreq = urllib.request.Request(
+              "https://my-work-8jbd.vercel.app/api/logs/error",
+              data=json.dumps(notify_body, ensure_ascii=False).encode("utf-8"),
+              method="POST",
+              headers={
+                  "Content-Type": "application/json",
+                  "x-bot-secret": bot_secret,
+              },
+          )
+          try:
+              with urllib.request.urlopen(nreq, timeout=20) as nres:
+                  print(f"Discord 通知完了: HTTP {nres.status}")
+          except Exception as e:
+              print(f"::warning::Discord 通知に失敗しましたが自動承認自体は完了しています: {e}")
+          PY
+
+      - name: 失敗をIssueで通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="🚨 定期ジョブ失敗: Knowledge Auto-Approve Daily"
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "$TITLE in:title" --json number --jq '.[0].number' || echo "")
+          BODY="生成記事の定時自動承認ジョブに失敗しました。\n\n- 実行ログ: $RUN_URL"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "$(printf '%b' "$BODY")"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$(printf '%b' "$BODY")"
+          fi

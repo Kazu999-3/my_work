@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { getRoster, resolveRosterChampions, resolveRosterChampion, getChampionNameJa } from '@/lib/championRoster';
-import { integrateArticles, formatChampionArticleSection } from '@/lib/knowledgeIntegrate';
+import { integrateArticles, formatChampionArticleSection, INTEGRATED_TAG } from '@/lib/knowledgeIntegrate';
+import { evaluateAutoApproveEligibility, AUTO_APPROVED_TAG, ROLLED_BACK_TAG } from '@/lib/autoApproveFilter';
 import { detectArticleLane, LANE_CONFIG, LaneKey } from '@/lib/laneDetector';
 import { detectArticleMatchup } from '@/lib/matchupDetector';
 import { integrateMatchupArticle } from '@/lib/matchupMemo';
@@ -51,6 +52,53 @@ export async function GET(req: NextRequest) {
   try {
     if (!supabase) return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
     const { searchParams } = new URL(req.url);
+
+    // 🤖 最近の自動承認一覧（1クリック取り消し画面用・2026-12-12）
+    if (searchParams.get('mode') === 'recent_auto') {
+      const recentLimit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '30', 10) || 30));
+      const { data: rows, error: recErr } = await supabase
+        .from('personal_knowledge')
+        .select('id, title, champion, source_url, tags, created_at, review_status')
+        .eq('review_status', 'approved')
+        .contains('tags', [AUTO_APPROVED_TAG])
+        .order('id', { ascending: false })
+        .limit(recentLimit);
+      if (recErr) throw recErr;
+
+      const list = (rows || []).filter(
+        (r: any) => !(Array.isArray(r.tags) && (r.tags.includes('__DELETED__') || r.tags.includes(ROLLED_BACK_TAG)))
+      );
+      const ids = list.map((r: any) => String(r.id));
+      const revCounts: Record<string, number> = {};
+      if (ids.length > 0) {
+        const { data: revs } = await supabase
+          .from('knowledge_revisions')
+          .select('source_id')
+          .in('source_id', ids);
+        for (const rev of revs || []) {
+          if (rev.source_id) revCounts[rev.source_id] = (revCounts[rev.source_id] || 0) + 1;
+        }
+      }
+
+      const items = await Promise.all(
+        list.map(async (r: any) => {
+          const champId = r.champion ? await resolveRosterChampion(r.champion) : null;
+          const championNameJa = champId ? await getChampionNameJa(champId) : (r.champion || '不明');
+          return {
+            id: r.id,
+            title: r.title || '(無題)',
+            champion: champId || r.champion || '',
+            championNameJa,
+            source_url: r.source_url || null,
+            created_at: r.created_at,
+            revisionCount: revCounts[String(r.id)] || 0,
+          };
+        })
+      );
+
+      return NextResponse.json({ success: true, total: items.length, items });
+    }
+
     const offset = Math.max(0, parseInt(searchParams.get('offset') || '0', 10) || 0);
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || String(DEFAULT_PAGE_SIZE), 10)));
     const champion = searchParams.get('champion') || '';
@@ -690,45 +738,143 @@ export async function POST(req: NextRequest) {
     // ──────────────────────────────────────────
     // 0-B. オートパス（条件合致の良質記事の一括自動承認）
     // ──────────────────────────────────────────
+    // ──────────────────────────────────────────
+    // 0.5. 自動承認の1クリック取り消し（ロールバック・2026-12-12）
+    // ──────────────────────────────────────────
+    if (action === 'rollback_auto') {
+      const id = Number(body.id);
+      if (!Number.isFinite(id) || id <= 0) {
+        return NextResponse.json({ error: '取り消し対象の記事IDが不正です' }, { status: 400 });
+      }
+      const nextStatus: 'rejected' | 'pending' = body.nextStatus === 'pending' ? 'pending' : 'rejected';
+
+      const { data: row, error: fetchErr } = await db
+        .from('personal_knowledge')
+        .select('id, title, champion, tags')
+        .eq('id', id)
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+      if (!row) {
+        return NextResponse.json({ error: `記事 #${id} が見つかりませんでした` }, { status: 404 });
+      }
+
+      // 1. knowledge_revisions からこの記事に紐づく変更前テキストを復元
+      const { data: revisions, error: revErr } = await db
+        .from('knowledge_revisions')
+        .select('id, target_type, target_key, field, before_text, created_at')
+        .eq('source_id', String(id))
+        .order('created_at', { ascending: false });
+      if (revErr) throw revErr;
+
+      const ALLOWED_FACT_FIELDS = new Set([
+        'strengths',
+        'weaknesses',
+        'power_spikes',
+        'build_runes',
+        'pick_recommendation',
+      ]);
+      // 同一 (target_type, target_key, field) が複数ある場合は最も古い before_text へ戻す
+      const earliestByTarget = new Map<string, any>();
+      for (const rev of revisions || []) {
+        const key = `${rev.target_type}::${rev.target_key}::${rev.field}`;
+        earliestByTarget.set(key, rev);
+      }
+
+      let restoredGuides = 0;
+      let restoredFacts = 0;
+      const restoreErrors: string[] = [];
+
+      for (const rev of earliestByTarget.values()) {
+        try {
+          if (rev.target_type === 'matchup_sentinel' && rev.field === 'strategy') {
+            const { error: uErr } = await db
+              .from('matchup_sentinel')
+              .update({ strategy: rev.before_text ?? '' })
+              .eq('matchup_id', rev.target_key);
+            if (uErr) throw uErr;
+            restoredGuides++;
+          } else if (rev.target_type === 'champion_fact' && ALLOWED_FACT_FIELDS.has(rev.field)) {
+            const { error: uErr } = await db
+              .from('champion_facts')
+              .update({ [rev.field]: rev.before_text ?? '', updated_at: new Date().toISOString() })
+              .eq('champion', rev.target_key);
+            if (uErr) throw uErr;
+            restoredFacts++;
+          }
+        } catch (e: any) {
+          restoreErrors.push(`${rev.target_type}:${rev.target_key}.${rev.field} (${e?.message || e})`);
+        }
+      }
+
+      // 2. champion_notes の該当記事エントリを削除
+      await db.from('champion_notes').delete().eq('source_article_id', id);
+
+      // 3. personal_knowledge のステータス・タグを更新
+      const currentTags: string[] = Array.isArray(row.tags) ? row.tags : [];
+      const cleanedTags = currentTags.filter(
+        (t) => t !== INTEGRATED_TAG && t !== AUTO_APPROVED_TAG
+      );
+      const nextTags =
+        nextStatus === 'pending'
+          ? cleanedTags.filter((t) => t !== '__DELETED__' && t !== ROLLED_BACK_TAG)
+          : withTags(cleanedTags, ['__DELETED__', ROLLED_BACK_TAG]);
+
+      const { error: pkErr } = await db
+        .from('personal_knowledge')
+        .update({ review_status: nextStatus, tags: nextTags })
+        .eq('id', id);
+      if (pkErr) throw pkErr;
+
+      invalidateReviewCache();
+
+      return NextResponse.json({
+        success: true,
+        id,
+        nextStatus,
+        restoredGuides,
+        restoredFacts,
+        restoreErrors,
+        message:
+          nextStatus === 'pending'
+            ? `↩ 「${row.title || `#${id}`}」の統合を取り消し、未承認一覧へ戻しました（教本復元:${restoredGuides}件 / 辞典項目復元:${restoredFacts}件）`
+            : `↩ 「${row.title || `#${id}`}」の統合を取り消し、不採用にしました（教本復元:${restoredGuides}件 / 辞典項目復元:${restoredFacts}件）`,
+      });
+    }
+
     if (action === 'auto_pass') {
       const minLength = typeof body.minLength === 'number' ? Math.max(300, body.minLength) : 800;
-      const batchLimit = typeof body.limit === 'number' ? Math.min(100, Math.max(1, body.limit)) : 30;
+      const batchLimit = typeof body.limit === 'number' ? Math.min(100, Math.max(1, body.limit)) : 20;
+      const excludeOldPatch = body.excludeOldPatch !== false;
       const isDryRun = body.dryRun === true;
 
       // 1. pending の記事を取得（最大1000件走査）
       const { data: pendingRows, error: fetchErr } = await db
         .from('personal_knowledge')
-        .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of, is_atomic, analysis_meta')
+        .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of, is_atomic, analysis_meta, created_at')
         .eq('review_status', 'pending')
         .order('id', { ascending: false })
         .limit(1000);
 
       if (fetchErr) throw fetchErr;
 
-      // 2. 安全基準でフィルタリング（単一チャンプ特定 & 濃厚 & 複数タグなし）
+      // 2. 安全基準でフィルタリング（単一チャンプ特定 & 濃厚 & 複数タグなし & 現行パッチ相当）
       const eligibleRows: any[] = [];
+      const skippedReasons: Record<string, number> = {};
       for (const row of pendingRows || []) {
-        if (!row || (row.tags || []).some((t: string) => SUPERSEDED_TAGS.includes(t))) continue;
-        if (row.is_atomic) continue;
-        const tags = Array.isArray(row.tags) ? row.tags : [];
-        if (tags.includes('複数チャンピオン') || tags.includes('ティアリスト')) continue;
-
-        const rawChamp = String(row.champion || '').trim();
-        const upper = rawChamp.toUpperCase();
-        if (!rawChamp || ['UNKNOWN', 'NONE', 'NULL', 'なし', '未設定', '全般', '共通', '未指定'].includes(upper)) continue;
-        if (rawChamp.includes(',') || rawChamp.includes('、') || rawChamp.includes('/')) continue;
-
-        const resolved = await resolveRosterChampion(rawChamp);
-        if (!resolved) continue;
-
-        const textLen = (row.content || row.raw_content || '').trim().length;
-        if (textLen < minLength) continue;
-
-        // 安全基準強化: 薄い記事（具体的事実・ノウハウ不足）は除外し、人手レビューに残す
-        const density = assessArticleDensity(row.content || row.raw_content || '', row.analysis_meta);
-        if (density.level === 'thin') continue;
-
-        eligibleRows.push({ ...row, resolvedChampion: resolved, density });
+        const rawChamp = String(row?.champion || '').trim();
+        const resolved = rawChamp && !rawChamp.includes(',') && !rawChamp.includes('、') && !rawChamp.includes('/')
+          ? await resolveRosterChampion(rawChamp)
+          : null;
+        const decision = evaluateAutoApproveEligibility(row, resolved, {
+          minLength,
+          excludeOldPatch,
+        });
+        if (!decision.eligible) {
+          const reasonKey = decision.reason || 'other';
+          skippedReasons[reasonKey] = (skippedReasons[reasonKey] || 0) + 1;
+          continue;
+        }
+        eligibleRows.push({ ...row, resolvedChampion: resolved });
       }
 
       const totalEligible = eligibleRows.length;
@@ -747,7 +893,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           success: true,
           dryRun: true,
+          excludeOldPatch,
           totalEligible,
+          skippedReasons,
           topEligibleChampions,
           sample: eligibleRows.slice(0, 5).map((r) => ({
             id: r.id,
@@ -763,7 +911,9 @@ export async function POST(req: NextRequest) {
           success: true,
           processedCount: 0,
           remainingCount: 0,
-          message: 'オートパスの条件を満たす記事はありませんでした',
+          approvedItems: [],
+          skippedReasons,
+          message: 'オートパスの安全基準（単一チャンプ・800字以上・現行パッチ相当）を満たす記事はありませんでした',
         });
       }
 
@@ -771,15 +921,19 @@ export async function POST(req: NextRequest) {
       const targetBatch = eligibleRows.slice(0, batchLimit);
       const targetIds = targetBatch.map((r) => r.id);
 
-      // 承認ステータスへ更新
-      const { data: updatedRows, error: upErr } = await db
-        .from('personal_knowledge')
-        .update({ review_status: 'approved' })
-        .in('id', targetIds)
-        .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of');
-
-      if (upErr) throw upErr;
-      const approvedRows = updatedRows || [];
+      // 承認ステータス＋自動承認タグへ更新（個別タグを保持して付与）
+      const approvedRows: any[] = [];
+      for (const row of targetBatch) {
+        const nextTags = withTags(row.tags, [AUTO_APPROVED_TAG]);
+        const { data: upRow, error: upErr } = await db
+          .from('personal_knowledge')
+          .update({ review_status: 'approved', tags: nextTags })
+          .eq('id', row.id)
+          .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of')
+          .single();
+        if (upErr) throw upErr;
+        if (upRow) approvedRows.push(upRow);
+      }
 
       // 再解析版の場合は旧版を履歴化
       const supersededRoots = approvedRows.map((r: any) => r.reanalysis_of).filter((v: any) => v != null);
@@ -795,7 +949,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // トラックA: チャンピオン教本統合
+      // トラックA: チャンピオン教本統合（記事単位で knowledge_revisions.source_id 記録）
       const champResult = await integrateArticles(db, approvedRows);
 
       // トラックB, C, D を並行実行
@@ -850,7 +1004,7 @@ export async function POST(req: NextRequest) {
         } catch {}
       });
 
-      const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 2000));
+      const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 12000));
       await Promise.race([
         Promise.allSettled([...factTasks, ...laneTasks, ...matchupTasks]),
         timeoutPromise,
@@ -858,12 +1012,28 @@ export async function POST(req: NextRequest) {
 
       invalidateReviewCache();
 
+      const approvedItems = await Promise.all(
+        approvedRows.map(async (r: any) => {
+          const champId = r.champion ? await resolveRosterChampion(r.champion) : null;
+          const championNameJa = champId ? await getChampionNameJa(champId) : (r.champion || '不明');
+          return {
+            id: r.id,
+            title: r.title || '(無題)',
+            champion: champId || r.champion || '',
+            championNameJa,
+            source_url: r.source_url || null,
+          };
+        })
+      );
+
       const remainingCount = totalEligible - targetBatch.length;
       return NextResponse.json({
         success: true,
         processedCount: targetBatch.length,
         remainingCount,
         integratedChampions: champResult.integrated.length,
+        approvedItems,
+        skippedReasons,
         message: `⚡ ${targetBatch.length}件の良質記事を自動承認して教本へ統合しました（残り対象: ${remainingCount}件）`,
       });
     }
