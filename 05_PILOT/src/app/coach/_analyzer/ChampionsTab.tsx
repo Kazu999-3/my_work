@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles, Zap, AlertTriangle, CheckCircle2, Swords, Puzzle, Lightbulb } from 'lucide-react';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 // タブ2: 上位チャンピオン深掘り・プール穴診断
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -25,7 +26,7 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                         : 'bg-surface text-foreground-subtle hover:bg-background border-border'
                     }`}
                   >
-                    <span>{champ.name}</span>
+                    <span>{getChampionJaName(champ.id || champ.name)}</span>
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
                         selectedChampion.id === champ.id
@@ -44,7 +45,7 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-surface-subtle gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-xl font-black text-foreground">{selectedChampion.name}</h3>
+                      <h3 className="text-xl font-black text-foreground">{getChampionJaName(selectedChampion.id || selectedChampion.name)}</h3>
                       <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-900 border border-primary-edge-soft">
                         {selectedChampion.powerRating}
                       </span>

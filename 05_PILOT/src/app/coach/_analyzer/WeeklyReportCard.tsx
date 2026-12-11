@@ -17,6 +17,8 @@ import type {
   DailyLpPoint,
 } from '@/lib/weeklyReport';
 import { loadNextMatchRule, type NextMatchRule } from '@/lib/nextMatchRule';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import { formatRankJa, formatAbsLpToRankJa } from '@/lib/rankDisplay';
 
 interface WeeklyReportApiResponse {
   success: boolean;
@@ -50,7 +52,7 @@ function WeeklyLpSparkline({ points }: { points: DailyLpPoint[] }) {
   if (recorded.length === 0) {
     return (
       <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2.5 text-[11px] text-zinc-500">
-        今週のLP推移: 記録なし（スナップショット未記録）
+        今週のLP推移: まだ記録がありません（ランク戦をプレイすると自動で記録されます）
       </div>
     );
   }
@@ -90,7 +92,7 @@ function WeeklyLpSparkline({ points }: { points: DailyLpPoint[] }) {
   return (
     <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-2.5 space-y-2">
       <div className="flex items-center justify-between text-[10px] text-zinc-400">
-        <span>今週のLP推移（月〜日・欠損日は線なし）</span>
+        <span>今週のLP推移（月〜日・未プレイ日は線なし）</span>
         <span className="font-mono text-zinc-500">記録 {recorded.length}/7日</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16 overflow-visible">
@@ -134,7 +136,7 @@ function WeeklyLpSparkline({ points }: { points: DailyLpPoint[] }) {
               stroke="#18181b"
               strokeWidth="1.5"
             >
-              <title>{`${p.date} (${p.dayLabel}): ${p.rankLabel || p.absLp}`}</title>
+              <title>{`${p.date} (${p.dayLabel}): ${formatAbsLpToRankJa(p.absLp, p.rankLabel)}`}</title>
             </circle>
           ) : null,
         )}
@@ -144,12 +146,12 @@ function WeeklyLpSparkline({ points }: { points: DailyLpPoint[] }) {
           <div key={p.date} className="space-y-0.5">
             <div className="text-zinc-500 font-bold">{p.dayLabel}</div>
             {p.absLp !== null ? (
-              <div className="text-amber-300 font-mono text-[9px] truncate" title={p.rankLabel || ''}>
-                {p.absLp}
+              <div className="text-amber-300 text-[9px] leading-tight" title={formatAbsLpToRankJa(p.absLp, p.rankLabel)}>
+                {formatAbsLpToRankJa(p.absLp, p.rankLabel)}
               </div>
             ) : (
-              <div className="text-zinc-600 font-mono text-[9px]" title="スナップショット未記録">
-                欠損
+              <div className="text-zinc-600 text-[9px]" title="この日はランク記録がありません">
+                未記録
               </div>
             )}
           </div>
@@ -210,7 +212,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
           </div>
           <div>
             <h2 className="text-sm md:text-base font-black text-white flex items-center gap-2">
-              <span>📅 週間レポート（今週のソロQ）</span>
+              <span>週間レポート（今週のソロキュー）</span>
               {data?.weekRange && (
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400">
                   {data.weekRange.thisWeekStartDate} 〜 {data.weekRange.thisWeekEndDate}
@@ -218,7 +220,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
               )}
             </h2>
             <p className="text-[11px] text-zinc-400">
-              月曜始まりのソロキュー成績・LP進捗・自動振り返り件数を既存データから自動集計します。
+              月曜〜日曜のソロキュー成績・LP推移・自動振り返り件数をまとめて確認できます。
             </p>
           </div>
         </div>
@@ -249,7 +251,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
         </div>
       ) : data?.matchSummary && data?.rankProgress && data.matchSummary.thisWeek.games === 0 && (data.weeklySoloReviewsCount ?? 0) === 0 ? (
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-          <span>今週のソロQ記録なし（{data.weekRange.thisWeekStartDate}〜）— ランク戦をプレイすると自動で集計されます。</span>
+          <span>今週のソロキュー記録なし（{data.weekRange.thisWeekStartDate}〜）— ランク戦をプレイすると自動で反映されます。</span>
           <Link href="/coach?tab=postgame" className="text-amber-300 hover:text-amber-200 font-bold whitespace-nowrap">
             試合後タブへ →
           </Link>
@@ -308,6 +310,11 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                   <div className={`text-[11px] font-bold ${formatDiff(data.matchSummary.diff.winRate, 'pt').tone}`}>
                     {formatDiff(data.matchSummary.diff.winRate, 'pt').text}
                   </div>
+                  {data.matchSummary.thisWeek.winRate < 50 && (
+                    <div className="text-[10px] text-amber-300/90 pt-0.5">
+                      次アクション：連敗時は2戦区切りで休憩し、試合後タブで1敗ずつ振り返る
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -375,7 +382,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                         {deathDiff < 0
                           ? `先週比 ${deathDiff}回（デス減少・改善中）`
                           : deathDiff > 0
-                            ? `先週比 +${deathDiff}回（被デス増・要注意）`
+                            ? `先週比 +${deathDiff}回（被デス増・要注意 → 次戦は視界のない単独行動を控え、まず1デス減らす）`
                             : '先週比 ±0回'}
                       </span>
                     )}
@@ -403,7 +410,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
               })()}
               {activeRule && (
                 <div className="text-[11px] text-amber-200/90 pt-0.5">
-                  現在セット中の次戦ルール: <b>{activeRule.title}</b>（{activeRule.actionRule.slice(0, 60)}
+                  今の課題（次の試合）: <b>{activeRule.title}</b>（{activeRule.actionRule.slice(0, 60)}
                   {activeRule.actionRule.length > 60 ? '…' : ''}）
                 </div>
               )}
@@ -425,7 +432,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                 🏆 今週使ったチャンピオン別成績
               </div>
               {data.matchSummary.champions.length === 0 ? (
-                <p className="text-xs text-zinc-500 py-2">記録なし（今週のソロQ試合履歴がありません）</p>
+                <p className="text-xs text-zinc-500 py-2">記録なし（今週のソロキュー試合履歴がありません）</p>
               ) : (
                 <div className="space-y-1.5">
                   {data.matchSummary.champions.map((c) => (
@@ -433,7 +440,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                       key={c.champion}
                       className="flex items-center justify-between gap-2 rounded-lg bg-zinc-900/90 border border-zinc-800/80 px-3 py-1.5 text-xs"
                     >
-                      <span className="font-bold text-white truncate">{c.champion}</span>
+                      <span className="font-bold text-white truncate">{getChampionJaName(c.champion)}</span>
                       <div className="flex items-center gap-3 shrink-0 font-mono text-[11px]">
                         <span className="text-zinc-300">
                           {c.games}戦 ({c.wins}勝{c.losses}敗)
@@ -456,14 +463,14 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
             <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-3">
               <div className="text-xs font-black text-zinc-200 flex items-center gap-1.5">
                 <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                <span>ランク進捗 ＆ 目標ティア（{data.rankProgress.targetTierLabel}）</span>
+                <span>ランク進捗 ＆ 目標ランク（{formatRankJa(data.rankProgress.targetTierLabel)}）</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-zinc-900/90 border border-zinc-800 px-2.5 py-2">
                   <div className="text-[10px] text-zinc-400">現在ランク</div>
-                  <div className="font-black text-white font-mono mt-0.5">
-                    {data.rankProgress.currentRankLabel || '記録なし'}
+                  <div className="font-black text-white mt-0.5">
+                    {data.rankProgress.currentRankLabel ? formatRankJa(data.rankProgress.currentRankLabel) : '記録なし'}
                   </div>
                 </div>
                 <div className="rounded-lg bg-zinc-900/90 border border-zinc-800 px-2.5 py-2">
@@ -486,7 +493,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
               {/* 目標までの残り & 到達見込み */}
               <div className="rounded-lg bg-zinc-900/90 border border-zinc-800 px-3 py-2 text-xs space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-zinc-400">目標（{data.rankProgress.targetTierLabel}）まで:</span>
+                  <span className="text-zinc-400">目標（{formatRankJa(data.rankProgress.targetTierLabel)}）まで:</span>
                   {data.rankProgress.remainingLp === null ? (
                     <span className="font-bold text-zinc-500">記録なし</span>
                   ) : data.rankProgress.remainingLp <= 0 ? (
@@ -538,7 +545,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
           </div>
 
           <p className="text-[10px] text-zinc-500">
-            ※ 試合履歴同期の対象がソロキューのみのため、本レポートにはフレックスの試合を含みません。
+            ※ 本レポートはソロキューの試合のみ集計しています（フレックス戦は対象外）。
           </p>
         </div>
       ) : null}

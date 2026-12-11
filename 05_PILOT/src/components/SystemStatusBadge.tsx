@@ -85,7 +85,7 @@ export default function SystemStatusBadge() {
           </span>
 
           <Gamepad2 size={13} className={hudActive ? 'text-emerald-400' : 'text-zinc-500'} />
-          <span className="hidden sm:inline">HUD</span>
+          <span className="hidden sm:inline">{hudActive ? 'HUD接続中' : 'HUD待機中'}</span>
         </button>
 
         {/* HUD 詳細ポップオーバー */}
@@ -137,7 +137,7 @@ export default function SystemStatusBadge() {
               ? 'bg-purple-950/40 border-purple-500/50 text-purple-300 hover:bg-purple-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
           }`}
-          title="YouTube動画解析エッジワーカーの稼働状況"
+          title="YouTube動画の自動解析ツールの稼働状況"
         >
           {/* ランプ */}
           <span className="relative flex h-2 w-2">
@@ -152,7 +152,7 @@ export default function SystemStatusBadge() {
           </span>
 
           <Video size={13} className={workerActive ? 'text-purple-400' : 'text-zinc-500'} />
-          <span className="hidden sm:inline">解析</span>
+          <span className="hidden sm:inline">{workerActive ? '動画解析中' : '動画解析停止'}</span>
         </button>
 
         {/* 動画解析 詳細ポップオーバー */}
@@ -161,7 +161,7 @@ export default function SystemStatusBadge() {
             <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
               <span className="font-extrabold text-[11px] text-zinc-300 flex items-center gap-1.5">
                 <Video size={14} className="text-purple-400" />
-                <span>動画解析ワーカー</span>
+                <span>動画の自動解析</span>
               </span>
               <button
                 onClick={() => fetchStatus()}
@@ -188,7 +188,7 @@ export default function SystemStatusBadge() {
             </div>
 
             <p className="text-[10px] text-zinc-500 text-center leading-tight">
-              PC上のエッジワーカーが新着動画の要約と知見生成を自動実行します
+              PC上の自動解析ツールが新着動画を要約し、攻略ライブラリへ追加します
             </p>
           </div>
         )}

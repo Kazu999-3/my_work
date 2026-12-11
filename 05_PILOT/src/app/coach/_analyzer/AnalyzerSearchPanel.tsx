@@ -4,12 +4,13 @@ import { Search, Sparkles, RefreshCw, Clock } from 'lucide-react';
 
 // 検索バー・目標ランク・実行ボタン・最近の検索/サンプル候補
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
-export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summonerInput, setSummonerInput, loading, handleRunAnalysis, recentSearches, removeRecentSearch, clearAllRecents }: {
+export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summonerInput, setSummonerInput, loading, hasReport = false, handleRunAnalysis, recentSearches, removeRecentSearch, clearAllRecents }: {
   targetTier: string;
   setTargetTier: (v: string) => void;
   summonerInput: string;
   setSummonerInput: (v: string) => void;
   loading: boolean;
+  hasReport?: boolean;
   handleRunAnalysis: (rawInput?: string, tier?: string) => void;
   recentSearches: string[];
   removeRecentSearch: (e: React.MouseEvent, target: string) => void;
@@ -50,14 +51,14 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
               }}
               className="bg-transparent text-xs font-black text-foreground focus:outline-none cursor-pointer"
             >
-              <option value="Gold IV">🥇 Gold IV (ゴールド)</option>
-              <option value="Platinum IV">🥈 Platinum IV (プラチナ)</option>
-              <option value="Emerald IV">💎 Emerald IV (エメラルド)</option>
-              <option value="Diamond IV">💠 Diamond IV (ダイアモンド)</option>
+              <option value="Gold IV">🥇 ゴールドIV</option>
+              <option value="Platinum IV">🥈 プラチナIV</option>
+              <option value="Emerald IV">💎 エメラルドIV</option>
+              <option value="Diamond IV">💠 ダイアモンドIV</option>
             </select>
           </div>
 
-          {/* 実行ボタン */}
+          {/* 実行ボタン（SPEC 54: 解析完了後は「更新する」へ切替えて状態を明示） */}
           <button
             type="submit"
             disabled={loading}
@@ -66,12 +67,17 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
             {loading ? (
               <>
                 <RefreshCw size={13} className="animate-spin" />
-                <span>実測解析中...</span>
+                <span>解析中...</span>
+              </>
+            ) : hasReport ? (
+              <>
+                <RefreshCw size={13} />
+                <span>更新する</span>
               </>
             ) : (
               <>
                 <Sparkles size={13} />
-                <span>⚡ 実行</span>
+                <span>解析する</span>
               </>
             )}
           </button>

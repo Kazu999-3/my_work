@@ -434,13 +434,36 @@ export default function PregameBriefClient() {
       </div>
 
       <main className="max-w-4xl mx-auto p-3 sm:p-5 space-y-4">
-        {/* 🎯 試合後処方箋から引き継いだ次戦ルール（PDCA連携） */}
+        {/* SPEC 54: 役割分担（30秒版/詳細版）＋読む順ガイド＋サンプル説明 */}
+        <section className="rounded-2xl p-3 sm:p-3.5 bg-zinc-900/80 border border-zinc-800 space-y-1.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-zinc-300">
+              <strong className="text-amber-300">試合前ブリーフ（30秒版）：</strong>ローディング中に要点だけ確認。読む順：① 対面要点 → ② 序盤プラン → ③ ガンク判断
+            </span>
+            <Link
+              href={`/coach?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&lane=JUNGLE`}
+              className="text-[11px] font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 shrink-0"
+            >
+              <span>詳しい手順・AI相談はコーチ（試合前詳細版）へ</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          {!isLiveActive && (
+            <p className="text-[11px] text-zinc-400">
+              {riotIdLoaded && !riotId
+                ? '※ Riot ID未登録のためサンプル対面を表示中です。ページ下部のRiot ID設定から登録するとライブ試合を自動検出します。'
+                : '※ 現在ライブ試合が未検出のためサンプル対面を表示中です。試合が始まると自動で切り替わります（右上の「手動設定」からも変更可能）。'}
+            </p>
+          )}
+        </section>
+
+        {/* 🎯 今の課題（次の試合：試合後から引き継ぎ） */}
         {nextMatchRule && (
           <section className="rounded-2xl p-3.5 sm:p-4 border border-amber-600/60 bg-amber-950/40 shadow-xs space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-md bg-amber-950/350 text-white text-[10px] font-black">
-                  🎯 試合後から引き継いだ次戦ルール
+                  今の課題（次の試合）
                 </span>
                 <span className="text-xs sm:text-sm font-black text-zinc-100">{nextMatchRule.title}</span>
               </div>
@@ -465,72 +488,17 @@ export default function PregameBriefClient() {
                   href={nextMatchRule.studyUrl}
                   className="text-sky-300 hover:text-sky-200 font-bold underline"
                 >
-                  📘 {nextMatchRule.studyLabel || 'ゆにか記事で復習'} ↗
+                  📘 {nextMatchRule.studyLabel || '攻略ライブラリで復習'} ↗
                 </Link>
               )}
             </div>
           </section>
         )}
 
-        {/* 🎯 今日の1課題（1試合1課題ループ：/coach と共通） */}
+        {/* 🎯 今の課題（今日の課題：/coach と共通） */}
         {riotId && riotId.includes('#') && (
           <MissionCard riotId={riotId} />
         )}
-
-        {/* 0. Riot ID 登録・自動検出バー（コーチページと coach_riot_id を共有） */}
-        <section
-          className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs space-y-2 ${
-            riotIdLoaded && !riotId
-              ? 'bg-amber-950/40 border-amber-600/60'
-              : 'bg-zinc-900 border-zinc-800'
-          }`}
-        >
-          {riotIdLoaded && !riotId && (
-            <div className="flex items-start gap-2 text-xs font-bold text-amber-200">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <p>
-                Riot IDが未登録です。下の入力欄に「名前#タグ」を登録すると、自動でライブ試合を検出します（コーチ画面と共通保存）。
-              </p>
-            </div>
-          )}
-
-          <form onSubmit={handleSaveRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <label
-              htmlFor="pregame-riot-id"
-              className="text-[11px] font-black text-zinc-300 shrink-0 flex items-center gap-1"
-            >
-              <Search className="w-3.5 h-3.5 text-amber-600" />
-              <span>自分の Riot ID</span>
-            </label>
-            <input
-              id="pregame-riot-id"
-              ref={riotIdInputRef}
-              type="text"
-              value={riotIdDraft}
-              onChange={(e) => {
-                setRiotIdDraft(e.target.value);
-                if (riotIdError) setRiotIdError(null);
-              }}
-              placeholder="名前#JP1"
-              className="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
-            />
-            <button
-              type="submit"
-              disabled={autoDetecting}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50 ${
-                riotId && riotIdDraft.trim() === riotId
-                  ? 'bg-amber-950/350 hover:bg-amber-400 text-zinc-950'
-                  : 'bg-emerald-600 hover:bg-emerald-950/350 text-white'
-              }`}
-            >
-              {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : 'IDを保存して検出'}
-            </button>
-          </form>
-
-          {riotIdError && (
-            <p className="text-[11px] font-bold text-rose-400">{riotIdError}</p>
-          )}
-        </section>
 
         {/* 手動設定パネル（折りたたみドロワー） */}
         {showManualEditor && (
@@ -673,13 +641,12 @@ export default function PregameBriefClient() {
               />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] font-black text-amber-200 uppercase tracking-wider block">
+              <span className="text-[10px] font-black text-amber-200 tracking-wider block">
                 自分 JG
               </span>
               <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
                 {getChampionJaName(myChamp)}
               </div>
-              <span className="text-[10px] text-stone-400 font-mono">{myChamp}</span>
             </div>
           </div>
 
@@ -692,13 +659,12 @@ export default function PregameBriefClient() {
           {/* 敵 */}
           <div className="flex items-center gap-2.5 justify-end text-right min-w-0">
             <div className="min-w-0">
-              <span className="text-[10px] font-black text-rose-300 uppercase tracking-wider block">
+              <span className="text-[10px] font-black text-rose-300 tracking-wider block">
                 敵対面 JG
               </span>
               <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
                 {getChampionJaName(enemyChamp)}
               </div>
-              <span className="text-[10px] text-stone-400 font-mono">{enemyChamp}</span>
             </div>
             <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-rose-500 shrink-0 shadow-xs">
               <Image
@@ -722,9 +688,9 @@ export default function PregameBriefClient() {
             </h2>
             <Link
               href={`/?c=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&t=matchup`}
-              className="text-[10px] text-amber-600 hover:text-amber-300 font-bold flex items-center gap-0.5"
+              className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5"
             >
-              <span>対面タブ ↗</span>
+              <span>対面の詳しい対策を読む ↗</span>
             </Link>
           </div>
 
@@ -788,8 +754,8 @@ export default function PregameBriefClient() {
                 key={idx}
                 className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1"
               >
-                <span className="font-mono font-black text-[10px] text-amber-600 block">
-                  STEP {idx + 1}
+                <span className="font-bold text-[10px] text-amber-400 block">
+                  手順 {idx + 1}
                 </span>
                 <p className="text-[11px] text-zinc-300 leading-snug font-medium">{st}</p>
               </div>
@@ -822,16 +788,25 @@ export default function PregameBriefClient() {
                   ? 'bg-amber-950/35 text-amber-200 border-amber-700/60'
                   : 'bg-zinc-800/80 text-zinc-400 border-zinc-700';
 
+              const gankAxisLabel =
+                g.status === '狙い目'
+                  ? 'ガンク成功しやすさ：高（狙い目）'
+                  : g.status === '危険'
+                  ? 'ガンク成功しやすさ：低（危険）'
+                  : g.status === '普通'
+                  ? 'ガンク成功しやすさ：中（状況次第）'
+                  : 'ガンク成功しやすさ：未判定';
+
               return (
                 <div
                   key={g.lane}
                   className="bg-zinc-950 rounded-xl p-3 border border-zinc-800/80 flex flex-col justify-between space-y-2"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-1 flex-wrap">
                       <span className="text-xs font-black text-zinc-200">{g.laneLabel}</span>
                       <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${badgeClass}`}>
-                        {g.status}
+                        {gankAxisLabel}
                       </span>
                     </div>
 
@@ -949,18 +924,18 @@ export default function PregameBriefClient() {
           </div>
         </section>
 
-        {/* 7. 関連資料：この対面の記事・動画 */}
+        {/* 7. 攻略ライブラリの関連資料：この対面の記事・動画 */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
+            <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 tracking-wider">
               <BookOpen className="w-4 h-4 text-amber-500" />
-              <span>関連資料（{myChamp} vs {enemyChamp}）</span>
+              <span>攻略ライブラリの関連資料（{getChampionJaName(myChamp)} vs {getChampionJaName(enemyChamp)}）</span>
             </h2>
             <Link
               href={`/library?q=${encodeURIComponent(enemyChamp)}`}
-              className="text-[10px] text-amber-600 hover:text-amber-300 font-bold"
+              className="text-[10px] text-amber-400 hover:text-amber-300 font-bold"
             >
-              ライブラリ検索 ↗
+              攻略ライブラリで探す ↗
             </Link>
           </div>
 
@@ -1002,10 +977,61 @@ export default function PregameBriefClient() {
             </div>
           ) : (
             <div className="text-xs text-zinc-400 bg-zinc-950 p-3 rounded-xl border border-zinc-800/70">
-              この対面に特化したライブラリ記事・動画は未登録です。汎用バイブルを参照してください。
+              この対面の攻略ライブラリ記事・動画は未登録です。
             </div>
           )}
         </section>
+
+        {/* SPEC 54: Riot ID 入力欄を本文下の折りたたみへ配置（未登録時のみ既定で開く） */}
+        <details
+          open={riotIdLoaded && !riotId}
+          className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs ${
+            riotIdLoaded && !riotId
+              ? 'bg-amber-950/40 border-amber-600/60'
+              : 'bg-zinc-900 border-zinc-800'
+          }`}
+        >
+          <summary className="cursor-pointer text-xs font-black text-zinc-200 flex items-center justify-between select-none">
+            <span className="flex items-center gap-1.5">
+              <Search className="w-3.5 h-3.5 text-amber-400" />
+              <span>ライブ試合の自動検出用 Riot ID 設定{riotId ? `（登録中: ${riotId}）` : '（未登録）'}</span>
+            </span>
+            <span className="text-[10px] text-zinc-400 font-normal">クリックで開閉</span>
+          </summary>
+          <div className="pt-3 space-y-2">
+            <form onSubmit={handleSaveRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label htmlFor="pregame-riot-id" className="sr-only">
+                自分の Riot ID
+              </label>
+              <input
+                id="pregame-riot-id"
+                ref={riotIdInputRef}
+                type="text"
+                value={riotIdDraft}
+                onChange={(e) => {
+                  setRiotIdDraft(e.target.value);
+                  if (riotIdError) setRiotIdError(null);
+                }}
+                placeholder="名前#JP1"
+                className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                disabled={autoDetecting}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50 ${
+                  riotId && riotIdDraft.trim() === riotId
+                    ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                }`}
+              >
+                {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : 'IDを保存して検出'}
+              </button>
+            </form>
+            {riotIdError && (
+              <p className="text-[11px] font-bold text-rose-400">{riotIdError}</p>
+            )}
+          </div>
+        </details>
       </main>
     </div>
   );

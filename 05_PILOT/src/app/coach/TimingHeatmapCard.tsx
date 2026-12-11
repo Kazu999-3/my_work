@@ -93,8 +93,8 @@ export default function TimingHeatmapCard({ riotId }: { riotId: string }) {
   const runSync = async () => {
     const savedOffset = readSavedOffset();
     const confirmMsg = savedOffset > 0
-      ? `前回の続き(${savedOffset}件目)からソロQ履歴の同期を再開しますか？(試合数によっては数分かかります)`
-      : '直近300試合のソロQ履歴をRiot APIから取得して同期しますか？(試合数によっては数分かかります)';
+      ? `前回の続き(${savedOffset}件目)からソロキュー履歴の取り込みを再開しますか？(試合数によっては数分かかります)`
+      : '直近300試合のソロキュー履歴を取得して取り込みますか？(試合数によっては数分かかります)';
     if (!confirm(confirmMsg)) return;
     setSyncing(true);
     setSyncProgress({ processed: savedOffset, synced: 0 });
@@ -166,7 +166,7 @@ export default function TimingHeatmapCard({ riotId }: { riotId: string }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-zinc-400">
-        同期したソロQ試合の開始時刻(JST)から、曜日×時間帯ごとの勝率を集計します。
+        取り込んだソロキュー試合の開始時刻(JST)から、曜日×時間帯ごとの勝率を集計します。
       </p>
 
       {/* データの新しさ。手動同期しか走らないため、古いまま気づかない状態を防ぐ。 */}

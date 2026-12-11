@@ -16,6 +16,7 @@ import PsychologyTab from './_analyzer/PsychologyTab';
 import PlayRecommendationCard from './PlayRecommendationCard';
 import TimingHeatmapCard from './TimingHeatmapCard';
 import RankGoalCard from './RankGoalCard';
+import { formatRankJa } from '@/lib/rankDisplay';
 
 // スタッツ分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
 // それまでの 05 版はスキル指数・チャンピオン戦績表・連戦疲労の3つだけの簡易版だった。
@@ -114,10 +115,22 @@ export default function StatsAnalyzerTab() {
 
   return (
     <div className="space-y-5">
+      {/* SPEC 54: スタッツ分析タブ冒頭の「読む順」ガイド */}
+      <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong className="text-amber-300">読む順：</strong>① 目標ランクを選んで解析 → ② 総合診断サマリー（結論）を確認 → ③ 下の週間レポートで推移をチェック
+        </span>
+        {report && !loading && (
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-700/60 shrink-0">
+            解析済み（最新データを表示中）
+          </span>
+        )}
+      </div>
+
       {/* SPEC 53: 解析本体を週間サマリーより上に配置 */}
       <AnalyzerSearchPanel
         targetTier={targetTier} setTargetTier={setTargetTier} summonerInput={summonerInput} setSummonerInput={setSummonerInput}
-        loading={loading} handleRunAnalysis={handleRunAnalysis} recentSearches={recentSearches}
+        loading={loading} hasReport={Boolean(report)} handleRunAnalysis={handleRunAnalysis} recentSearches={recentSearches}
         removeRecentSearch={removeRecentSearch} clearAllRecents={clearAllRecents}
       />
 
@@ -154,7 +167,7 @@ export default function StatsAnalyzerTab() {
               if (gap.gaps.visionDiff?.passed) passedItems.push('積極的な視界確保'); else failedItems.push('分間視界スコア');
 
               if (passedItems.length > 0) {
-                strengthText = `${gap.benchmark.tierName}基準を上回る「${passedItems.join('・')}」が現在の最大の武器です。`;
+                strengthText = `${formatRankJa(gap.benchmark.tierName)}基準を上回る「${passedItems.join('・')}」が現在の最大の武器です。`;
               }
               if (failedItems.length > 0) {
                 bottleneckText = `昇格に向けた最大のボトルネックは「${failedItems[0]}」です（実測値が目標平均を下回っています）。`;
@@ -175,11 +188,11 @@ export default function StatsAnalyzerTab() {
                 <div className="flex items-center gap-2 border-b border-zinc-800 pb-2.5">
                   <Target className="w-5 h-5 text-amber-400" />
                   <h3 className="text-sm font-black text-white tracking-wide">
-                    🎯 総合診断サマリー（AIコーチの結論）
+                    総合診断サマリー（AIコーチの結論）
                   </h3>
                   {gap && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/60 ml-auto">
-                      目標 {gap.benchmark.tierName} 適合度: {gap.passedCount}/{gap.totalCount} 項目クリア
+                      目標 {formatRankJa(gap.benchmark.tierName)} 適合度: {gap.passedCount}/{gap.totalCount} 項目クリア
                     </span>
                   )}
                 </div>

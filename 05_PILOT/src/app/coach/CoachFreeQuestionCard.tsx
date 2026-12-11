@@ -144,10 +144,10 @@ export default function CoachFreeQuestionCard({
           </div>
           <div>
             <h3 className="text-sm font-black text-white flex items-center gap-2">
-              <span>🤖 AI戦術コーチへ自由質問（チャット相談）</span>
+              <span>AIコーチへ自由質問（チャット相談）</span>
             </h3>
             <p className="text-[11px] text-zinc-400">
-              定型手順書だけでなく、知りたい戦術や疑問を直接AIコーチに質問できます。
+              定型手順書だけでなく、知りたい戦術や疑問を直接AIコーチに質問できます（ボタンを押した時だけAIを実行・無料枠を消費）。
             </p>
           </div>
         </div>
@@ -275,7 +275,7 @@ export default function CoachFreeQuestionCard({
             </div>
             <div className="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs text-amber-300 flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>{myChampion} vs {enemyChampion} の正本知見を照合し、戦術アドバイスを生成中...</span>
+              <span>{getChampionJaName(myChampion)} vs {getChampionJaName(enemyChampion)} の攻略データを照合し、回答を作成中...</span>
             </div>
           </div>
         )}
@@ -316,7 +316,7 @@ export default function CoachFreeQuestionCard({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={`${myChampion} vs ${enemyChampion} (${lane}) について質問を入力...`}
+          placeholder={`${getChampionJaName(myChampion)} vs ${getChampionJaName(enemyChampion)} (${lane === 'JUNGLE' ? 'JG' : lane}) について質問を入力...`}
           disabled={loading}
           className="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 disabled:opacity-50"
         />

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRankJa } from '@/lib/rankDisplay';
+
 
 // 総合カルテのヘッダー
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -20,11 +22,11 @@ export default function ReportHeader({ report, targetTier }: {
                   <h2 className="text-lg font-black text-foreground">
                     {report.summoner.name}#{report.summoner.tag}
                   </h2>
-                  <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-surface-subtle text-foreground-subtle border border-border">
-                    現在: {report.summoner.tier}
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-surface-subtle text-foreground-subtle border border-border">
+                    現在: {formatRankJa(report.summoner.tier)}
                   </span>
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-success-100 text-success-900 border border-success-edge">
-                    目標: <strong>{targetTier}</strong>
+                    目標: <strong>{formatRankJa(targetTier)}</strong>
                   </span>
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-900 border border-primary-edge-soft">
                     {(() => {
@@ -38,7 +40,7 @@ export default function ReportHeader({ report, targetTier }: {
                   </span>
                   {report.summoner.sampleMatchesCount > 0 && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-subtle text-muted border border-border">
-                      SoloQ実測 {report.summoner.sampleMatchesCount}試合連動
+                      ソロキュー実測 {report.summoner.sampleMatchesCount}試合連動
                     </span>
                   )}
                 </div>

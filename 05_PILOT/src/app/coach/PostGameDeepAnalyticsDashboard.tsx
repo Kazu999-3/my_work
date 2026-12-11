@@ -273,7 +273,7 @@ export default function PostGameDeepAnalyticsDashboard({
           <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
             <h4 className="text-xs font-black text-stone-200 flex items-center gap-1.5">
               <Layers className="w-4 h-4 text-amber-400" />
-              <span>直近のソロQ（{data.recent_matches.length}試合）</span>
+              <span>振り返る試合を選ぶ（直近ソロキュー {data.recent_matches.length}試合）</span>
             </h4>
             {cms.total_matches > 1 && (
               <span className="text-[11px] font-mono text-stone-400 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap">

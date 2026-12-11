@@ -76,7 +76,7 @@ export default function PlayRecommendationCard({ riotId }: { riotId: string }) {
       <p className="text-sm text-zinc-400 py-4">
         {data?.reason || '判定に使えるデータがありません。'}
         <span className="block mt-1 text-xs text-zinc-500">
-          「🗓️ 今の時間帯は勝てているか」の同期ボタンでソロQ履歴を取り込むと判定できるようになります。
+          「今の時間帯は勝てているか」の同期ボタンでソロキュー履歴を取り込むと判定できるようになります。
         </span>
       </p>
     );
@@ -142,10 +142,10 @@ export default function PlayRecommendationCard({ riotId }: { riotId: string }) {
       {/* 判定の根拠データの新しさ。古いまま気づかない状態を作らない。 */}
       <div className={`text-[11px] ${stale ? 'text-rose-400 font-bold' : 'text-zinc-500'}`}>
         {data.daysSinceNewest === null
-          ? '※ 判定は同期済みのソロQ履歴に基づきます。'
+          ? '※ 判定は取り込み済みのソロキュー履歴に基づきます。'
           : stale
             ? `⚠️ 判定の根拠データが${data.daysSinceNewest}日前で止まっています。現在の状態を反映していない可能性があります。`
-            : `※ 判定の根拠は同期済みのソロQ履歴（最新 ${data.daysSinceNewest}日前まで）です。`}
+            : `※ 判定の根拠は取り込み済みのソロキュー履歴（最新 ${data.daysSinceNewest}日前まで）です。`}
         <button onClick={load} className="ml-2 underline hover:no-underline cursor-pointer">再判定</button>
       </div>
     </div>

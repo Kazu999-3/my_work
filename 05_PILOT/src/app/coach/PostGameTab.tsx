@@ -95,7 +95,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </div>
             <h3 className="text-base font-black text-white">Riot ID を登録して自動振り返りを表示</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              「名前#タグ」を登録すると、生成済みの最新AI自動振り返り・0〜14分のレーン戦勝敗分岐点・定石遵守スコアをこの場で自動読み込みします（/pregame と共通保存）。
+              「名前#タグ」を登録すると、生成済みの最新AI自動振り返り・0〜14分のレーン戦勝敗分岐点・定石遵守スコアをこの場で自動読み込みします（試合前ブリーフと共通保存）。
             </p>
           </div>
 
@@ -142,7 +142,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-800/80 text-xs">
             <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-850 space-y-1.5">
               <span className="font-bold text-amber-300 flex items-center gap-1.5 text-[11px]">
-                🎯 次の課題ミッション
+                今の課題（今日の課題）
               </span>
               <p className="text-zinc-400 text-[11px] leading-relaxed">
                 前回の反省点を踏まえ、次の試合で意識すべき「1つの具体行動」を提示します。
@@ -182,11 +182,36 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </div>
           )}
 
-          {/* ① 今日の1課題（試合前との重複をここに一本化） */}
-          <MissionCard riotId={activeRiotId} />
+          {/* SPEC 54: 試合後タブ冒頭の「読む順」目次 */}
+          <nav
+            aria-label="試合後タブの読む順"
+            className="px-3.5 py-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs"
+          >
+            <span className="font-black text-amber-300 shrink-0">読む順：</span>
+            <a href="#postgame-mission" className="text-zinc-200 hover:text-amber-300 font-bold transition">
+              ① 今の課題
+            </a>
+            <span className="text-zinc-600">→</span>
+            <a href="#postgame-reviews" className="text-zinc-200 hover:text-amber-300 font-bold transition">
+              ② 自動振り返り（結論・メモ）
+            </a>
+            <span className="text-zinc-600">→</span>
+            <a href="#postgame-deep-analytics" className="text-zinc-200 hover:text-amber-300 font-bold transition">
+              ③ 試合を選んで深掘り分析
+            </a>
+            <span className="text-zinc-600">→</span>
+            <a href="#postgame-detail-scores" className="text-zinc-200 hover:text-amber-300 font-bold transition">
+              ④ 詳細スコア
+            </a>
+          </nav>
+
+          {/* ① 今の課題（今日の課題） */}
+          <div id="postgame-mission" className="scroll-mt-20">
+            <MissionCard riotId={activeRiotId} />
+          </div>
 
           {/* ② 自動振り返り（最新1件のみ初期展開、2件目以降は折りたたみ） */}
-          <section className="rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">
+          <section id="postgame-reviews" className="scroll-mt-20 rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-amber-400" />
@@ -210,12 +235,14 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
           </div>
 
           {/* ④ 補助スコア（初期折りたたみ：開いた時だけ詳細を取得） */}
-          <Collapsible title="詳細スコア（0〜14分レーン差・定石遵守スコア）">
-            <div className="space-y-4 pt-2">
-              <LaneDiffCard riotId={activeRiotId} matchId={matchId || undefined} />
-              <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
-            </div>
-          </Collapsible>
+          <div id="postgame-detail-scores" className="scroll-mt-20">
+            <Collapsible title="詳細スコア（0〜14分レーン差・定石遵守スコア）">
+              <div className="space-y-4 pt-2">
+                <LaneDiffCard riotId={activeRiotId} matchId={matchId || undefined} />
+                <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
+              </div>
+            </Collapsible>
+          </div>
 
           {/* 旧自己記録の履歴パネル */}
           <Collapsible title="過去の自己記録履歴（2026-08-25以前）">

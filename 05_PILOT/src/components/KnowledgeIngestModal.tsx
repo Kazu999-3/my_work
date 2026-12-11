@@ -227,10 +227,10 @@ export default function KnowledgeIngestModal({
             </div>
             <div>
               <h2 className="text-sm font-black text-zinc-100 flex items-center gap-1.5">
-                <span>📥 戦術取込・解析センター</span>
+                <span>記事・動画を取り込む</span>
               </h2>
               <p className="text-[10px] text-zinc-400">
-                YouTube動画・X投稿・Discord相談ログ・反省メモをAIで構造化蓄積
+                YouTube動画・X投稿・Discord相談ログ・反省メモをAIコーチが整理して攻略ライブラリへ保存します
               </p>
             </div>
           </div>
@@ -390,12 +390,12 @@ export default function KnowledgeIngestModal({
                   {loading ? (
                     <>
                       <RefreshCw size={14} className="animate-spin" />
-                      <span>Gemini AIが戦術を解析・構造化中...</span>
+                      <span>AIコーチが記事・動画を解析して整理中...</span>
                     </>
                   ) : (
                     <>
                       <Sparkles size={14} />
-                      <span>AIで戦術エッセンスを抽出・プレビュー</span>
+                      <span>AIコーチで要点を抽出・プレビュー（ボタンを押した時だけ実行・無料枠を消費）</span>
                     </>
                   )}
                 </button>

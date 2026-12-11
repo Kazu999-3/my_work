@@ -9,6 +9,36 @@ import { getChampIcon } from '@/lib/ddragonClient';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
+import ChampSelect from './ChampSelect';
+
+// SPEC 54: Phase英語ラベルを日本語化
+function formatPhaseLabel(raw: string): string {
+  const s = (raw || '').trim();
+  if (/phase\s*1/i.test(s)) return s.replace(/phase\s*1/i, '序盤');
+  if (/phase\s*2/i.test(s)) return s.replace(/phase\s*2/i, '中盤');
+  if (/phase\s*3/i.test(s)) return s.replace(/phase\s*3/i, '終盤');
+  return s;
+}
+
+// SPEC 54: 周回/制圧/掌握ラベルに補足を付与
+function formatBadgeLabel(raw: string): string {
+  const s = (raw || '').trim();
+  if (s === '周回') return '周回（ファーム重視）';
+  if (s === '制圧') return '制圧（主導権・オブジェクト）';
+  if (s === '掌握') return '掌握（集団戦・試合締め）';
+  return s;
+}
+
+// SPEC 54: 詳細手順を「行動（太字）＋理由（短文）」の2行構成に分割
+function splitActionAndReason(text: string): { action: string; reason: string | null } {
+  const clean = (text || '').trim();
+  if (!clean) return { action: '', reason: null };
+  const sentences = clean.split(/(?<=。)\s*/).filter(Boolean);
+  if (sentences.length >= 2) {
+    return { action: sentences[0], reason: sentences.slice(1).join('') };
+  }
+  return { action: clean, reason: null };
+}
 
 interface Phase {
   phase: string;
@@ -55,6 +85,7 @@ export default function MatchupBlueprintCard({
   onMyChampionChange,
   onEnemyChampionChange,
   onLaneChange,
+  presetsBar,
 }: {
   myChampion?: string;
   enemyChampion?: string;
@@ -62,6 +93,7 @@ export default function MatchupBlueprintCard({
   onMyChampionChange?: (champ: string) => void;
   onEnemyChampionChange?: (champ: string) => void;
   onLaneChange?: (lane: string) => void;
+  presetsBar?: React.ReactNode;
 }) {
   const [myChamp, setMyChamp] = useState(initialMyChampion);
   const [enemyChamp, setEnemyChamp] = useState(initialEnemyChampion);
@@ -145,67 +177,65 @@ export default function MatchupBlueprintCard({
     <div className="space-y-6">
       
       {/* 1. 対面セレクター ＆ キルライン判定バナー */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-4">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-          <div className="flex items-center gap-4 w-full sm:w-auto justify-center sm:justify-start">
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-3">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
             {/* 自分 */}
             <div className="flex items-center gap-2">
               <img
                 src={getChampIcon(myChamp)}
-                alt={myChamp}
-                className="w-10 h-10 rounded-xl object-cover border-2 border-amber-500 shadow"
+                alt={getChampionJaName(myChamp)}
+                className="w-10 h-10 rounded-xl object-cover border-2 border-amber-500 shadow shrink-0"
               />
-              <div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">自チャンプ</span>
+              <div className="w-36 sm:w-40">
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span className="text-[10px] text-zinc-400 font-bold tracking-wider block">自チャンピオン</span>
                   {myChamp && (
                     <Link
                       href={`/?c=${encodeURIComponent(myChamp)}`}
                       className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5"
-                      title={`${myChamp}の辞典を開く`}
+                      title={`${getChampionJaName(myChamp)}のチャンピオン辞典を開く`}
                     >
-                      👑 辞典
+                      チャンピオン辞典
                     </Link>
                   )}
                 </div>
-                <input
-                  type="text"
+                <ChampSelect
                   value={myChamp}
-                  onChange={(e) => handleMyChange(e.target.value)}
-                  placeholder="自チャンピオン"
-                  className="w-28 px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-xs font-bold text-amber-300 focus:outline-none focus:border-amber-500"
+                  onChange={(v) => v && handleMyChange(v)}
+                  placeholder="日本語名で検索"
+                  className="!p-1.5 !rounded-lg !text-xs !font-bold !text-amber-300"
                 />
               </div>
             </div>
 
-            <div className="text-zinc-600 font-black text-lg px-1">VS</div>
+            <div className="text-zinc-600 font-black text-base px-0.5">VS</div>
 
             {/* 敵 */}
             <div className="flex items-center gap-2">
               <img
                 src={getChampIcon(enemyChamp)}
-                alt={enemyChamp}
-                className="w-10 h-10 rounded-xl object-cover border-2 border-rose-500 shadow"
+                alt={getChampionJaName(enemyChamp)}
+                className="w-10 h-10 rounded-xl object-cover border-2 border-rose-500 shadow shrink-0"
               />
-              <div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">対面相手</span>
+              <div className="w-36 sm:w-40">
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span className="text-[10px] text-zinc-400 font-bold tracking-wider block">対面相手</span>
                   {enemyChamp && (
                     <Link
                       href={`/?c=${encodeURIComponent(enemyChamp)}`}
                       className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5"
-                      title={`${enemyChamp}の辞典を開く`}
+                      title={`${getChampionJaName(enemyChamp)}のチャンピオン辞典を開く`}
                     >
-                      👑 辞典
+                      チャンピオン辞典
                     </Link>
                   )}
                 </div>
-                <input
-                  type="text"
+                <ChampSelect
                   value={enemyChamp}
-                  onChange={(e) => handleEnemyChange(e.target.value)}
-                  placeholder="敵チャンピオン"
-                  className="w-28 px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-xs font-bold text-rose-300 focus:outline-none focus:border-rose-500"
+                  onChange={(v) => v && handleEnemyChange(v)}
+                  placeholder="日本語名で検索"
+                  className="!p-1.5 !rounded-lg !text-xs !font-bold !text-rose-300"
                 />
               </div>
             </div>
@@ -239,12 +269,14 @@ export default function MatchupBlueprintCard({
                 title="チャンピオン辞典でこの対面のスキル詳細・直接比較を開く"
               >
                 <BookOpen size={14} />
-                <span>👑 辞典比較</span>
+                <span>チャンピオン辞典で比較</span>
               </Link>
             )}
           </div>
         </div>
 
+        {/* SPEC 54: 定番対面を入力欄直下へ配置 */}
+        {presetsBar}
       </div>
 
       {/* 2. 3段階フェーズ別 戦術手順書 */}
@@ -280,10 +312,10 @@ export default function MatchupBlueprintCard({
               className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-900/40">
-                  {p.phase}
+                <span className="text-[10px] font-bold text-amber-400 bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-900/40">
+                  {formatPhaseLabel(p.phase)}
                 </span>
-                <span className="text-[10px] font-bold text-zinc-400">{p.badge}</span>
+                <span className="text-[10px] font-bold text-zinc-400">{formatBadgeLabel(p.badge)}</span>
               </div>
               <h4 className="text-xs font-black text-white leading-snug">{cleanText(p.title)}</h4>
               <p className="text-[11px] text-emerald-400 leading-snug">
@@ -295,6 +327,13 @@ export default function MatchupBlueprintCard({
           })}
         </div>
 
+        {/* SPEC 54: AIコーチ質問欄を結論直後へ配置 */}
+        <CoachFreeQuestionCard
+          myChampion={myChamp}
+          enemyChampion={enemyChamp}
+          lane={currentLane}
+        />
+
         {/* 序盤〜終盤の長文詳細・初動プラン・弱みメモは折りたたみ */}
         <details className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5">
           <summary className="cursor-pointer text-xs font-bold text-amber-300 hover:text-amber-200 select-none">
@@ -302,15 +341,21 @@ export default function MatchupBlueprintCard({
           </summary>
           <div className="pt-3 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {blueprint.phases.map((p) => (
+              {blueprint.phases.map((p) => {
+                const { action, reason } = splitActionAndReason(p.action);
+                return (
                 <div
                   key={`detail-${p.phase}`}
                   className="p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-1.5"
                 >
-                  <div className="text-[11px] font-black text-amber-300">{p.phase}: {p.title}</div>
-                  <p className="text-[11px] text-zinc-300 leading-relaxed">{p.action}</p>
+                  <div className="text-[11px] font-black text-amber-300">{formatPhaseLabel(p.phase)}: {p.title}</div>
+                  <p className="text-[11px] font-bold text-zinc-100 leading-relaxed">{action}</p>
+                  {reason && (
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">{reason}</p>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <EarlyJunglePathingCard
@@ -392,13 +437,6 @@ export default function MatchupBlueprintCard({
           </div>
         </details>
       </div>
-
-      {/* 5. 🤖 AI戦術コーチへの自由質問（チャット相談） */}
-      <CoachFreeQuestionCard
-        myChampion={myChamp}
-        enemyChampion={enemyChamp}
-        lane={currentLane}
-      />
 
     </div>
   );

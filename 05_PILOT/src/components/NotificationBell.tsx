@@ -351,12 +351,12 @@ export default function NotificationBell() {
             ? 'bg-zinc-800 text-amber-300 border-zinc-600 shadow-md'
             : 'bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:text-zinc-100'
         }`}
-        title="通知センター（ソロQ診断・鮮度レビュー・動画解析）"
+        title="通知センター（ソロキュー振り返り・辞典更新・動画解析）"
         aria-label="通知センター"
       >
         <Bell size={16} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black border-2 border-zinc-950 shadow-sm animate-pulse">
+          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500/90 text-zinc-950 text-[10px] font-black border-2 border-zinc-950 shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}

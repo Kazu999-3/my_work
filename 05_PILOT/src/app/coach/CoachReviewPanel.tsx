@@ -116,7 +116,7 @@ export default function CoachReviewPanel({
         ...prev,
         [a.matchId]: {
           ok: true,
-          message: data.matchupSync?.message || 'メモを保存しました（次回 /pregame に表示されます）',
+          message: data.matchupSync?.message || 'メモを保存しました（次回の試合前ブリーフに表示されます）',
           savedText: text,
         },
       }));
@@ -164,9 +164,9 @@ export default function CoachReviewPanel({
       <div className="rounded-xl border border-zinc-800 dark:border-stone-700/60 bg-zinc-900/60 dark:bg-stone-900/60 p-3.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-black text-zinc-100 dark:text-stone-100">📈 蓄積した振り返りの傾向分析</div>
+            <div className="text-xs font-black text-zinc-100 dark:text-stone-100">蓄積した振り返りの傾向分析</div>
             <p className="text-[11px] text-zinc-400 mt-0.5">
-              繰り返し出ている弱点と次のフォーカスをまとめます（ソロQを優先集計・ランク未到達アカウントはノーマル戦を集計）。AIを1回呼ぶので、押した時だけ実行します。
+              繰り返し出ている弱点と「今の課題（次の3試合の課題）」をまとめます（ソロキューを優先集計）。ボタンを押した時だけAIを実行（無料枠を消費）。
             </p>
           </div>
           <button
@@ -252,7 +252,7 @@ export default function CoachReviewPanel({
                       : isNormal
                         ? 'bg-teal-950/50 text-teal-300 border-teal-700/70'
                         : 'bg-zinc-800/80 text-zinc-300 border-zinc-700';
-                    const label = isFlex ? 'Flex' : isNormal ? 'Normal' : 'Solo/Duo';
+                    const label = isFlex ? 'フレックス' : isNormal ? 'ノーマル' : 'ソロキュー';
                     return (
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${cls}`}>
                         {label}
@@ -295,7 +295,7 @@ export default function CoachReviewPanel({
                     )}
                     {a.focus && (
                       <div className="text-xs">
-                        <span className="font-bold text-zinc-300 dark:text-stone-200">次のフォーカス: </span>
+                        <span className="font-bold text-zinc-300 dark:text-stone-200">今の課題（次の試合）: </span>
                         <span className="text-zinc-400">{a.focus}</span>
                         {a.focusAchieved !== null && (
                           <span className={`ml-1.5 text-[10px] font-bold ${a.focusAchieved ? 'text-emerald-400' : 'text-zinc-500'}`}>
@@ -320,7 +320,7 @@ export default function CoachReviewPanel({
                               📝 ひとことメモ（{getChampionJaName(a.champion)} vs {getChampionJaName(a.enemyChampion)}）
                             </span>
                             <span className="text-[10px] text-zinc-500">
-                              次回の /pregame「あなたのメモ」に表示
+                              次回の試合前ブリーフ「あなたのメモ」に表示
                             </span>
                           </div>
                           <form

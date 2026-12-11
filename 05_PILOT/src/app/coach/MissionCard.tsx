@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Target, RefreshCw, Shuffle, CheckCircle2, XCircle } from 'lucide-react';
 import { MISSION_METRIC_BY_KEY, describeTarget, MASTERY_STREAK, type MissionMetricKey } from '@/lib/missionLoop';
+import { formatRankJa } from '@/lib/rankDisplay';
 
 // 🎯 今日の1課題（1試合1課題ループ、2026-10-19）。試合前タブと試合後タブに出す。
 // 課題は次のランク戦（同じロール）の実測で自動判定され、結果から次の課題が決まる（/api/coach/mission）。
@@ -102,7 +103,11 @@ export default function MissionCard({ riotId }: { riotId: string }) {
     <section className="p-4 rounded-2xl bg-stone-900/70 border border-amber-800/40 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-black text-stone-100 flex items-center gap-2">
-          <Target className="w-4 h-4 text-amber-400" /> 今日の1課題
+          <Target className="w-4 h-4 text-amber-400" />
+          <span>今の課題</span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300">
+            今日の課題
+          </span>
         </h3>
         <button type="button" onClick={load} disabled={loading} className="text-stone-400 hover:text-stone-100 cursor-pointer disabled:opacity-50" aria-label="再読み込み">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -121,7 +126,7 @@ export default function MissionCard({ riotId }: { riotId: string }) {
             <p className="text-lg font-black text-amber-300 mt-0.5">{describeTarget(m.metric, Number(m.target))}</p>
             <p className="text-[11px] text-stone-400 mt-1">
               直近平均 {m.baseline ?? '-'}
-              {m.benchmark != null && <> ／ 目標ランク{m.target_tier ? `（${m.target_tier}）` : ''}平均 {Number(m.benchmark)}</>}
+              {m.benchmark != null && <> ／ 目標ランク{m.target_tier ? `（${formatRankJa(m.target_tier)}）` : ''}平均 {Number(m.benchmark)}</>}
             </p>
           </div>
           <p className="text-xs text-stone-300"><span className="text-stone-500">意識すること: </span>{def.focus}</p>

@@ -131,7 +131,7 @@ export default function TargetComparisonCard({ role, thisMatch, recentAvg, recen
       <p className="text-[10px] text-stone-500">
         平均は、{targetTier || '目標ランク'}の一覧から選んだプレイヤー本人の直近ランクソロ（直近{windowDays}日・同じロール）の実測値です。
         {lowSample && `試合数が${BENCHMARK_MIN_SAMPLES}未満のうちはぶれが大きいため参考値として見てください。`}
-        自分の直近平均は直近のソロQのうち{roleLabel}で出た試合（15分CSはこの試合のみ）。
+        自分の直近平均は直近のソロキューのうち{roleLabel}で出た試合（15分CSはこの試合のみ）。
       </p>
     </div>
   );

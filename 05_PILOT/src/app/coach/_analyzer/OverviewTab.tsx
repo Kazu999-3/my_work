@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles, Shield, Zap, Target, AlertTriangle, Crosshair, TrendingUp, Eye, CheckCircle2, MapPin, PieChart, Skull, Timer } from 'lucide-react';
+import { formatRankJa } from '@/lib/rankDisplay';
 
 // タブ1: 試合展開4分類・5大レーダー・致命的デス・視界・AI診断
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -578,7 +579,7 @@ export default function OverviewTab({ report, targetTier }: {
                   <div className="rounded-3xl border border-primary-edge bg-primary-50/80 p-5 shadow-xs space-y-2.5">
                     <div className="text-xs font-black text-primary-950 flex items-center gap-1.5">
                       <span className="p-1 rounded-md bg-primary-200 text-primary-900">⚠️</span>
-                      <span>【{targetTier}】到達を阻む最大のボトルネック</span>
+                      <span>【{formatRankJa(targetTier)}】到達を阻む最大のボトルネック</span>
                     </div>
                     <p className="text-xs text-foreground-soft leading-relaxed font-medium bg-surface p-3 rounded-2xl border border-primary-edge-soft">
                       {report.analysis.coreBottleNeck}
@@ -589,7 +590,7 @@ export default function OverviewTab({ report, targetTier }: {
                   <div className="rounded-3xl border border-primary-edge bg-primary-50/80 p-5 shadow-xs space-y-3">
                     <div className="text-xs font-black text-primary-950 flex items-center gap-1.5">
                       <Sparkles size={14} className="text-primary-600" />
-                      <span>【{targetTier}】昇格への決定版アクション</span>
+                      <span>【{formatRankJa(targetTier)}】昇格への決定版アクション</span>
                     </div>
 
                     <div className="bg-surface p-3.5 rounded-2xl border border-primary-edge-soft space-y-2">

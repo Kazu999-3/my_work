@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Compass, Zap, Shield, ArrowRight, CornerDownRight, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 interface EarlyJunglePathingProps {
   myChampion: string;
@@ -24,6 +25,8 @@ export default function EarlyJunglePathingCard({
 }: EarlyJunglePathingProps) {
   if (!myChampion || !enemyChampion) return null;
 
+  const myJa = getChampionJaName(myChampion);
+  const enemyJa = getChampionJaName(enemyChampion);
   const currentLane = (lane || 'JUNGLE').toUpperCase();
 
   // レーン別の初動3分プラン構築
@@ -34,7 +37,7 @@ export default function EarlyJunglePathingCard({
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-emerald-400 animate-pulse" />
             <h4 className="text-xs font-black text-emerald-300 uppercase tracking-wider">
-              初動3分のレーンプラン（TOP: {myChampion} vs {enemyChampion}）
+              初動3分のレーンプラン（TOP: {myJa} vs {enemyJa}）
             </h4>
           </div>
           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-950/80 text-emerald-300 border-emerald-700/60">
@@ -61,19 +64,19 @@ export default function EarlyJunglePathingCard({
         {/* 3ステップ手順 */}
         <div className="space-y-1.5 pt-1 text-xs">
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-emerald-400 text-[11px] shrink-0">STEP 1</span>
+            <span className="font-mono font-black text-emerald-400 text-[11px] shrink-0">手順1</span>
             <span className="text-zinc-300">
               <strong>Lv1〜2 (ウェーブ管理):</strong> 第1ウェーブでの無理な被弾を避け、第2ウェーブの近接ミニオン1体でLv2先行を狙う（敵が先行する場合は無理せず手前に引く）。
             </span>
           </div>
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">STEP 2</span>
+            <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">手順2</span>
             <span className="text-zinc-300">
               <strong>02:40〜03:00 (被ガンク警戒):</strong> 敵JGのトップ側ガンク警戒タイム。リバーまたはトライブッシュに視界ワードを置き、敵JGの位置が確定するまで深追いを自重。
             </span>
           </div>
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-teal-400 text-[11px] shrink-0">STEP 3</span>
+            <span className="font-mono font-black text-teal-400 text-[11px] shrink-0">手順3</span>
             <span className="text-zinc-300">
               <strong>03:15〜03:30 (クラッシュ＆展開):</strong> 第3ウェーブ（キャノン）を敵タワーへ押し込み切って安全リコール（靴/ロングソード等購入）、または味方JGのトップ側スカトル・ヴォイドグラブ寄りを支援。
             </span>
@@ -90,7 +93,7 @@ export default function EarlyJunglePathingCard({
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-cyan-400 animate-pulse" />
             <h4 className="text-xs font-black text-cyan-300 uppercase tracking-wider">
-              初動3分のレーンプラン（MID: {myChampion} vs {enemyChampion}）
+              初動3分のレーンプラン（MID: {myJa} vs {enemyJa}）
             </h4>
           </div>
           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-cyan-950/80 text-cyan-300 border-cyan-700/60">
@@ -115,19 +118,19 @@ export default function EarlyJunglePathingCard({
 
         <div className="space-y-1.5 pt-1 text-xs">
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-cyan-400 text-[11px] shrink-0">STEP 1</span>
+            <span className="font-mono font-black text-cyan-400 text-[11px] shrink-0">手順1</span>
             <span className="text-zinc-300">
               <strong>Lv1〜2 (トレード＆プッシュ):</strong> ミニオンと敵チャンプを同時に巻き込むスキル発動でウェーブ主導権を奪取。横ステップで敵のスキルハラスを回避。
             </span>
           </div>
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">STEP 2</span>
+            <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">手順2</span>
             <span className="text-zinc-300">
               <strong>02:30〜02:50 (リバー視界):</strong> 味方JGが回るサイド（または敵JGが来そうな側）のF6/リバーブッシュにワード設置。中央維持で両サイドからのガンク被弾ラインを消す。
             </span>
           </div>
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-emerald-400 text-[11px] shrink-0">STEP 3</span>
+            <span className="font-mono font-black text-emerald-400 text-[11px] shrink-0">手順3</span>
             <span className="text-zinc-300">
               <strong>03:15〜03:30 (スカトル援護):</strong> 第3ウェーブをプッシュして敵をタワー下に釘付けにし、味方JGのスカトル交戦へ一番槍で寄れる主導権を確立。
             </span>
@@ -144,7 +147,7 @@ export default function EarlyJunglePathingCard({
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-purple-400 animate-pulse" />
             <h4 className="text-xs font-black text-purple-300 uppercase tracking-wider">
-              初動3分のレーンプラン（BOT: {myChampion} vs {enemyChampion}）
+              初動3分のレーンプラン（BOT: {myJa} vs {enemyJa}）
             </h4>
           </div>
           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-purple-950/80 text-purple-300 border-purple-700/60">
@@ -169,19 +172,19 @@ export default function EarlyJunglePathingCard({
 
         <div className="space-y-1.5 pt-1 text-xs">
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-purple-400 text-[11px] shrink-0">STEP 1</span>
+            <span className="font-mono font-black text-purple-400 text-[11px] shrink-0">手順1</span>
             <span className="text-zinc-300">
               <strong>Lv1〜2 (Lv2先行争い):</strong> リーシュ後すぐにレーン着座。第2ウェーブの前衛3体を削り切り、Lv2になった瞬間にエンゲージ／ゾーン制圧。
             </span>
           </div>
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">STEP 2</span>
+            <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">手順2</span>
             <span className="text-zinc-300">
               <strong>02:45〜03:15 (視界確保):</strong> 敵JGのボットガンク警戒。川側リバーブッシュおよびトライブッシュの視界をサポートと分担して確保。
             </span>
           </div>
           <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-            <span className="font-mono font-black text-teal-400 text-[11px] shrink-0">STEP 3</span>
+            <span className="font-mono font-black text-teal-400 text-[11px] shrink-0">手順3</span>
             <span className="text-zinc-300">
               <strong>03:15〜03:30 (クラッシュ＆スカトル):</strong> ウェーブをタワーへクラッシュさせてリコール（初手ブーツ/素材）、またはドラゴン側スカトル争奪の味方JGを支援。
             </span>
@@ -238,7 +241,7 @@ export default function EarlyJunglePathingCard({
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-amber-400 animate-pulse" />
           <h4 className="text-xs font-black text-amber-300 uppercase tracking-wider">
-            初動3分ルートの方針（{myChampion} vs {enemyChampion}）
+            初動3分ルートの方針（{myJa} vs {enemyJa}）
           </h4>
         </div>
         <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
@@ -253,11 +256,11 @@ export default function EarlyJunglePathingCard({
       {/* テンポ・戦闘力比較ミニバー */}
       <div className="grid grid-cols-2 gap-2 text-[11px] bg-zinc-950/70 p-2 rounded-xl border border-zinc-800">
         <div className="flex justify-between items-center px-1">
-          <span className="text-zinc-400 font-bold">自クリア基準 ({myChampion})</span>
+          <span className="text-zinc-400 font-bold">自クリア基準 ({myJa})</span>
           <span className="font-mono font-black text-amber-300">{fmtSec(myFastestClearSec)}</span>
         </div>
         <div className="flex justify-between items-center px-1 border-l border-zinc-800">
-          <span className="text-zinc-400 font-bold">敵クリア基準 ({enemyChampion})</span>
+          <span className="text-zinc-400 font-bold">敵クリア基準 ({enemyJa})</span>
           <span className="font-mono font-black text-rose-300">{fmtSec(enemyFastestClearSec)}</span>
         </div>
       </div>
@@ -269,15 +272,15 @@ export default function EarlyJunglePathingCard({
       {/* 3ステップ手順 */}
       <div className="space-y-1.5 pt-1 text-xs">
         <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-          <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">STEP 1</span>
+          <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">手順1</span>
           <span className="text-zinc-300">{step1Text}</span>
         </div>
         <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-          <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">STEP 2</span>
+          <span className="font-mono font-black text-amber-400 text-[11px] shrink-0">手順2</span>
           <span className="text-zinc-300">{step2Text}</span>
         </div>
         <div className="flex items-start gap-2 bg-zinc-950/50 p-2 rounded-lg border border-zinc-800/80">
-          <span className="font-mono font-black text-emerald-400 text-[11px] shrink-0">STEP 3</span>
+          <span className="font-mono font-black text-emerald-400 text-[11px] shrink-0">手順3</span>
           <span className="text-zinc-300">{step3Text}</span>
         </div>
       </div>

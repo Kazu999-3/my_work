@@ -121,27 +121,39 @@ function CoachPageContent() {
           <div>
             <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
               <Bot className="w-6 h-6 md:w-7 md:h-7 text-amber-400" />
-              🤖 AI戦術コーチング・コクピット
+              <span>AIコーチ・コックピット</span>
             </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              試合前の対面設計図から、試合後の深層分析・自動レビュー・振り返りまでを1画面にまとめたAIコーチです（試合中は最前面透過HUD /overlay をご利用ください）。
-            </p>
+            <ul className="text-xs text-zinc-400 mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <li>① 試合前：対面対策と初動プラン</li>
+              <li>② 試合後：自動振り返りと改善ポイント</li>
+              <li>③ スタッツ分析：直近成績と目標ランクの差</li>
+            </ul>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
             <Link
               href="/mypool"
               className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
-              title="メインJG 6体の苦手対面トップ3と対策要点を一覧確認"
+              title="よく使うメインJG 6体の苦手対面と対策を一覧確認"
             >
-              <span>🎯 マイプール対策 (/mypool)</span>
+              <span>マイプール対策</span>
+              <span className="text-[10px] font-medium text-rose-200/80 hidden sm:inline">（苦手対面一覧）</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               href="/pregame"
               className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
-              title="試合前30秒で要点確認できるJG専用ブリーフ画面"
+              title="試合直前に30秒で要点確認できるJG専用ブリーフ画面"
             >
-              <span>⚡ 試合前ブリーフ (/pregame)</span>
+              <span>試合前ブリーフ</span>
+              <span className="text-[10px] font-medium text-amber-200/80 hidden sm:inline">（30秒版）</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/overlay"
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold transition flex items-center gap-1.5"
+              title="試合中にゲーム画面へ重ねて表示する透過HUDを開く"
+            >
+              <span>試合中HUD</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -167,10 +179,23 @@ function CoachPageContent() {
           </div>
         </div>
 
-        {/* タブ 1: 試合前（SPEC 53: マッチアップ選択を最上部へ・初期表示は結論中心） */}
+        {/* タブ 1: 試合前（SPEC 53 / 54: 読む順ガイド＋詳細版/30秒版の役割分担＋定番対面を入力欄直下へ） */}
         {activeTab === 'blueprint' && (
           <div className="space-y-4">
-            {/* 対面設計図カード（マッチアップ選択が最上部） */}
+            <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
+              <span>
+                <strong className="text-amber-300">読む順：</strong>① 対面を選ぶ → ② 結論3点を確認 → ③ 疑問はAIコーチへ質問（試合前の詳細版）
+              </span>
+              <Link
+                href="/pregame"
+                className="text-[11px] font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 shrink-0"
+              >
+                <span>ローディング中に30秒で確認するなら試合前ブリーフへ</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+
+            {/* 対面設計図カード（マッチアップ選択が最上部・定番対面は入力欄直下へ） */}
             <MatchupBlueprintCard
               myChampion={myChamp}
               enemyChampion={enemyChamp}
@@ -178,31 +203,32 @@ function CoachPageContent() {
               onMyChampionChange={(v) => { setMyChamp(v); setIsSampleView(false); }}
               onEnemyChampionChange={(v) => { setEnemyChamp(v); setIsSampleView(false); }}
               onLaneChange={handleLaneChange}
+              presetsBar={
+                <div className="pt-2.5 border-t border-zinc-800/80 flex items-center gap-2 overflow-x-auto text-xs">
+                  <span className="text-[11px] font-bold text-zinc-400 shrink-0">定番対面:</span>
+                  {[
+                    { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'ジャーヴァンIV vs リー・シン (JG)' },
+                    { my: 'Zyra', enemy: 'Vi', lane: 'JUNGLE', label: 'ザイラ vs ヴァイ (JG)' },
+                    { my: 'Darius', enemy: 'Aatrox', lane: 'TOP', label: 'ダリウス vs エイトロックス (TOP)' },
+                    { my: 'Zed', enemy: 'Ahri', lane: 'MID', label: 'ゼド vs アーリ (MID)' },
+                    { my: 'Jinx', enemy: 'Lucian', lane: 'ADC', label: 'ジンクス vs ルシアン (ADC)' },
+                  ].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => { setMyChamp(p.my); setEnemyChamp(p.enemy); setLane(p.lane); setIsSampleView(false); }}
+                      className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors cursor-pointer ${
+                        myChamp === p.my && enemyChamp === p.enemy && lane === p.lane
+                          ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
+                          : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              }
             />
-
-            {/* クイック選択プリセット（下段へ配置） */}
-            <div className="p-2.5 bg-zinc-900/60 border border-zinc-800 rounded-xl flex items-center gap-2 overflow-x-auto text-xs">
-              <span className="text-[11px] font-bold text-zinc-400 shrink-0">定番対面:</span>
-              {[
-                { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'ジャーヴァンIV vs リー・シン (JG)' },
-                { my: 'Zyra', enemy: 'Vi', lane: 'JUNGLE', label: 'ザイラ vs ヴァイ (JG)' },
-                { my: 'Darius', enemy: 'Aatrox', lane: 'TOP', label: 'ダリウス vs エイトロックス (TOP)' },
-                { my: 'Zed', enemy: 'Ahri', lane: 'MID', label: 'ゼド vs アーリ (MID)' },
-                { my: 'Jinx', enemy: 'Lucian', lane: 'ADC', label: 'ジンクス vs ルシアン (ADC)' },
-              ].map((p) => (
-                <button
-                  key={p.label}
-                  onClick={() => { setMyChamp(p.my); setEnemyChamp(p.enemy); setLane(p.lane); setIsSampleView(false); }}
-                  className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors cursor-pointer ${
-                    myChamp === p.my && enemyChamp === p.enemy && lane === p.lane
-                      ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
-                      : 'bg-zinc-950 border-zinc-800 hover:border-amber-500 text-zinc-300'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
           </div>
         )}
 

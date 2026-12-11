@@ -35,12 +35,12 @@ interface NavItem {
   desc?: string;
 }
 
-// SPEC 53: 日常4画面を固定ナビ（PC上部 / スマホ下部）に常時表示
+// SPEC 53 / 54: 日常4画面を固定ナビ（PC上部 / スマホ下部）に常時表示（名称・役割を統一）
 const CORE_NAV_ITEMS: NavItem[] = [
-  { name: '辞典', shortName: '辞典', href: '/', icon: Crown },
-  { name: 'ブリーフ', shortName: 'ブリーフ', href: '/pregame', icon: Zap },
-  { name: 'コーチ', shortName: 'コーチ', href: '/coach', icon: Bot },
-  { name: 'マイプール', shortName: 'プール', href: '/mypool', icon: Star },
+  { name: 'チャンピオン辞典', shortName: '辞典', href: '/', icon: Crown, desc: '全チャンピオンの基本データ・対面対策' },
+  { name: '試合前ブリーフ', shortName: 'ブリーフ', href: '/pregame', icon: Zap, desc: '試合直前に30秒で要点を確認（JG向け）' },
+  { name: 'コーチ', shortName: 'コーチ', href: '/coach', icon: Bot, desc: '試合前の詳細対策・試合後振り返り・スタッツ分析' },
+  { name: 'マイプール', shortName: 'プール', href: '/mypool', icon: Star, desc: 'よく使うチャンピオンの苦手対面まとめ' },
 ];
 
 // SPEC 53: ライブラリ・レーンガイド・ノート・承認・管理系は「その他」配下へ集約
@@ -119,6 +119,7 @@ export default function GlobalNavbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={item.desc}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 ${
                     isActive
@@ -233,11 +234,11 @@ export default function GlobalNavbar() {
               type="button"
               onClick={() => setIsIngestModalOpen(true)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
-              title="URLやメモからAIで戦術を自動取込"
+              title="URLやメモから攻略ライブラリへ記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">戦術取込</span>
-              <span className="lg:hidden">取込</span>
+              <span className="hidden lg:inline">記事・動画を取り込む</span>
+              <span className="lg:hidden">取り込む</span>
             </button>
           </div>
         </div>
