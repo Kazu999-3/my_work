@@ -449,7 +449,7 @@ export default function MatchupTab({
                       </div>
                     )}
                     <span className="font-black text-amber-400 text-xs">
-                      vs {m.enemyNameJa ? `${m.enemyNameJa} (${m.enemy})` : m.enemy}
+                      vs {m.enemyNameJa || localizeCoachText(m.enemy)}
                     </span>
                   </div>
 

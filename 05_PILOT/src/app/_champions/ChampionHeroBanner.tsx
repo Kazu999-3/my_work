@@ -84,11 +84,6 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                       <h1 className="text-lg sm:text-xl font-black text-zinc-100">
                         {selectedDetail.jpName}
                       </h1>
-                      {selectedDetail.jpName.toLowerCase() !== formatChampionEnglishName(selectedDetail.id).toLowerCase() && (
-                        <span className="text-xs font-bold text-zinc-400">
-                          ({formatChampionEnglishName(selectedDetail.id)})
-                        </span>
-                      )}
                       <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
                         {selectedDetail.title}
                       </span>

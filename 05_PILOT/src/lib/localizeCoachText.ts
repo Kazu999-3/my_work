@@ -17,9 +17,55 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// 公式英語表記（アポストロフィ・スペース・ドット・別名・短縮名）の網羅マップ
+const EXTRA_CHAMP_ALIASES: [string, string][] = [
+  ["Rek'Sai", 'レク＝サイ'],
+  ['RekSai', 'レク＝サイ'],
+  ["Bel'Veth", 'ベル＝ヴェス'],
+  ['BelVeth', 'ベル＝ヴェス'],
+  ["Kha'Zix", 'カ＝ジックス'],
+  ['KhaZix', 'カ＝ジックス'],
+  ["Cho'Gath", 'チョ＝ガス'],
+  ['ChoGath', 'チョ＝ガス'],
+  ["Kai'Sa", 'カイ＝サ'],
+  ['KaiSa', 'カイ＝サ'],
+  ["Kog'Maw", 'コグ＝マウ'],
+  ['KogMaw', 'コグ＝マウ'],
+  ["Vel'Koz", 'ヴェル＝コズ'],
+  ['VelKoz', 'ヴェル＝コズ'],
+  ["K'Sante", 'カ・サンテ'],
+  ['KSante', 'カ・サンテ'],
+  ['Ksante', 'カ・サンテ'],
+  ['Dr. Mundo', 'ドクター・ムンド'],
+  ['Dr Mundo', 'ドクター・ムンド'],
+  ['Wukong', 'ウーコン'],
+  ['MonkeyKing', 'ウーコン'],
+  ['Aurelion Sol', 'オレリオン・ソル'],
+  ['Miss Fortune', 'ミス・フォーチュン'],
+  ['Tahm Kench', 'タム・ケンチ'],
+  ['Twisted Fate', 'ツイステッド・フェイト'],
+  ['Xin Zhao', 'シン・ジャオ'],
+  ['Nunu & Willump', 'ヌヌ＆ウィルンプ'],
+  ['Renata Glasc', 'レナータ・グラスク'],
+  ['LeBlanc', 'ルブラン'],
+  ['Jarvan IV', 'ジャーヴァンⅣ'],
+  ['JarvanIV', 'ジャーヴァンⅣ'],
+  ['Jarvan', 'ジャーヴァンⅣ'],
+  ['Master Yi', 'マスター・イー'],
+  ['Lee Sin', 'リー・シン'],
+  ['FiddleSticks', 'フィドルスティックス'],
+];
+
 const CHAMP_REPLACEMENTS: ChampReplaceEntry[] = (() => {
   const pairs: { en: string; ja: string }[] = [];
   const seen = new Set<string>();
+
+  for (const [en, ja] of EXTRA_CHAMP_ALIASES) {
+    if (!seen.has(en)) {
+      seen.add(en);
+      pairs.push({ en, ja });
+    }
+  }
 
   for (const c of championsSummary as any[]) {
     const id = String(c?.id || '').trim();
@@ -35,11 +81,11 @@ const CHAMP_REPLACEMENTS: ChampReplaceEntry[] = (() => {
     }
   }
 
-  // 長い表記（例: "Lee Sin", "Jarvan IV", "Aurelion Sol"）を優先的に置換
+  // 長い表記（例: "Aurelion Sol", "Nunu & Willump", "Rek'Sai"）を優先的に置換
   pairs.sort((a, b) => b.en.length - a.en.length);
 
   return pairs.map(({ en, ja }) => ({
-    // 先頭大文字の固有名詞マッチ（英数字に挟まれていない位置のみ置換して誤爆を防止）
+    // 英数字に挟まれていない位置のみ置換して誤爆を防止
     re: new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(en)}(?![A-Za-z0-9])`, 'g'),
     ja,
   }));
@@ -143,10 +189,13 @@ export function localizeCoachText(
     result = result.replace(re, ja);
   }
 
-  // 3. 英語チャンピオン名の日本語化（173体）
+  // 3. 英語チャンピオン名の日本語化（173体＋公式アポストロフィ/スペース/別名表記）
   for (const { re, ja } of CHAMP_REPLACEMENTS) {
     result = result.replace(re, ja);
   }
+
+  // 4. 置換によって「ザイラ (ザイラ)」のように同一名が括弧重複した場合を1本化
+  result = result.replace(/([ァ-ヶー一-龥＝・＆Ⅳ]+)\s*[\(（]\s*\1\s*[\)）]/g, '$1');
 
   // URLを復元
   result = result.replace(/__URL_PLACEHOLDER_(\d+)__/g, (_, idx) => urls[Number(idx)] ?? '');

@@ -6,8 +6,58 @@ import { detectChampionArchetype, getPresetBuildDetails, type ChampionArchetype 
 import { translateItem } from "@/lib/itemTranslator";
 import { getLaneTempoMetrics, getStageTactics } from "@/lib/tempoMetrics";
 import { getDynamicPickGuide } from "@/lib/pickGuideDynamic";
+import { localizeCoachText } from "@/lib/localizeCoachText";
 import type { ChampionDetail, BuildPreset } from "./types";
 import { lookupLaneMetaEntry } from "./champDisplayHelper";
+
+// ID・URL・ビルド計算キー等を破壊せず、辞典詳細内の全表示テキストへ一括で日本語化辞書を適用する
+const SKIP_LOCALIZE_KEYS = new Set([
+  "id",
+  "champion",
+  "enemyId",
+  "lane",
+  "role",
+  "roles",
+  "tags",
+  "patch",
+  "date",
+  "url",
+  "videoUrl",
+  "sourceUrl",
+  "origin",
+  "key",
+  "code",
+  "icon",
+  "image",
+  "slug",
+  "type",
+  "status",
+  "confidence",
+  "result",
+  "measuredBuilds",
+  "measuredSpikes",
+  "trendItems",
+  "trendRunes",
+  "info",
+  "stats",
+]);
+
+function localizeDetailTree<T>(value: T): T {
+  if (typeof value === "string") {
+    return localizeCoachText(value) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => localizeDetailTree(item)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value as Record<string, any>)) {
+      out[k] = SKIP_LOCALIZE_KEYS.has(k) ? v : localizeDetailTree(v);
+    }
+    return out as T;
+  }
+  return value;
+}
 
 // 選択中チャンピオン（URL ?c=）から計算する表示用の値。2026-10-07 app/page.tsx から分離（計算内容は分離前と同じ）。
 export function useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, customItemDict, buildPreset, laneMeta }: {
@@ -18,16 +68,20 @@ export function useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, c
   buildPreset: BuildPreset;
   laneMeta: any;
 }) {
-  // チャンピオン詳細データの取得
+  // チャンピオン詳細データの取得（全表示テキストへ一括で英語チャンピオン名日本語化辞書を適用）
   const selectedDetail: ChampionDetail | null = useMemo(() => {
     if (!rawChampParam) return null;
     const map = championsDetailMap as unknown as Record<string, ChampionDetail>;
     const direct = map[rawChampParam];
-    if (direct) return direct;
-    const foundKey = Object.keys(map).find(
-      (k) => k.toLowerCase() === rawChampParam.toLowerCase()
-    );
-    return foundKey ? map[foundKey] : null;
+    const found =
+      direct ||
+      (() => {
+        const foundKey = Object.keys(map).find(
+          (k) => k.toLowerCase() === rawChampParam.toLowerCase()
+        );
+        return foundKey ? map[foundKey] : null;
+      })();
+    return found ? localizeDetailTree(found) : null;
   }, [rawChampParam]);
 
   // VS敵チャンピオンの詳細データ
