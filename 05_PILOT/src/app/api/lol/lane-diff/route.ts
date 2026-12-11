@@ -9,6 +9,7 @@ import {
   analyzeLaneBreakdown,
   type LaneDiffReport,
 } from '@/lib/laneDiffAnalyzer';
+import { supabase } from '@/lib/supabaseClient';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -46,13 +47,29 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'puuid または riotId が必要です。' }, { status: 400 });
     }
 
-    // matchId が指定されていない場合は直近の試合（ソロQ優先、無ければノーマル）を取得
+    // matchId が指定されていない場合は直近の試合（ソロQ優先、無ければDB最新フォールバック）を取得
     if (!matchId) {
-      const matches = await fetchCoachMatchIds(puuid, apiKey, 1);
-      if (!matches || matches.length === 0) {
+      try {
+        const matches = await fetchCoachMatchIds(puuid, apiKey, 1);
+        if (matches && matches.length > 0) {
+          matchId = matches[0];
+        }
+      } catch (e) {
+        console.warn('[lane-diff] fetchCoachMatchIds failed, falling back to DB:', e);
+      }
+      if (!matchId && supabase && riotId) {
+        const { data: latestRow } = await supabase
+          .from('coach_analyses')
+          .select('match_id')
+          .ilike('summoner_name', riotId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (latestRow?.match_id) matchId = latestRow.match_id;
+      }
+      if (!matchId) {
         return NextResponse.json({ error: '直近の試合履歴が見つかりません。' }, { status: 404 });
       }
-      matchId = matches[0];
     }
 
     const cacheKey = `${puuid}_${matchId}`;
@@ -72,11 +89,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Match 詳細と Timeline を並行取得
-    const [matchDetails, timelineData] = await Promise.all([
-      fetchMatchDetails(matchId, apiKey),
-      fetchMatchTimeline(matchId, apiKey),
-    ]);
+    // Riot API 同時バーストによる429を回避するため直列取得
+    const matchDetails = await fetchMatchDetails(matchId, apiKey);
+    const timelineData = matchDetails ? await fetchMatchTimeline(matchId, apiKey) : null;
 
     if (!matchDetails || !timelineData) {
       return NextResponse.json({ error: '試合詳細またはタイムラインの取得に失敗しました。' }, { status: 404 });

@@ -61,7 +61,11 @@ export default function LaneDiffCard({ riotId, matchId }: LaneDiffCardProps) {
   }
 
   if (error || !report) {
-    return null; // データがない時は静かに隠す
+    return (
+      <div className="rounded-2xl border border-stone-800 bg-stone-900/60 p-3.5 text-xs text-stone-400">
+        ⚔️ 0〜14分レーン差: {error || '対象試合のレーン戦データがありません'}
+      </div>
+    );
   }
 
   const { verdict, diffAt10, diffAt14, selfChampion, enemyChampion, selfRole, turningPoint, timelineMinutes } = report;

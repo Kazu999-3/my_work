@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Target, RefreshCw, Shuffle, CheckCircle2, XCircle } from 'lucide-react';
 import { MISSION_METRIC_BY_KEY, describeTarget, MASTERY_STREAK, type MissionMetricKey } from '@/lib/missionLoop';
 import { formatRankJa } from '@/lib/rankDisplay';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import InsightTipBanner from './InsightTipBanner';
 
 // 🎯 今日の1課題（1試合1課題ループ、2026-10-19）。試合前タブと試合後タブに出す。
@@ -45,7 +46,7 @@ function ResultLine({ m }: { m: Mission }) {
       {ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <XCircle className="w-4 h-4 shrink-0" />}
       <span>
         前回の課題「{describeTarget(m.metric, Number(m.target))}」は
-        <b>{ok ? '達成' : '未達'}</b>（{m.champion ? `${m.champion}の試合で ` : ''}実測 {m.actual}）
+        <b>{ok ? '達成' : '未達'}</b>（{m.champion ? `${getChampionJaName(m.champion)}の試合で ` : ''}実測 {m.actual}）
       </span>
     </div>
   );

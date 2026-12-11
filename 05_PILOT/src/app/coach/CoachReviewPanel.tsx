@@ -283,7 +283,7 @@ export default function CoachReviewPanel({
                   <div className="px-3.5 pb-3 space-y-2 border-t border-zinc-800 dark:border-stone-800 pt-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
                       <div className="flex flex-wrap gap-3">
-                        <span>ロール: {a.role || '—'}</span>
+                        <span>ロール: {({ JUNGLE: 'JG', UTILITY: 'SUP', MIDDLE: 'MID', BOTTOM: 'ADC', TOP: 'TOP' } as Record<string, string>)[(a.role || '').toUpperCase()] || a.role || '—'}</span>
                         <span>CS/分: {a.csPerMin}</span>
                         <span>視界スコア/分: {a.visionPerMin}</span>
                         {a.playedAt && <span className="text-zinc-500">生成: {fmtDate(a.createdAt)}</span>}

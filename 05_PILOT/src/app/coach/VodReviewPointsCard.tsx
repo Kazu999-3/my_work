@@ -3,6 +3,7 @@
 import React from 'react';
 import { Video, AlertCircle, CheckCircle2, Clock, Lightbulb, PlayCircle } from 'lucide-react';
 import type { VodReviewPoint } from '@/lib/postgameJgMetrics';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 interface VodReviewPointsCardProps {
   points: VodReviewPoint[];
@@ -110,19 +111,19 @@ export default function VodReviewPointsCard({ points, unavailableReason }: VodRe
                       : '注意'}
                   </span>
 
-                  <h5 className="text-xs font-bold text-stone-100">{p.title}</h5>
+                  <h5 className="text-xs font-bold text-stone-100">{localizeCoachText(p.title)}</h5>
                 </div>
               </div>
 
               {/* 説明文 */}
-              <p className="text-xs text-stone-300 leading-relaxed pl-1">{p.description}</p>
+              <p className="text-xs text-stone-300 leading-relaxed pl-1">{localizeCoachText(p.description)}</p>
 
               {/* VOD確認ヒント */}
               <div className="flex items-start gap-2 p-2 rounded-lg bg-stone-950/80 border border-stone-800/80 text-[11px] text-stone-300">
                 <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   <strong className="text-amber-300">VOD検証ポイント: </strong>
-                  {p.vodTip}
+                  {localizeCoachText(p.vodTip)}
                 </span>
               </div>
             </div>

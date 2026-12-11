@@ -28891,3 +28891,22 @@ AI戦術コーチ（`05_PILOT/src/app/api/coach/ask/route.ts`）に動的RAG検�
   - ユーザー承認（「y」）に基づき、該当するアクティブスレッド2件（`とんぺい×kira`, `show×Akitan.`）の開始メッセージ埋め込みURLを Discord API (PATCH) で更新完了。
   - 成功: 2件、失敗: 0件、スキップ: 6件（対象URLなし）。
   - API再取得による目視検証を実施し、`[戦績コーチング・リプレイ監査](https://ktm-pilot.vercel.app/coach)` への正常反映を確認済み。
+
+---
+## 2026-12-11 SPEC 56 残件のデータ構造・抽出側からの根本修正（コミット `ac89add0`）
+- **実施内容**:
+  - `/mypool` 個人戦績集計を `coach_analyses`（limit 1000）＋ Riot API 安全補完（5件チャンク＋350msウェイト）へ拡張し、3体未満時の理由注記を追加。
+  - 視界目標を `VISION_TARGET_BY_ROLE` 単一定数に集約し、`localizeCoachText` で過去AI文の旧基準（0.5/0.7）置換と英語ラベル日本語化を統合。
+  - `reviews` API の試合履歴を `playedAt || createdAt` 降順ソートへ修正。
+  - `matchup-blueprint` API と `pregameHelpers` で接続詞始まり・途中切れ断片を抽出側で排除。
+  - `champion_gank_dict.json` のデータ誤り（Darius `E:ノックアップ`、Yuumi `W:スネア`）を修正し、`PregameBriefClient` の見出し二重を解消。
+  - 辞典鮮度判定を「現行パッチ以上」の厳密基準に戻し、実態（1/173現行・172/173要更新）と一致させた。
+  - `ChampionListView` のティア未算出カードへ「試合数不足（未算出）」を直接表示。
+- **再利用可能な3行ナレッジ**:
+  1. 表示側パッチで取り繕うより、辞書データ（`champion_gank_dict.json`）や抽出関数（`pregameHelpers` / `matchup-blueprint`）の源流を直す方が再発しない。
+  2. Riot API 補完は5件チャンク＋350msウェイトで429レート制限を回避しつつ安全に実試合を取り込める。
+  3. 本番ブラウザ実機確認により、未適用箇所（`MissionCard` の英語チャンプ名や `/api/lol/tactic-verify` の500等）を事実ベースで即座に可視化できた。
+- **分類メモ**:
+  - `[要検証]`: `/api/lol/tactic-verify` の HTTP 500 と `/api/lol/lane-diff` の HTTP 404 の原因特定、`MissionCard` / VOD・ファイト位置検証の英語チャンプ名残り解消。
+  - `[継続ウォッチ]`: 辞典172体の現行パッチ一括更新バッチの運用計画と鮮度推移。
+  - `[発信候補]`: なし（内部品質改善）。

@@ -7,6 +7,8 @@ import type {
   FightVerificationItem,
   FightVerificationReport,
 } from '@/lib/fightPositionVerifier';
+import { localizeCoachText } from '@/lib/localizeCoachText';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 const MAP_W = 14870;
 const MAP_H = 14980;
@@ -181,7 +183,7 @@ export default function FightVerificationCard({
                     </span>
                   </div>
                 </div>
-                <div className="text-xs font-bold text-stone-100 truncate">{item.title}</div>
+                <div className="text-xs font-bold text-stone-100 truncate">{localizeCoachText(item.title)}</div>
                 <div className="text-[11px] text-stone-400 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
                   {item.kind === 'self_death' ? (
                     <span>
@@ -212,7 +214,7 @@ export default function FightVerificationCard({
             <div className="rounded-xl border border-stone-800 bg-stone-900/70 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-black text-stone-100">{activeItem.title}</span>
+                  <span className="text-xs font-black text-stone-100">{localizeCoachText(activeItem.title)}</span>
                   <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${TAG_META[activeItem.positionTag].cls}`}>
                     {TAG_META[activeItem.positionTag].label}
                   </span>
@@ -222,7 +224,7 @@ export default function FightVerificationCard({
                 </span>
               </div>
 
-              <p className="text-xs text-stone-200 leading-relaxed">{activeItem.summaryText}</p>
+              <p className="text-xs text-stone-200 leading-relaxed">{localizeCoachText(activeItem.summaryText)}</p>
 
               {/* 数値グリッド */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
@@ -233,7 +235,7 @@ export default function FightVerificationCard({
                   <div className="font-mono font-bold text-stone-100 mt-0.5">
                     {activeItem.kind === 'self_death'
                       ? activeItem.nearestAllyDistance != null
-                        ? `${activeItem.nearestAllyDistance.toLocaleString()} (${activeItem.nearestAllyChampion || '味方'})`
+                        ? `${activeItem.nearestAllyDistance.toLocaleString()} (${activeItem.nearestAllyChampion ? getChampionJaName(activeItem.nearestAllyChampion) : '味方'})`
                         : '—'
                       : activeItem.selfDistance != null
                       ? `${activeItem.selfDistance.toLocaleString()}`

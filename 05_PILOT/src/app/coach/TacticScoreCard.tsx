@@ -55,7 +55,11 @@ export default function TacticScoreCard({ riotId, matchId }: { riotId: string; m
   }
 
   if (error || !report) {
-    return null; // データがない時は静かに隠す
+    return (
+      <div className="p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400 flex items-center justify-between gap-2">
+        <span>📘 攻略バイブル遵守スコア: {error || '対象試合のタイムラインデータがありません'}</span>
+      </div>
+    );
   }
 
   const getRatingBadge = (rating: TacticVerificationReport['rating']) => {
