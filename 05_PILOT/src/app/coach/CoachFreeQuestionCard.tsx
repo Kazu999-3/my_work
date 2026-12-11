@@ -3,6 +3,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bot, Send, Sparkles, User, Loader2, BookOpen, HelpCircle, MessageSquare, ExternalLink, PlayCircle } from 'lucide-react';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import LiteMarkdown from '@/components/LiteMarkdown';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 interface LibrarySource {
   id: number | string;
@@ -40,6 +42,7 @@ export default function CoachFreeQuestionCard({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const sendingRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   // チャンピオンやレーンが変わった時にウェルカムメッセージを更新
@@ -66,7 +69,8 @@ export default function CoachFreeQuestionCard({
 
   const handleSend = async (questionText?: string) => {
     const textToSend = (questionText || input).trim();
-    if (!textToSend || loading) return;
+    if (!textToSend || loading || sendingRef.current) return;
+    sendingRef.current = true;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -120,6 +124,7 @@ export default function CoachFreeQuestionCard({
       };
       setMessages((prev) => [...prev, errorMsg]);
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -186,7 +191,11 @@ export default function CoachFreeQuestionCard({
                   : 'bg-zinc-950 border border-zinc-800 text-zinc-200 shadow-sm'
               }`}
             >
-              <div className="whitespace-pre-wrap">{m.content}</div>
+              {m.role === 'assistant' ? (
+                <LiteMarkdown text={localizeCoachText(m.content)} className="space-y-1 leading-relaxed" />
+              ) : (
+                <div className="whitespace-pre-wrap">{m.content}</div>
+              )}
 
               {/* 参照根拠バッジ（既存出典＋ライブラリ知見リンク） */}
               {((m.sources && m.sources.length > 0) || (m.librarySources && m.librarySources.length > 0)) && (

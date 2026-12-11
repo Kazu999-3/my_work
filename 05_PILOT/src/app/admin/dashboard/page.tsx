@@ -394,10 +394,14 @@ export default function OpsDashboardPage() {
                 )}
                 {Object.entries(stats.cloudWorkers).map(([key, w]) => {
                   const ageMs = w.updated_at ? Math.max(0, Date.now() - new Date(w.updated_at).getTime()) : Infinity;
-                  const staleLimitMs = key === 'hud_heartbeat' ? 30 * 60 * 1000 : 48 * 3600 * 1000;
+                  // SPEC 56 (高9): hud_heartbeatのLIVE判定をヘッダーHUDバッジ（2分以内）と統一
+                  const staleLimitMs = key === 'hud_heartbeat' ? 2 * 60 * 1000 : 48 * 3600 * 1000;
                   const isStale = ageMs > staleLimitMs;
                   const displayLabel = CLOUD_WORKER_LABELS[key] || (key === 'hud_heartbeat' ? '試合中HUD連動' : key);
-                  const displayStatus = isStale ? '停止・待機中' : (w.status || '不明');
+                  const displayStatus =
+                    key === 'hud_heartbeat'
+                      ? (isStale ? '待機中' : '接続中 (LIVE)')
+                      : (isStale ? '停止・待機中' : (w.status || '不明'));
                   const statusCls = isStale
                     ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
                     : (STATUS_STYLE[w.status || ''] || 'bg-zinc-900 text-zinc-400 border-zinc-700');

@@ -202,8 +202,8 @@ export default function ReviewItemCard({
               </span>
             )}
 
-            {/* 👑 AI太鼓判バッジ（即承認推奨 / 要確認 / 見送り候補） */}
-            {item.density?.triage === 'approve' && (
+            {/* 👑 AI太鼓判バッジ（SPEC 56 高10: 旧パッチ記事には即承認推奨を出さない） */}
+            {item.density?.triage === 'approve' && !freshness.isOldPatch && (
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-500/80 bg-emerald-950/80 text-emerald-300 flex items-center gap-1 shadow-sm">
                 <Crown className="w-3 h-3 text-emerald-400" />
                 <span>👑 即承認推奨</span>
@@ -825,16 +825,24 @@ export default function ReviewItemCard({
               <button
                 type="button"
                 onClick={() => onApprove()}
-                disabled={busy}
+                disabled={busy || !item.champion || String(item.champion).trim().toLowerCase() === 'unknown'}
                 className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-md transition active:scale-95 ${
                   item.density?.triage === 'approve'
                     ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-emerald-950/60 ring-1 ring-emerald-400/50'
                     : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950/40'
                 }`}
-                title="プレビューなしで現在の統合ルートへ即座に教本マージ (A)"
+                title={
+                  !item.champion || String(item.champion).trim().toLowerCase() === 'unknown'
+                    ? '統合先チャンピオンが Unknown のため即時承認できません。詳細から対象を編集するか自動分解してください'
+                    : 'プレビューなしで現在の統合ルートへ即座に教本マージ (A)'
+                }
               >
                 <Zap className="w-4 h-4 text-amber-300" />
-                <span className="tracking-wide">⚡ 即時承認（教本統合）</span>
+                <span className="tracking-wide">
+                  {!item.champion || String(item.champion).trim().toLowerCase() === 'unknown'
+                    ? '統合先未確定（要編集）'
+                    : '⚡ 即時承認（教本統合）'}
+                </span>
                 <kbd className="px-1.5 py-0.5 rounded bg-zinc-950/80 border border-emerald-400/50 text-emerald-300 text-[10px] font-mono font-black shadow-xs">A</kbd>
               </button>
             )

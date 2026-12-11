@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
 import {
   Compass,
   RefreshCw,
@@ -53,6 +54,11 @@ const STORAGE_KEY = 'coach_riot_id';
 const LEGACY_KEYS = ['scout_own_riot_id', 'soloq_riot_id'];
 
 export default function PregameBriefClient() {
+  const searchParams = useSearchParams();
+  const qMy = (searchParams.get('my') || '').trim();
+  const qEnemy = (searchParams.get('enemy') || '').trim();
+  const hasUrlMatchup = Boolean(qMy || qEnemy);
+
   // 1. 状態管理
   const [riotId, setRiotId] = useState('');
   const [riotIdDraft, setRiotIdDraft] = useState('');
@@ -69,9 +75,15 @@ export default function PregameBriefClient() {
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const autoDetectingRef = useRef(false);
 
-  // チャンピオン選択（手動でも切替可）
-  const [myChamp, setMyChamp] = useState('JarvanIV');
-  const [enemyChamp, setEnemyChamp] = useState('LeeSin');
+  // チャンピオン選択（URLクエリ ?my=&enemy= を優先し、未指定時はサンプル初期値）
+  const [myChamp, setMyChamp] = useState(() => qMy || 'JarvanIV');
+  const [enemyChamp, setEnemyChamp] = useState(() => qEnemy || 'LeeSin');
+
+  // SPEC 56 (高1): /mypool 等から ?my=&enemy= 付きで遷移した際に該当対面を即時反映
+  useEffect(() => {
+    if (qMy) setMyChamp(qMy);
+    if (qEnemy) setEnemyChamp(qEnemy);
+  }, [qMy, qEnemy]);
 
   // 各レーンの顔ぶれ（TOP, MID, BOT=ADC+SUP）
   const [laners, setLaners] = useState<{
@@ -380,8 +392,10 @@ export default function PregameBriefClient() {
             >
               {isLiveActive
                 ? 'ライブ検出済'
+                : hasUrlMatchup
+                ? '対面指定表示中'
                 : riotIdLoaded && !riotId
-                ? 'Riot ID未登録'
+                ? 'Riot ID未登録（サンプル）'
                 : 'サンプル表示中'}
             </span>
           </div>
@@ -452,7 +466,9 @@ export default function PregameBriefClient() {
           </div>
           {!isLiveActive && (
             <p className="text-[11px] text-zinc-400">
-              {riotIdLoaded && !riotId
+              {hasUrlMatchup
+                ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれはサンプル構成のため、必要に応じて右上の「手動設定」で変更できます。`
+                : riotIdLoaded && !riotId
                 ? '※ Riot ID未登録のためサンプル対面を表示中です。ページ下部のRiot ID設定から登録するとライブ試合を自動検出します。'
                 : '※ 現在ライブ試合が未検出のためサンプル対面を表示中です。試合が始まると自動で切り替わります（右上の「手動設定」からも変更可能）。'}
             </p>
@@ -689,6 +705,11 @@ export default function PregameBriefClient() {
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Target className="w-4 h-4 text-amber-500" />
               <span>対面の要点（最重要3点）</span>
+              {!isLiveActive && !hasUrlMatchup && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
+                  サンプル
+                </span>
+              )}
             </h2>
             <Link
               href={`/?c=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&t=matchup`}
@@ -775,6 +796,11 @@ export default function PregameBriefClient() {
               <h2 className="text-xs font-black text-zinc-100 uppercase tracking-wider">
                 ガンク判断パネル（3レーン）
               </h2>
+              {!isLiveActive && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
+                  サンプル構成
+                </span>
+              )}
             </div>
             <span className="text-[10px] text-stone-400 font-bold">
               ※推測捏造なし・客観事実のみ
@@ -806,6 +832,15 @@ export default function PregameBriefClient() {
                   ? 'ガンク成功しやすさ：中（状況次第）'
                   : 'ガンク成功しやすさ：未判定';
 
+              const gankPriorityBadge =
+                g.status === '狙い目'
+                  ? '優先度：高'
+                  : g.status === '普通'
+                  ? '優先度：中'
+                  : g.status === '危険'
+                  ? '優先度：低'
+                  : '優先度：未判定';
+
               return (
                 <div
                   key={g.lane}
@@ -813,7 +848,12 @@ export default function PregameBriefClient() {
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-1 flex-wrap">
-                      <span className="text-xs font-black text-zinc-200">{g.laneLabel}</span>
+                      <span className="text-xs font-black text-zinc-200 flex items-center gap-1.5">
+                        <span>{g.laneLabel}</span>
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">
+                          {gankPriorityBadge}
+                        </span>
+                      </span>
                       <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${badgeClass}`}>
                         {gankAxisLabel}
                       </span>
@@ -921,14 +961,14 @@ export default function PregameBriefClient() {
 
             <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1">
               <span className="text-[10px] font-bold text-stone-400 block">主要コア</span>
-              <span className="text-xs font-bold text-zinc-300 block truncate">
+              <span className="text-xs font-bold text-zinc-300 block leading-snug">
                 {myBuild.coreItems.join(' → ') || '標準ビルド'}
               </span>
             </div>
 
             <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1">
               <span className="text-[10px] font-bold text-stone-400 block">キーストーン</span>
-              <span className="text-xs font-black text-zinc-200 block truncate">{myBuild.runes}</span>
+              <span className="text-xs font-black text-zinc-200 block leading-snug">{myBuild.runes}</span>
             </div>
           </div>
         </section>

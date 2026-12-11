@@ -50,6 +50,16 @@ const TERM_REPLACEMENTS: [RegExp, string][] = [
   [/\bCS\s*\/\s*min\b/gi, 'CS/分'],
   [/\bKill\s+Participation\b/gi, 'キル関与率'],
   [/\bFirst\s+Blood\b/gi, 'ファーストブラッド'],
+  [/\bLee\s+Sin\b/g, 'リー・シン'],
+  [/\bMaster\s+Yi\b/g, 'マスター・イー'],
+  [/\bJarvan\s+IV\b/g, 'ジャーヴァンⅣ'],
+  [/\bTrinity\s+Force\b/gi, 'トリニティ・フォース'],
+  [/\bZhonya's\s+Hourglass\b/gi, 'ゾーニャの砂時計'],
+  [/\bLich\s+Bane\b/gi, 'リッチベイン'],
+  [/\bShadowflame\b/gi, 'シャドウフレイム'],
+  [/\bStormsurge\b/gi, 'ストームサージ'],
+  [/\bEclipse\b/g, '赤月の刃'],
+  [/\bDragon\b/g, 'ドラゴン'],
 ];
 
 export function localizeCoachText(text?: string | null): string {

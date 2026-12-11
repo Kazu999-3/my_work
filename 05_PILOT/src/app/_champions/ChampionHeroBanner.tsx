@@ -38,7 +38,25 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                 <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/80 to-transparent" />
               </div>
 
-              <div className="relative p-4 sm:p-5 flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="relative p-4 sm:p-5 flex flex-col gap-3">
+                {/* SPEC 56 (高5): 旧パッチの辞典データには控えめな鮮度注意バナーを表示 */}
+                {(() => {
+                  const normPatch = (p?: string | null) =>
+                    (p || "").trim().replace(/^1(\d)\./, "2$1.").split(".").slice(0, 2).join(".");
+                  const detailPatch = normPatch((selectedDetail as any).patch || (selectedDetail as any).source_patch);
+                  const latestPatch = normPatch(currentLaneMeta?.patch);
+                  if (detailPatch && latestPatch && detailPatch !== latestPatch) {
+                    return (
+                      <div className="px-3 py-1.5 rounded-xl bg-amber-950/50 border border-amber-700/50 text-[11px] text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          🕒 この辞典データは <strong>パッチ {detailPatch}</strong> 時点の内容です（現行メタ: <strong>パッチ {latestPatch}</strong>）。数値・ビルドは最新と異なる場合があります。
+                        </span>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 border-amber-500/60 shadow-lg shrink-0">
                     <img
@@ -185,6 +203,7 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                     )}
                   </div>
                 </div>
+              </div>
               </div>
 
               {/* 全スキルCD早見表（トグル表示） */}

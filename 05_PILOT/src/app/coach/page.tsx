@@ -210,7 +210,7 @@ function CoachPageContent() {
                 <div className="pt-2.5 border-t border-zinc-800/80 flex items-center gap-2 overflow-x-auto text-xs">
                   <span className="text-[11px] font-bold text-zinc-400 shrink-0">定番対面:</span>
                   {[
-                    { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'ジャーヴァンIV vs リー・シン (JG)' },
+                    { my: 'JarvanIV', enemy: 'LeeSin', lane: 'JUNGLE', label: 'ジャーヴァンⅣ vs リー・シン (JG)' },
                     { my: 'Zyra', enemy: 'Vi', lane: 'JUNGLE', label: 'ザイラ vs ヴァイ (JG)' },
                     { my: 'Darius', enemy: 'Aatrox', lane: 'TOP', label: 'ダリウス vs エイトロックス (TOP)' },
                     { my: 'Zed', enemy: 'Ahri', lane: 'MID', label: 'ゼド vs アーリ (MID)' },

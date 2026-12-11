@@ -34,6 +34,7 @@ interface Analysis {
   advice: string;
   focus: string | null;
   focusAchieved: boolean | null;
+  playedAt?: string | null;
   createdAt: string;
 }
 
@@ -206,8 +207,11 @@ export default function CoachReviewPanel({
         </p>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-            <span>直近{analyses.length}件（最新1件を展開中・クリックで開閉）</span>
+          {/* SPEC 56 (高2): 母集団（対象ID・キュー種別・期間・件数）を明示 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <span>
+              対象: <strong className="text-zinc-200">{summonerName}</strong> ／ 全キュー直近{analyses.length}件（最新1件を展開中・クリックで開閉）
+            </span>
             {analyses.length > 1 && (
               <button
                 type="button"
@@ -248,12 +252,15 @@ export default function CoachReviewPanel({
                   {(() => {
                     const isFlex = a.queueId === 440;
                     const isNormal = a.queueId === 400 || a.queueId === 430 || a.queueId === 480 || a.queueId === 490;
+                    const isSolo = a.queueId === 420;
                     const cls = isFlex
                       ? 'bg-indigo-950/50 text-indigo-300 border-indigo-700/70'
                       : isNormal
                         ? 'bg-teal-950/50 text-teal-300 border-teal-700/70'
-                        : 'bg-zinc-800/80 text-zinc-300 border-zinc-700';
-                    const label = isFlex ? 'フレックス' : isNormal ? 'ノーマル' : 'ソロキュー';
+                        : isSolo
+                          ? 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
+                          : 'bg-zinc-900 text-zinc-400 border-zinc-800';
+                    const label = isFlex ? 'フレックス' : isNormal ? 'ノーマル' : isSolo ? 'ソロキュー' : 'キュー不明';
                     return (
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${cls}`}>
                         {label}
@@ -267,7 +274,9 @@ export default function CoachReviewPanel({
                   <span className="text-[11px] text-zinc-400 font-mono">
                     {a.kda} ({a.kdaRatio})
                   </span>
-                  <span className="text-[10px] text-zinc-500 ml-auto shrink-0">{fmtDate(a.createdAt)}</span>
+                  <span className="text-[10px] text-zinc-500 ml-auto shrink-0" title={`振り返り生成: ${fmtDate(a.createdAt)}`}>
+                    {a.playedAt ? `試合 ${fmtDate(a.playedAt)}` : `生成 ${fmtDate(a.createdAt)}`}
+                  </span>
                 </button>
 
                 {open && (
@@ -276,7 +285,8 @@ export default function CoachReviewPanel({
                       <div className="flex flex-wrap gap-3">
                         <span>ロール: {a.role || '—'}</span>
                         <span>CS/分: {a.csPerMin}</span>
-                        <span>視界/分: {a.visionPerMin}</span>
+                        <span>視界スコア/分: {a.visionPerMin}</span>
+                        {a.playedAt && <span className="text-zinc-500">生成: {fmtDate(a.createdAt)}</span>}
                       </div>
                       {onOpenDeepAnalytics && (
                         <button

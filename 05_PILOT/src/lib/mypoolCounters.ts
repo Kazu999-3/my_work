@@ -90,11 +90,13 @@ export function selectTopDifficultJgCounters(
 ): DifficultJgCounter[] {
   if (!rawCounters || typeof rawCounters !== 'object') return [];
 
+  // SPEC 56 (高6): 苦手対面の定義を「対面勝率 50.0%未満 かつ サンプル80戦以上」に厳格化
   const filtered = Object.values(rawCounters).filter(
     (c) =>
       c &&
       typeof c.cid === 'number' &&
       Number.isFinite(c.vsWr) &&
+      c.vsWr < 50 &&
       Number(c.n) >= MIN_LOLALYTICS_GAMES &&
       c.defaultLane === 'jungle',
   );

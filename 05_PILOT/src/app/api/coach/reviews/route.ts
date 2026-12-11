@@ -31,11 +31,27 @@ export async function POST(req: NextRequest) {
         .from('coach_analyses').select('*').eq('puuid', puuid)
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw error;
+
+      // SPEC 56 (高2): 試合日時（game_start_timestamp）と振り返り生成時刻（created_at）を分離して返却
+      const matchIds = (rows || []).map((r: any) => r.match_id).filter(Boolean);
+      const playedAtByMatchId = new Map<string, string>();
+      if (matchIds.length > 0) {
+        const { data: histRows } = await supabase
+          .from('soloq_match_history')
+          .select('match_id, game_start_timestamp')
+          .in('match_id', matchIds);
+        for (const h of histRows || []) {
+          if (h.match_id && typeof h.game_start_timestamp === 'number' && h.game_start_timestamp > 0) {
+            playedAtByMatchId.set(String(h.match_id), new Date(h.game_start_timestamp).toISOString());
+          }
+        }
+      }
+
       return NextResponse.json({
         mode: 'history',
         analyses: (rows || []).map((row: any) => ({
           matchId: row.match_id,
-          queueId: typeof row.queue_id === 'number' ? row.queue_id : 420,
+          queueId: typeof row.queue_id === 'number' ? row.queue_id : null,
           win: row.win,
           champion: row.champion,
           enemyChampion: row.enemy_champion,
@@ -49,6 +65,7 @@ export async function POST(req: NextRequest) {
           focus: row.focus,
           focusAchieved: row.focus_achieved,
           notes: row.notes || '',
+          playedAt: playedAtByMatchId.get(String(row.match_id)) || null,
           createdAt: row.created_at,
         })),
       });

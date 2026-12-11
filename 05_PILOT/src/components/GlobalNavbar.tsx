@@ -110,8 +110,8 @@ export default function GlobalNavbar() {
             </div>
           </Link>
 
-          {/* PC/タブレット固定ナビ（日常4画面 ＋ その他） */}
-          <nav aria-label="メインナビゲーション" className="hidden md:flex items-center gap-1 text-xs font-bold min-w-0">
+          {/* PC/タブレット固定ナビ（SPEC 56 高7: HUD接続時も「その他」が重ならず押せる幅配分） */}
+          <nav aria-label="メインナビゲーション" className="hidden md:flex items-center gap-1 text-xs font-bold min-w-0 shrink">
             {CORE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = isPathActive(pathname, item.href);
@@ -121,14 +121,15 @@ export default function GlobalNavbar() {
                   href={item.href}
                   title={item.desc}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 shadow-md shadow-amber-950/40 font-black'
                       : 'text-zinc-300 hover:text-white hover:bg-zinc-900 border border-transparent hover:border-zinc-800'
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-zinc-950' : 'text-zinc-400'}`} />
-                  <span>{item.name}</span>
+                  <span className="hidden xl:inline">{item.name}</span>
+                  <span className="xl:hidden">{item.shortName}</span>
                 </Link>
               );
             })}

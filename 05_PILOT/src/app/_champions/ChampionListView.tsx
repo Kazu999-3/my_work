@@ -31,12 +31,22 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
 }) {
   return (
           <div className="space-y-3">
-            {/* 一覧の目的ヘッダー */}
-            <div className="px-1">
-              <h1 className="text-lg sm:text-xl font-black text-white">👑 チャンピオン辞典</h1>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                全チャンピオンの最新ビルド・有利不利・立ち回りバイブルを一覧から検索して確認できます。
-              </p>
+            {/* 一覧の目的ヘッダー（SPEC 56 高5: 「最新ビルド」断定を適正化し、現行パッチ・鮮度注記を明示） */}
+            <div className="px-1 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h1 className="text-lg sm:text-xl font-black text-white">👑 チャンピオン辞典</h1>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  全チャンピオンのビルド・有利不利・立ち回りガイドを一覧から検索して確認できます。
+                </p>
+              </div>
+              <div className="text-[11px] text-zinc-400 bg-zinc-900/80 border border-zinc-800 rounded-xl px-2.5 py-1 flex items-center gap-2">
+                {laneMeta?.patch && (
+                  <span className="font-mono font-bold text-amber-300">
+                    現行パッチ {String(laneMeta.patch).replace(/^1(\d)\./, "2$1.")}
+                  </span>
+                )}
+                <span>※各詳細画面で辞典データの更新パッチ鮮度を確認できます</span>
+              </div>
             </div>
 
             {/* 検索 ＆ フィルターバー */}

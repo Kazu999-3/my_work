@@ -136,32 +136,39 @@ export default function MyPoolCountersClient() {
               </span>
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
-              対象プールの敵JG苦手対面トップ3（Lolalytics勝率低い順）に、個人戦績（キュー別）と対面メモを重ねて1画面で確認できます。
+              対象プールの敵JG苦手対面（勝率50.0%未満・80戦以上の上位3体）に、個人戦績と対面メモを重ねて確認できます。
             </p>
             {favorites.length > 0 && (
-              <div className="flex items-center gap-1.5 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setPoolMode('default')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                    poolMode === 'default'
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                  }`}
-                >
-                  JG 固定6体
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPoolMode('favorites')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                    poolMode === 'favorites'
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                  }`}
-                >
-                  ⭐ 辞典のお気に入り連動 ({Math.min(favorites.length, 12)}体)
-                </button>
+              <div className="space-y-1 mt-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setPoolMode('default')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                      poolMode === 'default'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                    }`}
+                  >
+                    JG 固定6体
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPoolMode('favorites')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                      poolMode === 'favorites'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                    }`}
+                  >
+                    ⭐ 辞典のお気に入り連動 ({Math.min(favorites.length, 12)}体)
+                  </button>
+                </div>
+                <p className="text-[10px] text-zinc-500">
+                  {poolMode === 'default'
+                    ? '固定6体：メインJG 6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）を表示中'
+                    : 'お気に入り連動：チャンピオン辞典で★登録したチャンピオン（最大12体）のJG苦手対面を表示中'}
+                </p>
               </div>
             )}
           </div>
@@ -269,7 +276,7 @@ export default function MyPoolCountersClient() {
                         </span>
                       </div>
                       <p className="text-[11px] text-zinc-400">
-                        敵JG 苦手対面トップ3（勝率低い順・50%以上=緑 / 未満=赤）
+                        敵JG 苦手対面（対面勝率50.0%未満・80戦以上の上位3体）
                       </p>
                     </div>
                   </div>
@@ -278,9 +285,13 @@ export default function MyPoolCountersClient() {
                 {/* 苦手対面トップ3 */}
                 {!champ.hasLolalyticsData || champ.counters.length === 0 ? (
                   <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-zinc-400">
-                    <span>対面統計データ不足のため未表示です。</span>
+                    <span>
+                      {champ.hasLolalyticsData
+                        ? '勝率50.0%未満（80戦以上）の明確な苦手対面はありません。'
+                        : '対面統計データ不足のため未表示です。'}
+                    </span>
                     <Link href={`/?c=${champ.id}`} className="text-amber-300 hover:text-amber-200 font-bold whitespace-nowrap">
-                      辞典で確認 →
+                      チャンピオン辞典で確認 →
                     </Link>
                   </div>
                 ) : (
@@ -336,12 +347,12 @@ export default function MyPoolCountersClient() {
                               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                 {counter.personal.solo.games > 0 && (
                                   <span className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-200 font-mono">
-                                    Solo/Duo: {counter.personal.solo.wins}勝{counter.personal.solo.losses}敗 ({counter.personal.solo.games}戦)
+                                    ソロキュー: {counter.personal.solo.wins}勝{counter.personal.solo.losses}敗 ({counter.personal.solo.games}戦)
                                   </span>
                                 )}
                                 {counter.personal.flex.games > 0 && (
                                   <span className="px-2 py-0.5 rounded bg-indigo-950/60 border border-indigo-700/70 text-indigo-200 font-mono">
-                                    Flex: {counter.personal.flex.wins}勝{counter.personal.flex.losses}敗 ({counter.personal.flex.games}戦)
+                                    フレックス: {counter.personal.flex.wins}勝{counter.personal.flex.losses}敗 ({counter.personal.flex.games}戦)
                                   </span>
                                 )}
                               </div>

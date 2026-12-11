@@ -3,6 +3,7 @@
 import { Sparkles, Shield, Zap, Target, AlertTriangle, Crosshair, TrendingUp, Eye, CheckCircle2, MapPin, PieChart, Skull, Timer } from 'lucide-react';
 import { formatRankJa } from '@/lib/rankDisplay';
 import { localizeCoachText } from '@/lib/localizeCoachText';
+import { getVisionPerMinTarget, VISION_PER_MIN_DEFINITION } from '@/lib/visionTarget';
 
 // タブ1: 試合展開4分類・5大レーダー・致命的デス・視界・AI診断
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -181,8 +182,9 @@ export default function OverviewTab({ report, targetTier }: {
                         }> = [];
 
                         if (isSup) {
-                          // サポート特化 5大項目
-                          const visionScore = Math.min(100, Math.max(20, Math.round((report.metrics.vision.visionScorePerMin / 2.3) * 75)));
+                          // サポート特化 5大項目（SPEC 56 高3: 視界目標値を共通ヘルパーへ統一）
+                          const supVisionTarget = getVisionPerMinTarget('SUPPORT', report.sessionAnalytics?.targetRankGap?.benchmark?.visionScorePerMin).target;
+                          const visionScore = Math.min(100, Math.max(20, Math.round((report.metrics.vision.visionScorePerMin / Math.max(0.5, supVisionTarget)) * 75)));
                           radarItems = [
                             {
                               label: '① 視界支配・ピンクワード購入',
@@ -541,15 +543,27 @@ export default function OverviewTab({ report, targetTier }: {
 
                   {/* 視界客観データ */}
                   <div className="rounded-3xl border border-border bg-surface p-5 md:p-6 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between border-b border-surface-subtle pb-3">
+                    <div className="flex items-center justify-between border-b border-surface-subtle pb-3 flex-wrap gap-2">
                       <h3 className="font-black text-sm text-foreground flex items-center gap-2">
                         <Eye size={16} className="text-primary-600" />
-                        <span>視界・コントロール客観解析 (League of Graphs / Riot API連動)</span>
+                        <span>視界スコア客観解析（{report.summoner.sampleMatchesCount || 0}試合平均）</span>
                       </h3>
-                      <span className="text-xs font-black text-primary-700">
-                        分間視界 {report.metrics.vision.visionScorePerMin}/分
-                      </span>
+                      {(() => {
+                        const vt = getVisionPerMinTarget(
+                          report.summoner.role,
+                          report.sessionAnalytics?.targetRankGap?.benchmark?.visionScorePerMin,
+                          report.sessionAnalytics?.targetRankGap?.benchmark?.tierName
+                            ? formatRankJa(report.sessionAnalytics.targetRankGap.benchmark.tierName)
+                            : null,
+                        );
+                        return (
+                          <span className="text-xs font-black text-primary-700">
+                            視界スコア/分 {report.metrics.vision.visionScorePerMin}（目標: {vt.sourceLabel}）
+                          </span>
+                        );
+                      })()}
                     </div>
+                    <p className="text-[10px] text-muted">※ 定義: {VISION_PER_MIN_DEFINITION}</p>
 
                     {/* 2026-10-07: 「自陣防衛/敵陣ディープ」のワード比率は計測しておらず視界スコアから作った値だったため削除 */}
                     <p className="text-xs text-muted leading-relaxed font-medium bg-background p-3 rounded-2xl border border-border/60">

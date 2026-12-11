@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { getChampIcon } from '@/lib/ddragonClient';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 import { AlertCircle, RefreshCw, Layers, Zap, BarChart3, Info, Bot, ChevronDown, ChevronUp } from 'lucide-react';
 import type { PostgameTempoReport } from '@/lib/postgameTempo';
 import PostGameTempoSections from './PostGameTempoSections';
@@ -461,7 +462,7 @@ export default function PostGameDeepAnalyticsDashboard({
                 <p className="text-[11px]"><span className="font-bold text-amber-300">次に意識すること: </span><span className="text-stone-300">{review.focus}</span></p>
               )}
               <LiteMarkdown
-                text={review.advice}
+                text={localizeCoachText(review.advice)}
                 className={`text-[11px] text-stone-300 leading-relaxed space-y-0.5 ${reviewExpanded ? '' : 'max-h-20 overflow-hidden'}`}
               />
               <button
@@ -594,7 +595,7 @@ export default function PostGameDeepAnalyticsDashboard({
               </div>
               {data.objective_conversion.hits.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-0.5">
-                  {data.objective_conversion.hits.slice(0, 5).map((h, hIdx) => (
+                  {data.objective_conversion.hits.map((h, hIdx) => (
                     <span
                       key={hIdx}
                       className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/50 border border-emerald-800/60 text-emerald-300 font-mono"

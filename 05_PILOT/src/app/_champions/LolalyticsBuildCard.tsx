@@ -30,7 +30,9 @@ export default function LolalyticsBuildCard({
 
   const core1 = data.builds?.core1 || [];
   const core2 = data.builds?.core2 || [];
-  const boots = data.builds?.boots || [];
+  // SPEC 56 (高4): ブーツは試合数降順で並べ、表示候補の合計に対する採用率を正規化
+  const boots = [...(data.builds?.boots || [])].sort((a, b) => (b.games || 0) - (a.games || 0));
+  const totalBootGames = boots.reduce((acc, b) => acc + (Number(b.games) || 0), 0);
   const pickRune = data.runes?.pick;
   const winRune = data.runes?.win;
 
@@ -87,9 +89,12 @@ export default function LolalyticsBuildCard({
 
           {core2.length > 0 && (
             <div>
-              <div className="text-[11px] font-black text-zinc-400 mb-1.5 flex items-center gap-1">
-                <Sparkles size={12} className="text-cyan-400" />
-                <span>2手目コンボ（1st + 2nd Core）</span>
+              <div className="text-[11px] font-black text-zinc-400 mb-1.5 flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1">
+                  <Sparkles size={12} className="text-cyan-400" />
+                  <span>2手目コンボ（1st + 2nd Core）</span>
+                </span>
+                <span className="text-[9px] font-normal text-zinc-500">※2コア到達試合のみ集計（全体勝率より高め）</span>
               </div>
               <div className="space-y-1">
                 {core2.slice(0, 3).map((entry, idx) => (
@@ -116,21 +121,30 @@ export default function LolalyticsBuildCard({
 
           {boots.length > 0 && (
             <div>
-              <div className="text-[11px] font-black text-zinc-400 mb-1.5">
-                採用ブーツ
+              <div className="text-[11px] font-black text-zinc-400 mb-1.5 flex items-center justify-between gap-1">
+                <span>採用ブーツ（試合数順）</span>
+                <span className="text-[9px] font-normal text-zinc-500">※割合は上位ブーツ合計比</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {boots.slice(0, 3).map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-950/70 border border-zinc-800/60 text-xs"
-                  >
-                    <span className="text-zinc-300 font-bold">{entry.items[0]?.name}</span>
-                    <span className={`text-[10px] font-mono font-bold ${getWinRateTextClass(entry.winRate)}`}>
-                      {formatWinRate(entry.winRate, 1)}
-                    </span>
-                  </div>
-                ))}
+                {boots.slice(0, 3).map((entry, idx) => {
+                  const share = totalBootGames > 0 ? Math.round(((entry.games || 0) / totalBootGames) * 100) : null;
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-950/70 border border-zinc-800/60 text-xs"
+                    >
+                      <span className="text-zinc-300 font-bold">{entry.items[0]?.name}</span>
+                      <span className={`text-[10px] font-mono font-bold ${getWinRateTextClass(entry.winRate)}`}>
+                        勝率 {formatWinRate(entry.winRate, 1)}
+                      </span>
+                      {share !== null && (
+                        <span className="text-[10px] font-mono text-zinc-500">
+                          (採用 {share}%)
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

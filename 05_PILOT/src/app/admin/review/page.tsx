@@ -885,11 +885,17 @@ export default function ReviewPage() {
           {roster.map((c) => <option key={c.id} value={c.name}>{c.id}</option>)}
         </datalist>
 
-        {/* 記事カード一覧 */}
+        {/* 記事カード一覧（SPEC 56 高10: フィルター切替時のローディング表示と未承認0件の誤表示解消） */}
         <div className="space-y-4">
-          {loading && items.length === 0 && <p className="text-xs text-zinc-500 text-center py-10">読み込み中...</p>}
+          {loading && (
+            <div className="text-xs text-amber-300 text-center py-4 bg-zinc-900/60 border border-amber-500/30 rounded-xl animate-pulse">
+              フィルター結果を読み込み中...
+            </div>
+          )}
           {!loading && items.length === 0 && (
-            <p className="text-xs text-zinc-500 text-center py-12 bg-zinc-900/40 border border-zinc-800 rounded-xl">承認待ちの記事はありません</p>
+            <p className="text-xs text-zinc-500 text-center py-12 bg-zinc-900/40 border border-zinc-800 rounded-xl">
+              現在のフィルター条件に一致する記事はありません
+            </p>
           )}
 
           {groupByChampion
