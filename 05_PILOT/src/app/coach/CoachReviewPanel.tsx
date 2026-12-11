@@ -3,6 +3,7 @@
 import LiteMarkdown from "@/components/LiteMarkdown";
 import { useState, useEffect, useCallback } from 'react';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 // ============================================================
 // 自動振り返りの履歴 ＆ 傾向分析（2026-09-30新設）
@@ -166,7 +167,7 @@ export default function CoachReviewPanel({
           <div className="min-w-0">
             <div className="text-xs font-black text-zinc-100 dark:text-stone-100">蓄積した振り返りの傾向分析</div>
             <p className="text-[11px] text-zinc-400 mt-0.5">
-              繰り返し出ている弱点と「今の課題（次の3試合の課題）」をまとめます（ソロキューを優先集計）。ボタンを押した時だけAIを実行（無料枠を消費）。
+              繰り返し出ている弱点と「今の課題（次の3試合）」をまとめます（ソロキューを優先集計）。全機能無料（有料プランなし）・1日の無料枠を共有するため、ボタンを押した時だけAIを実行します。
             </p>
           </div>
           <button
@@ -185,7 +186,7 @@ export default function CoachReviewPanel({
                 対象: ノーマル戦の蓄積
               </div>
             )}
-            <div>{trendSummary}</div>
+            <div>{localizeCoachText(trendSummary)}</div>
           </div>
         )}
       </div>
@@ -290,13 +291,13 @@ export default function CoachReviewPanel({
                     {a.weaknesses.length > 0 && (
                       <div className="text-xs">
                         <span className="font-bold text-zinc-300 dark:text-stone-200">弱点: </span>
-                        <span className="text-zinc-400">{a.weaknesses.join(' / ')}</span>
+                        <span className="text-zinc-400">{a.weaknesses.map((w) => localizeCoachText(w)).join(' / ')}</span>
                       </div>
                     )}
                     {a.focus && (
                       <div className="text-xs">
                         <span className="font-bold text-zinc-300 dark:text-stone-200">今の課題（次の試合）: </span>
-                        <span className="text-zinc-400">{a.focus}</span>
+                        <span className="text-zinc-400">{localizeCoachText(a.focus)}</span>
                         {a.focusAchieved !== null && (
                           <span className={`ml-1.5 text-[10px] font-bold ${a.focusAchieved ? 'text-emerald-400' : 'text-zinc-500'}`}>
                             {a.focusAchieved ? '（達成）' : '（未達）'}
@@ -306,7 +307,7 @@ export default function CoachReviewPanel({
                     )}
                     {a.advice && (
                       <LiteMarkdown
-                        text={a.advice}
+                        text={localizeCoachText(a.advice)}
                         className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 leading-relaxed space-y-0.5"
                       />
                     )}

@@ -125,9 +125,12 @@ function CoachPageContent() {
             </h1>
             <ul className="text-xs text-zinc-400 mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <li>① 試合前：対面対策と初動プラン</li>
-              <li>② 試合後：自動振り返りと改善ポイント</li>
+              <li>② 試合後：自動振り返りと今の課題</li>
               <li>③ スタッツ分析：直近成績と目標ランクの差</li>
             </ul>
+            <p className="text-[11px] text-zinc-500 mt-1">
+              利用条件：全機能無料（有料プランなし・AI相談と傾向分析は1日の無料枠を共有するため、ボタンを押した時だけ実行します）
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
             <Link

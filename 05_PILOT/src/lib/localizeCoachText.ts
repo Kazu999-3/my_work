@@ -1,0 +1,84 @@
+import championsSummary from '@/data/champions_summary.json';
+import { formatRankJa } from './rankDisplay';
+
+/**
+ * SPEC 54/55: AI生成文・対面メモ・分析テキスト内に残る英語表記
+ * （Vision/min、Control Ward、Emerald IV、Gwen/Sylas/Elise等のチャンピオン英語名）を
+ * URLを壊さずに自然な日本語へ正規化する表示用ヘルパー。
+ */
+
+interface ChampReplaceEntry {
+  re: RegExp;
+  ja: string;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const CHAMP_REPLACEMENTS: ChampReplaceEntry[] = (() => {
+  const pairs: { en: string; ja: string }[] = [];
+  const seen = new Set<string>();
+
+  for (const c of championsSummary as any[]) {
+    const id = String(c?.id || '').trim();
+    const name = String(c?.name || '').trim();
+    const ja = String(c?.jpName || '').trim();
+    if (!ja) continue;
+
+    for (const candidate of [name, id]) {
+      if (!candidate || candidate.length < 2) continue;
+      if (seen.has(candidate)) continue;
+      seen.add(candidate);
+      pairs.push({ en: candidate, ja });
+    }
+  }
+
+  // 長い表記（例: "Lee Sin", "Jarvan IV", "Aurelion Sol"）を優先的に置換
+  pairs.sort((a, b) => b.en.length - a.en.length);
+
+  return pairs.map(({ en, ja }) => ({
+    // 先頭大文字の固有名詞マッチ（英数字に挟まれていない位置のみ置換して誤爆を防止）
+    re: new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(en)}(?![A-Za-z0-9])`, 'g'),
+    ja,
+  }));
+})();
+
+const TERM_REPLACEMENTS: [RegExp, string][] = [
+  [/\bVision\s*\/\s*min\b/gi, '視界スコア/分'],
+  [/\bControl\s+Wards?\b/gi, 'コントロールワード'],
+  [/\bCS\s*\/\s*min\b/gi, 'CS/分'],
+  [/\bKill\s+Participation\b/gi, 'キル関与率'],
+  [/\bFirst\s+Blood\b/gi, 'ファーストブラッド'],
+];
+
+export function localizeCoachText(text?: string | null): string {
+  if (!text) return '';
+  let result = String(text);
+
+  // URLを退避して壊さないようにする
+  const urls: string[] = [];
+  result = result.replace(/https?:\/\/[^\s)）>」』]+/g, (m) => {
+    const token = `__URL_PLACEHOLDER_${urls.length}__`;
+    urls.push(m);
+    return token;
+  });
+
+  // 1. 英語ランク表記の日本語化（Emerald IV -> エメラルドIV 等）
+  result = formatRankJa(result);
+
+  // 2. 英語指標・用語の日本語化
+  for (const [re, ja] of TERM_REPLACEMENTS) {
+    result = result.replace(re, ja);
+  }
+
+  // 3. 英語チャンピオン名の日本語化（173体）
+  for (const { re, ja } of CHAMP_REPLACEMENTS) {
+    result = result.replace(re, ja);
+  }
+
+  // URLを復元
+  result = result.replace(/__URL_PLACEHOLDER_(\d+)__/g, (_, idx) => urls[Number(idx)] ?? '');
+
+  return result;
+}

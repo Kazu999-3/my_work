@@ -125,7 +125,7 @@ export default function RankGoalCard({ riotId }: { riotId: string }) {
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="例: EMERALD IV / MASTER"
+              placeholder="例: エメラルドIV / マスター"
               className="px-2 py-1 text-xs rounded-lg border border-zinc-800 bg-zinc-900/60 text-zinc-100 w-44"
             />
             <button

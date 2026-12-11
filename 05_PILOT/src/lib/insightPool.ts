@@ -20,8 +20,8 @@ export const INSIGHT_POOL: InsightItem[] = [
   },
   {
     id: 'xp-over-cs',
-    title: 'ミニオンのCSよりまず経験値圏内に残る',
-    detail: '不利対面で1CSのために大ダメージを受けると経験値ごと失う。まずはレベル先行を許さない。',
+    title: 'ミニオンよりまず経験値',
+    detail: '不利対面で1CSのために大ダメージを受けると経験値ごと失う。まずは経験値圏内に残ってレベル先行を許さない。',
     category: 'レーン',
   },
   {

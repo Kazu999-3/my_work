@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 import ChampSelect from './ChampSelect';
@@ -399,7 +400,7 @@ export default function MatchupBlueprintCard({
                         )}
                       </div>
                       <p className={`text-zinc-300 text-[11px] leading-relaxed whitespace-pre-wrap ${showAllWeakness ? '' : 'line-clamp-4'}`}>
-                        {rejected.weaknesses}
+                        {localizeCoachText(rejected.weaknesses)}
                       </p>
                     </div>
                   )}
@@ -410,7 +411,7 @@ export default function MatchupBlueprintCard({
                         <Target className="w-3.5 h-3.5" /> 苦手なカウンターチャンピオン
                       </span>
                       <p className="text-zinc-300 text-[11px] leading-relaxed">
-                        {rejected.counter_champions}
+                        {localizeCoachText(rejected.counter_champions)}
                       </p>
                       {rejected.is_enemy_counter && (
                         <div className="mt-2 p-2 rounded bg-rose-950/80 border border-rose-800 text-rose-200 text-[10px] font-bold">
@@ -428,7 +429,7 @@ export default function MatchupBlueprintCard({
                       対面特化メモ
                     </span>
                     <p className="text-zinc-200 text-[11px] leading-relaxed whitespace-pre-wrap">
-                      {rejected.matchup_memo}
+                      {localizeCoachText(rejected.matchup_memo)}
                     </p>
                   </div>
                 )}

@@ -106,9 +106,6 @@ export default function MissionCard({ riotId }: { riotId: string }) {
         <h3 className="text-sm font-black text-stone-100 flex items-center gap-2">
           <Target className="w-4 h-4 text-amber-400" />
           <span>今の課題</span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300">
-            今日の課題
-          </span>
         </h3>
         <button type="button" onClick={load} disabled={loading} className="text-stone-400 hover:text-stone-100 cursor-pointer disabled:opacity-50" aria-label="再読み込み">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />

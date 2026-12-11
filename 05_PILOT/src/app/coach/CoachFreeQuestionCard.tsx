@@ -147,7 +147,7 @@ export default function CoachFreeQuestionCard({
               <span>AIコーチへ自由質問（チャット相談）</span>
             </h3>
             <p className="text-[11px] text-zinc-400">
-              定型手順書だけでなく、知りたい戦術や疑問を直接AIコーチに質問できます（ボタンを押した時だけAIを実行・無料枠を消費）。
+              全機能無料（有料プランなし）。1日のAI無料枠を共有するため、送信ボタンを押した時だけAIコーチが回答します。
             </p>
           </div>
         </div>

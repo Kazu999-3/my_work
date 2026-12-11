@@ -26,6 +26,7 @@ import { getChampIcon } from '@/lib/ddragonClient';
 import ChampSelect from '@/app/coach/ChampSelect';
 import MissionCard from '@/app/coach/MissionCard';
 import InsightTipBanner from '@/app/coach/InsightTipBanner';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 import {
   clearNextMatchRule,
   loadNextMatchRule,
@@ -706,7 +707,7 @@ export default function PregameBriefClient() {
                 <span className="w-4 h-4 rounded-full bg-amber-950/350 text-stone-950 font-black text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                   {i + 1}
                 </span>
-                <p className="flex-1">{point}</p>
+                <p className="flex-1">{localizeCoachText(point)}</p>
               </div>
             ))}
           </div>
@@ -728,7 +729,7 @@ export default function PregameBriefClient() {
                   className="bg-amber-950/35/80 border border-amber-700/60/80 rounded-xl p-2.5 text-xs text-amber-200 leading-relaxed space-y-0.5"
                 >
                   <div className="text-[10px] font-bold text-amber-300">{m.date}</div>
-                  <p className="font-bold whitespace-pre-wrap">{m.text}</p>
+                  <p className="font-bold whitespace-pre-wrap">{localizeCoachText(m.text)}</p>
                 </div>
               ))}
             </div>
@@ -779,6 +780,11 @@ export default function PregameBriefClient() {
               ※推測捏造なし・客観事実のみ
             </span>
           </div>
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            尺度：<strong className="text-emerald-300">高（狙い目）</strong>＝味方にハードCCあり＆敵に移動手段なし ／{' '}
+            <strong className="text-amber-200">中（状況次第）</strong>＝どちらかが欠ける（ウェーブ・HP次第） ／{' '}
+            <strong className="text-rose-300">低（危険）</strong>＝味方ハードCCなし＆敵に移動手段あり
+          </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {gankLanes.map((g) => {
@@ -868,7 +874,7 @@ export default function PregameBriefClient() {
                   key={i}
                   className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-300 font-medium leading-relaxed"
                 >
-                  {sp}
+                  {localizeCoachText(sp)}
                 </div>
               ))}
             </div>
@@ -883,7 +889,7 @@ export default function PregameBriefClient() {
                     key={i}
                     className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-300 font-medium leading-relaxed"
                   >
-                    {sk}
+                    {localizeCoachText(sk)}
                   </div>
                 ))
               ) : (
@@ -968,7 +974,7 @@ export default function PregameBriefClient() {
                       </span>
                     </div>
                     <p className="text-[11px] font-bold text-zinc-200 group-hover:text-amber-600 line-clamp-2 leading-snug">
-                      {item.title}
+                      {localizeCoachText(item.title)}
                     </p>
                     <span className="text-[9px] text-stone-400 flex items-center gap-0.5 mt-1">
                       <span>開く</span>

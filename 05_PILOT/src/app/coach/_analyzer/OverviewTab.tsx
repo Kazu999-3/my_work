@@ -2,6 +2,7 @@
 
 import { Sparkles, Shield, Zap, Target, AlertTriangle, Crosshair, TrendingUp, Eye, CheckCircle2, MapPin, PieChart, Skull, Timer } from 'lucide-react';
 import { formatRankJa } from '@/lib/rankDisplay';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 // タブ1: 試合展開4分類・5大レーダー・致命的デス・視界・AI診断
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -156,7 +157,7 @@ export default function OverviewTab({ report, targetTier }: {
                         )}
                       </div>
                       <span className="text-[10px] font-bold text-faint">
-                        Riot API実測値 ＆ 目標【{targetTier}】基準
+                        Riot API実測値 ＆ 目標【{formatRankJa(targetTier)}】基準
                       </span>
                     </div>
 
@@ -552,7 +553,7 @@ export default function OverviewTab({ report, targetTier }: {
 
                     {/* 2026-10-07: 「自陣防衛/敵陣ディープ」のワード比率は計測しておらず視界スコアから作った値だったため削除 */}
                     <p className="text-xs text-muted leading-relaxed font-medium bg-background p-3 rounded-2xl border border-border/60">
-                      {report.analysis.visionAnalysis}
+                      {localizeCoachText(report.analysis.visionAnalysis)}
                     </p>
                   </div>
                 </div>
@@ -569,7 +570,7 @@ export default function OverviewTab({ report, targetTier }: {
                       {report.analysis.strengths?.map((s: string, idx: number) => (
                         <li key={idx} className="flex items-start gap-1.5">
                           <CheckCircle2 size={13} className="text-success-600 shrink-0 mt-0.5" />
-                          <span>{s}</span>
+                          <span>{localizeCoachText(s)}</span>
                         </li>
                       ))}
                     </ul>
@@ -582,7 +583,7 @@ export default function OverviewTab({ report, targetTier }: {
                       <span>【{formatRankJa(targetTier)}】到達を阻む最大のボトルネック</span>
                     </div>
                     <p className="text-xs text-foreground-soft leading-relaxed font-medium bg-surface p-3 rounded-2xl border border-primary-edge-soft">
-                      {report.analysis.coreBottleNeck}
+                      {localizeCoachText(report.analysis.coreBottleNeck)}
                     </p>
                   </div>
 
@@ -595,7 +596,7 @@ export default function OverviewTab({ report, targetTier }: {
 
                     <div className="bg-surface p-3.5 rounded-2xl border border-primary-edge-soft space-y-2">
                       <div className="text-xs font-bold text-foreground leading-relaxed">
-                        {report.analysis.actionPlan}
+                        {localizeCoachText(report.analysis.actionPlan)}
                       </div>
 
                       {report.analysis.goldenDeepWard && (

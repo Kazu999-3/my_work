@@ -2,6 +2,7 @@
 
 import { Sparkles, CheckCircle2 } from 'lucide-react';
 import { formatRankJa } from '@/lib/rankDisplay';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 
 // 目標ランク・同ロールの実測平均との差
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -60,7 +61,7 @@ export default function TargetGapCard({ report, targetTier }: {
                       <div className="text-foreground font-black font-mono">
                         実測 {it.actual}{it.unit} / 平均 {it.avg}{it.unit}
                       </div>
-                      <div className="text-[10px] text-muted-strong">{it.gap.label}</div>
+                      <div className="text-[10px] text-muted-strong">{localizeCoachText(it.gap.label)}</div>
                     </div>
                   ))}
                 </div>
@@ -74,7 +75,7 @@ export default function TargetGapCard({ report, targetTier }: {
                     {g.keyActionToPromote?.map((act: string, idx: number) => (
                       <li key={idx} className="flex items-start gap-1.5">
                         <CheckCircle2 size={13} className="text-success-600 shrink-0 mt-0.5" />
-                        <span>{act}</span>
+                        <span>{localizeCoachText(act)}</span>
                       </li>
                     ))}
                   </ul>
