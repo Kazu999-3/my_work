@@ -451,11 +451,17 @@ def _valid_article(a):
             and isinstance(a.get("tags", []), list))
 
 
+_JA_CHAR_RE = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9fff]")
+
+
 def _clean_facts(facts):
-    """形の崩れた事実を落とす（claim が無い・分類不明）"""
+    """形の崩れた事実・英語オウム返しゴミを落とす（claim が無い・日本語2文字未満・分類不明）"""
     out = []
     for f in facts or []:
-        if not isinstance(f, dict) or not str(f.get("claim") or "").strip():
+        if not isinstance(f, dict):
+            continue
+        claim = str(f.get("claim") or "").strip()
+        if not claim or len(_JA_CHAR_RE.findall(claim)) < 2:
             continue
         if f.get("category") not in CATEGORIES:
             f["category"] = "mindset"

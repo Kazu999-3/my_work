@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { LANE_OPTIONS, type ItemEditState, type LaneKey, type ReviewItem } from './types';
 import { estimateFactCategories } from './factRouting';
+import { partitionReadableFacts } from './factFilter';
 import { extractArticleSummary, stripArticleChrome } from '@/lib/articleDensity';
 import { detectChampionsFromText } from '@/lib/championDetector';
 import { calculateFreshness } from '@/lib/patchFreshness';
@@ -41,7 +42,7 @@ export default function ReviewItemCard({
   isFocused,
   channel,
   busy,
-  isDetailsOpen = false,
+  isDetailsOpen = true,
   onToggleSelect,
   onToggleExpand,
   onToggleDetails,
@@ -95,6 +96,11 @@ export default function ReviewItemCard({
   const estimatedFactCategories = useMemo(() => {
     return estimateFactCategories(`${item.title} ${item.content || ''}`);
   }, [item.title, item.content]);
+  const { readable: readableFacts, hiddenCount: hiddenEnglishFactCount } = useMemo(
+    () => partitionReadableFacts(item.analysis_meta?.facts),
+    [item.analysis_meta?.facts]
+  );
+  const needsChampionFix = !item.champion || String(item.champion).trim().toLowerCase() === 'unknown';
 
   // 📺 YouTube動画ID抽出 ＆ プレイリスト（PLPiEXmmDzgcs）連携
   const targetPlaylistId = 'PLPiEXmmDzgcs';
@@ -220,7 +226,7 @@ export default function ReviewItemCard({
               </span>
             )}
 
-            {/* 🕒 パッチ鮮度バッジ（ジョージぱぱ原則） */}
+            {/* 🕒 パッチ鮮度バッジ（ジョージぱぱ原則・重複表示を解消） */}
             <span
               className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shadow-sm flex items-center gap-1 ${
                 freshness.freshness === 'fresh'
@@ -235,11 +241,6 @@ export default function ReviewItemCard({
               <span>{freshness.label}</span>
               <span className="opacity-75 font-mono text-[9px]">{freshness.estimatedPatch}</span>
             </span>
-            {freshness.isOldPatch && (
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800/60 font-bold flex items-center gap-0.5 shadow-sm">
-                <span>⚠️ 旧パッチ</span>
-              </span>
-            )}
             {/* 動画種別バッジ（控えめなタグ表示） */}
             {item.is_atomic ? (
               <span className="text-[9px] font-medium px-1.5 py-0.5 rounded border text-zinc-400 border-zinc-800 bg-zinc-950/40">
@@ -353,12 +354,61 @@ export default function ReviewItemCard({
             );
           })()}
 
-          {/* メタ情報行（文字数・日付のみ常時表示） */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 pt-0.5">
+          {/* メタ情報行（チャンネル・元動画・文字数・日付を1行に集約） */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-zinc-400 pt-0.5">
+            {item.channel && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setChannel(channel === item.channel ? '' : item.channel);
+                }}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
+                  channel === item.channel
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
+                    : 'bg-zinc-800/80 text-zinc-300 border-zinc-700/80 hover:bg-zinc-700 hover:text-white'
+                }`}
+                title={channel === item.channel ? 'チャンネル絞り込みを解除' : `「${item.channel}」で絞り込む`}
+              >
+                <Tv className="w-2.5 h-2.5 text-red-400" />
+                {item.channel}
+              </button>
+            )}
             <span className="font-mono text-zinc-400">
               📚 {(item.char_count || item.content?.length || 0).toLocaleString()}文字
             </span>
-            <span>登録: {new Date(item.created_at).toLocaleDateString('ja-JP')}</span>
+            <span className="text-zinc-500">登録: {new Date(item.created_at).toLocaleDateString('ja-JP')}</span>
+            {item.parentTitle && <span className="text-zinc-400">元: {item.parentTitle}</span>}
+            {isDraft && (
+              <span className="text-emerald-300 font-medium">
+                元記事 #{item.reanalysis_of} の再解析版
+              </span>
+            )}
+            <div className="flex items-center gap-2 ml-auto">
+              {isDraft && onCompare && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCompare();
+                  }}
+                  className="px-2 py-0.5 rounded-md bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold cursor-pointer text-[10px]"
+                >
+                  🆚 元の記事と比べる
+                </button>
+              )}
+              {item.source_url && (
+                <a
+                  href={item.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 font-medium text-[11px] bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800"
+                >
+                  <ExternalLink className="w-2.5 h-2.5" /> 元動画 ↗
+                </a>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -406,57 +456,9 @@ export default function ReviewItemCard({
         </div>
       )}
 
-      {/* 3. 詳細・修正アコーディオン展開部（実戦エッセンス・辞典マージ・元動画リンク・本文・編集フォーム） */}
+      {/* 3. 詳細展開部（日本語の要点・解析本文・手動調整） */}
       {isDetailsOpen && (
-        <div className="pt-2.5 pb-1 border-t border-zinc-800 space-y-3 animate-in fade-in duration-150">
-          {/* ソース・チャンネル・元動画・元記事メタ情報バー */}
-          <div className="p-2 rounded-xl bg-zinc-950/70 border border-zinc-850 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              {item.channel && (
-                <button
-                  type="button"
-                  onClick={() => setChannel(channel === item.channel ? '' : item.channel)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
-                    channel === item.channel
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
-                      : 'bg-zinc-800/80 text-zinc-300 border-zinc-700/80 hover:bg-zinc-700 hover:text-white'
-                  }`}
-                  title={channel === item.channel ? 'チャンネル絞り込みを解除' : `「${item.channel}」で絞り込む`}
-                >
-                  <Tv className="w-2.5 h-2.5 text-red-400" />
-                  {item.channel}
-                </button>
-              )}
-              {item.parentTitle && <span className="text-[11px] text-zinc-400">元: {item.parentTitle}</span>}
-              {isDraft && (
-                <span className="text-[11px] text-emerald-300">
-                  元記事 #{item.reanalysis_of} の再解析版
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {isDraft && onCompare && (
-                <button
-                  type="button"
-                  onClick={onCompare}
-                  className="px-2 py-0.5 rounded-md bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold cursor-pointer text-[10px]"
-                >
-                  🆚 元の記事と比べる
-                </button>
-              )}
-              {item.source_url && (
-                <a
-                  href={item.source_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 font-medium text-[11px] bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800"
-                >
-                  <ExternalLink className="w-2.5 h-2.5" /> 元動画を開く ↗
-                </a>
-              )}
-            </div>
-          </div>
-
+        <div className="pt-2.5 pb-1 border-t border-zinc-800 space-y-2.5 animate-in fade-in duration-150">
           {/* 薄い判定の理由案内（詳細内） */}
           {thin && item.density && item.density.reasons.length > 0 && (
             <div className="p-2 rounded-lg bg-amber-950/25 border border-amber-800/40 text-[11px] text-amber-200/90 flex items-start gap-1.5">
@@ -465,96 +467,95 @@ export default function ReviewItemCard({
             </div>
           )}
 
-          {/* 💡 核心エッセンス要約 ＆ 上位事実箇条書き */}
-          {(summary || (item.analysis_meta?.facts && item.analysis_meta.facts.length > 0)) && (
+          {/* 💡 要点（日本語の字幕事実があるときだけ1ブロックに集約・重複表示を廃止） */}
+          {readableFacts.length > 0 && (
             <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1.5">
               <div className="flex items-center justify-between text-[10px] font-bold text-amber-300">
                 <span className="flex items-center gap-1.5">
                   <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>💡 実戦エッセンス（要約）</span>
+                  <span>💡 要点（字幕から抽出・{readableFacts.length}件）</span>
                 </span>
-                {item.analysis_meta?.facts && item.analysis_meta.facts.length > 0 && (
-                  <span className="text-[9px] font-mono text-amber-400/80">
-                    字幕事実 {item.analysis_meta.facts.length}件抽出済
-                  </span>
-                )}
               </div>
 
-              {item.analysis_meta?.facts && item.analysis_meta.facts.length > 0 ? (
-                <ul className="space-y-1 text-xs text-amber-100/95 font-medium">
-                  {item.analysis_meta.facts.slice(0, 3).map((f, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5 leading-snug">
-                      <span className="text-amber-400 font-mono text-[10px] shrink-0 mt-0.5 bg-amber-950/60 px-1 rounded border border-amber-600/40">
-                        {f.ts || '•'}
-                      </span>
-                      <span className="line-clamp-2">
-                        {f.claim}
-                        {f.numbers && <span className="text-emerald-300 ml-1 font-mono">[{f.numbers}]</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-amber-100/95 leading-relaxed font-medium">
-                  {summary}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* 🧬 辞典(facts)マージ推定カテゴリ内訳 */}
-          {estimatedFactCategories.length > 0 && (
-            <div className="p-2 rounded-xl bg-zinc-950/60 border border-zinc-800 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-[11px] text-zinc-400 font-bold flex items-center gap-1 mr-1">
-                <Dna className="w-3 h-3 text-amber-400" />
-                <span>辞典マージ対象:</span>
-              </span>
-              {estimatedFactCategories.map((cat) => (
-                <span key={cat.key} className="px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-900 text-amber-300 border border-zinc-700/80">
-                  {cat.label}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* 字幕から取れた事実 */}
-          {Array.isArray(item.analysis_meta?.facts) && item.analysis_meta!.facts!.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-1">
-              <div className="text-[11px] font-bold text-zinc-400">
-                🧾 字幕から取れた事実（{item.analysis_meta!.facts!.length}件）
-              </div>
-              <ul className="space-y-1 max-h-48 overflow-y-auto pr-1">
-                {item.analysis_meta!.facts!.map((f, i) => {
+              <ul className="space-y-1 text-xs text-amber-100/95 font-medium">
+                {readableFacts.slice(0, 3).map((f, idx) => {
                   const sec = f.ts ? f.ts.split(':').reduce((acc, v) => acc * 60 + Number(v), 0) : null;
                   const href =
                     sec !== null && item.source_url
                       ? `${item.source_url}${item.source_url.includes('?') ? '&' : '?'}t=${sec}s`
                       : null;
                   return (
-                    <li key={i} className="text-[11px] text-zinc-300 leading-relaxed">
+                    <li key={idx} className="flex items-start gap-1.5 leading-snug">
                       {href ? (
-                        <a href={href} target="_blank" rel="noopener noreferrer" className="font-mono text-amber-400 hover:underline mr-1.5">
-                          [{f.ts}]
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-amber-400 hover:underline font-mono text-[10px] shrink-0 mt-0.5 bg-amber-950/60 px-1 rounded border border-amber-600/40"
+                        >
+                          {f.ts}
                         </a>
                       ) : (
-                        <span className="font-mono text-zinc-600 mr-1.5">[--:--]</span>
+                        <span className="text-amber-400 font-mono text-[10px] shrink-0 mt-0.5 bg-amber-950/60 px-1 rounded border border-amber-600/40">
+                          {f.ts || '•'}
+                        </span>
                       )}
-                      {f.uncertain && <span className="text-rose-300 mr-1" title="聞き間違いの疑いがある固有名詞を含む">要確認</span>}
-                      <span>{f.claim}</span>
-                      {f.condition && <span className="text-zinc-500">（{f.condition}）</span>}
-                      {f.reason && <span className="text-zinc-400"> ← {f.reason}</span>}
-                      {f.numbers && <span className="text-emerald-300/80 ml-1">[{f.numbers}]</span>}
+                      <span className="line-clamp-2">
+                        {f.uncertain && <span className="text-rose-300 mr-1" title="聞き間違いの疑いがある固有名詞を含む">[要確認]</span>}
+                        {f.claim}
+                        {f.numbers && <span className="text-emerald-300 ml-1 font-mono">[{f.numbers}]</span>}
+                      </span>
                     </li>
                   );
                 })}
               </ul>
+
+              {readableFacts.length > 3 && (
+                <details className="pt-1 border-t border-amber-500/20">
+                  <summary className="cursor-pointer text-[11px] font-bold text-amber-300/90 hover:text-amber-200 select-none">
+                    残り {readableFacts.length - 3}件の字幕事実をすべて見る
+                  </summary>
+                  <ul className="space-y-1 max-h-48 overflow-y-auto pr-1 pt-1.5">
+                    {readableFacts.slice(3).map((f, i) => {
+                      const sec = f.ts ? f.ts.split(':').reduce((acc, v) => acc * 60 + Number(v), 0) : null;
+                      const href =
+                        sec !== null && item.source_url
+                          ? `${item.source_url}${item.source_url.includes('?') ? '&' : '?'}t=${sec}s`
+                          : null;
+                      return (
+                        <li key={i} className="text-[11px] text-zinc-200 leading-relaxed">
+                          {href ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="font-mono text-amber-400 hover:underline mr-1.5">
+                              [{f.ts}]
+                            </a>
+                          ) : (
+                            <span className="font-mono text-zinc-500 mr-1.5">[--:--]</span>
+                          )}
+                          {f.uncertain && <span className="text-rose-300 mr-1">要確認</span>}
+                          <span>{f.claim}</span>
+                          {f.condition && <span className="text-zinc-400">（{f.condition}）</span>}
+                          {f.reason && <span className="text-zinc-300"> ← {f.reason}</span>}
+                          {f.numbers && <span className="text-emerald-300/80 ml-1">[{f.numbers}]</span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              )}
             </div>
           )}
 
           {/* 本文プレビュー / 本文全文 */}
           <div className="p-2.5 rounded-xl bg-zinc-950/50 border border-zinc-850 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 font-bold">
-              <span>📝 解析本文</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 font-bold">
+              <span className="flex items-center gap-2">
+                <span>📝 解析本文</span>
+                {hiddenEnglishFactCount > 0 && readableFacts.length === 0 && (
+                  <span className="text-[10px] font-normal text-zinc-500">
+                    （※英語の抽出失敗データ {hiddenEnglishFactCount}件は非表示）
+                  </span>
+                )}
+              </span>
               {item.content.length > 200 && (
                 <button
                   type="button"
@@ -565,104 +566,121 @@ export default function ReviewItemCard({
                 </button>
               )}
             </div>
-            <p className={`text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap ${isOpen ? '' : 'line-clamp-3'}`}>
+            <p className={`text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap ${isOpen ? '' : 'line-clamp-5'}`}>
               {isOpen ? item.content : cleanBody || item.content}
             </p>
           </div>
 
-          {/* インライン編集フォーム */}
-          <div className="p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-2.5">
-            <div className="text-[11px] font-bold text-zinc-400 flex items-center gap-1">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-              <span>統合パラメータの手動調整</span>
-            </div>
+          {/* 補助設定（統合パラメータ手動調整 ＆ 辞典マージ対象：未確定チャンプ時のみ自動展開） */}
+          <details
+            open={needsChampionFix || undefined}
+            className="rounded-xl bg-zinc-950/70 border border-zinc-800 px-2.5 py-2"
+          >
+            <summary className="cursor-pointer text-[11px] font-bold text-zinc-400 hover:text-zinc-200 select-none flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+                <span>統合先・パラメータを手動調整する</span>
+                {needsChampionFix && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    統合先未確定
+                  </span>
+                )}
+              </span>
+              {estimatedFactCategories.length > 0 && (
+                <span className="text-[10px] font-normal text-zinc-500">
+                  辞典マージ対象: {estimatedFactCategories.map((c) => c.label).join(' / ')}
+                </span>
+              )}
+            </summary>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {/* チャンピオン入力欄 */}
-              <div className="flex flex-col gap-1 min-w-[170px] flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-zinc-400 font-bold">
-                  <span>対象チャンピオン</span>
-                  {detected.main && edit.champion.trim() !== detected.main.id && (
-                    <button
-                      type="button"
-                      onClick={() => onEdit({ champion: detected.main!.id })}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-500/40 text-[9px] font-bold cursor-pointer transition shadow-sm"
-                    >
-                      <span>🎯 {detected.main.nameJa} 適用</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  list="roster-champions"
-                  value={edit.champion}
-                  onChange={(e) => onEdit({ champion: e.target.value })}
-                  placeholder="例: ノクターン, シン・ジャオ"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-xs text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              {/* 対面相手入力欄 */}
-              <div className="flex flex-col gap-1 min-w-[130px] w-40">
-                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-zinc-400 font-bold">
-                  <span>対面相手</span>
-                  {detected.enemy && edit.enemyChampion.trim() !== detected.enemy.id && (
-                    <button
-                      type="button"
-                      onClick={() => onEdit({ enemyChampion: detected.enemy!.id })}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-[9px] font-bold cursor-pointer transition shadow-sm"
-                    >
-                      <span>⚔️ {detected.enemy.nameJa} 適用</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  list="roster-champions"
-                  value={edit.enemyChampion}
-                  onChange={(e) => onEdit({ enemyChampion: e.target.value })}
-                  placeholder="例: トリンダメア"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-xs text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              {/* レーン選択セレクト */}
-              <label className="flex flex-col gap-1 text-[10px] text-zinc-400 font-bold w-32">
-                <span>統合先レーン</span>
-                <select
-                  value={edit.lane}
-                  onChange={(e) => onEdit({ lane: e.target.value as LaneKey })}
-                  className="w-full px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-xs text-white focus:outline-none focus:border-amber-500 cursor-pointer"
-                >
-                  {LANE_OPTIONS.map((l) => (
-                    <option key={l.key} value={l.key}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {/* トグル群 */}
-              <div className="flex items-center gap-3 pt-3">
-                <label className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 cursor-pointer select-none">
+            <div className="pt-2.5 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-3">
+                {/* チャンピオン入力欄 */}
+                <div className="flex flex-col gap-1 min-w-[170px] flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-zinc-400 font-bold">
+                    <span>対象チャンピオン</span>
+                    {detected.main && edit.champion.trim() !== detected.main.id && (
+                      <button
+                        type="button"
+                        onClick={() => onEdit({ champion: detected.main!.id })}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-500/40 text-[9px] font-bold cursor-pointer transition shadow-sm"
+                      >
+                        <span>🎯 {detected.main.nameJa} 適用</span>
+                      </button>
+                    )}
+                  </div>
                   <input
-                    type="checkbox"
-                    checked={edit.includeLaneGuide}
-                    onChange={(e) => onEdit({ includeLaneGuide: e.target.checked })}
-                    className="accent-amber-500 w-4 h-4 cursor-pointer"
+                    list="roster-champions"
+                    value={edit.champion}
+                    onChange={(e) => onEdit({ champion: e.target.value })}
+                    placeholder="例: ノクターン, シン・ジャオ"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-xs text-white focus:outline-none focus:border-amber-500"
                   />
-                  <span>🗺️ レーンガイド</span>
-                </label>
-                <label className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 cursor-pointer select-none">
+                </div>
+
+                {/* 対面相手入力欄 */}
+                <div className="flex flex-col gap-1 min-w-[130px] w-40">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-zinc-400 font-bold">
+                    <span>対面相手</span>
+                    {detected.enemy && edit.enemyChampion.trim() !== detected.enemy.id && (
+                      <button
+                        type="button"
+                        onClick={() => onEdit({ enemyChampion: detected.enemy!.id })}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-[9px] font-bold cursor-pointer transition shadow-sm"
+                      >
+                        <span>⚔️ {detected.enemy.nameJa} 適用</span>
+                      </button>
+                    )}
+                  </div>
                   <input
-                    type="checkbox"
-                    checked={edit.includeFactMerge}
-                    onChange={(e) => onEdit({ includeFactMerge: e.target.checked })}
-                    className="accent-amber-500 w-4 h-4 cursor-pointer"
+                    list="roster-champions"
+                    value={edit.enemyChampion}
+                    onChange={(e) => onEdit({ enemyChampion: e.target.value })}
+                    placeholder="例: トリンダメア"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-xs text-white focus:outline-none focus:border-amber-500"
                   />
-                  <span>🧬 項目マージ</span>
+                </div>
+
+                {/* レーン選択セレクト */}
+                <label className="flex flex-col gap-1 text-[10px] text-zinc-400 font-bold w-32">
+                  <span>統合先レーン</span>
+                  <select
+                    value={edit.lane}
+                    onChange={(e) => onEdit({ lane: e.target.value as LaneKey })}
+                    className="w-full px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-xs text-white focus:outline-none focus:border-amber-500 cursor-pointer"
+                  >
+                    {LANE_OPTIONS.map((l) => (
+                      <option key={l.key} value={l.key}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
+
+                {/* トグル群 */}
+                <div className="flex items-center gap-3 pt-3">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={edit.includeLaneGuide}
+                      onChange={(e) => onEdit({ includeLaneGuide: e.target.checked })}
+                      className="accent-amber-500 w-4 h-4 cursor-pointer"
+                    />
+                    <span>🗺️ レーンガイド</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={edit.includeFactMerge}
+                      onChange={(e) => onEdit({ includeFactMerge: e.target.checked })}
+                      className="accent-amber-500 w-4 h-4 cursor-pointer"
+                    />
+                    <span>🧬 項目マージ</span>
+                  </label>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
         </div>
       )}
 
@@ -683,7 +701,7 @@ export default function ReviewItemCard({
               title="詳細な事実リスト・本文・編集フォームを展開 (E)"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-              <span>詳細・修正</span>
+              <span>{isDetailsOpen ? 'たたむ' : '中身を開く'}</span>
               <kbd className="px-1 py-0.2 rounded bg-zinc-800 border border-zinc-700 text-[9px] font-mono font-bold text-amber-300">E</kbd>
               {isDetailsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />}
             </button>

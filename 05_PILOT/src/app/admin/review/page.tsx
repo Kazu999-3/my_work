@@ -50,7 +50,8 @@ export default function ReviewPage() {
   const [edits, setEdits] = useState<Record<number, ItemEditState>>({});
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [expandedDetails, setExpandedDetails] = useState<Set<number>>(new Set());
+  // デフォルトで全カード展開し、手動で閉じたカードIDのみ管理する（2026-12-12）
+  const [collapsedDetails, setCollapsedDetails] = useState<Set<number>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [processingMap, setProcessingMap] = useState<Record<number, "approving" | "rejecting">>({});
   const [busy, setBusy] = useState(false);
@@ -671,7 +672,7 @@ export default function ReviewPage() {
       // E: 詳細・修正アコーディオンの開閉トグル
       if (key === 'e') {
         e.preventDefault();
-        setExpandedDetails((prev) => toggle(prev, currentItem.id));
+        setCollapsedDetails((prev) => toggle(prev, currentItem.id));
         return;
       }
     };
@@ -781,6 +782,19 @@ export default function ReviewPage() {
                   </button>
                 );
               })()}
+
+              {/* カード一括開閉トグル */}
+              <button
+                type="button"
+                onClick={() => {
+                  const allCollapsed = items.length > 0 && items.every((i) => collapsedDetails.has(i.id));
+                  setCollapsedDetails(allCollapsed ? new Set() : new Set(items.map((i) => i.id)));
+                }}
+                className="px-2 py-0.5 rounded-lg border border-zinc-700 bg-zinc-800/80 hover:border-amber-500/60 text-zinc-300 hover:text-white text-[11px] font-bold transition cursor-pointer"
+                title="表示中のカードの詳細を一括で開閉します"
+              >
+                {items.length > 0 && items.every((i) => collapsedDetails.has(i.id)) ? 'すべて展開' : 'すべて折りたたむ'}
+              </button>
 
               {/* ℹ️ 操作ヘルプ＆凡例ボタン（常時表示を廃止しポップアップ化） */}
               <div className="relative">
@@ -917,7 +931,7 @@ export default function ReviewPage() {
                         item={item}
                         edit={edits[item.id] || defaultEdit(item)}
                         isOpen={expanded.has(item.id)}
-                        isDetailsOpen={expandedDetails.has(item.id)}
+                        isDetailsOpen={!collapsedDetails.has(item.id)}
                         isSelected={selected.has(item.id)}
                         isFocused={focusedIndex === idx}
                         channel={channel}
@@ -925,7 +939,7 @@ export default function ReviewPage() {
                         onCardClick={() => setFocusedIndex(idx)}
                         onToggleSelect={() => setSelected((s) => toggle(s, item.id))}
                         onToggleExpand={() => setExpanded((s) => toggle(s, item.id))}
-                        onToggleDetails={() => setExpandedDetails((s) => toggle(s, item.id))}
+                        onToggleDetails={() => setCollapsedDetails((s) => toggle(s, item.id))}
                         setChannel={setChannel}
                         onEdit={(patch) => updateEditField(item.id, patch)}
                         onApprove={() => approveOne(item)}
@@ -948,7 +962,7 @@ export default function ReviewPage() {
                   item={item}
                   edit={edits[item.id] || defaultEdit(item)}
                   isOpen={expanded.has(item.id)}
-                  isDetailsOpen={expandedDetails.has(item.id)}
+                  isDetailsOpen={!collapsedDetails.has(item.id)}
                   isSelected={selected.has(item.id)}
                   isFocused={focusedIndex === idx}
                   channel={channel}
@@ -956,7 +970,7 @@ export default function ReviewPage() {
                   onCardClick={() => setFocusedIndex(idx)}
                   onToggleSelect={() => setSelected((s) => toggle(s, item.id))}
                   onToggleExpand={() => setExpanded((s) => toggle(s, item.id))}
-                  onToggleDetails={() => setExpandedDetails((s) => toggle(s, item.id))}
+                  onToggleDetails={() => setCollapsedDetails((s) => toggle(s, item.id))}
                   setChannel={setChannel}
                   onEdit={(patch) => updateEditField(item.id, patch)}
                   onApprove={() => approveOne(item)}
