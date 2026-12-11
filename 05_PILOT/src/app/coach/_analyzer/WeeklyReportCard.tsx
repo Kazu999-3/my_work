@@ -215,7 +215,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
               <span>週間レポート（今週のソロキュー）</span>
               {data?.weekRange && (
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400">
-                  {data.weekRange.thisWeekStartDate} 〜 {data.weekRange.thisWeekEndDate}
+                  {data.weekRange.thisWeekStartDate} 〜 {data.weekRange.thisWeekEndDate}（今週進行中）
                 </span>
               )}
             </h2>

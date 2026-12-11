@@ -39,13 +39,16 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   全チャンピオンのビルド・有利不利・立ち回りガイドを一覧から検索して確認できます。
                 </p>
               </div>
-              <div className="text-[11px] text-zinc-400 bg-zinc-900/80 border border-zinc-800 rounded-xl px-2.5 py-1 flex items-center gap-2">
+              <div className="text-[11px] text-zinc-400 bg-zinc-900/80 border border-zinc-800 rounded-xl px-2.5 py-1 flex flex-wrap items-center gap-2">
                 {laneMeta?.patch && (
                   <span className="font-mono font-bold text-amber-300">
-                    現行パッチ {String(laneMeta.patch).replace(/^1(\d)\./, "2$1.")}
+                    {/^\d+$/.test(String(laneMeta.patch).trim())
+                      ? `過去${String(laneMeta.patch).trim()}日集計`
+                      : `現行パッチ ${String(laneMeta.patch).replace(/^1(\d)\./, "2$1.")}`}
                   </span>
                 )}
-                <span>※各詳細画面で辞典データの更新パッチ鮮度を確認できます</span>
+                <span>ティア目安: T1=S+ / T2=S / T3=A / T4-5=B</span>
+                <span>※各詳細画面で辞典の更新パッチ鮮度を確認できます</span>
               </div>
             </div>
 

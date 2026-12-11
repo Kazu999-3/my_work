@@ -11,6 +11,7 @@ import type { ArticleItem } from "./types";
 // 2026-10-07: app/library/page.tsx（796行）から分割。表示内容・動作は分割前と同じ。
 export default function ArticleCard({ article: a, onOpen }: { article: ArticleItem; onOpen: () => void }) {
   const champs = a.champion ? a.champion.split(",").map(c => c.trim()).filter(Boolean) : [];
+  const validChamps = champs.filter((c) => c.toLowerCase() !== "unknown");
   return (
                   <div
                     onClick={onOpen}
@@ -58,11 +59,11 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                         <h3 className="font-bold text-xs text-zinc-100 line-clamp-2 leading-snug hover:text-amber-300 transition">
                           {a.title}
                         </h3>
-                        {champs.length > 0 && (
+                        {validChamps.length > 0 && (
                           <div className="relative w-7 h-7 rounded-lg overflow-hidden border border-zinc-700 shrink-0">
                             <img
-                              src={getChampIcon(champs[0])}
-                              alt={champs[0]}
+                              src={getChampIcon(validChamps[0])}
+                              alt={getChampionJaName(validChamps[0])}
                               className="w-full h-full object-cover"
                             />
                           </div>

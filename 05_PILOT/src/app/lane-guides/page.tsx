@@ -382,9 +382,11 @@ function LaneGuidesApp() {
                             該当なし {emptyMentionCount}件省略
                           </span>
                         )}
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 font-mono border border-zinc-800">
-                          第{sec.index + 1}章
-                        </span>
+                        {!/^第\s*\d+\s*章/.test(sec.title) && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 font-mono border border-zinc-800">
+                            第{sec.index + 1}章
+                          </span>
+                        )}
                         {isExpanded ? <ChevronUp size={16} className="text-zinc-400" /> : <ChevronDown size={16} className="text-zinc-400" />}
                       </div>
                     </button>

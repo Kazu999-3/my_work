@@ -200,8 +200,15 @@ export default function WorkerStatusPanel() {
             </div>
           </div>
 
-          {/* ⚡ リアルタイム処理中ライブモニター */}
-          {(data.tasks.running || data.videos.processing) && (
+          {/* ⚡ リアルタイム処理中ライブモニター（SPEC 56 高9追補: 2分超経過した古いhud_heartbeatはLIVE表示から除外） */}
+          {(() => {
+            const runningTask = data.tasks.running;
+            const isStaleHudHeartbeat =
+              runningTask?.task_type === 'hud_heartbeat' &&
+              (!runningTask.created_at || Date.now() - new Date(runningTask.created_at).getTime() > 2 * 60 * 1000);
+            const activeRunningTask = runningTask && !isStaleHudHeartbeat ? runningTask : null;
+            if (!activeRunningTask && !data.videos.processing) return null;
+            return (
             <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/60 shadow-md shadow-amber-950/30 space-y-2 animate-in fade-in duration-200">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-black text-amber-300">
@@ -224,17 +231,18 @@ export default function WorkerStatusPanel() {
                   )}
                 </div>
               )}
-              {data.tasks.running && !data.videos.processing && (
+              {activeRunningTask && !data.videos.processing && (
                 <div className="text-xs text-zinc-200 bg-zinc-950/70 p-2.5 rounded-lg border border-amber-800/40 flex items-center justify-between">
                   <div>
-                    <span className="font-bold text-amber-300">⚙️ {data.tasks.running.task_type}</span>
-                    <span className="text-[11px] text-zinc-400 ml-2">ID: {data.tasks.running.id.slice(0, 8)}...</span>
+                    <span className="font-bold text-amber-300">⚙️ {activeRunningTask.task_type}</span>
+                    <span className="text-[11px] text-zinc-400 ml-2">ID: {activeRunningTask.id.slice(0, 8)}...</span>
                   </div>
-                  <span className="text-zinc-400 font-mono text-[10px]">{ago(data.tasks.running.created_at)} 経過</span>
+                  <span className="text-zinc-400 font-mono text-[10px]">{ago(activeRunningTask.created_at)} 経過</span>
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {/* 実測数値カード */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">

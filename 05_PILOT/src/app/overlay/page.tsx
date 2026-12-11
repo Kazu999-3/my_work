@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 import { loadNextMatchRule, syncNextMatchRuleFromCloud, type NextMatchRule } from "@/lib/nextMatchRule";
 import Image from "next/image";
 import { getChampIcon } from "@/lib/ddragonClient";
@@ -183,6 +184,20 @@ export default function OverlayPage() {
     return (
       <div className="flex min-h-screen w-screen items-center justify-center bg-zinc-950/95 select-none p-4">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-md w-full text-center">
+          <div className="w-full flex items-center justify-between border-b border-zinc-800 pb-2">
+            <Link
+              href="/coach"
+              className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition"
+            >
+              ← コーチ画面へ戻る
+            </Link>
+            <Link
+              href="/"
+              className="text-[11px] font-bold text-zinc-400 hover:text-zinc-200 transition"
+            >
+              チャンピオン辞典
+            </Link>
+          </div>
           <div className="flex items-center gap-2 font-black text-sm">
             <span className="relative flex h-2.5 w-2.5">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${connError ? 'bg-rose-400' : 'bg-cyan-400'}`}></span>
@@ -218,8 +233,8 @@ export default function OverlayPage() {
           {showSamplePreview && (
             <div className="w-full rounded-xl border border-amber-500/30 bg-zinc-950 p-3 text-left space-y-2">
               <div className="flex items-center justify-between text-[11px] border-b border-zinc-800 pb-1.5">
-                <span className="font-black text-amber-300">ジャーヴァンIV (Lv6) vs リー・シン</span>
-                <span className="font-mono text-zinc-300">06:15 / CS 42 (+6)</span>
+                <span className="font-black text-amber-300">ジャーヴァンⅣ (Lv6) vs リー・シン</span>
+                <span className="font-mono text-zinc-300">06:15 / CS 42（対面比 +6）</span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div className="rounded-lg bg-zinc-900 p-2 border border-zinc-800">

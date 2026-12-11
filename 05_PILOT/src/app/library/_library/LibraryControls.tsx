@@ -116,7 +116,7 @@ export default function LibraryControls({
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
-                placeholder="戦術記事・知見検索（タイトル、本文、チャンピオン）..."
+                placeholder="記事検索（タイトル・チャンプ）"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"

@@ -123,7 +123,10 @@ export default function StatsAnalyzerTab() {
         </span>
         {report && !loading && (
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-700/60 shrink-0">
-            解析済み（最新データを表示中）
+            解析済み
+            {report.generatedAt
+              ? `（${new Date(report.generatedAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}時点）`
+              : ''}
           </span>
         )}
       </div>
