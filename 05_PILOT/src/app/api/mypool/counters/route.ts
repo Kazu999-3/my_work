@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { fetchPuuidByRiotId } from '@/lib/riot';
+import { fetchPuuidByRiotId, fetchRecentMatchIds, fetchMatchDetails } from '@/lib/riot';
 import {
   MY_POOL_CHAMPIONS,
   selectTopDifficultJgCounters,
@@ -158,12 +158,49 @@ export async function GET(req: NextRequest) {
           const puuid = await fetchPuuidByRiotId(gameName.trim(), tagLine.trim(), apiKey);
           const { data, error } = await supabase
             .from('coach_analyses')
-            .select('champion, enemy_champion, win, queue_id')
+            .select('match_id, champion, enemy_champion, win, queue_id')
             .eq('puuid', puuid)
             .order('created_at', { ascending: false })
             .limit(500);
           if (error) throw error;
-          personalRows = (data || []) as CoachAnalysisSummaryRow[];
+
+          const seenMatchIds = new Set<string>();
+          const mergedRows: CoachAnalysisSummaryRow[] = [];
+          for (const r of (data || []) as any[]) {
+            if (r.match_id) seenMatchIds.add(String(r.match_id));
+            mergedRows.push({
+              champion: r.champion,
+              enemy_champion: r.enemy_champion,
+              win: r.win,
+              queue_id: r.queue_id,
+            });
+          }
+
+          // SPEC 56: coach_analyses に未登録の直近実試合も Riot API から補完して実試合と一致させる（最大20試合・失敗時スキップ）
+          try {
+            const recentIds = await fetchRecentMatchIds(puuid, apiKey, 20);
+            const missingIds = recentIds.filter((id) => !seenMatchIds.has(id)).slice(0, 12);
+            const details = await Promise.all(
+              missingIds.map((id) => fetchMatchDetails(id, apiKey).catch(() => null)),
+            );
+            for (const d of details) {
+              if (!d || !Array.isArray(d.participants)) continue;
+              const me = d.participants.find((p) => p.puuid === puuid);
+              if (!me) continue;
+              const opp = d.participants.find((p) => p.teamId !== me.teamId && p.lane === me.lane);
+              if (!opp) continue;
+              mergedRows.push({
+                champion: me.championName,
+                enemy_champion: opp.championName,
+                win: me.win,
+                queue_id: (d as any).queueId ?? 420,
+              });
+            }
+          } catch (riotErr) {
+            console.warn('[mypool/counters] 直近実試合の補完スキップ:', riotErr);
+          }
+
+          personalRows = mergedRows;
           personalStatus = 'loaded';
         } catch (e) {
           console.warn('[mypool/counters] coach_analyses 取得失敗（続行）:', e);

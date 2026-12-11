@@ -548,22 +548,24 @@ export default function OverviewTab({ report, targetTier }: {
                         <Eye size={16} className="text-primary-600" />
                         <span>視界スコア客観解析（{report.summoner.sampleMatchesCount || 0}試合平均）</span>
                       </h3>
-                      {(() => {
-                        const vt = getVisionPerMinTarget(
-                          report.summoner.role,
-                          report.sessionAnalytics?.targetRankGap?.benchmark?.visionScorePerMin,
-                          report.sessionAnalytics?.targetRankGap?.benchmark?.tierName
-                            ? formatRankJa(report.sessionAnalytics.targetRankGap.benchmark.tierName)
-                            : null,
-                        );
-                        return (
-                          <span className="text-xs font-black text-primary-700">
-                            視界スコア/分 {report.metrics.vision.visionScorePerMin}（目標: {vt.sourceLabel}）
-                          </span>
-                        );
-                      })()}
+                      <span className="text-xs font-black text-primary-700 font-mono">
+                        実測 {report.metrics.vision.visionScorePerMin} /分
+                      </span>
                     </div>
-                    <p className="text-[10px] text-muted">※ 定義: {VISION_PER_MIN_DEFINITION}</p>
+                    {(() => {
+                      const vt = getVisionPerMinTarget(
+                        report.summoner.role,
+                        report.sessionAnalytics?.targetRankGap?.benchmark?.visionScorePerMin,
+                        report.sessionAnalytics?.targetRankGap?.benchmark?.tierName
+                          ? formatRankJa(report.sessionAnalytics.targetRankGap.benchmark.tierName)
+                          : null,
+                      );
+                      return (
+                        <p className="text-[11px] text-muted font-medium">
+                          目標: <strong className="text-foreground">{vt.sourceLabel}</strong> ／ 定義: {VISION_PER_MIN_DEFINITION}
+                        </p>
+                      );
+                    })()}
 
                     {/* 2026-10-07: 「自陣防衛/敵陣ディープ」のワード比率は計測しておらず視界スコアから作った値だったため削除 */}
                     <p className="text-xs text-muted leading-relaxed font-medium bg-background p-3 rounded-2xl border border-border/60">

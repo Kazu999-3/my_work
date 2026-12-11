@@ -312,7 +312,7 @@ export default function PostGameDeepAnalyticsDashboard({
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex items-center gap-1">
                       <span className={`text-[9px] font-black px-1.5 rounded font-mono text-white ${m.isWin ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-                        {m.isWin ? 'WIN' : 'LOSS'}
+                        {m.isWin ? '勝' : '負'}
                       </span>
                       {m.trollSignal?.detected && (
                         <span className="text-[9px] font-bold px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40" title={m.trollSignal.reason || '事故マッチ'}>
@@ -349,7 +349,7 @@ export default function PostGameDeepAnalyticsDashboard({
       <div className="flex items-center justify-between border-b border-stone-800 pb-3 flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className={`px-2 py-0.5 rounded text-[10px] font-black text-white ${data.is_win ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-            {data.is_win ? 'VICTORY' : 'DEFEAT'}
+            {data.is_win ? '勝利' : '敗北'}
           </span>
           <span className="bg-stone-900 px-2 py-0.5 rounded border border-stone-800 text-stone-200 text-xs font-bold flex items-center gap-1.5">
             <Image

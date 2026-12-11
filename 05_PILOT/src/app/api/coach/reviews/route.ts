@@ -32,42 +32,59 @@ export async function POST(req: NextRequest) {
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw error;
 
-      // SPEC 56 (高2): 試合日時（game_start_timestamp）と振り返り生成時刻（created_at）を分離して返却
+      // SPEC 56 (高2): 試合日時（game_start_timestamp: ISO文字列/数値両対応）と生成時刻（created_at）を分離し、
+      // soloq_match_history に存在する試合はソロキュー(420)としてキュー種別の矛盾も解消する
       const matchIds = (rows || []).map((r: any) => r.match_id).filter(Boolean);
       const playedAtByMatchId = new Map<string, string>();
+      const soloHistoryMatchIds = new Set<string>();
       if (matchIds.length > 0) {
         const { data: histRows } = await supabase
           .from('soloq_match_history')
           .select('match_id, game_start_timestamp')
           .in('match_id', matchIds);
         for (const h of histRows || []) {
-          if (h.match_id && typeof h.game_start_timestamp === 'number' && h.game_start_timestamp > 0) {
-            playedAtByMatchId.set(String(h.match_id), new Date(h.game_start_timestamp).toISOString());
+          if (!h.match_id) continue;
+          const mid = String(h.match_id);
+          soloHistoryMatchIds.add(mid);
+          if (h.game_start_timestamp) {
+            const dt = new Date(h.game_start_timestamp);
+            if (!Number.isNaN(dt.getTime())) {
+              playedAtByMatchId.set(mid, dt.toISOString());
+            }
           }
         }
       }
 
       return NextResponse.json({
         mode: 'history',
-        analyses: (rows || []).map((row: any) => ({
-          matchId: row.match_id,
-          queueId: typeof row.queue_id === 'number' ? row.queue_id : null,
-          win: row.win,
-          champion: row.champion,
-          enemyChampion: row.enemy_champion,
-          role: row.role,
-          kda: `${row.kills}/${row.deaths}/${row.assists}`,
-          kdaRatio: row.kda_ratio === null ? 'Perfect' : String(row.kda_ratio),
-          csPerMin: String(row.cs_per_min),
-          visionPerMin: String(row.vision_per_min),
-          weaknesses: row.weaknesses || [],
-          advice: row.advice || '',
-          focus: row.focus,
-          focusAchieved: row.focus_achieved,
-          notes: row.notes || '',
-          playedAt: playedAtByMatchId.get(String(row.match_id)) || null,
-          createdAt: row.created_at,
-        })),
+        analyses: (rows || []).map((row: any) => {
+          const mid = String(row.match_id || '');
+          // soloq_match_history に実在する試合はソロキュー(420)を正とする
+          const resolvedQueueId = soloHistoryMatchIds.has(mid)
+            ? 420
+            : typeof row.queue_id === 'number'
+              ? row.queue_id
+              : null;
+          return {
+            matchId: row.match_id,
+            queueId: resolvedQueueId,
+            win: row.win,
+            champion: row.champion,
+            enemyChampion: row.enemy_champion,
+            role: row.role,
+            kda: `${row.kills}/${row.deaths}/${row.assists}`,
+            kdaRatio: row.kda_ratio === null ? 'Perfect' : String(row.kda_ratio),
+            csPerMin: String(row.cs_per_min),
+            visionPerMin: String(row.vision_per_min),
+            weaknesses: row.weaknesses || [],
+            advice: row.advice || '',
+            focus: row.focus,
+            focusAchieved: row.focus_achieved,
+            notes: row.notes || '',
+            playedAt: playedAtByMatchId.get(mid) || null,
+            createdAt: row.created_at,
+          };
+        }),
       });
     }
 

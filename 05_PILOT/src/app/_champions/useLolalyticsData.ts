@@ -77,6 +77,8 @@ export function useLolalyticsData(championId?: string, lane?: string) {
     }
 
     let isMounted = true;
+    // SPEC 56: チャンピオン/レーン切替直後に前チャンピオンのティア・勝率が一瞬見えるフリッカーを防止
+    setData(null);
     setLoading(true);
     setError(null);
 
@@ -108,5 +110,12 @@ export function useLolalyticsData(championId?: string, lane?: string) {
     };
   }, [championId, lane]);
 
-  return { data, loading, error };
+  const safeData =
+    data &&
+    championId &&
+    data.champion?.id?.toLowerCase() === championId.toLowerCase()
+      ? data
+      : null;
+
+  return { data: safeData, loading, error };
 }

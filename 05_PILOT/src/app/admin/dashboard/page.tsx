@@ -73,6 +73,11 @@ function calculateOverallHealth(stats: Stats): {
     { label: '戦術ライブラリ', score: kbScore, max: 25, desc: `${libCount}記事蓄積中` },
   ];
 
+  // SPEC 56: 辞典要更新率が50%以上（99%要更新等）のときは、総合スコアが高くても「HEALTHY」にせず ATTENTION に上限キャップする
+  if (stalePct >= 50) {
+    return { score: Math.min(total, 65), status: 'attention', label: '要更新あり (ATTENTION)', colorCls: 'text-amber-400', badgeCls: 'bg-amber-950/40 border-amber-600/70 text-amber-300', breakdown };
+  }
+
   if (total >= 90) {
     return { score: total, status: 'optimal', label: '絶好調 (OPTIMAL)', colorCls: 'text-emerald-400', badgeCls: 'bg-emerald-950/40 border-emerald-600/70 text-emerald-300', breakdown };
   }

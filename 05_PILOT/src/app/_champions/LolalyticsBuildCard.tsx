@@ -60,9 +60,12 @@ export default function LolalyticsBuildCard({
         <div className="space-y-3">
           {core1.length > 0 && (
             <div>
-              <div className="text-[11px] font-black text-zinc-400 mb-1.5 flex items-center gap-1">
-                <Zap size={12} className="text-amber-400" />
-                <span>1手目コア（1st Core）実測ランキング</span>
+              <div className="text-[11px] font-black text-zinc-400 mb-1.5 flex items-center justify-between gap-1 flex-wrap">
+                <span className="flex items-center gap-1">
+                  <Zap size={12} className="text-amber-400" />
+                  <span>1手目コア（1st Core）実測ランキング</span>
+                </span>
+                <span className="text-[9px] font-normal text-zinc-500">※1コア完成到達試合の勝率（2手目コンボとは集計母数が異なります）</span>
               </div>
               <div className="space-y-1">
                 {core1.slice(0, 3).map((entry, idx) => (

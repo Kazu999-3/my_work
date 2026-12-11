@@ -278,18 +278,34 @@ function cleanSinglePoint(raw: string): string {
   return s;
 }
 
+// SPEC 56: 対面と無関係な他チャンピオン（Jinx/Zeri等）の言及や途中切れ断片を除外して安全な1文を選ぶ
+const UNRELATED_SAMPLE_CHAMPS_RE = /\b(Jinx|Zeri|Vayne|Kaisa|Kai'Sa|Ezreal|Caitlyn|Lucian|Smolder)\b|ジンクス|ゼリ|ヴェイン/i;
+
+function pickCleanFactLine(lines: string[], myId: string, enemyId: string): string | null {
+  const allowSet = new Set([myId.toLowerCase(), enemyId.toLowerCase()]);
+  for (const raw of lines) {
+    const cleaned = cleanSinglePoint(raw);
+    if (!cleaned || cleaned.length < 10) continue;
+    // 途中切れ（句点・括弧閉じで終わらず不自然に短い断片）や無関係チャンプ言及を回避
+    const m = cleaned.match(UNRELATED_SAMPLE_CHAMPS_RE);
+    if (m && !allowSet.has(m[0].toLowerCase())) continue;
+    return cleaned;
+  }
+  return null;
+}
+
   // ③ 自分の詳細 facts
   const myDetail = resolveChampionDetail(myChampId);
   if (myDetail?.facts?.weaknesses && myDetail.facts.weaknesses.length > 0 && points.length < 3) {
-    const w = cleanSinglePoint(myDetail.facts.weaknesses[0]);
-    points.push(`【自陣の隙】${w}`);
+    const w = pickCleanFactLine(myDetail.facts.weaknesses, myChampId, enemyChampId);
+    if (w) points.push(`【自陣の隙】${w}`);
   }
 
   // ④ 敵の詳細 facts
   const enemyDetail = resolveChampionDetail(enemyChampId);
   if (enemyDetail?.facts?.strengths && enemyDetail.facts.strengths.length > 0 && points.length < 3) {
-    const s = cleanSinglePoint(enemyDetail.facts.strengths[0]);
-    points.push(`【敵の強み】${s}`);
+    const s = pickCleanFactLine(enemyDetail.facts.strengths, myChampId, enemyChampId);
+    if (s) points.push(`【敵の強み】${s}`);
   }
 
   // 不足時のフォールバック

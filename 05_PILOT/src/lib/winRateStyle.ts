@@ -30,10 +30,10 @@ export function formatWinRate(winRate: number | null | undefined, digits: 0 | 1 
 }
 
 export const TIER_COLOR_LEGEND: { tier: string; label: string; badgeCls: string }[] = [
-  { tier: 'S+', label: '最強', badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-500/50' },
-  { tier: 'S', label: '強', badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-600/40' },
-  { tier: 'A', label: '有力', badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-600/40' },
-  { tier: 'B', label: '標準', badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-600/40' },
-  { tier: 'C', label: '控えめ', badgeCls: 'bg-zinc-800 text-zinc-300 border-zinc-700' },
-  { tier: 'D', label: '不遇', badgeCls: 'bg-rose-950/50 text-rose-300 border-rose-800/60' },
+  { tier: 'S+', label: '最強 (T1)', badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-500/50' },
+  { tier: 'S', label: '強 (T1)', badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-600/40' },
+  { tier: 'A', label: '有力 (T2)', badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-600/40' },
+  { tier: 'B', label: '標準 (T3)', badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-600/40' },
+  { tier: 'C', label: '控えめ (T4)', badgeCls: 'bg-zinc-800 text-zinc-300 border-zinc-700' },
+  { tier: 'D', label: '不遇 (T5)', badgeCls: 'bg-rose-950/50 text-rose-300 border-rose-800/60' },
 ];

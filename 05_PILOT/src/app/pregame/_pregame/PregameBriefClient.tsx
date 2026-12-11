@@ -823,22 +823,14 @@ export default function PregameBriefClient() {
                   ? 'bg-amber-950/35 text-amber-200 border-amber-700/60'
                   : 'bg-zinc-800/80 text-zinc-400 border-zinc-700';
 
-              const gankAxisLabel =
+              // SPEC 56: 優先度と成功しやすさの二重バッジを1つに統合
+              const gankUnifiedLabel =
                 g.status === '狙い目'
-                  ? 'ガンク成功しやすさ：高（狙い目）'
+                  ? '優先度：高（狙い目）'
                   : g.status === '危険'
-                  ? 'ガンク成功しやすさ：低（危険）'
+                  ? '優先度：低（危険）'
                   : g.status === '普通'
-                  ? 'ガンク成功しやすさ：中（状況次第）'
-                  : 'ガンク成功しやすさ：未判定';
-
-              const gankPriorityBadge =
-                g.status === '狙い目'
-                  ? '優先度：高'
-                  : g.status === '普通'
-                  ? '優先度：中'
-                  : g.status === '危険'
-                  ? '優先度：低'
+                  ? '優先度：中（状況次第）'
                   : '優先度：未判定';
 
               return (
@@ -848,14 +840,9 @@ export default function PregameBriefClient() {
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-1 flex-wrap">
-                      <span className="text-xs font-black text-zinc-200 flex items-center gap-1.5">
-                        <span>{g.laneLabel}</span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">
-                          {gankPriorityBadge}
-                        </span>
-                      </span>
+                      <span className="text-xs font-black text-zinc-200">{g.laneLabel}</span>
                       <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${badgeClass}`}>
-                        {gankAxisLabel}
+                        {gankUnifiedLabel}
                       </span>
                     </div>
 

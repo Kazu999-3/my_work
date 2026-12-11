@@ -47,7 +47,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                       : `現行パッチ ${String(laneMeta.patch).replace(/^1(\d)\./, "2$1.")}`}
                   </span>
                 )}
-                <span>ティア目安: T1=S+ / T2=S / T3=A / T4-5=B</span>
+                <span>ティア対応: T1=S+・S / T2=A / T3=B / T4=C / T5=D</span>
                 <span>※各詳細画面で辞典の更新パッチ鮮度を確認できます</span>
               </div>
             </div>
