@@ -60,6 +60,12 @@ const TERM_REPLACEMENTS: [RegExp, string][] = [
   [/\bStormsurge\b/gi, 'ストームサージ'],
   [/\bEclipse\b/g, '赤月の刃'],
   [/\bDragon\b/g, 'ドラゴン'],
+  [/^\s*#+\s*Summary\b/gim, '### 要約'],
+  [/^\s*#+\s*Weaknesses\b/gim, '### 弱点・課題'],
+  [/^\s*#+\s*Action\s+Plan\b/gim, '### 次戦アクション'],
+  [/^\s*#+\s*Overview\b/gim, '### 全体振り返り'],
+  [/^\s*#+\s*Next\s+Match\b/gim, '### 次の試合の意識点'],
+  [/^\s*#+\s*Key\s+Takeaways\b/gim, '### 重要ポイント'],
 ];
 
 export function localizeCoachText(text?: string | null): string {

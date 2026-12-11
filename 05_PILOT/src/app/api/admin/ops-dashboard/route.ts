@@ -167,19 +167,31 @@ export async function GET() {
       if (row.champion) factsMap.set(String(row.champion).toLowerCase(), row);
     }
 
+    const normPatchParts = (raw: string) => {
+      const s = String(raw || '').trim().replace(/^1(\d)\./, '2$1.');
+      const [maj, min] = s.split('.').map((n) => parseInt(n, 10));
+      return Number.isFinite(maj) && Number.isFinite(min) ? { maj, min } : null;
+    };
+    const curParts = normPatchParts(currentPatch);
+    const isPatchFresh = (raw: string) => {
+      const p = normPatchParts(raw);
+      if (!p || !curParts) return false;
+      if (p.maj === curParts.maj) return Math.abs(curParts.min - p.min) <= 2;
+      return false;
+    };
+
     const dictHealth = { verified: 0, aiGenerated: 0, stale: 0 };
     for (const c of summaryChampions) {
       const champId = String(c.id || '').toLowerCase();
       const row = factsMap.get(champId);
       const conf = row?.confidence || 'ai_generated';
-      const p = String(row?.patch || '').split('.').slice(0, 2).join('.');
-      const isLatestPatch = p === currentPatch;
+      const isWithinFreshWindow = isPatchFresh(String(row?.patch || ''));
       const hasContent = !!(row?.strengths && String(row.strengths).trim());
 
       if (conf === 'verified') {
         dictHealth.verified++;
-      } else if (!hasContent || !isLatestPatch || conf === 'stale') {
-        dictHealth.stale++; // 🔴 要更新（旧パッチまたは本文なし）
+      } else if (!hasContent || !isWithinFreshWindow || conf === 'stale') {
+        dictHealth.stale++; // 🔴 要更新（3パッチ以上前または本文なし）
       } else {
         dictHealth.aiGenerated++;
       }

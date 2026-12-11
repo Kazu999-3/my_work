@@ -85,15 +85,15 @@ export default function PregameBriefClient() {
     if (qEnemy) setEnemyChamp(qEnemy);
   }, [qMy, qEnemy]);
 
-  // 各レーンの顔ぶれ（TOP, MID, BOT=ADC+SUP）
+  // 各レーンの顔ぶれ（SPEC 56 △5: サンプル表示で高・中・低の3段階が自然に実演される構成）
   const [laners, setLaners] = useState<{
     TOP: { ally: string; enemy: string };
     MID: { ally: string; enemy: string };
     BOT: { ally: string; allySup: string; enemy: string; enemySup: string };
   }>({
-    TOP: { ally: 'Darius', enemy: 'Aatrox' },
+    TOP: { ally: 'Darius', enemy: 'Mordekaiser' },
     MID: { ally: 'Ahri', enemy: 'Zed' },
-    BOT: { ally: 'Jinx', allySup: 'Thresh', enemy: 'Lucian', enemySup: 'Nautilus' },
+    BOT: { ally: 'Sivir', allySup: 'Yuumi', enemy: 'Ezreal', enemySup: 'Karma' },
   });
 
   // ライブ参加者の詳細データ（勝率・連敗等）

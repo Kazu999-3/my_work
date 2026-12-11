@@ -55,9 +55,9 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // SPEC 56 (△1): soloq_match_history 外の試合（フレックス／ノーマル）も最新最大5件まで Riot API から試合日時・キューを安全補完
+      // SPEC 56 (△2): soloq_match_history 外の試合（フレックス／ノーマル）も最新最大15件まで Riot API から試合日時・キューを安全補完
       const resolvedQueueByMatchId = new Map<string, number>();
-      const missingTimeIds = matchIds.filter((id: string) => !playedAtByMatchId.has(String(id))).slice(0, 5);
+      const missingTimeIds = matchIds.filter((id: string) => !playedAtByMatchId.has(String(id))).slice(0, 15);
       if (missingTimeIds.length > 0) {
         const fetched = await Promise.all(
           missingTimeIds.map((id: string) => fetchMatchDetails(String(id), apiKey).catch(() => null)),

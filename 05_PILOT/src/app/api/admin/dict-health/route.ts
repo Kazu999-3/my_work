@@ -38,12 +38,24 @@ export async function GET(req: Request) {
     let aiGeneratedCount = 0;
     let staleCount = 0;
 
-    // 正本173体を基準に集計
+    const normPatchParts = (raw: string) => {
+      const s = String(raw || '').trim().replace(/^1(\d)\./, '2$1.');
+      const [maj, min] = s.split('.').map((n) => parseInt(n, 10));
+      return Number.isFinite(maj) && Number.isFinite(min) ? { maj, min } : null;
+    };
+    const curParts = normPatchParts(currentPatch);
+    const isPatchFresh = (raw: string) => {
+      const p = normPatchParts(raw);
+      if (!p || !curParts) return false;
+      if (p.maj === curParts.maj) return Math.abs(curParts.min - p.min) <= 2;
+      return false;
+    };
+
+    // 正本173体を基準に集計（SPEC 56 △4: 16.xx→26.xx正規化＋2パッチ以内を有効扱いへ統一）
     const list = summaryChampions.map((sc: any) => {
       const f = factMap.get(String(sc.id).toLowerCase()) || {};
-      const p = (f.patch || '').split('.').slice(0, 2).join('.');
-      const isLatestPatch = p === currentPatch;
-      const isOldPatch = Boolean(p && !isLatestPatch);
+      const isLatestPatch = isPatchFresh(String(f.patch || ''));
+      const isOldPatch = Boolean(f.patch && !isLatestPatch);
       const conf = f.confidence || 'ai_generated';
       const hasContent = !!f.strengths;
 

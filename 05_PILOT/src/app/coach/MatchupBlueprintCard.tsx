@@ -306,7 +306,12 @@ export default function MatchupBlueprintCard({
         {/* 結論サマリー（1行×3フェーズ） */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           {blueprint.phases.map((p) => {
-            const cleanText = (t: string) => t.replace(/[（(][A-Za-z][A-Za-z0-9'\s.-]{1,20}[）)]/g, '');
+            const cleanText = (t: string) =>
+              t
+                .replace(/[（(][A-Za-z][A-Za-z0-9'\s.-]{1,20}[）)]/g, '')
+                .replace(/^[・、。,\s]+/, '')
+                .replace(/^(また、|さらに、|そして、|で、|を、)/, '')
+                .trim();
             return (
             <div
               key={p.phase}

@@ -167,34 +167,42 @@ export async function GET(req: NextRequest) {
           const seenMatchIds = new Set<string>();
           const mergedRows: CoachAnalysisSummaryRow[] = [];
           for (const r of (data || []) as any[]) {
-            if (r.match_id) seenMatchIds.add(String(r.match_id));
-            mergedRows.push({
-              champion: r.champion,
-              enemy_champion: r.enemy_champion,
-              win: r.win,
-              queue_id: r.queue_id,
-            });
+            // SPEC 56 (×1): enemy_champion が揃っている行のみ既取得扱いとし、欠損行はRiot実試合から補完させる
+            if (r.match_id && r.enemy_champion) {
+              seenMatchIds.add(String(r.match_id));
+            }
+            if (r.enemy_champion) {
+              mergedRows.push({
+                champion: r.champion,
+                enemy_champion: r.enemy_champion,
+                win: r.win,
+                queue_id: r.queue_id,
+              });
+            }
           }
 
-          // SPEC 56: coach_analyses に未登録の直近実試合も Riot API から補完して実試合と一致させる（最大20試合・失敗時スキップ）
+          // SPEC 56 (×1): 直近50試合から最大30試合を10件チャンク並列で安全補完し、実試合（ジャーヴァンⅣ vs ヴィエゴ等）と一致させる
           try {
-            const recentIds = await fetchRecentMatchIds(puuid, apiKey, 20);
-            const missingIds = recentIds.filter((id) => !seenMatchIds.has(id)).slice(0, 12);
-            const details = await Promise.all(
-              missingIds.map((id) => fetchMatchDetails(id, apiKey).catch(() => null)),
-            );
-            for (const d of details) {
-              if (!d || !Array.isArray(d.participants)) continue;
-              const me = d.participants.find((p) => p.puuid === puuid);
-              if (!me) continue;
-              const opp = d.participants.find((p) => p.teamId !== me.teamId && p.lane === me.lane);
-              if (!opp) continue;
-              mergedRows.push({
-                champion: me.championName,
-                enemy_champion: opp.championName,
-                win: me.win,
-                queue_id: (d as any).queueId ?? 420,
-              });
+            const recentIds = await fetchRecentMatchIds(puuid, apiKey, 50);
+            const missingIds = recentIds.filter((id) => !seenMatchIds.has(id)).slice(0, 30);
+            for (let i = 0; i < missingIds.length; i += 10) {
+              const chunk = missingIds.slice(i, i + 10);
+              const details = await Promise.all(
+                chunk.map((id) => fetchMatchDetails(id, apiKey).catch(() => null)),
+              );
+              for (const d of details) {
+                if (!d || !Array.isArray(d.participants)) continue;
+                const me = d.participants.find((p) => p.puuid === puuid);
+                if (!me) continue;
+                const opp = d.participants.find((p) => p.teamId !== me.teamId && p.lane === me.lane);
+                if (!opp) continue;
+                mergedRows.push({
+                  champion: me.championName,
+                  enemy_champion: opp.championName,
+                  win: me.win,
+                  queue_id: (d as any).queueId ?? 420,
+                });
+              }
             }
           } catch (riotErr) {
             console.warn('[mypool/counters] 直近実試合の補完スキップ:', riotErr);
