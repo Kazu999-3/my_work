@@ -63,6 +63,9 @@ class SovereignSentinel:
         
         # 拡張子を限定（ソースコード・テキスト）
         target_extensions = {".py", ".js", ".gs", ".json", ".md", ".txt"}
+        # パッケージマネージャのlockfileは自動生成され、integrityハッシュ(Base64等)が
+        # APIキー等の正規表現パターンに偶然一致して誤検知を起こすため、機密スキャンから除外する
+        ignored_lockfiles = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
         
         for file_path in ROOT_DIR.rglob("*"):
             if not file_path.is_file():
@@ -71,6 +74,8 @@ class SovereignSentinel:
                 continue
             if file_path.name == ".env":
                 continue # .env 内にある分には正しい
+            if file_path.name in ignored_lockfiles:
+                continue # lockfileのintegrityハッシュ等による誤検知を防止
             if file_path.suffix not in target_extensions:
                 continue
                 
