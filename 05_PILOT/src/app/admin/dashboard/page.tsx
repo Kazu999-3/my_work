@@ -57,26 +57,29 @@ function calculateOverallHealth(stats: Stats): {
 } {
   const failed24h = stats.tasks24h.failed;
   const taskScore = failed24h === 0 ? 25 : failed24h <= 2 ? 18 : failed24h <= 5 ? 10 : 0;
-  const naCount = stats.needsAttention.failedTasks.length + (stats.needsAttention.youtubeErrorCount > 0 ? 1 : 0);
-  const errorScore = naCount === 0 ? 25 : naCount === 1 ? 15 : naCount <= 3 ? 8 : 0;
   const totalDict = stats.dictHealth.verified + stats.dictHealth.aiGenerated + stats.dictHealth.stale;
   const stalePct = totalDict > 0 ? (stats.dictHealth.stale / totalDict) * 100 : 0;
-  const dictScore = stalePct <= 5 ? 25 : stalePct <= 20 ? 20 : stalePct <= 40 ? 12 : 5;
+  // SPEC 56 (×2): 未承認記事・辞典メンテナンス（要更新50%以上）も要対応アラートに含め、
+  // 総合スコア＝内訳4項目の厳密合計とする（キャップによる不一致を根絶）
+  const pendingCount = stats.pendingReviews ?? 0;
+  const hasDictMaintenanceAlert = stalePct >= 50;
+  const naCount =
+    stats.needsAttention.failedTasks.length +
+    (stats.needsAttention.youtubeErrorCount > 0 ? 1 : 0) +
+    (pendingCount > 0 ? 1 : 0) +
+    (hasDictMaintenanceAlert ? 1 : 0);
+  const errorScore = naCount === 0 ? 25 : naCount === 1 ? 15 : naCount === 2 ? 10 : naCount <= 4 ? 5 : 0;
+  const dictScore = stalePct <= 5 ? 25 : stalePct <= 20 ? 20 : stalePct <= 40 ? 12 : stalePct < 80 ? 5 : 0;
   const libCount = stats.knowledge.library;
   const kbScore = libCount >= 50 ? 25 : libCount >= 20 ? 20 : libCount >= 5 ? 15 : 10;
   const total = taskScore + errorScore + dictScore + kbScore;
 
   const breakdown = [
     { label: 'タスク実績', score: taskScore, max: 25, desc: failed24h === 0 ? '直近24h失敗なし' : `${failed24h}件失敗` },
-    { label: '要対応アラート', score: errorScore, max: 25, desc: naCount === 0 ? 'アラートゼロ' : `${naCount}件のアラート` },
+    { label: '要対応アラート', score: errorScore, max: 25, desc: naCount === 0 ? 'アラートゼロ' : `${naCount}件の要対応（失敗/未承認/辞典）` },
     { label: '辞典の鮮度', score: dictScore, max: 25, desc: `要更新率 ${Math.round(stalePct)}%` },
     { label: '戦術ライブラリ', score: kbScore, max: 25, desc: `${libCount}記事蓄積中` },
   ];
-
-  // SPEC 56: 辞典要更新率が50%以上（99%要更新等）のときは、総合スコアが高くても「HEALTHY」にせず ATTENTION に上限キャップする
-  if (stalePct >= 50) {
-    return { score: Math.min(total, 65), status: 'attention', label: '要更新あり (ATTENTION)', colorCls: 'text-amber-400', badgeCls: 'bg-amber-950/40 border-amber-600/70 text-amber-300', breakdown };
-  }
 
   if (total >= 90) {
     return { score: total, status: 'optimal', label: '絶好調 (OPTIMAL)', colorCls: 'text-emerald-400', badgeCls: 'bg-emerald-950/40 border-emerald-600/70 text-emerald-300', breakdown };
@@ -214,7 +217,12 @@ export default function OpsDashboardPage() {
   };
 
   const na = stats?.needsAttention;
-  const hasAttention = !!na && (na.failedTasks.length > 0 || na.youtubeErrorCount > 0);
+  const hasAttention =
+    !!na &&
+    (na.failedTasks.length > 0 ||
+      na.youtubeErrorCount > 0 ||
+      (stats?.pendingReviews ?? 0) > 0 ||
+      (stats?.dictHealth?.stale ?? 0) > 0);
   const bet = stats?.casino.pendingBet;
   const betTotal = bet ? bet.blueAmount + bet.redAmount : 0;
   const bluePct = betTotal > 0 && bet ? Math.round((bet.blueAmount / betTotal) * 100) : 50;
@@ -363,6 +371,18 @@ export default function OpsDashboardPage() {
                   <Link href="/admin/youtube" className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-rose-800/40 hover:border-rose-700 text-xs">
                     <span className="font-bold text-white">YouTube動画キューのエラー（{na!.youtubeErrorCount}件）</span>
                     <span className="font-bold text-rose-400">YouTube解析へ →</span>
+                  </Link>
+                )}
+                {(stats.pendingReviews ?? 0) > 0 && (
+                  <Link href="/admin/review" className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-amber-800/50 hover:border-amber-600 text-xs">
+                    <span className="font-bold text-white">未承認の記事・知見（{stats.pendingReviews}件）</span>
+                    <span className="font-bold text-amber-400">記事承認へ →</span>
+                  </Link>
+                )}
+                {stats.dictHealth.stale > 0 && (
+                  <Link href="/admin/dict-maintenance" className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-amber-800/50 hover:border-amber-600 text-xs">
+                    <span className="font-bold text-white">辞典メンテナンス：要更新データ（{stats.dictHealth.stale}体）</span>
+                    <span className="font-bold text-amber-400">辞書メンテナンスへ →</span>
                   </Link>
                 )}
               </div>

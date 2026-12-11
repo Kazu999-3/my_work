@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { fetchPuuidByRiotId } from '@/lib/riot';
+import { fetchPuuidByRiotId, fetchMatchDetails } from '@/lib/riot';
 import { callGemini } from '@/lib/geminiClient';
 import { computeTrendAggregates, formatMainRoleLine, formatDeathContextBlock } from '@/lib/coachTrends';
 import { auditPlayerHabits, DeathEvent } from '@/lib/coachHabitBreaker';
@@ -55,16 +55,37 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // SPEC 56 (△1): soloq_match_history 外の試合（フレックス／ノーマル）も最新最大5件まで Riot API から試合日時・キューを安全補完
+      const resolvedQueueByMatchId = new Map<string, number>();
+      const missingTimeIds = matchIds.filter((id: string) => !playedAtByMatchId.has(String(id))).slice(0, 5);
+      if (missingTimeIds.length > 0) {
+        const fetched = await Promise.all(
+          missingTimeIds.map((id: string) => fetchMatchDetails(String(id), apiKey).catch(() => null)),
+        );
+        for (const d of fetched) {
+          if (!d?.matchId) continue;
+          const mid = String(d.matchId);
+          if (typeof d.gameStartTimestamp === 'number' && d.gameStartTimestamp > 0) {
+            playedAtByMatchId.set(mid, new Date(d.gameStartTimestamp).toISOString());
+          }
+          if (typeof (d as any).queueId === 'number') {
+            resolvedQueueByMatchId.set(mid, (d as any).queueId);
+          }
+        }
+      }
+
       return NextResponse.json({
         mode: 'history',
         analyses: (rows || []).map((row: any) => {
           const mid = String(row.match_id || '');
-          // soloq_match_history に実在する試合はソロキュー(420)を正とする
+          // soloq_match_history に実在する試合はソロキュー(420)、次にRiot実測queueId、最後にDB値を正とする
           const resolvedQueueId = soloHistoryMatchIds.has(mid)
             ? 420
-            : typeof row.queue_id === 'number'
-              ? row.queue_id
-              : null;
+            : resolvedQueueByMatchId.has(mid)
+              ? resolvedQueueByMatchId.get(mid)!
+              : typeof row.queue_id === 'number'
+                ? row.queue_id
+                : null;
           return {
             matchId: row.match_id,
             queueId: resolvedQueueId,

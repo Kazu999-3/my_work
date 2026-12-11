@@ -68,6 +68,7 @@ export interface QueueWinLoss {
 export interface PersonalMatchupRecord {
   solo: QueueWinLoss;
   flex: QueueWinLoss;
+  normal?: QueueWinLoss;
   totalGames: number;
 }
 
@@ -148,6 +149,7 @@ export function aggregatePersonalMatchupRecord(
 ): PersonalMatchupRecord {
   const solo: QueueWinLoss = { wins: 0, losses: 0, games: 0 };
   const flex: QueueWinLoss = { wins: 0, losses: 0, games: 0 };
+  const normal: QueueWinLoss = { wins: 0, losses: 0, games: 0 };
 
   const enemyAliases = enemyJpName ? [enemyJpName] : [];
 
@@ -155,7 +157,9 @@ export function aggregatePersonalMatchupRecord(
     if (!matchesChampionName(r.champion, myChamp.id, myChamp.aliases)) continue;
     if (!matchesChampionName(r.enemy_champion, enemyId, enemyAliases)) continue;
 
-    const bucket = r.queue_id === 440 ? flex : solo;
+    const q = r.queue_id;
+    const isNormal = q === 400 || q === 430 || q === 480 || q === 490;
+    const bucket = q === 440 ? flex : isNormal ? normal : solo;
     bucket.games += 1;
     if (r.win === true) bucket.wins += 1;
     else if (r.win === false) bucket.losses += 1;
@@ -164,7 +168,8 @@ export function aggregatePersonalMatchupRecord(
   return {
     solo,
     flex,
-    totalGames: solo.games + flex.games,
+    normal,
+    totalGames: solo.games + flex.games + normal.games,
   };
 }
 

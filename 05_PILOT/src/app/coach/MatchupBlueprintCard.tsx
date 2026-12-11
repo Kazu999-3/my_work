@@ -318,10 +318,10 @@ export default function MatchupBlueprintCard({
                 </span>
                 <span className="text-[10px] font-bold text-zinc-400">{formatBadgeLabel(p.badge)}</span>
               </div>
-              <h4 className="text-xs font-black text-white leading-snug">{cleanText(p.title)}</h4>
+              <h4 className="text-xs font-black text-white leading-snug">{localizeCoachText(cleanText(p.title))}</h4>
               <p className="text-[11px] text-emerald-400 leading-snug">
                 <CheckCircle2 className="w-3 h-3 inline mr-1 -mt-0.5" />
-                {cleanText(p.win_trigger)}
+                {localizeCoachText(cleanText(p.win_trigger))}
               </p>
             </div>
             );
@@ -343,13 +343,13 @@ export default function MatchupBlueprintCard({
           <div className="pt-3 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {blueprint.phases.map((p) => {
-                const { action, reason } = splitActionAndReason(p.action);
+                const { action, reason } = splitActionAndReason(localizeCoachText(p.action));
                 return (
                 <div
                   key={`detail-${p.phase}`}
                   className="p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-1.5"
                 >
-                  <div className="text-[11px] font-black text-amber-300">{formatPhaseLabel(p.phase)}: {p.title}</div>
+                  <div className="text-[11px] font-black text-amber-300">{formatPhaseLabel(p.phase)}: {localizeCoachText(p.title)}</div>
                   <p className="text-[11px] font-bold text-zinc-100 leading-relaxed">{action}</p>
                   {reason && (
                     <p className="text-[11px] text-zinc-400 leading-relaxed">{reason}</p>

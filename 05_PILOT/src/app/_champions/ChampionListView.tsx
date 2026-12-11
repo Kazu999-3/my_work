@@ -145,9 +145,9 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
               </div>
               <div className="flex items-center gap-1 flex-wrap">
                 <span className="text-[10px] text-zinc-500">ティア凡例:</span>
-                {TIER_COLOR_LEGEND.slice(0, 4).map((t) => (
-                  <span key={t.tier} className={`text-[9px] px-1.5 py-0.5 rounded border font-black ${t.badgeCls}`}>
-                    {t.tier}
+                {TIER_COLOR_LEGEND.map((t) => (
+                  <span key={t.tier} className={`text-[10px] px-1.5 py-0.5 rounded border font-black ${t.badgeCls}`} title={t.label}>
+                    {t.tier} <span className="font-normal opacity-80">{t.label}</span>
                   </span>
                 ))}
               </div>

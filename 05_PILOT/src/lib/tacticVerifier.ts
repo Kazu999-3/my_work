@@ -6,6 +6,8 @@
  * 遵守スコア（Compliance Score）と勝敗との相関を言語化する。
  */
 
+import { getVisionPerMinTarget } from './visionTarget';
+
 export interface TacticRuleCheck {
   id: string;
   category: 'VISION' | 'EARLY_SAFETY' | 'OBJECTIVE' | 'FARMING' | 'DEATH_SPIKE';
@@ -85,7 +87,7 @@ export function verifyMatchTactics(
   });
 
   // ============================================================
-  // ルール2: 【視界管理】初手ワード（3分以内）の設置と分間視界スコア
+    // ルール2: 【視界管理】初手ワード（3分以内）の設置と分間視界スコア
   // ============================================================
   let firstWardPlacedAtMs: number | null = null;
   for (let i = 0; i < Math.min(frames.length, 4); i++) {
@@ -100,7 +102,8 @@ export function verifyMatchTactics(
   }
 
   const visionPerMin = (participant.visionScore || 0) / durationMin;
-  const visionComplied = firstWardPlacedAtMs !== null && firstWardPlacedAtMs <= 200000 && visionPerMin >= 0.7;
+  const visionTarget = getVisionPerMinTarget(participant.lane).target;
+  const visionComplied = firstWardPlacedAtMs !== null && firstWardPlacedAtMs <= 200000 && visionPerMin >= visionTarget;
   const firstWardMinSec = firstWardPlacedAtMs
     ? `${Math.floor(firstWardPlacedAtMs / 60000)}:${String(Math.floor((firstWardPlacedAtMs % 60000) / 1000)).padStart(2, '0')}`
     : '未設置';
@@ -112,7 +115,7 @@ export function verifyMatchTactics(
     description: '敵JGの3分前後ガンクを防ぐ初手ワード設置と視界確保',
     complied: visionComplied,
     scoreImpact: visionComplied ? 25 : (firstWardPlacedAtMs !== null ? 15 : 0),
-    evidence: `初手ワード設置時刻: ${firstWardMinSec} / 分間視界: ${visionPerMin.toFixed(2)} (基準: 0.7以上)`,
+    evidence: `初手ワード設置時刻: ${firstWardMinSec} / 分間視界: ${visionPerMin.toFixed(2)} (基準: ${visionTarget.toFixed(1)}以上)`,
   });
 
   // ============================================================

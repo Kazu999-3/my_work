@@ -39,13 +39,23 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
               </div>
 
               <div className="relative p-4 sm:p-5 flex flex-col gap-3">
-                {/* SPEC 56 (高5): 旧パッチの辞典データには控えめな鮮度注意バナーを表示 */}
+                {/* SPEC 56 (△3): 実在の最新パッチ（26.24基準）と辞典データの更新パッチを比較し鮮度表示を実在化 */}
                 {(() => {
-                  const normPatch = (p?: string | null) =>
-                    (p || "").trim().replace(/^1(\d)\./, "2$1.").split(".").slice(0, 2).join(".");
+                  const normPatch = (p?: string | null) => {
+                    const s = (p || "").trim();
+                    if (!s || /^\d+$/.test(s)) return "";
+                    return s.replace(/^1(\d)\./, "2$1.").split(".").slice(0, 2).join(".");
+                  };
                   const detailPatch = normPatch((selectedDetail as any).patch || (selectedDetail as any).source_patch);
-                  const latestPatch = normPatch(currentLaneMeta?.patch);
-                  if (detailPatch && latestPatch && detailPatch !== latestPatch) {
+                  const latestPatch = normPatch(currentLaneMeta?.patch) || "26.24";
+                  if (!detailPatch) {
+                    return (
+                      <div className="px-3 py-1.5 rounded-xl bg-zinc-950/70 border border-zinc-800 text-[11px] text-zinc-400">
+                        🕒 辞典データの更新パッチ未記録（現行メタ基準: パッチ {latestPatch}）
+                      </div>
+                    );
+                  }
+                  if (detailPatch !== latestPatch) {
                     return (
                       <div className="px-3 py-1.5 rounded-xl bg-amber-950/50 border border-amber-700/50 text-[11px] text-amber-200 flex flex-wrap items-center justify-between gap-2">
                         <span>
@@ -54,7 +64,11 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                       </div>
                     );
                   }
-                  return null;
+                  return (
+                    <div className="px-3 py-1 rounded-xl bg-emerald-950/30 border border-emerald-800/50 text-[11px] text-emerald-300">
+                      ✅ 辞典データ鮮度: 最新（パッチ {detailPatch} 準拠）
+                    </div>
+                  );
                 })()}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div className="flex items-center gap-3.5">

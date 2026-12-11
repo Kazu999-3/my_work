@@ -355,6 +355,11 @@ export default function MyPoolCountersClient() {
                                     フレックス: {counter.personal.flex.wins}勝{counter.personal.flex.losses}敗 ({counter.personal.flex.games}戦)
                                   </span>
                                 )}
+                                {counter.personal.normal && counter.personal.normal.games > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-teal-950/60 border border-teal-700/70 text-teal-200 font-mono">
+                                    ノーマル: {counter.personal.normal.wins}勝{counter.personal.normal.losses}敗 ({counter.personal.normal.games}戦)
+                                  </span>
+                                )}
                               </div>
                           </div>
                           )}

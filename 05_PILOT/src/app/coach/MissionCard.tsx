@@ -124,7 +124,8 @@ export default function MissionCard({ riotId }: { riotId: string }) {
             <p className="text-lg font-black text-amber-300 mt-0.5">{describeTarget(m.metric, Number(m.target))}</p>
             <p className="text-[11px] text-stone-400 mt-1">
               直近平均 {m.baseline ?? '-'}
-              {m.benchmark != null && <> ／ 目標ランク{m.target_tier ? `（${formatRankJa(m.target_tier)}）` : ''}平均 {Number(m.benchmark)}</>}
+              {m.benchmark != null && <> ／ 最終目標（{m.target_tier ? formatRankJa(m.target_tier) : '目標ランク'}平均） {Number(m.benchmark)}</>}
+              <span className="text-stone-500 ml-1">※この課題は段階ステップ目標</span>
             </p>
           </div>
           <p className="text-xs text-stone-300"><span className="text-stone-500">意識すること: </span>{def.focus}</p>
