@@ -44,6 +44,7 @@ export async function proxy(request: NextRequest) {
     '/api/knowledge/integrate',
     '/api/knowledge/review',
     '/api/youtube/playlist/add',
+    '/api/youtube/scout-champion',
     '/api/champions/optimize',
     '/api/lane-guides/optimize',
     '/api/admin/tasks/auto-retry',

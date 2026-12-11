@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { safeTimingCompare } from '@/lib/tokenAuth';
+import { safeTimingCompare, verifyToken } from '@/lib/tokenAuth';
 import {
   generateDailyDigest,
   getJstDayUtcRange,
@@ -14,10 +14,16 @@ export const maxDuration = 60;
 
 function hasValidDigestSecret(req: NextRequest): boolean {
   const expected = (process.env.PILOT_DIGEST_SECRET || '').trim();
-  if (!expected) return false;
   const provided = (req.headers.get('x-digest-secret') || '').trim();
-  if (!provided) return false;
-  return safeTimingCompare(provided, expected);
+  if (expected && provided && safeTimingCompare(provided, expected)) {
+    return true;
+  }
+  const auth = req.headers.get('authorization') || '';
+  if (auth.startsWith('Bearer ')) {
+    const token = auth.slice(7).trim();
+    if (verifyToken(token)) return true;
+  }
+  return false;
 }
 
 export async function GET(req: NextRequest) {

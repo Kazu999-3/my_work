@@ -178,6 +178,19 @@ jobs:
               print(f"::warning::Discord 通知に失敗しましたが自動承認自体は完了しています: {e}")
           PY
 
+      - name: Pre-generate yesterday daily digest
+        if: inputs.dry_run != true
+        continue-on-error: true
+        env:
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
+        run: |
+          if [ -z "$PILOT_TOKEN" ]; then exit 0; fi
+          RES=$(curl -sS --max-time 60 -w "\n%{http_code}" \
+            "https://ktm-pilot.vercel.app/api/digest" \
+            -H "Authorization: Bearer $PILOT_TOKEN")
+          CODE=$(echo "$RES" | tail -n 1)
+          echo "daily digest pre-generate HTTP $CODE"
+
       - name: 失敗をIssueで通知
         if: failure()
         env:

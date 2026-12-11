@@ -1,5 +1,29 @@
 ## 📅 2026-12-12（土）
 
+### 🚀 【05_PILOT / GitHub Actions】完全自動化追加3本柱（未開拓チャンプ自動スカウト・ダイジェスト毎朝事前生成・パッチ/週次辞典データ自動同期）を実装（06:00 JST）
+
+**概要**:
+先ほどの②〜⑤に続き、最後まで残っていた手動運用ポイント3点（未開拓チャンプスカウト、前日ダイジェスト生成、パッチ更新/週次の辞典データ同期・再デプロイ）を自動化した。
+
+1. **未開拓チャンピオンの自動スカウト補給（`.github/workflows/youtube-scout-weekly.yml` / `05_PILOT/src/proxy.ts`）**:
+   - 毎週火・金 05:17 JST に `GET /api/youtube/scout-champion`（Bearer 認証許可追加）で記事0件の未開拓チャンプ上位3体を取得し、Actions 上の `yt-dlp` で解説動画を検索して Supabase `youtube_queue` へ自動登録＋Discord 通知。
+2. **前日解析ダイジェストの毎朝事前生成（`05_PILOT/src/app/api/digest/route.ts` / `knowledge-auto-approve.yml`）**:
+   - `hasValidDigestSecret` で `PILOT_SECRET_TOKEN` の Bearer 認証も受け付けるよう拡張し、毎朝 06:17 JST の自動承認完了直後に `/api/digest` を自動実行して前日ダイジェストを事前保存。
+3. **パッチ更新時＆週次の辞典データ自動同期・再デプロイ（`patch-watchdog.yml` / `knowledge-weekly-optimize.yml`）**:
+   - `patch-watchdog.yml` で新パッチ検知時のみ `05_PILOT/src/data/current_patch.json` へコピーし、`[skip ci]` なしでコミット＆プッシュ（Vercel 自動再デプロイ発火）。
+   - `knowledge-weekly-optimize.yml` の末尾で `compile_champions.mjs --force-sync` を週1回実行し、`champions_summary.json` / `champions_detail_map.json` / `note_drafts.json` を自動同期・プッシュ。
+4. **検証結果**:
+   - `05_PILOT`: 単体テスト 199/199 合格、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. Vercel サーバーレス関数内で `yt-dlp` バイナリを直接叩く処理は本番環境で動かないため、対象リスト取得だけ API に任せ、動画検索とキュー登録は `yt-dlp` が入る GitHub Actions 側で完結させるのが確実。
+2. ダイジェスト事前生成は「自動承認の直後」に同じワークフロー内で繋ぐことで、その日に自動承認された記事も漏らさず当日のダイジェストへ反映できる。
+3. パッチ監視コミットは通常時 `[skip ci]` でビルド浪費を抑えつつ、`current_patch.json` が変わった時だけ `[skip ci]` を外すことで新パッチ時のみ確実に再デプロイできる。
+
+- `[要検証]`: 次回のパッチ更新または各ワークフローの手動実行（`workflow_dispatch`）で、スカウト・ダイジェスト事前生成・週次同期が正常完走すること。
+- `[継続ウォッチ]`: 週2回の自動スカウトで記事0件チャンピオンが着実に減っていくこと。
+- `[発信候補]`: なし（完全自動化基盤整備）。
+
 ### ⚡ 【05_PILOT / GitHub Actions】完全自動化4本柱（パッチ自動同期・週次教本最適化・複数チャンプ自動分解・一時エラー自動リトライ）を実装（05:50 JST）
 
 **概要**:

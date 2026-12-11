@@ -20,6 +20,7 @@ on:
         default: false
 
 permissions:
+  contents: write
   issues: write
 
 jobs:
@@ -27,6 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
       - name: Optimize bloated champion guides and lane guides
         env:
           PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
@@ -140,6 +144,36 @@ jobs:
               except Exception as e:
                   print(f"::warning::Discord 通知失敗: {e}")
           PY
+
+      - name: Set up Node.js for weekly dictionary sync
+        if: inputs.dry_run != true
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync champion dictionary data & redeploy
+        if: inputs.dry_run != true
+        continue-on-error: true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Supabase環境変数未設定のため週次辞典同期をスキップします"
+            exit 0
+          fi
+          cd 05_PILOT
+          npm ci --silent --no-audit --no-fund
+          node scripts/compile_champions.mjs --force-sync
+          cd ..
+          git config --global user.name 'KTM Weekly Sync'
+          git config --global user.email 'actions@ktm.local'
+          git add 05_PILOT/src/data/champions_summary.json \
+                  05_PILOT/src/data/champions_detail_map.json \
+                  05_PILOT/src/data/current_patch.json \
+                  05_PILOT/src/data/note_drafts.json || true
+          git commit -m "chore(dict): 週次辞典データ・note下書きを最新同期" || echo "変更なし"
+          git push || echo "プッシュ対象なし"
 
       - name: 失敗をIssueで通知
         if: failure()

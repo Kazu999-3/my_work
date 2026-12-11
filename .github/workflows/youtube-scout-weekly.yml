@@ -1,0 +1,177 @@
+name: YouTube Champion Scout Weekly
+
+# 記事が0件の未開拓チャンピオンを自動でYouTube検索し、youtube_queue へ補給するワークフロー。
+#
+# 【設計（4行シート・2026-12-12）】
+# - きっかけ: 週2回（火・金 05:17 JST）＋ 手動実行（workflow_dispatch）
+# - 作業: 05_PILOT の GET /api/youtube/scout-champion から未開拓チャンプ上位3体を取得し、
+#         yt-dlp で解説動画を検索して Supabase youtube_queue へ重複除外で登録する
+# - 出口: 登録できた動画があれば Discord へサマリー通知
+# - ブレーキ: 1回最大3チャンプ×2動画（計6本）までに制限し、キュー溢れを防止
+
+on:
+  schedule:
+    - cron: '17 20 * * 1,4'   # 毎週火・金 05:17 JST
+  workflow_dispatch:
+    inputs:
+      limit_champions:
+        description: '1回でスカウトする未開拓チャンピオン数'
+        type: number
+        default: 3
+
+permissions:
+  issues: write
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install yt-dlp
+        run: pip install -q yt-dlp
+
+      - name: Scout zero-article champions into youtube_queue
+        env:
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_KEY }}
+          PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
+          LIMIT_CHAMPS: ${{ inputs.limit_champions || '3' }}
+        run: |
+          if [ -z "$PILOT_TOKEN" ] || [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::PILOT_SECRET_TOKEN / SUPABASE_URL / SUPABASE_KEY が必要です"
+            exit 1
+          fi
+
+          python3 - << 'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+          import urllib.parse
+          import urllib.request
+
+          pilot_token = os.environ["PILOT_TOKEN"].strip()
+          sb_url = os.environ["SUPABASE_URL"].rstrip("/")
+          sb_key = os.environ["SUPABASE_KEY"].strip()
+          bot_secret = os.environ.get("PORTAL_BOT_SECRET", "").strip()
+          limit_champs = max(1, min(5, int(os.environ.get("LIMIT_CHAMPS", "3") or "3")))
+
+          req = urllib.request.Request(
+              "https://ktm-pilot.vercel.app/api/youtube/scout-champion",
+              headers={"Authorization": f"Bearer {pilot_token}"},
+          )
+          with urllib.request.urlopen(req, timeout=45) as res:
+              data = json.loads(res.read().decode("utf-8"))
+
+          zero_list = data.get("zeroArticles") or []
+          targets = zero_list[:limit_champs]
+          if not targets:
+              print("未開拓チャンピオンはありません（全チャンプに記事あり）")
+              sys.exit(0)
+
+          def sb_request(method: str, path: str, body=None):
+              raw = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+              r = urllib.request.Request(
+                  f"{sb_url}/rest/v1/{path}",
+                  data=raw,
+                  method=method,
+                  headers={
+                      "apikey": sb_key,
+                      "Authorization": f"Bearer {sb_key}",
+                      "Content-Type": "application/json",
+                      "Prefer": "return=minimal",
+                  },
+              )
+              with urllib.request.urlopen(r, timeout=20) as resp:
+                  txt = resp.read().decode("utf-8")
+                  return json.loads(txt) if txt else None
+
+          added = []
+          for t in targets:
+              cid = t["id"]
+              jp = t.get("jpName") or cid
+              query = f"ytsearch2:LoL {cid} guide high elo"
+              proc = subprocess.run(
+                  ["yt-dlp", query, "--dump-json", "--flat-playlist"],
+                  capture_output=True,
+                  text=True,
+                  timeout=40,
+              )
+              for line in (proc.stdout or "").splitlines():
+                  line = line.strip()
+                  if not line:
+                      continue
+                  try:
+                      v = json.loads(line)
+                  except Exception:
+                      continue
+                  vid = v.get("id")
+                  if not vid:
+                      continue
+                  existing = sb_request("GET", f"youtube_queue?select=id&id=eq.{urllib.parse.quote(vid)}&limit=1")
+                  if existing:
+                      continue
+                  url = v.get("url") or v.get("webpage_url") or f"https://www.youtube.com/watch?v={vid}"
+                  now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                  payload = {
+                      "id": vid,
+                      "title": v.get("title") or f"{jp} Guide",
+                      "url": url,
+                      "status": "pending",
+                      "priority": 100,
+                      "channel_name": v.get("uploader") or v.get("channel") or f"[Scout] {jp}",
+                      "duration_sec": v.get("duration"),
+                      "date_added": int(time.time()),
+                      "created_at": now_iso,
+                      "updated_at": now_iso,
+                  }
+                  try:
+                      sb_request("POST", "youtube_queue", payload)
+                      added.append(f"[{jp}] {payload['title'][:50]}")
+                      print(f"[added] {jp}: {vid}")
+                  except Exception as e:
+                      print(f"::warning::insert failed for {vid}: {e}")
+
+          print(f"合計追加: {len(added)}本")
+          if added and bot_secret:
+              msg = f"🔭 **未開拓チャンピオンの解説動画を {len(added)}本 自動スカウトしました**\n\n" + "\n".join(f"- {a}" for a in added)
+              nreq = urllib.request.Request(
+                  "https://my-work-8jbd.vercel.app/api/logs/error",
+                  data=json.dumps({
+                      "kind": "health_report",
+                      "app": "youtube_scout",
+                      "worst": "OK",
+                      "counts": {"ok": len(added), "warn": 0, "fail": 0},
+                      "body": msg[:3900],
+                  }, ensure_ascii=False).encode("utf-8"),
+                  method="POST",
+                  headers={"Content-Type": "application/json", "x-bot-secret": bot_secret},
+              )
+              try:
+                  with urllib.request.urlopen(nreq, timeout=20) as nres:
+                      print(f"Discord 通知完了: HTTP {nres.status}")
+              except Exception as e:
+                  print(f"::warning::Discord 通知失敗: {e}")
+          PY
+
+      - name: 失敗をIssueで通知
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="🚨 定期ジョブ失敗: YouTube Champion Scout Weekly"
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "$TITLE in:title" --json number --jq '.[0].number' || echo "")
+          BODY="未開拓チャンピオンの自動スカウトに失敗しました。\n\n- 実行ログ: $RUN_URL"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "$(printf '%b' "$BODY")"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$(printf '%b' "$BODY")"
+          fi

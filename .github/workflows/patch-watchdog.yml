@@ -79,8 +79,19 @@ jobs:
         run: |
           git config --global user.name 'KTM Patch Watchdog'
           git config --global user.email 'actions@ktm.local'
+          PATCH_CHANGED=false
+          if ! git diff --quiet 01_INTEL/_LOL/current_patch.json 2>/dev/null; then
+            PATCH_CHANGED=true
+            cp 01_INTEL/_LOL/current_patch.json 05_PILOT/src/data/current_patch.json
+          fi
           git add 01_INTEL/_LOL/current_patch.json \
+                  05_PILOT/src/data/current_patch.json \
                   01_INTEL/_LOL/patch_modified_champions.json \
                   02_FACTORY/_LOL/champion_update_queue.json || true
-          git commit -m "chore: パッチ記録と検証キューの更新を保存 [skip ci]" || echo "変更なし"
+          if [ "$PATCH_CHANGED" = "true" ]; then
+            # 新パッチ検知時のみ Vercel 再デプロイを発火（[skip ci] を外す）
+            git commit -m "chore(patch): 現行パッチ更新を05_PILOTへ同期" || echo "変更なし"
+          else
+            git commit -m "chore: パッチ記録と検証キューの更新を保存 [skip ci]" || echo "変更なし"
+          fi
           git push || echo "プッシュ対象なし"
