@@ -7,6 +7,7 @@ import {
   fetchRankedSoloMatchIds,
   fetchRecentMatchIds,
   fetchMatchDetails,
+  fetchMatchTimeline,
   fetchLeagueByPuuid,
 } from '@/lib/riot';
 import {
@@ -16,6 +17,12 @@ import {
 import { getChampionKitTactics } from '@/lib/championKitTactics';
 import { callGeminiWithRetry } from '@/lib/geminiClient';
 import { fetchRankBenchmark } from '@/lib/rankBenchmarks';
+import { calculateGrowthAssessment, GROWTH_DEFAULT_WINDOW } from '@/lib/growthEffectSize';
+import {
+  calculateObjectiveConversion,
+  aggregateObjectiveConversions,
+  type AggregatedObjectiveConversion,
+} from '@/lib/objectiveConversion';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -573,6 +580,30 @@ ${benchmarkPromptBlock}
       };
     });
 
+    // SPEC 55: 成長判定（効果量 / 直近10試合 vs その前10試合）
+    const growthAssessment = calculateGrowthAssessment(rawMatches, GROWTH_DEFAULT_WINDOW, role);
+
+    // SPEC 55: キル後オブジェクト接続率（レート制限保護のため直近最大5試合のタイムラインから安全集計）
+    let objectiveConversion: AggregatedObjectiveConversion | null = null;
+    if (puuid && apiKey && rawMatches.length > 0) {
+      try {
+        const sampleIds = rawMatches.slice(0, 5).map((m) => m.matchId).filter(Boolean);
+        const tlResults = await Promise.all(
+          sampleIds.map((mId) =>
+            fetchMatchTimeline(mId, apiKey)
+              .then((tl) => calculateObjectiveConversion({ timelineData: tl, targetPuuid: puuid }))
+              .catch(() => null),
+          ),
+        );
+        const validResults = tlResults.filter((r): r is NonNullable<typeof r> => r !== null);
+        if (validResults.length > 0) {
+          objectiveConversion = aggregateObjectiveConversions(validResults);
+        }
+      } catch (e) {
+        console.warn('[deep-intel] objective conversion aggregation skipped:', e);
+      }
+    }
+
     const report = {
       summoner: {
         name: cleanName,
@@ -598,6 +629,8 @@ ${benchmarkPromptBlock}
       },
       championProfiles: mergedChampionProfiles,
       sessionAnalytics: calculatedSessionAnalytics,
+      growthAssessment,
+      objectiveConversion,
       analysis: aiResult,
       generatedAt: new Date().toISOString(),
     };

@@ -62,6 +62,13 @@ export interface WhatIfTurningPoint {
   rank?: number;
   /** SPEC 47: 表示ラベル（第1分岐点・第2分岐点・第3分岐点） */
   rankLabel?: string;
+  /** SPEC 55: 20秒以内・近距離で集約した戦闘時間帯の要約 */
+  combatClusterSummary?: string;
+  /** SPEC 55: 戦闘終了から直後75秒以内に発生したオブジェクト結果 */
+  linkedObjectivesAfter75s?: string[];
+  /** SPEC 55: 振り返り優先度の重み付け倍率と根拠（自分デス・関与・不在・リード未回復） */
+  priorityWeight?: number;
+  priorityReasons?: string[];
 }
 
 export interface WhatIfAnalysisReport {
@@ -354,6 +361,104 @@ export function analyzeWhatIfTimeline(params: {
       }
     }
 
+    // SPEC 55: 20秒以内・近距離（距離3,500以内）のキルを1戦闘に集約し、直後75秒以内のオブジェクト結果を紐づけ＋重み付け根拠を算出
+    const windowStartMs = (minute - 1) * 60000;
+    const windowEndMs = minute * 60000;
+    const allKillEvents: any[] = [];
+    const allObjEvents: any[] = [];
+    for (const f of frames) {
+      for (const ev of f?.events || []) {
+        if (ev?.type === 'CHAMPION_KILL' && typeof ev.timestamp === 'number') {
+          allKillEvents.push(ev);
+        } else if (
+          (ev?.type === 'ELITE_MONSTER_KILL' || ev?.type === 'BUILDING_KILL') &&
+          typeof ev.timestamp === 'number'
+        ) {
+          allObjEvents.push(ev);
+        }
+      }
+    }
+    const windowKills = allKillEvents
+      .filter((e) => e.timestamp >= windowStartMs - 10000 && e.timestamp <= windowEndMs + 10000)
+      .sort((a, b) => a.timestamp - b.timestamp);
+
+    // 20秒以内・距離3,500以内のキルを1戦闘クラスタに集約
+    const clusters: any[][] = [];
+    for (const k of windowKills) {
+      const placed = clusters.find((cl) => {
+        const last = cl[cl.length - 1];
+        if (k.timestamp - last.timestamp > 20000) return false;
+        if (k.position && last.position) {
+          const dx = (k.position.x || 0) - (last.position.x || 0);
+          const dy = (k.position.y || 0) - (last.position.y || 0);
+          return Math.hypot(dx, dy) <= 3500;
+        }
+        return true;
+      });
+      if (placed) placed.push(k);
+      else clusters.push([k]);
+    }
+    const mainCluster = clusters.sort((a, b) => b.length - a.length)[0] || [];
+    const clusterStartMs = mainCluster[0]?.timestamp ?? windowStartMs;
+    const clusterEndMs = mainCluster[mainCluster.length - 1]?.timestamp ?? windowEndMs;
+    const combatClusterSummary =
+      mainCluster.length > 0
+        ? `${fmtMs(clusterStartMs)}〜${fmtMs(clusterEndMs)}（20秒・近距離の${mainCluster.length}キルを1戦闘に集約）`
+        : undefined;
+
+    // 戦闘終了から直後75秒以内のオブジェクト結果を紐づけ
+    const monsterNameMap: Record<string, string> = {
+      DRAGON: 'ドラゴン',
+      RIFTHERALD: 'ヘラルド',
+      BARON_NASHOR: 'バロン',
+      HORDE: 'ヴォイドグラブ',
+      ATAKHAN: 'アタカン',
+    };
+    const linkedObjectivesAfter75s: string[] = [];
+    for (const oev of allObjEvents) {
+      if (oev.timestamp < clusterStartMs || oev.timestamp > clusterEndMs + 75000) continue;
+      const delaySec = Math.max(0, Math.round((oev.timestamp - clusterEndMs) / 1000));
+      if (oev.type === 'ELITE_MONSTER_KILL') {
+        const mLabel = monsterNameMap[String(oev.monsterType || '').toUpperCase()];
+        if (!mLabel) continue;
+        const killerTeam = typeof oev.killerTeamId === 'number' ? oev.killerTeamId : oev.killerId <= 5 ? 100 : 200;
+        const outcome = killerTeam === myTeamId ? '確保' : '喪失';
+        linkedObjectivesAfter75s.push(`${delaySec > 0 ? `戦闘後+${delaySec}秒` : '戦闘中'}: ${mLabel}${outcome}`);
+      } else if (oev.type === 'BUILDING_KILL') {
+        const bType = String(oev.buildingType || '').toUpperCase();
+        if (bType !== 'TOWER_BUILDING' && bType !== 'INHIBITOR_BUILDING') continue;
+        const bLabel = bType === 'INHIBITOR_BUILDING' ? 'インヒビター' : 'タワー';
+        const outcome = oev.teamId === myTeamId ? '喪失' : '破壊';
+        linkedObjectivesAfter75s.push(`${delaySec > 0 ? `戦闘後+${delaySec}秒` : '戦闘中'}: ${bLabel}${outcome}`);
+      }
+    }
+
+    // 重み付け根拠の算出（自分デス / 関与 / 不在 / 以降リード未回復）
+    let priorityWeight = 1.0;
+    const priorityReasons: string[] = [];
+    const selfDiedInCluster = mainCluster.some((k) => k.victimId === targetParticipantId);
+    const selfInvolvedInCluster = mainCluster.some(
+      (k) => k.killerId === targetParticipantId || (Array.isArray(k.assistingParticipantIds) && k.assistingParticipantIds.includes(targetParticipantId))
+    );
+    if (selfDiedInCluster) {
+      priorityWeight *= 1.35;
+      priorityReasons.push('自分がデスした場面 (重み×1.35)');
+    } else if (selfInvolvedInCluster) {
+      priorityWeight *= 1.15;
+      priorityReasons.push('自分が交戦に関与した場面 (重み×1.15)');
+    } else if (posCheck?.positionTag === 'ABSENT' || posCheck?.positionTag === 'LATE_ARRIVAL') {
+      priorityWeight *= 1.25;
+      priorityReasons.push('交戦に不在・到着遅れの場面 (重み×1.25)');
+    }
+    const goldAfterMinute = goldHistory.filter((g) => g.minute >= minute);
+    const neverRecoveredLead =
+      goldAfterMinute.length > 0 && goldAfterMinute.every((g) => g.goldDiff < 0);
+    if (neverRecoveredLead && goldDrop < 0) {
+      priorityWeight *= 1.2;
+      priorityReasons.push('以降リードが戻らなかった場面 (重み×1.20)');
+    }
+    priorityWeight = Math.round(priorityWeight * 100) / 100;
+
     return {
       minuteStart: minute - 1,
       minuteEnd: minute,
@@ -374,6 +479,10 @@ export function analyzeWhatIfTimeline(params: {
       positionTag: posCheck?.positionTag,
       rank,
       rankLabel: `第${rank}分岐点`,
+      combatClusterSummary,
+      linkedObjectivesAfter75s: linkedObjectivesAfter75s.length > 0 ? linkedObjectivesAfter75s : undefined,
+      priorityWeight,
+      priorityReasons: priorityReasons.length > 0 ? priorityReasons : undefined,
     };
   };
 

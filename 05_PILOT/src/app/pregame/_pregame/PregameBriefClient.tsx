@@ -25,6 +25,7 @@ import {
 import { getChampIcon } from '@/lib/ddragonClient';
 import ChampSelect from '@/app/coach/ChampSelect';
 import MissionCard from '@/app/coach/MissionCard';
+import InsightTipBanner from '@/app/coach/InsightTipBanner';
 import {
   clearNextMatchRule,
   loadNextMatchRule,
@@ -496,8 +497,10 @@ export default function PregameBriefClient() {
         )}
 
         {/* 🎯 今の課題（今日の課題：/coach と共通） */}
-        {riotId && riotId.includes('#') && (
+        {riotId && riotId.includes('#') ? (
           <MissionCard riotId={riotId} />
+        ) : (
+          <InsightTipBanner />
         )}
 
         {/* 手動設定パネル（折りたたみドロワー） */}

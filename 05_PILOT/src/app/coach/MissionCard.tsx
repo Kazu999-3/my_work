@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Target, RefreshCw, Shuffle, CheckCircle2, XCircle } from 'lucide-react';
 import { MISSION_METRIC_BY_KEY, describeTarget, MASTERY_STREAK, type MissionMetricKey } from '@/lib/missionLoop';
 import { formatRankJa } from '@/lib/rankDisplay';
+import InsightTipBanner from './InsightTipBanner';
 
 // 🎯 今日の1課題（1試合1課題ループ、2026-10-19）。試合前タブと試合後タブに出す。
 // 課題は次のランク戦（同じロール）の実測で自動判定され、結果から次の課題が決まる（/api/coach/mission）。
@@ -167,6 +168,9 @@ export default function MissionCard({ riotId }: { riotId: string }) {
           </button>
         </div>
       )}
+
+      {/* SPEC 55: 気づきプール（既存6指標のfocusと重複しないワンポイント） */}
+      <InsightTipBanner />
     </section>
   );
 }

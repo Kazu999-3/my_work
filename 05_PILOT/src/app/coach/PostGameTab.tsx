@@ -205,6 +205,12 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </a>
           </nav>
 
+          {/* SPEC 55: 30/30/40ルールの心構え表示（個別試合の断定分類はしない） */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed">
+            <strong className="text-zinc-200">心構え（30/30/40ルール）：</strong>
+            ソロキューはおおよそ30%が実力関係なく勝ち、30%が実力関係なく負け、残りの40%が自分の実力と判断で決まると言われます。結果だけでなく、自分で動かせる判断の質を振り返りましょう。
+          </div>
+
           {/* ① 今の課題（今日の課題） */}
           <div id="postgame-mission" className="scroll-mt-20">
             <MissionCard riotId={activeRiotId} />

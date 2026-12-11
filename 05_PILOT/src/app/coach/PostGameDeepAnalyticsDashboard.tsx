@@ -19,6 +19,7 @@ import type { TrollAnalysisResult } from '@/lib/trollDetector';
 import type { WhatIfAnalysisReport } from '@/lib/whatIfAnalyzer';
 import type { PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
 import type { FightVerificationReport } from '@/lib/fightPositionVerifier';
+import type { ObjectiveConversionResult } from '@/lib/objectiveConversion';
 import FightVerificationCard from './FightVerificationCard';
 
 // 試合後: 詳細分析（2026-10-05 全面見直し）
@@ -110,6 +111,7 @@ interface PostGameData {
   what_if_analysis?: WhatIfAnalysisReport | null;
   tactical_bible_audit?: PostgameBibleAuditReport | null;
   fight_verification?: FightVerificationReport | null;
+  objective_conversion?: ObjectiveConversionResult | null;
 }
 
 interface PostGameDashboardProps {
@@ -513,6 +515,37 @@ export default function PostGameDeepAnalyticsDashboard({
                       )}
                     </div>
                     <p className="text-stone-300 leading-relaxed">{tpItem.verdictAdvice}</p>
+                    {/* SPEC 55: 20秒・近距離戦闘集約 ＋ 直後75秒オブジェクト紐づけ ＋ 重み付け根拠（二重表示せず統合） */}
+                    {(tpItem.combatClusterSummary || (tpItem.linkedObjectivesAfter75s && tpItem.linkedObjectivesAfter75s.length > 0) || (tpItem.priorityReasons && tpItem.priorityReasons.length > 0)) && (
+                      <div className="pt-1.5 border-t border-stone-800/70 space-y-1 text-[10px] text-stone-300">
+                        {tpItem.combatClusterSummary && (
+                          <div>
+                            <span className="text-stone-400 font-bold">戦闘集約: </span>
+                            <span>{tpItem.combatClusterSummary}</span>
+                          </div>
+                        )}
+                        {tpItem.linkedObjectivesAfter75s && tpItem.linkedObjectivesAfter75s.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-stone-400 font-bold">直後75秒の結果: </span>
+                            {tpItem.linkedObjectivesAfter75s.map((obj, oIdx) => (
+                              <span key={oIdx} className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-200 font-bold">
+                                {obj}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {tpItem.priorityReasons && tpItem.priorityReasons.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-stone-400 font-bold">優先度根拠: </span>
+                            {tpItem.priorityReasons.map((r, rIdx) => (
+                              <span key={rIdx} className="px-1.5 py-0.5 rounded bg-amber-950/40 border border-amber-800/60 text-amber-300">
+                                {r}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {linkedFight && linkedFight.positionVerified && (
                       <div className="text-[10px] font-mono text-stone-400 flex flex-wrap gap-x-3 gap-y-0.5">
                         <span>
@@ -542,6 +575,38 @@ export default function PostGameDeepAnalyticsDashboard({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* SPEC 55: この試合のキル後オブジェクト接続率（定義注記つき） */}
+          {data.objective_conversion && (
+            <div className="mt-3 p-3 rounded-xl bg-stone-950/80 border border-amber-800/40 space-y-1 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-amber-300">この試合のキル後オブジェクト接続率</span>
+                <span className="font-mono font-black text-white">
+                  {data.objective_conversion.conversionRate !== null
+                    ? `${data.objective_conversion.conversionRate}%`
+                    : '対象キル関与なし'}
+                  <span className="text-[11px] font-normal text-stone-400 ml-1.5">
+                    ({data.objective_conversion.convertedCount} / {data.objective_conversion.totalKillInvolvements} キル関与)
+                  </span>
+                </span>
+              </div>
+              {data.objective_conversion.hits.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {data.objective_conversion.hits.slice(0, 5).map((h, hIdx) => (
+                    <span
+                      key={hIdx}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/50 border border-emerald-800/60 text-emerald-300 font-mono"
+                    >
+                      +{h.delaySec}秒 → {h.objectiveLabel}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-stone-400 leading-relaxed">
+                ※ {data.objective_conversion.definition}
+              </p>
             </div>
           )}
         </div>
@@ -674,7 +739,7 @@ export default function PostGameDeepAnalyticsDashboard({
                     <tr className="text-stone-500 text-[10px]">
                       <th className="text-left font-bold py-1"></th>
                       <th className="text-right font-bold py-1">自分</th>
-                      <th className="text-right font-bold py-1">{data.enemy_champion || '対面'}</th>
+                      <th className="text-right font-bold py-1">{data.enemy_champion ? getChampionJaName(data.enemy_champion) : '対面'}</th>
                       <th className="text-right font-bold py-1">差</th>
                     </tr>
                   </thead>
@@ -714,7 +779,7 @@ export default function PostGameDeepAnalyticsDashboard({
                 <tr className="text-stone-500 text-[10px]">
                   <th className="text-left font-bold py-1"></th>
                   <th className="text-right font-bold py-1">自分</th>
-                  <th className="text-right font-bold py-1">{data.enemy_champion || '対面'}</th>
+                  <th className="text-right font-bold py-1">{data.enemy_champion ? getChampionJaName(data.enemy_champion) : '対面'}</th>
                 </tr>
               </thead>
               <tbody>

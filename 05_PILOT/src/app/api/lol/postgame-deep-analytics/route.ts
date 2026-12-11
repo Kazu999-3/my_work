@@ -14,6 +14,7 @@ import { buildPathMap } from '@/lib/pathMap';
 import { getLatestPatch } from '@/lib/ddragonClient';
 import { auditTacticalBible, type PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
 import { buildFightVerification, type FightVerificationReport } from '@/lib/fightPositionVerifier';
+import { calculateObjectiveConversion, type ObjectiveConversionResult } from '@/lib/objectiveConversion';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -319,6 +320,18 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    let objective_conversion: ObjectiveConversionResult | null = null;
+    if (timeline) {
+      try {
+        objective_conversion = calculateObjectiveConversion({
+          timelineData: timeline,
+          targetPuuid: puuid,
+        });
+      } catch (e: any) {
+        console.warn('[postgame-deep-analytics] objective conversion error:', e);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       selected_match_id: targetMatchId,
@@ -346,6 +359,7 @@ export async function GET(request: NextRequest) {
       what_if_analysis,
       tactical_bible_audit,
       fight_verification,
+      objective_conversion,
       path_map,
       ddragon_patch,
     });

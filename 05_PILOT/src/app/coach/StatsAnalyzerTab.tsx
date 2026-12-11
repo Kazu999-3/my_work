@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, TrendingUp, Zap, Target, ChevronDown, ChevronUp } from 'lucide-react';
 import { useCoachRiotId } from './riotIdContext';
 import WeeklyReportCard from './_analyzer/WeeklyReportCard';
+import GrowthAssessmentCard from './_analyzer/GrowthAssessmentCard';
 import AnalyzerSearchPanel from './_analyzer/AnalyzerSearchPanel';
 import WelcomeGuide from './_analyzer/WelcomeGuide';
 import ReportHeader from './_analyzer/ReportHeader';
@@ -217,9 +218,20 @@ export default function StatsAnalyzerTab() {
                     <p className="text-zinc-300 text-[11px] leading-relaxed">{nextActionText}</p>
                   </div>
                 </div>
+
+                {/* SPEC 55: 30/30/40ルールの心構え表示（断定分類せず心構えの一文のみ） */}
+                <p className="text-[11px] text-zinc-400 pt-2 border-t border-zinc-800/80 leading-relaxed">
+                  心構え（30/30/40ルール）：ソロキューはおおよそ30%が自分の出来に関わらず勝ち、30%が不可抗力で負け、残りの40%が自分の判断と実力で結果が変わると言われます。1試合の勝敗に振り回されず、動かせる40%の再現性を積み上げましょう。
+                </p>
               </div>
             );
           })()}
+
+          {/* SPEC 55: 成長判定（効果量 / 直近10試合 vs その前10試合）＋ キル後オブジェクト接続率 */}
+          <GrowthAssessmentCard
+            growth={report.growthAssessment}
+            objectiveConversion={report.objectiveConversion}
+          />
 
           {/* セクション切替（画面上部固定 sticky でスクロール不要） */}
           <div className="sticky top-20 z-20 bg-zinc-900/95 backdrop-blur-md p-2 rounded-2xl border border-zinc-800 shadow-xl">

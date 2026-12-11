@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles, CheckCircle2 } from 'lucide-react';
+import { formatRankJa } from '@/lib/rankDisplay';
 
 // 目標ランク・同ロールの実測平均との差
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
@@ -29,12 +30,12 @@ export default function TargetGapCard({ report, targetTier }: {
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-100 text-success-900 border border-success-edge">
-                          比較相手: {g.benchmark.tierName}・同ロールの実測平均
+                          比較相手: {formatRankJa(g.benchmark.tierName)}・同ロールの実測平均
                         </span>
                         <h3 className="text-lg font-black text-foreground">目標ランク平均との比較</h3>
                       </div>
                       <p className="text-xs text-muted font-medium mt-0.5">
-                        {g.benchmark.tierName} のプレイヤー本人の直近ランクソロ {g.benchmark.sampleCount}試合（直近30日）の平均と、現在の実測値を比べています
+                        {formatRankJa(g.benchmark.tierName)} のプレイヤー本人の直近ソロキュー {g.benchmark.sampleCount}試合（直近30日）の平均と、現在の実測値を比べています
                         {g.lowSample && <span className="block text-[10px] text-danger-700 font-bold">※試合数が少ないため参考値です</span>}
                       </p>
                     </div>
@@ -67,7 +68,7 @@ export default function TargetGapCard({ report, targetTier }: {
                 <div className="p-4 rounded-2xl bg-surface border border-success-edge-soft space-y-2">
                   <div className="text-xs font-black text-success-950 flex items-center gap-1.5">
                     <Sparkles size={14} className="text-success-600" />
-                    <span>{g.benchmark.tierName}平均を下回っている項目:</span>
+                    <span>{formatRankJa(g.benchmark.tierName)}平均を下回っている項目:</span>
                   </div>
                   <ul className="space-y-1 text-xs text-foreground-subtle font-medium">
                     {g.keyActionToPromote?.map((act: string, idx: number) => (
@@ -82,7 +83,7 @@ export default function TargetGapCard({ report, targetTier }: {
             );
           })() : (
             <div className="rounded-2xl border border-border bg-surface p-4 text-xs text-muted">
-              🎯 目標ランク【{targetTier}】の実測平均はまだ収集中のため、目標ランクとの比較は表示していません（毎日自動で収集しています）。
+              🎯 目標ランク【{formatRankJa(targetTier)}】の実測平均はまだ収集中のため、目標ランクとの比較は表示していません（毎日自動で収集しています）。
             </div>
           )}
     </>
