@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { ShieldCheck, AlertTriangle, BookOpen, Award, CheckCircle2 } from 'lucide-react';
 import type { TacticVerificationReport } from '@/lib/tacticVerifier';
 import { localizeCoachText } from '@/lib/localizeCoachText';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 export default function TacticScoreCard({ riotId, matchId }: { riotId: string; matchId?: string }) {
   const [report, setReport] = useState<TacticVerificationReport | null>(null);
@@ -82,7 +83,7 @@ export default function TacticScoreCard({ riotId, matchId }: { riotId: string; m
           <BookOpen className="w-4 h-4 text-amber-400" />
           <h3 className="text-xs font-black text-zinc-100 flex items-center gap-1.5">
             <span>📘 攻略バイブル遵守スコア</span>
-            <span className="text-[10px] text-zinc-400 font-normal">（{report.championName}）</span>
+            <span className="text-[10px] text-zinc-400 font-normal">（{getChampionJaName(report.championName)}）</span>
           </h3>
         </div>
         <div>{getRatingBadge(report.rating)}</div>

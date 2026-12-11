@@ -558,7 +558,7 @@ export default function PostGameDeepAnalyticsDashboard({
                         <span>関与: {linkedFight.selfInvolved ? 'あり' : 'なし'}</span>
                         {isolatedAllies.length > 0 && (
                           <span className="text-rose-300 font-bold">
-                            味方孤立: {isolatedAllies.map((a) => `${a.championName}(約${a.nearestAllyDistance?.toLocaleString()})`).join(' / ')}
+                            味方孤立: {isolatedAllies.map((a) => `${getChampionJaName(a.championName)}(約${a.nearestAllyDistance?.toLocaleString()})`).join(' / ')}
                           </span>
                         )}
                         {linkedFight.backdoorDetected && (
@@ -568,7 +568,7 @@ export default function PostGameDeepAnalyticsDashboard({
                         )}
                         {linkedFight.splitPushers && linkedFight.splitPushers.length > 0 && (
                           <span className="text-sky-300">
-                            🏃 スプリット: {linkedFight.splitPushers.map((s) => `${s.championName}(${s.confidence === 'confirmed' ? '中' : '推定'})`).join(' / ')}
+                            🏃 スプリット: {linkedFight.splitPushers.map((s) => `${getChampionJaName(s.championName)}(${s.confidence === 'confirmed' ? '中' : '推定'})`).join(' / ')}
                           </span>
                         )}
                       </div>

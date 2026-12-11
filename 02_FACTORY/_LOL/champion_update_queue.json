@@ -2,39 +2,8 @@
   "patch_version": "26.24",
   "ddragon_version": "16.24.1",
   "compared_with": "16.23.1",
-  "updated_at": "2026-12-11T08:17:04.645Z",
+  "updated_at": "2026-12-11T08:22:29.652Z",
   "promoted_unchanged_count": 167,
-  "pending_regen_count": 5,
-  "pending_champions": [
-    {
-      "id": "Ekko",
-      "jpName": "エコー",
-      "oldPatch": "26.23",
-      "priority": true
-    },
-    {
-      "id": "Nocturne",
-      "jpName": "ノクターン",
-      "oldPatch": "26.23",
-      "priority": true
-    },
-    {
-      "id": "Ziggs",
-      "jpName": "ジグス",
-      "oldPatch": "26.22",
-      "priority": false
-    },
-    {
-      "id": "Leona",
-      "jpName": "レオナ",
-      "oldPatch": "26.23",
-      "priority": false
-    },
-    {
-      "id": "Yunara",
-      "jpName": "ユナラ",
-      "patch": "未登録",
-      "priority": false
-    }
-  ]
+  "pending_regen_count": 0,
+  "pending_champions": []
 }

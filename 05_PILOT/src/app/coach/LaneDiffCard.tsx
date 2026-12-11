@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Swords, AlertTriangle, TrendingUp, TrendingDown, Target, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
 import type { LaneDiffReport } from '@/lib/laneDiffAnalyzer';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 interface LaneDiffCardProps {
   riotId: string;
@@ -99,8 +100,9 @@ export default function LaneDiffCard({ riotId, matchId }: LaneDiffCardProps) {
               <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-stone-800 text-stone-400">0〜14分実測</span>
             </h3>
             <p className="text-[11px] text-stone-400">
-              {selfRole} 対面: <span className="font-bold text-stone-200">{selfChampion}</span> vs{' '}
-              <span className="font-bold text-stone-200">{enemyChampion}</span>
+              {({ JUNGLE: 'JG', UTILITY: 'SUP', MIDDLE: 'MID', BOTTOM: 'ADC', TOP: 'TOP' } as Record<string, string>)[(selfRole || '').toUpperCase()] || selfRole} 対面:{' '}
+              <span className="font-bold text-stone-200">{getChampionJaName(selfChampion)}</span> vs{' '}
+              <span className="font-bold text-stone-200">{getChampionJaName(enemyChampion)}</span>
             </p>
           </div>
         </div>
