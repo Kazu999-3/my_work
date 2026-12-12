@@ -849,15 +849,35 @@ def main():
 
     _penalize_timed_out_video()
 
-    # 優先度の高いものから、次に登録が古いものから処理する。
-    # priority は文字列なのでDB側のソートだと high→low→medium になってしまう。
-    # 候補を多めに取ってから、Python側で正しい優先順に並べ替える。
-    candidates = sb("GET",
-                    "youtube_queue?status=eq.pending"
-                    f"&order=date_added.asc&limit={MAX_ITEMS * 10}") or []
-    rank = {"high": 0, "medium": 1, "low": 2}
-    candidates.sort(key=lambda x: rank.get(x.get("priority") or "medium", 1))
-    items = candidates[:MAX_ITEMS]
+    # 優先度順（high → medium → low）に必要枠(MAX_ITEMS)が埋まるまで段階取得する。
+    # 以前は登録順先頭30件だけを取っていたため、キューが31件以上あると high が埋もれていた。
+    items = []
+    seen_ids = set()
+    for prio in ("high", "medium", "low"):
+        need = MAX_ITEMS - len(items)
+        if need <= 0:
+            break
+        rows = sb(
+            "GET",
+            f"youtube_queue?status=eq.pending&priority=eq.{prio}&order=date_added.asc&limit={need}",
+        ) or []
+        for r in rows:
+            if r.get("id") not in seen_ids:
+                seen_ids.add(r.get("id"))
+                items.append(r)
+    # priority が NULL や数値(100等)のレガシー行が残っている場合のフォールバック
+    if len(items) < MAX_ITEMS:
+        need = MAX_ITEMS - len(items)
+        fallback_rows = sb(
+            "GET",
+            f"youtube_queue?status=eq.pending&order=date_added.asc&limit={need * 2}",
+        ) or []
+        for r in fallback_rows:
+            if len(items) >= MAX_ITEMS:
+                break
+            if r.get("id") not in seen_ids:
+                seen_ids.add(r.get("id"))
+                items.append(r)
     if not items:
         print("キューは空です。")
         return
@@ -1172,11 +1192,12 @@ def main():
         final_failures = [t for t, st, _ in failed if st in ("error_no_transcript", "error_generation")]
         status = "error" if final_failures else ("warn" if failed else "ok")
         if final_failures:
+            # 動画単位の解析失敗は都度 Discord へ送らず、Supabase (SYSTEM_METRICS / youtube_queue) 記録のみとする
             notify("🎬 YouTube解析ワーカー: 解析できなかった動画",
                    [f"**❌ 解析失敗: {len(final_failures)}本**（再試行しても直らないもの）"] + [f"・{t}" for t in final_failures],
-                   color=color, worker_name="youtube_worker", status=status)
+                   color=color, worker_name="youtube_worker", status=status, skip_discord=True)
         else:
-            notify("🎬 YouTube解析ワーカー", lines, color=color, worker_name="youtube_worker", status=status, components=components)
+            notify("🎬 YouTube解析ワーカー", lines, color=color, worker_name="youtube_worker", status=status, components=components, skip_discord=True)
 
     # 全滅かつ全て字幕なし＝データセンターIPがブロックされている疑いが濃い
     if failed and not done and all(st == "error_no_transcript" for _, st, _ in failed):
@@ -1192,6 +1213,47 @@ def main():
             print(f"📦 [SPEC 08 自動退避] クローズ: {closed_n}件, 失敗: {failed_n}件")
     except Exception as ac_err:
         print(f"⚠️ [auto_close] 自動退避処理中にエラー: {ac_err}", file=sys.stderr)
+
+    # Phase 4 Loop A: 新規記事が1件以上生成されたら即座に 05_PILOT の自動承認・分解・統合を連鎖キック
+    if done:
+        _trigger_pilot_auto_approve(len(done))
+
+
+def _trigger_pilot_auto_approve(done_count: int):
+    """解析完了直後に 05_PILOT /api/knowledge/review (auto_pass + decompose_auto) を即時連鎖キックする。"""
+    pilot_token = os.environ.get("PILOT_SECRET_TOKEN", "").strip()
+    if not pilot_token:
+        return
+    pilot_url = os.environ.get("PILOT_URL", "https://ktm-pilot.vercel.app").rstrip("/")
+    endpoint = f"{pilot_url}/api/knowledge/review"
+
+    def _post(payload: dict) -> dict:
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {pilot_token}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return json.loads(res.read().decode("utf-8"))
+
+    try:
+        out = _post({"action": "auto_pass", "limit": 20, "minLength": 800, "excludeOldPatch": True})
+        approved_n = len(out.get("approvedItems") or [])
+        multi_candidates = out.get("multiCandidates") or []
+        print(f"⚡ [即時連鎖] 自動承認・教本統合: {approved_n}件 (解析完了 {done_count}件)")
+        for mc in multi_candidates[:2]:
+            try:
+                dec = _post({"action": "decompose_auto", "id": mc["id"], "autoApproved": True})
+                if dec.get("success"):
+                    print(f"✂️ [即時連鎖] 複数チャンプ分解統合: #{mc['id']} -> {dec.get('count', 0)}件")
+            except Exception as de:
+                print(f"⚠️ [即時連鎖] 分解スキップ (#{mc.get('id')}): {de}", file=sys.stderr)
+    except Exception as e:
+        print(f"⚠️ [即時連鎖] 自動承認キック失敗（毎朝06:17のセーフティネットで回収されます）: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":

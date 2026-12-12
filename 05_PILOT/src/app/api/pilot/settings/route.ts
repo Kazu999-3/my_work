@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { supabase } from '@/lib/supabaseClient';
+import { normalizePilotProfile, type PilotProfile } from '@/lib/pilotProfile';
 
 export async function GET() {
   try {
@@ -15,11 +16,11 @@ export async function GET() {
       }, { status: 500 });
     }
 
-    // 1. ktm_settings からお気に入り、アイテム辞書、Lolalyticsメタ、次戦ルールを取得
+    // 1. ktm_settings からお気に入り、アイテム辞書、Lolalyticsメタ、次戦ルール、プロファイルを取得
     const { data: settingsData, error: settingsError } = await supabase
       .from('ktm_settings')
       .select('key, value')
-      .in('key', ['pilot_fav_champions', 'pilot_item_dict', 'lolalytics_lane_meta_stats', 'opgg_lane_meta_stats', 'pilot_next_match_rule', 'pilot_highres_history']);
+      .in('key', ['pilot_fav_champions', 'pilot_item_dict', 'lolalytics_lane_meta_stats', 'opgg_lane_meta_stats', 'pilot_next_match_rule', 'pilot_highres_history', 'pilot_profile']);
 
     if (settingsError) {
       console.warn('ktm_settings 取得エラー:', settingsError);
@@ -30,6 +31,7 @@ export async function GET() {
     let laneMeta: any = null;
     let nextMatchRule: any = null;
     let highResHistory: any[] = [];
+    let profile: PilotProfile | null = null;
 
     if (settingsData) {
       for (const row of settingsData) {
@@ -43,6 +45,8 @@ export async function GET() {
           nextMatchRule = row.value;
         } else if (row.key === 'pilot_highres_history' && Array.isArray(row.value)) {
           highResHistory = row.value;
+        } else if (row.key === 'pilot_profile' && row.value && typeof row.value === 'object') {
+          profile = normalizePilotProfile(row.value);
         }
       }
     }
@@ -88,6 +92,7 @@ export async function GET() {
       opggMeta: laneMeta, // 互換性のため維持
       nextMatchRule,
       highResHistory,
+      profile,
     });
   } catch (err: any) {
     console.error('pilot/settings GET エラー:', err);
@@ -193,6 +198,19 @@ export async function PUT(req: Request) {
         );
       if (error) throw error;
       return NextResponse.json({ success: true, highResHistory: list });
+    }
+
+    // パイロットプロファイル（別PC・リセット時の復元用SSoT）
+    if (key === 'profile' || key === 'pilot_profile') {
+      const normalized = normalizePilotProfile(value);
+      const { error } = await supabase
+        .from('ktm_settings')
+        .upsert(
+          { key: 'pilot_profile', value: normalized, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
+      if (error) throw error;
+      return NextResponse.json({ success: true, profile: normalized });
     }
 
     return NextResponse.json({ success: false, error: `未対応のキーです: ${key}` }, { status: 400 });

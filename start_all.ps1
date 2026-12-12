@@ -82,9 +82,9 @@ try {
         Add-Content -Path $LogFile -Encoding UTF8 -Value "===== $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') Edge Worker Daemon 起動 (PID $PID) ====="
         # PowerShell 5.1 のリダイレクトは UTF-16 で書き出すため、バイト列のまま渡せる cmd でリダイレクトする
         # （パスに空白が無い前提。cmd の引用符解釈の癖を避けるため引用符は付けない）
-        cmd /c "d:\my_work\.venv\Scripts\python.exe -m v2_CORE.edge_worker_daemon >> $LogFile 2>&1"
+        cmd /c "d:\my_work\.venv\Scripts\python.exe -m v2_CORE.edge_worker_watchdog >> $LogFile 2>&1"
     } else {
-        & "d:\my_work\.venv\Scripts\python.exe" -m v2_CORE.edge_worker_daemon
+        & "d:\my_work\.venv\Scripts\python.exe" -m v2_CORE.edge_worker_watchdog
     }
 } finally {
     Remove-Item $lockFile -Force -ErrorAction SilentlyContinue

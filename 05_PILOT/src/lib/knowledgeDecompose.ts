@@ -5,6 +5,7 @@ import { LaneKey, LANE_CONFIG } from './laneDetector';
 import { integrateArticles, IntegrateArticle } from './knowledgeIntegrate';
 import { integrateMatchupArticle } from './matchupMemo';
 import { detectArticleMatchup } from './matchupDetector';
+import { assessArticleDensity } from './articleDensity';
 
 export interface DecomposedInsight {
   champion: string; // チャンピオン英語ID、または 'Unknown'（操作する自チャンピオン）
@@ -26,6 +27,47 @@ export interface DecomposeArticleInput {
   content: string;
   source_url?: string | null;
   champion?: string | null;
+  transcript?: string | null;
+  analysis_meta?: any;
+}
+
+export interface InsightQualityDecision {
+  eligible: boolean;
+  reason?: string;
+}
+
+/**
+ * 分解後の子知見（DecomposedInsight）を教本へ自動統合してよいか判定する個別 Quality Gate。
+ * ティアリスト等で15秒だけ触れられた薄い言及が教本・対面DBを汚すのを防ぐ。
+ */
+export function evaluateDecomposedInsightQuality(
+  insight: Pick<DecomposedInsight, 'title' | 'content' | 'champion'>,
+  minChars: number = 350,
+): InsightQualityDecision {
+  const body = String(insight.content || '').trim();
+  if (body.length < minChars) {
+    return { eligible: false, reason: `too_short (${body.length} < ${minChars})` };
+  }
+  const density = assessArticleDensity(body);
+  if (density.level === 'thin') {
+    return { eligible: false, reason: 'thin_density' };
+  }
+  return { eligible: true };
+}
+
+/**
+ * 分解知見本文内の [MM:SS] / [実演 MM:SS] を YouTube 秒数指定リンクへ変換する。
+ */
+export function linkInsightTimestamps(content: string, sourceUrl?: string | null): string {
+  if (!content || !sourceUrl) return content;
+  const m = sourceUrl.match(/(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+  if (!m) return content;
+  const vid = m[1];
+  return content.replace(/(?<!▶ )\[(?:実演\s*)?(\d{1,2}:\d{2}(?::\d{2})?)\](?!\()/g, (_full, ts: string) => {
+    const parts = ts.split(':').map((p) => Number(p));
+    const sec = parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0] * 3600 + parts[1] * 60 + parts[2];
+    return `[▶ ${ts}](https://youtu.be/${vid}?t=${sec})`;
+  });
 }
 
 /**
@@ -52,12 +94,37 @@ export async function decomposeArticle(article: DecomposeArticleInput): Promise<
   const resolvedParentChamp = parentChamp ? await resolveRosterChampion(parentChamp) : null;
   const parentChampNameJa = resolvedParentChamp ? await getChampionNameJa(resolvedParentChamp) : null;
 
+  // 一次情報（元字幕 transcript と抽出済み facts）があれば参照コンテキストとして同時供給する
+  const rawTranscript = typeof article.transcript === 'string' ? article.transcript.trim() : '';
+  const rawFacts = Array.isArray(article.analysis_meta?.facts) ? article.analysis_meta.facts : [];
+  const factsText =
+    rawFacts.length > 0
+      ? rawFacts
+          .slice(0, 25)
+          .map((f: any, idx: number) => {
+            const subj = f.subject_champion ? `[${f.subject_champion}${f.enemy_champion ? ` vs ${f.enemy_champion}` : ''}] ` : '';
+            const ts = f.ts ? `[${f.ts}] ` : '';
+            const num = f.numbers ? ` (数値: ${f.numbers})` : '';
+            const rsn = f.reason ? ` / 理由: ${f.reason}` : '';
+            return `${idx + 1}. ${ts}${subj}${f.claim || ''}${num}${rsn}`;
+          })
+          .join('\n')
+      : '';
+
+  const primaryEvidenceBlock = [
+    factsText ? `\n【一次事実リスト（字幕から抽出済み）】\n${factsText}` : '',
+    rawTranscript ? `\n【一次情報：元動画の時刻付き字幕（抜粋）】\n${rawTranscript.slice(0, 12000)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   const prompt = `あなたはLeague of Legends (LoL) のトッププロコーチ兼データアナリストAIです。
-以下の入力記事（パッチ解説、ティアリスト、動画まとめ等）には、複数のチャンピオンやレーンに関する戦術・調整知見が含まれています。
+以下の入力記事（パッチ解説、ティアリスト、動画まとめ等）および一次情報（抽出事実・元字幕）には、複数のチャンピオンやレーンに関する戦術・調整知見が含まれています。
 この内容を精査し、【チャンピオンごと】および【レーン一般マクロごと】に独立したナレッジ（分割知見 / Atomic Insights）へ漏れなく分解・抽出してください。
 
 【対象記事: ${title}】
-${parentChampNameJa ? `【記事の主役チャンピオン: ${parentChampNameJa} (${resolvedParentChamp})】\n` : ''}${content.slice(0, 15000)}
+${parentChampNameJa ? `【記事の主役チャンピオン: ${parentChampNameJa} (${resolvedParentChamp})】\n` : ''}${content.slice(0, primaryEvidenceBlock ? 8000 : 15000)}
+${primaryEvidenceBlock}
 
 【抽出・分解の絶対ルール】:
 1. **主語（自チャンプ）と対面（敵チャンプ）の厳密な分離**:
@@ -167,7 +234,7 @@ ${parentChampNameJa ? `【記事の主役チャンピオン: ${parentChampNameJa
       lane,
       laneLabel: LANE_CONFIG[lane]?.label || lane,
       title: item.title || `${champNameJa || champId} 戦術知見`,
-      content: (item.content || '').trim(),
+      content: linkInsightTimestamps((item.content || '').trim(), article.source_url),
       tags: Array.isArray(item.tags) ? item.tags : ['LoL攻略'],
       scope: item.scope === 'lane_general' ? 'lane_general' : 'champion_specific',
       selected: true,
@@ -187,13 +254,42 @@ export async function saveDecomposedInsights(
   insights: DecomposedInsight[],
   sourceUrl?: string | null,
   opts: { autoApprove?: boolean; extraTags?: string[] } = { autoApprove: true }
-): Promise<{ count: number; savedIds: number[]; integratedChamps: string[]; integratedMatchups: string[] }> {
-  if (insights.length === 0) return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [] };
+): Promise<{
+  count: number;
+  savedIds: number[];
+  integratedChamps: string[];
+  integratedMatchups: string[];
+  skippedLowQuality: number;
+}> {
+  if (insights.length === 0) {
+    return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [], skippedLowQuality: 0 };
+  }
 
   const shouldApprove = opts.autoApprove !== false;
 
+  // 0. 個別 Quality Gate（自動承認時は薄い一言言及を教本統合から除外）
+  let filteredInsights = insights;
+  let skippedLowQuality = 0;
+  if (shouldApprove) {
+    const passed: DecomposedInsight[] = [];
+    for (const item of insights) {
+      const q = evaluateDecomposedInsightQuality(item);
+      if (q.eligible) {
+        passed.push(item);
+      } else {
+        skippedLowQuality++;
+        console.info(`[saveDecomposedInsights] 薄口知見をスキップ (${item.champion} / ${item.title}): ${q.reason}`);
+      }
+    }
+    filteredInsights = passed;
+  }
+
+  if (filteredInsights.length === 0) {
+    return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [], skippedLowQuality };
+  }
+
   // 1. 事前重複チェック: DB既存タイトル ＆ バッチ内タイトルの一意化
-  const candidateTitles = insights.map((i) => (i.title || '無題知見').trim());
+  const candidateTitles = filteredInsights.map((i) => (i.title || '無題知見').trim());
   let existingTitles = new Set<string>();
   try {
     const { data: existingRows } = await sb
@@ -208,7 +304,7 @@ export async function saveDecomposedInsights(
   }
 
   const usedTitles = new Set<string>();
-  const uniqueInsights = insights.map((insight) => {
+  const uniqueInsights = filteredInsights.map((insight) => {
     const baseTitle = (insight.title || `${insight.championNameJa || insight.champion} 戦術知見`).trim();
     let currentTitle = baseTitle;
 
@@ -359,5 +455,6 @@ export async function saveDecomposedInsights(
     savedIds,
     integratedChamps: Array.from(new Set(integratedChamps)),
     integratedMatchups: Array.from(new Set(integratedMatchups)),
+    skippedLowQuality,
   };
 }

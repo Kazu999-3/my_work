@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Search, Zap, BookOpen, AlertTriangle, Layers, ChevronDown, Check, Sparkles, ExternalLink, Video, Eye, Waves, Compass, Edit3, Copy, Crown } from "lucide-react";
 import { getStageTactics } from "@/lib/tempoMetrics";
 import type { ChampionDetail } from "./types";
 import ChampionOptimizeModal from "./ChampionOptimizeModal";
+import LiteMarkdown from "@/components/LiteMarkdown";
 
 // タブ3: 実戦バイブル ＆ 統合マスター戦術書
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -20,10 +21,42 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
 }) {
   const [isOptimizeOpen, setIsOptimizeOpen] = useState(false);
   const [strategyText, setStrategyText] = useState(selectedDetail.globalGuide?.strategy || '');
+  const [selectedSectionIdx, setSelectedSectionIdx] = useState<number | null>(null);
 
   useEffect(() => {
     setStrategyText(selectedDetail.globalGuide?.strategy || '');
+    setSelectedSectionIdx(null);
   }, [selectedDetail.id, selectedDetail.globalGuide?.strategy]);
+
+  const sections = useMemo(() => {
+    const raw = (strategyText || '').trim();
+    if (!raw) return [];
+    const lines = raw.split(/\r?\n/);
+    const out: { title: string; body: string }[] = [];
+    let curTitle = '概要・基本方針';
+    let curLines: string[] = [];
+    for (const line of lines) {
+      const m = line.match(/^#{1,2}\s+(.+)$/);
+      if (m) {
+        if (curLines.join('\n').trim()) {
+          out.push({ title: curTitle, body: curLines.join('\n').trim() });
+        }
+        curTitle = m[1].trim();
+        curLines = [line];
+      } else {
+        curLines.push(line);
+      }
+    }
+    if (curLines.join('\n').trim()) {
+      out.push({ title: curTitle, body: curLines.join('\n').trim() });
+    }
+    return out;
+  }, [strategyText]);
+
+  const displayedStrategy =
+    selectedSectionIdx !== null && sections[selectedSectionIdx]
+      ? sections[selectedSectionIdx].body
+      : strategyText;
 
   return (
               <div className="space-y-5">
@@ -65,34 +98,79 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                           <span>{globalGuideCopied ? "コピー完了" : "教本をコピー"}</span>
                         </button>
 
-                        <Link
-                          href={`/admin/dict-maintenance?c=${encodeURIComponent(selectedDetail.id)}`}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold border border-amber-500/30 transition shadow-sm"
-                          title="この教本を編集・節管理"
-                        >
-                          <Edit3 size={13} />
-                          <span className="hidden sm:inline">メンテ編集 ↗</span>
-                        </Link>
-
-                        <button
-                          onClick={() => setIsOptimizeOpen(true)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-amber-600/20 hover:from-amber-500/30 hover:to-amber-600/30 text-amber-300 text-xs font-bold border border-amber-500/40 transition shadow-sm cursor-pointer"
-                          title="長大化した教本をAIで実戦完全版バイブルへ最適化・圧縮"
-                        >
-                          <Sparkles size={13} className="text-amber-400" />
-                          <span>AI最適化</span>
-                        </button>
+                        <details className="relative">
+                          <summary className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs font-bold border border-zinc-800 cursor-pointer list-none">
+                            🔧 管理操作
+                          </summary>
+                          <div className="absolute right-0 mt-1.5 w-44 p-1.5 rounded-xl bg-zinc-900 border border-zinc-700 shadow-xl z-20 space-y-1">
+                            <Link
+                              href={`/admin/dict-maintenance?c=${encodeURIComponent(selectedDetail.id)}`}
+                              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-zinc-800 text-amber-300 text-xs font-bold transition"
+                              title="この教本を編集・節管理"
+                            >
+                              <Edit3 size={13} />
+                              <span>メンテ編集 ↗</span>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setIsOptimizeOpen(true)}
+                              className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-zinc-800 text-amber-300 text-xs font-bold transition cursor-pointer text-left"
+                              title="長大化した教本をAIで実戦完全版バイブルへ最適化・圧縮"
+                            >
+                              <Sparkles size={13} className="text-amber-400" />
+                              <span>AI最適化</span>
+                            </button>
+                          </div>
+                        </details>
                       </div>
                     </div>
 
-                    {/* 教本本文（折りたたみ・展開） */}
+                    {/* 章目次ピル（2章以上あるときだけ表示） */}
+                    {sections.length > 1 && (
+                      <div className="mt-3 flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSectionIdx(null)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                            selectedSectionIdx === null
+                              ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                              : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                          }`}
+                        >
+                          全章表示
+                        </button>
+                        {sections.map((sec, idx) => (
+                          <button
+                            key={`${sec.title}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSectionIdx(idx);
+                              setIsGlobalGuideExpanded(true);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition truncate max-w-[200px] ${
+                              selectedSectionIdx === idx
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                                : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                            }`}
+                            title={sec.title}
+                          >
+                            {sec.title}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 教本本文（構造化Markdownリーダー＋折りたたみ・展開） */}
                     <div className="mt-4 relative">
                       <div
-                        className={`text-xs sm:text-sm text-zinc-300 leading-relaxed font-sans whitespace-pre-wrap transition-all duration-300 ${
-                          !isGlobalGuideExpanded ? "max-h-56 overflow-hidden mask-bottom" : ""
+                        className={`transition-all duration-300 ${
+                          !isGlobalGuideExpanded && selectedSectionIdx === null ? "max-h-72 overflow-hidden mask-bottom" : ""
                         }`}
                       >
-                        {strategyText}
+                        <LiteMarkdown
+                          text={displayedStrategy}
+                          className="text-xs sm:text-sm text-zinc-300 leading-relaxed space-y-2"
+                        />
                       </div>
 
                       {!isGlobalGuideExpanded && (

@@ -80,7 +80,7 @@ def record_worker_log(worker_name, status, summary, details=None):
         print(f"[notify] Supabaseログ記録に失敗: {e}")
 
 
-def notify(title, lines=None, color=0x5865F2, worker_name=None, status="ok", components=None):
+def notify(title, lines=None, color=0x5865F2, worker_name=None, status="ok", components=None, skip_discord=False):
     """
     Discord へ Embed を1件送る。同時に worker_name があれば Supabase にもログ記録する。
     DISCORD_BOT_TOKEN があれば Bot API でコンポーネント(ボタン)付きで送信し、
@@ -92,10 +92,14 @@ def notify(title, lines=None, color=0x5865F2, worker_name=None, status="ok", com
     worker_name: ワーカー名（例: "youtube_worker", "prospector"）
     status: "ok", "warn", "error"
     components: Discordコンポーネント配列（ボタンなど）
+    skip_discord: True の場合は Supabase ログのみ記録し Discord 送信をスキップする
     """
     # 1. Supabase ログ記録
     if worker_name:
         record_worker_log(worker_name, status, title, lines)
+
+    if skip_discord:
+        return
 
     # Discord(#エラーログ)へは失敗だけを送る（2026-10-08 ユーザー判断）。
     # 以前は成功の完了報告まで送っており、#エラーログ の直近100件がすべてYouTube解析の報告で

@@ -33,6 +33,8 @@ import {
   loadNextMatchRule,
   type NextMatchRule,
 } from '@/lib/nextMatchRule';
+import { usePilotProfile } from '@/lib/usePilotProfile';
+import { loadActiveMatchup, saveActiveMatchup } from '@/lib/activeMatchup';
 import {
   resolveChampionDetail,
   getChampionJaName,
@@ -55,6 +57,7 @@ const LEGACY_KEYS = ['scout_own_riot_id', 'soloq_riot_id'];
 
 export default function PregameBriefClient() {
   const searchParams = useSearchParams();
+  const { profile, saveProfile } = usePilotProfile();
   const qMy = (searchParams.get('my') || '').trim();
   const qEnemy = (searchParams.get('enemy') || '').trim();
   const hasUrlMatchup = Boolean(qMy || qEnemy);
@@ -83,7 +86,18 @@ export default function PregameBriefClient() {
   useEffect(() => {
     if (qMy) setMyChamp(qMy);
     if (qEnemy) setEnemyChamp(qEnemy);
+    if (!qMy && !qEnemy) {
+      const savedMatchup = loadActiveMatchup();
+      if (savedMatchup?.my) setMyChamp(savedMatchup.my);
+      if (savedMatchup?.enemy) setEnemyChamp(savedMatchup.enemy);
+    }
   }, [qMy, qEnemy]);
+
+  useEffect(() => {
+    if (myChamp || enemyChamp) {
+      saveActiveMatchup({ my: myChamp, enemy: enemyChamp, lane: 'JUNGLE' });
+    }
+  }, [myChamp, enemyChamp]);
 
   // 各レーンの顔ぶれ（SPEC 56 △5: サンプル表示で高・中・低の3段階が自然に実演される構成）
   const [laners, setLaners] = useState<{
@@ -107,22 +121,23 @@ export default function PregameBriefClient() {
   // 手動モード設定ドロワー
   const [showManualEditor, setShowManualEditor] = useState(false);
 
-  // 初期化：localStorage から Riot ID 取得 & 自動スキャン試行
+  // 初期化：localStorage または pilot_profile から Riot ID 取得 & 自動スキャン試行
   useEffect(() => {
     let saved = '';
     try {
       saved =
+        profile.riotId ||
         localStorage.getItem(STORAGE_KEY) ||
         LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ||
         '';
-      if (saved.includes('#')) {
+      if (saved.includes('#') && saved !== riotId) {
         setRiotId(saved);
         setRiotIdDraft(saved);
         runLiveMatchScan(saved);
       }
     } catch {}
     setRiotIdLoaded(true);
-  }, []);
+  }, [profile.riotId]);
 
   // Riot ID 保存 & 即時スキャン
   const handleSaveRiotId = (e: React.FormEvent) => {
@@ -139,6 +154,7 @@ export default function PregameBriefClient() {
     setRiotId(trimmed);
     setRiotIdDraft(trimmed);
     setRiotIdError(null);
+    void saveProfile({ riotId: trimmed });
     runLiveMatchScan(trimmed);
   };
 

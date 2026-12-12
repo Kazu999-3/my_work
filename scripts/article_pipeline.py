@@ -54,8 +54,9 @@ CATEGORIES = {
 }
 
 VIDEO_TYPES = {
-    "guide": "解説・講座",
+    "guide": "解説・講座（単一チャンピオン中心）",
     "gameplay": "実況プレイ（試合しながら説明）",
+    "multi_tier": "複数チャンピオン・ティアリスト・パッチ解説",
     "highlight": "ハイライト・切り抜き",
     "shorts": "Shorts（1分以内の小技）",
     "other": "その他",
@@ -200,6 +201,8 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
  "behind_recovery": "<劣勢時・腐った時の立ち回りやビルド変更についての言及があれば簡潔に、無ければ null>",
  "facts": [
    {{"category": "<{cats} のどれかのキー>",
+    "subject_champion": "<この事実で操作する自チャンピオン英語ID。一般論なら null>",
+    "enemy_champion": "<この事実が特定の対面対策なら敵チャンピオン英語ID。なければ null>",
     "claim": "<何をするか・何が起きるか。1〜2文>",
     "condition": "<いつ・どんな状況で（敵JG位置、ウェーブ、敵CDなど）。無ければ null>",
     "reason": "<なぜか。字幕で説明されていなければ null>",
@@ -219,15 +222,65 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
 _TYPE_STYLE = {
     "guide": "解説動画なので、話されている順ではなく、視聴者が使う場面ごと（序盤→中盤→終盤、または分類ごと）に並べ直す。",
     "gameplay": "実況プレイなので、試合の流れは書かず、プレイヤーが口にした判断とその理由を「判断ルール」として並べる。",
+    "multi_tier": "複数チャンピオン・ティアリスト・パッチ解説なので、言及されているチャンピオンごとに明確に見出しを分けて整理し、各チャンプの具体的な強み・変更点・立ち回り・対策だけを記述する。",
     "highlight": "ハイライトなので、各場面から読み取れる判断（なぜその行動が成功したか）だけを短く書く。事実が少なければ記事も短くてよい。",
     "shorts": "Shorts なので、1つの小技に絞り、手順・条件・注意点を短く書く。",
     "other": "動画の内容に合わせて、読み手が使う場面ごとに並べる。",
 }
 
 
+def _build_type_structure_guide(vtype: str, is_multi: bool) -> str:
+    """動画タイプに応じた推奨構成を返す（字幕に言及がない見出しの強制穴埋めを防ぐ）。"""
+    if vtype == "multi_tier" or is_multi:
+        return """【推奨する記事構成（複数チャンピオン / パッチ解説向け）】
+※動画内で言及がないチャンピオンや項目を一般論で水増ししないでください。
+# 🧭 この動画の全体方針・環境のポイント
+（パッチ全体の変更点やメタ傾向の要約。言及がなければ省略）
+
+## 🧩 チャンピオン別の実戦ポイント
+### <チャンピオン名1>（ロール） [実演 MM:SS]
+- **変更点・強み**: 具体的な数値・スキル・相性
+- **立ち回り・対策**: トリガーと具体的アクション、理由
+（※言及されているチャンピオンごとに同様の見出しを展開）
+
+## 💡 実戦への問いかけ（思考トリガー）
+（具体的なシチュエーションに基づく1行の問い）"""
+
+    if vtype == "shorts":
+        return """【推奨する記事構成（Shorts 小技向け）】
+※1つの小技・判断に絞り、動画に無い項目は書かないでください。
+# ⚡ 結論・この小技で起きること [実演 MM:SS]
+- **発動条件**: いつ・どの状況で使うか
+- **手順・コンボ**: 具体的な操作順
+- **注意点・NG**: 使ってはいけない場面（言及がなければ省略）"""
+
+    return """【推奨する記事構成（Markdown）】
+※以下の見出しは「字幕・事実リストに該当内容が存在するものだけ」出力してください。動画内で触れられていない項目（例：腐った時の言及が無いのに「Behind Playbook」を捏造するなど）は絶対に出力しないでください。
+# ⚡ 0秒ロード画面チートシート（試合前3秒で頭に叩き込む）
+- **勝ち筋（Win Condition）**: [字幕に基づく勝ち筋]
+- **初手ルート ＆ 目標秒数**: [言及がある場合のみ記載]
+- **キルライン / 腐った時の動き**: [言及がある場合のみ記載]
+
+## 🧭 実戦判断ルール（4大トリガー）
+### ルール1: <具体的で分かりやすいルール名> [実演 MM:SS]
+- **トリガー・隙**: 相手が〇〇を使った瞬間 / 敵JG位置 / ウェーブ状況
+- **アクション**: 具体的な操作・移動（コンボ順があれば 'E > AA > Q' 等）
+- **理由**: テンポ / 敵JG位置 / スキルCD等に基づいた論理的理由
+- **反例・NG**: 禁止行動（言及がある場合のみ）
+（※事実リストの重要ポイントを「ルール2」「ルール3」...と展開）
+
+## ⚠️ よくあるミスと回避策（言及がある場合のみ）
+## 💡 実戦への問いかけ（思考トリガー）
+（読者がこの知識を実戦で発動するための、具体的シチュエーションに基づく1行の問い。「何を学んだか？」等の汎用的な問いは絶対厳禁）"""
+
+
 def build_write_prompt(title, channel, extraction, transcript="", is_short=False, reanalysis=None):
     """② 抽出された客観的事実（骨格）に、字幕のリアルタイム思考プロセス、および前回の旧版記事を融合して濃厚な新旧統合実戦バイブルを執筆"""
     vtype = extraction.get("video_type") if extraction.get("video_type") in VIDEO_TYPES else ("shorts" if is_short else "other")
+    is_multi = bool(extraction.get("is_multi_champion") or ("," in str(extraction.get("champion") or "")))
+    if is_multi and not is_short and vtype == "other":
+        vtype = "multi_tier"
+    type_structure = _build_type_structure_guide(vtype, is_multi)
     facts_json = json.dumps(extraction.get("facts") or [], ensure_ascii=False, indent=1)
     used = sorted({f.get("category") for f in (extraction.get("facts") or []) if f.get("category") in CATEGORIES})
     used_labels = "、".join(CATEGORIES[c] for c in used) or "（なし）"
@@ -300,39 +353,7 @@ def build_write_prompt(title, channel, extraction, transcript="", is_short=False
 5. **ハルシネーション（嘘の捏造）の絶対排除**: 字幕や事実に存在しない架空のアイテム・ルーン・パッチ数値の捏造は厳禁。
 6. **uncertain の固有名詞**: uncertain が true の固有名詞には、直後に `[要確認]` を付与する。
 
-【推奨する記事構成（Markdown）】
-# ⚡ 0秒ロード画面チートシート（試合前3秒で頭に叩き込む）
-- **勝ち筋（Win Condition）**: [フルクリアキャリー / Lv3ガンク先行 / レーン完封 / サイド押し切り 等]
-- **初手ルート ＆ 目標秒数**: [JGなら開始バフと初動目標（例: 赤 ➔ 02:55スカトル / フルクリア） / レーナーなら初手リコール秒数]
-- **キルライン（All-in条件）**: 「敵HP〇％以下 ＋ 敵の〇〇スキル空振り」等
-- **⚠️ 腐った時（Behind Playbook）**: 0/2になった時の立ち回り・ビルド変更・集団戦の役割シフト（味方の壁・ピールに徹する）
-
-## 🧭 実戦判断ルール（Veigar v2式 4大トリガー）
-### ルール1: <具体的で分かりやすいルール名> [実演 MM:SS]
-- **トリガー・隙**: 相手が〇〇を使った瞬間（CD〇秒） / 敵JGが逆サイド見えた瞬間 / ウェーブ状況
-- **アクション**: 具体的な操作・移動（コンボ順があれば 'E > AA > Q' 等）
-- **理由**: テンポ / 敵JG位置 / スキルCD等に基づいた論理的理由
-- **反例・NG**: 自分のフラッシュが無い時、敵JGロスト時の禁止行動
-（※事実リストと字幕の重要ポイントを「ルール2」「ルール3」...と順次展開）
-
-## 🛡️ 生存とリカバリーの鉄則
-- **スペル落ち時の生存制限**: フラッシュ/TPが無い時の自陣引き・立ち回り制限
-- **劣勢時（Behind）の仕事**: 1コア目が遅れた場合の防具購入や、集団戦でのCC役に徹するルール
-
-## ⚠️ よくあるミスと回避策
-- **ミス**: 一般プレイヤーが陥りがちな典型的なNG行動
-- **なぜ悪いか**: どのような不利益（デッド、テンポ喪失、逆サイド被荒らし）が生じるか
-- **直し方**: 正しい立ち回り・リカバリー手順
-
-## 📌 前提と適応環境（Season 16 / Patch 26.x）
-（対象レート帯、有利・不利対面、パッチ前提など。言及がなければ「明示なし」）
-
-## 🤁 実戦への問いかけ（思考トリガー）
-（読者がこの知識を実戦で発動するための、具体的シチュエーションに基づく1行の問い。「何を学んだか？」等の汎用的な問いは絶対厳禁。例：「相手JGがLv3でBotガンクに姿を見せたとき、自分のトップ側幼虫判断はどう動かすか？」）
-
-## 🌾 拾い上げ（Harvest）
-- **要検証**: 実戦・カスタムで試すべき仮説やコンボ
-- **継続ウォッチ**: パッチ推移やメタ変化における注意点
+{type_structure}
 
 【出力】純粋な JSON のみ（Markdownコードブロック不要）
 {{"title": "<具体的でわかりやすい日本語記事タイトル。誇張語（究極・神・完全など）は避け、学べる内容を明示>",
@@ -468,6 +489,11 @@ def _clean_facts(facts):
         ts = f.get("ts")
         if ts and not re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", str(ts).strip()):
             f["ts"] = None
+        for ck in ("subject_champion", "enemy_champion"):
+            val = f.get(ck)
+            if val is not None:
+                sval = str(val).strip()
+                f[ck] = sval if sval and sval.lower() not in ("null", "none", "unknown") else None
         out.append(f)
     return out
 
@@ -487,8 +513,16 @@ def _is_truncated(text):
     return True
 
 
+FORBIDDEN_VAGUE_PHRASES = (
+    "状況に応じて判断",
+    "味方と連携して",
+    "意識することが大切",
+    "落ち着いて対処",
+)
+
+
 def _check_article_quality(article, is_short=False, fact_count=0):
-    """記事の品質（タイトル・本文・文字数・文末途切れ）を検証する。問題があれば (False, 理由) を返す。"""
+    """記事の品質（タイトル・本文・文字数・文末途切れ・逃げ言葉）を検証する。問題があれば (False, 理由) を返す。"""
     if not _valid_article(article):
         return False, "title または summary が不足しています"
 
@@ -500,6 +534,10 @@ def _check_article_quality(article, is_short=False, fact_count=0):
 
     if _is_truncated(summary):
         return False, f"本文が文の途中で終わっています（末尾: '{summary[-1]}')。句点で完結させてください"
+
+    for phrase in FORBIDDEN_VAGUE_PHRASES:
+        if phrase in summary:
+            return False, f"抽象的な逃げ言葉（'{phrase}'）が含まれています。具体的な数値・スキル・盤面条件へ書き換えてください"
 
     return True, "OK"
 
@@ -609,7 +647,7 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
         # 2026-10-20: 承認画面で全文を読まずに判断できるよう、抽出した事実の一覧も残す（件数だけでは中身が分からなかった）
         "facts": [
             {k: (str(f.get(k))[:200] if f.get(k) is not None else None)
-             for k in ("category", "claim", "condition", "reason", "numbers", "ts")}
+             for k in ("category", "subject_champion", "enemy_champion", "claim", "condition", "reason", "numbers", "ts")}
             | {"uncertain": bool(f.get("uncertain"))}
             for f in facts[:30]
         ],
@@ -630,5 +668,5 @@ def link_timestamps(summary, video_url):
         sec = parts[0] * 60 + parts[1] if len(parts) == 2 else parts[0] * 3600 + parts[1] * 60 + parts[2]
         return f"[▶ {ts}](https://youtu.be/{vid}?t={sec})"
 
-    # すでにリンクになっている [▶ 02:15](...) は触らない
-    return re.sub(r"(?<!▶ )\[(\d{1,2}:\d{2}(?::\d{2})?)\](?!\()", repl, summary)
+    # [MM:SS] および [実演 MM:SS] の双方を動画リンクへ変換する（すでに [▶ ...] 済みのものは触らない）
+    return re.sub(r"(?<!▶ )\[(?:実演\s*)?(\d{1,2}:\d{2}(?::\d{2})?)\](?!\()", repl, summary)

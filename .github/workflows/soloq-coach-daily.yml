@@ -9,7 +9,7 @@ name: SoloQ Coach Daily
 #   （※当初の 05:10 JST は 2026-12-03 初回スケジュールが不発だったため、混雑帯を避け 05:23 JST へ変更）
 #   対象はソロキュー (420) 直近10試合＋フレックス (440) 直近10試合（未分析分のみ）。
 #
-# 必要シークレット: VERCEL_CRON_SECRET（Vercel側の CRON_SECRET と同じ値）
+# 必要シークレット: PILOT_SECRET_TOKEN（05_PILOT の同名環境変数）
 
 on:
   schedule:
@@ -26,13 +26,13 @@ jobs:
     steps:
       - name: Run daily post-game coach review
         env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then echo "::warning::VERCEL_CRON_SECRET未設定のためスキップ"; exit 0; fi
+          if [ -z "$PILOT_TOKEN" ]; then echo "::error::PILOT_SECRET_TOKEN未設定のためスキップ"; exit 1; fi
           START_TS=$(date +%s)
           RESPONSE=$(curl -sS --max-time 600 -w "\n%{http_code}" -X GET \
-            "https://my-work-8jbd.vercel.app/api/cron/soloq-coach" \
-            -H "Authorization: Bearer $CRON_SECRET")
+            "https://ktm-pilot.vercel.app/api/cron/soloq-coach" \
+            -H "Authorization: Bearer $PILOT_TOKEN")
           END_TS=$(date +%s)
           DURATION=$((END_TS - START_TS))
           BODY=$(echo "$RESPONSE" | head -n -1)
@@ -44,6 +44,119 @@ jobs:
           fi
           echo "count=$(echo "$BODY" | grep -oE '"count":[0-9]+' | head -1)"
           echo "truncated=$(echo "$BODY" | grep -oE '"truncated":(true|false)' | head -1)"
+
+      - name: Loop B - Scout high-priority videos for recent losses
+        continue-on-error: true
+        env:
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$PILOT_TOKEN" ] || [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "環境変数不足のため Loop B スカウトをスキップします"
+            exit 0
+          fi
+          pip install -q yt-dlp
+          python3 - << 'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+          import urllib.parse
+          import urllib.request
+
+          pilot_token = os.environ["PILOT_TOKEN"].strip()
+          sb_url = os.environ["SUPABASE_URL"].rstrip("/")
+          sb_key = os.environ["SUPABASE_KEY"].strip()
+
+          req = urllib.request.Request(
+              "https://ktm-pilot.vercel.app/api/coach/feedback-scout",
+              headers={"Authorization": f"Bearer {pilot_token}"},
+          )
+          with urllib.request.urlopen(req, timeout=30) as res:
+              data = json.loads(res.read().decode("utf-8"))
+
+          targets = data.get("targets") or []
+          if not targets:
+              print("Loop B: 追加スカウト対象なし")
+              sys.exit(0)
+
+          def sb_request(method: str, path: str, body=None):
+              raw = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+              r = urllib.request.Request(
+                  f"{sb_url}/rest/v1/{path}",
+                  data=raw,
+                  method=method,
+                  headers={
+                      "apikey": sb_key,
+                      "Authorization": f"Bearer {sb_key}",
+                      "Content-Type": "application/json",
+                      "Prefer": "return=minimal",
+                  },
+              )
+              with urllib.request.urlopen(r, timeout=20) as resp:
+                  txt = resp.read().decode("utf-8")
+                  return json.loads(txt) if txt else None
+
+          scouted_champs = []
+          for t in targets[:2]:
+              cid = t["champion"]
+              proc = subprocess.run(
+                  ["yt-dlp", f"ytsearch2:LoL {cid} guide matchup high elo", "--dump-json", "--flat-playlist"],
+                  capture_output=True,
+                  text=True,
+                  timeout=40,
+              )
+              added_for_champ = 0
+              for line in (proc.stdout or "").splitlines():
+                  line = line.strip()
+                  if not line:
+                      continue
+                  try:
+                      v = json.loads(line)
+                  except Exception:
+                      continue
+                  vid = v.get("id")
+                  if not vid:
+                      continue
+                  existing = sb_request("GET", f"youtube_queue?select=id&id=eq.{urllib.parse.quote(vid)}&limit=1")
+                  if existing:
+                      continue
+                  now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                  payload = {
+                      "id": vid,
+                      "title": v.get("title") or f"{cid} Matchup Guide",
+                      "url": v.get("url") or v.get("webpage_url") or f"https://www.youtube.com/watch?v={vid}",
+                      "status": "pending",
+                      "priority": "high",
+                      "channel_name": v.get("uploader") or v.get("channel") or f"[LoopB] {cid}",
+                      "duration_sec": v.get("duration"),
+                      "date_added": int(time.time()),
+                      "created_at": now_iso,
+                      "updated_at": now_iso,
+                  }
+                  try:
+                      sb_request("POST", "youtube_queue", payload)
+                      added_for_champ += 1
+                      print(f"[LoopB added high] {cid}: {vid} ({t.get('reason')})")
+                  except Exception as e:
+                      print(f"::warning::LoopB insert failed {vid}: {e}")
+              if added_for_champ > 0:
+                  scouted_champs.append(cid)
+
+          if scouted_champs:
+              rec_req = urllib.request.Request(
+                  "https://ktm-pilot.vercel.app/api/coach/feedback-scout",
+                  data=json.dumps({"scoutedChampions": scouted_champs}).encode("utf-8"),
+                  method="POST",
+                  headers={
+                      "Content-Type": "application/json",
+                      "Authorization": f"Bearer {pilot_token}",
+                  },
+              )
+              urllib.request.urlopen(rec_req, timeout=20).close()
+          PY
 
       - name: 失敗をIssueで通知
         if: failure()

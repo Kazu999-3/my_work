@@ -211,6 +211,21 @@ export async function fetchRankedSoloMatchIds(
   }
 }
 
+export async function fetchRankedFlexMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 20,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
+  try {
+    return await fetchRecentMatchIds(puuid, apiKey, count, 440, start, retryOptions);
+  } catch (e) {
+    if (e instanceof RiotRateLimitError) throw e;
+    return [];
+  }
+}
+
 /** サモナーズリフトのノーマル系キューID（ドラフト400 / ブラインド430 / スイフト480 / クイック490） */
 export const NORMAL_SR_QUEUE_IDS = new Set<number>([400, 430, 480, 490]);
 

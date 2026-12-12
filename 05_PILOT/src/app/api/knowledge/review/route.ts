@@ -675,7 +675,7 @@ export async function POST(req: NextRequest) {
 
       const { data: row, error: fetchErr } = await db
         .from('personal_knowledge')
-        .select('id, title, content, raw_content, source_url, champion, tags')
+        .select('id, title, content, raw_content, source_url, champion, tags, transcript, analysis_meta')
         .eq('id', id)
         .single();
 
@@ -687,7 +687,7 @@ export async function POST(req: NextRequest) {
       const targetContent = row.content || row.raw_content || '';
       const targetUrl = row.source_url;
 
-      // 1. 自動分解を実行
+      // 1. 自動分解を実行（元字幕 transcript と抽出事実 analysis_meta を一次情報として渡す）
       let insights: DecomposedInsight[] = [];
       try {
         insights = await decomposeArticle({
@@ -696,26 +696,38 @@ export async function POST(req: NextRequest) {
           content: targetContent,
           source_url: targetUrl,
           champion: row.champion,
+          transcript: row.transcript,
+          analysis_meta: row.analysis_meta,
         });
       } catch (decErr) {
         console.warn('[decompose_auto] 分解エラー、通常承認へフォールバック:', decErr);
       }
 
-      // 2. 分解知見が得られた場合は各教本へ直接統合
+      // 2. 品質ゲートを通過した分解知見がある場合のみ各教本へ直接統合
       if (insights && insights.length > 0) {
         const extraTags = body.autoApproved ? [AUTO_APPROVED_TAG] : [];
         const saveRes = await saveDecomposedInsights(db, Number(id), insights, targetUrl, { autoApprove: true, extraTags });
         invalidateReviewCache();
-        const champsStr = saveRes.integratedChamps?.length > 0 ? ` (${saveRes.integratedChamps.join(', ')})` : '';
-        const matchStr = saveRes.integratedMatchups?.length > 0 ? ` ⚔️ 対面DB（${saveRes.integratedMatchups.join(', ')}）` : '';
+        if (saveRes.count > 0) {
+          const champsStr = saveRes.integratedChamps?.length > 0 ? ` (${saveRes.integratedChamps.join(', ')})` : '';
+          const matchStr = saveRes.integratedMatchups?.length > 0 ? ` ⚔️ 対面DB（${saveRes.integratedMatchups.join(', ')}）` : '';
+          const skipStr = saveRes.skippedLowQuality > 0 ? `（薄口除外: ${saveRes.skippedLowQuality}件）` : '';
+          return NextResponse.json({
+            success: true,
+            decomposed: true,
+            message: `⚡ ${saveRes.count}件の知見に自動分解し、教本へ直接統合しました${champsStr}${matchStr}${skipStr}`,
+            count: saveRes.count,
+            skippedLowQuality: saveRes.skippedLowQuality,
+            savedIds: saveRes.savedIds,
+            integratedChamps: saveRes.integratedChamps,
+            integratedMatchups: saveRes.integratedMatchups,
+          });
+        }
         return NextResponse.json({
-          success: true,
-          decomposed: true,
-          message: `⚡ ${saveRes.count}件の知見に自動分解し、教本へ直接統合しました${champsStr}${matchStr}`,
-          count: saveRes.count,
-          savedIds: saveRes.savedIds,
-          integratedChamps: saveRes.integratedChamps,
-          integratedMatchups: saveRes.integratedMatchups,
+          success: false,
+          decomposed: false,
+          skippedLowQuality: saveRes.skippedLowQuality,
+          message: `分解された知見がすべて品質基準未満（薄口 ${saveRes.skippedLowQuality}件）のため、自動統合を見送りました`,
         });
       }
 
@@ -760,11 +772,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `記事 #${id} が見つかりませんでした` }, { status: 404 });
       }
 
-      // 1. knowledge_revisions からこの記事に紐づく変更前テキストを復元
+      // 0. 親記事に紐づく分割子知見（parent_id = id）も一括ロールバック対象に含める
+      const { data: childRows } = await db
+        .from('personal_knowledge')
+        .select('id, tags')
+        .eq('parent_id', id);
+      const childIds = (childRows || []).map((c: any) => Number(c.id)).filter((n: number) => Number.isFinite(n));
+      const allArticleIds = [id, ...childIds];
+      const allSourceIds = allArticleIds.map(String);
+
+      // 1. knowledge_revisions からこの記事（および分割子知見）に紐づく変更前テキストを復元
       const { data: revisions, error: revErr } = await db
         .from('knowledge_revisions')
         .select('id, target_type, target_key, field, before_text, created_at')
-        .eq('source_id', String(id))
+        .in('source_id', allSourceIds)
         .order('created_at', { ascending: false });
       if (revErr) throw revErr;
 
@@ -808,13 +829,13 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // 2. champion_notes の該当記事エントリを削除
-      await db.from('champion_notes').delete().eq('source_article_id', id);
+      // 2. champion_notes の該当記事（および分割子知見）エントリを削除
+      await db.from('champion_notes').delete().in('source_article_id', allArticleIds);
 
-      // 3. personal_knowledge のステータス・タグを更新
+      // 3. personal_knowledge のステータス・タグを更新（親記事＋分割子知見を一括更新）
       const currentTags: string[] = Array.isArray(row.tags) ? row.tags : [];
       const cleanedTags = currentTags.filter(
-        (t) => t !== INTEGRATED_TAG && t !== AUTO_APPROVED_TAG
+        (t) => t !== INTEGRATED_TAG && t !== AUTO_APPROVED_TAG && t !== '__DECOMPOSED__' && t !== '__SUPERSEDED__'
       );
       const nextTags =
         nextStatus === 'pending'
@@ -826,6 +847,21 @@ export async function POST(req: NextRequest) {
         .update({ review_status: nextStatus, tags: nextTags })
         .eq('id', id);
       if (pkErr) throw pkErr;
+
+      // 分割子知見は常に無効化（__DELETED__ + __ROLLED_BACK__）して再承認時の二重残存を防ぐ
+      if (childIds.length > 0) {
+        for (const c of childRows || []) {
+          const cTags: string[] = Array.isArray(c.tags) ? c.tags : [];
+          const nextChildTags = withTags(
+            cTags.filter((t) => t !== INTEGRATED_TAG && t !== AUTO_APPROVED_TAG),
+            ['__DELETED__', ROLLED_BACK_TAG],
+          );
+          await db
+            .from('personal_knowledge')
+            .update({ review_status: 'rejected', tags: nextChildTags })
+            .eq('id', c.id);
+        }
+      }
 
       invalidateReviewCache();
 

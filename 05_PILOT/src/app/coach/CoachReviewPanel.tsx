@@ -1,9 +1,11 @@
 'use client';
 
 import LiteMarkdown from "@/components/LiteMarkdown";
+import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import { localizeCoachText } from '@/lib/localizeCoachText';
+import { saveNextMatchRule } from '@/lib/nextMatchRule';
 
 // ============================================================
 // 自動振り返りの履歴 ＆ 傾向分析（2026-09-30新設）
@@ -60,6 +62,23 @@ export default function CoachReviewPanel({
   const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
   const [memoSaving, setMemoSaving] = useState<Record<string, boolean>>({});
   const [memoFeedback, setMemoFeedback] = useState<Record<string, { ok: boolean; message: string; savedText?: string }>>({});
+  const [pinnedMatchId, setPinnedMatchId] = useState<string | null>(null);
+
+  const pinNextMatchRuleFromReview = (a: Analysis) => {
+    const actionMatch = (a.advice || '').match(/次戦のアクション[\s\S]*?(?:\n1\.\s*|・)([^\n]+)/);
+    const candidate =
+      (actionMatch && actionMatch[1]) ||
+      (a.weaknesses && a.weaknesses[0]) ||
+      `${getChampionJaName(a.champion)} の序盤テンポとデス回避を徹底する`;
+    const cleanRule = localizeCoachText(candidate).replace(/[*`]/g, '').trim().slice(0, 80);
+    saveNextMatchRule({
+      id: `review_${a.matchId}`,
+      title: `${getChampionJaName(a.champion)} 振り返り課題`,
+      actionRule: cleanRule,
+      triggerEvidence: a.enemyChampion ? `vs ${getChampionJaName(a.enemyChampion)}` : a.kda,
+    });
+    setPinnedMatchId(a.matchId);
+  };
 
   const isSampleSummoner = summonerName === 'SampleSummoner#JP1';
 
@@ -321,6 +340,27 @@ export default function CoachReviewPanel({
                         className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 leading-relaxed space-y-0.5"
                       />
                     )}
+
+                    {/* Phase 5: 次戦ルール1タップピン留め ＆ 対策動画復習リンク */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => pinNextMatchRuleFromReview(a)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                          pinnedMatchId === a.matchId
+                            ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/70'
+                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40'
+                        }`}
+                      >
+                        {pinnedMatchId === a.matchId ? '✅ 次戦ブリーフ＆HUDにセット済み' : '📌 次戦のルールにセット'}
+                      </button>
+                      <Link
+                        href={`/library?q=${encodeURIComponent(a.enemyChampion || a.champion)}`}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-[11px] font-bold transition"
+                      >
+                        🎬 {getChampionJaName(a.enemyChampion || a.champion)} の動画・記事で復習 ▶
+                      </Link>
+                    </div>
 
                     {/* SPEC 27: この対面のひとことメモ（matchup_sentinel へ「本人のメモ」として追記 → /pregame で表示） */}
                     <div className="pt-2 border-t border-zinc-800/80 space-y-1.5">

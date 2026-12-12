@@ -19,15 +19,10 @@ jobs:
     steps:
       - name: Trigger soloq-coach review check
         env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PILOT_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then echo "::warning::VERCEL_CRON_SECRET未設定のためスキップ"; exit 0; fi
-          # 以前はcurlの終了コードだけを見ており、curl自体は通信できてさえいれば
-          # 401/500等のエラー応答でも「success」扱いになっていた。そのため
-          # コーチの振り返り/傾向が何日も更新されなくても、このワークフロー自体は
-          # ずっと緑のまま気付けなかった。レスポンス本文とHTTPステータスを検査し、
-          # 200以外なら明示的に失敗させる。
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X GET "https://my-work-8jbd.vercel.app/api/cron/soloq-coach" -H "Authorization: Bearer $CRON_SECRET")
+          if [ -z "$PILOT_TOKEN" ]; then echo "::error::PILOT_SECRET_TOKEN未設定のためスキップ"; exit 1; fi
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X GET "https://ktm-pilot.vercel.app/api/cron/soloq-coach" -H "Authorization: Bearer $PILOT_TOKEN")
           BODY=$(echo "$RESPONSE" | head -n -1)
           STATUS=$(echo "$RESPONSE" | tail -n 1)
           echo "status=$STATUS body=$BODY"

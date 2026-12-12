@@ -22,10 +22,14 @@ import {
   Zap,
   Star,
   MoreHorizontal,
+  Search,
+  Settings,
 } from 'lucide-react';
 import KnowledgeIngestModal from './KnowledgeIngestModal';
 import NotificationBell from './NotificationBell';
 import SystemStatusBadge from './SystemStatusBadge';
+import QuickJumpPalette from './QuickJumpPalette';
+import OnboardingWizardModal from './OnboardingWizardModal';
 
 interface NavItem {
   name: string;
@@ -47,15 +51,15 @@ const CORE_NAV_ITEMS: NavItem[] = [
 const CONTENT_OTHER_ITEMS: NavItem[] = [
   { name: '攻略ライブラリ', shortName: 'ライブラリ', href: '/library', icon: Library, desc: '動画・記事の知見アーカイブ検索' },
   { name: 'レーン攻略バイブル', shortName: 'レーン攻略', href: '/lane-guides', icon: BookOpen, desc: 'ロール別の原則・マクロガイド' },
-  { name: 'note下書き', shortName: 'note', href: '/note', icon: FileText, desc: '記事構成・下書きファクトリー' },
-  { name: '記事の承認', shortName: '承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析済み知見の承認キュー' },
+  { name: 'インゲームHUD', shortName: 'HUD', href: '/overlay', icon: Gauge, desc: '試合中オーバーレイ設定' },
 ];
 
 const ADMIN_OTHER_ITEMS: NavItem[] = [
+  { name: '記事の承認', shortName: '承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析済み知見の承認キュー' },
+  { name: 'note下書き', shortName: 'note', href: '/note', icon: FileText, desc: '記事構成・下書きファクトリー' },
   { name: '運用ダッシュボード', shortName: '運用', href: '/admin/dashboard', icon: LayoutDashboard, desc: 'ヘルス・ワーカー・監視' },
   { name: 'YouTube解析', shortName: 'YouTube', href: '/admin/youtube', icon: Video, desc: '動画解析キュー監視' },
   { name: '健全性監査', shortName: '監査', href: '/admin/dict-health', icon: Activity, desc: '辞典鮮度・欠損点検' },
-  { name: 'インゲームHUD', shortName: 'HUD', href: '/overlay', icon: Gauge, desc: '試合中オーバーレイ設定' },
 ];
 
 const ALL_OTHER_ITEMS = [...CONTENT_OTHER_ITEMS, ...ADMIN_OTHER_ITEMS];
@@ -70,9 +74,24 @@ export default function GlobalNavbar() {
   const [isOtherDrawerOpen, setIsOtherDrawerOpen] = useState(false);
   const [isIngestModalOpen, setIsIngestModalOpen] = useState(false);
   const [isOtherDropdownOpen, setIsOtherDropdownOpen] = useState(false);
+  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const otherDropdownRef = useRef<HTMLDivElement>(null);
 
   const activeOtherItem = ALL_OTHER_ITEMS.find((it) => isPathActive(pathname, it.href));
+  const isAdminPath = ADMIN_OTHER_ITEMS.some((it) => isPathActive(pathname, it.href));
+
+  // Ctrl+K / Cmd+K でどこからでも0msジャンプを開く
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickJumpOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // 外側クリックで「その他」ドロップダウンを閉じる
   useEffect(() => {
@@ -186,13 +205,28 @@ export default function GlobalNavbar() {
                         );
                       })}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOtherDropdownOpen(false);
+                        setIsOnboardingOpen(true);
+                      }}
+                      className="w-full mt-1 flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-amber-300 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
+                    >
+                      <Settings className="w-4 h-4 shrink-0 text-amber-400" />
+                      <div className="min-w-0">
+                        <div className="font-bold leading-tight">初期設定・Riot ID設定</div>
+                        <div className="text-[10px] text-zinc-400 truncate">1分セットアップ・ロール・プール変更</div>
+                      </div>
+                    </button>
                   </div>
 
-                  <div className="border-t border-zinc-800 pt-2">
-                    <div className="px-2.5 py-1 text-[10px] font-extrabold text-zinc-500 tracking-wider">
-                      運用 ＆ ツール
-                    </div>
-                    <div className="space-y-0.5 mt-0.5">
+                  <details className="border-t border-zinc-800 pt-2 group" open={isAdminPath}>
+                    <summary className="px-2.5 py-1 text-[10px] font-extrabold text-zinc-500 tracking-wider cursor-pointer list-none flex items-center justify-between hover:text-zinc-300">
+                      <span>🔧 運用・管理メニュー</span>
+                      <ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="space-y-0.5 mt-1">
                       {ADMIN_OTHER_ITEMS.map((item) => {
                         const Icon = item.icon;
                         const isActive = isPathActive(pathname, item.href);
@@ -221,14 +255,23 @@ export default function GlobalNavbar() {
                         );
                       })}
                     </div>
-                  </div>
+                  </details>
                 </div>
               )}
             </div>
           </nav>
 
-          {/* 右端アクション（システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
+          {/* 右端アクション（クイックジャンプ ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsQuickJumpOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition"
+              title="チャンピオン・対面へ0msジャンプ (Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden lg:inline text-[11px] text-zinc-400 font-mono">Ctrl+K</span>
+            </button>
             <SystemStatusBadge />
             <NotificationBell />
             <button
@@ -293,10 +336,30 @@ export default function GlobalNavbar() {
                 );
               })}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsOtherDrawerOpen(false);
+                setIsOnboardingOpen(true);
+              }}
+              className="w-full mt-2 flex items-center justify-between p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <Settings className="w-4 h-4 shrink-0" />
+                <div className="text-left">
+                  <div className="text-xs font-bold">初期設定・Riot ID設定</div>
+                  <div className="text-[10px] text-zinc-400">1分セットアップ・ロール・プール変更</div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+            </button>
           </div>
 
-          <div>
-            <div className="text-[11px] font-bold text-zinc-400 px-2 mb-2">運用 ＆ ツール</div>
+          <details open={isAdminPath} className="group">
+            <summary className="text-[11px] font-bold text-zinc-400 px-2 mb-2 cursor-pointer list-none flex items-center justify-between">
+              <span>🔧 運用・管理メニュー</span>
+              <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
+            </summary>
             <div className="space-y-1.5">
               {ADMIN_OTHER_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -328,7 +391,7 @@ export default function GlobalNavbar() {
                 );
               })}
             </div>
-          </div>
+          </details>
         </div>
       )}
 
@@ -382,6 +445,15 @@ export default function GlobalNavbar() {
           }}
         />
       )}
+
+      {/* ⚡ 0ms クイックジャンプパレット (Ctrl+K) */}
+      <QuickJumpPalette isOpen={isQuickJumpOpen} onClose={() => setIsQuickJumpOpen(false)} />
+
+      {/* 👑 初回1分オンボーディング / 初期設定ウィザード */}
+      <OnboardingWizardModal
+        forceOpen={isOnboardingOpen}
+        onCloseForce={() => setIsOnboardingOpen(false)}
+      />
     </>
   );
 }

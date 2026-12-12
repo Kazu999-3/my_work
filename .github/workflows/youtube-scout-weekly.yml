@@ -125,7 +125,7 @@ jobs:
                       "title": v.get("title") or f"{jp} Guide",
                       "url": url,
                       "status": "pending",
-                      "priority": 100,
+                      "priority": "low",
                       "channel_name": v.get("uploader") or v.get("channel") or f"[Scout] {jp}",
                       "duration_sec": v.get("duration"),
                       "date_added": int(time.time()),
@@ -140,19 +140,18 @@ jobs:
                       print(f"::warning::insert failed for {vid}: {e}")
 
           print(f"合計追加: {len(added)}本")
-          if added and bot_secret:
+          if added:
               msg = f"🔭 **未開拓チャンピオンの解説動画を {len(added)}本 自動スカウトしました**\n\n" + "\n".join(f"- {a}" for a in added)
               nreq = urllib.request.Request(
-                  "https://my-work-8jbd.vercel.app/api/logs/error",
+                  "https://ktm-pilot.vercel.app/api/admin/notify",
                   data=json.dumps({
-                      "kind": "health_report",
                       "app": "youtube_scout",
                       "worst": "OK",
                       "counts": {"ok": len(added), "warn": 0, "fail": 0},
                       "body": msg[:3900],
                   }, ensure_ascii=False).encode("utf-8"),
                   method="POST",
-                  headers={"Content-Type": "application/json", "x-bot-secret": bot_secret},
+                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {pilot_token}"},
               )
               try:
                   with urllib.request.urlopen(nreq, timeout=20) as nres:

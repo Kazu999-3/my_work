@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, Suspense } from "react";
+import { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import championsSummary from "@/data/champions_summary.json";
 import { ArrowLeft, Target, Check } from "lucide-react";
@@ -11,6 +11,8 @@ import ItemDictionaryModal from "./_champions/ItemDictionaryModal";
 import RevisionHistoryModal from "./_champions/RevisionHistoryModal";
 import { CHAMP_ALIASES } from "@/lib/champAliases";
 import { usePilotSettings } from "./_champions/usePilotSettings";
+import { usePilotProfile } from "@/lib/usePilotProfile";
+import { saveActiveMatchup } from "@/lib/activeMatchup";
 import { useKnowledgeModal } from "./_champions/useKnowledgeModal";
 import { useChampionDetailData } from "./_champions/useChampionDetailData";
 import { filterAndSortChampions } from "@/lib/tierScoreCalculator";
@@ -89,6 +91,13 @@ function PilotApp() {
 
   // お気に入り・レーン所属・アイテム辞書・Lolalyticsメタ（端末とDBを同期）
   const { favorites, customRoles, customItemDict, laneMeta, handleRolesSaved, handleDictionarySaved, toggleFavorite } = usePilotSettings();
+  const { profile } = usePilotProfile();
+
+  useEffect(() => {
+    if (profile.mainRole) {
+      setRoleFilter(profile.mainRole === "ADC" ? "BOT" : profile.mainRole);
+    }
+  }, [profile.mainRole]);
 
   // 選択中チャンピオンの詳細・レーン・アーキタイプ・ビルド・テンポ指標・ピック判断
   const {
@@ -116,6 +125,7 @@ function PilotApp() {
 
 
   const selectChampion = (id: string) => {
+    saveActiveMatchup({ my: id });
     const params = new URLSearchParams(searchParams.toString());
     params.set("c", id);
     router.push(`/?${params.toString()}`);

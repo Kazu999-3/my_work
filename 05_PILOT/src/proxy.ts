@@ -48,6 +48,10 @@ export async function proxy(request: NextRequest) {
     '/api/champions/optimize',
     '/api/lane-guides/optimize',
     '/api/admin/tasks/auto-retry',
+    '/api/admin/notify',
+    '/api/cron/soloq-coach',
+    '/api/soloq/history-sync',
+    '/api/coach/feedback-scout',
   ]);
   if (BEARER_ALLOWED_PATHS.has(nextUrl.pathname)) {
     const auth = request.headers.get('authorization') || '';

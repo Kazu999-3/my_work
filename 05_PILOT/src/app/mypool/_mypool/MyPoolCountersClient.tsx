@@ -14,6 +14,7 @@ import {
 import type { PersonalMatchupMemo } from '@/app/pregame/_pregame/pregameHelpers';
 import type { PersonalMatchupRecord } from '@/lib/mypoolCounters';
 import { usePilotSettings } from '@/app/_champions/usePilotSettings';
+import { usePilotProfile } from '@/lib/usePilotProfile';
 import { getWinRateTextClass, formatWinRate } from '@/lib/winRateStyle';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
@@ -64,6 +65,7 @@ function readSavedRiotId(): string {
 
 export default function MyPoolCountersClient() {
   const { favorites } = usePilotSettings();
+  const { profile, saveProfile } = usePilotProfile();
   const [poolMode, setPoolMode] = useState<'default' | 'favorites'>('default');
   const [riotId, setRiotId] = useState('');
   const [riotIdDraft, setRiotIdDraft] = useState('');
@@ -96,13 +98,18 @@ export default function MyPoolCountersClient() {
   }, [poolMode, favorites]);
 
   useEffect(() => {
-    const saved = readSavedRiotId();
+    const saved = profile.riotId || readSavedRiotId();
     if (saved) {
       setRiotId(saved);
       setRiotIdDraft(saved);
     }
-    fetchCounters(saved, poolMode, favorites);
-  }, [fetchCounters, poolMode, favorites]);
+    const nextMode =
+      favorites.length > 0 && (profile.poolMode === 'favorites' || profile.onboardedAt)
+        ? 'favorites'
+        : poolMode;
+    if (nextMode !== poolMode) setPoolMode(nextMode);
+    fetchCounters(saved, nextMode, favorites);
+  }, [fetchCounters, poolMode, favorites, profile.riotId, profile.poolMode, profile.onboardedAt]);
 
   const handleSaveRiotId = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +123,7 @@ export default function MyPoolCountersClient() {
       localStorage.setItem(STORAGE_KEY, trimmed);
     } catch {}
     setRiotId(trimmed);
+    void saveProfile({ riotId: trimmed });
     fetchCounters(trimmed);
   };
 

@@ -4,6 +4,7 @@ import { normalizeChampionName } from '@/lib/championNames';
 import { resolveRosterChampion } from '@/lib/championRoster';
 import { getCalendarPatch } from '@/lib/ddragonClient';
 import { localizeCoachText } from '@/lib/localizeCoachText';
+import { synthesizeMatchupBlueprint } from '@/lib/matchupBlueprintSynthesizer';
 
 // 2026-10-08: 「Lv6 推定致死量バースト」を削除（ユーザー判断）。敵のダメージは約45体分の手書きの係数、
 // 自分の体力は誰でも1150・防御も固定で、根拠の無い数字を「409 DMG」と実測のように出していた。
@@ -299,12 +300,57 @@ export async function GET(request: NextRequest) {
   const enemyChamp = searchParams.get('enemy') || 'LeeSin';
   const lane = searchParams.get('lane') || 'JUNGLE';
 
-  // 1. 3段階手順書（個別に書いてあるのは BLUEPRINTS の数体だけ。それ以外はレーン適合した共通手順）
-  const phasesAreGeneric = !BLUEPRINTS[enemyChamp];
-  const phases = BLUEPRINTS[enemyChamp] || getGenericPhasesByLane(lane);
+  // 1. 実戦の罠・NG行動・クリア時間・パワースパイクを取得
+  const [rejectedIntel, jungleClear] = await Promise.all([
+    buildRejectedIntel(myChamp, enemyChamp),
+    fetchClearTimes(myChamp, enemyChamp),
+  ]);
 
-  // 3. 実戦の罠・NG行動
-  const rejectedIntel = await buildRejectedIntel(myChamp, enemyChamp);
+  let phases = BLUEPRINTS[enemyChamp];
+  let phasesAreGeneric = false;
+
+  if (!phases) {
+    let globalGuide: string | null = null;
+    let mySpike: string | null = null;
+    let enemySpike: string | null = null;
+    if (supabase) {
+      try {
+        const [{ data: gRow }, { data: spikes }] = await Promise.all([
+          supabase
+            .from('matchup_sentinel')
+            .select('strategy')
+            .eq('champion', myChamp)
+            .eq('enemy', 'GLOBAL')
+            .not('strategy', 'is', null)
+            .maybeSingle(),
+          supabase
+            .from('champion_power_spikes')
+            .select('champion, early_game_score, mid_game_score, late_game_score, peak_window')
+            .in('champion', [myChamp, enemyChamp]),
+        ]);
+        globalGuide = gRow?.strategy || null;
+        const fmtSpike = (s: any) =>
+          s ? `序盤${s.early_game_score}/5 中盤${s.mid_game_score}/5 終盤${s.late_game_score}/5 (${s.peak_window || ''})` : null;
+        mySpike = fmtSpike((spikes || []).find((s: any) => s.champion === myChamp));
+        enemySpike = fmtSpike((spikes || []).find((s: any) => s.champion === enemyChamp));
+      } catch {}
+    }
+
+    const synth = await synthesizeMatchupBlueprint(supabase, {
+      myChamp,
+      enemyChamp,
+      lane,
+      currentPatch: rejectedIntel.current_patch,
+      matchupMemo: rejectedIntel.matchup_memo,
+      globalGuide,
+      weaknesses: rejectedIntel.weaknesses,
+      clearTimes: jungleClear,
+      mySpike,
+      enemySpike,
+    });
+    phases = synth.phases;
+    phasesAreGeneric = synth.isGeneric;
+  }
 
   return NextResponse.json({
     success: true,
@@ -316,7 +362,7 @@ export async function GET(request: NextRequest) {
       phases_are_generic: phasesAreGeneric,
     },
     // 初動ルート用の最速フルクリア時間（champion_jungle_timing_agg 由来の実測。無ければ null）
-    jungle_clear: await fetchClearTimes(myChamp, enemyChamp),
+    jungle_clear: jungleClear,
     rejected_intel: rejectedIntel
   });
 }

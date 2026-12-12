@@ -84,6 +84,7 @@ tags: [Security, Infrastructure, Secrets, Ledger, SSoT]
 | | `VAPID_PRIVATE_KEY` | P | Web Push VAPID 秘密鍵 |
 | | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | P | Web Push VAPID 公開鍵 |
 | **Pilot固有** | `PILOT_SESSION_SECRET` | Pi | Pilot セッション署名鍵 |
+| | `DISCORD_PILOT_WEBHOOK_URL` | Pi | Pilot 直結 Discord `#エラーログ` 通知 Webhook（04 経由を廃止し 05 完結化） |
 
 ---
 

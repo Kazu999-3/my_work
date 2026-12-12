@@ -24,7 +24,22 @@ export async function POST(req: Request) {
     const offset = Number.isFinite(body?.offset) ? Number(body.offset) : 0;
 
     const apiKey = process.env.RIOT_API_KEY!;
-    const riotId = getRiotId(req, body);
+    let riotId = getRiotId(req, body);
+    if (!riotId) {
+      // pilot_profile に保存された Riot ID へフォールバック（Cron / 別PC対応）
+      const { data: profRow } = await supabase
+        .from('ktm_settings')
+        .select('value')
+        .eq('key', 'pilot_profile')
+        .maybeSingle();
+      const rawId = String(profRow?.value?.riotId || '').trim();
+      if (rawId.includes('#')) {
+        const [gn, tl] = rawId.split('#');
+        if (gn?.trim() && tl?.trim()) {
+          riotId = { gameName: gn.trim(), tagLine: tl.trim() };
+        }
+      }
+    }
     if (!apiKey) return NextResponse.json({ error: 'RIOT_API_KEY が未設定です。' }, { status: 500 });
     if (!riotId) return NextResponse.json({ error: RIOT_ID_REQUIRED_MESSAGE }, { status: 400 });
     const { gameName, tagLine } = riotId;

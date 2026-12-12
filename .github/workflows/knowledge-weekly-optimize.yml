@@ -123,26 +123,24 @@ jobs:
               print("最適化適用0件のため Discord 通知をスキップします")
               sys.exit(0)
 
-          if bot_secret:
-              msg = "✨ **週次AI教本スリム化（自動最適化）を完了しました**\n\n" + "\n".join(results)
-              msg += "\n\n※変更前テキストは `knowledge_revisions` に保存済みです。"
-              nreq = urllib.request.Request(
-                  "https://my-work-8jbd.vercel.app/api/logs/error",
-                  data=json.dumps({
-                      "kind": "health_report",
-                      "app": "weekly_optimize",
-                      "worst": "OK",
-                      "counts": {"ok": len(results), "warn": 0, "fail": 0},
-                      "body": msg[:3900],
-                  }, ensure_ascii=False).encode("utf-8"),
-                  method="POST",
-                  headers={"Content-Type": "application/json", "x-bot-secret": bot_secret},
-              )
-              try:
-                  with urllib.request.urlopen(nreq, timeout=20) as nres:
-                      print(f"Discord 通知完了: HTTP {nres.status}")
-              except Exception as e:
-                  print(f"::warning::Discord 通知失敗: {e}")
+          msg = "✨ **週次AI教本スリム化（自動最適化）を完了しました**\n\n" + "\n".join(results)
+          msg += "\n\n※変更前テキストは `knowledge_revisions` に保存済みです。"
+          nreq = urllib.request.Request(
+              f"{BASE}/api/admin/notify",
+              data=json.dumps({
+                  "app": "weekly_optimize",
+                  "worst": "OK",
+                  "counts": {"ok": len(results), "warn": 0, "fail": 0},
+                  "body": msg[:3900],
+              }, ensure_ascii=False).encode("utf-8"),
+              method="POST",
+              headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+          )
+          try:
+              with urllib.request.urlopen(nreq, timeout=20) as nres:
+                  print(f"Discord 通知完了: HTTP {nres.status}")
+          except Exception as e:
+              print(f"::warning::Discord 通知失敗: {e}")
           PY
 
       - name: Set up Node.js for weekly dictionary sync

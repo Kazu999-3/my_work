@@ -53,7 +53,7 @@ export async function GET() {
       recentTasks, ytErrors, metricsRow, dictFacts,
       players, matches, pendingBets, tasks24h,
       factsCount, libraryCount, laneGuidesCount, memosCount, matchupLogCount,
-      lastRecruitment, recruitmentLogs, pendingReviews, coveredChampsRows,
+      lastRecruitment, recruitmentLogs, pendingQueueRows, loopBScoutsRow, pendingReviews, coveredChampsRows,
     ] = await Promise.all([
       supabase.from('edge_tasks').select('id, task_type, payload, status, error_message, updated_at')
         .in('status', ['failed', 'completed']).in('task_type', ATTENTION_TASK_TYPES)
@@ -78,6 +78,8 @@ export async function GET() {
       supabase.from('matchup_log').select('id', { count: 'exact', head: true }),
       supabase.from('recruitments').select('created_at').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('recruitment_activity_logs').select('*').order('created_at', { ascending: false }).limit(40),
+      supabase.from('youtube_queue').select('priority').eq('status', 'pending'),
+      supabase.from('ktm_settings').select('value').eq('key', 'loopb_recent_scouts').maybeSingle(),
       // PostgREST 1,000件上限で切り捨てられないようページングで全件取得
       (async () => {
         const PAGE = 1000;
@@ -260,9 +262,26 @@ export async function GET() {
       }
     }
 
+    const ytPendingByPriority = { high: 0, medium: 0, low: 0 };
+    for (const q of pendingQueueRows?.data || []) {
+      const p = String((q as any).priority || 'medium').toLowerCase();
+      if (p === 'high') ytPendingByPriority.high++;
+      else if (p === 'low') ytPendingByPriority.low++;
+      else ytPendingByPriority.medium++;
+    }
+    const loopBRecentScouts = Object.entries((loopBScoutsRow?.data?.value || {}) as Record<string, number>)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([champion, ts]) => ({ champion, scoutedAt: new Date(ts).toISOString() }));
+
     return NextResponse.json({
       success: true,
       totalCanonicalChampions,
+      loopSummary: {
+        youtubePending: ytPendingByPriority,
+        loopBRecentScouts,
+        currentPatch,
+      },
       needsAttention: {
         failedTasks,
         youtubeErrorCount: ytErrors.count ?? 0,

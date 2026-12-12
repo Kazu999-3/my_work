@@ -1,5 +1,137 @@
 ## 📅 2026-12-12（土）
 
+### 🎉 【05_PILOT】再設計 Phase 5（初見1分オンボーディング・Ctrl+K 0msジャンプ・教本構造化リーダー・次戦ルールピン留め）完了（22:45 JST）
+
+**概要**:
+[pilot_redesign_spec.md](file:///C:/Users/PC_User/.gemini/antigravity/brain/5108bb1f-298d-4a13-9c8f-e943925c0828/pilot_redesign_spec.md) の最終フェーズ（Phase 5）を実装し、Phase 1〜5 の全工程を完了した。
+
+1. **初回1分オンボーディング ＆ 運用メニュー隔離（`OnboardingWizardModal.tsx` / `GlobalNavbar.tsx`）**:
+   - DB `pilot_profile` 未設定の完全初回（別PC・リセット時含む）に 3ステップ（Riot ID/ロール ➔ 戦績からのマイプール自動提案 ➔ ブリーフ直行）ウィザードを自動表示（`その他` 内からいつでも再設定可能）。
+   - `GlobalNavbar` 内の運用・管理リンク（`/admin/*`, `/note`）を `<details>` アコーディオン（「🔧 運用・管理メニュー」）へ格納し、一般画面から裏方要素を隠蔽。
+2. **プロファイル同期・対面引き継ぎ・`Ctrl + K` 0msジャンプ（`activeMatchup.ts` / `QuickJumpPalette.tsx`）**:
+   - `MyPoolCountersClient.tsx`・`PregameBriefClient.tsx`・`page.tsx` を `usePilotProfile` と `activeMatchup` に統合し、画面間の対面引き継ぎとメインロール初期反映を実現。
+   - `Ctrl + K`（スマホは虫眼鏡ボタン）で `j4` / `j4 lee` 等の略称から直接辞典・対面ブリーフ・コーチへ 0ms（Egress 0MB）で飛べるコマンドパレットを実装。
+3. **教本構造化リーダー ＆ 次戦ルール1タップピン留め（`BibleTab.tsx` / `CoachReviewPanel.tsx`）**:
+   - `BibleTab` の生テキスト表示を `LiteMarkdown`＋章目次ピルへ刷新し、メンテ・AI最適化ボタンを「🔧 管理操作」折りたたみへ移動。
+   - `CoachReviewPanel` に「📌 次戦のルールにセット」（`pilot_next_match_rule` へ即時保存）と「🎬 動画・記事で復習 ▶」リンクを追加。
+4. **検証結果**:
+   - `05_PILOT`: 単体テスト 229/229 合格（新規 `activeMatchup.test.ts` 含む）、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. 全画面で共有すべき設定（`Riot ID`, `mainRole`, `poolMode`）と直近の対面（`activeMatchup`）を `ktm_settings`＋`localStorage` の共通フックに集約すると、別PCログイン時の0秒復元と画面間の文脈維持が同時に満たせる。
+2. コマンドパレット（`Ctrl+K`）はローカルバンドル済みの `champions_summary.json` と `CHAMP_ALIASES` のみで完結させることで、DB通信・Egress 0MBのまま 0ms 遷移を実現できる。
+3. 長大な教本テキストは `LiteMarkdown` 描画＋見出し単位の章ピル＋管理ボタン折りたたみへ整理するだけで、新規画面を作らずに読書体験を製品レベルへ引き上げられる。
+
+- `[要検証]`: デプロイ後、シークレットウィンドウからログインして「1分初期設定」および「2回目以降の0秒復元」を確認すること。
+- `[継続ウォッチ]`: Phase 1〜5 全体の自動化サイクル（05:23 振り返り ➔ Loop B スカウト ➔ PC起動時 `high` 消化 ➔ 即時自動承認・統合）の安定稼働。
+- `[発信候補]`: なし（全フェーズ完了）。
+
+### 🔄 【05_PILOT / 03_SYSTEMS / scripts】再設計 Phase 4（案1完全自動化サイクル閉ループ化・Watchdog・運用ダッシュボード純化）完了（22:40 JST）
+
+**概要**:
+[pilot_redesign_spec.md](file:///C:/Users/PC_User/.gemini/antigravity/brain/5108bb1f-298d-4a13-9c8f-e943925c0828/pilot_redesign_spec.md) の Phase 4 として、3つの閉ループ（Loop A/B/C）と Windows 常駐の自律保護、および運用ダッシュボードの純化を実装した。
+
+1. **Loop A 優先度段階取得 ＆ 解析後即時連鎖（`scripts/youtube_worker.py` / `youtube-scout-weekly.yml`）**:
+   - `youtube-scout-weekly.yml` の `priority: 100` を `"low"` へ統一。
+   - `youtube_worker.py` を `high` → `medium` → `low` の段階クエリ取得へ改修し、バックログ滞留時でも `high` が確実に最優先消化されるようにした。
+   - 解析完了直後に `_trigger_pilot_auto_approve` で `05_PILOT /api/knowledge/review`（`auto_pass` + `decompose_auto`）を即時連鎖キック。
+2. **Loop B 実戦フィードバック（`feedbackScout.ts` / `api/coach/feedback-scout/route.ts` / `soloq-coach-daily.yml`）**:
+   - 直近7日の敗戦対面・使用チャンプとお気に入りプールから記事不足チャンプ（最大2体/日・14日重複防止）を抽出。
+   - `soloq-coach-daily.yml` 末尾で `yt-dlp` 検索し、`youtube_queue` へ `priority: "high"` で自動投入する閉ループを接続。
+3. **Loop C Windows Watchdog ＆ 運用ダッシュボード純化（`edge_worker_watchdog.py` / `start_all.ps1` / `admin/dashboard`）**:
+   - `edge_worker_watchdog.py` を新設し、異常終了時60秒待機再起動＋1時間以内3回連続クラッシュでサーキットブレーカー停止＆Discord通知。
+   - `/admin/dashboard` から旧04のカジノ・カスタム募集パネルを撤去し、Loop A/B/C 監視カードへ純化。
+4. **検証結果**:
+   - Python `py_compile` 通過、`05_PILOT` 単体テスト 228/228 合格（新規 `feedbackScout.test.ts` 2件含む）、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. キューの優先度取得は「先頭30件を取ってからアプリ側でソート」すると、低優先度が31件以上溜まった時点で高優先度が永久に拾われなくなるため、必ず優先度別の段階クエリで引く。
+2. ローカルPCの常駐ワーカーは単発起動だと異常終了時にサイレント停止するため、60秒バックオフ再起動＋1時間3回クラッシュで止まるWatchdogで挟むと無限ループと停止の両方を防げる。
+3. 試合後コーチの敗戦データを `priority: "high"` の動画スカウトへ逆流させることで、「負けた対面の対策動画が翌日のPC起動時に最優先で教本へ入る」自己強化サイクルが回る。
+
+- `[要検証]`: `SoloQ Coach Daily` 手動実行または翌朝実行で Loop B スカウトが動作すること、および `start_all.ps1` 経由で Watchdog が起動すること。
+- `[継続ウォッチ]`: `/admin/dashboard` の3ループ監視カードで HIGH キューの消化と Loop B 履歴が追えること。
+- `[発信候補]`: なし（完全自動化サイクル完成）。
+
+### 🎓 【05_PILOT】再設計 Phase 3（AIコーチ機能 v2：タイムライン深層解析・反復悪癖メモリ・脱テンプレ3フェーズ設計図・AI相談純化）完了（22:25 JST）
+
+**概要**:
+[pilot_redesign_spec.md](file:///C:/Users/PC_User/.gemini/antigravity/brain/5108bb1f-298d-4a13-9c8f-e943925c0828/pilot_redesign_spec.md) の Phase 3 として、試合前・試合後・個別相談のコーチングエンジンを刷新した。
+
+1. **試合後コーチ深化（`coachTimelineAudit.ts` / `coachPostGame.ts`）**:
+   - `extractEarlyJungleRoute`: 1〜4分フレームの座標とジャングルCSから開始サイド（赤側/青側/インベード）・3分位置・4分JG CSを決定論的に復元。
+   - `auditObjectivePrep`: 重要オブジェクト（ドラゴン・グラブ・ヘラルド・バロン）の60秒前フレームから未消費ゴールド（1,300G以上警告）とHP％（45%未満警告）を実測。
+   - `summarizeRecurringHabits`: 直近10試合の `coach_analyses` から反復悪癖（2回以上頻出）を抽出してプロンプトへ注入。さらに `opts.focus` 未指定時も `ktm_settings.pilot_next_match_rule` を自動参照して次戦ルール達成度を採点可能に。
+2. **試合前3フェーズ設計図の動的合成（`matchupBlueprintSynthesizer.ts` / `api/lol/matchup-blueprint/route.ts`）**:
+   - 171体共通の旧リーシュ前提テンプレを撤廃。`matchup_sentinel`・`champion_power_spikes`・`champion_jungle_timing_agg` からその対面専用の3フェーズを Gemini 合成し、`ktm_settings`（`blueprint_cache:*`）へ現行パッチ単位でキャッシュ。
+3. **AI個別相談の純化 ＆ 戦績連動（`api/coach/ask/route.ts`）**:
+   - 無関係チャンプ固有知識の直書きを撤去し、動的RAG＋対象チャンプの直近5試合戦績傾向（`summarizeRecurringHabits`）注入＋`gemini-3.5-flash`（`temp: 0.25`）優先呼出へ刷新。
+4. **検証結果**:
+   - `05_PILOT`: 単体テスト 226/226 合格（新規 `coachTimelineAudit.test.ts` 4件含む）、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. 試合後振り返りで「1500G抱えたままドラゴン戦に入った」等の原因を特定するには、討伐イベントの1つ前フレーム（60秒前）の `currentGold` と `HP%` を機械的に引くのが最も確実。
+2. 試合前の3フェーズ設計図は初回だけ教本＋パワースパイク＋クリア速度差から動的合成して `ktm_settings` に現行パッチ単位でキャッシュすれば、2回目以降は0ms・LLM消費ゼロで対面専用ガイドを出せる。
+3. AIコーチのシステムプロンプトに特定チャンプの固有技を直書きすると他チャンプ相談時に誤混入するため、固有知識は動的RAGに任せ、プロンプトには共通原則とユーザー自身の直近戦績傾向だけを注入すべき。
+
+- `[要検証]`: 実際の試合後振り返り再実行・`/pregame`・`/coach` 個別相談で、初動ルート復元・動的3フェーズ合成・直近戦績踏まえ回答が自然に出力されること。
+- `[継続ウォッチ]`: `blueprint_cache:*` が `ktm_settings` に溜まりすぎないか（最大でも使用対面ペア数程度）。
+- `[発信候補]`: なし（コーチ機能品質刷新）。
+
+### ✨ 【05_PILOT / scripts】再設計 Phase 2（記事作成パイプライン v2 ＆ 複数チャンプ深層分解 v2）完了（22:15 JST）
+
+**概要**:
+[pilot_redesign_spec.md](file:///C:/Users/PC_User/.gemini/antigravity/brain/5108bb1f-298d-4a13-9c8f-e943925c0828/pilot_redesign_spec.md) の Phase 2 として、知識供給パイプラインの「記事作成品質」と「複数チャンプ自動分解品質」を刷新した。
+
+1. **記事作成パイプライン v2（`scripts/article_pipeline.py`）**:
+   - `link_timestamps` の正規表現を修正し、`[MM:SS]` に加えて `[実演 MM:SS]` も YouTube 秒数指定リンク（`[▶ MM:SS](...)`）へ確実に変換するよう修正。
+   - 動画タイプ（`guide` / `gameplay` / `multi_tier` / `shorts`）別の動的章立てへ移行し、字幕・事実に言及がない見出しの強制穴埋めを廃止。
+   - ステップ①の `facts` に `subject_champion` / `enemy_champion` を追加し、`_check_article_quality` に禁止逃げ言葉（「状況に応じて判断」等）の検出・再生成ガードを組み込んだ。
+2. **複数チャンプ深層分解 v2（`05_PILOT/src/lib/knowledgeDecompose.ts` / `api/knowledge/review/route.ts`）**:
+   - `decomposeArticle` に元動画の `transcript`（時刻付き字幕）と `analysis_meta.facts` を一次情報として同時供給し、要約で落ちた秒数リンク・コンボ・判断理由を復元。
+   - 子知見単位の個別 Quality Gate（`evaluateDecomposedInsightQuality`：350字以上かつ `assessArticleDensity !== 'thin'`）を新設し、一言言及ノイズの教本混入を遮断。
+   - `rollback_auto`（1クリック取り消し）を拡張し、親記事取り消し時に `parent_id` で紐づく分割子知見と `knowledge_revisions` も一括ロールバックするよう連動させた。
+3. **検証結果**:
+   - Python 実値テスト（時刻リンク変換・主語保持・逃げ言葉検出）通過。
+   - `05_PILOT`: 単体テスト 222/222 合格（新規 `knowledgeDecompose.test.ts` 2件含む）、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. 執筆プロンプト側で `[実演 MM:SS]` を指示している場合、変換側が `[MM:SS]` のみ想定していると全件リンク化に失敗するため、正規表現は双方の表記を吸収させて実値テストで担保する。
+2. 複数チャンプ動画の分解は「圧縮後の親記事」だけを入力にすると二次劣化が起きるため、DB に保存済みの `transcript` と `analysis_meta.facts` を一次ソースとして直接渡すのが最も高純度。
+3. 分解後の子知見に個別の密度ゲート（350字未満・`thin` 除外）を挟み、さらに親記事ロールバック時に `parent_id` 連鎖で子知見も一括復元できる経路を用意することで、完全自動分解を安全に回せる。
+
+- `[要検証]`: 次回の動画解析・自動分解実行時に `[▶ MM:SS]` リンク生成と薄口除外が期待通り機能すること。
+- `[継続ウォッチ]`: 分解対象記事のロールバック時に教本・対面DBが綺麗に元へ戻ること。
+- `[発信候補]`: なし（品質エンジン刷新）。
+
+### 🏗️ 【05_PILOT / 04_PORTAL / scripts】再設計 Phase 1（裏方一本化・動画解析エラー通知静音化・pilot_profile基盤・soloq-coach移管）完了（22:05 JST）
+
+**概要**:
+[pilot_redesign_spec.md](file:///C:/Users/PC_User/.gemini/antigravity/brain/5108bb1f-298d-4a13-9c8f-e943925c0828/pilot_redesign_spec.md) に基づき、Phase 1 の全タスクを実装・検証した。
+
+1. **動画解析エラーの都度 Discord 通知廃止（`scripts/notify.py` / `scripts/youtube_worker.py`）**:
+   - `notify(..., skip_discord=True)` を追加し、`youtube_worker.py` の個別動画解析失敗・完了時の Discord 都度送信を停止（Supabase `SYSTEM_METRICS` と `youtube_queue` 記録のみへ静音化）。
+2. **`05_PILOT` 直結 Discord 通知 ＆ シークレット台帳更新（`05_PILOT/src/app/api/admin/notify/route.ts` / `secrets-ledger.md`）**:
+   - `#エラーログ` 1チャンネル集約の通知 API を新設（`DISCORD_PILOT_WEBHOOK_URL` 未設定時は移行期間フォールバックとして旧 04 経由へ自動退避）。
+   - `knowledge-auto-approve.yml`・`knowledge-weekly-optimize.yml`・`youtube-scout-weekly.yml` の通知先を `05_PILOT` へ切替。
+3. **`pilot_profile` DB同期基盤（`pilotProfile.ts` / `pilotProfile.test.ts` / `usePilotProfile.ts` / `api/pilot/settings`）**:
+   - `ktm_settings.pilot_profile`（Riot ID・サブアカウント・メインロール・プール方針・オンボーディング状態）の永続化と `localStorage` 双方向同期を実装。
+4. **`soloq-coach` 一式の `05_PILOT` 移植 ＋ 先行バグ修正（`coachPostGame.ts` / `api/cron/soloq-coach/route.ts` / `proxy.ts`）**:
+   - `04_PORTAL` の最新 `coachPostGame`（空間座標12キャンプ・デス時点耐久装備復元含む）を `05_PILOT` へ移植。
+   - 移植と同時に、①`gemini-3.1-flash-lite`（`temp: 0.7`）→ `gemini-3.5-flash`（`temp: 0.25`）へ統一、②`searchMatchupSentinel` に敵チャンプ引数を渡して無関係対面メモの誤注入バグを修正、③`__DELETED__` 除外を適用。
+   - `soloq-coach-daily.yml`・`soloq-history-sync.yml`・`soloq-coach-poll.yml` の呼び出し先を `05_PILOT` へ切替。
+5. **検証結果**:
+   - `05_PILOT`: 単体テスト 220/220 合格、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。Python `py_compile` 通過。
+
+**再利用可能な3行ナレッジ**:
+1. `04_PORTAL` から `05_PILOT` へ通知や Cron を移管する際は、新設 API 側に移行期間フォールバック（環境変数未登録時のみ旧経路へ逃がす）を持たせると、Vercel 環境変数登録前でも本番運用を止めずに段階切替できる。
+2. 試合後コーチの対面 RAG で `enemy` 引数を渡さず降順取得すると無関係な別チャンプの対面メモが混入するため、必ず `champion` × `enemy` 完全一致＋`GLOBAL` のみに絞る必要がある。
+3. 動画解析の個別失敗は `youtube_queue` と `SYSTEM_METRICS` に記録して `skip_discord=True` で静音化することで、`#エラーログ` のノイズを完全に消しつつ日次ヘルスレポートでの一括監視を維持できる。
+
+- `[要検証]`: Vercel (`ktm-pilot`) に環境変数 `DISCORD_PILOT_WEBHOOK_URL`（既存の `#エラーログ` Webhook URL）を設定後、各ワークフローの `workflow_dispatch` で直結通知が通ること。
+- `[継続ウォッチ]`: 明朝 05:23 JST の `SoloQ Coach Daily` が `05_PILOT` 側で正常完走すること。
+- `[発信候補]`: なし（基盤統合・静音化）。
+
 ### 🚀 【05_PILOT / GitHub Actions】完全自動化追加3本柱（未開拓チャンプ自動スカウト・ダイジェスト毎朝事前生成・パッチ/週次辞典データ自動同期）を実装（06:00 JST）
 
 **概要**:

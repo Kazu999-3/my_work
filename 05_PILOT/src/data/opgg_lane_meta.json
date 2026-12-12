@@ -1,38 +1,88 @@
 {
   "source": "OP.GG",
   "sourceUrl": "https://www.op.gg/champions",
-  "fetchedAt": "2026-12-09T15:51:51.500340+09:00",
-  "totalEntries": 261,
+  "fetchedAt": "2026-12-12T09:11:21.471169+09:00",
+  "totalEntries": 260,
   "lanes": {
     "TOP": {
       "Malphite": {
         "championName": "Malphite",
-        "winRate": 51.0,
+        "winRate": 53.0,
         "pickRate": 7.0,
-        "banRate": 18.0,
+        "banRate": 16.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 1,
         "isRip": false
       },
-      "Darius": {
-        "championName": "Darius",
-        "winRate": 51.0,
-        "pickRate": 7.0,
-        "banRate": 15.0,
+      "Garen": {
+        "championName": "Garen",
+        "winRate": 52.0,
+        "pickRate": 6.0,
+        "banRate": 3.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 2,
         "isRip": false
       },
-      "Garen": {
-        "championName": "Garen",
-        "winRate": 51.0,
-        "pickRate": 7.0,
-        "banRate": 5.0,
+      "Sion": {
+        "championName": "Sion",
+        "winRate": 53.0,
+        "pickRate": 4.0,
+        "banRate": 2.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 3,
+        "isRip": false
+      },
+      "Teemo": {
+        "championName": "Teemo",
+        "winRate": 53.0,
+        "pickRate": 4.0,
+        "banRate": 6.0,
+        "tier": "Tier 1",
+        "tierNum": 1,
+        "rank": 4,
+        "isRip": false
+      },
+      "Jax": {
+        "championName": "Jax",
+        "winRate": 50.0,
+        "pickRate": 8.0,
+        "banRate": 11.0,
+        "tier": "Tier 1",
+        "tierNum": 1,
+        "rank": 5,
+        "isRip": false
+      },
+      "Poppy": {
+        "championName": "Poppy",
+        "winRate": 56.0,
+        "pickRate": 1.0,
+        "banRate": 6.0,
+        "tier": "Tier 1",
+        "tierNum": 1,
+        "rank": 6,
+        "isRip": false
+      },
+      "Yone": {
+        "championName": "Yone",
+        "winRate": 49.0,
+        "pickRate": 8.0,
+        "banRate": 13.0,
+        "tier": "Tier 1",
+        "tierNum": 1,
+        "rank": 7,
+        "isRip": false
+      },
+      "Irelia": {
+        "championName": "Irelia",
+        "winRate": 51.0,
+        "pickRate": 5.0,
+        "banRate": 19.0,
+        "tier": "Tier 1",
+        "tierNum": 1,
+        "rank": 8,
         "isRip": false
       },
       "Camille": {
@@ -40,189 +90,179 @@
         "winRate": 51.0,
         "pickRate": 5.0,
         "banRate": 2.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
-        "rank": 4,
-        "isRip": false
-      },
-      "Ornn": {
-        "championName": "Ornn",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 1.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
-        "rank": 5,
-        "isRip": false
-      },
-      "Gangplank": {
-        "championName": "Gangplank",
-        "winRate": 51.0,
-        "pickRate": 5.0,
-        "banRate": 9.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
-        "rank": 6,
-        "isRip": false
-      },
-      "Kayle": {
-        "championName": "Kayle",
-        "winRate": 52.0,
-        "pickRate": 3.0,
-        "banRate": 2.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 7,
-        "isRip": false
-      },
-      "Sett": {
-        "championName": "Sett",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 3.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 8,
-        "isRip": false
-      },
-      "Aatrox": {
-        "championName": "Aatrox",
-        "winRate": 50.0,
-        "pickRate": 6.0,
-        "banRate": 7.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 9,
         "isRip": false
       },
-      "Fiora": {
-        "championName": "Fiora",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 6.0,
+      "Pantheon": {
+        "championName": "Pantheon",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 4.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 10,
-        "isRip": false
-      },
-      "Mordekaiser": {
-        "championName": "Mordekaiser",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 8.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 11,
-        "isRip": false
-      },
-      "Irelia": {
-        "championName": "Irelia",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 14.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 12,
-        "isRip": false
-      },
-      "Teemo": {
-        "championName": "Teemo",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 7.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 13,
-        "isRip": false
-      },
-      "Shen": {
-        "championName": "Shen",
-        "winRate": 51.0,
-        "pickRate": 3.0,
-        "banRate": 1.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 14,
-        "isRip": false
-      },
-      "Zaahen": {
-        "championName": "Zaahen",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 1.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 15,
-        "isRip": false
-      },
-      "Singed": {
-        "championName": "Singed",
-        "winRate": 52.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 16,
-        "isRip": false
-      },
-      "Yone": {
-        "championName": "Yone",
-        "winRate": 49.0,
-        "pickRate": 7.0,
-        "banRate": 13.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 17,
-        "isRip": false
-      },
-      "Sion": {
-        "championName": "Sion",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 1.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 18,
         "isRip": false
       },
       "Renekton": {
         "championName": "Renekton",
         "winRate": 50.0,
         "pickRate": 6.0,
+        "banRate": 4.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 11,
+        "isRip": false
+      },
+      "Gangplank": {
+        "championName": "Gangplank",
+        "winRate": 50.0,
+        "pickRate": 6.0,
+        "banRate": 16.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 12,
+        "isRip": false
+      },
+      "DrMundo": {
+        "championName": "Dr. Mundo",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 13,
+        "isRip": false
+      },
+      "Gnar": {
+        "championName": "Gnar",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 2.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 14,
+        "isRip": false
+      },
+      "Olaf": {
+        "championName": "Olaf",
+        "winRate": 51.0,
+        "pickRate": 4.0,
         "banRate": 5.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 15,
+        "isRip": false
+      },
+      "Mordekaiser": {
+        "championName": "Mordekaiser",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 5.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 16,
+        "isRip": false
+      },
+      "Anivia": {
+        "championName": "Anivia",
+        "winRate": 56.0,
+        "pickRate": 1.0,
+        "banRate": 2.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 17,
+        "isRip": false
+      },
+      "Gragas": {
+        "championName": "Gragas",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 18,
+        "isRip": false
+      },
+      "Tryndamere": {
+        "championName": "Tryndamere",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 2.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 19,
         "isRip": false
       },
-      "Jax": {
-        "championName": "Jax",
-        "winRate": 49.0,
-        "pickRate": 7.0,
-        "banRate": 10.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Ornn": {
+        "championName": "Ornn",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 0.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 20,
         "isRip": false
       },
-      "Olaf": {
-        "championName": "Olaf",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 4.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Darius": {
+        "championName": "Darius",
+        "winRate": 49.0,
+        "pickRate": 6.0,
+        "banRate": 9.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 21,
         "isRip": false
       },
-      "Pantheon": {
-        "championName": "Pantheon",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 3.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Aatrox": {
+        "championName": "Aatrox",
+        "winRate": 48.0,
+        "pickRate": 8.0,
+        "banRate": 7.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 22,
+        "isRip": false
+      },
+      "Fiora": {
+        "championName": "Fiora",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 6.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 23,
+        "isRip": false
+      },
+      "Zaahen": {
+        "championName": "Zaahen",
+        "winRate": 50.0,
+        "pickRate": 4.0,
+        "banRate": 1.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 24,
+        "isRip": false
+      },
+      "Jayce": {
+        "championName": "Jayce",
+        "winRate": 47.0,
+        "pickRate": 8.0,
+        "banRate": 15.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 25,
+        "isRip": false
+      },
+      "Ambessa": {
+        "championName": "Ambessa",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 5.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 26,
         "isRip": false
       },
       "Kled": {
@@ -230,268 +270,228 @@
         "winRate": 52.0,
         "pickRate": 2.0,
         "banRate": 1.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 23,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 27,
         "isRip": false
       },
-      "DrMundo": {
-        "championName": "Dr. Mundo",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 2.0,
+      "Sett": {
+        "championName": "Sett",
+        "winRate": 49.0,
+        "pickRate": 4.0,
+        "banRate": 1.0,
         "tier": "Tier 3",
         "tierNum": 3,
-        "rank": 24,
+        "rank": 28,
+        "isRip": false
+      },
+      "Singed": {
+        "championName": "Singed",
+        "winRate": 51.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 29,
+        "isRip": false
+      },
+      "Zed": {
+        "championName": "Zed",
+        "winRate": 53.0,
+        "pickRate": 1.0,
+        "banRate": 20.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 30,
+        "isRip": false
+      },
+      "Swain": {
+        "championName": "Swain",
+        "winRate": 55.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 31,
+        "isRip": false
+      },
+      "KSante": {
+        "championName": "K'Sante",
+        "winRate": 47.0,
+        "pickRate": 6.0,
+        "banRate": 3.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 32,
         "isRip": false
       },
       "Chogath": {
         "championName": "Cho'Gath",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 7.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 25,
-        "isRip": false
-      },
-      "Nasus": {
-        "championName": "Nasus",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 7.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 26,
-        "isRip": false
-      },
-      "Warwick": {
-        "championName": "Warwick",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 27,
-        "isRip": false
-      },
-      "Tryndamere": {
-        "championName": "Tryndamere",
-        "winRate": 50.0,
-        "pickRate": 3.0,
+        "winRate": 51.0,
+        "pickRate": 2.0,
         "banRate": 3.0,
         "tier": "Tier 3",
         "tierNum": 3,
-        "rank": 28,
+        "rank": 33,
+        "isRip": false
+      },
+      "Kayle": {
+        "championName": "Kayle",
+        "winRate": 51.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 34,
         "isRip": false
       },
       "Gwen": {
         "championName": "Gwen",
         "winRate": 50.0,
         "pickRate": 3.0,
-        "banRate": 4.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 29,
-        "isRip": false
-      },
-      "Urgot": {
-        "championName": "Urgot",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 30,
-        "isRip": false
-      },
-      "Akali": {
-        "championName": "Akali",
-        "winRate": 49.0,
-        "pickRate": 3.0,
-        "banRate": 19.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 31,
-        "isRip": false
-      },
-      "Gnar": {
-        "championName": "Gnar",
-        "winRate": 49.0,
-        "pickRate": 4.0,
         "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 32,
-        "isRip": false
-      },
-      "Illaoi": {
-        "championName": "Illaoi",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 6.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 33,
-        "isRip": false
-      },
-      "Gragas": {
-        "championName": "Gragas",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 34,
-        "isRip": false
-      },
-      "Volibear": {
-        "championName": "Volibear",
-        "winRate": 49.0,
-        "pickRate": 4.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 35,
         "isRip": false
       },
-      "Poppy": {
-        "championName": "Poppy",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 3.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 36,
-        "isRip": false
-      },
-      "Riven": {
-        "championName": "Riven",
-        "winRate": 49.0,
+      "Nasus": {
+        "championName": "Nasus",
+        "winRate": 50.0,
         "pickRate": 3.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 37,
-        "isRip": false
-      },
-      "Anivia": {
-        "championName": "Anivia",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 38,
+        "banRate": 5.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 36,
         "isRip": false
       },
       "Kennen": {
         "championName": "Kennen",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 39,
-        "isRip": false
-      },
-      "Zed": {
-        "championName": "Zed",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 25.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 40,
-        "isRip": false
-      },
-      "TahmKench": {
-        "championName": "Tahm Kench",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 41,
-        "isRip": false
-      },
-      "Jayce": {
-        "championName": "Jayce",
-        "winRate": 48.0,
-        "pickRate": 6.0,
-        "banRate": 9.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 42,
+        "winRate": 49.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 37,
         "isRip": false
       },
       "Yasuo": {
         "championName": "Yasuo",
         "winRate": 48.0,
         "pickRate": 3.0,
-        "banRate": 26.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 43,
-        "isRip": false
-      },
-      "Ambessa": {
-        "championName": "Ambessa",
-        "winRate": 48.0,
-        "pickRate": 4.0,
-        "banRate": 5.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 44,
-        "isRip": false
-      },
-      "Quinn": {
-        "championName": "Quinn",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 1.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 45,
-        "isRip": false
-      },
-      "Yorick": {
-        "championName": "Yorick",
-        "winRate": 49.0,
-        "pickRate": 3.0,
-        "banRate": 6.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 46,
-        "isRip": false
-      },
-      "Lissandra": {
-        "championName": "Lissandra",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 4.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 47,
-        "isRip": false
-      },
-      "MonkeyKing": {
-        "championName": "Wukong",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 6.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 48,
+        "banRate": 21.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 38,
         "isRip": false
       },
       "Sylas": {
         "championName": "Sylas",
         "winRate": 49.0,
+        "pickRate": 2.0,
+        "banRate": 20.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 39,
+        "isRip": false
+      },
+      "Shen": {
+        "championName": "Shen",
+        "winRate": 49.0,
+        "pickRate": 2.0,
+        "banRate": 0.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 40,
+        "isRip": false
+      },
+      "Warwick": {
+        "championName": "Warwick",
+        "winRate": 50.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 41,
+        "isRip": false
+      },
+      "Yorick": {
+        "championName": "Yorick",
+        "winRate": 48.0,
+        "pickRate": 3.0,
+        "banRate": 5.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 42,
+        "isRip": false
+      },
+      "Volibear": {
+        "championName": "Volibear",
+        "winRate": 47.0,
+        "pickRate": 4.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 43,
+        "isRip": false
+      },
+      "Akali": {
+        "championName": "Akali",
+        "winRate": 47.0,
+        "pickRate": 3.0,
+        "banRate": 19.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 44,
+        "isRip": false
+      },
+      "Aurora": {
+        "championName": "Aurora",
+        "winRate": 53.0,
         "pickRate": 1.0,
-        "banRate": 17.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 45,
+        "isRip": false
+      },
+      "TahmKench": {
+        "championName": "Tahm Kench",
+        "winRate": 50.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 46,
+        "isRip": false
+      },
+      "Lissandra": {
+        "championName": "Lissandra",
+        "winRate": 53.0,
+        "pickRate": 1.0,
+        "banRate": 3.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 47,
+        "isRip": false
+      },
+      "Illaoi": {
+        "championName": "Illaoi",
+        "winRate": 48.0,
+        "pickRate": 2.0,
+        "banRate": 3.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 48,
+        "isRip": false
+      },
+      "Riven": {
+        "championName": "Riven",
+        "winRate": 48.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 49,
         "isRip": false
       },
@@ -500,471 +500,471 @@
         "winRate": 50.0,
         "pickRate": 1.0,
         "banRate": 2.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 50,
         "isRip": false
       },
-      "Vladimir": {
-        "championName": "Vladimir",
+      "Urgot": {
+        "championName": "Urgot",
         "winRate": 49.0,
-        "pickRate": 1.0,
-        "banRate": 7.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "pickRate": 2.0,
+        "banRate": 0.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 51,
         "isRip": false
       },
-      "Aurora": {
-        "championName": "Aurora",
-        "winRate": 51.0,
+      "Quinn": {
+        "championName": "Quinn",
+        "winRate": 50.0,
         "pickRate": 1.0,
         "banRate": 1.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 52,
         "isRip": false
       },
-      "KSante": {
-        "championName": "K'Sante",
-        "winRate": 47.0,
-        "pickRate": 4.0,
-        "banRate": 3.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+      "MonkeyKing": {
+        "championName": "Wukong",
+        "winRate": 50.0,
+        "pickRate": 1.0,
+        "banRate": 5.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 53,
-        "isRip": false
-      },
-      "Trundle": {
-        "championName": "Trundle",
-        "winRate": 49.0,
-        "pickRate": 2.0,
-        "banRate": 0.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 54,
-        "isRip": false
-      },
-      "Vayne": {
-        "championName": "Vayne",
-        "winRate": 48.0,
-        "pickRate": 2.0,
-        "banRate": 4.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 55,
-        "isRip": false
-      },
-      "Swain": {
-        "championName": "Swain",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 56,
-        "isRip": false
-      },
-      "Maokai": {
-        "championName": "Maokai",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 0.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 57,
         "isRip": false
       },
       "Ryze": {
         "championName": "Ryze",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 0.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 58,
-        "isRip": false
-      },
-      "Malzahar": {
-        "championName": "Malzahar",
         "winRate": 49.0,
         "pickRate": 1.0,
-        "banRate": 8.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 59,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 54,
+        "isRip": false
+      },
+      "Vladimir": {
+        "championName": "Vladimir",
+        "winRate": 48.0,
+        "pickRate": 1.0,
+        "banRate": 3.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 55,
+        "isRip": false
+      },
+      "Vayne": {
+        "championName": "Vayne",
+        "winRate": 46.0,
+        "pickRate": 2.0,
+        "banRate": 3.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 56,
+        "isRip": false
+      },
+      "Varus": {
+        "championName": "Varus",
+        "winRate": 50.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 57,
         "isRip": false
       },
       "Rumble": {
         "championName": "Rumble",
-        "winRate": 47.0,
+        "winRate": 45.0,
         "pickRate": 2.0,
         "banRate": 1.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 58,
+        "isRip": false
+      },
+      "MasterYi": {
+        "championName": "Master Yi",
+        "winRate": 49.0,
+        "pickRate": 1.0,
+        "banRate": 5.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 59,
+        "isRip": false
+      },
+      "Trundle": {
+        "championName": "Trundle",
+        "winRate": 46.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 60,
         "isRip": false
       },
-      "Udyr": {
-        "championName": "Udyr",
-        "winRate": 48.0,
+      "Zac": {
+        "championName": "Zac",
+        "winRate": 46.0,
         "pickRate": 1.0,
         "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 61,
         "isRip": false
+      },
+      "Maokai": {
+        "championName": "Maokai",
+        "winRate": 45.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 62,
+        "isRip": false
+      },
+      "Udyr": {
+        "championName": "Udyr",
+        "winRate": 40.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 63,
+        "isRip": false
       }
     },
     "JG": {
-      "MonkeyKing": {
-        "championName": "Wukong",
-        "winRate": 52.0,
-        "pickRate": 7.0,
-        "banRate": 6.0,
+      "LeeSin": {
+        "championName": "Lee Sin",
+        "winRate": 50.0,
+        "pickRate": 20.0,
+        "banRate": 31.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 1,
         "isRip": false
       },
-      "Lillia": {
-        "championName": "Lillia",
-        "winRate": 52.0,
-        "pickRate": 5.0,
-        "banRate": 6.0,
+      "Belveth": {
+        "championName": "Bel'Veth",
+        "winRate": 56.0,
+        "pickRate": 2.0,
+        "banRate": 2.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 2,
         "isRip": false
       },
-      "Sion": {
-        "championName": "Sion",
+      "Zyra": {
+        "championName": "Zyra",
         "winRate": 54.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
+        "pickRate": 3.0,
+        "banRate": 8.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 3,
         "isRip": false
       },
-      "Chogath": {
-        "championName": "Cho'Gath",
-        "winRate": 52.0,
-        "pickRate": 5.0,
-        "banRate": 7.0,
+      "JarvanIV": {
+        "championName": "Jarvan IV",
+        "winRate": 51.0,
+        "pickRate": 9.0,
+        "banRate": 2.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 4,
         "isRip": false
       },
-      "JarvanIV": {
-        "championName": "Jarvan IV",
-        "winRate": 50.0,
-        "pickRate": 8.0,
-        "banRate": 2.0,
+      "Lillia": {
+        "championName": "Lillia",
+        "winRate": 53.0,
+        "pickRate": 4.0,
+        "banRate": 6.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 5,
         "isRip": false
       },
-      "Viego": {
-        "championName": "Viego",
-        "winRate": 50.0,
-        "pickRate": 8.0,
-        "banRate": 7.0,
+      "Elise": {
+        "championName": "Elise",
+        "winRate": 54.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 6,
         "isRip": false
       },
-      "Briar": {
-        "championName": "Briar",
-        "winRate": 52.0,
-        "pickRate": 4.0,
-        "banRate": 8.0,
+      "Evelynn": {
+        "championName": "Evelynn",
+        "winRate": 54.0,
+        "pickRate": 3.0,
+        "banRate": 2.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 7,
         "isRip": false
       },
-      "LeeSin": {
-        "championName": "Lee Sin",
-        "winRate": 48.0,
-        "pickRate": 13.0,
-        "banRate": 16.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
+      "Hecarim": {
+        "championName": "Hecarim",
+        "winRate": 51.0,
+        "pickRate": 5.0,
+        "banRate": 7.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 8,
         "isRip": false
       },
-      "Ekko": {
-        "championName": "Ekko",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 5.0,
+      "Sylas": {
+        "championName": "Sylas",
+        "winRate": 50.0,
+        "pickRate": 7.0,
+        "banRate": 21.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 9,
         "isRip": false
       },
-      "Kayn": {
-        "championName": "Kayn",
-        "winRate": 50.0,
-        "pickRate": 6.0,
-        "banRate": 5.0,
+      "Aatrox": {
+        "championName": "Aatrox",
+        "winRate": 55.0,
+        "pickRate": 1.0,
+        "banRate": 6.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 10,
         "isRip": false
       },
-      "Shaco": {
-        "championName": "Shaco",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 18.0,
+      "Zac": {
+        "championName": "Zac",
+        "winRate": 53.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 11,
         "isRip": false
       },
-      "Shyvana": {
-        "championName": "Shyvana",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 4.0,
+      "Warwick": {
+        "championName": "Warwick",
+        "winRate": 53.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 12,
         "isRip": false
       },
-      "Graves": {
-        "championName": "Graves",
-        "winRate": 49.0,
-        "pickRate": 8.0,
-        "banRate": 8.0,
+      "Chogath": {
+        "championName": "Cho'Gath",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 13,
         "isRip": false
       },
-      "Naafiri": {
-        "championName": "Naafiri",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 12.0,
+      "Taliyah": {
+        "championName": "Taliyah",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 14,
         "isRip": false
       },
-      "Talon": {
-        "championName": "Talon",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 9.0,
+      "Sejuani": {
+        "championName": "Sejuani",
+        "winRate": 54.0,
+        "pickRate": 2.0,
+        "banRate": 0.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 15,
         "isRip": false
       },
-      "Belveth": {
-        "championName": "Bel'Veth",
-        "winRate": 51.0,
-        "pickRate": 3.0,
+      "Viego": {
+        "championName": "Viego",
+        "winRate": 49.0,
+        "pickRate": 8.0,
         "banRate": 4.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 16,
         "isRip": false
       },
-      "Sylas": {
-        "championName": "Sylas",
-        "winRate": 49.0,
-        "pickRate": 6.0,
-        "banRate": 17.0,
+      "Ekko": {
+        "championName": "Ekko",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 17,
         "isRip": false
       },
-      "Warwick": {
-        "championName": "Warwick",
-        "winRate": 51.0,
-        "pickRate": 3.0,
-        "banRate": 2.0,
+      "MonkeyKing": {
+        "championName": "Wukong",
+        "winRate": 50.0,
+        "pickRate": 6.0,
+        "banRate": 5.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 18,
         "isRip": false
       },
-      "Elise": {
-        "championName": "Elise",
-        "winRate": 51.0,
-        "pickRate": 3.0,
-        "banRate": 2.0,
+      "Khazix": {
+        "championName": "Kha'Zix",
+        "winRate": 50.0,
+        "pickRate": 5.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 19,
         "isRip": false
       },
-      "Zyra": {
-        "championName": "Zyra",
-        "winRate": 52.0,
-        "pickRate": 2.0,
-        "banRate": 5.0,
+      "XinZhao": {
+        "championName": "Xin Zhao",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 1.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 20,
         "isRip": false
       },
-      "MasterYi": {
-        "championName": "Master Yi",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 15.0,
+      "Naafiri": {
+        "championName": "Naafiri",
+        "winRate": 49.0,
+        "pickRate": 6.0,
+        "banRate": 16.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 21,
         "isRip": false
       },
-      "Hecarim": {
-        "championName": "Hecarim",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 9.0,
+      "Sion": {
+        "championName": "Sion",
+        "winRate": 52.0,
+        "pickRate": 2.0,
+        "banRate": 2.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 22,
         "isRip": false
       },
-      "Khazix": {
-        "championName": "Kha'Zix",
-        "winRate": 49.0,
-        "pickRate": 6.0,
-        "banRate": 4.0,
+      "Nidalee": {
+        "championName": "Nidalee",
+        "winRate": 50.0,
+        "pickRate": 4.0,
+        "banRate": 5.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 23,
         "isRip": false
       },
-      "Zac": {
-        "championName": "Zac",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
+      "Nocturne": {
+        "championName": "Nocturne",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 8.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 24,
-        "isRip": false
-      },
-      "Vi": {
-        "championName": "Vi",
-        "winRate": 49.0,
-        "pickRate": 5.0,
-        "banRate": 2.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 25,
-        "isRip": false
-      },
-      "Zaahen": {
-        "championName": "Zaahen",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 1.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 26,
-        "isRip": false
-      },
-      "Rammus": {
-        "championName": "Rammus",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 3.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 27,
         "isRip": false
       },
       "Kindred": {
         "championName": "Kindred",
         "winRate": 51.0,
         "pickRate": 3.0,
+        "banRate": 3.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 25,
+        "isRip": false
+      },
+      "Shaco": {
+        "championName": "Shaco",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 19.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 26,
+        "isRip": false
+      },
+      "Talon": {
+        "championName": "Talon",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 7.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 27,
+        "isRip": false
+      },
+      "Kayn": {
+        "championName": "Kayn",
+        "winRate": 50.0,
+        "pickRate": 4.0,
         "banRate": 2.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 28,
         "isRip": false
       },
-      "Evelynn": {
-        "championName": "Evelynn",
-        "winRate": 50.0,
-        "pickRate": 3.0,
+      "Vi": {
+        "championName": "Vi",
+        "winRate": 49.0,
+        "pickRate": 7.0,
         "banRate": 3.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 29,
         "isRip": false
       },
-      "Sejuani": {
-        "championName": "Sejuani",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 0.0,
+      "Fiddlesticks": {
+        "championName": "Fiddlesticks",
+        "winRate": 53.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 30,
         "isRip": false
       },
-      "Taliyah": {
-        "championName": "Taliyah",
-        "winRate": 50.0,
-        "pickRate": 3.0,
+      "Diana": {
+        "championName": "Diana",
+        "winRate": 51.0,
+        "pickRate": 2.0,
         "banRate": 2.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 31,
         "isRip": false
       },
-      "RekSai": {
-        "championName": "Rek'Sai",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 1.0,
+      "Graves": {
+        "championName": "Graves",
+        "winRate": 47.0,
+        "pickRate": 9.0,
+        "banRate": 8.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 32,
         "isRip": false
       },
-      "Nidalee": {
-        "championName": "Nidalee",
-        "winRate": 51.0,
-        "pickRate": 3.0,
-        "banRate": 2.0,
+      "Qiyana": {
+        "championName": "Qiyana",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 12.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 33,
-        "isRip": false
-      },
-      "XinZhao": {
-        "championName": "Xin Zhao",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 1.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 34,
-        "isRip": false
-      },
-      "Darius": {
-        "championName": "Darius",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 15.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 35,
         "isRip": false
       },
       "Nunu & Willump": {
@@ -974,84 +974,104 @@
         "banRate": 1.0,
         "tier": "Tier 3",
         "tierNum": 3,
+        "rank": 34,
+        "isRip": false
+      },
+      "Amumu": {
+        "championName": "Amumu",
+        "winRate": 52.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 35,
+        "isRip": false
+      },
+      "MasterYi": {
+        "championName": "Master Yi",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 8.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 36,
         "isRip": false
       },
-      "Diana": {
-        "championName": "Diana",
-        "winRate": 49.0,
-        "pickRate": 3.0,
-        "banRate": 3.0,
+      "Karthus": {
+        "championName": "Karthus",
+        "winRate": 51.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 37,
         "isRip": false
       },
-      "Nocturne": {
-        "championName": "Nocturne",
-        "winRate": 49.0,
-        "pickRate": 4.0,
-        "banRate": 8.0,
+      "Gwen": {
+        "championName": "Gwen",
+        "winRate": 52.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 38,
         "isRip": false
       },
-      "Fiddlesticks": {
-        "championName": "Fiddlesticks",
-        "winRate": 51.0,
+      "Shyvana": {
+        "championName": "Shyvana",
+        "winRate": 49.0,
         "pickRate": 2.0,
-        "banRate": 1.0,
+        "banRate": 2.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 39,
         "isRip": false
       },
-      "DrMundo": {
-        "championName": "Dr. Mundo",
+      "Ivern": {
+        "championName": "Ivern",
         "winRate": 51.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
+        "banRate": 0.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 40,
         "isRip": false
       },
-      "Udyr": {
-        "championName": "Udyr",
-        "winRate": 51.0,
-        "pickRate": 2.0,
+      "Quinn": {
+        "championName": "Quinn",
+        "winRate": 52.0,
+        "pickRate": 1.0,
         "banRate": 1.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 41,
         "isRip": false
       },
-      "Amumu": {
-        "championName": "Amumu",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
+      "Briar": {
+        "championName": "Briar",
+        "winRate": 48.0,
+        "pickRate": 3.0,
+        "banRate": 4.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 42,
         "isRip": false
       },
-      "Ivern": {
-        "championName": "Ivern",
-        "winRate": 52.0,
+      "Zaahen": {
+        "championName": "Zaahen",
+        "winRate": 49.0,
         "pickRate": 1.0,
-        "banRate": 0.0,
+        "banRate": 1.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 43,
         "isRip": false
       },
-      "Gwen": {
-        "championName": "Gwen",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 4.0,
+      "Jayce": {
+        "championName": "Jayce",
+        "winRate": 45.0,
+        "pickRate": 7.0,
+        "banRate": 15.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 44,
@@ -1059,7 +1079,7 @@
       },
       "Skarner": {
         "championName": "Skarner",
-        "winRate": 51.0,
+        "winRate": 50.0,
         "pickRate": 1.0,
         "banRate": 0.0,
         "tier": "Tier 4",
@@ -1067,423 +1087,383 @@
         "rank": 45,
         "isRip": false
       },
-      "Rengar": {
-        "championName": "Rengar",
-        "winRate": 48.0,
-        "pickRate": 4.0,
-        "banRate": 8.0,
+      "Gragas": {
+        "championName": "Gragas",
+        "winRate": 51.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 46,
         "isRip": false
       },
-      "Aatrox": {
-        "championName": "Aatrox",
-        "winRate": 51.0,
+      "Udyr": {
+        "championName": "Udyr",
+        "winRate": 50.0,
         "pickRate": 1.0,
-        "banRate": 7.0,
+        "banRate": 0.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 47,
         "isRip": false
       },
-      "Qiyana": {
-        "championName": "Qiyana",
+      "Rengar": {
+        "championName": "Rengar",
         "winRate": 47.0,
-        "pickRate": 5.0,
-        "banRate": 14.0,
+        "pickRate": 3.0,
+        "banRate": 5.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 48,
         "isRip": false
       },
-      "Trundle": {
-        "championName": "Trundle",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 0.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+      "Zed": {
+        "championName": "Zed",
+        "winRate": 46.0,
+        "pickRate": 3.0,
+        "banRate": 22.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 49,
         "isRip": false
       },
-      "Maokai": {
-        "championName": "Maokai",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 0.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 50,
-        "isRip": false
-      },
-      "Fizz": {
-        "championName": "Fizz",
+      "Ambessa": {
+        "championName": "Ambessa",
         "winRate": 50.0,
         "pickRate": 1.0,
-        "banRate": 7.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 51,
+        "banRate": 4.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 50,
         "isRip": false
       },
       "Volibear": {
         "championName": "Volibear",
         "winRate": 50.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 51,
+        "isRip": false
+      },
+      "Rammus": {
+        "championName": "Rammus",
+        "winRate": 48.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 52,
         "isRip": false
       },
-      "Gragas": {
-        "championName": "Gragas",
-        "winRate": 50.0,
+      "Darius": {
+        "championName": "Darius",
+        "winRate": 49.0,
         "pickRate": 1.0,
-        "banRate": 1.0,
+        "banRate": 8.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 53,
         "isRip": false
       },
-      "Zed": {
-        "championName": "Zed",
-        "winRate": 47.0,
-        "pickRate": 3.0,
-        "banRate": 25.0,
+      "RekSai": {
+        "championName": "Rek'Sai",
+        "winRate": 46.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 54,
         "isRip": false
       },
-      "Karthus": {
-        "championName": "Karthus",
-        "winRate": 49.0,
+      "Pantheon": {
+        "championName": "Pantheon",
+        "winRate": 46.0,
         "pickRate": 1.0,
-        "banRate": 1.0,
+        "banRate": 3.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 55,
         "isRip": false
       },
-      "Jax": {
-        "championName": "Jax",
-        "winRate": 50.0,
+      "Maokai": {
+        "championName": "Maokai",
+        "winRate": 47.0,
         "pickRate": 1.0,
-        "banRate": 10.0,
+        "banRate": 0.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 56,
         "isRip": false
       },
-      "Quinn": {
-        "championName": "Quinn",
-        "winRate": 49.0,
+      "Locke": {
+        "championName": "Locke",
+        "winRate": 44.0,
         "pickRate": 1.0,
-        "banRate": 1.0,
+        "banRate": 21.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 57,
         "isRip": false
       },
-      "Jayce": {
-        "championName": "Jayce",
+      "Fizz": {
+        "championName": "Fizz",
         "winRate": 45.0,
-        "pickRate": 4.0,
-        "banRate": 9.0,
+        "pickRate": 1.0,
+        "banRate": 4.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 58,
         "isRip": false
       },
-      "Malphite": {
-        "championName": "Malphite",
-        "winRate": 48.0,
+      "DrMundo": {
+        "championName": "Dr. Mundo",
+        "winRate": 42.0,
         "pickRate": 1.0,
-        "banRate": 17.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 59,
         "isRip": false
-      },
-      "Pantheon": {
-        "championName": "Pantheon",
-        "winRate": 48.0,
-        "pickRate": 1.0,
-        "banRate": 3.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 60,
-        "isRip": false
-      },
-      "Teemo": {
-        "championName": "Teemo",
-        "winRate": 48.0,
-        "pickRate": 1.0,
-        "banRate": 6.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 61,
-        "isRip": false
-      },
-      "Ambessa": {
-        "championName": "Ambessa",
-        "winRate": 47.0,
-        "pickRate": 1.0,
-        "banRate": 5.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 62,
-        "isRip": false
-      },
-      "Locke": {
-        "championName": "Locke",
-        "winRate": 45.0,
-        "pickRate": 1.0,
-        "banRate": 24.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 63,
-        "isRip": false
       }
     },
     "MID": {
-      "Ahri": {
-        "championName": "Ahri",
-        "winRate": 51.0,
-        "pickRate": 11.0,
-        "banRate": 4.0,
+      "TwistedFate": {
+        "championName": "Twisted Fate",
+        "winRate": 52.0,
+        "pickRate": 10.0,
+        "banRate": 6.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 1,
         "isRip": false
       },
-      "Ekko": {
-        "championName": "Ekko",
-        "winRate": 52.0,
-        "pickRate": 6.0,
-        "banRate": 5.0,
+      "Katarina": {
+        "championName": "Katarina",
+        "winRate": 54.0,
+        "pickRate": 5.0,
+        "banRate": 9.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 2,
         "isRip": false
       },
-      "Katarina": {
-        "championName": "Katarina",
-        "winRate": 51.0,
-        "pickRate": 6.0,
-        "banRate": 13.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
-        "rank": 3,
-        "isRip": false
-      },
-      "TwistedFate": {
-        "championName": "Twisted Fate",
-        "winRate": 51.0,
-        "pickRate": 7.0,
-        "banRate": 3.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
-        "rank": 4,
-        "isRip": false
-      },
-      "Fizz": {
-        "championName": "Fizz",
-        "winRate": 51.0,
-        "pickRate": 5.0,
-        "banRate": 7.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 5,
-        "isRip": false
-      },
-      "Annie": {
-        "championName": "Annie",
-        "winRate": 52.0,
+      "Akshan": {
+        "championName": "Akshan",
+        "winRate": 53.0,
         "pickRate": 3.0,
-        "banRate": 1.0,
+        "banRate": 4.0,
         "tier": "Tier 2",
         "tierNum": 2,
-        "rank": 6,
+        "rank": 3,
         "isRip": false
       },
       "Lissandra": {
         "championName": "Lissandra",
         "winRate": 51.0,
-        "pickRate": 5.0,
+        "pickRate": 6.0,
         "banRate": 4.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 4,
+        "isRip": false
+      },
+      "Ahri": {
+        "championName": "Ahri",
+        "winRate": 50.0,
+        "pickRate": 9.0,
+        "banRate": 3.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 5,
+        "isRip": false
+      },
+      "Galio": {
+        "championName": "Galio",
+        "winRate": 51.0,
+        "pickRate": 6.0,
+        "banRate": 4.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 6,
+        "isRip": false
+      },
+      "Yone": {
+        "championName": "Yone",
+        "winRate": 49.0,
+        "pickRate": 8.0,
+        "banRate": 13.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 7,
         "isRip": false
       },
-      "Yasuo": {
-        "championName": "Yasuo",
-        "winRate": 49.0,
-        "pickRate": 8.0,
-        "banRate": 26.0,
+      "Diana": {
+        "championName": "Diana",
+        "winRate": 53.0,
+        "pickRate": 3.0,
+        "banRate": 2.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 8,
         "isRip": false
       },
-      "Yone": {
-        "championName": "Yone",
-        "winRate": 50.0,
-        "pickRate": 7.0,
-        "banRate": 13.0,
+      "Irelia": {
+        "championName": "Irelia",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 18.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 9,
         "isRip": false
       },
-      "Vladimir": {
-        "championName": "Vladimir",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 7.0,
+      "Yasuo": {
+        "championName": "Yasuo",
+        "winRate": 50.0,
+        "pickRate": 7.0,
+        "banRate": 22.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 10,
         "isRip": false
       },
-      "Zed": {
-        "championName": "Zed",
-        "winRate": 49.0,
-        "pickRate": 8.0,
-        "banRate": 26.0,
+      "Syndra": {
+        "championName": "Syndra",
+        "winRate": 50.0,
+        "pickRate": 6.0,
+        "banRate": 5.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 11,
+        "isRip": false
+      },
+      "Fizz": {
+        "championName": "Fizz",
+        "winRate": 52.0,
+        "pickRate": 4.0,
+        "banRate": 5.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 12,
+        "isRip": false
+      },
+      "Annie": {
+        "championName": "Annie",
+        "winRate": 53.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 13,
         "isRip": false
       },
       "Xerath": {
         "championName": "Xerath",
         "winRate": 51.0,
         "pickRate": 4.0,
-        "banRate": 7.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 12,
-        "isRip": false
-      },
-      "Viktor": {
-        "championName": "Viktor",
-        "winRate": 49.0,
-        "pickRate": 8.0,
-        "banRate": 8.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 13,
-        "isRip": false
-      },
-      "Galio": {
-        "championName": "Galio",
-        "winRate": 51.0,
-        "pickRate": 5.0,
-        "banRate": 3.0,
+        "banRate": 10.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 14,
         "isRip": false
       },
-      "Vex": {
-        "championName": "Vex",
-        "winRate": 52.0,
-        "pickRate": 3.0,
-        "banRate": 4.0,
+      "Ekko": {
+        "championName": "Ekko",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 15,
         "isRip": false
       },
-      "Lux": {
-        "championName": "Lux",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 4.0,
+      "Viktor": {
+        "championName": "Viktor",
+        "winRate": 48.0,
+        "pickRate": 9.0,
+        "banRate": 11.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 16,
         "isRip": false
       },
-      "Akali": {
-        "championName": "Akali",
-        "winRate": 49.0,
-        "pickRate": 7.0,
-        "banRate": 19.0,
+      "Velkoz": {
+        "championName": "Vel'Koz",
+        "winRate": 57.0,
+        "pickRate": 1.0,
+        "banRate": 2.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 17,
         "isRip": false
       },
-      "Hwei": {
-        "championName": "Hwei",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 2.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Zoe": {
+        "championName": "Zoe",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 6.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 18,
         "isRip": false
       },
-      "Malzahar": {
-        "championName": "Malzahar",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 9.0,
+      "Hwei": {
+        "championName": "Hwei",
+        "winRate": 52.0,
+        "pickRate": 4.0,
+        "banRate": 2.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 19,
         "isRip": false
       },
-      "Leblanc": {
-        "championName": "LeBlanc",
-        "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 18.0,
+      "Akali": {
+        "championName": "Akali",
+        "winRate": 48.0,
+        "pickRate": 8.0,
+        "banRate": 19.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 20,
         "isRip": false
       },
-      "Diana": {
-        "championName": "Diana",
-        "winRate": 51.0,
-        "pickRate": 3.0,
+      "Anivia": {
+        "championName": "Anivia",
+        "winRate": 53.0,
+        "pickRate": 2.0,
         "banRate": 3.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 21,
         "isRip": false
       },
-      "Syndra": {
-        "championName": "Syndra",
-        "winRate": 49.0,
-        "pickRate": 7.0,
-        "banRate": 7.0,
+      "Sylas": {
+        "championName": "Sylas",
+        "winRate": 48.0,
+        "pickRate": 8.0,
+        "banRate": 21.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 22,
         "isRip": false
       },
-      "Sylas": {
-        "championName": "Sylas",
-        "winRate": 49.0,
-        "pickRate": 6.0,
-        "banRate": 17.0,
+      "Zed": {
+        "championName": "Zed",
+        "winRate": 48.0,
+        "pickRate": 7.0,
+        "banRate": 23.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 23,
         "isRip": false
       },
-      "Aurora": {
-        "championName": "Aurora",
-        "winRate": 51.0,
-        "pickRate": 3.0,
-        "banRate": 1.0,
+      "Talon": {
+        "championName": "Talon",
+        "winRate": 53.0,
+        "pickRate": 2.0,
+        "banRate": 7.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 24,
@@ -1499,219 +1479,219 @@
         "rank": 25,
         "isRip": false
       },
-      "Zoe": {
-        "championName": "Zoe",
-        "winRate": 51.0,
-        "pickRate": 3.0,
-        "banRate": 4.0,
+      "Leblanc": {
+        "championName": "LeBlanc",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 27.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 26,
+        "isRip": false
+      },
+      "Nunu & Willump": {
+        "championName": "Nunu & Willump",
+        "winRate": 56.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 27,
+        "isRip": false
+      },
+      "AurelionSol": {
+        "championName": "Aurelion Sol",
+        "winRate": 53.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 28,
+        "isRip": false
+      },
+      "Vex": {
+        "championName": "Vex",
+        "winRate": 51.0,
+        "pickRate": 3.0,
+        "banRate": 4.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 29,
+        "isRip": false
+      },
+      "Qiyana": {
+        "championName": "Qiyana",
+        "winRate": 52.0,
+        "pickRate": 2.0,
+        "banRate": 12.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 30,
+        "isRip": false
+      },
+      "Orianna": {
+        "championName": "Orianna",
+        "winRate": 48.0,
+        "pickRate": 6.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 31,
+        "isRip": false
+      },
+      "Taliyah": {
+        "championName": "Taliyah",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 32,
+        "isRip": false
+      },
+      "Ryze": {
+        "championName": "Ryze",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 33,
+        "isRip": false
+      },
+      "Lux": {
+        "championName": "Lux",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 34,
+        "isRip": false
+      },
+      "Malzahar": {
+        "championName": "Malzahar",
+        "winRate": 49.0,
+        "pickRate": 4.0,
+        "banRate": 5.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 35,
+        "isRip": false
+      },
+      "Vladimir": {
+        "championName": "Vladimir",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 36,
         "isRip": false
       },
       "Kassadin": {
         "championName": "Kassadin",
         "winRate": 50.0,
         "pickRate": 3.0,
-        "banRate": 3.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 27,
-        "isRip": false
-      },
-      "Veigar": {
-        "championName": "Veigar",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 1.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 28,
-        "isRip": false
-      },
-      "Velkoz": {
-        "championName": "Vel'Koz",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 3.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 29,
-        "isRip": false
-      },
-      "AurelionSol": {
-        "championName": "Aurelion Sol",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 30,
-        "isRip": false
-      },
-      "Talon": {
-        "championName": "Talon",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 9.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 31,
-        "isRip": false
-      },
-      "Akshan": {
-        "championName": "Akshan",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 32,
-        "isRip": false
-      },
-      "Anivia": {
-        "championName": "Anivia",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 33,
-        "isRip": false
-      },
-      "Taliyah": {
-        "championName": "Taliyah",
-        "winRate": 50.0,
-        "pickRate": 2.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 34,
-        "isRip": false
-      },
-      "Orianna": {
-        "championName": "Orianna",
-        "winRate": 48.0,
-        "pickRate": 5.0,
-        "banRate": 1.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 35,
-        "isRip": false
-      },
-      "Irelia": {
-        "championName": "Irelia",
-        "winRate": 49.0,
-        "pickRate": 3.0,
-        "banRate": 14.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 36,
-        "isRip": false
-      },
-      "Riven": {
-        "championName": "Riven",
-        "winRate": 52.0,
-        "pickRate": 1.0,
         "banRate": 2.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 37,
         "isRip": false
       },
-      "Qiyana": {
-        "championName": "Qiyana",
-        "winRate": 49.0,
-        "pickRate": 2.0,
-        "banRate": 13.0,
+      "Sion": {
+        "championName": "Sion",
+        "winRate": 53.0,
+        "pickRate": 1.0,
+        "banRate": 2.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 38,
         "isRip": false
       },
-      "Mel": {
-        "championName": "Mel",
-        "winRate": 49.0,
-        "pickRate": 2.0,
-        "banRate": 5.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 39,
-        "isRip": false
-      },
-      "Swain": {
-        "championName": "Swain",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 40,
-        "isRip": false
-      },
-      "Pantheon": {
-        "championName": "Pantheon",
-        "winRate": 51.0,
+      "Garen": {
+        "championName": "Garen",
+        "winRate": 53.0,
         "pickRate": 1.0,
         "banRate": 3.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 41,
-        "isRip": false
-      },
-      "Naafiri": {
-        "championName": "Naafiri",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 12.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 42,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 39,
         "isRip": false
       },
       "Azir": {
         "championName": "Azir",
-        "winRate": 48.0,
-        "pickRate": 3.0,
+        "winRate": 47.0,
+        "pickRate": 2.0,
         "banRate": 0.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 40,
+        "isRip": false
+      },
+      "Ezreal": {
+        "championName": "Ezreal",
+        "winRate": 43.0,
+        "pickRate": 5.0,
+        "banRate": 16.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 41,
+        "isRip": false
+      },
+      "Veigar": {
+        "championName": "Veigar",
+        "winRate": 47.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 42,
+        "isRip": false
+      },
+      "Aurora": {
+        "championName": "Aurora",
+        "winRate": 46.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
         "rank": 43,
         "isRip": false
       },
-      "Kayle": {
-        "championName": "Kayle",
-        "winRate": 51.0,
+      "Naafiri": {
+        "championName": "Naafiri",
+        "winRate": 49.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
+        "banRate": 16.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
         "rank": 44,
         "isRip": false
       },
-      "Malphite": {
-        "championName": "Malphite",
-        "winRate": 50.0,
+      "Pantheon": {
+        "championName": "Pantheon",
+        "winRate": 48.0,
         "pickRate": 1.0,
-        "banRate": 18.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
+        "banRate": 3.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
         "rank": 45,
         "isRip": false
       },
-      "Sion": {
-        "championName": "Sion",
-        "winRate": 50.0,
+      "Mel": {
+        "championName": "Mel",
+        "winRate": 47.0,
         "pickRate": 1.0,
-        "banRate": 1.0,
+        "banRate": 3.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 46,
         "isRip": false
       },
-      "Ziggs": {
-        "championName": "Ziggs",
-        "winRate": 50.0,
+      "Smolder": {
+        "championName": "Smolder",
+        "winRate": 49.0,
         "pickRate": 1.0,
         "banRate": 1.0,
         "tier": "Tier 5",
@@ -1719,73 +1699,63 @@
         "rank": 47,
         "isRip": false
       },
-      "Cassiopeia": {
-        "championName": "Cassiopeia",
-        "winRate": 48.0,
+      "Malphite": {
+        "championName": "Malphite",
+        "winRate": 47.0,
         "pickRate": 1.0,
-        "banRate": 1.0,
+        "banRate": 15.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 48,
         "isRip": false
       },
-      "Ryze": {
-        "championName": "Ryze",
-        "winRate": 47.0,
-        "pickRate": 2.0,
-        "banRate": 0.0,
+      "Tryndamere": {
+        "championName": "Tryndamere",
+        "winRate": 49.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 49,
         "isRip": false
       },
-      "Brand": {
-        "championName": "Brand",
-        "winRate": 49.0,
+      "Cassiopeia": {
+        "championName": "Cassiopeia",
+        "winRate": 46.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 50,
         "isRip": false
       },
-      "Ezreal": {
-        "championName": "Ezreal",
-        "winRate": 43.0,
-        "pickRate": 4.0,
-        "banRate": 10.0,
+      "Swain": {
+        "championName": "Swain",
+        "winRate": 47.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 51,
         "isRip": false
       },
-      "Tristana": {
-        "championName": "Tristana",
-        "winRate": 47.0,
+      "Corki": {
+        "championName": "Corki",
+        "winRate": 45.0,
         "pickRate": 1.0,
-        "banRate": 4.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 52,
         "isRip": false
-      },
-      "Smolder": {
-        "championName": "Smolder",
-        "winRate": 45.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 53,
-        "isRip": false
       }
     },
     "ADC": {
-      "Xayah": {
-        "championName": "Xayah",
-        "winRate": 51.0,
-        "pickRate": 9.0,
-        "banRate": 5.0,
+      "Yasuo": {
+        "championName": "Yasuo",
+        "winRate": 57.0,
+        "pickRate": 1.0,
+        "banRate": 20.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 1,
@@ -1794,126 +1764,126 @@
       "Jhin": {
         "championName": "Jhin",
         "winRate": 50.0,
-        "pickRate": 20.0,
-        "banRate": 3.0,
+        "pickRate": 24.0,
+        "banRate": 6.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 2,
         "isRip": false
       },
-      "Kaisa": {
-        "championName": "Kai'Sa",
-        "winRate": 50.0,
-        "pickRate": 22.0,
-        "banRate": 5.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
+      "Corki": {
+        "championName": "Corki",
+        "winRate": 51.0,
+        "pickRate": 8.0,
+        "banRate": 2.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 3,
         "isRip": false
       },
-      "Jinx": {
-        "championName": "Jinx",
+      "Lucian": {
+        "championName": "Lucian",
         "winRate": 51.0,
-        "pickRate": 10.0,
-        "banRate": 4.0,
-        "tier": "Tier 1",
-        "tierNum": 1,
+        "pickRate": 9.0,
+        "banRate": 3.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
         "rank": 4,
         "isRip": false
       },
-      "KogMaw": {
-        "championName": "Kog'Maw",
-        "winRate": 52.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
+      "Xerath": {
+        "championName": "Xerath",
+        "winRate": 55.0,
+        "pickRate": 1.0,
+        "banRate": 9.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 5,
         "isRip": false
       },
-      "MissFortune": {
-        "championName": "Miss Fortune",
-        "winRate": 51.0,
-        "pickRate": 7.0,
-        "banRate": 1.0,
+      "Taliyah": {
+        "championName": "Taliyah",
+        "winRate": 55.0,
+        "pickRate": 1.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 6,
         "isRip": false
       },
-      "Twitch": {
-        "championName": "Twitch",
+      "Aphelios": {
+        "championName": "Aphelios",
         "winRate": 51.0,
-        "pickRate": 5.0,
-        "banRate": 8.0,
+        "pickRate": 7.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 7,
         "isRip": false
       },
-      "Smolder": {
-        "championName": "Smolder",
-        "winRate": 51.0,
-        "pickRate": 6.0,
-        "banRate": 2.0,
+      "Viktor": {
+        "championName": "Viktor",
+        "winRate": 54.0,
+        "pickRate": 1.0,
+        "banRate": 10.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 8,
         "isRip": false
       },
-      "Zeri": {
-        "championName": "Zeri",
-        "winRate": 51.0,
-        "pickRate": 5.0,
-        "banRate": 1.0,
+      "Sivir": {
+        "championName": "Sivir",
+        "winRate": 52.0,
+        "pickRate": 4.0,
+        "banRate": 2.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 9,
         "isRip": false
       },
-      "Velkoz": {
-        "championName": "Vel'Koz",
-        "winRate": 53.0,
-        "pickRate": 1.0,
-        "banRate": 3.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
+      "Yunara": {
+        "championName": "Yunara",
+        "winRate": 50.0,
+        "pickRate": 10.0,
+        "banRate": 4.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 10,
         "isRip": false
       },
-      "Swain": {
-        "championName": "Swain",
-        "winRate": 53.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
+      "Kaisa": {
+        "championName": "Kai'Sa",
+        "winRate": 48.0,
+        "pickRate": 22.0,
+        "banRate": 6.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 11,
         "isRip": false
       },
-      "Yunara": {
-        "championName": "Yunara",
-        "winRate": 49.0,
-        "pickRate": 10.0,
-        "banRate": 6.0,
+      "KogMaw": {
+        "championName": "Kog'Maw",
+        "winRate": 53.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 12,
         "isRip": false
       },
-      "Karthus": {
-        "championName": "Karthus",
-        "winRate": 54.0,
-        "pickRate": 1.0,
-        "banRate": 1.0,
+      "Vayne": {
+        "championName": "Vayne",
+        "winRate": 52.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 13,
         "isRip": false
       },
-      "Corki": {
-        "championName": "Corki",
-        "winRate": 50.0,
+      "MissFortune": {
+        "championName": "Miss Fortune",
+        "winRate": 51.0,
         "pickRate": 6.0,
         "banRate": 1.0,
         "tier": "Tier 3",
@@ -1921,214 +1891,194 @@
         "rank": 14,
         "isRip": false
       },
-      "Sivir": {
-        "championName": "Sivir",
+      "Smolder": {
+        "championName": "Smolder",
         "winRate": 51.0,
         "pickRate": 4.0,
-        "banRate": 2.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 15,
         "isRip": false
       },
-      "Hwei": {
-        "championName": "Hwei",
-        "winRate": 53.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Xayah": {
+        "championName": "Xayah",
+        "winRate": 49.0,
+        "pickRate": 10.0,
+        "banRate": 9.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 16,
         "isRip": false
       },
-      "Yasuo": {
-        "championName": "Yasuo",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 26.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Zeri": {
+        "championName": "Zeri",
+        "winRate": 50.0,
+        "pickRate": 6.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 17,
         "isRip": false
       },
-      "AurelionSol": {
-        "championName": "Aurelion Sol",
-        "winRate": 53.0,
-        "pickRate": 1.0,
-        "banRate": 1.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
+      "Jinx": {
+        "championName": "Jinx",
+        "winRate": 49.0,
+        "pickRate": 8.0,
+        "banRate": 2.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 18,
         "isRip": false
       },
-      "Aphelios": {
-        "championName": "Aphelios",
-        "winRate": 50.0,
-        "pickRate": 6.0,
-        "banRate": 3.0,
+      "Tristana": {
+        "championName": "Tristana",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 2.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 19,
         "isRip": false
       },
-      "Ashe": {
-        "championName": "Ashe",
-        "winRate": 50.0,
-        "pickRate": 6.0,
-        "banRate": 2.0,
+      "Ezreal": {
+        "championName": "Ezreal",
+        "winRate": 47.0,
+        "pickRate": 20.0,
+        "banRate": 16.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 20,
         "isRip": false
       },
-      "Tristana": {
-        "championName": "Tristana",
+      "Kalista": {
+        "championName": "Kalista",
         "winRate": 50.0,
-        "pickRate": 5.0,
-        "banRate": 4.0,
+        "pickRate": 4.0,
+        "banRate": 3.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 21,
+        "isRip": false
+      },
+      "Ziggs": {
+        "championName": "Ziggs",
+        "winRate": 51.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 22,
+        "isRip": false
+      },
+      "Samira": {
+        "championName": "Samira",
+        "winRate": 51.0,
+        "pickRate": 3.0,
+        "banRate": 3.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 23,
         "isRip": false
       },
       "Caitlyn": {
         "championName": "Caitlyn",
         "winRate": 48.0,
         "pickRate": 11.0,
-        "banRate": 19.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 22,
-        "isRip": false
-      },
-      "Lucian": {
-        "championName": "Lucian",
-        "winRate": 49.0,
-        "pickRate": 8.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
-        "rank": 23,
-        "isRip": false
-      },
-      "Katarina": {
-        "championName": "Katarina",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 13.0,
+        "banRate": 14.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 24,
         "isRip": false
       },
-      "Ziggs": {
-        "championName": "Ziggs",
+      "Draven": {
+        "championName": "Draven",
         "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 1.0,
+        "pickRate": 3.0,
+        "banRate": 10.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 25,
         "isRip": false
       },
-      "Veigar": {
-        "championName": "Veigar",
-        "winRate": 52.0,
-        "pickRate": 1.0,
+      "Ashe": {
+        "championName": "Ashe",
+        "winRate": 50.0,
+        "pickRate": 5.0,
         "banRate": 1.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 26,
         "isRip": false
       },
-      "Viktor": {
-        "championName": "Viktor",
+      "Mel": {
+        "championName": "Mel",
         "winRate": 52.0,
         "pickRate": 1.0,
-        "banRate": 8.0,
+        "banRate": 3.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 27,
         "isRip": false
       },
-      "Lux": {
-        "championName": "Lux",
-        "winRate": 52.0,
+      "Katarina": {
+        "championName": "Katarina",
+        "winRate": 53.0,
         "pickRate": 1.0,
-        "banRate": 4.0,
+        "banRate": 7.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 28,
         "isRip": false
       },
-      "Draven": {
-        "championName": "Draven",
-        "winRate": 50.0,
-        "pickRate": 4.0,
-        "banRate": 15.0,
+      "Syndra": {
+        "championName": "Syndra",
+        "winRate": 52.0,
+        "pickRate": 1.0,
+        "banRate": 5.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 29,
         "isRip": false
       },
-      "Samira": {
-        "championName": "Samira",
-        "winRate": 50.0,
-        "pickRate": 4.0,
-        "banRate": 5.0,
+      "AurelionSol": {
+        "championName": "Aurelion Sol",
+        "winRate": 53.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 30,
         "isRip": false
       },
-      "Nilah": {
-        "championName": "Nilah",
+      "Veigar": {
+        "championName": "Veigar",
         "winRate": 52.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
+        "banRate": 0.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 31,
         "isRip": false
       },
-      "Ezreal": {
-        "championName": "Ezreal",
-        "winRate": 47.0,
-        "pickRate": 18.0,
-        "banRate": 11.0,
+      "Twitch": {
+        "championName": "Twitch",
+        "winRate": 48.0,
+        "pickRate": 4.0,
+        "banRate": 5.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 32,
         "isRip": false
       },
-      "Mel": {
-        "championName": "Mel",
+      "Nilah": {
+        "championName": "Nilah",
         "winRate": 51.0,
         "pickRate": 1.0,
-        "banRate": 5.0,
+        "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 33,
-        "isRip": false
-      },
-      "Vayne": {
-        "championName": "Vayne",
-        "winRate": 49.0,
-        "pickRate": 4.0,
-        "banRate": 4.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 34,
-        "isRip": false
-      },
-      "Kalista": {
-        "championName": "Kalista",
-        "winRate": 49.0,
-        "pickRate": 4.0,
-        "banRate": 2.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 35,
         "isRip": false
       },
       "Varus": {
@@ -2138,79 +2088,109 @@
         "banRate": 1.0,
         "tier": "Tier 5",
         "tierNum": 5,
+        "rank": 34,
+        "isRip": false
+      },
+      "Swain": {
+        "championName": "Swain",
+        "winRate": 50.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 35,
+        "isRip": false
+      },
+      "Velkoz": {
+        "championName": "Vel'Koz",
+        "winRate": 50.0,
+        "pickRate": 1.0,
+        "banRate": 2.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
         "rank": 36,
         "isRip": false
       },
-      "Xerath": {
-        "championName": "Xerath",
-        "winRate": 51.0,
+      "Hwei": {
+        "championName": "Hwei",
+        "winRate": 48.0,
         "pickRate": 1.0,
-        "banRate": 7.0,
+        "banRate": 2.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 37,
         "isRip": false
-      },
-      "Syndra": {
-        "championName": "Syndra",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 7.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
-        "rank": 38,
-        "isRip": false
       }
     },
     "SUP": {
-      "Thresh": {
-        "championName": "Thresh",
-        "winRate": 51.0,
-        "pickRate": 13.0,
-        "banRate": 12.0,
+      "Blitzcrank": {
+        "championName": "Blitzcrank",
+        "winRate": 53.0,
+        "pickRate": 9.0,
+        "banRate": 21.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 1,
         "isRip": false
       },
-      "Leona": {
-        "championName": "Leona",
+      "Thresh": {
+        "championName": "Thresh",
         "winRate": 52.0,
-        "pickRate": 8.0,
-        "banRate": 11.0,
+        "pickRate": 13.0,
+        "banRate": 12.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 2,
         "isRip": false
       },
-      "Nami": {
-        "championName": "Nami",
-        "winRate": 51.0,
-        "pickRate": 10.0,
+      "Rell": {
+        "championName": "Rell",
+        "winRate": 53.0,
+        "pickRate": 5.0,
         "banRate": 1.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 3,
         "isRip": false
       },
-      "Blitzcrank": {
-        "championName": "Blitzcrank",
-        "winRate": 51.0,
+      "Alistar": {
+        "championName": "Alistar",
+        "winRate": 52.0,
         "pickRate": 8.0,
-        "banRate": 17.0,
+        "banRate": 4.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 4,
         "isRip": false
       },
-      "Alistar": {
-        "championName": "Alistar",
-        "winRate": 51.0,
-        "pickRate": 7.0,
-        "banRate": 3.0,
+      "Leona": {
+        "championName": "Leona",
+        "winRate": 52.0,
+        "pickRate": 8.0,
+        "banRate": 10.0,
         "tier": "Tier 1",
         "tierNum": 1,
         "rank": 5,
+        "isRip": false
+      },
+      "Galio": {
+        "championName": "Galio",
+        "winRate": 56.0,
+        "pickRate": 2.0,
+        "banRate": 4.0,
+        "tier": "Tier 1",
+        "tierNum": 1,
+        "rank": 6,
+        "isRip": false
+      },
+      "Velkoz": {
+        "championName": "Vel'Koz",
+        "winRate": 54.0,
+        "pickRate": 3.0,
+        "banRate": 2.0,
+        "tier": "Tier 2",
+        "tierNum": 2,
+        "rank": 7,
         "isRip": false
       },
       "Braum": {
@@ -2220,307 +2200,297 @@
         "banRate": 6.0,
         "tier": "Tier 2",
         "tierNum": 2,
-        "rank": 6,
-        "isRip": false
-      },
-      "Senna": {
-        "championName": "Senna",
-        "winRate": 51.0,
-        "pickRate": 6.0,
-        "banRate": 1.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 7,
+        "rank": 8,
         "isRip": false
       },
       "Lulu": {
         "championName": "Lulu",
-        "winRate": 50.0,
+        "winRate": 49.0,
         "pickRate": 12.0,
-        "banRate": 16.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
-        "rank": 8,
-        "isRip": false
-      },
-      "Sona": {
-        "championName": "Sona",
-        "winRate": 52.0,
-        "pickRate": 4.0,
-        "banRate": 0.0,
+        "banRate": 17.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 9,
         "isRip": false
       },
-      "Rell": {
-        "championName": "Rell",
-        "winRate": 52.0,
-        "pickRate": 4.0,
-        "banRate": 1.0,
+      "Lux": {
+        "championName": "Lux",
+        "winRate": 51.0,
+        "pickRate": 6.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 10,
         "isRip": false
       },
-      "Janna": {
-        "championName": "Janna",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 1.0,
+      "Nautilus": {
+        "championName": "Nautilus",
+        "winRate": 48.0,
+        "pickRate": 13.0,
+        "banRate": 19.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 11,
         "isRip": false
       },
-      "Rakan": {
-        "championName": "Rakan",
-        "winRate": 51.0,
-        "pickRate": 5.0,
-        "banRate": 0.0,
+      "Zilean": {
+        "championName": "Zilean",
+        "winRate": 53.0,
+        "pickRate": 3.0,
+        "banRate": 1.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 12,
         "isRip": false
       },
-      "Seraphine": {
-        "championName": "Seraphine",
-        "winRate": 50.0,
-        "pickRate": 7.0,
-        "banRate": 5.0,
+      "Elise": {
+        "championName": "Elise",
+        "winRate": 55.0,
+        "pickRate": 1.0,
+        "banRate": 3.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 13,
         "isRip": false
       },
-      "Nautilus": {
-        "championName": "Nautilus",
-        "winRate": 49.0,
-        "pickRate": 11.0,
-        "banRate": 17.0,
+      "Karma": {
+        "championName": "Karma",
+        "winRate": 50.0,
+        "pickRate": 8.0,
+        "banRate": 4.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 14,
         "isRip": false
       },
-      "Zilean": {
-        "championName": "Zilean",
-        "winRate": 52.0,
+      "Janna": {
+        "championName": "Janna",
+        "winRate": 53.0,
         "pickRate": 3.0,
-        "banRate": 2.0,
+        "banRate": 1.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 15,
         "isRip": false
       },
-      "Milio": {
-        "championName": "Milio",
-        "winRate": 50.0,
-        "pickRate": 6.0,
-        "banRate": 4.0,
+      "Taric": {
+        "championName": "Taric",
+        "winRate": 55.0,
+        "pickRate": 1.0,
+        "banRate": 0.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 16,
         "isRip": false
       },
-      "Soraka": {
-        "championName": "Soraka",
-        "winRate": 51.0,
-        "pickRate": 4.0,
-        "banRate": 2.0,
+      "Nami": {
+        "championName": "Nami",
+        "winRate": 50.0,
+        "pickRate": 6.0,
+        "banRate": 1.0,
         "tier": "Tier 2",
         "tierNum": 2,
         "rank": 17,
         "isRip": false
       },
-      "Velkoz": {
-        "championName": "Vel'Koz",
+      "Soraka": {
+        "championName": "Soraka",
         "winRate": 51.0,
         "pickRate": 3.0,
-        "banRate": 3.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 18,
         "isRip": false
       },
-      "Pyke": {
-        "championName": "Pyke",
-        "winRate": 50.0,
-        "pickRate": 6.0,
-        "banRate": 25.0,
-        "tier": "Tier 2",
-        "tierNum": 2,
+      "Milio": {
+        "championName": "Milio",
+        "winRate": 51.0,
+        "pickRate": 4.0,
+        "banRate": 2.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
         "rank": 19,
         "isRip": false
       },
-      "Taric": {
-        "championName": "Taric",
-        "winRate": 53.0,
-        "pickRate": 1.0,
+      "Sona": {
+        "championName": "Sona",
+        "winRate": 52.0,
+        "pickRate": 2.0,
         "banRate": 0.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 20,
         "isRip": false
       },
-      "Karma": {
-        "championName": "Karma",
-        "winRate": 49.0,
-        "pickRate": 8.0,
+      "Seraphine": {
+        "championName": "Seraphine",
+        "winRate": 50.0,
+        "pickRate": 5.0,
         "banRate": 3.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 21,
         "isRip": false
       },
-      "Maokai": {
-        "championName": "Maokai",
-        "winRate": 51.0,
-        "pickRate": 2.0,
-        "banRate": 0.0,
+      "Morgana": {
+        "championName": "Morgana",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 14.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 22,
         "isRip": false
       },
-      "Zyra": {
-        "championName": "Zyra",
-        "winRate": 50.0,
-        "pickRate": 3.0,
-        "banRate": 5.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 23,
-        "isRip": false
-      },
-      "Galio": {
-        "championName": "Galio",
-        "winRate": 52.0,
-        "pickRate": 1.0,
-        "banRate": 3.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 24,
-        "isRip": false
-      },
-      "Lux": {
-        "championName": "Lux",
-        "winRate": 49.0,
-        "pickRate": 6.0,
-        "banRate": 4.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 25,
-        "isRip": false
-      },
       "Bard": {
         "championName": "Bard",
         "winRate": 49.0,
-        "pickRate": 4.0,
+        "pickRate": 5.0,
         "banRate": 2.0,
         "tier": "Tier 3",
         "tierNum": 3,
-        "rank": 26,
-        "isRip": false
-      },
-      "Morgana": {
-        "championName": "Morgana",
-        "winRate": 49.0,
-        "pickRate": 4.0,
-        "banRate": 17.0,
-        "tier": "Tier 3",
-        "tierNum": 3,
-        "rank": 27,
+        "rank": 23,
         "isRip": false
       },
       "Poppy": {
         "championName": "Poppy",
         "winRate": 51.0,
         "pickRate": 2.0,
-        "banRate": 3.0,
+        "banRate": 6.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 24,
+        "isRip": false
+      },
+      "Senna": {
+        "championName": "Senna",
+        "winRate": 49.0,
+        "pickRate": 5.0,
+        "banRate": 1.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 25,
+        "isRip": false
+      },
+      "Pyke": {
+        "championName": "Pyke",
+        "winRate": 48.0,
+        "pickRate": 6.0,
+        "banRate": 30.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 26,
+        "isRip": false
+      },
+      "Pantheon": {
+        "championName": "Pantheon",
+        "winRate": 50.0,
+        "pickRate": 4.0,
+        "banRate": 4.0,
+        "tier": "Tier 3",
+        "tierNum": 3,
+        "rank": 27,
+        "isRip": false
+      },
+      "Sylas": {
+        "championName": "Sylas",
+        "winRate": 51.0,
+        "pickRate": 2.0,
+        "banRate": 20.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 28,
         "isRip": false
       },
-      "Renata Glasc": {
-        "championName": "Renata Glasc",
-        "winRate": 50.0,
+      "Brand": {
+        "championName": "Brand",
+        "winRate": 52.0,
         "pickRate": 2.0,
-        "banRate": 0.0,
+        "banRate": 1.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 29,
         "isRip": false
       },
-      "Yuumi": {
-        "championName": "Yuumi",
-        "winRate": 48.0,
-        "pickRate": 6.0,
-        "banRate": 9.0,
+      "Neeko": {
+        "championName": "Neeko",
+        "winRate": 50.0,
+        "pickRate": 3.0,
+        "banRate": 2.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 30,
         "isRip": false
       },
-      "Amumu": {
-        "championName": "Amumu",
-        "winRate": 52.0,
-        "pickRate": 1.0,
+      "Rakan": {
+        "championName": "Rakan",
+        "winRate": 48.0,
+        "pickRate": 5.0,
         "banRate": 1.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 31,
         "isRip": false
       },
-      "TahmKench": {
-        "championName": "Tahm Kench",
+      "Zyra": {
+        "championName": "Zyra",
         "winRate": 50.0,
         "pickRate": 2.0,
-        "banRate": 2.0,
+        "banRate": 8.0,
         "tier": "Tier 3",
         "tierNum": 3,
         "rank": 32,
         "isRip": false
       },
-      "Brand": {
-        "championName": "Brand",
-        "winRate": 49.0,
-        "pickRate": 2.0,
+      "Anivia": {
+        "championName": "Anivia",
+        "winRate": 54.0,
+        "pickRate": 1.0,
         "banRate": 2.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 33,
         "isRip": false
       },
-      "Xerath": {
-        "championName": "Xerath",
-        "winRate": 48.0,
-        "pickRate": 3.0,
-        "banRate": 7.0,
+      "Yuumi": {
+        "championName": "Yuumi",
+        "winRate": 47.0,
+        "pickRate": 6.0,
+        "banRate": 13.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 34,
         "isRip": false
       },
-      "Pantheon": {
-        "championName": "Pantheon",
+      "Xerath": {
+        "championName": "Xerath",
         "winRate": 48.0,
-        "pickRate": 3.0,
-        "banRate": 3.0,
+        "pickRate": 4.0,
+        "banRate": 10.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 35,
         "isRip": false
       },
-      "Neeko": {
-        "championName": "Neeko",
-        "winRate": 49.0,
+      "TahmKench": {
+        "championName": "Tahm Kench",
+        "winRate": 50.0,
         "pickRate": 2.0,
         "banRate": 1.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 36,
+        "isRip": false
+      },
+      "Hwei": {
+        "championName": "Hwei",
+        "winRate": 52.0,
+        "pickRate": 1.0,
+        "banRate": 2.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
+        "rank": 37,
         "isRip": false
       },
       "Swain": {
@@ -2530,54 +2500,44 @@
         "banRate": 2.0,
         "tier": "Tier 4",
         "tierNum": 4,
-        "rank": 37,
-        "isRip": false
-      },
-      "Elise": {
-        "championName": "Elise",
-        "winRate": 51.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
-        "tier": "Tier 4",
-        "tierNum": 4,
         "rank": 38,
         "isRip": false
       },
-      "Hwei": {
-        "championName": "Hwei",
-        "winRate": 50.0,
-        "pickRate": 1.0,
-        "banRate": 2.0,
+      "Shaco": {
+        "championName": "Shaco",
+        "winRate": 49.0,
+        "pickRate": 2.0,
+        "banRate": 18.0,
         "tier": "Tier 4",
         "tierNum": 4,
         "rank": 39,
         "isRip": false
       },
-      "Leblanc": {
-        "championName": "LeBlanc",
+      "Maokai": {
+        "championName": "Maokai",
         "winRate": 49.0,
-        "pickRate": 1.0,
-        "banRate": 18.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+        "pickRate": 2.0,
+        "banRate": 0.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 40,
         "isRip": false
       },
-      "Sylas": {
-        "championName": "Sylas",
-        "winRate": 47.0,
-        "pickRate": 1.0,
-        "banRate": 17.0,
-        "tier": "Tier 5",
-        "tierNum": 5,
+      "Camille": {
+        "championName": "Camille",
+        "winRate": 48.0,
+        "pickRate": 2.0,
+        "banRate": 1.0,
+        "tier": "Tier 4",
+        "tierNum": 4,
         "rank": 41,
         "isRip": false
       },
-      "Shaco": {
-        "championName": "Shaco",
-        "winRate": 48.0,
+      "Amumu": {
+        "championName": "Amumu",
+        "winRate": 50.0,
         "pickRate": 1.0,
-        "banRate": 18.0,
+        "banRate": 0.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 42,
@@ -2587,40 +2547,70 @@
         "championName": "Zoe",
         "winRate": 48.0,
         "pickRate": 1.0,
-        "banRate": 4.0,
+        "banRate": 6.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 43,
         "isRip": false
       },
-      "Shen": {
-        "championName": "Shen",
+      "Leblanc": {
+        "championName": "LeBlanc",
         "winRate": 48.0,
         "pickRate": 1.0,
-        "banRate": 1.0,
+        "banRate": 26.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 44,
         "isRip": false
       },
-      "Camille": {
-        "championName": "Camille",
-        "winRate": 47.0,
+      "Shen": {
+        "championName": "Shen",
+        "winRate": 49.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
+        "banRate": 0.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 45,
         "isRip": false
       },
-      "Ashe": {
-        "championName": "Ashe",
-        "winRate": 44.0,
+      "Renata Glasc": {
+        "championName": "Renata Glasc",
+        "winRate": 45.0,
         "pickRate": 1.0,
-        "banRate": 2.0,
+        "banRate": 0.0,
         "tier": "Tier 5",
         "tierNum": 5,
         "rank": 46,
+        "isRip": false
+      },
+      "Teemo": {
+        "championName": "Teemo",
+        "winRate": 45.0,
+        "pickRate": 1.0,
+        "banRate": 5.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 47,
+        "isRip": false
+      },
+      "Fiddlesticks": {
+        "championName": "Fiddlesticks",
+        "winRate": 44.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 48,
+        "isRip": false
+      },
+      "Ashe": {
+        "championName": "Ashe",
+        "winRate": 39.0,
+        "pickRate": 1.0,
+        "banRate": 1.0,
+        "tier": "Tier 5",
+        "tierNum": 5,
+        "rank": 49,
         "isRip": false
       }
     }

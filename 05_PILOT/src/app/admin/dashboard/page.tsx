@@ -29,21 +29,18 @@ export interface RecruitmentActivity {
 
 interface Stats {
   totalCanonicalChampions?: number;
+  loopSummary?: {
+    youtubePending: { high: number; medium: number; low: number };
+    loopBRecentScouts: { champion: string; scoutedAt: string }[];
+    currentPatch: string;
+  };
   needsAttention: { failedTasks: FailedTask[]; youtubeErrorCount: number };
   tasks24h: { completed: number; failed: number; pending: number; running: number };
   cloudWorkers: Record<string, CloudWorker>;
-  bot: { lastRecruitmentAt: string | null };
-  ktm: { activePlayers: number; totalMatches: number; recentMatches: number; latestMatchAt: string | null };
-  casino: {
-    totalCirculatingCoins: number;
-    topPlayers: { id: number; name: string; coins: number }[];
-    pendingBet: { blueAmount: number; redAmount: number; blueCount: number; redCount: number };
-  };
   knowledge: { facts: number; library: number; laneGuides: number; matchupMemos: number; matchupLog: number };
   dictHealth: { verified: number; aiGenerated: number; stale: number };
   roleCoverage?: Record<string, { total: number; covered: number; pct: number }>;
   pendingReviews?: number;
-  recruitmentActivities?: RecruitmentActivity[];
   generatedAt: string;
 }
 
@@ -163,7 +160,6 @@ export default function OpsDashboardPage() {
   const [loading, setLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryMessage, setRetryMessage] = useState('');
-  const [activityFilter, setActivityFilter] = useState<'all' | 'leave' | 'join'>('all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -223,9 +219,6 @@ export default function OpsDashboardPage() {
       na.youtubeErrorCount > 0 ||
       (stats?.pendingReviews ?? 0) > 0 ||
       (stats?.dictHealth?.stale ?? 0) > 0);
-  const bet = stats?.casino.pendingBet;
-  const betTotal = bet ? bet.blueAmount + bet.redAmount : 0;
-  const bluePct = betTotal > 0 && bet ? Math.round((bet.blueAmount / betTotal) * 100) : 50;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
@@ -450,232 +443,52 @@ export default function OpsDashboardPage() {
               </div>
             </Card>
 
-            {/* 定期カスタム・カジノ（04側の機能なのでリンクは旧ポータルへ） */}
-            <Card
-              title="定期カスタム ＆ カジノ"
-              icon={<Trophy className="w-4 h-4 text-amber-400" />}
-              action={
-                <a href={`${LEGACY_PORTAL_URL}/ktm-admin`} target="_blank" rel="noopener noreferrer" className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
-                  大会管理（旧ポータル） <ExternalLink className="w-3 h-3" />
-                </a>
-              }
-            >
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <Stat label="登録メンバー" value={`${stats.ktm.activePlayers}名`} />
-                <Stat
-                  label="試合数（直近200件中）"
-                  value={stats.ktm.totalMatches}
-                  sub={`直近7日 +${stats.ktm.recentMatches} / 最終 ${ago(stats.ktm.latestMatchAt)}`}
-                />
-                <Stat label="Botの最終書き込み" value={ago(stats.bot.lastRecruitmentAt)} sub="募集(recruitments)の作成時刻" />
-                <Stat label="総流通コイン" value={<span className="text-amber-400">🪙 {stats.casino.totalCirculatingCoins.toLocaleString()}</span>} />
-              </div>
-              {betTotal > 0 && bet && (
-                <div className="space-y-1">
-                  <div className="text-[11px] font-bold text-zinc-300">未精算の勝敗予想: {betTotal.toLocaleString()}pt（{bet.blueCount + bet.redCount}票）</div>
-                  <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden flex">
-                    <div style={{ width: `${bluePct}%` }} className="bg-teal-500 h-full" />
-                    <div style={{ width: `${100 - bluePct}%` }} className="bg-rose-500 h-full" />
-                  </div>
-                  <div className="flex justify-between text-[10px] font-bold">
-                    <span className="text-teal-400">青 {bluePct}%（{bet.blueCount}票）</span>
-                    <span className="text-rose-400">赤 {100 - bluePct}%（{bet.redCount}票）</span>
-                  </div>
-                </div>
-              )}
-              {stats.casino.topPlayers.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {stats.casino.topPlayers.map((p, i) => (
-                    <span key={p.id} className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300">
-                      {i + 1}. {p.name} <Coins className="inline w-3 h-3 text-amber-400" /> {p.coins.toLocaleString()}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            {/* カスタム募集エントリー＆辞退履歴（管理者限定） */}
-            <Card
-              title="カスタム募集 エントリー ＆ 辞退履歴（管理者監査）"
-              icon={<Users className="w-4 h-4 text-emerald-400" />}
-              action={
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setActivityFilter('all')}
-                    className={`px-2 py-0.5 rounded-lg border font-bold transition ${
-                      activityFilter === 'all'
-                        ? 'bg-zinc-700 text-white border-zinc-600'
-                        : 'bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-white'
-                    }`}
-                  >
-                    すべて ({stats.recruitmentActivities?.length || 0})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivityFilter('leave')}
-                    className={`px-2 py-0.5 rounded-lg border font-bold transition ${
-                      activityFilter === 'leave'
-                        ? 'bg-rose-900/40 text-rose-300 border-rose-700'
-                        : 'bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-rose-300'
-                    }`}
-                  >
-                    ❌ 辞退のみ ({stats.recruitmentActivities?.filter((a) => a.action === 'LEAVE').length || 0})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivityFilter('join')}
-                    className={`px-2 py-0.5 rounded-lg border font-bold transition ${
-                      activityFilter === 'join'
-                        ? 'bg-emerald-900/40 text-emerald-300 border-emerald-700'
-                        : 'bg-zinc-900/60 text-zinc-400 border-zinc-800 hover:text-emerald-300'
-                    }`}
-                  >
-                    🟢 参加のみ ({stats.recruitmentActivities?.filter((a) => a.action === 'JOIN').length || 0})
-                  </button>
-                </div>
-              }
-            >
-              {(() => {
-                const logs = (stats.recruitmentActivities || []).filter((act) => {
-                  if (activityFilter === 'leave') return act.action === 'LEAVE';
-                  if (activityFilter === 'join') return act.action === 'JOIN';
-                  return true;
-                });
-
-                if (logs.length === 0) {
-                  return (
-                    <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-center text-xs text-zinc-500">
-                      記録された参加・辞退ログはありません（Discord募集でボタンが押されると自動的にここに蓄積されます）。
-                    </div>
-                  );
+            {/* 🔄 完全自動化 3ループ監視（Loop A / Loop B / Loop C） */}
+            {stats.loopSummary && (
+              <Card
+                title="完全自動化 3ループ監視"
+                icon={<Cloud className="w-4 h-4 text-amber-400" />}
+                action={
+                  <span className="text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg">
+                    現行パッチ {stats.loopSummary.currentPatch}
+                  </span>
                 }
-
-                return (
-                  <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-950">
-                    <div className="max-h-80 overflow-y-auto">
-                      {logs.map((log) => {
-                        const typeBadge =
-                          log.recruitment_type === 'periodic_sat'
-                            ? { label: '土曜本戦', cls: 'bg-amber-950/40 text-amber-300 border-amber-800/60' }
-                            : log.recruitment_type === 'periodic_sun'
-                            ? { label: '日曜お祭り', cls: 'bg-emerald-950/40 text-emerald-300 border-emerald-800/60' }
-                            : { label: '突発募集', cls: 'bg-sky-950/40 text-sky-300 border-sky-800/60' };
-
-                        const actionBadge =
-                          log.action === 'LEAVE'
-                            ? { label: '❌ 辞退', cls: 'bg-rose-950/50 text-rose-300 border-rose-800/80 font-bold' }
-                            : log.action === 'JOIN'
-                            ? { label: '🟢 参加', cls: 'bg-emerald-950/50 text-emerald-300 border-emerald-800/80' }
-                            : log.action === 'SWITCH_STYLE'
-                            ? { label: '🔄 変更', cls: 'bg-amber-950/50 text-amber-300 border-amber-800/80' }
-                            : { label: '👤 代理追加', cls: 'bg-purple-950/50 text-purple-300 border-purple-800/80' };
-
-                        const styleDisplay =
-                          log.style === 'full'
-                            ? { icon: '🌕', label: 'フル参加' }
-                            : log.style === 'single'
-                            ? { icon: '⚡', label: '1戦のみ' }
-                            : log.style === 'late'
-                            ? { icon: '⏳', label: '途中参加' }
-                            : log.style
-                            ? { icon: '📝', label: String(log.style) }
-                            : null;
-
-                        const rawRole = (log.metadata?.role || log.metadata?.lane || '').toUpperCase();
-                        const roleInfo = rawRole.includes('TOP')
-                          ? { icon: '⚔️', label: 'TOP' }
-                          : rawRole.includes('JG') || rawRole.includes('JUNGLE')
-                          ? { icon: '🌲', label: 'JG' }
-                          : rawRole.includes('MID')
-                          ? { icon: '🧙', label: 'MID' }
-                          : rawRole.includes('ADC') || rawRole.includes('BOT')
-                          ? { icon: '🏹', label: 'ADC' }
-                          : rawRole.includes('SUP')
-                          ? { icon: '🛡️', label: 'SUP' }
-                          : rawRole.includes('ALL') || rawRole.includes('FILL')
-                          ? { icon: '🌟', label: 'ALL' }
-                          : null;
-
-                        const rankStr = log.metadata?.rank ? String(log.metadata.rank).toUpperCase() : null;
-                        const rankCls = !rankStr
-                          ? 'bg-zinc-800/60 text-zinc-400 border-zinc-700/60'
-                          : rankStr.includes('CHALLENGER')
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold'
-                          : rankStr.includes('MASTER')
-                          ? 'bg-purple-500/20 text-purple-300 border-purple-500/40 font-bold'
-                          : rankStr.includes('DIAMOND')
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                          : rankStr.includes('EMERALD')
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                          : rankStr.includes('PLATINUM')
-                          ? 'bg-teal-500/20 text-teal-300 border-teal-500/40'
-                          : rankStr.includes('GOLD')
-                          ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
-                          : rankStr.includes('SILVER')
-                          ? 'bg-zinc-400/20 text-zinc-300 border-zinc-400/40'
-                          : rankStr.includes('BRONZE')
-                          ? 'bg-amber-900/30 text-amber-400 border-amber-800/40'
-                          : rankStr.includes('IRON')
-                          ? 'bg-zinc-700/30 text-zinc-400 border-zinc-600/40'
-                          : 'bg-zinc-800/60 text-zinc-400 border-zinc-700/60';
-
-                        const reasonText = log.metadata?.reason || log.metadata?.note;
-
-                        return (
-                          <div
-                            key={log.id}
-                            className={`p-2.5 flex items-center justify-between gap-3 text-xs hover:bg-zinc-900/60 transition ${
-                              log.action === 'LEAVE' ? 'bg-rose-950/10' : ''
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap sm:flex-nowrap">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${typeBadge.cls}`}>
-                                {typeBadge.label}
-                              </span>
-                              <span className="font-bold text-white truncate max-w-[120px] sm:max-w-[180px]" title={log.user_name}>
-                                {log.user_name}
-                              </span>
-                              {rankStr && (
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] border shrink-0 font-medium ${rankCls}`}>
-                                  {log.metadata.rank}
-                                </span>
-                              )}
-                              {roleInfo && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-sky-950/40 border border-sky-800/50 text-[10px] text-sky-300 shrink-0 font-medium">
-                                  <span>{roleInfo.icon}</span>
-                                  <span>{roleInfo.label}</span>
-                                </span>
-                              )}
-                              {reasonText && (
-                                <span className="text-[10px] text-rose-300/80 bg-rose-950/30 px-1.5 py-0.2 rounded border border-rose-900/40 truncate max-w-[140px]" title={String(reasonText)}>
-                                  💬 {String(reasonText)}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className={`px-2 py-0.5 rounded text-[11px] border flex items-center gap-1 ${actionBadge.cls}`}>
-                                {actionBadge.label}
-                                {styleDisplay && (
-                                  <span className="text-[10px] opacity-90 font-normal flex items-center gap-0.5">
-                                    <span>{styleDisplay.icon}</span>
-                                    <span>{styleDisplay.label}</span>
-                                  </span>
-                                )}
-                              </span>
-                              <span className="text-[10px] text-zinc-500 font-mono w-16 text-right shrink-0" title={log.created_at}>
-                                {ago(log.created_at)}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
+                    <div className="text-[11px] font-black text-amber-300">Loop A: ナレッジ供給キュー</div>
+                    <div className="flex items-center gap-2 text-xs font-mono">
+                      <span className="text-rose-300">HIGH: {stats.loopSummary.youtubePending.high}</span>
+                      <span className="text-zinc-400">MED: {stats.loopSummary.youtubePending.medium}</span>
+                      <span className="text-zinc-500">LOW: {stats.loopSummary.youtubePending.low}</span>
                     </div>
+                    <div className="text-[10px] text-zinc-500">PC起動時に high から優先消化 ➔ 自動承認連鎖</div>
                   </div>
-                );
-              })()}
-            </Card>
+                  <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
+                    <div className="text-[11px] font-black text-emerald-300">Loop B: 実戦フィードバック</div>
+                    {stats.loopSummary.loopBRecentScouts.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {stats.loopSummary.loopBRecentScouts.map((s) => (
+                          <span key={s.champion} className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-800/50">
+                            {s.champion} ({ago(s.scoutedAt)})
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-zinc-400">直近の敗因自動スカウト待機中</div>
+                    )}
+                    <div className="text-[10px] text-zinc-500">毎朝05:23の振り返り完了直後に不足対面を high 投入</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
+                    <div className="text-[11px] font-black text-sky-300">Loop C: 鮮度・自己修復</div>
+                    <div className="text-xs font-bold text-white">
+                      24h タスク完了 {stats.tasks24h.completed} / 失敗 {stats.tasks24h.failed}
+                    </div>
+                    <div className="text-[10px] text-zinc-500">毎時 auto-retry ＋ Watchdog 連続3回異常停止保護</div>
+                  </div>
+                </div>
+              </Card>
+            )}
 
             {/* ナレッジ */}
             <Card title="ナレッジ ＆ 辞典" icon={<Database className="w-4 h-4 text-teal-400" />}>

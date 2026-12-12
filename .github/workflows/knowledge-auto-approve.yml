@@ -127,10 +127,6 @@ jobs:
               print("自動承認・分解対象0件のため Discord 通知はスキップします")
               sys.exit(0)
 
-          if not bot_secret:
-              print("PORTAL_BOT_SECRET 未設定のため Discord 通知をスキップします")
-              sys.exit(0)
-
           lines = [
               f"🤖 **生成記事を自動で {len(all_approved)}件 承認・教本統合しました**",
               "",
@@ -156,19 +152,18 @@ jobs:
           lines.append("https://ktm-pilot.vercel.app/admin/review")
 
           notify_body = {
-              "kind": "health_report",
               "app": "auto_approve",
               "worst": "OK",
               "counts": {"ok": len(all_approved), "warn": 0, "fail": 0},
               "body": "\n".join(lines)[:3900],
           }
           nreq = urllib.request.Request(
-              "https://my-work-8jbd.vercel.app/api/logs/error",
+              "https://ktm-pilot.vercel.app/api/admin/notify",
               data=json.dumps(notify_body, ensure_ascii=False).encode("utf-8"),
               method="POST",
               headers={
                   "Content-Type": "application/json",
-                  "x-bot-secret": bot_secret,
+                  "Authorization": f"Bearer {pilot_token}",
               },
           )
           try:
