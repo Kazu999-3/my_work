@@ -881,7 +881,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'auto_pass') {
       const minLength = typeof body.minLength === 'number' ? Math.max(300, body.minLength) : 800;
-      const batchLimit = typeof body.limit === 'number' ? Math.min(100, Math.max(1, body.limit)) : 20;
+      const batchLimit = typeof body.limit === 'number' ? Math.min(100, Math.max(1, body.limit)) : 10;
       const excludeOldPatch = body.excludeOldPatch !== false;
       const isDryRun = body.dryRun === true;
 
@@ -975,19 +975,22 @@ export async function POST(req: NextRequest) {
       const targetBatch = eligibleRows.slice(0, batchLimit);
       const targetIds = targetBatch.map((r) => r.id);
 
-      // 承認ステータス＋自動承認タグへ更新（個別タグを保持して付与）
-      const approvedRows: any[] = [];
-      for (const row of targetBatch) {
-        const nextTags = withTags(row.tags, [AUTO_APPROVED_TAG]);
-        const { data: upRow, error: upErr } = await db
-          .from('personal_knowledge')
-          .update({ review_status: 'approved', tags: nextTags })
-          .eq('id', row.id)
-          .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of')
-          .single();
-        if (upErr) throw upErr;
-        if (upRow) approvedRows.push(upRow);
-      }
+      // 承認ステータス＋自動承認タグへ並列更新（個別タグを保持して付与）
+      const approvedRows: any[] = (
+        await Promise.all(
+          targetBatch.map(async (row) => {
+            const nextTags = withTags(row.tags, [AUTO_APPROVED_TAG]);
+            const { data: upRow, error: upErr } = await db
+              .from('personal_knowledge')
+              .update({ review_status: 'approved', tags: nextTags })
+              .eq('id', row.id)
+              .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of')
+              .single();
+            if (upErr) throw upErr;
+            return upRow;
+          })
+        )
+      ).filter(Boolean);
 
       // 再解析版の場合は旧版を履歴化
       const supersededRoots = approvedRows.map((r: any) => r.reanalysis_of).filter((v: any) => v != null);
@@ -997,10 +1000,13 @@ export async function POST(req: NextRequest) {
           .from('personal_knowledge')
           .select('id, tags')
           .or(`id.in.(${supersededRoots.join(',')}),reanalysis_of.in.(${supersededRoots.join(',')})`);
-        for (const o of olds || []) {
-          if (approvedIds.includes(o.id)) continue;
-          await db.from('personal_knowledge').update({ tags: withTags(o.tags, SUPERSEDED_TAGS) }).eq('id', o.id);
-        }
+        await Promise.all(
+          (olds || [])
+            .filter((o: any) => !approvedIds.includes(o.id))
+            .map((o: any) =>
+              db.from('personal_knowledge').update({ tags: withTags(o.tags, SUPERSEDED_TAGS) }).eq('id', o.id)
+            )
+        );
       }
 
       // トラックA: チャンピオン教本統合（記事単位で knowledge_revisions.source_id 記録）
@@ -1058,7 +1064,7 @@ export async function POST(req: NextRequest) {
         } catch {}
       });
 
-      const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 12000));
+      const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 8000));
       await Promise.race([
         Promise.allSettled([...factTasks, ...laneTasks, ...matchupTasks]),
         timeoutPromise,

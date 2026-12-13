@@ -117,66 +117,79 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
   }
 
   const failedChampions = new Set<string>();
-  for (const [champion, items] of byChampion) {
-    try {
-      const matchupId = `champ_${champion}_global`;
-      const { data: existing, error: selErr } = await sb
-        .from('matchup_sentinel').select('strategy, raw_data').eq('matchup_id', matchupId).maybeSingle();
-      if (selErr) throw selErr;
+  const CONCURRENCY = 5;
+  const championEntries = Array.from(byChampion.entries());
 
-      let strategy: string = existing?.strategy || '';
-      const perArticleRevisions: { articleId: number; title: string; before: string | null; after: string }[] = [];
-      for (const { articleId, title, body, sourceUrl } of items) {
-        const prev = perArticleRevisions.length === 0 ? (existing ? existing.strategy || '' : null) : strategy;
-        const next = upsertArticleSection(strategy, title, body, sourceUrl);
-        if (next !== (prev ?? '')) {
-          perArticleRevisions.push({ articleId, title, before: prev, after: next });
+  for (let i = 0; i < championEntries.length; i += CONCURRENCY) {
+    const chunk = championEntries.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      chunk.map(async ([champion, items]) => {
+        try {
+          const matchupId = `champ_${champion}_global`;
+          const { data: existing, error: selErr } = await sb
+            .from('matchup_sentinel').select('strategy, raw_data').eq('matchup_id', matchupId).maybeSingle();
+          if (selErr) throw selErr;
+
+          let strategy: string = existing?.strategy || '';
+          const perArticleRevisions: { articleId: number; title: string; before: string | null; after: string }[] = [];
+          for (const { articleId, title, body, sourceUrl } of items) {
+            const prev = perArticleRevisions.length === 0 ? (existing ? existing.strategy || '' : null) : strategy;
+            const next = upsertArticleSection(strategy, title, body, sourceUrl);
+            if (next !== (prev ?? '')) {
+              perArticleRevisions.push({ articleId, title, before: prev, after: next });
+            }
+            strategy = next;
+          }
+
+          const { error: upErr } = await sb.from('matchup_sentinel').upsert({
+            matchup_id: matchupId,
+            champion,
+            enemy: 'GLOBAL',
+            strategy,
+            raw_data: { ...(existing?.raw_data || {}), source: 'champ_db', role: 'GLOBAL' },
+            // 辞典一覧の「更新日」は created_at を見ているため更新時も現在時刻を入れる
+            created_at: new Date().toISOString(),
+          }, { onConflict: 'matchup_id' });
+          if (upErr) throw upErr;
+
+          // 記事単位で source_id を紐付けて履歴保存（1クリック取り消し・ロールバック対応）
+          for (const rev of perArticleRevisions) {
+            await recordRevision(sb, matchupId, 'strategy', rev.before, rev.after, rev.title, rev.articleId);
+          }
+          result.champions.push(champion);
+        } catch (e: any) {
+          failedChampions.add(champion);
+          if (result.errors.length < 5) result.errors.push(`${champion}: ${e?.message || e}`);
         }
-        strategy = next;
-      }
-
-      const { error: upErr } = await sb.from('matchup_sentinel').upsert({
-        matchup_id: matchupId,
-        champion,
-        enemy: 'GLOBAL',
-        strategy,
-        raw_data: { ...(existing?.raw_data || {}), source: 'champ_db', role: 'GLOBAL' },
-        // 辞典一覧の「更新日」は created_at を見ているため更新時も現在時刻を入れる
-        created_at: new Date().toISOString(),
-      }, { onConflict: 'matchup_id' });
-      if (upErr) throw upErr;
-
-      // 記事単位で source_id を紐付けて履歴保存（1クリック取り消し・ロールバック対応）
-      for (const rev of perArticleRevisions) {
-        await recordRevision(sb, matchupId, 'strategy', rev.before, rev.after, rev.title, rev.articleId);
-      }
-      result.champions.push(champion);
-    } catch (e: any) {
-      failedChampions.add(champion);
-      if (result.errors.length < 5) result.errors.push(`${champion}: ${e?.message || e}`);
-    }
+      })
+    );
   }
 
   // 辞典への追記に成功した記事だけ、notes登録とライブラリからの削除扱いを行う
-  for (const r of resolved) {
-    if (r.champions.some((c) => failedChampions.has(c))) continue;
-    try {
-      await sb.from('champion_notes').delete().eq('source_article_id', r.a.id);
-      const { error: insErr } = await sb.from('champion_notes').insert(
-        r.champions.map((champion) => ({ champion, title: r.title, body: r.body, source: 'article', source_article_id: r.a.id })),
-      );
-      if (insErr) throw new Error(`champion_notes: ${insErr.message}`);
+  const eligibleForNotes = resolved.filter((r) => !r.champions.some((c) => failedChampions.has(c)));
+  for (let i = 0; i < eligibleForNotes.length; i += CONCURRENCY) {
+    const chunk = eligibleForNotes.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (r) => {
+        try {
+          await sb.from('champion_notes').delete().eq('source_article_id', r.a.id);
+          const { error: insErr } = await sb.from('champion_notes').insert(
+            r.champions.map((champion) => ({ champion, title: r.title, body: r.body, source: 'article', source_article_id: r.a.id })),
+          );
+          if (insErr) throw new Error(`champion_notes: ${insErr.message}`);
 
-      const tags = Array.isArray(r.a.tags) ? r.a.tags : [];
-      const { error: tagErr } = await sb
-        .from('personal_knowledge')
-        .update({ review_status: 'approved', tags: tags.includes(INTEGRATED_TAG) ? tags : [...tags, INTEGRATED_TAG] })
-        .eq('id', r.a.id);
-      if (tagErr) throw new Error(`personal_knowledge: ${tagErr.message}`);
-      result.integrated.push(r.a.id);
-    } catch (e: any) {
-      if (result.errors.length < 5) result.errors.push(`記事${r.a.id}: ${e?.message || e}`);
-    }
+          const tags = Array.isArray(r.a.tags) ? r.a.tags : [];
+          const { error: tagErr } = await sb
+            .from('personal_knowledge')
+            .update({ review_status: 'approved', tags: tags.includes(INTEGRATED_TAG) ? tags : [...tags, INTEGRATED_TAG] })
+            .eq('id', r.a.id);
+          if (tagErr) throw new Error(`personal_knowledge: ${tagErr.message}`);
+          result.integrated.push(r.a.id);
+        } catch (e: any) {
+          if (result.errors.length < 5) result.errors.push(`記事${r.a.id}: ${e?.message || e}`);
+        }
+      })
+    );
   }
 
   return result;

@@ -6,7 +6,7 @@ name: Knowledge Auto-Approve Daily
 # - きっかけ: 毎日 06:17 JST（21:17 UTC）に自動起動 ＋ 手動実行（workflow_dispatch）
 # - 作業: 05_PILOT の /api/knowledge/review (action=auto_pass) を呼び、
 #         安全基準（単一チャンプ特定済・800字以上・密度合格・現行パッチ相当）を満たす
-#         未承認記事を最大60件（20件×3バッチ）まで自動承認・教本統合する
+#         未承認記事を最大60件（10件×6バッチ）まで自動承認・教本統合する
 # - 出口: 1件以上統合できた日のみ、04_PORTAL の /api/logs/error 経由で Discord へ
 #         サマリーと「1クリック取り消し画面」へのリンクを通知する
 # - ブレーキ: 旧パッチ・複数チャンプ・Unknown・薄い記事は自動通過させず保留。
@@ -48,7 +48,9 @@ jobs:
           python3 - << 'PY'
           import json
           import os
+          import socket
           import sys
+          import time
           import urllib.error
           import urllib.request
 
@@ -57,6 +59,7 @@ jobs:
           dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
 
           endpoint = "https://ktm-pilot.vercel.app/api/knowledge/review"
+          RETRYABLE_HTTP_CODES = {502, 503, 504}
 
           def call_review(payload: dict) -> dict:
               req = urllib.request.Request(
@@ -71,8 +74,27 @@ jobs:
               with urllib.request.urlopen(req, timeout=90) as res:
                   return json.loads(res.read().decode("utf-8"))
 
+          def call_review_with_retry(payload: dict, label: str, max_retries: int = 2) -> dict:
+              for attempt in range(max_retries + 1):
+                  try:
+                      return call_review(payload)
+                  except urllib.error.HTTPError as e:
+                      if e.code in RETRYABLE_HTTP_CODES and attempt < max_retries:
+                          wait_sec = 5 * (attempt + 1)
+                          print(f"::warning::{label} HTTP {e.code} ({e.reason}) - {wait_sec}秒後にリトライします ({attempt + 1}/{max_retries})")
+                          time.sleep(wait_sec)
+                          continue
+                      raise
+                  except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
+                      if attempt < max_retries:
+                          wait_sec = 5 * (attempt + 1)
+                          print(f"::warning::{label} 通信/タイムアウトエラー ({e}) - {wait_sec}秒後にリトライします ({attempt + 1}/{max_retries})")
+                          time.sleep(wait_sec)
+                          continue
+                      raise
+
           if dry_run:
-              out = call_review({"action": "auto_pass", "dryRun": True, "minLength": 800, "excludeOldPatch": True})
+              out = call_review_with_retry({"action": "auto_pass", "dryRun": True, "minLength": 800, "excludeOldPatch": True}, "dry_run")
               print("[DRY_RUN]", json.dumps(out, ensure_ascii=False, indent=2))
               sys.exit(0)
 
@@ -80,17 +102,26 @@ jobs:
           multi_candidates = []
           last_remaining = 0
           last_skipped = {}
+          aborted_error = None
 
-          # 最大3バッチ（20件×3=60件）でタイムアウト・暴走を防止
-          for batch_no in range(1, 4):
-              out = call_review({
-                  "action": "auto_pass",
-                  "limit": 20,
-                  "minLength": 800,
-                  "excludeOldPatch": True,
-              })
-              if not out.get("success"):
-                  raise RuntimeError(f"auto_pass failed on batch {batch_no}: {out}")
+          # 最大6バッチ（10件×6=60件）でタイムアウト・暴走を防止
+          for batch_no in range(1, 7):
+              try:
+                  out = call_review_with_retry({
+                      "action": "auto_pass",
+                      "limit": 10,
+                      "minLength": 800,
+                      "excludeOldPatch": True,
+                  }, f"batch {batch_no}")
+                  if not out.get("success"):
+                      raise RuntimeError(f"auto_pass failed on batch {batch_no}: {out}")
+              except Exception as e:
+                  if len(all_approved) > 0:
+                      aborted_error = f"batch {batch_no}: {e}"
+                      print(f"::warning::batch {batch_no} がリトライ後も失敗したため、承認済み {len(all_approved)}件分で処理を続行します: {e}")
+                      break
+                  raise
+
               items = out.get("approvedItems") or []
               all_approved.extend(items)
               if not multi_candidates:
@@ -147,6 +178,8 @@ jobs:
 
           if last_remaining > 0:
               lines.append(f"\n⏳ 残り対象: {last_remaining}件（次回自動で続行）")
+          if aborted_error:
+              lines.append(f"⚠️ 途中バッチで一時エラーが発生したため打ち切り（{aborted_error}）")
 
           lines.append("\n↩ おかしな統合があれば管理画面の「最近の自動承認履歴」から1クリックで取り消せます:")
           lines.append("https://ktm-pilot.vercel.app/admin/review")
