@@ -1,4 +1,42 @@
+### 🛡️ 【05_PILOT / GitHub Actions】教本・レーンガイド最適化の欠損防止ガード実装（19:58 JST）
+
+**概要**:
+`Knowledge Weekly Optimize`（run `49084599116`）のビフォーアフター比較で発覚した `lane_guide:JG` の動画URL 50本全消滅（42,971字 → 10,782字）および `MID` のURL 5本欠損を受け、構造的な欠損防止ルールを実装した。
+
+1. **インデックス分離＆安全ガード新設（`05_PILOT/src/lib/bibleOptimizeGuard.ts`）**:
+   - `splitVideoIndexSection` / `reattachVideoIndexSection`: 末尾の「実戦動画・プロ解説マクロインデックス」を LLM に渡す前に切り離して 100% 温存し、新規記事（`## 【記事】` / `### 📺`）の動画URLも抽出して自動追記する仕組みを実装。
+   - `validateOptimizationQuality`: 文字数（25%以上）だけでなく、ユニーク URL 維持率（95%以上）、時刻表記（`MM:SS` 30%以上）、主要章立て（`## 1.`〜）の欠落を機械的に検出し、NG なら `preview` 側で警告・`apply` 側で HTTP 422 拒否するブレーキを追加。
+2. **最適化 API ＆ ワークフロー改修（`champions/optimize` / `lane-guides/optimize` / `knowledge-weekly-optimize.yml`）**:
+   - `maxOutputTokens` を `8192` → `16384` へ引き上げ、チャンピオン教本の圧縮目標を「4,000〜7,000字」→「8,000〜16,000字」へ緩和し、現行2026仕様（リーシュ不要・タワープレート永続）と矛盾する旧記述の排除指示を追加。
+3. **検証結果・保留事項**:
+   - `npx tsc --noEmit` エラー 0、`bibleOptimizeGuard.test.ts` 3/3 合格、YAML＋Python 構文チェック OK、`a6a3f204` を `master` へ push ＆ Vercel デプロイ成功。
+   - ただし `18:53`〜`19:57` にかけて Supabase（`bhohvjlksezkyujroiow.supabase.co`）が Cloudflare `Error 522: Connection timed out` を返し続けているため、`JG`・`MID` の DB 復元および本番 `dry_run`（run `49101017205` で HTTP 500）は Supabase 復旧後に再実行が必要。
+
+- `[要検証]`: Supabase 復旧後、ローカル保存済みの `opt_10067_JG_before.md`・`opt_10068_MID_before.md` から `lane_guides` を復元し、`Knowledge Weekly Optimize` の `dry_run` が通ることを確認すること。
+
+---
+
 ## 📅 2026-12-13（日）
+
+### 🔧 【03_SYSTEMS / KTM Bot】`fetchSupabase` タイムアウト・5xx 読み取りリトライ実装 ＆ Workers デプロイ（20:05 JST）
+
+**概要**:
+20:00 JST の `portal_onboarding_dispatch` 実行時に発生した `TimeoutError: The operation was aborted due to timeout (at fetchSupabase)` について、KTM Bot の [`supabase.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/supabase.js) を改修した。
+
+1. **Supabase 読み取りリトライ（`03_SYSTEMS/ktm_bot/src/utils/supabase.js`）**:
+   - `GET` / `HEAD` リクエストに限り、`TimeoutError`・一時的な HTTP 5xx（500/502/503/504/520〜524）・ネットワーク瞬断時にジッター付き指数バックオフ（最大2回）でリトライするよう改修。
+   - `POST` / `PATCH` / `DELETE` の非冪等操作および HTTP 4xx エラーはリトライ対象外として二重登録を防止。
+2. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: `node --test _tests_v3/*.test.mjs` で 17/17 合格（新規 `supabaseRetry.test.mjs` 4件含む）。
+
+**再利用可能な3行ナレッジ**:
+1. Cloudflare Workers の `AbortSignal.timeout(10_000)` は Supabase 一時遅延時に即例外になるため、読み取り専用（`GET`/`HEAD`）に限って短いバックオフリトライを挟むと定時ジョブの空振りを防げる。
+2. HTTP 4xx（`Supabase Error`）とタイムアウト／通信例外を区別して、前者ではリトライせず即失敗させることで無駄な待機と負荷を避けられる。
+3. テスト用の `fetchImpl` / `sleepImpl` を第7引数のオプションで注入可能にすると、既存呼び出し元のシグネチャを変えずに 0ms 単体テストが書ける。
+
+- `[要検証]`: 次回の定時実行（20:00 JST 等）で `fetchSupabase` タイムアウトアラートが再発しないこと。
+- `[継続ウォッチ]`: Supabase 側のレイテンシ推移。
+- `[発信候補]`: なし。
 
 ### 🔧 【04_PORTAL】`/api/players/list` HTTP 500（Cloudflare/Supabase HTML エラー）・メソッド誤表示・空キャッシュ汚染の修正（19:57 JST）
 
