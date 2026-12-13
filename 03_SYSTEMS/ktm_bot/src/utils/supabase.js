@@ -20,8 +20,8 @@ export async function fetchSupabase(
   const {
     fetchImpl = fetch,
     sleepImpl = defaultSleep,
-    maxRetries = 2,
-    baseDelayMs = 400,
+    maxRetries = 3,
+    baseDelayMs = 500,
     timeoutMs = 10_000,
   } = runtimeOptions;
 
