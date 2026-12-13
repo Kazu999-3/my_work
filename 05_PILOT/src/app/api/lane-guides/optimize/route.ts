@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { LaneKey, LANE_CONFIG } from '@/lib/laneDetector';
 import { callGeminiWithRetry } from '@/lib/geminiClient';
+import {
+  splitVideoIndexSection,
+  reattachVideoIndexSection,
+  validateOptimizationQuality,
+} from '@/lib/bibleOptimizeGuard';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -73,6 +78,18 @@ export async function POST(req: NextRequest) {
       if (selErr) throw selErr;
 
       const trimmed = optimizedBody.trim();
+      if (record?.body && body.force !== true) {
+        const validation = validateOptimizationQuality(record.body, trimmed);
+        if (!validation.ok) {
+          return NextResponse.json(
+            {
+              error: `最適化結果の品質検証に失敗したため適用を中止しました: ${validation.reasons.join(' / ')}`,
+              validation,
+            },
+            { status: 422 }
+          );
+        }
+      }
       if (record?.body && record.body !== trimmed) {
         try {
           await db.from('knowledge_revisions').insert({
@@ -123,43 +140,51 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '対象レーンのガイド本文が存在しません' }, { status: 400 });
     }
 
-    // 冗長なメタデータヘッダーや連続改行を整理して全量をAIコンテキストに投入
-    const cleanedForPrompt = currentBody
+    const split = splitVideoIndexSection(currentBody);
+
+    // 冗長なメタデータヘッダーや連続改行を整理（動画インデックスは分離して機械温存）
+    const cleanedForPrompt = split.bodyForOptimize
       .replace(/>\s*📺\s*\*\*元動画情報\*\*[\s\S]*?---\n+/g, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
 
     const prompt = `あなたはLeague of Legendsのトッププロアナリスト兼エグゼクティブコーチです。
-以下は【${laneInfo.name}】レーンの現在の攻略ガイド全文です。
-末尾の「第8章（実戦動画・プロ解説マクロ知見アーカイブ）」などに蓄積された最新知見を、ガイド全体の体系的な各章（序盤・ウェーブ管理、中盤・オブジェクト判断、集団戦、時間帯別の立ち回り等）へ**自然に組み込み、重複を排除して、1本の洗練された完全版バイブルへと再構築・最適化**してください。
+以下は【${laneInfo.name}】レーンの現在の攻略ガイド本文です（末尾の動画インデックス一覧はシステム側で自動温存するため除外済みです）。
+末尾などに蓄積された最新動画知見を、ガイド全体の体系的な各章（序盤・ウェーブ管理、中盤・オブジェクト判断、集団戦、時間帯別の立ち回り等）へ**自然に組み込み、重複を排除して、1本の洗練された完全版バイブルへと再構築・最適化**してください。
 
-【現在のガイド全文】
+【現在のガイド本文】
 ${cleanedForPrompt}
 
 【再構築・最適化の指針（絶対遵守）】:
 1. **本質情報の完全保持（情報の切り捨て厳禁）**:
-   - 第8章の動画知見に含まれる具体的な判断根拠（Why & When）、ウェーブコントロール、寄りの基準、実戦Tipsなどの重要な知見は**一切切り捨てず**、該当する各章に漏らさず美しく組み込んでください。
-2. **重複の整理と文章の洗練**:
+   - 動画知見に含まれる具体的な判断根拠（Why & When）、ウェーブコントロール、寄りの基準、時刻（MM:SS）、具体的数値・実戦Tipsなどの重要な知見は**一切切り捨てず**、該当する各章に漏らさず組み込んでください。
+2. **重複の整理と現行仕様の整合性**:
    - 似たような解説や重複したTipsは統合・整理し、プレイヤーが通読して即座に実戦で判断できるように体系化してください。
+   - 現行2026年シーズン仕様（ミニオン0:30・キャンプ0:55・リーシュ不要・スカトル2:55・タワープレート永続）と矛盾する旧仕様（「味方リーシュを受けて開始」「14:00タワープレート陥落」等）が残っている場合は修正・除去してください。
 3. **章立ての統一（Markdown形式）**:
    - 既存の章立て（## 1. 〜、## 2. 〜）を尊重し、各章の中で「### 🌊 〜」「- **〜**: 〜」のように視覚的に読みやすく階層化してください。
-   - 第8章は記事全文を再掲するのではなく、「## 8. 実戦動画・プロ解説マクロインデックス」として、主要な動画タイトルとYouTubeリンク、そしてその動画から得られる核心Tips（1〜2行）をコンパクトな目次リストとしてまとめてください（全文のベタ貼りは厳禁）。
+   - 動画インデックスはシステム側で自動結合するため、出力に含めないでください。
 4. **出力形式**:
-   - 最適化後のガイド全文をMarkdown形式のみで出力してください（\`\`\`markdown などのコードブロック記法は不要です）。`;
+   - 最適化後のガイド本文をMarkdown形式のみで出力してください（\`\`\`markdown などのコードブロック記法は不要です）。`;
 
     const rawOptimized = await callGeminiWithRetry(prompt, {
       temperature: 0.2,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 16384,
       timeoutMs: 120000,
     });
     const cleanedOptimized = (rawOptimized || '').trim().replace(/^```[a-z]*\n?/, '').replace(/```$/, '').trim();
+    const finalOptimized = cleanedOptimized
+      ? reattachVideoIndexSection(cleanedOptimized, split.preservedIndexSection, split.newArticleVideos)
+      : currentBody;
+    const validation = validateOptimizationQuality(currentBody, finalOptimized);
 
     return NextResponse.json({
       success: true,
       lane: targetLane,
       laneName: laneInfo.name,
       currentBody,
-      optimizedBody: cleanedOptimized || currentBody,
+      optimizedBody: finalOptimized,
+      validation,
       sourceCount: record?.source_count || 0,
     });
   } catch (e: any) {
