@@ -20,19 +20,20 @@ function runAfterResponse(task: () => Promise<unknown>) {
 export function reportApiError(params: {
   route: string;
   error: unknown;
-  req?: NextRequest;
+  req?: NextRequest | Request;
   userId?: string;
   userName?: string;
   statusCode?: number;
   context?: Record<string, any>;
 }) {
   const { route, error, req, userId, userName, statusCode = 500, context } = params;
+  const pathname = req && 'nextUrl' in req && req.nextUrl?.pathname ? req.nextUrl.pathname : route;
 
   runAfterResponse(() => notifyPortalError({
     error,
     app: '04',
     source: 'API',
-    path: req?.nextUrl?.pathname || route,
+    path: pathname,
     method: req?.method || 'POST',
     statusCode,
     userId,

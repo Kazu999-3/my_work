@@ -132,6 +132,13 @@ export async function notifyPortalError(params: PortalErrorLogParams): Promise<b
     }
   }
 
+  // Cloudflare / 上流プロキシが HTML エラーページを返した場合、生HTMLをそのまま送らず要約を先頭に付与する
+  if (/<!doctype html|<html[\s>]/i.test(errMsg)) {
+    const titleMatch = errMsg.match(/<title[^>]*>([^<]+)<\/title>/i);
+    const title = titleMatch ? titleMatch[1].trim() : 'Upstream HTML Error (Cloudflare / Supabase 5xx)';
+    errMsg = `[Upstream HTML Error] ${title} | ${errMsg.slice(0, 120)}`;
+  }
+
   // デバウンス判定
   const debounceKey = `${app}:${source}:${path}:${errMsg.slice(0, 100)}`;
   const now = Date.now();

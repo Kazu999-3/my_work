@@ -19,12 +19,16 @@ async function loadParticipants(): Promise<any[]> {
   if (participantsCache && Date.now() - participantsCache.at < PARTICIPANTS_TTL_MS) {
     return participantsCache.rows;
   }
-  const { data } = await fetchAllRows((from, to) =>
+  const { data, error } = await fetchAllRows((from, to) =>
     supabase
       .from('ktm_match_participants')
       .select('player_name, discord_id, created_at')
       .range(from, to)
   );
+  if (error) {
+    console.warn('[players/list] ktm_match_participants 取得エラー（キャッシュ更新スキップ）:', error);
+    return participantsCache ? participantsCache.rows : [];
+  }
   const rows = data || [];
   participantsCache = { at: Date.now(), rows };
   return rows;
@@ -128,7 +132,8 @@ export async function GET(request: Request) {
     reportApiError({
       route: '/api/players/list',
       error: err,
+      req: request,
     });
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err?.message || 'Internal Server Error' }, { status: 500 });
   }
 }

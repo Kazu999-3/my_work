@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchWithReadRetry } from './supabaseRetryFetch';
 
 // ============================================================
 // サーバー専用 Supabase クライアント（サービスロールキー使用）
@@ -31,7 +32,7 @@ export const supabaseAdmin = (supabaseUrl && serviceKey)
   ? createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false },
       global: {
-        fetch: (url, options) => fetch(url, { ...options, cache: 'no-store' }),
+        fetch: (url, options) => fetchWithReadRetry(url, { ...options, cache: 'no-store' }),
       },
     })
   : (null as any);

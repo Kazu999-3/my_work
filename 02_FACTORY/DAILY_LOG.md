@@ -1,3 +1,59 @@
+## 📅 2026-12-13（日）
+
+### 🔧 【04_PORTAL】`/api/players/list` HTTP 500（Cloudflare/Supabase HTML エラー）・メソッド誤表示・空キャッシュ汚染の修正（19:57 JST）
+
+**概要**:
+`#エラーログ` に通知された `POST /api/players/list (HTTP 500)`（エラー内容が Cloudflare 由来の `<!DOCTYPE html>`）を調査し、以下を修正した。
+
+1. **Supabase 読み取りリトライ実装（`04_PORTAL/src/lib/supabaseRetryFetch.ts`, `supabaseAdmin.ts`）**:
+   - 副作用のない `GET` / `HEAD` リクエストに限り、500/502/503/504/520〜524 および通信瞬断時にジッター付き指数バックオフ（最大2回）で自動リトライするよう堅牢化（`POST` 等の非冪等操作や `AbortError` はリトライしない）。
+2. **`/api/players/list` のキャッシュ汚染修正 ＆ メソッド表記是正（`route.ts`, `apiHandler.ts`）**:
+   - `loadParticipants()` が `fetchAllRows` の `error` を無視して空配列を60秒キャッシュしていたバグを修正（失敗時は旧キャッシュを返し、無ければキャッシュせず空配列を返却）。
+   - `reportApiError` が標準 `Request` も受け取れるようにし、`players/list` から `req: request` を渡して正しい `GET` メソッドで通知されるように修正（未指定時の `'POST'` 誤表示を解消）。
+3. **Discord エラー通知の HTML 要約（`discordNotify.ts`）**:
+   - エラー内容に `<!DOCTYPE html>` 等の HTML ページが含まれる場合、`<title>` を抽出して `[Upstream HTML Error]` 要約を先頭に付与するように改善。
+4. **検証結果**:
+   - `04_PORTAL`: 単体テスト 233/233 合格（新規 `supabaseRetryFetch.test.ts` 5件含む）、`npx tsc --noEmit` エラー 0、`npm run build` 成功。
+
+**再利用可能な3行ナレッジ**:
+1. Supabase（Cloudflare 経由）は一時障害時に JSON ではなく HTML エラーページを返すことがあり、読み取り専用（`GET`/`HEAD`）に限った指数バックオフリトライを `fetch` ラッパー層に入れるとアプリ全体の耐障害性が上がる。
+2. `reportApiError` に `req` を渡し忘れると `GET` ルートでも `'POST'` として通知されるため、エンドポイントの catch ブロックでは必ず `req` を渡す。
+3. インメモリキャッシュ関数では `error` を握りつぶすと「障害時の空配列」をTTL中ずっと返してしまうため、エラー時はキャッシュ更新をスキップし Stale キャッシュがあればそれを返す。
+
+- `[要検証]`: デプロイ後、`#エラーログ` で `/api/players/list` の HTML 500 通知が止まること。
+- `[継続ウォッチ]`: Supabase 5xx 起因の他ルート通知が減るか経過観察。
+- `[発信候補]`: なし。
+
+### 🔧 【05_PILOT / GitHub Actions】Knowledge Auto-Approve Daily の 504 Gateway Timeout 修正完了（18:37 JST）
+
+**概要**:
+run `49091127630` の batch 3 で発生した `POST /api/knowledge/review (action=auto_pass)` の HTTP 504 Gateway Timeout を調査し、ワークフロー・サーバー双方を改修して本番完走を検証した。
+
+1. **504 原因と部分承認の実測確認**:
+   - `05_PILOT/src/app/api/knowledge/review/route.ts`（`maxDuration = 60`）の `auto_pass` が、20件ごとに逐次 `UPDATE`（20回）、`integrateArticles` 内の逐次 DB 読み書き（最大120回）、さらに `factTasks`（Gemini 呼び出し含む）の最大12秒待機を行っていたため 60秒上限を超過していた。
+   - `route.ts` が `integrateArticles` より前に `review_status = 'approved'` を更新する構造のため、batch 3 は504時点で部分承認されていた（失敗時 `remaining=154` → 直後 `dry_run` で `totalEligible=136`）。`pending` のみ対象のため二重承認は起きないが、途中打ち切り時は教本統合（`__INTEGRATED__`）が未完了のまま残るリスクがあった。
+2. **ワークフロー改修（`.github/workflows/knowledge-auto-approve.yml`）**:
+   - `HTTPError`（502/503/504）および通信・タイムアウトエラーを捕捉し、5秒・10秒の待機を挟んで最大2回リトライする `call_review_with_retry` を実装。
+   - リトライ後も失敗した場合、1件以上承認済みであればそのバッチで打ち切り、複数チャンプ自動分解と Discord 通知へ進んで正常終了（1件も承認できずに落ちた場合のみ失敗通知 Issue を作成）。
+   - 安全基準・1日の上限60件は変更せず、1バッチを 20件×3 ➔ 10件×6 へ分割。
+3. **サーバー軽量化（`route.ts` / `knowledgeIntegrate.ts`）**:
+   - `personal_knowledge` の `approved` 更新・旧版履歴化を `Promise.all` で並列化。
+   - `integrateArticles` の `matchup_sentinel` 更新および `champion_notes` 登録を5並列チャンク処理へ変更し、`factTasks/laneTasks/matchupTasks` のタイムアウト上限を 12秒 ➔ 8秒へ短縮。
+4. **検証結果**:
+   - YAML＋Python 構文チェック OK、`npx tsc --noEmit` エラー 0、`autoApproveFilter.test.ts` 3/3 合格。
+   - `eadbf63b` を `master` へ push し Vercel デプロイ完了後、`dry_run`（run `49093204168`：`totalEligible=136`）および `workflow_dispatch`（run `49093246042`：4分16秒・リトライ0回で全6バッチ完走、`approved=60`、`remaining=76`、複数チャンプ分解 3件、Discord 通知 HTTP 200）を確認。
+
+**再利用可能な3行ナレッジ**:
+1. Vercel Serverless（`maxDuration=60`）で多数件の DB 更新を逐次ループすると RTT 積み上げで 504 になりやすいため、独立行の更新は `Promise.all` や少数並列チャンクに束ねる。
+2. バッチ呼び出しワークフローでは、リトライ後も失敗した時点で「承認済みが1件以上あれば途中までの成果で通知して正常終了、0件時のみ失敗 Issue 化」にすると、部分成功時のサイレント失敗や不要なアラートを防げる。
+3. `auto_pass` で先に `approved` を立ててから統合処理を行う場合、504 強制終了時に「承認済み・未統合」の不整合が起きうるため、1バッチ件数を小さく保ってタイムアウト余裕を確保することが重要。
+
+- `[要検証]`: 過去の 504 発生バッチ（run `49091127630`）で部分承認された記事（約18件）の中に、`__AUTO_APPROVED__` 付きかつ `__INTEGRATED__` 未付与の記事が残っていないか、必要に応じ管理画面または DB で確認・補完すること。
+- `[継続ウォッチ]`: 毎朝 06:17 JST の `Knowledge Auto-Approve Daily` が残り76件を安定して消化し切れるか経過観察。
+- `[発信候補]`: なし。
+
+---
+
 ## 📅 2026-12-12（土）
 
 ### 🎉 【05_PILOT】再設計 Phase 5（初見1分オンボーディング・Ctrl+K 0msジャンプ・教本構造化リーダー・次戦ルールピン留め）完了（22:45 JST）
