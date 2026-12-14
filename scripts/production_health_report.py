@@ -352,8 +352,9 @@ EXPECTED_CRON_JOBS = ("dispatch-edge-cloud-worker",)
 
 
 def check_pg_cron(r: Report, cur):
-    cur.execute("select jobname, active from cron.job")
-    jobs = dict(cur.fetchall())
+    cur.execute("select jobid, jobname, schedule, active from cron.job order by jobid")
+    job_rows = cur.fetchall()
+    jobs = {name: active for _, name, _, active in job_rows}
     missing = [j for j in EXPECTED_CRON_JOBS if not jobs.get(j)]
     failed_runs, last_fail = q1(cur, """
         select count(*) filter (where d.status <> 'succeeded'),
@@ -361,6 +362,44 @@ def check_pg_cron(r: Report, cur):
         from cron.job_run_details d
         where d.start_time > now() - interval '24 hours'
     """)
+    cur.execute("""
+        select coalesce(j.jobname, 'job#' || d.jobid::text) as jobname,
+               count(*) as fail_count,
+               max(d.start_time) as last_fail_at,
+               max(left(d.return_message, 80)) as sample_msg
+        from cron.job_run_details d
+        left join cron.job j on j.jobid = d.jobid
+        where d.start_time > now() - interval '24 hours'
+          and d.status <> 'succeeded'
+        group by 1
+        order by fail_count desc, last_fail_at desc
+    """)
+    fail_by_job = cur.fetchall()
+
+    # 調査・検証用: 稼働中のジョブと直近48時間の失敗明細を標準出力へ出す
+    print("[pg_cron] 登録ジョブ一覧:")
+    for jid, jname, jsched, jactive in job_rows:
+        print(f"  - id={jid} name={jname} schedule={jsched} active={jactive}")
+    cur.execute("""
+        select coalesce(j.jobname, 'job#' || d.jobid::text) as jobname,
+               d.status,
+               d.start_time,
+               d.end_time,
+               left(coalesce(d.return_message, ''), 160) as msg
+        from cron.job_run_details d
+        left join cron.job j on j.jobid = d.jobid
+        where d.start_time > now() - interval '48 hours'
+          and d.status <> 'succeeded'
+        order by d.start_time desc
+        limit 30
+    """)
+    recent_fails = cur.fetchall()
+    if recent_fails:
+        print("[pg_cron] 直近48時間の失敗明細:")
+        for jname, st, st_at, en_at, msg in recent_fails:
+            st_jst = st_at.astimezone(JST).strftime("%Y-%m-%d %H:%M:%S") if st_at else "?"
+            print(f"  - {st_jst} JST | {jname} | {st} | {msg}")
+
     # pg_net の応答は約6時間しか残らないため、残っている分で判定する
     bad_http, total_http, sample = q1(cur, """
         select count(*) filter (where status_code is null or status_code >= 300),
@@ -373,7 +412,13 @@ def check_pg_cron(r: Report, cur):
     if missing:
         problems.append(f"登録が無い・停止中: {', '.join(missing)}")
     if failed_runs:
-        problems.append(f"24時間の実行失敗 {failed_runs}件（{last_fail}）")
+        detail_parts = []
+        for jname, cnt, last_at, _ in fail_by_job[:5]:
+            last_jst = last_at.astimezone(JST).strftime("%m/%d %H:%M") if last_at else "?"
+            detail_parts.append(f"{jname}×{cnt}(最終{last_jst})")
+        detail_str = ", ".join(detail_parts) if detail_parts else ""
+        msg_str = f"{last_fail}; {detail_str}" if detail_str else f"{last_fail}"
+        problems.append(f"24時間の実行失敗 {failed_runs}件（{msg_str}）")
     if bad_http:
         problems.append(f"呼び出し先がエラー {bad_http}/{total_http}件（{sample}）")
     if problems:

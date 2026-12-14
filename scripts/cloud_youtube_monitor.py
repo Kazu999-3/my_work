@@ -21,6 +21,7 @@ import re
 import json
 import time
 from datetime import datetime, timezone
+import random
 import urllib.request
 import urllib.error
 import xml.etree.ElementTree as ET
@@ -57,37 +58,117 @@ from notify import notify, COLOR_INFO
 from video_filter import is_blacklisted_title
 
 
-def sb_request(method, path, body=None, prefer=None):
+RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504, 520, 521, 522, 523, 524}
+
+
+def _sleep_with_jitter(base_sec: float, attempt: int) -> None:
+    delay = base_sec * (2 ** attempt) + random.uniform(0.1, 0.7)
+    time.sleep(delay)
+
+
+def sb_request(method, path, body=None, prefer=None, headers_extra=None, max_retries=3):
+    """Supabase REST API 呼び出し（一時的な5xx/52x・接続タイムアウト時は指数バックオフでリトライ）"""
     url = f"{SUPABASE_URL}/rest/v1/{path}"
-    req = urllib.request.Request(url, method=method)
-    req.add_header("apikey", SUPABASE_KEY)
-    req.add_header("Authorization", f"Bearer {SUPABASE_KEY}")
-    req.add_header("Content-Type", "application/json")
-    if prefer:
-        req.add_header("Prefer", prefer)
     data = json.dumps(body).encode("utf-8") if body is not None else None
-    try:
-        with urllib.request.urlopen(req, data=data, timeout=30) as r:
-            res = r.read().decode("utf-8")
-            return json.loads(res) if res else None
-    except urllib.error.HTTPError as e:
-        err_msg = e.read().decode("utf-8", errors="replace")
-        print(f"[Supabase HTTP {e.code}] {method} {path} -> {err_msg[:200]}", file=sys.stderr)
-        raise
-    except Exception as e:
-        print(f"[Supabase Error] {e}", file=sys.stderr)
-        raise
+
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(url, method=method)
+        req.add_header("apikey", SUPABASE_KEY)
+        req.add_header("Authorization", f"Bearer {SUPABASE_KEY}")
+        req.add_header("Content-Type", "application/json")
+        if prefer:
+            req.add_header("Prefer", prefer)
+        if headers_extra:
+            for k, v in headers_extra.items():
+                req.add_header(k, v)
+        try:
+            with urllib.request.urlopen(req, data=data, timeout=30) as r:
+                res = r.read().decode("utf-8")
+                return json.loads(res) if res else None
+        except urllib.error.HTTPError as e:
+            err_msg = e.read().decode("utf-8", errors="replace")
+            if e.code in RETRYABLE_HTTP_CODES and attempt < max_retries:
+                print(
+                    f"[Supabase HTTP {e.code}] {method} {path} リトライ ({attempt + 1}/{max_retries})",
+                    file=sys.stderr,
+                )
+                _sleep_with_jitter(2.0, attempt)
+                continue
+            print(f"[Supabase HTTP {e.code}] {method} {path} -> {err_msg[:200]}", file=sys.stderr)
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            if attempt < max_retries:
+                print(
+                    f"[Supabase 接続エラー] {method} {path}: {e} リトライ ({attempt + 1}/{max_retries})",
+                    file=sys.stderr,
+                )
+                _sleep_with_jitter(2.0, attempt)
+                continue
+            print(f"[Supabase Error] {e}", file=sys.stderr)
+            raise
 
 
-def fetch_channel_videos_via_rss(channel_id):
-    """YouTube Atom RSSフィードから最新動画一覧を取得"""
+def fetch_existing_queue_ids() -> set:
+    """youtube_queue の全 ID を Range ページング＋リトライ付きで取得する"""
+    page_size = 1000
+    offset = 0
+    existing_ids = set()
+    while True:
+        rows = sb_request(
+            "GET",
+            "youtube_queue?select=id",
+            headers_extra={
+                "Range-Unit": "items",
+                "Range": f"{offset}-{offset + page_size - 1}",
+            },
+        ) or []
+        for r in rows:
+            if "id" in r:
+                existing_ids.add(r["id"])
+        if len(rows) < page_size:
+            break
+        offset += page_size
+    return existing_ids
+
+
+def fetch_channel_videos_via_rss(channel_id, max_retries=2):
+    """YouTube Atom RSSフィードから最新動画一覧を取得（一時エラー時は短いリトライ、失敗時は None を返す）"""
     rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
-    req = urllib.request.Request(rss_url, headers={
+    headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)"
-    })
+    }
+    xml_data = None
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(rss_url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                xml_data = r.read().decode("utf-8")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in RETRYABLE_HTTP_CODES and attempt < max_retries:
+                print(
+                    f"  ⚠️ RSS取得 HTTP {e.code} (Channel: {channel_id}) リトライ ({attempt + 1}/{max_retries})",
+                    file=sys.stderr,
+                )
+                _sleep_with_jitter(1.5, attempt)
+                continue
+            print(f"  ⚠️ RSS取得エラー HTTP {e.code} (Channel: {channel_id}): {e}", file=sys.stderr)
+            return None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            if attempt < max_retries:
+                print(
+                    f"  ⚠️ RSS接続エラー (Channel: {channel_id}): {e} リトライ ({attempt + 1}/{max_retries})",
+                    file=sys.stderr,
+                )
+                _sleep_with_jitter(1.5, attempt)
+                continue
+            print(f"  ⚠️ RSS取得エラー (Channel: {channel_id}): {e}", file=sys.stderr)
+            return None
+        except Exception as e:
+            print(f"  ⚠️ RSS取得エラー (Channel: {channel_id}): {e}", file=sys.stderr)
+            return None
+
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            xml_data = r.read().decode("utf-8")
         root = ET.fromstring(xml_data)
         ns = {
             "atom": "http://www.w3.org/2005/Atom",
@@ -115,8 +196,8 @@ def fetch_channel_videos_via_rss(channel_id):
                 })
         return videos
     except Exception as e:
-        print(f"  ⚠️ RSS取得エラー (Channel: {channel_id}): {e}", file=sys.stderr)
-        return []
+        print(f"  ⚠️ RSS解析エラー (Channel: {channel_id}): {e}", file=sys.stderr)
+        return None
 
 
 def run_monitor(dry_run=False):
@@ -128,12 +209,11 @@ def run_monitor(dry_run=False):
     channels = sb_request("GET", "youtube_channels?active=eq.true&select=id,name") or []
     print(f"▶ 監視対象チャンネル: {len(channels)} 件")
 
-    # 2. 既存の youtube_queue の ID リストを全件取得（PostgRESTの1000件制限を回避）
-    from clean_youtube_queue import fetch_all_rows
-    existing_queue = fetch_all_rows("youtube_queue", "id") or []
-    existing_ids = {r["id"] for r in existing_queue if "id" in r}
+    # 2. 既存の youtube_queue の ID リストを全件取得（PostgRESTの1000件制限を回避＋リトライ対応）
+    existing_ids = fetch_existing_queue_ids()
 
     new_videos = []
+    failed_channels = []
     now_iso = datetime.now(timezone.utc).isoformat()
 
     for ch in channels:
@@ -142,6 +222,10 @@ def run_monitor(dry_run=False):
         print(f"  🔍 巡回中: {ch_name} ({ch_id})")
         videos = fetch_channel_videos_via_rss(ch_id)
         time.sleep(1)  # 礼儀正しい間隔
+
+        if videos is None:
+            failed_channels.append(f"{ch_name} ({ch_id})")
+            continue
 
         for v in videos:
             vid = v["id"]
@@ -161,6 +245,9 @@ def run_monitor(dry_run=False):
                 sb_request("PATCH", f"youtube_channels?id=eq.{ch_id}", {"last_fetched_at": now_iso})
             except Exception:
                 pass
+
+    if failed_channels:
+        print(f"\n⚠️ RSS取得失敗チャンネル ({len(failed_channels)}/{len(channels)}件、警告のみで続行): {', '.join(failed_channels)}", file=sys.stderr)
 
     print(f"\n✨ 新着未起票の動画: {len(new_videos)} 件")
     if not new_videos:
@@ -184,7 +271,7 @@ def run_monitor(dry_run=False):
                 "date_added": now_epoch
             }
             try:
-                sb_request("POST", "youtube_queue", [payload], prefer="return=minimal")
+                sb_request("POST", "youtube_queue", [payload], prefer="resolution=ignore-duplicates,return=minimal")
                 inserted += 1
             except Exception as e:
                 print(f"    ❌ 起票失敗 ({v['id']}): {e}", file=sys.stderr)
