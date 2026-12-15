@@ -90,7 +90,7 @@ export async function sendInteractionFollowup(appId, token, bodyJSON) {
 // これとは無関係に現役なので混同しないこと。
 
 /** Webポータル (Next.js) API への通信ラップ */
-export async function fetchPortalAPI(env, endpointPath, payload, method = "POST") {
+export async function fetchPortalAPI(env, endpointPath, payload, method = "POST", timeoutMs = 15_000) {
   const baseUrl = getPortalUrl(env);
   const url = `${baseUrl}${endpointPath}`;
 
@@ -101,7 +101,7 @@ export async function fetchPortalAPI(env, endpointPath, payload, method = "POST"
     headers["X-Bot-Secret"] = env.PORTAL_BOT_SECRET;
   }
 
-  const options = { method, headers, signal: AbortSignal.timeout(15_000) };
+  const options = { method, headers, signal: AbortSignal.timeout(timeoutMs) };
   
   if (payload && (method === "POST" || method === "PUT" || method === "PATCH")) {
     options.body = JSON.stringify(payload);

@@ -1,4 +1,65 @@
+## 📅 2026-12-16（火）
+
+### 🔧 【03_SYSTEMS / 04_PORTAL】自己紹介自動判定の全角＃対応 ＆ `process-intro` タイムアウト対策（00:08 JST）
+
+**概要**:
+12/15 23:50 JST に発生した KTM Bot の `TimeoutError`（`fetchPortalAPI` → `/api/onboarding/process-intro`）および新メンバー（`kuriyan` さん）の自動判定漏れを調査・改修した。
+
+1. **実測による原因切り分け**:
+   - `GET /api/onboarding/process-intro?limit=5` で確認したところ、23:46 JST 投稿の別メンバーは処理済み（`hasCheckReaction: true`）だった一方、22:57 JST 投稿の `kuriyan` さんは `parsed: null` / `willProcess: false` となっていた。
+   - タイムアウトアラートは 23:46 JST の処理において、`processPendingIntros` 末尾の同期 `performFullMmrRebuild()` を含めて 15秒を超えたため Bot 側だけ先に接続を切ったことによるもので、Portal 側は裏で完走していた。
+2. **全角 `＃` 正規化 ＆ 2行レーン表記対応**:
+   - [`introWatcher.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/introWatcher.js): `hasIntroIdShape()` を新設し、全角 `＃` を半角 `#` に正規化してから判定するよう修正。
+   - [`onboardingProcessor.ts`](file:///d:/my_work/04_PORTAL/src/lib/onboardingProcessor.ts): `parseIntroMessage()` で全角 `＃` を半角 `#` に正規化するとともに、「１番得意なレーン」「２番得意なレーン」の2行テンプレートでも `mainLane` / `subLane` の両方を抽出できるよう改善。
+3. **タイムアウト対策（`after()` 非同期化 ＋ Bot側45秒延長）**:
+   - [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/onboarding/process-intro/route.ts) / [`onboardingProcessor.ts`](file:///d:/my_work/04_PORTAL/src/lib/onboardingProcessor.ts): `skipRebuild: true` で名簿登録・ロール付与・個別チャンネル作成までを即座に完了させ、重い `performFullMmrRebuild()` は Next.js `after()` でレスポンス返却後に実行するよう変更。
+   - [`api.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/api.js) / [`introWatcher.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/introWatcher.js): `fetchPortalAPI()` に第5引数 `timeoutMs`（既定 `15_000`）を追加し、`watchPendingIntros()` からは `45_000`（45秒）で呼び出すよう延長。
+4. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: `node --test _tests_v3/*.test.mjs` 19/19 合格（新規 `introWatcher.test.mjs` 2件含む）。
+   - `04_PORTAL`: `npm test` 236/236 合格（新規 `onboardingParse.test.ts` 3件含む）、`npx tsc --noEmit` エラー 0。
+
+**捨てた案**: `fetchPortalAPI` のデフォルトタイムアウトを一律 45秒に引き上げ → 他の一時的なハング検知が遅れるため、第5引数で `intro_watch` のみ 45秒指定とした。
+
+**再利用可能な3行ナレッジ**:
+1. `GET /api/onboarding/process-intro?limit=N` を使うと、本番の自己紹介チャンネルの解析結果（`hasCheckReaction` / `parsed` / `willProcess`）を安全にドライラン確認できる。
+2. オンボーディング処理のような外部API連携（Discord＋Riot）の末尾に全量MMRリビルドを同期で繋ぐと 15秒タイムアウトを起こしやすいため、`after()` で切り離すと即時応答できる。
+3. 自己紹介の LoL ID 抽出は全角 `＃` を半角 `#` に正規化するだけで取りこぼしを防げる。
+
+- `[要検証]`: デプロイ後、次回の自己紹介投稿時に `fetchPortalAPI` タイムアウトアラートが出ないこと、および `kuriyan` さんの投稿が `#` 形式であれば自動処理されること（ID未記載・フォーマット外なら修正依頼が必要）。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ## 📅 2026-12-14（月）
+
+### 🛠️ 【障害調査・対策】ヘルスレポート異常2件（YouTube監視失敗 ＆ pg_cron `job startup timeout` 6件）（11:53 JST）
+
+**概要**:
+今朝のヘルスレポートで報告された異常2件を調査・実測し、耐障害化と `pg_cron` スケジュール分散を実装した。
+
+1. **YouTube新着監視の失敗（run `49095403425`, 12/13 18:56 JST）**:
+   - **原因**: YouTube RSS 取得エラーではなく、同時刻に発生していた Supabase 側 Cloudflare `HTTP Error 522`（Connection timed out）で冒頭の `youtube_channels` 取得（`sb_request`）がリトライ無しで即終了していた。
+   - **取りこぼし**: 次回定時実行（12/14 11:24 JST、run `49198156637`）およびローカル `--dry-run` で全20チャンネル巡回・新規0件を確認済み（Atom RSS の最新15件から補完され取りこぼしなし）。
+   - **対策（[`cloud_youtube_monitor.py`](file:///d:/my_work/scripts/cloud_youtube_monitor.py)）**: `sb_request()` と RSS 取得に指数バックオフ＋ジッター付きリトライを追加、`youtube_queue` ID 全件取得をリトライ対応の `fetch_existing_queue_ids()` に置換、1チャンネル失敗時は警告のみで続行する挙動を強化。push 後の手動実行（run `49201150288`）で `success` を確認。
+2. **DBの定期実行（pg_cron）の失敗6件（`job startup timeout`）**:
+   - **詳細特定（[`production_health_report.py`](file:///d:/my_work/scripts/production_health_report.py) にジョブ別明細出力を追加して実測）**: `dispatch-edge-cloud-worker` × 5回（12/13 20:15, 20:30, 20:35, 20:40, 20:45 JST）および `bot-watch-check-2000` × 1回（12/13 20:35 JST）。20:50 JST 以降は失敗 0件。
+   - **原因とDB容量**: DB容量（324MB/500MB, 65%）は無関係。主因は 12/13 夜の Supabase 障害復旧直後の不安定時間帯＋`dispatch-edge-cloud-worker`（`*/5`）と他ジョブがすべて5の倍数分で同時起動していた競合（20:35 JST に完全衝突）。
+   - **実害**: `dispatch-edge-cloud-worker` はその後の復帰でタスク失敗0件。ただし `bot_cron_runs` に 12/13 20:00 JST の `check_2000` 成功記録が欠落しており、`bot-watch-check-2000` の失敗でアラートが不発となった可能性あり。
+   - **対策（[`146_stagger_pg_cron_schedules.sql`](file:///d:/my_work/04_PORTAL/supabase/migrations/146_stagger_pg_cron_schedules.sql)）**: 5の倍数分に集中していた10本の `pg_cron` ジョブを `+2分` ずらして同時起動を回避（`migrate.yml` run `49201376258` 成功、`health-report.yml` dry_run `49201432387` で全12本 `active=True`・新スケジュール反映を確認）。
+
+**捨てた案**: `dispatch-edge-cloud-worker` の頻度変更（`*/5` → `*/10` 等）→ オンデマンド処理の最大待ち時間（ジョブの意味）が変わるため独断変更せずユーザーへの提案に留めた。
+
+**再利用可能な3行ナレッジ**:
+1. `pg_cron` の `job startup timeout` が起きたら、まず `cron.job_run_details` をジョブ名・JST時刻別に集計し、5の倍数分での同時起動競合がないか疑う。
+2. `sync_dict_health.fetch_all_rows()` のように失敗時に `break` して途中配列を返す関数を差分判定に使うと、一時障害時に「既存を未登録と誤認」する危険があるためリトライ付き全件取得を使う。
+3. Supabase Freeプランの `pg_cron` では定期ジョブを 5の倍数分（00, 05, 10...）から 2分ずらすだけで `*/5` ポーラーとの衝突を無コストで避けられる。
+
+- `[要検証]`: 2026-12-14 20:45 JST 以降の `health-report.yml`（または翌朝レポート）で `pg_cron` 24時間失敗が 0件になり `OK` に戻ること、および 12/13 20:00 JST の定期カスタム（`check_2000`）のDiscord投稿有無。
+- `[継続ウォッチ]`: `dispatch-edge-cloud-worker`（5分おき）による Free プラン負荷。
+- `[発信候補]`: なし。
+
+---
 
 ### 🔁 【障害後の後始末】Supabase 521/522 障害の残作業4点（00:25 JST）
 

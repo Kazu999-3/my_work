@@ -74,20 +74,23 @@ export function parseDeclaredRank(rankStr?: string | null): { tier: string; divi
 export function parseIntroMessage(content: string): ParsedIntro | null {
   if (!content) return null;
 
+  // 全角シャープ「＃」を半角「#」に正規化して解析（原文は rawSelfIntro に保持）
+  const normalizedContent = content.replace(/＃/g, '#');
+
   // 1. LoL ID (Name#Tag) の抽出
   // 例: "・LoL ID: Na2mi#0723", "LoL ID:激おこ牛若丸 #JP1", "IGN: はるちゃん#はるちゃん"
   let gameName = '';
   let tagLine = '';
 
   const idPattern = /(?:lol\s*id|サモナー名|ign|riot\s*id)[\s:：]*([^\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/i;
-  const match = content.match(idPattern);
+  const match = normalizedContent.match(idPattern);
 
   if (match) {
     gameName = match[1].replace(/^[・\s\-*]+/, '').trim();
     tagLine = match[2].trim();
   } else {
     // 予備: テンプレートのラベルがなくても Name#Tag の形があれば拾う
-    const fallbackMatch = /([^\s\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/.exec(content);
+    const fallbackMatch = /([^\s\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/.exec(normalizedContent);
     if (fallbackMatch) {
       gameName = fallbackMatch[1].replace(/^[・\s\-*]+/, '').trim();
       tagLine = fallbackMatch[2].trim();
@@ -101,12 +104,14 @@ export function parseIntroMessage(content: string): ParsedIntro | null {
   const ign = `${gameName}#${tagLine}`;
 
   // 2. 得意なレーンの抽出
-  // 例: "・得意なレーン2つ: adc、jg", "得意なレーン: top"
+  // 例: "・得意なレーン2つ: adc、jg", "得意なレーン: top", "１番得意なレーン:adc / ２番得意なレーン:top"
   let mainLane: ParsedIntro['mainLane'] = 'ALL';
   let subLane: ParsedIntro['subLane'] = '-';
 
-  const laneLineMatch = /(?:得意なレーン|希望レーン|メインレーン)[\s:：]*([^\n\r]+)/i.exec(content);
-  const textToScan = laneLineMatch ? laneLineMatch[1] : content;
+  const laneLines = Array.from(
+    content.matchAll(/(?:得意なレーン|希望レーン|メインレーン|サブレーン)[^\n\r:：]*[\s:：]+([^\n\r]+)/gi)
+  ).map((m) => m[1]);
+  const textToScan = laneLines.length > 0 ? laneLines.join(' ') : content;
 
   const foundLanes: Array<'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP'> = [];
   const normalized = textToScan.toLowerCase();
@@ -707,6 +712,7 @@ export async function processPendingIntros(options: {
   limit?: number;
   allowHistorical?: boolean; // 過去ログも強制処理したい場合のみ true
   minTimestamp?: string;
+  skipRebuild?: boolean; // Route Handler 側で after() により非同期実行したい場合に true
 } = {}): Promise<{
   processed: number;
   skipped: number;
@@ -803,7 +809,7 @@ export async function processPendingIntros(options: {
   }
 
   let rebuildResult: { success: boolean; message?: string; error?: string } | undefined = undefined;
-  if (processed > 0) {
+  if (processed > 0 && !options.skipRebuild) {
     try {
       console.log(`[processPendingIntros] 新メンバー ${processed} 名が名簿に追加されたため、MMR自動リビルドを開始します...`);
       const res = await performFullMmrRebuild(supabase);

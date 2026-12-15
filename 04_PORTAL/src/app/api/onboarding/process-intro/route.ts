@@ -1,5 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { processPendingIntros, parseIntroMessage, INTRO_CHANNEL_ID } from '../../../../lib/onboardingProcessor';
+import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
+import { performFullMmrRebuild } from '../../../../lib/mmr';
 import { verifyBotSecret } from '../../../../lib/botAuth';
 import { verifyAdminSession } from '../../../../lib/adminAuth';
 import { discordFetch } from '../../../../lib/discordFetch';
@@ -88,10 +90,23 @@ export async function POST(req: Request) {
       // bodyなしの場合はデフォルトオプションで実行
     }
 
-    const result = await processPendingIntros(options);
+    // タイムアウト防止のため、重い全選手MMRリビルドはレスポンス返却後に after() で実行する
+    const result = await processPendingIntros({ ...options, skipRebuild: true });
+    if (result.processed > 0) {
+      after(async () => {
+        try {
+          console.log(`[process-intro after()] 新メンバー ${result.processed} 名の登録に伴い、MMR自動リビルドを非同期実行します...`);
+          const res = await performFullMmrRebuild(supabase);
+          console.log('[process-intro after()] MMR自動リビルド完了:', res.message);
+        } catch (rebuildErr: any) {
+          console.error('[process-intro after()] MMR自動リビルド失敗:', rebuildErr);
+        }
+      });
+    }
     return NextResponse.json({
       status: 'SUCCESS',
       ...result,
+      rebuildScheduled: result.processed > 0,
     });
   } catch (err: any) {
     console.error('[process-intro POST error]:', err);

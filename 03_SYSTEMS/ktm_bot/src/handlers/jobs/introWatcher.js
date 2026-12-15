@@ -6,6 +6,17 @@ const ONBOARDING_START_MS = Date.parse('2026-10-08T07:00:00.000Z');
 const ID_SHAPE_REGEX = /[^\s\n\r#]+\s*#\s*[a-zA-Z0-9ぁ-んァ-ヶー一-龠]+/;
 
 /**
+ * 自己紹介文に Riot ID（名前#タグ）らしい文字列が含まれるか判定する。
+ * 全角の「＃」は半角「#」に正規化して判定する。
+ * @param {unknown} content
+ * @returns {boolean}
+ */
+export function hasIntroIdShape(content) {
+  if (typeof content !== 'string') return false;
+  return ID_SHAPE_REGEX.test(content.replace(/＃/g, '#'));
+}
+
+/**
  * 自己紹介チャンネルの直近メッセージをチェックし、未処理メッセージを抽出する共通関数
  * @param {object} env
  * @returns {Promise<{ ok: boolean, pendingCount: number, checked: number, pendingAuthors: string[], pendingMessages: any[], error?: string, status?: number }>}
@@ -32,7 +43,7 @@ export async function checkPendingIntros(env) {
     if (!Number.isFinite(ts) || ts < ONBOARDING_START_MS) return false;
     const hasCheck = Array.isArray(m.reactions) && m.reactions.some((r) => r.emoji?.name === '✅');
     if (hasCheck) return false;
-    return typeof m.content === 'string' && ID_SHAPE_REGEX.test(m.content);
+    return hasIntroIdShape(m.content);
   });
 
   return {
@@ -68,7 +79,7 @@ export async function watchPendingIntros(env) {
 
     console.log(`[intro_watch] ${checkResult.pendingCount}件の未処理自己紹介を検知。Portal process-intro を実行します...`);
 
-    const portalResult = await fetchPortalAPI(env, '/api/onboarding/process-intro', {});
+    const portalResult = await fetchPortalAPI(env, '/api/onboarding/process-intro', {}, 'POST', 45_000);
     return {
       action: 'processed',
       pendingCount: checkResult.pendingCount,
