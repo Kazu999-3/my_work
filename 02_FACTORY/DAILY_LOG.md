@@ -1,5 +1,30 @@
 ## 📅 2026-12-16（火）
 
+### 🍀 【03_SYSTEMS / 04_PORTAL】「ゴールド以下の方へ」案内を `#はじめに` と個別案内初回メッセージに追加（00:50 JST）
+
+**概要**:
+12/12・12/13 の定期カスタムで中初級帯（ゴールド以下）の参加がほぼゼロで2回連続中止となった課題に対し、帯分けと繰り上げ保護の仕組みを参加判断前の入口2か所に明示した。
+
+1. **`#はじめに`（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js) `getWelcomeContent()`）**:
+   - 「⚔️ 週末定期カスタム」の節の後ろに「### 🍀 ゴールド以下の方へ」4項目を追加（ガイド集約方針に従い人数ルール等の詳細は書かず不安解消に限定）。
+   - [`welcomeContent.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/welcomeContent.test.mjs) を追加し、`node --check` 通過および `_tests_v3/*.test.mjs` 20/20 合格を確認。
+2. **個別案内チャンネル初回メッセージ（[`onboardingProcessor.ts`](file:///d:/my_work/04_PORTAL/src/lib/onboardingProcessor.ts) `buildOnboardingWelcomeText()`）**:
+   - `isGoldOrBelowRank()` により登録ランクがゴールド以下（`UNRANKED`〜`GOLD`）の場合のみ「次の一歩」の後ろに中初級帯の3行を差し込み、プラチナ以上には出力しない分岐を実装。
+   - [`onboardingParse.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/onboardingParse.test.ts) に境界値テストを追加し、`npx tsc --noEmit` エラー 0・`npm test` 238/238 合格を確認。
+
+**捨てた案**: MMR閾値（`TIER_BAND_THRESHOLD = 1450`）での判定 → `GOLD` の初期MMRは `1500` であり、MMRベースだとゴールド帯が除外されてしまうため、登録ランク（`rankTier`）ベースの `isGoldOrBelowRank()` を採用した。
+
+**再利用可能な3行ナレッジ**:
+1. `RANKS['GOLD']`（1500）は `TIER_BAND_THRESHOLD`（1450）より高いため、「ゴールド以下」を登録ランクで判定する処理に MMR ベースの `getPlayerTierBand()` を流用してはならない。
+2. 個別案内文の組み立てを `buildOnboardingWelcomeText()` として純粋関数化しておくと、Discord API を叩かずにランク別出力の単体テストと文面確認ができる。
+3. `#はじめに` の案内更新はコード変更・デプロイだけでは反映されないため、運営側での `/welcome` 再投稿と旧メッセージ削除が必要。
+
+- `[要検証]`: 運営による `#はじめに` 再投稿後、次回以降の週末定期カスタムで中初級帯の参加表明が増えるか。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ### 🔧 【03_SYSTEMS / 04_PORTAL】自己紹介自動判定の全角＃対応 ＆ `process-intro` タイムアウト対策（00:08 JST）
 
 **概要**:

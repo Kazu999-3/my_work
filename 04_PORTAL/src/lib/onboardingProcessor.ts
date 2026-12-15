@@ -19,6 +19,72 @@ export const ONBOARDING_ROLES = {
   LANE_SUP: '1486761816980979722',
 };
 
+const GOLD_OR_BELOW_TIERS = new Set(['UNRANKED', 'IRON', 'BRONZE', 'SILVER', 'GOLD']);
+
+/**
+ * 登録ランクがゴールド以下（UNRANKED〜GOLD）かどうかを判定する。
+ * プラチナ以上（PLATINUM〜CHALLENGER）は false。
+ */
+export function isGoldOrBelowRank(rankTier?: string | null): boolean {
+  if (!rankTier) return true;
+  const baseTier = rankTier.trim().toUpperCase().split(/\s+/)[0];
+  if (!baseTier) return true;
+  return GOLD_OR_BELOW_TIERS.has(baseTier);
+}
+
+/**
+ * 個別案内チャンネルの最初の1通（welcomeText）を組み立てる。
+ * ゴールド以下の場合のみ「次の一歩」の後ろに中初級帯の補足3行を差し込む。
+ */
+export function buildOnboardingWelcomeText(params: {
+  discordId: string;
+  rankTier?: string | null;
+  rankDisplay: string;
+  ign: string;
+  mainLane: string;
+  subLane: string;
+  ngLine: string;
+  grantedRoles: string[];
+  mypageUrl: string;
+}): string {
+  const {
+    discordId,
+    rankTier,
+    rankDisplay,
+    ign,
+    mainLane,
+    subLane,
+    ngLine,
+    grantedRoles,
+    mypageUrl,
+  } = params;
+
+  const goldOrBelowLines = isGoldOrBelowRank(rankTier)
+    ? [
+        '🍀 ゴールド以下の方は「中初級帯」で、同じくらいのランク同士で対戦します',
+        '・上の帯への繰り上げは希望者だけです。「自分の帯のみ」設定なら安心です',
+        '・人数が集まるほど同レベル同士の部屋が成立しやすくなります。気軽にボタンを押してください',
+      ]
+    : [];
+
+  return [
+    `👋 **<@${discordId}> さん、KTMサーバーへようこそ！** 名簿への登録が完了しました✨`,
+    '',
+    `🚀 **次の一歩: 週末の定期カスタム（毎週土日 21:00〜）に参加する**`,
+    `・<#1528646515533287497> の募集カードで「フル参加」を押せばエントリー完了です`,
+    `・最初は「⏱️ 1戦のみ」や「👀 観戦希望」からでもOK。日曜のお祭りカスタムは戦績に残らない練習歓迎の回です`,
+    `・チーム分けは実力が五分になるよう自動で決まります。格上との対面は「🛡️守ってほしい」にしてあるので、初めてでも大丈夫です`,
+    ...goldOrBelowLines,
+    '',
+    `📋 **登録内容**（変更は [マイページ](<${mypageUrl}>) から）`,
+    `・LoL ID \`${ign}\` / ランク \`${rankDisplay}\` / レーン メイン \`${mainLane}\`・サブ \`${subLane}\``,
+    ngLine,
+    `・付いたロール: ${grantedRoles.join('、')}（募集の通知は <#1485646544043642964> の「🔔 募集通知」からOFFにできます）`,
+    '',
+    `💬 当日の流れや「VC聞き専でもいい？」など、分からないことはこの部屋に書き込んでください。運営が見ています🤝`,
+  ].filter(Boolean).join('\n');
+}
+
 export const ONBOARDING_CATEGORY_NAME = '🤝 個別案内';
 
 export interface ParsedIntro {
@@ -632,21 +698,17 @@ export async function processSingleIntroMessage(msg: {
     // 直近75日に入った41人のうち、名簿登録は41人とも済んでいたが、参加ボタンを押したのは未出場31人中2人だけで、
     // 案内が長く次の一歩が埋もれていた。また「リアクション（スタンプ）を押す」と書いていたが、実際の募集カードはボタン。
 
-    const welcomeText = [
-      `👋 **<@${discordId}> さん、KTMサーバーへようこそ！** 名簿への登録が完了しました✨`,
-      '',
-      `🚀 **次の一歩: 週末の定期カスタム（毎週土日 21:00〜）に参加する**`,
-      `・<#1528646515533287497> の募集カードで「フル参加」を押せばエントリー完了です`,
-      `・最初は「⏱️ 1戦のみ」や「👀 観戦希望」からでもOK。日曜のお祭りカスタムは戦績に残らない練習歓迎の回です`,
-      `・チーム分けは実力が五分になるよう自動で決まります。格上との対面は「🛡️守ってほしい」にしてあるので、初めてでも大丈夫です`,
-      '',
-      `📋 **登録内容**（変更は [マイページ](<${mypageUrl}>) から）`,
-      `・LoL ID \`${parsed.ign}\` / ランク \`${rankDisplay}\` / レーン メイン \`${parsed.mainLane}\`・サブ \`${parsed.subLane}\``,
+    const welcomeText = buildOnboardingWelcomeText({
+      discordId,
+      rankTier,
+      rankDisplay,
+      ign: parsed.ign,
+      mainLane: parsed.mainLane,
+      subLane: parsed.subLane,
       ngLine,
-      `・付いたロール: ${grantedRoles.join('、')}（募集の通知は <#1485646544043642964> の「🔔 募集通知」からOFFにできます）`,
-      '',
-      `💬 当日の流れや「VC聞き専でもいい？」など、分からないことはこの部屋に書き込んでください。運営が見ています🤝`,
-    ].filter(Boolean).join('\n');
+      grantedRoles,
+      mypageUrl,
+    });
 
     const welcomeButtons = [
       {
