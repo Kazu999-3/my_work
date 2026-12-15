@@ -1,4 +1,4 @@
-import { CONFIG } from '../../config.js';
+import { CONFIG, getPortalUrl } from '../../config.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { fetchWithRetry, fetchPortalAPI } from '../../utils/api.js';
 import { buildDayRecruitEmbed, buildDayRecruitComponents, applyDayCardState } from '../../ui/embeds.js';
@@ -6,7 +6,7 @@ import { createRecruitment, markRecruitmentStatus } from '../../utils/recruitPer
 import { notifyAdminError } from '../../utils/alert.js';
 import { computeDayStatus, getDayDef, detectDayKey, extractEntryLines, extractDiscordId, DAY_CAPACITY, DAY_DEFS, resolveWeekendTargets, buildRecruitmentContent } from '../../utils/recruitmentStatus.js';
 import { cleanupStaleAdhocRecruitments } from './maintenance.js';
-import { getRecruitmentByMessageId, fetchActiveParticipants, buildDisplayLinesFromDb, fetchPlayerRowsMap } from '../../utils/recruitmentLedger.js';
+import { getRecruitmentByMessageId, fetchActiveParticipants, buildDisplayLinesFromDb, fetchPlayerRowsMap, fetchInterestedUsers } from '../../utils/recruitmentLedger.js';
 
 // 週末の定期募集カード（投稿・受付終了・旧形式からの移行・リセット・集計）と古いリマインドの掃除
 // 2026-10-07: handlers/scheduled.js（1,441行）から分割。処理は分割前と同じ。
@@ -256,7 +256,7 @@ async function postDayRecruitmentCard(env, channelId, target, options = {}) {
     }
   }
 
-  const embed = buildDayRecruitEmbed(target, seedLines);
+  const embed = buildDayRecruitEmbed(target, seedLines, { portalUrl: getPortalUrl(env) });
   const components = buildDayRecruitComponents(dayKey);
   const content = buildRecruitmentContent(target, CONFIG.NOTIFICATION_ROLE_ID);
 
@@ -692,7 +692,15 @@ export async function syncPeriodicCardContents(env) {
     const ids = [...new Set(rawLines.map((l) => extractDiscordId(l)).filter(Boolean))];
     const playerMap = await fetchPlayerRowsMap(env, ids).catch(() => new Map());
     const updatedEmbed = { ...currentEmbed };
-    applyDayCardState(updatedEmbed, target.dayKey, rawLines, { playerMap });
+    const recruitment = await getRecruitmentByMessageId(env, card.id).catch(() => null);
+    const interestedUsers = recruitment
+      ? await fetchInterestedUsers(env, recruitment.id).catch(() => [])
+      : [];
+    applyDayCardState(updatedEmbed, target.dayKey, rawLines, {
+      playerMap,
+      interestedCount: interestedUsers.length,
+      portalUrl: getPortalUrl(env),
+    });
 
     const patchRes = await fetchWithRetry(`https://discord.com/api/v10/channels/${channelId}/messages/${card.id}`, {
       method: 'PATCH',
@@ -703,6 +711,7 @@ export async function syncPeriodicCardContents(env) {
       body: JSON.stringify({
         content: newContent,
         embeds: [updatedEmbed],
+        components: buildDayRecruitComponents(target.dayKey),
         allowed_mentions: { parse: [] } // サイレント更新
       }),
     });

@@ -624,9 +624,25 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
  * 1日分（カード1枚分）の募集状態を計算する。
  * 土曜（本戦）はロビー単位（上位帯/中初級帯）+ 案A合同1卓で計算し、日曜（お祭り）は帯を分けず全体で計算する。
  */
+function countNewcomers(countOrLines) {
+  if (Array.isArray(countOrLines)) {
+    return countOrLines.filter((l) => String(l).includes('🔰')).length;
+  }
+  if (countOrLines && typeof countOrLines === 'object') {
+    const allLines = [
+      ...(countOrLines.high || []),
+      ...(countOrLines.low || []),
+      ...(countOrLines.spectator || []),
+    ];
+    return allLines.filter((l) => String(l).includes('🔰')).length;
+  }
+  return 0;
+}
+
 export function computeDayStatus(countOrLines, capacity = DAY_CAPACITY, dayKey = 'sat', options = {}) {
   const recruitingColor = dayKey === 'sun' ? RECRUITMENT_COLORS.recruitingSun : RECRUITMENT_COLORS.recruitingSat;
   const playerMap = options?.playerMap || null;
+  const newcomerCount = countNewcomers(countOrLines);
 
   // 日曜（お祭り枠）はランク不問・帯分けなし（単一集計）
   if (dayKey === 'sun') {
@@ -648,6 +664,7 @@ export function computeDayStatus(countOrLines, capacity = DAY_CAPACITY, dayKey =
         low: null,
         combined: null,
         spectator: { total: breakdown.spectatorTotal, lines: breakdown.spectatorLines },
+        newcomerCount,
         dominantTierInfo: { key: '', text: '', rangeText: '' },
       };
     }
@@ -695,6 +712,7 @@ export function computeDayStatus(countOrLines, capacity = DAY_CAPACITY, dayKey =
       low,
       combined,
       spectator: breakdown.spectator,
+      newcomerCount,
       dominantTierInfo,
     };
   }
@@ -742,10 +760,19 @@ export function computeDayStatus(countOrLines, capacity = DAY_CAPACITY, dayKey =
  * カードの description 先頭に置くステータスバナー。
  * 土曜はロビー単位（上位帯/中初級帯）と合同1卓確定状況を併記し、日曜は全体の集計状況を表示する。
  */
-export function buildDayBanner(dayKey, status, dominantTierText = '') {
+export function buildDayBanner(dayKey, status, dominantTierText = '', options = {}) {
   const def = getDayDef(dayKey);
   const high = status.high;
   const low = status.low;
+  const newcomerCount = Number(status?.newcomerCount) || 0;
+  const interestedCount = Number(options?.interestedCount) || 0;
+
+  const extraParts = [];
+  if (newcomerCount > 0) extraParts.push(`🔰初参加 ${newcomerCount}人`);
+  if (interestedCount > 0) extraParts.push(`👀 気になってる人 ${interestedCount}人`);
+  const extraLine = extraParts.length > 0 ? extraParts.join(' ｜ ') : '';
+
+  const appendExtra = (text) => (extraLine ? `${text}\n${extraLine}` : text);
 
   // 日曜（お祭り）またはロビー情報が無い場合: 従来の全体集計バナー
   if (!high || !low || dayKey === 'sun') {
@@ -765,17 +792,17 @@ export function buildDayBanner(dayKey, status, dominantTierText = '') {
       const matchLine = (label, count, ready, remaining) =>
         `${label} \`${renderMiniBar(count, status.capacity)}\` ${count}/${status.capacity}名 → ${ready ? '**開催確定！**' : `あと${remaining}名`}`;
 
-      return [
+      return appendExtra([
         header,
         matchLine('第1戦', b.match1Count, b.isMatch1Ready, b.match1Remaining),
         matchLine('第2戦', b.match2Count, b.isMatch2Ready, b.match2Remaining),
-      ].join('\n');
+      ].join('\n'));
     }
 
     const header = status.isReady ? '✅ **開催確定！**' : '🔥 **募集中**';
     const bar = renderProgressBar(status.joined, status.capacity);
     const state = status.isReady ? '21:00よりスタート！' : `あと${status.remaining}名で開催確定`;
-    return `${header}\n\`${bar}\` ${state}`;
+    return appendExtra(`${header}\n\`${bar}\` ${state}`);
   }
 
   // 土曜: 2ロビー ＋ 合同1卓（案A）併記バナー
@@ -829,11 +856,11 @@ export function buildDayBanner(dayKey, status, dominantTierText = '') {
     return `${icon} **${name}**: \`${renderMiniBar(count, DAY_CAPACITY)}\` ${count}/${DAY_CAPACITY}名 → ${state}`;
   };
 
-  return [
+  return appendExtra([
     header,
     lobbyLine('💎', '上位帯ロビー', high),
     lobbyLine('🍀', '中初級帯ロビー', low),
-  ].join('\n');
+  ].join('\n'));
 }
 
 export function replaceBanner(description, banner) {
@@ -936,12 +963,9 @@ export function buildRecruitmentContent(target, notificationRoleId) {
   const mentionPrefix = notificationRoleId ? `<@&${notificationRoleId}> ` : '';
 
   if (target.dayKey === 'sat') {
-    return `${mentionPrefix}今週の土曜カスタムです⚔️
-🔰「まだ不慣れだけど入っていい？」→ ぜんぜんOKです！実力は五分五分に組むので気軽に押してください。
-21:00〜 3戦ほど（24時頃めやす）／1戦だけ・途中合流も自由です！`;
+    return `${mentionPrefix}今週の土曜カスタムです⚔️ 21:00〜3戦ほど（24時頃めやす）。1戦だけ・途中合流も自由です！`;
   }
 
   // 日曜は通知二重鳴り防止のためメンションを省く
-  return `今週の日曜はお祭りカスタムです🎪（ランク不問・レート変動なし）
-🔰 カスタム初参加や、普段やらないチャンプの練習にもぴったり。1戦だけでも気軽にどうぞ！`;
+  return `今週の日曜はお祭りカスタムです🎪（ランク不問・レート変動なし）1戦だけでも気軽にどうぞ！`;
 }

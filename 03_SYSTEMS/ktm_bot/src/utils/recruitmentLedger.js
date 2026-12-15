@@ -399,4 +399,86 @@ export function rebuildAdhocMetadataFromDb(metadata, activeParticipants, playerM
   return nextMeta;
 }
 
+/**
+ * 募集に「👀 気になる」を押しているユーザー一覧を取得する
+ */
+export async function fetchInterestedUsers(env, recruitmentId) {
+  if (!recruitmentId) return [];
+  const rows = await fetchSupabase(
+    env,
+    'recruitment_interests',
+    `recruitment_id=eq.${recruitmentId}&order=created_at.asc`
+  );
+  return rows || [];
+}
+
+/**
+ * 「👀 気になる」の ON / OFF をトグルする
+ * @returns {Promise<{ interested: boolean }>}
+ */
+export async function toggleInterestedUser(env, { recruitmentId, discordId, userName }) {
+  const existing = await fetchSupabase(
+    env,
+    'recruitment_interests',
+    `recruitment_id=eq.${recruitmentId}&discord_id=eq.${discordId}&select=id`
+  );
+  if (existing && existing.length > 0) {
+    await fetchSupabase(
+      env,
+      'recruitment_interests',
+      `recruitment_id=eq.${recruitmentId}&discord_id=eq.${discordId}`,
+      'DELETE'
+    );
+    return { interested: false };
+  }
+
+  await fetchSupabase(
+    env,
+    'recruitment_interests',
+    'on_conflict=recruitment_id,discord_id',
+    'POST',
+    {
+      recruitment_id: recruitmentId,
+      discord_id: discordId,
+      user_name: userName || null,
+    },
+    { Prefer: 'resolution=ignore-duplicates,return=representation' }
+  );
+  return { interested: true };
+}
+
+/**
+ * 参加表明時に「👀 気になる」を自動解除する
+ */
+export async function removeInterestedUser(env, { recruitmentId, discordId }) {
+  if (!recruitmentId || !discordId) return;
+  await fetchSupabase(
+    env,
+    'recruitment_interests',
+    `recruitment_id=eq.${recruitmentId}&discord_id=eq.${discordId}`,
+    'DELETE'
+  );
+}
+
+/**
+ * 「あと2名以下」メンション通知の送信権をアトミックに獲得する（1回限り）
+ * @returns {Promise<boolean>} 今回初めて通知フラグを立てられた場合 true
+ */
+export async function markInterestedNotified(env, recruitmentId) {
+  if (!recruitmentId) return false;
+  const now = new Date().toISOString();
+  const updated = await fetchSupabase(
+    env,
+    'recruitments',
+    `id=eq.${recruitmentId}&interested_notified_at=is.null`,
+    'PATCH',
+    {
+      interested_notified_at: now,
+      updated_at: now,
+    }
+  );
+  return Array.isArray(updated) && updated.length > 0;
+}
+
+
 

@@ -1,5 +1,35 @@
 ## 📅 2026-12-16（火）
 
+### 🎨 【03_SYSTEMS / 04_PORTAL】定期カスタム募集カード（土曜・日曜）の見た目・導線改善 ＆「👀 気になる」新設（03:25 JST）
+
+**概要**:
+中初級帯の参加ハードルを下げて開催成立率を高めるため、定期カスタム（土曜・日曜のみ、都度募集は非変更）のカードUI・本文・ボタン配置・集計表示を改善し、「👀 気になる」機能を実装した。
+
+1. **DB設計（[`147_recruitment_interests.sql`](file:///d:/my_work/04_PORTAL/supabase/migrations/147_recruitment_interests.sql)）**:
+   - `public.recruitment_interests` テーブル新設（RLS有効、SELECT公開、書込は `service_role` のみ）と `recruitments.interested_notified_at` カラムを追加。
+2. **定期カードUI・本文改修（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js), [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js)）**:
+   - **バナー画像**: `applyDayCardState()` で常に `embed.image.url` を設定（土曜 `periodic-sat.png` / 日曜 `periodic-sun.png`、`04_PORTAL/public/banners/` 配下想定）。
+   - **ボタン配置**: 1行目「フル参加」単独、2行目「1戦のみ / 途中参加 / 観戦希望 / 辞退（赤・`custom_id` 不変）」、3行目「👀 気になる」。
+   - **空ロビー文言**: 中初級帯・上位帯・日曜それぞれの0人表示を前向き文言へ変更。
+   - **本文・フッター・集計**: `buildRecruitmentContent()` を短縮し、フッターに「予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません」を併記。バナー下部に `🔰初参加 ○人` と `👀 気になってる人 ○人`（各1人以上時のみ）を追加。
+3. **「👀 気になる」・通知・自動解除（[`recruitmentLedger.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentLedger.js), [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js), [`periodicCards.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/periodicCards.js)）**:
+   - ON/OFFトグル、参加表明時の自動解除、あと2名以下になった時点での1回限りメンション通知（`markInterestedNotified` によるアトミック制御）を実装。
+4. **検証**:
+   - `node --check` 通過、[`periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs) を含む `_tests_v3/*.test.mjs` 25/25 合格。土曜・日曜（0人／数人／開催確定）の表示例を実出力で確認。
+
+**捨てた案**: `recruitment_participants.style` に `'interested'` を混ぜる案 → Portal の `periodicCustomCard.ts` や集計処理への混入リスクを構造的に断つため、専用テーブル `recruitment_interests` へ分離した。
+
+**再利用可能な3行ナレッジ**:
+1. 気になる機能のように開催判定や人数カウントへ絶対に混ぜたくない意思表示は、`recruitment_participants` に混ぜず専用テーブルへ分離すると、他画面・他ジョブの既存クエリを一切壊さずに済む。
+2. 1回限りの通知制御は「読んでから更新」ではなく `WHERE interested_notified_at IS NULL` 付きの `PATCH` 戻り値で送信権を奪い合う方式にすると、ボタン同時押しでも二重通知が起きない。
+3. `applyDayCardState()` に `embed.image` 設定を集約しておくと、初回投稿・ボタン再描画・一括同期のどの経路でも画像が消えない。
+
+- `[要検証]`: 運営からバナー画像2枚（`periodic-sat.png` / `periodic-sun.png`）を受領し、`04_PORTAL/public/banners/` へ配置後に Discord 上で画像表示を確認する。
+- `[継続ウォッチ]`: 次回水曜の定期募集投稿および週末カスタムでの「👀 気になる」利用率・中初級帯の参加推移。
+- `[発信候補]`: なし。
+
+---
+
 ### 🍀 【03_SYSTEMS / 04_PORTAL】「ゴールド以下の方へ」案内を `#はじめに` と個別案内初回メッセージに追加（00:50 JST）
 
 **概要**:

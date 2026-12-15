@@ -356,6 +356,14 @@ export function extractPlayersFromEmbed(embed) {
 // 400で弾かれ、カードが1枚も投稿されない。参加者が増えた場合や旧カードからの
 // 引き継ぎで超えうるため、入りきらない分は件数だけ示して切り詰める。
 const FIELD_VALUE_LIMIT = 1024;
+const PERIODIC_FOOTER_TEXT = '土曜・日曜は別々エントリー ｜ 20:00に開催判定\n予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません';
+
+export function getPeriodicBannerImageUrl(dayKey, portalUrl = CONFIG.PORTAL_URL) {
+  const base = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
+  return dayKey === 'sun'
+    ? `${base}/banners/periodic-sun.png`
+    : `${base}/banners/periodic-sat.png`;
+}
 
 function formatLinesSafe(lines) {
   const out = [];
@@ -373,7 +381,7 @@ function formatLinesSafe(lines) {
 }
 
 function renderEntryList(lines, status) {
-  if (!lines || lines.length === 0) return '▫ まだ誰もいません。最初の1人になりませんか？';
+  if (!lines || lines.length === 0) return '🎪 最初の一人募集中！1戦だけでも気軽にどうぞ';
 
   const b = status?.breakdown;
   if (b && (b.hasBreakdown || b.hasSpectator)) {
@@ -417,9 +425,9 @@ function renderEntryList(lines, status) {
   return formatLinesSafe(cleaned);
 }
 
-function renderLobbyList(lobbyStatus) {
+function renderLobbyList(lobbyStatus, emptyMessage = '▫ まだエントリーはありません') {
   if (!lobbyStatus || lobbyStatus.eligibleTotal === 0) {
-    return '▫ まだエントリーはありません';
+    return emptyMessage;
   }
 
   const b = lobbyStatus;
@@ -479,10 +487,13 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
   const def = getDayDef(dayKey);
   const lines = entryLines || [];
   const status = computeDayStatus(lines, undefined, dayKey, options);
-  const banner = buildDayBanner(def.key, status);
+  const banner = buildDayBanner(def.key, status, '', {
+    interestedCount: Number(options?.interestedCount) || 0,
+  });
 
   embed.description = banner;
   embed.color = status.color;
+  embed.image = { url: getPeriodicBannerImageUrl(def.key, options?.portalUrl) };
 
   // 日曜（お祭り枠）: 帯を分けず全体で単一の参加者フィールド
   if (dayKey === 'sun' || !status.high || !status.low) {
@@ -517,12 +528,12 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     embed.fields = [
       {
         name: formatLobbyHeader('💎', '上位帯ロビー'),
-        value: renderLobbyList(high),
+        value: renderLobbyList(high, '💎 最初の一人募集中！'),
         inline: false,
       },
       {
         name: formatLobbyHeader('🍀', '中初級帯ロビー'),
-        value: renderLobbyList(low),
+        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します'),
         inline: false,
       },
     ];
@@ -536,7 +547,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     }
   }
 
-  embed.footer = { text: '土曜・日曜は別々エントリー ｜ 20:00に開催判定' };
+  embed.footer = { text: PERIODIC_FOOTER_TEXT };
 
   return { embed, status, dominantTierText: '' };
 }
@@ -550,14 +561,14 @@ export function buildDayRecruitEmbed(target, entryLines = [], options = {}) {
   const def = getDayDef(target.dayKey);
   const embed = {
     title: `${def.emoji} KTM ${def.name}　${target.label} 21:00〜`,
-    footer: { text: '土曜・日曜は別々エントリー ｜ 20:00に開催判定' },
+    footer: { text: PERIODIC_FOOTER_TEXT },
     timestamp: new Date().toISOString(),
   };
   applyDayCardState(embed, target.dayKey, entryLines, options);
   return embed;
 }
 
-/** 1日分の参加ボタン（フル / 1戦のみ / 途中参加 / 観戦希望 / 辞退）を組み立てる */
+/** 1日分の参加ボタン（1行目: フル参加 / 2行目: 1戦のみ・途中・観戦・辞退 / 3行目: 気になる）を組み立てる */
 export function buildDayRecruitComponents(dayKey) {
   const def = getDayDef(dayKey);
   const dayName = def.label; // '土曜' または '日曜'
@@ -566,10 +577,21 @@ export function buildDayRecruitComponents(dayKey) {
       type: 1,
       components: [
         { type: 2, label: `${def.emoji} 【${dayName}】フル参加`, style: def.buttonStyle, custom_id: `${def.joinPrefix}:full` },
+      ],
+    },
+    {
+      type: 1,
+      components: [
         { type: 2, label: `⏱️ 【${dayName}】1戦のみ (21:00〜)`, style: 2, custom_id: `${def.joinPrefix}:single` },
         { type: 2, label: `🌙 【${dayName}】途中参加 (2戦目〜)`, style: 2, custom_id: `${def.joinPrefix}:late` },
         { type: 2, label: `👀 【${dayName}】観戦希望`, style: 2, custom_id: `${def.joinPrefix}:spectator` },
         { type: 2, label: `❌ 【${dayName}】辞退`, style: 4, custom_id: `${def.joinPrefix}:leave` },
+      ],
+    },
+    {
+      type: 1,
+      components: [
+        { type: 2, label: `👀 気になる`, style: 2, custom_id: `${def.joinPrefix}:interested` },
       ],
     },
   ];

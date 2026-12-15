@@ -16,8 +16,33 @@ import {
   buildDisplayLinesFromDb,
   fetchPlayerRowsMap,
   fetchPlayerRow,
+  fetchInterestedUsers,
+  toggleInterestedUser,
+  removeInterestedUser,
+  markInterestedNotified,
   PLAYER_SELECT,
 } from '../../utils/recruitmentLedger.js';
+
+/**
+ * 「👀 気になる」登録者へ「あと2名以下で開催確定」通知を送るべきか判定する純粋関数。
+ * 通知対象なら残り人数（1 または 2）を返し、対象外（すでに開催確定済み or 残り3名以上）なら null を返す。
+ */
+export function getInterestedNotifyRemaining(dayKey, status) {
+  if (!status || status.isReady) return null;
+
+  if (dayKey === 'sun') {
+    const rem = status.breakdown?.match1Remaining ?? status.remaining;
+    return typeof rem === 'number' && rem >= 1 && rem <= 2 ? rem : null;
+  }
+
+  const candidates = [
+    status.combined?.bestShortfall,
+    status.high?.match1Remaining,
+    status.low?.match1Remaining,
+  ].filter((n) => typeof n === 'number' && n >= 1 && n <= 2);
+
+  return candidates.length > 0 ? Math.min(...candidates) : null;
+}
 
 // 定期募集（土日カード）への参加・代理追加
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -205,7 +230,12 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             playerMap.set(userId, playerRow);
           }
           const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def);
-          const stateRes = applyDayCardState(targetEmbed, dayKey, nextLines, { playerMap });
+          const interestedUsers = await fetchInterestedUsers(env, recruitment.id).catch(() => []);
+          const stateRes = applyDayCardState(targetEmbed, dayKey, nextLines, {
+            playerMap,
+            interestedCount: interestedUsers.length,
+            portalUrl: getPortalUrl(env),
+          });
           nextStatus = stateRes.status;
         } else {
           // フォールバック（DB未移行カード）
@@ -230,7 +260,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           if (playerRow && !playerMap.has(userId)) {
             playerMap.set(userId, playerRow);
           }
-          const stateRes = applyDayCardState(targetEmbed, dayKey, healedLines, { playerMap });
+          const stateRes = applyDayCardState(targetEmbed, dayKey, healedLines, { playerMap, portalUrl: getPortalUrl(env) });
           nextStatus = stateRes.status;
         }
 
@@ -348,6 +378,48 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           existingLine = currentLines.find((l) => l.includes(userMention));
           const existingParticipant = activeBefore.find((p) => p.discord_id === userId);
 
+          if (participationStyle === 'interested') {
+            if (existingParticipant) {
+              await sendInteractionFollowup(appId, token, {
+                content: 'ℹ️ すでに参加表明済みです（参加リストに入っています）。参加を取りやめる場合は「辞退」ボタンを押してください。',
+                flags: 64,
+              });
+              return;
+            }
+
+            const toggleRes = await toggleInterestedUser(env, {
+              recruitmentId: recruitment.id,
+              discordId: userId,
+              userName,
+            });
+            const interestedUsers = await fetchInterestedUsers(env, recruitment.id).catch(() => []);
+            const targetEmbed = { ...msg.embeds[0] };
+            applyDayCardState(targetEmbed, dayKey, currentLines, {
+              playerMap: playerMapBefore,
+              interestedCount: interestedUsers.length,
+              portalUrl: getPortalUrl(env),
+            });
+
+            const [satTarget, sunTarget] = resolveWeekendTargets();
+            const currentTarget = dayKey === 'sun' ? sunTarget : satTarget;
+            const newContent = currentTarget ? buildRecruitmentContent(currentTarget, CONFIG.NOTIFICATION_ROLE_ID) : undefined;
+
+            await sendDiscordMessage(`channels/${channelId}/messages/${msgId}`, botToken, "PATCH", {
+              ...(newContent ? { content: newContent } : {}),
+              embeds: [targetEmbed],
+              components: interaction.message.components,
+              allowed_mentions: { roles: [] }
+            });
+
+            await sendInteractionFollowup(appId, token, {
+              content: toggleRes.interested
+                ? '👀 **「気になる」に登録しました！**\n開催確定まであと2名以下になったタイミングでお知らせします（もう1回押すと解除できます）。'
+                : '👀 **「気になる」を解除しました。**',
+              flags: 64,
+            });
+            return;
+          }
+
           if (participationStyle === 'leave') {
             if (existingParticipant) {
               activityAction = 'LEAVE';
@@ -373,6 +445,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
                 style: participationStyle,
                 dayKey,
               });
+              // 参加表明をしたら「👀 気になる」は自動解除
+              await removeInterestedUser(env, { recruitmentId: recruitment.id, discordId: userId }).catch(() => {});
             } catch (dbErr) {
               await notifyAdminError(env, dbErr, { action: 'join_periodic:recordParticipant', msgId, userId });
               throw dbErr;
@@ -380,13 +454,20 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           }
 
           // DBから最新アクティブ参加者を取得してカード本文を再生成
-          const activeAfter = await fetchActiveParticipants(env, recruitment.id);
+          const [activeAfter, interestedAfter] = await Promise.all([
+            fetchActiveParticipants(env, recruitment.id),
+            fetchInterestedUsers(env, recruitment.id).catch(() => []),
+          ]);
           const playerMapAfter = await fetchPlayerRowsMap(env, activeAfter.map((p) => p.discord_id));
           if (playerRow && !playerMapAfter.has(userId)) playerMapAfter.set(userId, playerRow);
           nextLines = buildDisplayLinesFromDb(activeAfter, playerMapAfter, def);
 
           const targetEmbed = { ...msg.embeds[0] };
-          const stateRes = applyDayCardState(targetEmbed, dayKey, nextLines, { playerMap: playerMapAfter });
+          const stateRes = applyDayCardState(targetEmbed, dayKey, nextLines, {
+            playerMap: playerMapAfter,
+            interestedCount: interestedAfter.length,
+            portalUrl: getPortalUrl(env),
+          });
           nextStatus = stateRes.status;
 
           const [satTarget, sunTarget] = resolveWeekendTargets();
@@ -400,12 +481,36 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             allowed_mentions: { roles: [] }
           });
 
+          // あと2名以下になったら「👀 気になる」登録者へ1回だけメンション通知
+          if (participationStyle !== 'leave' && !recruitment.interested_notified_at && interestedAfter.length > 0) {
+            const notifyRemaining = getInterestedNotifyRemaining(dayKey, nextStatus);
+            if (notifyRemaining !== null) {
+              const acquired = await markInterestedNotified(env, recruitment.id).catch(() => false);
+              if (acquired) {
+                const mentionIds = interestedAfter.map((u) => u.discord_id).filter(Boolean);
+                const mentions = mentionIds.map((id) => `<@${id}>`).join(' ');
+                await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
+                  content: `👀 ${mentions}\n**【${def.shortName}】** あと${notifyRemaining}名で開催確定です！参加できそうならボタンをどうぞ👀`,
+                  allowed_mentions: { users: mentionIds },
+                  message_reference: { message_id: msgId, fail_if_not_exists: false }
+                }).catch((e) => console.warn('気になる通知の送信失敗:', e));
+              }
+            }
+          }
+
           if (playerRow) {
             const suffix = buildEntrySuffix(playerRow, def);
             rankStr = suffix.rankStr;
             lanePrefStr = suffix.lanePrefStr;
           }
         } else {
+          if (participationStyle === 'interested') {
+            await sendInteractionFollowup(appId, token, {
+              content: '⚠️ この募集カードは旧形式のため「👀 気になる」機能を利用できません。',
+              flags: 64,
+            });
+            return;
+          }
           // ── フォールバック（DB未移行カード等） ──
           // カードの表示テキストが参加データなので「読む→書き戻す」の間に別の人が押すと、後から書いた方だけが残る。
           // 書き戻した後に読み直し、自分の操作が反映されていなければ最新のカードでやり直す（最大3回。2026-10-19）
@@ -441,7 +546,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             if (playerRow && !playerMap.has(userId)) {
               playerMap.set(userId, playerRow);
             }
-            const { status: nStatus } = applyDayCardState(targetEmbed, dayKey, healedLines, { playerMap });
+            const { status: nStatus } = applyDayCardState(targetEmbed, dayKey, healedLines, { playerMap, portalUrl: getPortalUrl(env) });
 
             const [satTarget, sunTarget] = resolveWeekendTargets();
             const currentTarget = dayKey === 'sun' ? sunTarget : satTarget;
