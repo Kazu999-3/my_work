@@ -8,7 +8,7 @@
 1. **DB設計（[`147_recruitment_interests.sql`](file:///d:/my_work/04_PORTAL/supabase/migrations/147_recruitment_interests.sql)）**:
    - `public.recruitment_interests` テーブル新設（RLS有効、SELECT公開、書込は `service_role` のみ）と `recruitments.interested_notified_at` カラムを追加。
 2. **定期カードUI・本文改修（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js), [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js)）**:
-   - **バナー画像**: `applyDayCardState()` で常に `embed.image.url` を設定（土曜 `periodic-sat.png` / 日曜 `periodic-sun.png`、`04_PORTAL/public/banners/` 配下想定）。
+   - **バナー画像**: `applyDayCardState()` で常に `embed.image.url` を設定（土曜 `ktm-saturday-banner.png` / 日曜 `ktm-sunday-banner.png`、`04_PORTAL/public/banners/` 配下）。
    - **ボタン配置**: 1行目「フル参加」単独、2行目「1戦のみ / 途中参加 / 観戦希望 / 辞退（赤・`custom_id` 不変）」、3行目「👀 気になる」。
    - **空ロビー文言**: 中初級帯・上位帯・日曜それぞれの0人表示を前向き文言へ変更。
    - **本文・フッター・集計**: `buildRecruitmentContent()` を短縮し、フッターに「予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません」を併記。バナー下部に `🔰初参加 ○人` と `👀 気になってる人 ○人`（各1人以上時のみ）を追加。

@@ -44,7 +44,7 @@ test('buildRecruitmentContent: 短縮文言とメンション仕様（土曜の�
 test('buildDayRecruitEmbed & applyDayCardState: バナー画像URL・空ロビー文言・フッター・初参加＆気になる集計', () => {
   // 土曜 0人
   const satEmpty = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, []);
-  assert.equal(satEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/periodic-sat.png');
+  assert.equal(satEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/ktm-saturday-banner.png');
   assert.match(satEmpty.footer.text, /予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません/);
   assert.equal(satEmpty.fields[0].value, '💎 最初の一人募集中！');
   assert.equal(satEmpty.fields[1].value, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します');
@@ -62,12 +62,12 @@ test('buildDayRecruitEmbed & applyDayCardState: バナー画像URL・空ロビ�
   assert.equal(status.joined, baseStatus.joined);
   assert.equal(status.remaining, baseStatus.remaining);
   assert.equal(status.isReady, baseStatus.isReady);
-  assert.equal(satEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/periodic-sat.png');
+  assert.equal(satEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/ktm-saturday-banner.png');
   assert.match(satEmpty.description, /🔰初参加 2人 ｜ 👀 気になってる人 3人/);
 
   // 日曜 0人
   const sunEmpty = buildDayRecruitEmbed({ dayKey: 'sun', label: '12/20(日)' }, []);
-  assert.equal(sunEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/periodic-sun.png');
+  assert.equal(sunEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/ktm-sunday-banner.png');
   assert.equal(sunEmpty.fields[0].value, '🎪 最初の一人募集中！1戦だけでも気軽にどうぞ');
 });
 

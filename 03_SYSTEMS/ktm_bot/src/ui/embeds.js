@@ -361,8 +361,8 @@ const PERIODIC_FOOTER_TEXT = '土曜・日曜は別々エントリー ｜ 20:00�
 export function getPeriodicBannerImageUrl(dayKey, portalUrl = CONFIG.PORTAL_URL) {
   const base = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
   return dayKey === 'sun'
-    ? `${base}/banners/periodic-sun.png`
-    : `${base}/banners/periodic-sat.png`;
+    ? `${base}/banners/ktm-sunday-banner.png`
+    : `${base}/banners/ktm-saturday-banner.png`;
 }
 
 function formatLinesSafe(lines) {
