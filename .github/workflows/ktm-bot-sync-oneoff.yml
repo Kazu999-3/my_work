@@ -1,0 +1,50 @@
+name: KTM Bot One-Off Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '実行対象 (all / bot_description / recruit_entry_panel / periodic_content)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - bot_description
+          - recruit_entry_panel
+          - periodic_content
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run KTM Bot sync endpoints
+        env:
+          WORKER_URL: ${{ secrets.BOT_WORKER_URL }}
+          TRIGGER_KEY: ${{ secrets.BOT_TRIGGER_KEY }}
+          TARGET: ${{ github.event.inputs.target }}
+        run: |
+          if [ -z "$WORKER_URL" ] || [ -z "$TRIGGER_KEY" ]; then
+            echo "::error::BOT_WORKER_URL または BOT_TRIGGER_KEY シークレットが未設定です。"
+            exit 1
+          fi
+          BASE="${WORKER_URL%/}"
+          T="${TARGET:-all}"
+
+          if [ "$T" = "all" ] || [ "$T" = "bot_description" ]; then
+            echo "=== /sync-bot-description ==="
+            curl -fsS -H "x-bot-trigger-key: $TRIGGER_KEY" "$BASE/sync-bot-description"
+            echo ""
+          fi
+
+          if [ "$T" = "all" ] || [ "$T" = "recruit_entry_panel" ]; then
+            echo "=== /sync-recruit-entry-panel ==="
+            curl -fsS -H "x-bot-trigger-key: $TRIGGER_KEY" "$BASE/sync-recruit-entry-panel"
+            echo ""
+          fi
+
+          if [ "$T" = "periodic_content" ]; then
+            echo "=== /sync-periodic-content ==="
+            curl -fsS -H "x-bot-trigger-key: $TRIGGER_KEY" "$BASE/sync-periodic-content"
+            echo ""
+          fi
