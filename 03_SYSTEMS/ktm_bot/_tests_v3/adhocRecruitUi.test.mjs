@@ -107,6 +107,18 @@ test('都度募集カードの見た目・アバター・空き枠ハイライ�
   assert.match(embed.description, /🏹 \*\*Adc\*\*: 🟩 \*\*空き\*\*/);
   assert.match(embed.description, /<@111>（LoL: Kazuki#JP1）/);
   assert.match(embed.description, /<@222>\n/);
+  assert.equal(embed.description.includes('FILL'), false);
+  assert.equal(embed.description.includes('ロール未定・参加者'), false);
+
+  // ロール未定参加者がいる場合は ROLES 内に FILL 行が表示され、別枠は出ない
+  const fillEmbed = createRecruitEmbed({
+    ...meta,
+    joined: ['111', '444', '555'],
+    roles: { Top: '111', Jg: null, Mid: null, Adc: null, Sup: null },
+    igns: { '111': 'Kazuki#JP1', '444': 'sutaro#9944', '555': 'show#JP000' },
+  });
+  assert.match(fillEmbed.description, /🎲 \*\*FILL\*\*: <@444>（LoL: sutaro#9944）、<@555>（LoL: show#JP000）/);
+  assert.equal(fillEmbed.description.includes('ロール未定・参加者'), false);
 
   const customEmbed = createRecruitEmbed({
     ...meta,

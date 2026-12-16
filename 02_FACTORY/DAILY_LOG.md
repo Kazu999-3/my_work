@@ -1,5 +1,17 @@
 ## 📅 2026-12-16（火）
 
+### 🎲 【03_SYSTEMS】都度募集ノーマルのロール未定表示を「FILL」行へ統合（20:30 JST）
+
+**概要**:
+都度募集（ノーマル）の参加者表示で、ロール未定参加者を別枠「ロール未定・参加者:」から希望ポジション（ROLES）一覧内の「🎲 **FILL**」行へ統合した（未定者がいない場合は非表示。カスタム・ARAMは元々番号リスト1枠のため非変更）。
+
+1. **変更（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js) `renderRoles()`）**:
+   - ロール未定参加者がいる場合のみ `Sup` の下に `🎲 **FILL**: <@id>（LoL: ...）、...` を表示し、「👥 ロール未定・参加者:」別枠を削除。
+2. **検証**:
+   - `node --check src/ui/embeds.js` 通過、[`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs) を含む `_tests_v3/*.test.mjs` **34/34 合格**。
+
+---
+
 ### ⏰ 【03_SYSTEMS】都度募集プリセットに「開始時刻選択ステップ」を追加（18:05 JST）
 
 **概要**:
