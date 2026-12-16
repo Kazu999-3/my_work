@@ -561,7 +561,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     embed.fields = [
       {
         name: fieldTitle,
-        value: renderEntryList(lines, status, options?.playerMap),
+        value: renderEntryList(lines, status, status.isReady ? options?.playerMap : null),
         inline: false,
       },
     ];
@@ -571,16 +571,17 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     const low = status.low;
     const spec = status.spectator;
     const isAnyReady = Boolean(status.isReady);
+    const ignPlayerMap = isAnyReady ? options?.playerMap : null;
 
     embed.fields = [
       {
         name: formatLobbyHeader('💎', '上位帯ロビー'),
-        value: renderLobbyList(high, '💎 最初の一人募集中！', options?.playerMap),
+        value: renderLobbyList(high, '💎 最初の一人募集中！', ignPlayerMap),
         inline: false,
       },
       {
         name: formatLobbyHeader('🍀', '中初級帯ロビー'),
-        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します', options?.playerMap),
+        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します', ignPlayerMap),
         inline: false,
       },
     ];
@@ -588,7 +589,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     if (spec && spec.total > 0) {
       embed.fields.push({
         name: `👀 観戦希望 (${spec.total}名)`,
-        value: renderSpectatorList(spec, options?.playerMap),
+        value: renderSpectatorList(spec, ignPlayerMap),
         inline: false,
       });
     }

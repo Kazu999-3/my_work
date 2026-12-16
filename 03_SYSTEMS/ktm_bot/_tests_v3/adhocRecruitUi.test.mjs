@@ -264,7 +264,7 @@ test('reopenAdhocRecruitment: 閉じた未成立カードを復元し台帳をop
   }
 });
 
-test('定期カードのLoL ID表示は描画時のみ付与され、保存行・読み戻しに影響しない', () => {
+test('定期カードのLoL ID表示は開催確定時のみ付与され、募集中は非表示・保存行に影響しない', () => {
   const playerMap = new Map([
     ['111', { discord_id: '111', ign: 'Kazuki#JP1', mmr: 1350 }],
     ['222', { discord_id: '222', ign: '', mmr: 1600 }],
@@ -274,17 +274,27 @@ test('定期カードのLoL ID表示は描画時のみ付与され、保存行�
     '- <@222> 🟢フル 【プラチナ】 【JG】',
   ];
 
-  const embed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, baseLines, { playerMap });
-  assert.match(embed.fields[0].value, /<@222>/);
-  assert.equal(embed.fields[0].value.includes('（LoL:'), false);
-  assert.match(embed.fields[1].value, /<@111>（LoL: Kazuki#JP1）/);
+  // 募集中（2名・未確定）のときは LoL ID を表示しない
+  const recruitingEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, baseLines, { playerMap });
+  assert.match(recruitingEmbed.fields[0].value, /<@222>/);
+  assert.equal(recruitingEmbed.fields[0].value.includes('（LoL:'), false);
+  assert.match(recruitingEmbed.fields[1].value, /<@111>/);
+  assert.equal(recruitingEmbed.fields[1].value.includes('（LoL:'), false);
+
+  // 開催確定時（10名到達）はまとめて LoL ID を表示する
+  const readyLines = [
+    ...baseLines,
+    ...Array.from({ length: 8 }, (_, i) => `- <@30${i}> 🟢フル 【ゴールド】 【MID】`),
+  ];
+  const readyEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, readyLines, { playerMap });
+  assert.match(readyEmbed.fields[1].value, /<@111>（LoL: Kazuki#JP1）/);
 
   // 保存行(baseLines)自体は汚れていない
   assert.equal(baseLines[0].includes('LoL:'), false);
 
-  // もしカードテキストから読み戻しても（LoL: ... を含んだ行であっても）extractEntryLines がIDを正しく認識する
-  const extracted = extractEntryLines(embed.fields[1].value);
-  assert.equal(extracted.length, 1);
+  // もしカードテキストから読み戻しても extractEntryLines がIDを正しく認識する
+  const extracted = extractEntryLines(readyEmbed.fields[1].value);
+  assert.equal(extracted.length, 9);
   assert.match(extracted[0], /<@111>/);
 });
 

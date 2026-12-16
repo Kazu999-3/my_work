@@ -1,5 +1,12 @@
 ## 📅 2026-12-16（火）
 
+### ✂️ 【03_SYSTEMS】定期カスタムの LoL ID 表示を「開催確定時のみ」に限定（21:18 JST）
+
+**概要**:
+募集中の定期カードで1行が長くなり折り返される問題を解消するため、[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js) `applyDayCardState()` で `status.isReady` が `true`（開催確定）になったときだけ `playerMap` を渡して LoL ID をまとめて表示するよう変更した（募集中は非表示。`node --check` 通過、`_tests_v3/*.test.mjs` **36/36 合格**）。
+
+---
+
 ### 🎲 【03_SYSTEMS】都度募集カード FILL 表示を1人1行へ変更（20:58 JST）
 
 **概要**:
