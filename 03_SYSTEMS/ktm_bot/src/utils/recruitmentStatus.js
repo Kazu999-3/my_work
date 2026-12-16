@@ -769,7 +769,7 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
 
   const extraParts = [];
   if (newcomerCount > 0) extraParts.push(`🔰初参加 ${newcomerCount}人`);
-  if (interestedCount > 0) extraParts.push(`👀 気になってる人 ${interestedCount}人`);
+  if (interestedCount > 0) extraParts.push(`⭐ 気になってる人 ${interestedCount}人`);
   const extraLine = extraParts.length > 0 ? extraParts.join(' ｜ ') : '';
 
   const appendExtra = (text) => (extraLine ? `${text}\n${extraLine}` : text);
@@ -895,8 +895,8 @@ export function extractEntryLines(fieldValue) {
     // 行末の短い表記（観戦枠・対面枠で使う）を行頭のタグに戻す
     const suffixTag = /（観戦希望）/.test(line) ? '- 👀【観戦】'
       : /（1戦のみ）/.test(line) ? '- ⏱️【1戦のみ】'
-      : /（2戦目〜）/.test(line) ? '- 🌙【2戦目〜】' : null;
-    line = line.replace(/（(?:観戦希望|1戦のみ|2戦目〜)）/g, '');
+      : /（(?:2戦目〜|途中参加)）/.test(line) ? '- 🌙【2戦目〜】' : null;
+    line = line.replace(/（(?:観戦希望|1戦のみ|2戦目〜|途中参加)）/g, '');
     if (suffixTag) {
       line = line.replace(/^- (?:👀【観戦】|⏱️【1戦のみ】|🌙【2戦目〜】)?/, suffixTag);
     } else if (inLateSection && !isPair && !isLateJoin(line)) {

@@ -168,7 +168,7 @@ export function formatParticipantDisplayLine(participant, playerRow, def) {
 
   let styleBadge = ' 🟢フル';
   if (style === 'single') styleBadge = ' ⏱️1戦のみ';
-  else if (style === 'late') styleBadge = ' 🌙途中参加(2戦目〜)';
+  else if (style === 'late') styleBadge = ' 🌙途中参加';
   else if (style === 'spectator') styleBadge = ' 👀観戦希望';
 
   // 経験バッジ（初参加🔰・ライト層🌱を表示、常連や復帰勢は非表示でスッキリ化）

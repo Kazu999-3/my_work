@@ -1,7 +1,7 @@
 import { CONFIG, getPortalUrl } from '../../config.js';
 import { sendDiscordMessage, sendInteractionFollowup } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
-import { createMessageContent, createRecruitButtons, createRecruitEmbed, applyDayCardState } from '../../ui/embeds.js';
+import { createMessageContent, createRecruitButtons, createRecruitEmbed, applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { parseMessageData } from '../../utils/helpers.js';
 import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge } from '../../utils/ktmRank.js';
 import { detectDayKey, getDayDef, extractEntryLines, resolveWeekendTargets, buildRecruitmentContent, computeDayStatus, DAY_CAPACITY, RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
@@ -267,7 +267,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
         await sendDiscordMessage(`channels/${channelId}/messages/${msgId}`, botToken, "PATCH", {
           embeds: [targetEmbed],
-          components: interaction.message.components,
+          components: buildDayRecruitComponents(dayKey),
           allowed_mentions: { roles: [] }
         });
 
@@ -331,7 +331,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
     let styleBadge = " 🟢フル";
     if (participationStyle === 'single') styleBadge = " ⏱️1戦のみ";
-    else if (participationStyle === 'late') styleBadge = " 🌙途中参加(2戦目〜)";
+    else if (participationStyle === 'late') styleBadge = " 🌙途中参加";
     else if (participationStyle === 'spectator') styleBadge = " 👀観戦希望";
 
     const userMention = `<@${userId}>`;
@@ -408,14 +408,14 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             await sendDiscordMessage(`channels/${channelId}/messages/${msgId}`, botToken, "PATCH", {
               ...(newContent ? { content: newContent } : {}),
               embeds: [targetEmbed],
-              components: interaction.message.components,
+              components: buildDayRecruitComponents(dayKey),
               allowed_mentions: { roles: [] }
             });
 
             await sendInteractionFollowup(appId, token, {
               content: toggleRes.interested
-                ? '👀 **「気になる」に登録しました！**\n開催確定まであと2名以下になったタイミングでお知らせします（もう1回押すと解除できます）。'
-                : '👀 **「気になる」を解除しました。**',
+                ? '⭐ **「気になる」に登録しました！**\n開催確定まであと2名以下になったタイミングでお知らせします（もう1回押すと解除できます）。'
+                : '⭐ **「気になる」を解除しました。**',
               flags: 64,
             });
             return;
@@ -478,7 +478,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           await sendDiscordMessage(`channels/${channelId}/messages/${msgId}`, botToken, "PATCH", {
             ...(newContent ? { content: newContent } : {}),
             embeds: [targetEmbed],
-            components: interaction.message.components,
+            components: buildDayRecruitComponents(dayKey),
             allowed_mentions: { roles: [] }
           });
 
@@ -491,7 +491,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
                 const mentionIds = interestedAfter.map((u) => u.discord_id).filter(Boolean);
                 const mentions = mentionIds.map((id) => `<@${id}>`).join(' ');
                 await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
-                  content: `👀 ${mentions}\n**【${def.shortName}】** あと${notifyRemaining}名で開催確定です！参加できそうならボタンをどうぞ👀`,
+                  content: `⭐ ${mentions}\n**【${def.shortName}】** あと${notifyRemaining}名で開催確定です！参加できそうならボタンをどうぞ⭐`,
                   allowed_mentions: { users: mentionIds },
                   message_reference: { message_id: msgId, fail_if_not_exists: false }
                 }).catch((e) => console.warn('気になる通知の送信失敗:', e));
@@ -508,7 +508,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
         } else {
           if (participationStyle === 'interested') {
             await sendInteractionFollowup(appId, token, {
-              content: '⚠️ この募集カードは旧形式のため「👀 気になる」機能を利用できません。',
+              content: '⚠️ この募集カードは旧形式のため「⭐ 気になる」機能を利用できません。',
               flags: 64,
             });
             return;
@@ -557,7 +557,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             await sendDiscordMessage(`channels/${channelId}/messages/${msgId}`, botToken, "PATCH", {
               ...(newContent ? { content: newContent } : {}),
               embeds: [targetEmbed],
-              components: interaction.message.components,
+              components: buildDayRecruitComponents(dayKey),
               allowed_mentions: { roles: [] }
             });
             return { currentLines: curLines, activityAction: actAction, rankStr: rStr, lanePrefStr: lStr, nextLines: nLines, nextStatus: nStatus, existingLine: exLine, playerMap };

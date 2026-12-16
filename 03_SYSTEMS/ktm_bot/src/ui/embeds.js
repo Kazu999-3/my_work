@@ -436,7 +436,7 @@ function renderEntryList(lines, status, playerMap) {
     const toSuffix = (l) => {
       const m = l.match(/^- (👀【観戦】|⏱️【1戦のみ】|🌙【2戦目〜】)/);
       if (!m) return l;
-      const short = { '👀【観戦】': '（観戦希望）', '⏱️【1戦のみ】': '（1戦のみ）', '🌙【2戦目〜】': '（2戦目〜）' }[m[1]];
+      const short = { '👀【観戦】': '（観戦希望）', '⏱️【1戦のみ】': '（1戦のみ）', '🌙【2戦目〜】': '（途中参加）' }[m[1]];
       const body = l.replace(m[0], '- ');
       return isPairLine(body) ? body.replace(/(（🤝[^）]*）)$/, `${short}$1`) : `${body}${short}`;
     };
@@ -483,7 +483,7 @@ function renderLobbyList(lobbyStatus, emptyMessage = '▫ まだエントリー�
     const toSuffix = (l) => {
       const m = l.match(/^- (👀【観戦】|⏱️【1戦のみ】|🌙【2戦目〜】)/);
       if (!m) return l;
-      const short = { '👀【観戦】': '（観戦希望）', '⏱️【1戦のみ】': '（1戦のみ）', '🌙【2戦目〜】': '（2戦目〜）' }[m[1]];
+      const short = { '👀【観戦】': '（観戦希望）', '⏱️【1戦のみ】': '（1戦のみ）', '🌙【2戦目〜】': '（途中参加）' }[m[1]];
       const body = l.replace(m[0], '- ');
       return isPairLine(body) ? body.replace(/(（🤝[^）]*）)$/, `${short}$1`) : `${body}${short}`;
     };
@@ -631,7 +631,7 @@ export function buildDayRecruitComponents(dayKey) {
       type: 1,
       components: [
         { type: 2, label: `⏱️ 【${dayName}】1戦のみ (21:00〜)`, style: 2, custom_id: `${def.joinPrefix}:single` },
-        { type: 2, label: `🌙 【${dayName}】途中参加 (2戦目〜)`, style: 2, custom_id: `${def.joinPrefix}:late` },
+        { type: 2, label: `🌙 【${dayName}】途中参加`, style: 2, custom_id: `${def.joinPrefix}:late` },
         { type: 2, label: `👀 【${dayName}】観戦希望`, style: 2, custom_id: `${def.joinPrefix}:spectator` },
         { type: 2, label: `❌ 【${dayName}】辞退`, style: 4, custom_id: `${def.joinPrefix}:leave` },
       ],
@@ -639,7 +639,7 @@ export function buildDayRecruitComponents(dayKey) {
     {
       type: 1,
       components: [
-        { type: 2, label: `👀 気になる`, style: 2, custom_id: `${def.joinPrefix}:interested` },
+        { type: 2, label: `⭐ 気になる`, style: 2, custom_id: `${def.joinPrefix}:interested` },
       ],
     },
   ];

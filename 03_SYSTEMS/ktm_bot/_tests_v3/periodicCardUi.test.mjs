@@ -18,11 +18,14 @@ test('buildDayRecruitComponents: 1行目フル参加単独、2行目4ボタン�
       rows[1].components.map((c) => c.custom_id),
       [`${prefix}:single`, `${prefix}:late`, `${prefix}:spectator`, `${prefix}:leave`]
     );
+    assert.equal(rows[1].components[1].label.includes('(2戦目〜)'), false);
+    assert.match(rows[1].components[1].label, /🌙 【(?:土曜|日曜)】途中参加$/);
+    assert.match(rows[1].components[2].label, /👀/);
     assert.equal(rows[1].components[3].style, 4);
 
     assert.equal(rows[2].components.length, 1);
     assert.equal(rows[2].components[0].custom_id, `${prefix}:interested`);
-    assert.equal(rows[2].components[0].label, '👀 気になる');
+    assert.equal(rows[2].components[0].label, '⭐ 気になる');
   }
 });
 
@@ -63,7 +66,7 @@ test('buildDayRecruitEmbed & applyDayCardState: バナー画像URL・空ロビ�
   assert.equal(status.remaining, baseStatus.remaining);
   assert.equal(status.isReady, baseStatus.isReady);
   assert.equal(satEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/ktm-saturday-banner.png');
-  assert.match(satEmpty.description, /🔰初参加 2人 ｜ 👀 気になってる人 3人/);
+  assert.match(satEmpty.description, /🔰初参加 2人 ｜ ⭐ 気になってる人 3人/);
 
   // 日曜 0人
   const sunEmpty = buildDayRecruitEmbed({ dayKey: 'sun', label: '12/20(日)' }, []);
