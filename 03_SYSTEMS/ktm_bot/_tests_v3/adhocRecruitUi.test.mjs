@@ -17,7 +17,8 @@ import {
   refreshRecruitEntryPanel,
 } from '../src/utils/recruitEntryPanel.js';
 import { extractEntryLines } from '../src/utils/recruitmentStatus.js';
-import { resolveAdhocExpireTargetMs, isFullAdhocCard, ADHOC_EXPIRE_AFTER_MS } from '../src/handlers/jobs/maintenance.js';
+import { resolveAdhocExpireTargetMs, isFullAdhocCard, ADHOC_EXPIRE_AFTER_MS, reopenAdhocRecruitment } from '../src/handlers/jobs/maintenance.js';
+import { handleModalSubmit } from '../src/handlers/modals.js';
 
 test('末尾パネル・プリセット選択・細かく設定モーダルの構成確認', () => {
   const panel = buildRecruitEntryPanelPayload();
@@ -157,6 +158,110 @@ test('自動クローズ判定: 開始予定+3時間 / 投稿時刻+3時間 / �
     true
   );
   assert.equal(isFullAdhocCard(msg, { title: '🎮 【ノーマル募集】 [1/5人]' }), false);
+});
+
+test('edit_recruit_modal: 開始時刻編集時に recruitments.start_at が更新され、集まり次第で null に戻る', async () => {
+  const patches = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const method = (opts?.method || 'GET').toUpperCase();
+    if (String(url).includes('/rest/v1/recruitments') && method === 'PATCH') {
+      patches.push(JSON.parse(opts.body));
+      return new Response(JSON.stringify([{ id: 'rec-1' }]), { status: 200 });
+    }
+    return new Response('[]', { status: 200 });
+  };
+
+  try {
+    const waitList = [];
+    const ctx = { waitUntil: (p) => waitList.push(p) };
+    const env = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'key' };
+    const makeInteraction = (timeVal) => ({
+      member: { user: { id: 'owner-1' } },
+      message: {
+        id: 'msg-1',
+        embeds: [{
+          thumbnail: {
+            url: 'https://example.com/1x1.png?metadata=' + encodeURIComponent(JSON.stringify({
+              mode: 'ノーマル', time: '今から', maxCount: 5, memo: '', owner: 'owner-1',
+              joined: ['owner-1'], spectating: [], roles: {}, names: { 'owner-1': 'sutaro' },
+            })),
+          },
+        }],
+      },
+      data: {
+        custom_id: 'edit_recruit_modal:owner-1',
+        components: [
+          { components: [{ custom_id: 'mode', value: 'ノーマル' }] },
+          { components: [{ custom_id: 'time', value: timeVal }] },
+          { components: [{ custom_id: 'max', value: '5' }] },
+          { components: [{ custom_id: 'rank_condition', value: '' }] },
+          { components: [{ custom_id: 'memo', value: '' }] },
+        ],
+      },
+    });
+
+    await handleModalSubmit(makeInteraction('21:00'), env, ctx);
+    await Promise.all(waitList);
+    assert.equal(patches.length, 1);
+    assert.equal(typeof patches[0].start_at, 'string');
+
+    await handleModalSubmit(makeInteraction('集まり次第'), env, ctx);
+    await Promise.all(waitList);
+    assert.equal(patches.length, 2);
+    assert.equal(patches[1].start_at, null);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('reopenAdhocRecruitment: 閉じた未成立カードを復元し台帳をopenに戻す', async () => {
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const method = (opts?.method || 'GET').toUpperCase();
+    calls.push({ url: String(url), method, body: opts?.body ? JSON.parse(opts.body) : null });
+    if (String(url).includes('/channels/') && method === 'GET') {
+      return new Response(JSON.stringify([{
+        id: 'msg-closed-1',
+        author: { bot: true },
+        embeds: [{
+          title: '🔒 [受付終了] 🎮 【ノーマル募集】 [2/5人]',
+          thumbnail: {
+            url: 'https://example.com/1x1.png?metadata=' + encodeURIComponent(JSON.stringify({
+              mode: 'ノーマル', time: '21:00', maxCount: 5, memo: '', owner: '111',
+              joined: ['111', '222'], spectating: [], roles: { Top: '111', Jg: null, Mid: null, Adc: null, Sup: null },
+              names: { '111': 'sutaro', '222': 'player2' },
+            })),
+          },
+        }],
+      }]), { status: 200 });
+    }
+    if (String(url).includes('/rest/v1/recruitments') && method === 'GET') {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (String(url).includes('/messages/msg-closed-1') && method === 'PATCH') {
+      return new Response(JSON.stringify({ id: 'msg-closed-1' }), { status: 200 });
+    }
+    if (String(url).includes('/rest/v1/recruitments') && method === 'PATCH') {
+      return new Response(JSON.stringify([{ id: 'rec-1', status: 'open' }]), { status: 200 });
+    }
+    return new Response('[]', { status: 200 });
+  };
+
+  try {
+    const env = { DISCORD_TOKEN: 'tok', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'key' };
+    const res = await reopenAdhocRecruitment(env);
+    assert.equal(res.ok, true);
+    assert.equal(res.messageId, 'msg-closed-1');
+    const discordPatch = calls.find((c) => c.method === 'PATCH' && c.url.includes('/messages/msg-closed-1'));
+    assert.equal(discordPatch.body.embeds[0].title, '🎮 【ノーマル募集】 [2/5人]');
+    assert.equal(discordPatch.body.components.length > 0, true);
+    const dbPatch = calls.find((c) => c.method === 'PATCH' && c.url.includes('/rest/v1/recruitments'));
+    assert.equal(dbPatch.body.status, 'open');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
 test('定期カードのLoL ID表示は描画時のみ付与され、保存行・読み戻しに影響しない', () => {

@@ -13,6 +13,7 @@ on:
           - bot_description
           - recruit_entry_panel
           - periodic_content
+          - reopen_adhoc
 
 jobs:
   sync:
@@ -46,5 +47,11 @@ jobs:
           if [ "$T" = "periodic_content" ]; then
             echo "=== /sync-periodic-content ==="
             curl -fsS -H "x-bot-trigger-key: $TRIGGER_KEY" "$BASE/sync-periodic-content"
+            echo ""
+          fi
+
+          if [ "$T" = "reopen_adhoc" ]; then
+            echo "=== /reopen-adhoc-recruit ==="
+            curl -fsS -H "x-bot-trigger-key: $TRIGGER_KEY" "$BASE/reopen-adhoc-recruit"
             echo ""
           fi

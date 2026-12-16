@@ -3,6 +3,7 @@ import { sendDiscordMessage } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
 import { parseMessageData, parseStartTime , normalizeLaneInput, normalizeWeightInput } from '../utils/helpers.js';
 import { createRecruitment, getAdminDiscordIds } from '../utils/recruitPermission.js';
+import { fetchSupabase } from '../utils/supabase.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
 import { postAdhocRecruitmentCard, getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
 
@@ -420,6 +421,25 @@ export async function handleModalSubmit(interaction, env, ctx) {
     const rawRankCond = getVal('rank_condition');
     metadata.rankCondition = rawRankCond === '不問' ? '' : rawRankCond;
     metadata.memo = getVal('memo');
+
+    const msgId = interaction.message?.id;
+    if (msgId && ctx && env) {
+      const nextStartAt = parseStartTime(metadata.time);
+      ctx.waitUntil(
+        fetchSupabase(
+          env,
+          'recruitments',
+          `discord_message_id=eq.${msgId}`,
+          'PATCH',
+          {
+            mode: metadata.mode,
+            max_count: metadata.maxCount,
+            start_at: nextStartAt,
+            updated_at: new Date().toISOString(),
+          }
+        ).catch((e) => console.warn('edit_recruit_modal: recruitments 更新失敗:', e))
+      );
+    }
     
     return Response.json({
       type: 7, 

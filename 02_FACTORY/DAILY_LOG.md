@@ -1,5 +1,19 @@
 ## 📅 2026-12-16（火）
 
+### 🔧 【03_SYSTEMS】都度募集編集時の `start_at` 同期修正 ＆ 誤クローズ募集の復元（20:42 JST）
+
+**概要**:
+投稿時に「今から」で作成し、後から開始予定時刻を編集した募集で `recruitments.start_at` が更新されず投稿+3時間で誤クローズされる不具合を修正し、誤クローズカードの復元APIを追加・実行した。
+
+1. **編集時の `start_at` 同期（[`modals.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/modals.js)）**:
+   - `edit_recruit_modal:` で `parseStartTime(metadata.time)` を計算し、`recruitments` の `mode`, `max_count`, `start_at` を更新するよう修正（「集まり次第」へ戻した場合は `start_at: null` となり投稿時刻+3時間基準に戻る）。
+2. **誤クローズ募集の復元（[`maintenance.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/maintenance.js), [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js), [`ktm-bot-sync-oneoff.yml`](file:///d:/my_work/.github/workflows/ktm-bot-sync-oneoff.yml)）**:
+   - `reopenAdhocRecruitment()` と `GET /reopen-adhoc-recruit` を追加し、閉じた未成立カードのタイトル・ボタン・台帳 `status: 'open'`・`start_at` を復元可能にした。
+3. **検証**:
+   - `node --check` 通過、[`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs) を含む `_tests_v3/*.test.mjs` **36/36 合格**。
+
+---
+
 ### 🎲 【03_SYSTEMS】都度募集ノーマルのロール未定表示を「FILL」行へ統合（20:30 JST）
 
 **概要**:
