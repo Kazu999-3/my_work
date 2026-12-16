@@ -6,7 +6,7 @@ import { parseMessageData, parseStartTime, parseSmartRecruitInput } from '../uti
 import { createRecruitment } from '../utils/recruitPermission.js';
 import { getTierEmoji, getPlayerActiveMark } from '../utils/ktmRank.js';
 import { recordParticipant, fetchPlayerRowsMap, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
-import { getDiscordAvatarUrl, refreshRecruitEntryPanel } from '../utils/recruitEntryPanel.js';
+import { getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
 
 export function handleRecruitDirect(interaction, env, ctx) {
   const options = interaction.data.options || [];
@@ -147,7 +147,6 @@ export function handleRecruitDirect(interaction, env, ctx) {
         }
         // Web Push通知(#54)。失敗しても無視。
         try { await fetchPortalAPI(env, '/api/push/notify-recruit', { mode, time }); } catch (e) { /* noop */ }
-        await refreshRecruitEntryPanel(env).catch(() => {});
       } catch (e) {
         console.error("recruit(slash) の recruitments 記録に失敗:", e);
       }

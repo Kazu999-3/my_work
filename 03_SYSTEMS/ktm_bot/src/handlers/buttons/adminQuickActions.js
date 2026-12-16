@@ -4,7 +4,7 @@ import { handleLaneCommand, handleStatsCommand } from '../commands.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
-import { buildRecruitPresetPickerPayload, refreshRecruitEntryPanel } from '../../utils/recruitEntryPanel.js';
+import { buildRecruitPresetPickerPayload } from '../../utils/recruitEntryPanel.js';
 
 // 管理メニュー・クイック募集・MMR初期化・勝敗ボタン
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -101,7 +101,6 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
           });
           return;
         }
-        await refreshRecruitEntryPanel(env).catch(() => {});
 
         await patchInteractionResponse(quickAppId, quickToken, {
           content: `⚡ **${qMode}${qMax}人の募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**（時刻やメモは募集カードの「⚙️ 募集を編集」ボタンから後で設定できます）`

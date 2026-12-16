@@ -1,5 +1,20 @@
 ## 📅 2026-12-16（火）
 
+### 🔕 【03_SYSTEMS】`#募集` 末尾パネルの移動タイミングを「募集終了時のみ」＋サイレント送信へ変更（15:28 JST）
+
+**概要**:
+募集カード投稿のたびに末尾パネルが再投稿されて通知がうるさい問題を解消するため、移動タイミングを募集終了時のみに限定し、`SUPPRESS_NOTIFICATIONS`（`flags: 4096`）を付与した。
+
+1. **移動タイミングの限定**:
+   - 募集投稿時（[`recruitEntryPanel.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitEntryPanel.js), [`adminQuickActions.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/adminQuickActions.js), [`commands.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/commands.js)）の `refreshRecruitEntryPanel()` 呼び出しを削除。
+   - 募集終了時のみ再投稿するよう統一：満員成立（[`recruitCard.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js) 全モード）・キャンセル/手動終了（`delete_recruit` / `close` / `close_silent`）・6時間経過の期限切れ終了（[`maintenance.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/maintenance.js) ※入口パネル自身は誤クローズ対象から除外）。
+2. **サイレント送信**:
+   - `buildRecruitEntryPanelPayload()` に `flags: 4096`（`SUPPRESS_NOTIFICATIONS`）を付与。
+3. **検証**:
+   - `node --check` 通過、[`recruitAutoJoin.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/recruitAutoJoin.test.mjs)・[`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs) を含む `_tests_v3/*.test.mjs` **33/33 合格**。
+
+---
+
 ### 🏗️ 【03_SYSTEMS / 04_PORTAL】Discordサーバー再設計（第1弾）実装（15:05 JST）
 
 **概要**:

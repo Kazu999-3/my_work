@@ -95,6 +95,7 @@ export function buildRecruitPresetRows() {
 
 export function buildRecruitEntryPanelPayload() {
   return {
+    flags: 4096, // SUPPRESS_NOTIFICATIONS: パネル再投稿時の通知音を鳴らさない
     embeds: [
       {
         title: '🎮 募集を立てる',
@@ -300,8 +301,6 @@ export async function postAdhocRecruitmentCard(env, {
   } catch (e) {
     console.error('recruitments テーブルへの記録に失敗しました（埋め込みメタデータ側は投稿済み）:', e);
   }
-
-  await refreshRecruitEntryPanel(env).catch((e) => console.warn('末尾パネル再投稿エラー:', e));
 
   try {
     await fetchPortalAPI(env, '/api/push/notify-recruit', { mode: normalizedMode, time: metadata.time });

@@ -18,6 +18,7 @@ import { extractEntryLines } from '../src/utils/recruitmentStatus.js';
 
 test('末尾パネル・プリセット選択・細かく設定モーダルの構成確認', () => {
   const panel = buildRecruitEntryPanelPayload();
+  assert.equal(panel.flags, 4096); // SUPPRESS_NOTIFICATIONS
   assert.equal(panel.embeds[0].title, '🎮 募集を立てる');
   assert.equal(panel.components.length, 2);
   assert.deepEqual(

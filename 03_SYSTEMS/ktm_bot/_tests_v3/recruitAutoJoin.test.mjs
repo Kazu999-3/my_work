@@ -106,12 +106,11 @@ test('portal_recruit_modal: 募集作成時に募集主が初期参加かつDB�
     assert.equal(res.status, 200);
     await flush();
 
-    // 1) 投稿カードに募集主が初期参加(1/5人)で入っていること + 末尾入口パネルが再投稿されていること
-    assert.equal(postedDiscordMessages.length, 2);
+    // 1) 投稿カードに募集主が初期参加(1/5人)で入っていること（投稿時は末尾パネルを動かさない）
+    assert.equal(postedDiscordMessages.length, 1);
     const embed = postedDiscordMessages[0].embeds[0];
     assert.match(embed.title, /\[1\/5人\]/);
     assert.match(embed.description, /<@owner-111>/);
-    assert.equal(postedDiscordMessages[1].embeds[0].title, '🎮 募集を立てる');
 
     // 2) recruitment_participants に募集主が登録されていること
     assert.equal(insertedParticipants.length, 1);

@@ -492,7 +492,6 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       // ノーマル/ARAM募集は満員確定と同時にDBのrecruitmentsステータスもclosedに更新（通知なし・内部状態整理）
       if (metadata.mode === 'ノーマル' || metadata.mode === 'ARAM') {
         await markRecruitmentStatus(env, interaction.message.id, 'closed').catch(() => {});
-        await refreshRecruitEntryPanel(env).catch(() => {});
       }
 
       // 確定通知は募集パネルへの「返信」としてぶら下げ、メンションは参加者＋募集主に限定する。
@@ -519,6 +518,9 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
         await sendInteractionFollowup(appId, token, notifyBody)
           .catch((e) => console.error("メンバー確定通知のFollowup送信に失敗:", e));
       }
+
+      // 満員成立時に末尾の入口パネルをサイレント再投稿
+      await refreshRecruitEntryPanel(env).catch(() => {});
     })());
     
     const closingMessage = (metadata.mode === 'ノーマル' || metadata.mode === 'ARAM')
