@@ -4,6 +4,14 @@ import { patchInteractionResponse } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { handleStatsCommand } from '../commands.js';
 import { getPlaystyleEmbed, getPlaystyleComponents } from '../../ui/embeds.js';
+import {
+  RECRUIT_PRESETS,
+  buildRecruitPresetPickerPayload,
+  buildRecruitDetailModal,
+  postAdhocRecruitmentCard,
+  getDiscordAvatarUrl,
+} from '../../utils/recruitEntryPanel.js';
+import { notifyAdminError } from '../../utils/alert.js';
 
 // サモナー名登録・レーン・戦績、募集/ハブ/プレイスタイル（ロール選択）
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -62,18 +70,58 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
 
   if (customId === 'portal_recruit') {
     return Response.json({
-      type: 9,
-      data: {
-        title: "⚔️ メンバー募集の作成",
-        custom_id: "portal_recruit_modal",
-        components: [
-          { type: 1, components: [{ type: 4, custom_id: "mode", label: "ゲームモード", style: 1, placeholder: "ノーマル / カスタム / ARAM", required: true }] },
-          { type: 1, components: [{ type: 4, custom_id: "time", label: "開始予定時刻", style: 1, placeholder: "21:00〜 / 今から", required: false }] },
-          { type: 1, components: [{ type: 4, custom_id: "max", label: "募集人数 (通常は 5 または 10)", style: 1, placeholder: "5 or 10", required: false }] },
-          { type: 1, components: [{ type: 4, custom_id: "memo", label: "一言メモ", style: 1, placeholder: "初心者歓迎！ VCあり", required: false }] }
-        ]
-      }
+      type: 4,
+      data: buildRecruitPresetPickerPayload(),
     });
+  }
+
+  if (customId.startsWith('recruit_preset:')) {
+    const presetKey = customId.split(':')[1];
+    if (presetKey === 'detail') {
+      return Response.json({
+        type: 9,
+        data: buildRecruitDetailModal(),
+      });
+    }
+
+    const preset = RECRUIT_PRESETS[presetKey];
+    if (!preset) {
+      return Response.json({ type: 4, data: { content: '⚠️ 不明な募集プリセットです。', flags: 64 } });
+    }
+
+    const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || '不明';
+    const ownerAvatarUrl = getDiscordAvatarUrl(interaction.member || interaction.user);
+
+    ctx.waitUntil((async () => {
+      const result = await postAdhocRecruitmentCard(env, {
+        userId,
+        ownerName,
+        ownerAvatarUrl,
+        mode: preset.mode,
+        time: preset.time,
+        maxCount: preset.maxCount,
+        rankCondition: preset.rankCondition,
+        memo: preset.memo,
+      });
+
+      if (!result.ok) {
+        await patchInteractionResponse(appId, token, {
+          content: `❌ **募集の投稿に失敗しました**（${result.detail}）\n※募集は作成されていません。時間をおいてもう一度お試しください。`,
+        }).catch(() => {});
+        await notifyAdminError(env, new Error(`プリセット募集カードの投稿に失敗: ${result.detail}`), {
+          action: `recruit_preset:${presetKey}`,
+          userId,
+        });
+        return;
+      }
+
+      const rankText = preset.rankCondition ? ` / ${preset.rankCondition}` : '';
+      await patchInteractionResponse(appId, token, {
+        content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${preset.mode} / ${preset.time || '時間未指定'} / 最大${preset.maxCount}名${rankText}`,
+      }).catch(() => {});
+    })());
+
+    return Response.json({ type: 5, data: { flags: 64 } });
   }
 
   // 👑 全機能ポータルパネルの表示（エフェメラル）

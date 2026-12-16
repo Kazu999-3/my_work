@@ -7,6 +7,7 @@ import { getPlayerActiveMark } from '../../utils/ktmRank.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
 import { cleanupOldReminderMessages } from '../scheduled.js';
+import { refreshRecruitEntryPanel } from '../../utils/recruitEntryPanel.js';
 import {
   getRecruitmentByMessageId,
   recordParticipant,
@@ -57,6 +58,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       } catch (e) {
         console.error("recruitments テーブルの削除反映に失敗:", e);
       }
+      await refreshRecruitEntryPanel(env).catch(() => {});
     })());
     return Response.json({ type: 7, data: { content: "🗑️ この募集は削除されました。", embeds: [], components: [] } });
   }
@@ -70,7 +72,8 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
           { type: 1, components: [{ type: 4, custom_id: "mode", label: "モード", style: 1, value: metadata.mode, required: true }] },
           { type: 1, components: [{ type: 4, custom_id: "time", label: "開始予定時刻", style: 1, value: metadata.time || "", required: false }] },
           { type: 1, components: [{ type: 4, custom_id: "max", label: "最大人数", style: 1, value: metadata.maxCount.toString(), required: false }] },
-          { type: 1, components: [{ type: 4, custom_id: "memo", label: "一言メモ", style: 2, value: metadata.memo || "", required: false }] }
+          { type: 1, components: [{ type: 4, custom_id: "rank_condition", label: "ランク条件（任意）", style: 1, value: metadata.rankCondition || "", placeholder: "不問／ゴールド以下歓迎／同帯のみ", required: false }] },
+          { type: 1, components: [{ type: 4, custom_id: "memo", label: "一言メモ", style: 2, value: metadata.memo || "", placeholder: "例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで", required: false }] }
         ]
       }
     });
@@ -320,16 +323,18 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
     // 参加者・見学者のアクティブマークおよび希望レーンを補完
     if (!metadata.badges) metadata.badges = {};
     if (!metadata.lanes) metadata.lanes = {};
+    if (!metadata.igns) metadata.igns = {};
     const allParticipantIds = [...new Set([...(metadata.joined || []), ...(metadata.spectating || [])])];
-    const missingInfoIds = allParticipantIds.filter(id => !metadata.badges[id] || !metadata.lanes[id]);
+    const missingInfoIds = allParticipantIds.filter(id => !metadata.badges[id] || !metadata.lanes[id] || !metadata.igns[id]);
     if (missingInfoIds.length > 0) {
       try {
         const idsStr = missingInfoIds.map(i => `"${i}"`).join(',');
-        const pRows = await fetchSupabase(env, 'ktm_players', `discord_id=in.(${idsStr})&select=discord_id,games_top,games_jg,games_mid,games_adc,games_sup,total_games,metadata,days_since_last_match,role_preferences`);
+        const pRows = await fetchSupabase(env, 'ktm_players', `discord_id=in.(${idsStr})&select=discord_id,ign,games_top,games_jg,games_mid,games_adc,games_sup,total_games,metadata,days_since_last_match,role_preferences`);
         const pMap = new Map((pRows || []).map(p => [String(p.discord_id), p]));
         for (const id of missingInfoIds) {
           const p = pMap.get(String(id));
           if (!metadata.badges[id]) metadata.badges[id] = getPlayerActiveMark(p);
+          if (!metadata.igns[id] && p?.ign) metadata.igns[id] = String(p.ign).trim();
           if (!metadata.lanes[id]) {
             let pr = p?.role_preferences?.primary;
             if (typeof p?.role_preferences === 'string') {
@@ -391,6 +396,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       } catch (e) {
         console.error("recruitments テーブルの終了反映に失敗:", e);
       }
+      await refreshRecruitEntryPanel(env).catch(() => {});
     })());
     const embed = createRecruitEmbed(metadata);
     embed.title = isSilent ? "🔕 募集終了" : "🚨 募集終了";
@@ -486,6 +492,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       // ノーマル/ARAM募集は満員確定と同時にDBのrecruitmentsステータスもclosedに更新（通知なし・内部状態整理）
       if (metadata.mode === 'ノーマル' || metadata.mode === 'ARAM') {
         await markRecruitmentStatus(env, interaction.message.id, 'closed').catch(() => {});
+        await refreshRecruitEntryPanel(env).catch(() => {});
       }
 
       // 確定通知は募集パネルへの「返信」としてぶら下げ、メンションは参加者＋募集主に限定する。

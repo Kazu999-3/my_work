@@ -6,6 +6,7 @@ import { parseMessageData, parseStartTime, parseSmartRecruitInput } from '../uti
 import { createRecruitment } from '../utils/recruitPermission.js';
 import { getTierEmoji, getPlayerActiveMark } from '../utils/ktmRank.js';
 import { recordParticipant, fetchPlayerRowsMap, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
+import { getDiscordAvatarUrl, refreshRecruitEntryPanel } from '../utils/recruitEntryPanel.js';
 
 export function handleRecruitDirect(interaction, env, ctx) {
   const options = interaction.data.options || [];
@@ -46,9 +47,12 @@ export function handleRecruitDirect(interaction, env, ctx) {
   const metadata = {
     mode, time, maxCount: max, memo,
     // createdAt: 投稿時刻を固定保存
-    owner: userId, createdAt: new Date().toISOString(), joined: initialJoined, spectating: [],
+    owner: userId,
+    ownerAvatarUrl: getDiscordAvatarUrl(interaction.member || interaction.user) || undefined,
+    createdAt: new Date().toISOString(), joined: initialJoined, spectating: [],
     roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null }, names: names,
-    badges: {}
+    badges: {},
+    igns: {}
   };
 
   // 応答後にバックグラウンドで @original メッセージIDを取得し、recruitments に記録して
@@ -122,7 +126,12 @@ export function handleRecruitDirect(interaction, env, ctx) {
               }
             }
             for (const id of initialJoined) {
-              mergedMeta.badges[id] = getPlayerActiveMark(pMap.get(String(id)));
+              const pRow = pMap.get(String(id));
+              mergedMeta.badges[id] = getPlayerActiveMark(pRow);
+              if (pRow?.ign) {
+                mergedMeta.igns = mergedMeta.igns || {};
+                mergedMeta.igns[id] = String(pRow.ign).trim();
+              }
             }
             await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
               method: 'PATCH',
@@ -138,6 +147,7 @@ export function handleRecruitDirect(interaction, env, ctx) {
         }
         // Web Push通知(#54)。失敗しても無視。
         try { await fetchPortalAPI(env, '/api/push/notify-recruit', { mode, time }); } catch (e) { /* noop */ }
+        await refreshRecruitEntryPanel(env).catch(() => {});
       } catch (e) {
         console.error("recruit(slash) の recruitments 記録に失敗:", e);
       }

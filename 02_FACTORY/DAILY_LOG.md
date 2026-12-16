@@ -1,5 +1,35 @@
 ## 📅 2026-12-16（火）
 
+### 🎮 【03_SYSTEMS】都度募集の入口パネル常設・プリセット化・見た目刷新・LoL ID表示（14:45 JST）
+
+**概要**:
+都度募集（メンバーが立てる募集）の導線・カード視認性を全面改善し、定期・都度の両カードに LoL ID（`ktm_players.ign`）を表示できるようにした。
+
+1. **`#募集` 末尾の入口パネル常設（[`recruitEntryPanel.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitEntryPanel.js), [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js)）**:
+   - `ktm_settings`（`key = 'recruit_entry_panel'`）にパネルの `message_id` を保存し、新規募集投稿・募集終了（`close` / `close_silent` / `delete_recruit` / ノーマル・ARAM満員締切）時に旧パネルを削除して末尾へ再投稿する `refreshRecruitEntryPanel()` を実装。
+   - 初回パネル投稿用エンドポイント `GET /sync-recruit-entry-panel`（`BOT_TRIGGER_KEY` 認証）を追加。
+2. **プリセット5種 ＆ 細かく設定モーダル（[`portalBasics.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/portalBasics.js), [`modals.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/modals.js), [`recruitCard.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js)）**:
+   - 入口ボタン押下時はエフェメラルで5択を提示し、プリセット4種は入力ゼロで即投稿、`⚙️ 細かく設定` は5項目モーダル（`rank_condition` 追加・メモ placeholder 拡充）を起動。
+3. **カード見た目 1〜5 ＆ ランク条件表示（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)）**:
+   - 募集主アバター（`author.icon_url`）、ノーマル空き枠ハイライト（`🟩 **空き**`＋`空き×○・来てほしい：...`）、相対時刻（`<t:unix:t>（<t:unix:R>）`、自由文はフォールバック）、辞退ボタン灰色化（`style: 2`）、募集主メニュー placeholder 更新、ランク条件（`🍀 ゴールド以下歓迎（参加制限なし）` 等）を実装。サムネイル用メタデータピクセルは維持。
+4. **LoL ID 表示（[`recruitmentLedger.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentLedger.js), [`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)）**:
+   - `PLAYER_SELECT` に `ign` を追加。定期カードは保存行を汚さず描画時のみ `appendIgnToDisplayLine()` で付与する方式を採用し、`extractEntryLines` や開催判定・人数カウントへの影響をゼロにした。
+5. **検証**:
+   - 変更全ファイルの `node --check` 通過、[`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs) を含む `_tests_v3/*.test.mjs` **29/29 合格**。
+
+**捨てた案**: 定期カードの `formatParticipantDisplayLine()` に直接 `（LoL: ...）` を出力する案 → 定期カードは本文テキストからのフォールバック読み戻し（`extractEntryLines`）を兼ねているため、保存行は触らず描画層（`embeds.js`）のみで付与する方式を採用した。
+
+**再利用可能な3行ナレッジ**:
+1. 定期カードのようにテキストがデータ保存を兼ねる箇所では、`formatParticipantDisplayLine()` ではなく `embeds.js` の描画関数側で `playerMap` から `ign` を差し込むと、パーサーや集計ロジックを一切壊さずに表示拡張できる。
+2. `#募集` の末尾常設パネルは `ktm_settings` に `message_id` を保存して `DELETE` → `POST` するだけで、新規テーブル無しで重複・取りこぼしなく末尾維持できる。
+3. プリセット即投稿とモーダル投稿を `postAdhocRecruitmentCard()` 1本に集約すると、DB台帳記録・`ign` 補完・末尾パネル更新・Push通知の配線漏れを防げる。
+
+- `[要検証]`: デプロイ後、管理者用エンドポイント `GET /sync-recruit-entry-panel` を1回実行し、`#募集` 末尾への初回パネル投稿とカード投稿→パネル移動を本番で確認する。
+- `[継続ウォッチ]`: プリセット利用による都度募集件数の変化。
+- `[発信候補]`: なし。
+
+---
+
 ### 🎨 【03_SYSTEMS / 04_PORTAL】定期カスタム募集カード（土曜・日曜）の見た目・導線改善 ＆「👀 気になる」新設（03:25 JST）
 
 **概要**:

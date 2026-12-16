@@ -4,6 +4,7 @@ import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '
 import { parseMessageData, parseStartTime , normalizeLaneInput, normalizeWeightInput } from '../utils/helpers.js';
 import { createRecruitment, getAdminDiscordIds } from '../utils/recruitPermission.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
+import { postAdhocRecruitmentCard, getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
 
 export async function handleModalSubmit(interaction, env, ctx) {
   const customId = interaction.data.custom_id;
@@ -11,81 +12,48 @@ export async function handleModalSubmit(interaction, env, ctx) {
 
   if (customId === 'portal_recruit_modal') {
     const getVal = (cid) => {
-      const row = interaction.data.components.find(c => c.components[0].custom_id === cid);
-      return row ? row.components[0].value.trim() : "";
+      const row = interaction.data.components.find(c => c.components[0]?.custom_id === cid);
+      return row ? (row.components[0].value || '').trim() : "";
     };
     const rawMode = getVal('mode');
     const mode = (rawMode === 'ノーマル' || rawMode === 'カスタム' || rawMode === 'ARAM') ? rawMode : 'ノーマル';
-    const maxCount = parseInt(getVal('max')) || (mode === 'カスタム' ? 10 : 5);
-    // 作成者の表示名を names に入れておく。これが無いと募集メッセージが「募集主: 不明」になっていた。
+    const maxCount = parseInt(getVal('max'), 10) || (mode === 'カスタム' ? 10 : 5);
+    const time = getVal('time');
+    const rankCondition = getVal('rank_condition');
+    const memo = getVal('memo');
     const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || "不明";
-    // createdAt: 投稿時刻を固定保存。これが無いと参加/編集の再描画のたびに日時が「現在時刻」に上書きされていた。
-    // 募集主は募集作成時に自動で参加状態にする（ボタンを押下し直す手間を省くため）。
-    const metadata = { mode, time: getVal('time'), maxCount, memo: getVal('memo'), owner: userId, createdAt: new Date().toISOString(), joined: [userId], spectating: [], roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null }, names: { [userId]: ownerName }, badges: {} };
+    const ownerAvatarUrl = getDiscordAvatarUrl(interaction.member || interaction.user);
     const appIdR = interaction.application_id;
     const tokenR = interaction.token;
 
     ctx.waitUntil((async () => {
       const { patchInteractionResponse } = await import('../utils/api.js');
-      const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, env.DISCORD_TOKEN, "POST", { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata) });
+      const result = await postAdhocRecruitmentCard(env, {
+        userId,
+        ownerName,
+        ownerAvatarUrl,
+        mode,
+        time,
+        maxCount,
+        rankCondition,
+        memo,
+      });
 
-      // ⚠️ 2026-09-29 是正: 以前はここの成否を確認せず、無条件に
-      // 「✅ 募集を #募集板 に投下しました！」を返していた。カード投稿が失敗すると
-      // （権限不足・レート制限・チャンネルID誤り等）**募集が存在しないのに成功表示**になり、
-      // 募集主は来ない人をずっと待つことになる。本日4件目の同パターン。
-      // `sendDiscordMessage` は失敗時も throw せずレスポンスを返すので、明示的に確認する。
-      if (!res.ok) {
-        let detail = `HTTP ${res.status}`;
-        try { detail += `: ${(await res.clone().text()).slice(0, 200)}`; } catch { /* noop */ }
+      if (!result.ok) {
         await patchInteractionResponse(appIdR, tokenR, {
-          content: `❌ **募集の投稿に失敗しました**（${detail}）\n※募集は作成されていません。時間をおいてもう一度お試しください。`
+          content: `❌ **募集の投稿に失敗しました**（${result.detail}）\n※募集は作成されていません。時間をおいてもう一度お試しください。`
         }).catch(() => {});
         const { notifyAdminError } = await import('../utils/alert.js');
-        await notifyAdminError(env, new Error(`募集カードの投稿に失敗: ${detail}`), {
+        await notifyAdminError(env, new Error(`募集カードの投稿に失敗: ${result.detail}`), {
           action: 'portal_recruit_modal（募集カードの投稿）', userId
         });
         return;
       }
 
+      const rankText = result.metadata?.rankCondition ? ` / ${result.metadata.rankCondition}` : '';
       await patchInteractionResponse(appIdR, tokenR, {
-        content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${mode} / ${getVal('time') || '時間未指定'} / 最大${maxCount}名`
+        content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${mode} / ${time || '時間未指定'} / 最大${maxCount}名${rankText}`
       }).catch(() => {});
-
-      try {
-        const sentMessage = await res.clone().json();
-        // 埋め込みメタデータに加えて recruitments テーブルにも正規に記録する（課題②）。
-        // これにより owner 判定が埋め込みJSONのパースだけに依存しなくなる。
-        const created = await createRecruitment(env, {
-          messageId: sentMessage.id,
-          channelId: CONFIG.RECRUIT_CHANNEL_ID,
-          ownerDiscordId: userId,
-          mode,
-          maxCount,
-          startAt: parseStartTime(getVal('time')), // 開始予定時刻を解釈できればリマインド対象に
-        });
-        const recruitmentId = (Array.isArray(created) ? created[0]?.id : created?.id)
-          || (await getRecruitmentByMessageId(env, sentMessage.id).catch(() => null))?.id;
-        if (recruitmentId) {
-          const playerRow = await fetchPlayerRow(env, userId).catch(() => null);
-          await recordParticipant(env, {
-            recruitmentId,
-            discordId: userId,
-            userName: ownerName,
-            playerRow,
-            style: 'full',
-            dayKey: 'all',
-            lobby: 'all',
-            primaryLane: null,
-          });
-        }
-      } catch (e) {
-        console.error("recruitments テーブルへの記録に失敗しました（埋め込みメタデータ側は投稿済み）:", e);
-      }
-      // Web Push通知(#54)。失敗しても無視。
-      try {
-        const { fetchPortalAPI } = await import('../utils/api.js');
-        await fetchPortalAPI(env, '/api/push/notify-recruit', { mode, time: getVal('time') });
-      } catch (e) { /* push未設定でもOK */ }
     })());
     // 成否が確定するまで断定しない（結果は上の waitUntil が上書きする）
     return Response.json({ type: 5, data: { flags: 64 } });
@@ -440,12 +408,17 @@ export async function handleModalSubmit(interaction, env, ctx) {
         data: { content: "⚠️ この募集を編集できるのは募集主または管理者のみです。", flags: 64 }
       });
     }
-    const getVal = (cid) => interaction.data.components.find(c => c.components[0].custom_id === cid).components[0].value;
+    const getVal = (cid) => {
+      const row = interaction.data.components.find(c => c.components[0]?.custom_id === cid);
+      return row ? (row.components[0].value || '').trim() : '';
+    };
     const metadata = parseMessageData(interaction.message);
     
-    metadata.mode = getVal('mode');
+    metadata.mode = getVal('mode') || metadata.mode;
     metadata.time = getVal('time');
-    metadata.maxCount = parseInt(getVal('max')) || metadata.maxCount;
+    metadata.maxCount = parseInt(getVal('max'), 10) || metadata.maxCount;
+    const rawRankCond = getVal('rank_condition');
+    metadata.rankCondition = rawRankCond === '不問' ? '' : rawRankCond;
     metadata.memo = getVal('memo');
     
     return Response.json({

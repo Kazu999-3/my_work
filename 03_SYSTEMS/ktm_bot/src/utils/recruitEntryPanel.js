@@ -1,0 +1,311 @@
+import { CONFIG } from '../config.js';
+import { sendDiscordMessage, fetchPortalAPI } from './api.js';
+import { fetchSupabase } from './supabase.js';
+import { parseStartTime } from './helpers.js';
+import { createRecruitment } from './recruitPermission.js';
+import { getPlayerActiveMark } from './ktmRank.js';
+import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
+import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from './recruitmentLedger.js';
+
+export const RECRUIT_ENTRY_PANEL_KEY = 'recruit_entry_panel';
+
+export const RECRUIT_PRESETS = {
+  normal_now: {
+    key: 'normal_now',
+    label: '🎮 今からノーマル',
+    style: 1,
+    mode: 'ノーマル',
+    maxCount: 5,
+    time: '今から',
+    rankCondition: '',
+    memo: '',
+  },
+  normal_gold: {
+    key: 'normal_gold',
+    label: '🍀 ゴールド以下歓迎ノーマル',
+    style: 3,
+    mode: 'ノーマル',
+    maxCount: 5,
+    time: '今から',
+    rankCondition: 'ゴールド以下歓迎',
+    memo: '',
+  },
+  custom: {
+    key: 'custom',
+    label: '⚔️ カスタム',
+    style: 1,
+    mode: 'カスタム',
+    maxCount: 10,
+    time: '今から',
+    rankCondition: '',
+    memo: '',
+  },
+  aram: {
+    key: 'aram',
+    label: '❄️ ARAM',
+    style: 2,
+    mode: 'ARAM',
+    maxCount: 5,
+    time: '今から',
+    rankCondition: '',
+    memo: '',
+  },
+  detail: {
+    key: 'detail',
+    label: '⚙️ 細かく設定',
+    style: 2,
+  },
+};
+
+export function getDiscordAvatarUrl(memberOrUser) {
+  const user = memberOrUser?.user || memberOrUser;
+  const userId = user?.id;
+  const avatar = user?.avatar;
+  if (!userId || !avatar) return null;
+  return `https://cdn.discordapp.com/avatars/${userId}/${avatar}.png?size=128`;
+}
+
+export function buildRecruitPresetRows() {
+  return [
+    {
+      type: 1,
+      components: ['normal_now', 'normal_gold', 'custom', 'aram'].map((k) => {
+        const p = RECRUIT_PRESETS[k];
+        return {
+          type: 2,
+          label: p.label,
+          style: p.style,
+          custom_id: `recruit_preset:${p.key}`,
+        };
+      }),
+    },
+    {
+      type: 1,
+      components: [
+        {
+          type: 2,
+          label: RECRUIT_PRESETS.detail.label,
+          style: RECRUIT_PRESETS.detail.style,
+          custom_id: 'recruit_preset:detail',
+        },
+      ],
+    },
+  ];
+}
+
+export function buildRecruitEntryPanelPayload() {
+  return {
+    embeds: [
+      {
+        title: '🎮 募集を立てる',
+        description:
+          '下のボタンから **入力なしですぐに募集** を立てられます！\n' +
+          '時刻・人数・メモなどを指定したい場合は **「⚙️ 細かく設定」** を押してください。',
+        color: 0x3498db,
+        footer: { text: '投稿後もカード下の「募集主メニュー」から時刻やメモを変更できます' },
+      },
+    ],
+    components: buildRecruitPresetRows(),
+  };
+}
+
+export function buildRecruitPresetPickerPayload() {
+  return {
+    content: '🎮 **募集の種類を選んでください**（プリセットは押すと即投稿されます）',
+    components: buildRecruitPresetRows(),
+    flags: 64,
+  };
+}
+
+export function buildRecruitDetailModal() {
+  return {
+    title: '⚔️ メンバー募集の作成',
+    custom_id: 'portal_recruit_modal',
+    components: [
+      {
+        type: 1,
+        components: [
+          { type: 4, custom_id: 'mode', label: 'ゲームモード', style: 1, placeholder: 'ノーマル / カスタム / ARAM', required: true },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          { type: 4, custom_id: 'time', label: '開始予定時刻', style: 1, placeholder: '21:00〜 / 今から', required: false },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          { type: 4, custom_id: 'max', label: '募集人数 (通常は 5 または 10)', style: 1, placeholder: '5 or 10', required: false },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          { type: 4, custom_id: 'rank_condition', label: 'ランク条件（任意）', style: 1, placeholder: '不問／ゴールド以下歓迎／同帯のみ', required: false },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          { type: 4, custom_id: 'memo', label: '一言メモ', style: 1, placeholder: '例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで', required: false },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * #募集 チャンネルの末尾にある入口パネルを削除して最新位置へ再投稿する
+ */
+export async function refreshRecruitEntryPanel(env, channelId = CONFIG.RECRUIT_CHANNEL_ID) {
+  const botToken = env?.DISCORD_TOKEN || env?.DISCORD_BOT_TOKEN;
+  if (!botToken || !channelId) {
+    return { ok: false, error: 'DISCORD_TOKEN or channelId missing' };
+  }
+
+  let deletedOldMessageId = null;
+  try {
+    const rows = await fetchSupabase(env, 'ktm_settings', `key=eq.${RECRUIT_ENTRY_PANEL_KEY}&select=value`);
+    const oldMsgId = rows?.[0]?.value?.message_id;
+    const oldChannelId = rows?.[0]?.value?.channel_id || channelId;
+    if (oldMsgId) {
+      await sendDiscordMessage(`channels/${oldChannelId}/messages/${oldMsgId}`, botToken, 'DELETE').catch(() => {});
+      deletedOldMessageId = oldMsgId;
+    }
+  } catch (e) {
+    console.warn('[RecruitEntryPanel] 旧パネル取得/削除スキップ:', e?.message || e);
+  }
+
+  const res = await sendDiscordMessage(`channels/${channelId}/messages`, botToken, 'POST', buildRecruitEntryPanelPayload());
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    return { ok: false, error: `HTTP ${res.status}: ${detail.slice(0, 200)}`, deletedOldMessageId };
+  }
+  const sent = await res.json();
+
+  await fetchSupabase(
+    env,
+    'ktm_settings',
+    'on_conflict=key',
+    'POST',
+    {
+      key: RECRUIT_ENTRY_PANEL_KEY,
+      value: {
+        channel_id: channelId,
+        message_id: sent.id,
+        updated_at: new Date().toISOString(),
+      },
+      updated_at: new Date().toISOString(),
+    },
+    { Prefer: 'resolution=merge-duplicates,return=representation' }
+  ).catch((e) => {
+    console.warn('[RecruitEntryPanel] ktm_settings 保存失敗:', e?.message || e);
+  });
+
+  return { ok: true, messageId: sent.id, channelId, deletedOldMessageId };
+}
+
+/**
+ * 都度募集カード（プリセット／モーダル共通）を #募集 へ投稿し、DB台帳記録と末尾パネル更新を行う
+ */
+export async function postAdhocRecruitmentCard(env, {
+  userId,
+  ownerName,
+  ownerAvatarUrl = null,
+  mode,
+  time = '',
+  maxCount,
+  rankCondition = '',
+  memo = '',
+}) {
+  const botToken = env?.DISCORD_TOKEN || env?.DISCORD_BOT_TOKEN;
+  const normalizedMode = (mode === 'ノーマル' || mode === 'カスタム' || mode === 'ARAM') ? mode : 'ノーマル';
+  const resolvedMax = parseInt(maxCount, 10) || (normalizedMode === 'カスタム' ? 10 : 5);
+  const cleanRankCondition = String(rankCondition || '').trim();
+  const normalizedRankCondition = cleanRankCondition === '不問' ? '' : cleanRankCondition;
+
+  const playerRow = await fetchPlayerRow(env, userId).catch(() => null);
+  const badges = {};
+  const igns = {};
+  const lanes = {};
+  if (playerRow) {
+    badges[userId] = getPlayerActiveMark(playerRow);
+    if (playerRow.ign) igns[userId] = String(playerRow.ign).trim();
+    let pref = playerRow.role_preferences;
+    if (typeof pref === 'string') {
+      try { pref = JSON.parse(pref); } catch {}
+    }
+    if (pref?.primary && pref.primary !== '指定なし' && pref.primary !== 'なし') {
+      lanes[userId] = String(pref.primary).toUpperCase();
+    }
+  }
+
+  const metadata = {
+    mode: normalizedMode,
+    time: String(time || '').trim(),
+    maxCount: resolvedMax,
+    rankCondition: normalizedRankCondition,
+    memo: String(memo || '').trim(),
+    owner: userId,
+    ownerAvatarUrl: ownerAvatarUrl || undefined,
+    createdAt: new Date().toISOString(),
+    joined: [userId],
+    spectating: [],
+    roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null },
+    names: { [userId]: ownerName || '不明' },
+    badges,
+    igns,
+    lanes,
+  };
+
+  const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, botToken, 'POST', {
+    content: createMessageContent(metadata),
+    embeds: [createRecruitEmbed(metadata)],
+    components: createRecruitButtons(metadata),
+  });
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try { detail += `: ${(await res.clone().text()).slice(0, 200)}`; } catch {}
+    return { ok: false, detail, metadata };
+  }
+
+  let sentMessage = null;
+  try {
+    sentMessage = await res.clone().json();
+    const created = await createRecruitment(env, {
+      messageId: sentMessage.id,
+      channelId: CONFIG.RECRUIT_CHANNEL_ID,
+      ownerDiscordId: userId,
+      mode: normalizedMode,
+      maxCount: resolvedMax,
+      startAt: parseStartTime(metadata.time),
+    });
+    const recruitmentId = (Array.isArray(created) ? created[0]?.id : created?.id)
+      || (await getRecruitmentByMessageId(env, sentMessage.id).catch(() => null))?.id;
+    if (recruitmentId) {
+      await recordParticipant(env, {
+        recruitmentId,
+        discordId: userId,
+        userName: ownerName,
+        playerRow,
+        style: 'full',
+        dayKey: 'all',
+        lobby: 'all',
+        primaryLane: null,
+      });
+    }
+  } catch (e) {
+    console.error('recruitments テーブルへの記録に失敗しました（埋め込みメタデータ側は投稿済み）:', e);
+  }
+
+  await refreshRecruitEntryPanel(env).catch((e) => console.warn('末尾パネル再投稿エラー:', e));
+
+  try {
+    await fetchPortalAPI(env, '/api/push/notify-recruit', { mode: normalizedMode, time: metadata.time });
+  } catch {}
+
+  return { ok: true, messageId: sentMessage?.id || null, metadata };
+}

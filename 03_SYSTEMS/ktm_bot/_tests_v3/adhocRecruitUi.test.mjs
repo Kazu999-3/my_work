@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  createRecruitEmbed,
+  createRecruitButtons,
+  createMessageContent,
+  applyDayCardState,
+  buildDayRecruitEmbed,
+} from '../src/ui/embeds.js';
+import {
+  buildRecruitEntryPanelPayload,
+  buildRecruitPresetPickerPayload,
+  buildRecruitDetailModal,
+  refreshRecruitEntryPanel,
+} from '../src/utils/recruitEntryPanel.js';
+import { extractEntryLines } from '../src/utils/recruitmentStatus.js';
+
+test('末尾パネル・プリセット選択・細かく設定モーダルの構成確認', () => {
+  const panel = buildRecruitEntryPanelPayload();
+  assert.equal(panel.embeds[0].title, '🎮 募集を立てる');
+  assert.equal(panel.components.length, 2);
+  assert.deepEqual(
+    panel.components[0].components.map((c) => c.custom_id),
+    ['recruit_preset:normal_now', 'recruit_preset:normal_gold', 'recruit_preset:custom', 'recruit_preset:aram']
+  );
+  assert.equal(panel.components[1].components[0].custom_id, 'recruit_preset:detail');
+
+  const picker = buildRecruitPresetPickerPayload();
+  assert.equal(picker.flags, 64);
+  assert.equal(picker.components.length, 2);
+
+  const modal = buildRecruitDetailModal();
+  assert.equal(modal.custom_id, 'portal_recruit_modal');
+  assert.equal(modal.components.length, 5);
+  assert.equal(modal.components[3].components[0].custom_id, 'rank_condition');
+  assert.equal(modal.components[3].components[0].placeholder, '不問／ゴールド以下歓迎／同帯のみ');
+  assert.equal(modal.components[4].components[0].placeholder, '例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで');
+});
+
+test('都度募集カードの見た目・アバター・空き枠ハイライト・ランク条件・相対時刻・LoL ID・ボタン色', () => {
+  const meta = {
+    mode: 'ノーマル',
+    time: '21:00',
+    maxCount: 5,
+    rankCondition: 'ゴールド以下歓迎',
+    memo: 'エンジョイ勢歓迎',
+    owner: '111',
+    ownerAvatarUrl: 'https://cdn.discordapp.com/avatars/111/abc.png?size=128',
+    createdAt: '2026-12-16T00:00:00.000Z',
+    joined: ['111', '222', '333'],
+    spectating: [],
+    roles: { Top: '111', Jg: '222', Mid: '333', Adc: null, Sup: null },
+    names: { '111': 'かずき', '222': 'Aさん', '333': 'Bさん' },
+    igns: { '111': 'Kazuki#JP1' },
+  };
+
+  const content = createMessageContent(meta);
+  assert.match(content, /⏰ \*\*開始予定\*\*: <t:\d+:t>（<t:\d+:R>）/);
+
+  const freeTextMeta = { ...meta, time: '今から' };
+  assert.match(createMessageContent(freeTextMeta), /⏰ \*\*開始予定\*\*: 今から/);
+
+  const embed = createRecruitEmbed(meta);
+  assert.equal(embed.author.icon_url, 'https://cdn.discordapp.com/avatars/111/abc.png?size=128');
+  assert.match(embed.thumbnail.url, /1x1\.png\?metadata=/);
+  assert.match(embed.description, /空き×2・来てほしい：Adc／Sup/);
+  assert.match(embed.description, /🍀 ゴールド以下歓迎（参加制限なし）/);
+  assert.match(embed.description, /🏹 \*\*Adc\*\*: 🟩 \*\*空き\*\*/);
+  assert.match(embed.description, /<@111>（LoL: Kazuki#JP1）/);
+  assert.match(embed.description, /<@222>\n/);
+
+  const buttons = createRecruitButtons(meta);
+  const leaveBtn = buttons[0].components.find((c) => c.custom_id.startsWith('leave_recruit:'));
+  assert.equal(leaveBtn.style, 2); // 灰色
+  const manageSelect = buttons[2].components[0];
+  assert.equal(manageSelect.placeholder, '⚙️ 募集主メニュー（募集主のみ：編集・終了・削除…）');
+});
+
+test('定期カードのLoL ID表示は描画時のみ付与され、保存行・読み戻しに影響しない', () => {
+  const playerMap = new Map([
+    ['111', { discord_id: '111', ign: 'Kazuki#JP1', mmr: 1350 }],
+    ['222', { discord_id: '222', ign: '', mmr: 1600 }],
+  ]);
+  const baseLines = [
+    '- <@111> 🟢フル 🔰 【ゴールド】 【TOP】',
+    '- <@222> 🟢フル 【プラチナ】 【JG】',
+  ];
+
+  const embed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, baseLines, { playerMap });
+  assert.match(embed.fields[0].value, /<@222>/);
+  assert.equal(embed.fields[0].value.includes('（LoL:'), false);
+  assert.match(embed.fields[1].value, /<@111>（LoL: Kazuki#JP1）/);
+
+  // 保存行(baseLines)自体は汚れていない
+  assert.equal(baseLines[0].includes('LoL:'), false);
+
+  // もしカードテキストから読み戻しても（LoL: ... を含んだ行であっても）extractEntryLines がIDを正しく認識する
+  const extracted = extractEntryLines(embed.fields[1].value);
+  assert.equal(extracted.length, 1);
+  assert.match(extracted[0], /<@111>/);
+});
+
+test('refreshRecruitEntryPanel: 旧パネルを削除して末尾へ再投稿し、ktm_settingsへ保存する', async () => {
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const method = (opts?.method || 'GET').toUpperCase();
+    calls.push({ url: String(url), method, body: opts?.body ? JSON.parse(opts.body) : null });
+    if (String(url).includes('/rest/v1/ktm_settings') && method === 'GET') {
+      return new Response(JSON.stringify([{ value: { channel_id: 'ch-1', message_id: 'old-msg-1' } }]), { status: 200 });
+    }
+    if (String(url).includes('/messages/old-msg-1') && method === 'DELETE') {
+      return new Response(null, { status: 204 });
+    }
+    if (String(url).includes('/channels/ch-1/messages') && method === 'POST') {
+      return new Response(JSON.stringify({ id: 'new-msg-2' }), { status: 200 });
+    }
+    if (String(url).includes('/rest/v1/ktm_settings') && method === 'POST') {
+      return new Response(JSON.stringify([{ key: 'recruit_entry_panel' }]), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  };
+
+  try {
+    const env = { DISCORD_TOKEN: 'bot-tok', SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'key' };
+    const res = await refreshRecruitEntryPanel(env, 'ch-1');
+    assert.equal(res.ok, true);
+    assert.equal(res.deletedOldMessageId, 'old-msg-1');
+    assert.equal(res.messageId, 'new-msg-2');
+    assert.equal(calls.some((c) => c.method === 'DELETE' && c.url.includes('old-msg-1')), true);
+    assert.equal(calls.some((c) => c.method === 'POST' && c.url.includes('ktm_settings') && c.body.value.message_id === 'new-msg-2'), true);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

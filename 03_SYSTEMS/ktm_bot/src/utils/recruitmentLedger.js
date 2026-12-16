@@ -10,7 +10,7 @@ import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge, getPlayerAc
 import { RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier } from './recruitmentStatus.js';
 
 export const BAND_BOUNDARY_MMR = 1450;
-export const PLAYER_SELECT = 'discord_id,mmr,mmr_top,mmr_jg,mmr_mid,mmr_adc,mmr_sup,role_preferences,name,games_top,games_jg,games_mid,games_adc,games_sup,metadata,allow_higher,tier_promotion_pref,allow_lower_support';
+export const PLAYER_SELECT = 'discord_id,mmr,mmr_top,mmr_jg,mmr_mid,mmr_adc,mmr_sup,role_preferences,name,ign,games_top,games_jg,games_mid,games_adc,games_sup,metadata,allow_higher,tier_promotion_pref,allow_lower_support';
 
 /**
  * プレイヤー情報と参加形態から、DB（recruitment_participants）に保存する属性を決定する純粋関数
@@ -355,6 +355,7 @@ export function rebuildAdhocMetadataFromDb(metadata, activeParticipants, playerM
   const names = { ...nextMeta.names };
   const badges = { ...nextMeta.badges };
   const lanes = { ...nextMeta.lanes };
+  const igns = { ...(nextMeta.igns || {}) };
 
   for (const p of activeParticipants) {
     const id = p.discord_id;
@@ -363,6 +364,9 @@ export function rebuildAdhocMetadataFromDb(metadata, activeParticipants, playerM
 
     if (!badges[id] && playerRow) {
       badges[id] = getPlayerActiveMark(playerRow);
+    }
+    if (!igns[id] && playerRow?.ign) {
+      igns[id] = String(playerRow.ign).trim();
     }
     if (!lanes[id]) {
       lanes[id] = p.primary_lane || 'ALL';
@@ -385,6 +389,7 @@ export function rebuildAdhocMetadataFromDb(metadata, activeParticipants, playerM
   nextMeta.names = names;
   nextMeta.badges = badges;
   nextMeta.lanes = lanes;
+  nextMeta.igns = igns;
 
   // カスタム募集の場合、希望レーン順にソート
   if (nextMeta.mode === 'カスタム' && Array.isArray(nextMeta.joined) && nextMeta.joined.length > 1) {

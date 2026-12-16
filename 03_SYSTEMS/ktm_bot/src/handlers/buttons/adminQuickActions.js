@@ -4,6 +4,7 @@ import { handleLaneCommand, handleStatsCommand } from '../commands.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
+import { buildRecruitPresetPickerPayload, refreshRecruitEntryPanel } from '../../utils/recruitEntryPanel.js';
 
 // 管理メニュー・クイック募集・MMR初期化・勝敗ボタン
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -17,15 +18,8 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
     // resetPortal is not needed for buttons since they don't hold "selected" state, but we can still patch the message if we want, or do nothing.
     
     if (value === 'portal_recruit') return Response.json({
-      type: 9, data: {
-        title: "⚔️ 新規メンバー募集の設定", custom_id: "portal_recruit_modal",
-        components: [
-          { type: 1, components: [{ type: 4, custom_id: "mode", label: "モード", style: 1, value: "ノーマル", required: true }] },
-          { type: 1, components: [{ type: 4, custom_id: "time", label: "開始予定時刻", style: 1, required: false }] },
-          { type: 1, components: [{ type: 4, custom_id: "max", label: "最大人数", style: 1, value: "5", required: false }] },
-          { type: 1, components: [{ type: 4, custom_id: "memo", label: "一言メモ", style: 2, required: false }] }
-        ]
-      }
+      type: 4,
+      data: buildRecruitPresetPickerPayload(),
     });
     if (value === 'portal_stats') return handleStatsCommand(interaction, env, ctx);
     if (value === 'portal_lane') return handleLaneCommand(interaction, env, ctx);
@@ -107,6 +101,7 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
           });
           return;
         }
+        await refreshRecruitEntryPanel(env).catch(() => {});
 
         await patchInteractionResponse(quickAppId, quickToken, {
           content: `⚡ **${qMode}${qMax}人の募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**（時刻やメモは募集カードの「⚙️ 募集を編集」ボタンから後で設定できます）`

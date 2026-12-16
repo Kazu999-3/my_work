@@ -5,6 +5,25 @@ import {
   sortEntryLinesByLane,
 } from '../utils/recruitmentStatus.js';
 import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
+import { parseStartTime } from '../utils/helpers.js';
+
+function formatRankConditionLine(rankCondition) {
+  const cond = String(rankCondition || '').trim();
+  if (!cond || cond === '不問') return '';
+  const icon = cond.includes('ゴールド以下') ? '🍀' : '🏷️';
+  return `${icon} ${cond}（参加制限なし）`;
+}
+
+function appendIgnToDisplayLine(line, playerMap) {
+  if (!playerMap || !line) return line;
+  const m = String(line).match(/<@(\d+)>/);
+  if (!m) return line;
+  const id = m[1];
+  const row = playerMap instanceof Map ? playerMap.get(id) : playerMap?.[id];
+  const ign = row?.ign ? String(row.ign).trim() : '';
+  if (!ign || line.includes('（LoL:')) return line;
+  return line.replace(`<@${id}>`, `<@${id}>（LoL: ${ign}）`);
+}
 
 function renderProgressBar(current, max) {
   const totalBlocks = 10;
@@ -59,9 +78,27 @@ export function createRecruitEmbed(metadata, tierLine) {
     bannerText = `進捗: \`${progressBar}\` (あと**${remaining}**名募集中)\n\n`;
   }
 
+  const extraBannerLines = [];
+  if (metadata.mode === 'ノーマル' && !isFull) {
+    const openRoles = ['Top', 'Jg', 'Mid', 'Adc', 'Sup'].filter((r) => !(metadata.roles && metadata.roles[r]));
+    if (openRoles.length > 0) {
+      extraBannerLines.push(`空き×${openRoles.length}・来てほしい：${openRoles.join('／')}`);
+    }
+  }
+  const rankConditionLine = formatRankConditionLine(metadata.rankCondition);
+  if (rankConditionLine) {
+    extraBannerLines.push(rankConditionLine);
+  }
+  if (extraBannerLines.length > 0) {
+    bannerText = bannerText.replace(/\n\n$/, `\n${extraBannerLines.join('\n')}\n\n`);
+  }
+
   return {
     title,
-    author: { name: `👤 募集主: ${ownerName}` },
+    author: {
+      name: `👤 募集主: ${ownerName}`,
+      ...(metadata.ownerAvatarUrl ? { icon_url: metadata.ownerAvatarUrl } : {}),
+    },
     description: bannerText + renderRoles(metadata) + (tierLine ? `\n\n${tierLine}` : '') + customGuide,
     color: isFull ? RECRUITMENT_COLORS.confirmed : (isAlmostFull ? 0xe67e22 : RECRUITMENT_COLORS.recruiting),
     thumbnail: { url: pixelUrl },
@@ -77,17 +114,18 @@ export function renderRoles(data) {
 
   // 指示文41: 都度募集カードでは参加者バッジのアイコンを一切出さない（内部データは残し表示のみ非表示）
   const getMark = (_id) => '';
+  const getIgn = (id) => (data.igns && data.igns[id] ? `（LoL: ${data.igns[id]}）` : '');
 
   if (data.mode === 'ノーマル') {
     lines.push("🟦 **希望ポジション (ROLES)**");
     ['Top', 'Jg', 'Mid', 'Adc', 'Sup'].forEach(r => {
       const pId = data.roles ? data.roles[r] : null;
-      lines.push(`${icons[r]} **${r}**: ${pId ? `<@${pId}>${getMark(pId)}` : "◽ *(空き)*"}`);
+      lines.push(`${icons[r]} **${r}**: ${pId ? `<@${pId}>${getIgn(pId)}${getMark(pId)}` : "🟩 **空き**"}`);
     });
     const pooled = data.joined.filter(id => !(data.roles && Object.values(data.roles).includes(id)));
     if (pooled.length > 0) {
       lines.push("\n👥 **ロール未定・参加者:**");
-      pooled.forEach(id => lines.push(`- <@${id}>${getMark(id)}`));
+      pooled.forEach(id => lines.push(`- <@${id}>${getIgn(id)}${getMark(id)}`));
     }
   } else {
     lines.push(`👥 **参加メンバー一覧 (${data.joined.length}/${data.maxCount || (isCustom ? 10 : 5)}人)**`);
@@ -95,7 +133,7 @@ export function renderRoles(data) {
       if (!isCustom || !data.lanes || !data.lanes[id] || data.lanes[id] === 'ALL') return '';
       return ` 【${data.lanes[id]}】`;
     };
-    data.joined.forEach((id, i) => lines.push(`\`${String(i + 1).padStart(2, '0')}.\` <@${id}>${getMark(id)}${getLaneBadge(id)}`));
+    data.joined.forEach((id, i) => lines.push(`\`${String(i + 1).padStart(2, '0')}.\` <@${id}>${getIgn(id)}${getMark(id)}${getLaneBadge(id)}`));
     const targetMax = data.maxCount || (isCustom ? 10 : 5);
     for (let i = data.joined.length + 1; i <= targetMax; i++) {
       lines.push(`\`${String(i).padStart(2, '0')}.\` ◽ *(募集中)*`);
@@ -106,7 +144,7 @@ export function renderRoles(data) {
   if (data.spectating && data.spectating.length > 0) {
     const specHeader = isCustom ? "👁️ **見学・補欠メンバー**" : "👁️ **見学・応援**";
     lines.push(`\n${specHeader}`);
-    data.spectating.forEach(id => lines.push(`- <@${id}>${getMark(id)}`));
+    data.spectating.forEach(id => lines.push(`- <@${id}>${getIgn(id)}${getMark(id)}`));
   }
   return lines.join('\n');
 }
@@ -139,7 +177,7 @@ export function createRecruitButtons(metadata) {
         {
           type: 2,
           label: "❌ 辞退",
-          style: 4, // 赤
+          style: 2, // 灰（参加ボタンの緑だけ目立たせる）
           custom_id: `leave_recruit:${metadata.owner}`,
         },
       ],
@@ -195,7 +233,7 @@ export function createRecruitButtons(metadata) {
     components: [{
       type: 3,
       custom_id: `recruit_manage:${metadata.owner}`,
-      placeholder: "⚙️ 募集主メニュー（編集・終了・削除…）",
+      placeholder: "⚙️ 募集主メニュー（募集主のみ：編集・終了・削除…）",
       min_values: 0,
       max_values: 1,
       options: manageOptions,
@@ -313,7 +351,13 @@ export function createMessageContent(metadata) {
     lines.push(`<@&${CONFIG.NOTIFICATION_ROLE_ID}>`);
   }
   if (metadata.time) {
-    lines.push(`⏰ **開始予定**: ${metadata.time}`);
+    const startIso = parseStartTime(metadata.time);
+    if (startIso) {
+      const unix = Math.floor(Date.parse(startIso) / 1000);
+      lines.push(`⏰ **開始予定**: <t:${unix}:t>（<t:${unix}:R>）`);
+    } else {
+      lines.push(`⏰ **開始予定**: ${metadata.time}`);
+    }
   }
   if (metadata.memo) {
     lines.push(`💬 **メモ**: ${metadata.memo}`);
@@ -380,9 +424,10 @@ function formatLinesSafe(lines) {
   return out.join('\n');
 }
 
-function renderEntryList(lines, status) {
+function renderEntryList(lines, status, playerMap) {
   if (!lines || lines.length === 0) return '🎪 最初の一人募集中！1戦だけでも気軽にどうぞ';
 
+  const withIgn = (l) => appendIgnToDisplayLine(l, playerMap);
   const b = status?.breakdown;
   if (b && (b.hasBreakdown || b.hasSpectator)) {
     const sections = [];
@@ -400,17 +445,17 @@ function renderEntryList(lines, status) {
 
     // 1. 第1戦から（フル参加者 ＋ 1戦のみ参加者）
     if (b.match1Lines && b.match1Lines.length > 0) {
-      sections.push(`**第1戦から（${b.match1Count}/${status.capacity}名）**\n${b.match1Lines.map(pairSuffix).join('\n')}`);
+      sections.push(`**第1戦から（${b.match1Count}/${status.capacity}名）**\n${b.match1Lines.map(pairSuffix).map(withIgn).join('\n')}`);
     }
 
     // 2. 2戦目から合流（途中参加者）
     if (b.match2LateLines && b.match2LateLines.length > 0) {
-      sections.push(`**2戦目から合流（${b.match2LateLines.length}名）**\n${b.match2LateLines.map(stripLate).join('\n')}`);
+      sections.push(`**2戦目から合流（${b.match2LateLines.length}名）**\n${b.match2LateLines.map(stripLate).map(withIgn).join('\n')}`);
     }
 
     // 3. 観戦希望
     if (b.spectatorLines && b.spectatorLines.length > 0) {
-      sections.push(`**観戦希望（${b.spectatorTotal}名）**\n${b.spectatorLines.map(toSuffix).join('\n')}`);
+      sections.push(`**観戦希望（${b.spectatorTotal}名）**\n${b.spectatorLines.map(toSuffix).map(withIgn).join('\n')}`);
     }
 
     if (sections.length > 0) {
@@ -421,15 +466,16 @@ function renderEntryList(lines, status) {
     }
   }
 
-  const cleaned = sortEntryLinesByLane((b?.eligibleLines || lines).map(cleanEntryLine));
+  const cleaned = sortEntryLinesByLane((b?.eligibleLines || lines).map(cleanEntryLine)).map(withIgn);
   return formatLinesSafe(cleaned);
 }
 
-function renderLobbyList(lobbyStatus, emptyMessage = '▫ まだエントリーはありません') {
+function renderLobbyList(lobbyStatus, emptyMessage = '▫ まだエントリーはありません', playerMap) {
   if (!lobbyStatus || lobbyStatus.eligibleTotal === 0) {
     return emptyMessage;
   }
 
+  const withIgn = (l) => appendIgnToDisplayLine(l, playerMap);
   const b = lobbyStatus;
   if (b.hasBreakdown) {
     const sections = [];
@@ -445,10 +491,10 @@ function renderLobbyList(lobbyStatus, emptyMessage = '▫ まだエントリー�
     const pairSuffix = (l) => (isPairLine(l) ? toSuffix(l) : l);
 
     if (b.match1Lines && b.match1Lines.length > 0) {
-      sections.push(`**第1戦から**\n${b.match1Lines.map(pairSuffix).join('\n')}`);
+      sections.push(`**第1戦から**\n${b.match1Lines.map(pairSuffix).map(withIgn).join('\n')}`);
     }
     if (b.match2LateLines && b.match2LateLines.length > 0) {
-      sections.push(`**2戦目から合流**\n${b.match2LateLines.map(stripLate).join('\n')}`);
+      sections.push(`**2戦目から合流**\n${b.match2LateLines.map(stripLate).map(withIgn).join('\n')}`);
     }
     if (sections.length > 0) {
       const groupedText = sections.join('\n\n');
@@ -458,14 +504,15 @@ function renderLobbyList(lobbyStatus, emptyMessage = '▫ まだエントリー�
     }
   }
 
-  const cleaned = sortEntryLinesByLane((lobbyStatus.eligibleLines || []).map(cleanEntryLine));
+  const cleaned = sortEntryLinesByLane((lobbyStatus.eligibleLines || []).map(cleanEntryLine)).map(withIgn);
   return formatLinesSafe(cleaned);
 }
 
-function renderSpectatorList(spectatorStatus) {
+function renderSpectatorList(spectatorStatus, playerMap) {
   if (!spectatorStatus || spectatorStatus.total === 0) return '';
   const lines = (spectatorStatus.lines || []).map((l) => {
-    return l.replace(/^- (?:👀【観戦】)?/, '- ').replace(/(?:（観戦希望）)?$/, '') + '（観戦希望）';
+    const base = l.replace(/^- (?:👀【観戦】)?/, '- ').replace(/(?:（観戦希望）)?$/, '') + '（観戦希望）';
+    return appendIgnToDisplayLine(base, playerMap);
   });
   return formatLinesSafe(lines);
 }
@@ -514,7 +561,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     embed.fields = [
       {
         name: fieldTitle,
-        value: renderEntryList(lines, status),
+        value: renderEntryList(lines, status, options?.playerMap),
         inline: false,
       },
     ];
@@ -528,12 +575,12 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     embed.fields = [
       {
         name: formatLobbyHeader('💎', '上位帯ロビー'),
-        value: renderLobbyList(high, '💎 最初の一人募集中！'),
+        value: renderLobbyList(high, '💎 最初の一人募集中！', options?.playerMap),
         inline: false,
       },
       {
         name: formatLobbyHeader('🍀', '中初級帯ロビー'),
-        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します'),
+        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します', options?.playerMap),
         inline: false,
       },
     ];
@@ -541,7 +588,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     if (spec && spec.total > 0) {
       embed.fields.push({
         name: `👀 観戦希望 (${spec.total}名)`,
-        value: renderSpectatorList(spec),
+        value: renderSpectatorList(spec, options?.playerMap),
         inline: false,
       });
     }

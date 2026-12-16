@@ -5,6 +5,7 @@ import { handleButtonInteraction } from './handlers/components.js';
 import { handleModalSubmit } from './handlers/modals.js';
 import { handleScheduledEvent } from './handlers/scheduled.js';
 import { syncPeriodicCardContents } from './handlers/jobs/periodicCards.js';
+import { refreshRecruitEntryPanel } from './utils/recruitEntryPanel.js';
 import { notifyAdminError } from './utils/alert.js';
 import { checkPendingIntros } from './handlers/jobs/introWatcher.js';
 
@@ -56,6 +57,27 @@ export default {
       try {
         const results = await syncPeriodicCardContents({ ...env, DISCORD_TOKEN });
         return new Response(JSON.stringify({ ok: true, results }, null, 2), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: e.message }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+
+    // #募集 チャンネル末尾の入口パネルを初回投稿・最新化するワンショットエンドポイント
+    if (url.pathname === '/sync-recruit-entry-panel') {
+      const expectedSecret = env.BOT_TRIGGER_KEY;
+      const providedSecret = extractTriggerSecret(request, url);
+      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      try {
+        const result = await refreshRecruitEntryPanel({ ...env, DISCORD_TOKEN });
+        return new Response(JSON.stringify(result, null, 2), {
+          status: result.ok ? 200 : 500,
           headers: { 'Content-Type': 'application/json' },
         });
       } catch (e) {
