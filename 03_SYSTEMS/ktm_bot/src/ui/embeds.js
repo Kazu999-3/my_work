@@ -113,8 +113,8 @@ export function renderRoles(data) {
     });
     const pooled = data.joined.filter(id => !(data.roles && Object.values(data.roles).includes(id)));
     if (pooled.length > 0) {
-      const fillMembers = pooled.map(id => `<@${id}>${getIgn(id)}${getMark(id)}`).join('、');
-      lines.push(`🎲 **FILL**: ${fillMembers}`);
+      lines.push('🎲 **FILL**:');
+      pooled.forEach(id => lines.push(`　<@${id}>${getIgn(id)}${getMark(id)}`));
     }
   } else {
     lines.push(`👥 **参加メンバー一覧 (${data.joined.length}/${data.maxCount || (isCustom ? 10 : 5)}人)**`);

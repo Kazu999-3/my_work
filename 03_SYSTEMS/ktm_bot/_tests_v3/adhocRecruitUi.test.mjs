@@ -118,7 +118,7 @@ test('都度募集カードの見た目・アバター・空き枠ハイライ�
     roles: { Top: '111', Jg: null, Mid: null, Adc: null, Sup: null },
     igns: { '111': 'Kazuki#JP1', '444': 'sutaro#9944', '555': 'show#JP000' },
   });
-  assert.match(fillEmbed.description, /🎲 \*\*FILL\*\*: <@444>（LoL: sutaro#9944）、<@555>（LoL: show#JP000）/);
+  assert.match(fillEmbed.description, /🎲 \*\*FILL\*\*:\n　<@444>（LoL: sutaro#9944）\n　<@555>（LoL: show#JP000）/);
   assert.equal(fillEmbed.description.includes('ロール未定・参加者'), false);
 
   const customEmbed = createRecruitEmbed({

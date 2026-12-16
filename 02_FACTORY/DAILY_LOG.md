@@ -1,5 +1,12 @@
 ## 📅 2026-12-16（火）
 
+### 🎲 【03_SYSTEMS】都度募集カード FILL 表示を1人1行へ変更（20:58 JST）
+
+**概要**:
+横並びで名前が折り返して割れる問題を解消するため、[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js) `renderRoles()` の `🎲 **FILL**:` 配下を全角スペースインデントの1人1行表示に変更した（`node --check` 通過、`_tests_v3/*.test.mjs` **36/36 合格**）。
+
+---
+
 ### 🔧 【03_SYSTEMS】都度募集編集時の `start_at` 同期修正 ＆ 誤クローズ募集の復元（20:42 JST）
 
 **概要**:
