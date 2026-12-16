@@ -1,5 +1,20 @@
 ## 📅 2026-12-16（火）
 
+### ⏰ 【03_SYSTEMS】都度募集プリセットに「開始時刻選択ステップ」を追加（18:05 JST）
+
+**概要**:
+プリセット押下即投稿による「今から開始」誤認を防ぐため、プリセット押下後に本人限定の開始時刻選択ステップを挟み、時刻選択時に1回だけ投稿＋ロールメンションするよう変更した。
+
+1. **開始時刻選択UI（[`recruitEntryPanel.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitEntryPanel.js)）**:
+   - `buildRecruitTimePickerPayload()` で「🚀 集まり次第」「🕘 21:00」「🕙 22:00」「🕚 23:00」（現在JST時刻を過ぎたものは自動除外）「✏️ 時刻を指定」（プリセットのモード/人数/ランク条件を引き継いだモーダル起動）をエフェメラル表示。
+   - 「集まり次第」は `⏰ **開始予定**: 集まり次第` で投稿し、自動クローズは投稿時刻+3時間基準。時刻指定時は `<t:unix:t>（<t:unix:R>）` 表示＋開始時刻+3時間基準。
+2. **ハンドラ配線（[`portalBasics.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/portalBasics.js)）**:
+   - `recruit_preset:` で時刻選択を表示し、`recruit_time:` でカード投稿＋ロールメンションを実行。
+3. **検証**:
+   - `node --check` 通過、[`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs) を含む `_tests_v3/*.test.mjs` **34/34 合格**。
+
+---
+
 ### 🧹 【03_SYSTEMS】都度募集カードの表示整理・3時間自動クローズ（5分相乗り）実装（15:40 JST）
 
 **概要**:

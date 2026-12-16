@@ -16,7 +16,7 @@ export const RECRUIT_PRESETS = {
     style: 1,
     mode: 'ノーマル',
     maxCount: 5,
-    time: '今から',
+    time: '集まり次第',
     rankCondition: '',
     memo: '',
   },
@@ -26,7 +26,7 @@ export const RECRUIT_PRESETS = {
     style: 3,
     mode: 'ノーマル',
     maxCount: 5,
-    time: '今から',
+    time: '集まり次第',
     rankCondition: 'ゴールド以下歓迎',
     memo: '',
   },
@@ -36,7 +36,7 @@ export const RECRUIT_PRESETS = {
     style: 1,
     mode: 'カスタム',
     maxCount: 10,
-    time: '今から',
+    time: '集まり次第',
     rankCondition: '',
     memo: '',
   },
@@ -46,7 +46,7 @@ export const RECRUIT_PRESETS = {
     style: 2,
     mode: 'ARAM',
     maxCount: 5,
-    time: '今から',
+    time: '集まり次第',
     rankCondition: '',
     memo: '',
   },
@@ -100,8 +100,8 @@ export function buildRecruitEntryPanelPayload() {
       {
         title: '🎮 募集を立てる',
         description:
-          '下のボタンから **入力なしですぐに募集** を立てられます！\n' +
-          '時刻・人数・メモなどを指定したい場合は **「⚙️ 細かく設定」** を押してください。',
+          '下のボタンから **募集の種類と開始時刻を選ぶだけ** で募集を立てられます！\n' +
+          '細かく設定したい場合は **「⚙️ 細かく設定」** を押してください。',
         color: 0x3498db,
         footer: { text: '投稿後もカード下の「募集主メニュー」から時刻やメモを変更できます' },
       },
@@ -112,13 +112,45 @@ export function buildRecruitEntryPanelPayload() {
 
 export function buildRecruitPresetPickerPayload() {
   return {
-    content: '🎮 **募集の種類を選んでください**（プリセットは押すと即投稿されます）',
+    content: '🎮 **募集の種類を選んでください**（次に開始時刻を選択します）',
     components: buildRecruitPresetRows(),
     flags: 64,
   };
 }
 
-export function buildRecruitDetailModal() {
+/**
+ * プリセット押下時に本人のみへ表示する開始時刻選択パネル（既に過ぎた時刻は除外）
+ */
+export function buildRecruitTimePickerPayload(presetKey, now = new Date()) {
+  const preset = RECRUIT_PRESETS[presetKey];
+  const jstNow = new Date(now.getTime() + 9 * 3600 * 1000);
+  const currentMinutes = jstNow.getUTCHours() * 60 + jstNow.getUTCMinutes();
+
+  const timeCandidates = [
+    { label: '🕘 21:00', code: '2100', minutes: 21 * 60 },
+    { label: '🕙 22:00', code: '2200', minutes: 22 * 60 },
+    { label: '🕚 23:00', code: '2300', minutes: 23 * 60 },
+  ].filter((t) => t.minutes > currentMinutes);
+
+  const buttons = [
+    { type: 2, label: '🚀 集まり次第', style: 3, custom_id: `recruit_time:${presetKey}:asap` },
+    ...timeCandidates.map((t) => ({
+      type: 2,
+      label: t.label,
+      style: 1,
+      custom_id: `recruit_time:${presetKey}:${t.code}`,
+    })),
+    { type: 2, label: '✏️ 時刻を指定', style: 2, custom_id: `recruit_time:${presetKey}:custom` },
+  ];
+
+  return {
+    content: `⏰ **【${preset?.label || '募集'}】開始時刻を選んでください**\n選択した時点で <#${CONFIG.RECRUIT_CHANNEL_ID}> に募集が投稿されます。`,
+    components: [{ type: 1, components: buttons }],
+    flags: 64,
+  };
+}
+
+export function buildRecruitDetailModal(preset = null) {
   return {
     title: '⚔️ メンバー募集の作成',
     custom_id: 'portal_recruit_modal',
@@ -126,31 +158,69 @@ export function buildRecruitDetailModal() {
       {
         type: 1,
         components: [
-          { type: 4, custom_id: 'mode', label: 'ゲームモード', style: 1, placeholder: 'ノーマル / カスタム / ARAM', required: true },
+          {
+            type: 4,
+            custom_id: 'mode',
+            label: 'ゲームモード',
+            style: 1,
+            placeholder: 'ノーマル / カスタム / ARAM',
+            ...(preset?.mode ? { value: preset.mode } : {}),
+            required: true,
+          },
         ],
       },
       {
         type: 1,
         components: [
-          { type: 4, custom_id: 'time', label: '開始予定時刻', style: 1, placeholder: '21:00〜 / 今から', required: false },
+          {
+            type: 4,
+            custom_id: 'time',
+            label: '開始予定時刻',
+            style: 1,
+            placeholder: '21:00〜 / 集まり次第',
+            required: false,
+          },
         ],
       },
       {
         type: 1,
         components: [
-          { type: 4, custom_id: 'max', label: '募集人数 (通常は 5 または 10)', style: 1, placeholder: '5 or 10', required: false },
+          {
+            type: 4,
+            custom_id: 'max',
+            label: '募集人数 (通常は 5 または 10)',
+            style: 1,
+            placeholder: '5 or 10',
+            ...(preset?.maxCount ? { value: String(preset.maxCount) } : {}),
+            required: false,
+          },
         ],
       },
       {
         type: 1,
         components: [
-          { type: 4, custom_id: 'rank_condition', label: 'ランク条件（任意）', style: 1, placeholder: '不問／ゴールド以下歓迎／同帯のみ', required: false },
+          {
+            type: 4,
+            custom_id: 'rank_condition',
+            label: 'ランク条件（任意）',
+            style: 1,
+            placeholder: '不問／ゴールド以下歓迎／同帯のみ',
+            ...(preset?.rankCondition ? { value: preset.rankCondition } : {}),
+            required: false,
+          },
         ],
       },
       {
         type: 1,
         components: [
-          { type: 4, custom_id: 'memo', label: '一言メモ', style: 1, placeholder: '例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで', required: false },
+          {
+            type: 4,
+            custom_id: 'memo',
+            label: '一言メモ',
+            style: 1,
+            placeholder: '例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで',
+            required: false,
+          },
         ],
       },
     ],

@@ -9,8 +9,10 @@ import {
   buildDayRecruitEmbed,
 } from '../src/ui/embeds.js';
 import {
+  RECRUIT_PRESETS,
   buildRecruitEntryPanelPayload,
   buildRecruitPresetPickerPayload,
+  buildRecruitTimePickerPayload,
   buildRecruitDetailModal,
   refreshRecruitEntryPanel,
 } from '../src/utils/recruitEntryPanel.js';
@@ -38,6 +40,38 @@ test('末尾パネル・プリセット選択・細かく設定モーダルの�
   assert.equal(modal.components[3].components[0].custom_id, 'rank_condition');
   assert.equal(modal.components[3].components[0].placeholder, '不問／ゴールド以下歓迎／同帯のみ');
   assert.equal(modal.components[4].components[0].placeholder, '例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで');
+
+  // 18:00 JST (09:00 UTC): 21:00, 22:00, 23:00 すべて表示
+  const picker18 = buildRecruitTimePickerPayload('normal_now', new Date('2026-12-16T09:00:00Z'));
+  assert.equal(picker18.flags, 64);
+  assert.deepEqual(
+    picker18.components[0].components.map((c) => c.custom_id),
+    [
+      'recruit_time:normal_now:asap',
+      'recruit_time:normal_now:2100',
+      'recruit_time:normal_now:2200',
+      'recruit_time:normal_now:2300',
+      'recruit_time:normal_now:custom',
+    ]
+  );
+
+  // 21:30 JST (12:30 UTC): 21:00 は過ぎているので非表示
+  const picker2130 = buildRecruitTimePickerPayload('normal_gold', new Date('2026-12-16T12:30:00Z'));
+  assert.deepEqual(
+    picker2130.components[0].components.map((c) => c.custom_id),
+    [
+      'recruit_time:normal_gold:asap',
+      'recruit_time:normal_gold:2200',
+      'recruit_time:normal_gold:2300',
+      'recruit_time:normal_gold:custom',
+    ]
+  );
+
+  // プリセット引き継ぎモーダル
+  const prefilled = buildRecruitDetailModal(RECRUIT_PRESETS.normal_gold);
+  assert.equal(prefilled.components[0].components[0].value, 'ノーマル');
+  assert.equal(prefilled.components[2].components[0].value, '5');
+  assert.equal(prefilled.components[3].components[0].value, 'ゴールド以下歓迎');
 });
 
 test('都度募集カードの見た目・アバター・空き枠ハイライト・ランク条件・相対時刻・LoL ID・ボタン色', () => {
@@ -60,8 +94,8 @@ test('都度募集カードの見た目・アバター・空き枠ハイライ�
   const content = createMessageContent(meta);
   assert.match(content, /⏰ \*\*開始予定\*\*: <t:\d+:t>（<t:\d+:R>）/);
 
-  const freeTextMeta = { ...meta, time: '今から' };
-  assert.match(createMessageContent(freeTextMeta), /⏰ \*\*開始予定\*\*: 今から/);
+  const freeTextMeta = { ...meta, time: '集まり次第' };
+  assert.match(createMessageContent(freeTextMeta), /⏰ \*\*開始予定\*\*: 集まり次第/);
 
   const embed = createRecruitEmbed(meta);
   assert.equal(embed.author.icon_url, 'https://cdn.discordapp.com/avatars/111/abc.png?size=128');

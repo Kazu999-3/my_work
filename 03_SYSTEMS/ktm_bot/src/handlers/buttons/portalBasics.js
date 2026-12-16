@@ -7,6 +7,7 @@ import { getPlaystyleEmbed, getPlaystyleComponents } from '../../ui/embeds.js';
 import {
   RECRUIT_PRESETS,
   buildRecruitPresetPickerPayload,
+  buildRecruitTimePickerPayload,
   buildRecruitDetailModal,
   postAdhocRecruitmentCard,
   getDiscordAvatarUrl,
@@ -89,6 +90,32 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
       return Response.json({ type: 4, data: { content: '⚠️ 不明な募集プリセットです。', flags: 64 } });
     }
 
+    return Response.json({
+      type: 4,
+      data: buildRecruitTimePickerPayload(presetKey),
+    });
+  }
+
+  if (customId.startsWith('recruit_time:')) {
+    const [, presetKey, timeCode] = customId.split(':');
+    const preset = RECRUIT_PRESETS[presetKey];
+    if (!preset) {
+      return Response.json({ type: 4, data: { content: '⚠️ 不明な募集プリセットです。', flags: 64 } });
+    }
+
+    if (timeCode === 'custom') {
+      return Response.json({
+        type: 9,
+        data: buildRecruitDetailModal(preset),
+      });
+    }
+
+    const selectedTime = timeCode === 'asap'
+      ? '集まり次第'
+      : /^\d{4}$/.test(timeCode || '')
+        ? `${timeCode.slice(0, 2)}:${timeCode.slice(2)}`
+        : '集まり次第';
+
     const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || '不明';
     const ownerAvatarUrl = getDiscordAvatarUrl(interaction.member || interaction.user);
 
@@ -98,7 +125,7 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
         ownerName,
         ownerAvatarUrl,
         mode: preset.mode,
-        time: preset.time,
+        time: selectedTime,
         maxCount: preset.maxCount,
         rankCondition: preset.rankCondition,
         memo: preset.memo,
@@ -107,9 +134,10 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
       if (!result.ok) {
         await patchInteractionResponse(appId, token, {
           content: `❌ **募集の投稿に失敗しました**（${result.detail}）\n※募集は作成されていません。時間をおいてもう一度お試しください。`,
+          components: [],
         }).catch(() => {});
         await notifyAdminError(env, new Error(`プリセット募集カードの投稿に失敗: ${result.detail}`), {
-          action: `recruit_preset:${presetKey}`,
+          action: `recruit_time:${presetKey}:${timeCode}`,
           userId,
         });
         return;
@@ -117,11 +145,18 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
 
       const rankText = preset.rankCondition ? ` / ${preset.rankCondition}` : '';
       await patchInteractionResponse(appId, token, {
-        content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${preset.mode} / ${preset.time || '時間未指定'} / 最大${preset.maxCount}名${rankText}`,
+        content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${preset.mode} / ${selectedTime} / 最大${preset.maxCount}名${rankText}`,
+        components: [],
       }).catch(() => {});
     })());
 
-    return Response.json({ type: 5, data: { flags: 64 } });
+    return Response.json({
+      type: 7,
+      data: {
+        content: '⌛ 募集を投稿しています...',
+        components: [],
+      },
+    });
   }
 
   // 👑 全機能ポータルパネルの表示（エフェメラル）
