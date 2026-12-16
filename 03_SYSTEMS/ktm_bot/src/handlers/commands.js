@@ -367,12 +367,12 @@ export async function handleRolesCommand(interaction, env, ctx) {
 }
 
 export async function handleWelcomeCommand(interaction, env, ctx) {
-  const { getWelcomeContent, getWelcomeComponents } = await import('../ui/embeds.js');
+  const { getWelcomeEmbed, getWelcomeComponents } = await import('../ui/embeds.js');
   const portalUrl = getPortalUrl(env);
   return Response.json({
     type: 4,
     data: {
-      content: getWelcomeContent(),
+      embeds: [getWelcomeEmbed(portalUrl)],
       components: getWelcomeComponents(portalUrl)
     }
   });

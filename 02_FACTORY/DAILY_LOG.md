@@ -1,5 +1,33 @@
 ## 📅 2026-12-16（火）
 
+### 🏗️ 【03_SYSTEMS / 04_PORTAL】Discordサーバー再設計（第1弾）実装（15:05 JST）
+
+**概要**:
+中初級帯の参加促進とBot導線・状態可視化のため、「🎯 誘ってほしい」ロール新設、`#はじめに` バナー画像設定、`#定期カスタム` チャンネルトピック自動更新（案A）を実装した。
+
+1. **「🎯 誘ってほしい」ロール新設（[`discordRoleSync.ts`](file:///d:/my_work/04_PORTAL/src/lib/discordRoleSync.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/player/playstyle/route.ts), [`discordRoles.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/discordRoles.js), [`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js), [`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js)）**:
+   - `invite_me` キーで Portal のロール同期定義・API と Bot のプレイスタイル設定パネルの両方を揃えた。
+   - 土曜17:00リマインド時、中初級帯が不足している場合のみ `invite_me` ロールへ週1回だけメンションする `buildInviteMeReminderLine()` と `ktm_settings`（`invite_me_weekly_notify`）記録を実装。
+2. **`#はじめに` バナー画像＋ボタン整理（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js), [`commands.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/commands.js)）**:
+   - [`ktm-welcome-banner.png`](file:///d:/my_work/04_PORTAL/public/banners/ktm-welcome-banner.png) を公開対象に組み込み、`getWelcomeEmbed()` で `embed.image` を設定して `/welcome` で投稿するよう更新（ボタン順は既存の `募集通知 → プレイスタイル → 募集開始` を維持）。
+3. **`#定期カスタム` チャンネルトピック自動更新（[`periodicChannelTopic.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/periodicChannelTopic.js)）**:
+   - 実カード集計に連動したトピック文言生成（`buildPeriodicChannelTopic()`）と、10分クールダウン＋同文言スキップ＋429時サイレントスキップを備えた `syncPeriodicChannelTopic()` を実装し、参加ボタン押下・定期投稿・17:00リマインドに配線した。
+4. **検証**:
+   - `ktm_bot`: `node --check` 通過、[`discordRedesignPhase1.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/discordRedesignPhase1.test.mjs) を含む `_tests_v3/*.test.mjs` **33/33 合格**。
+
+**捨てた案**: Bot プレゼンス（Gateway WebSocket）によるステータス更新 → Cloudflare Workers（HTTP Interactions）構成では常時接続を維持できないため、REST API で完結しレート制限保護しやすいチャンネルトピック自動更新（案A）を採用した。
+
+**再利用可能な3行ナレッジ**:
+1. Discord チャンネルトピック更新（10分間2回制限）は、`ktm_settings` に `{ topic, updated_at }` を保存して「同文言スキップ＋10分クールダウン＋429時サイレントスキップ」を挟むと安全に自動化できる。
+2. `PlaystyleRoleKey` のように Bot と Portal で別々にデプロイされる定義は、`discordRoles.js` と `discordRoleSync.ts`＋`api/player/playstyle/route.ts` の3箇所を同時に揃える必要がある。
+3. 週1回限りのロールメンションは、`ktm_settings` に `week_key`（土曜の `startAtIso`）を記録して比較するだけで追加テーブル無しに二重送信を防げる。
+
+- `[要検証]`: 運営による Portal 管理画面からのロール同期実行（`🎯 誘ってほしい` ロール生成）、`#はじめに` での `/welcome` 再投稿、および Bot 説明文（Developer Portal）の更新。
+- `[継続ウォッチ]`: 土曜17:00リマインドでの「誘ってほしい」ロールメンション実動と `#定期カスタム` トピック更新。
+- `[発信候補]`: なし。
+
+---
+
 ### 🎮 【03_SYSTEMS】都度募集の入口パネル常設・プリセット化・見た目刷新・LoL ID表示（14:45 JST）
 
 **概要**:

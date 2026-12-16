@@ -34,4 +34,5 @@ export const PLAYSTYLE_ROLE_NAMES = {
   aram: '❄️ ARAM・サクッと勢',
   casual: '☕ エンジョイ・まったり',
   learner: '📖 教わりたい',
+  invite_me: '🎯 誘ってほしい',
 };

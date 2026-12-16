@@ -280,6 +280,15 @@ export function getWelcomeContent() {
   ].join('\n');
 }
 
+export function getWelcomeEmbed(portalUrl = CONFIG.PORTAL_URL) {
+  const base = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
+  return {
+    description: getWelcomeContent(),
+    color: 0x3498db,
+    image: { url: `${base}/banners/ktm-welcome-banner.png` },
+  };
+}
+
 export function getWelcomeComponents(portalUrl = CONFIG.PORTAL_URL) {
   return [
     // Row 1: Discord内ワンタップ設定・募集
@@ -314,7 +323,8 @@ export function getPlaystyleEmbed() {
       "🤝 **フレックス希望** … 3〜5人のフレックス募集・参加をしたい時\n" +
       "❄️ **ARAM・サクッと勢** … 平日夜や短時間で気軽に1〜2戦回したい時\n" +
       "☕ **エンジョイ・まったり** … 勝ち負け気にせずミスも笑って雑談しながら楽しむ\n" +
-      "📖 **教わりたい** … 立ち回りやアドバイスを気軽に教えてもらいたい時",
+      "📖 **教わりたい** … 立ち回りやアドバイスを気軽に教えてもらいたい時\n" +
+      "🎯 **誘ってほしい** … 土曜カスタムで中初級帯があと少しの時にメンションでお声かけ",
     color: 0x3498db,
     footer: { text: "ボタンを押すと即時反映されます ｜ いつでも付け外し自由" },
     timestamp: new Date().toISOString()
@@ -335,7 +345,8 @@ export function getPlaystyleComponents() {
       type: 1,
       components: [
         { type: 2, label: PLAYSTYLE_ROLE_NAMES.casual, style: 2, custom_id: "playstyle_role:casual" },
-        { type: 2, label: PLAYSTYLE_ROLE_NAMES.learner, style: 2, custom_id: "playstyle_role:learner" }
+        { type: 2, label: PLAYSTYLE_ROLE_NAMES.learner, style: 2, custom_id: "playstyle_role:learner" },
+        { type: 2, label: PLAYSTYLE_ROLE_NAMES.invite_me, style: 2, custom_id: "playstyle_role:invite_me" }
       ]
     }
   ];

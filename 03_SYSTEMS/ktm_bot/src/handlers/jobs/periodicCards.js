@@ -7,6 +7,7 @@ import { notifyAdminError } from '../../utils/alert.js';
 import { computeDayStatus, getDayDef, detectDayKey, extractEntryLines, extractDiscordId, DAY_CAPACITY, DAY_DEFS, resolveWeekendTargets, buildRecruitmentContent } from '../../utils/recruitmentStatus.js';
 import { cleanupStaleAdhocRecruitments } from './maintenance.js';
 import { getRecruitmentByMessageId, fetchActiveParticipants, buildDisplayLinesFromDb, fetchPlayerRowsMap, fetchInterestedUsers } from '../../utils/recruitmentLedger.js';
+import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 
 // 週末の定期募集カード（投稿・受付終了・旧形式からの移行・リセット・集計）と古いリマインドの掃除
 // 2026-10-07: handlers/scheduled.js（1,441行）から分割。処理は分割前と同じ。
@@ -48,6 +49,7 @@ export async function postWeeklyRecruitment(env, options = {}) {
       else if (result) posted += 1;
     }
     console.log(`[WeeklyRecruit] 定期カスタム募集カードを ${posted}/${targets.length} 件投稿しました`);
+    await syncPeriodicChannelTopic(env).catch(() => {});
     const failed = targets.length - posted - existing;
 
     if (posted > 0 && options.isBackupKick) {
@@ -726,5 +728,6 @@ export async function syncPeriodicCardContents(env) {
     }
   }
 
+  await syncPeriodicChannelTopic(env).catch(() => {});
   return results;
 }

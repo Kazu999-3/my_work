@@ -7,6 +7,7 @@ import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge } from '../.
 import { detectDayKey, getDayDef, extractEntryLines, resolveWeekendTargets, buildRecruitmentContent, computeDayStatus, DAY_CAPACITY, RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
 import { cleanupOldReminderMessages } from '../scheduled.js';
 import { notifyAdminError } from '../../utils/alert.js';
+import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
 import {
   getRecruitmentByMessageId,
@@ -503,6 +504,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             rankStr = suffix.rankStr;
             lanePrefStr = suffix.lanePrefStr;
           }
+          await syncPeriodicChannelTopic(env).catch(() => {});
         } else {
           if (participationStyle === 'interested') {
             await sendInteractionFollowup(appId, token, {

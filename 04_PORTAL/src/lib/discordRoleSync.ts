@@ -4,7 +4,7 @@ import { fetchAllRows } from './fetchAll';
 import { getPlayerTier, ExperienceTier } from './playerTier';
 import { higherRank, rankScore } from './mmr';
 
-export type PlaystyleRoleKey = 'soloq' | 'flex' | 'aram' | 'casual' | 'learner';
+export type PlaystyleRoleKey = 'soloq' | 'flex' | 'aram' | 'casual' | 'learner' | 'invite_me';
 
 export interface DiscordRoleConfig {
   enabled: boolean;
@@ -21,6 +21,7 @@ export interface DiscordRoleConfig {
     aram: string;     // ❄️ ARAM・サクッと勢
     casual: string;   // ☕ エンジョイ・まったり
     learner: string;  // 📖 教わりたい
+    invite_me?: string; // 🎯 誘ってほしい
   };
   /** 廃止（2026-10-20 に🌱初中級交流ロールと部屋を削除）。古い設定に残っていても使わない */
   beginner_lounge_role?: string;
@@ -196,6 +197,11 @@ export const PLAYSTYLE_ROLE_DEFINITIONS: Record<PlaystyleRoleKey, { name: string
     name: '📖 教わりたい',
     color: 0x3498db, // ブルー
     description: '立ち回りやアドバイスを気軽に教えてもらいたいメンバー',
+  },
+  invite_me: {
+    name: '🎯 誘ってほしい',
+    color: 0xf1c40f, // ゴールド
+    description: '土曜カスタム等で中初級帯が不足しているときにメンションで誘ってほしいメンバー',
   },
 };
 
@@ -374,8 +380,9 @@ export async function setupDiscordRoles(): Promise<{
       aram: '',
       casual: '',
       learner: '',
+      invite_me: '',
     };
-    const playstyleKeys: PlaystyleRoleKey[] = ['soloq', 'flex', 'aram', 'casual', 'learner'];
+    const playstyleKeys: PlaystyleRoleKey[] = ['soloq', 'flex', 'aram', 'casual', 'learner', 'invite_me'];
 
     for (const key of playstyleKeys) {
       const def = PLAYSTYLE_ROLE_DEFINITIONS[key];

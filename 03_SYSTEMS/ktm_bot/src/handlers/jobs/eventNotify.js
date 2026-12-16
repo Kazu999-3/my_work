@@ -4,9 +4,33 @@ import { notifyAdminError } from '../../utils/alert.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
 import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, resolveGuildId, cleanupOldReminderMessages } from './periodicCards.js';
+import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 
 // 開催前の中間アナウンス・リマインドと、土日20:00の開催判定
 // 2026-10-07: handlers/scheduled.js（1,441行）から分割。処理は分割前と同じ。
+
+export const INVITE_ME_NOTIFY_KEY = 'invite_me_weekly_notify';
+
+/**
+ * 土曜17:00リマインド時、中初級帯が不足していれば「🎯 誘ってほしい」ロールへのメンション行を返す（週1回まで）。
+ * 日曜・金曜・確定済み・今週すでに送信済みの場合は空文字を返す。
+ */
+export function buildInviteMeReminderLine(summaries, jstDay, inviteMeRoleId, lastWeekKey) {
+  if (jstDay !== 6 || !inviteMeRoleId) return { line: '', weekKey: null };
+  const satSummary = (summaries || []).find((s) => s.target?.dayKey === 'sat');
+  if (!satSummary) return { line: '', weekKey: null };
+  const low = satSummary.status?.low;
+  if (!low || low.isReady || !(low.remaining > 0)) return { line: '', weekKey: null };
+
+  const weekKey = satSummary.target.startAtIso || satSummary.target.label;
+  if (lastWeekKey && lastWeekKey === weekKey) {
+    return { line: '', weekKey: null };
+  }
+  return {
+    line: `<@&${inviteMeRoleId}> 🍀中初級帯あと${low.remaining}人です。参加できそうな人は募集カードへどうぞ🎯`,
+    weekKey,
+  };
+}
 
 export async function sendEventUsersNotification(env, options = {}) {
   console.log('[EventNotify] Starting weekend recruitment reminder...');
@@ -43,6 +67,8 @@ export async function sendEventUsersNotification(env, options = {}) {
       console.log('[EventNotify] 対象の定期カスタム募集カードが見つからないためスキップ');
       return { action: 'skipped', reason: '募集カードが見つからない' };
     }
+
+    await syncPeriodicChannelTopic(env, { summaries }).catch(() => {});
 
     const allReady = summaries.every((s) =>
       s.target.dayKey === 'sat'
@@ -181,6 +207,25 @@ export async function sendEventUsersNotification(env, options = {}) {
       contentLines.push('', '👉 **募集カードを開いてエントリー:**', cardLinks);
     }
 
+    let inviteMeWeekKey = null;
+    try {
+      if (jstDay === 6) {
+        const [roleSyncRows, lastNotifyRows] = await Promise.all([
+          fetchSupabase(env, 'ktm_settings', 'key=eq.discord_role_sync&select=value'),
+          fetchSupabase(env, 'ktm_settings', `key=eq.${INVITE_ME_NOTIFY_KEY}&select=value`),
+        ]);
+        const inviteMeRoleId = roleSyncRows?.[0]?.value?.playstyle_roles?.invite_me || '';
+        const lastWeekKey = lastNotifyRows?.[0]?.value?.week_key || '';
+        const inviteRes = buildInviteMeReminderLine(summaries, jstDay, inviteMeRoleId, lastWeekKey);
+        if (inviteRes.line) {
+          contentLines.push('', inviteRes.line);
+          inviteMeWeekKey = inviteRes.weekKey;
+        }
+      }
+    } catch (invErr) {
+      console.warn('[EventNotify] 誘ってほしいロール通知判定に失敗（通常通知は続行）:', invErr);
+    }
+
     messageBody.content = contentLines.join('\n');
     messageBody.allowed_mentions = { parse: ['roles'] };
 
@@ -214,6 +259,20 @@ export async function sendEventUsersNotification(env, options = {}) {
     if (!sendRes.ok) {
       console.error(`[EventNotify] 送信に失敗: ${sendRes.status} ${await sendRes.text()}`);
       return { action: 'error', reason: `送信に失敗 (${sendRes.status})` };
+    }
+    if (inviteMeWeekKey) {
+      await fetchSupabase(
+        env,
+        'ktm_settings',
+        'on_conflict=key',
+        'POST',
+        {
+          key: INVITE_ME_NOTIFY_KEY,
+          value: { week_key: inviteMeWeekKey, notified_at: new Date().toISOString() },
+          updated_at: new Date().toISOString(),
+        },
+        { Prefer: 'resolution=merge-duplicates,return=representation' }
+      ).catch(() => {});
     }
     console.log(`[EventNotify] 残り枠リマインドを送信しました (対象${summaries.length}日分)`);
     return { action: 'posted', reason: `残り枠のお知らせ（${shortText}）` };

@@ -13,6 +13,7 @@ const FALLBACK_PLAYSTYLE_ROLES: Record<PlaystyleRoleKey, string> = {
   aram: '1557006449329311906',
   casual: '1557006450847518730',
   learner: '1556976007234330634',
+  invite_me: '',
 };
 
 async function getPlaystyleRoleMap(): Promise<Record<PlaystyleRoleKey, string>> {
@@ -23,6 +24,7 @@ async function getPlaystyleRoleMap(): Promise<Record<PlaystyleRoleKey, string>> 
     aram: config.playstyle_roles?.aram || FALLBACK_PLAYSTYLE_ROLES.aram,
     casual: config.playstyle_roles?.casual || FALLBACK_PLAYSTYLE_ROLES.casual,
     learner: config.playstyle_roles?.learner || FALLBACK_PLAYSTYLE_ROLES.learner,
+    invite_me: config.playstyle_roles?.invite_me || FALLBACK_PLAYSTYLE_ROLES.invite_me,
   };
 }
 
@@ -52,7 +54,7 @@ export async function GET() {
       return NextResponse.json({
         ok: true,
         notInServer: true,
-        playstyles: { soloq: false, flex: false, aram: false, casual: false, learner: false },
+        playstyles: { soloq: false, flex: false, aram: false, casual: false, learner: false, invite_me: false },
       });
     }
     if (!memberRes.ok) {
@@ -69,6 +71,7 @@ export async function GET() {
       aram: currentRoles.has(roleMap.aram),
       casual: currentRoles.has(roleMap.casual),
       learner: currentRoles.has(roleMap.learner),
+      invite_me: Boolean(roleMap.invite_me && currentRoles.has(roleMap.invite_me)),
     };
 
     return NextResponse.json({ ok: true, playstyles: statuses });
