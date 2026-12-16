@@ -10,6 +10,7 @@
    - 土曜17:00リマインド時、中初級帯が不足している場合のみ `invite_me` ロールへ週1回だけメンションする `buildInviteMeReminderLine()` と `ktm_settings`（`invite_me_weekly_notify`）記録を実装。
 2. **`#はじめに` バナー画像＋ボタン整理（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js), [`commands.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/commands.js)）**:
    - [`ktm-welcome-banner.png`](file:///d:/my_work/04_PORTAL/public/banners/ktm-welcome-banner.png) を公開対象に組み込み、`getWelcomeEmbed()` で `embed.image` を設定して `/welcome` で投稿するよう更新（ボタン順は既存の `募集通知 → プレイスタイル → 募集開始` を維持）。
+   - 追加対応: `/ktm-admin` ツールバーに「🛡️ ロール設定」ボタンを復活させ、`DiscordRoleSyncModal` へ `invite_me` を表示。さらに `ktm_bot` に `GET /sync-bot-description`（`PATCH /applications/@me`）を追加。
 3. **`#定期カスタム` チャンネルトピック自動更新（[`periodicChannelTopic.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/periodicChannelTopic.js)）**:
    - 実カード集計に連動したトピック文言生成（`buildPeriodicChannelTopic()`）と、10分クールダウン＋同文言スキップ＋429時サイレントスキップを備えた `syncPeriodicChannelTopic()` を実装し、参加ボタン押下・定期投稿・17:00リマインドに配線した。
 4. **検証**:

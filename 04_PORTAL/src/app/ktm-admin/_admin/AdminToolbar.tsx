@@ -1,6 +1,6 @@
 "use client";
 
-import { Users, RefreshCw, Filter, X, Zap, PartyPopper, UserPlus } from "lucide-react";
+import { Users, RefreshCw, Filter, X, Zap, PartyPopper, UserPlus, Shield } from "lucide-react";
 
 // 名簿タブの見出し・検索・自動保存の状態・操作ボタン（お祭り参加+1 / 自己紹介取込 / Discord & Riot同期 / 全員メンテ）
 export default function AdminToolbar({
@@ -17,6 +17,7 @@ export default function AdminToolbar({
   onSyncAllMaintenance,
   onProcessIntros,
   onAddFestivalAttendance,
+  onOpenRoleSync,
   activeCount = 0,
 }: {
   searchQuery: string;
@@ -32,6 +33,7 @@ export default function AdminToolbar({
   onSyncAllMaintenance?: () => void;
   onProcessIntros?: () => void;
   onAddFestivalAttendance?: () => void;
+  onOpenRoleSync?: () => void;
   activeCount?: number;
 }) {
   return (
@@ -141,6 +143,19 @@ export default function AdminToolbar({
           >
             <Zap className={`h-4 w-4 text-amber-500 ${syncingMaintenance ? 'animate-bounce' : ''}`} />
             {syncingMaintenance ? "メンテ中..." : "⚡ 全員メンテ"}
+          </button>
+        )}
+
+        {/* 🛡️ Discordロール設定ボタン */}
+        {onOpenRoleSync && (
+          <button
+            onClick={onOpenRoleSync}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg font-bold transition border text-xs shadow-sm bg-surface hover:bg-black/5 text-foreground border-border cursor-pointer"
+            title="Discordロール（参加歴・プレイスタイル）の自動セットアップ・ID設定・一括同期を行います"
+          >
+            <Shield className="h-4 w-4 text-[#5865F2]" />
+            🛡️ ロール設定
           </button>
         )}
 

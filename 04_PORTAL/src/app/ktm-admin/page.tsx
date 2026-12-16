@@ -314,6 +314,7 @@ export default function KtmAdminPage() {
               processingIntros={processingIntros}
               syncData={sync.syncData}
               onAddFestivalAttendance={roster.handleAddFestivalAttendance}
+              onOpenRoleSync={() => setShowRoleSyncModal(true)}
               activeCount={roster.players.filter((p: any) => p.is_active).length}
               onSyncCheck={sync.handleSyncCheck}
               onSyncAllMaintenance={sync.handleSyncAllMaintenance}

@@ -88,6 +88,39 @@ export default {
       }
     }
 
+    // Bot の説明文（About Me）を Discord API (PATCH /applications/@me) で更新するワンショットエンドポイント
+    if (url.pathname === '/sync-bot-description') {
+      const expectedSecret = env.BOT_TRIGGER_KEY;
+      const providedSecret = extractTriggerSecret(request, url);
+      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      const description = (
+        url.searchParams.get('description')
+        || 'KTM LoL部の公式Bot。定期カスタム・募集・ランキング・カジノ。コマンドは /recruit /welcome /stats /lane /ign など'
+      ).trim();
+      try {
+        const res = await fetch('https://discord.com/api/v10/applications/@me', {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bot ${DISCORD_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ description }),
+        });
+        const bodyText = await res.text();
+        return new Response(JSON.stringify({ ok: res.ok, status: res.status, description, detail: bodyText.slice(0, 300) }, null, 2), {
+          status: res.ok ? 200 : 502,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ ok: false, error: e.message }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+
     // 2026-10-20: GAS（スプレッドシート）用の /announce-match・/post-report を削除（スプレッドシートは使っていない。ユーザー確認）
 
     // 超軽量自己紹介プリチェック（手動確認用・未処理がある時のみVercelを起動）
