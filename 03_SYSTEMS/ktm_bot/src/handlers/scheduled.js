@@ -690,11 +690,12 @@ async function runScheduledJob(event, env, ctx) {
               }).catch(() => {});
             }
           }
-          await cleanupStaleAdhocRecruitments(env);
         }
       } catch (monErr) {
         console.warn('[Scheduled] 月曜相乗りクローズ失敗:', monErr);
       }
+      // 5分ごとの相乗り処理: 開始予定(または投稿)+3時間経過の都度募集を静かに受付終了にする
+      await cleanupStaleAdhocRecruitments(env);
     }
     return introResult;
   } else if (mode === "coach_daily") {

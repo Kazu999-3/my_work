@@ -15,6 +15,7 @@ import {
   refreshRecruitEntryPanel,
 } from '../src/utils/recruitEntryPanel.js';
 import { extractEntryLines } from '../src/utils/recruitmentStatus.js';
+import { resolveAdhocExpireTargetMs, isFullAdhocCard, ADHOC_EXPIRE_AFTER_MS } from '../src/handlers/jobs/maintenance.js';
 
 test('末尾パネル・プリセット選択・細かく設定モーダルの構成確認', () => {
   const panel = buildRecruitEntryPanelPayload();
@@ -64,18 +65,52 @@ test('都度募集カードの見た目・アバター・空き枠ハイライ�
 
   const embed = createRecruitEmbed(meta);
   assert.equal(embed.author.icon_url, 'https://cdn.discordapp.com/avatars/111/abc.png?size=128');
+  assert.equal(embed.footer, undefined);
   assert.match(embed.thumbnail.url, /1x1\.png\?metadata=/);
-  assert.match(embed.description, /空き×2・来てほしい：Adc／Sup/);
+  assert.match(embed.description, /`\[■■■□□\] 3\/5人`/);
+  assert.equal(embed.description.includes('来てほしい'), false);
   assert.match(embed.description, /🍀 ゴールド以下歓迎（参加制限なし）/);
   assert.match(embed.description, /🏹 \*\*Adc\*\*: 🟩 \*\*空き\*\*/);
   assert.match(embed.description, /<@111>（LoL: Kazuki#JP1）/);
   assert.match(embed.description, /<@222>\n/);
 
+  const customEmbed = createRecruitEmbed({
+    ...meta,
+    mode: 'カスタム',
+    maxCount: 10,
+    joined: ['111'],
+    roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null },
+  });
+  assert.match(customEmbed.description, /`\[■□□□□□□□□□\] 1\/10人`/);
+
   const buttons = createRecruitButtons(meta);
   const leaveBtn = buttons[0].components.find((c) => c.custom_id.startsWith('leave_recruit:'));
-  assert.equal(leaveBtn.style, 2); // 灰色
+  assert.equal(leaveBtn.style, 4); // 赤のまま
   const manageSelect = buttons[2].components[0];
   assert.equal(manageSelect.placeholder, '⚙️ 募集主メニュー（募集主のみ：編集・終了・削除…）');
+});
+
+test('自動クローズ判定: 開始予定+3時間 / 投稿時刻+3時間 / 満員対象外', () => {
+  const msg = {
+    timestamp: '2026-12-16T10:00:00.000Z',
+    embeds: [{ title: '🎮 【ノーマル募集】 [1/5人]' }],
+  };
+  // start_at がある場合は開始予定 + 3h
+  assert.equal(
+    resolveAdhocExpireTargetMs(msg, { start_at: '2026-12-16T12:00:00.000Z' }),
+    Date.parse('2026-12-16T12:00:00.000Z') + ADHOC_EXPIRE_AFTER_MS
+  );
+  // start_at が無い（「今から」等）場合は投稿時刻 + 3h
+  assert.equal(
+    resolveAdhocExpireTargetMs(msg, null),
+    Date.parse('2026-12-16T10:00:00.000Z') + ADHOC_EXPIRE_AFTER_MS
+  );
+  // 満員成立済みは対象外
+  assert.equal(
+    isFullAdhocCard(msg, { title: '🎉 【カスタム】メンバー確定！ [10/10人] 出発準備完了！' }),
+    true
+  );
+  assert.equal(isFullAdhocCard(msg, { title: '🎮 【ノーマル募集】 [1/5人]' }), false);
 });
 
 test('定期カードのLoL ID表示は描画時のみ付与され、保存行・読み戻しに影響しない', () => {

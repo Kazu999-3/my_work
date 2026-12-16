@@ -26,8 +26,9 @@ function appendIgnToDisplayLine(line, playerMap) {
 }
 
 function renderProgressBar(current, max) {
-  const totalBlocks = 10;
-  const filled = Math.min(totalBlocks, Math.max(0, Math.round((current / max) * totalBlocks)));
+  const safeMax = Math.max(1, Number(max) || 5);
+  const totalBlocks = Math.min(20, safeMax);
+  const filled = Math.min(totalBlocks, Math.max(0, Math.round((current / safeMax) * totalBlocks)));
   const empty = totalBlocks - filled;
   return `[${'■'.repeat(filled)}${'□'.repeat(empty)}] ${current}/${max}人`;
 }
@@ -58,7 +59,6 @@ export function createRecruitEmbed(metadata, tierLine) {
   const customGuide = isCustom
     ? `\n\n💡 **1戦だけのスポット参加も大歓迎！途中抜け・交代も自由です**`
     : '';
-  const visibleFooter = `モード: ${metadata.mode} | 募集主: ${ownerName}`;
   const progressBar = renderProgressBar(currentCount, maxCount);
 
   // 透明ピクセルのURLパラメータにメタデータを仕込む (完全に不可視)
@@ -78,19 +78,9 @@ export function createRecruitEmbed(metadata, tierLine) {
     bannerText = `進捗: \`${progressBar}\` (あと**${remaining}**名募集中)\n\n`;
   }
 
-  const extraBannerLines = [];
-  if (metadata.mode === 'ノーマル' && !isFull) {
-    const openRoles = ['Top', 'Jg', 'Mid', 'Adc', 'Sup'].filter((r) => !(metadata.roles && metadata.roles[r]));
-    if (openRoles.length > 0) {
-      extraBannerLines.push(`空き×${openRoles.length}・来てほしい：${openRoles.join('／')}`);
-    }
-  }
   const rankConditionLine = formatRankConditionLine(metadata.rankCondition);
   if (rankConditionLine) {
-    extraBannerLines.push(rankConditionLine);
-  }
-  if (extraBannerLines.length > 0) {
-    bannerText = bannerText.replace(/\n\n$/, `\n${extraBannerLines.join('\n')}\n\n`);
+    bannerText = bannerText.replace(/\n\n$/, `\n${rankConditionLine}\n\n`);
   }
 
   return {
@@ -102,7 +92,6 @@ export function createRecruitEmbed(metadata, tierLine) {
     description: bannerText + renderRoles(metadata) + (tierLine ? `\n\n${tierLine}` : '') + customGuide,
     color: isFull ? RECRUITMENT_COLORS.confirmed : (isAlmostFull ? 0xe67e22 : RECRUITMENT_COLORS.recruiting),
     thumbnail: { url: pixelUrl },
-    footer: { text: visibleFooter },
     timestamp: metadata.createdAt || new Date().toISOString()
   };
 }
@@ -177,7 +166,7 @@ export function createRecruitButtons(metadata) {
         {
           type: 2,
           label: "❌ 辞退",
-          style: 2, // 灰（参加ボタンの緑だけ目立たせる）
+          style: 4, // 赤
           custom_id: `leave_recruit:${metadata.owner}`,
         },
       ],

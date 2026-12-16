@@ -1,5 +1,22 @@
 ## 📅 2026-12-16（火）
 
+### 🧹 【03_SYSTEMS】都度募集カードの表示整理・3時間自動クローズ（5分相乗り）実装（15:40 JST）
+
+**概要**:
+都度募集カードの重複表示を削ぎ落とし、開始予定（または投稿）から3時間経過した未成立募集を5分間隔で静かに自動クローズするよう変更した。
+
+1. **カード表示整理・辞退ボタン赤維持（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)）**:
+   - フッター「モード｜募集主」および「空き×○・来てほしい：...」集約行を削除。
+   - `renderProgressBar(current, max)` を募集人数に合わせたマス数（5人=5マス、10人=10マス）へ変更。
+   - 辞退ボタン（`leave_recruit`）の色を赤（`style: 4`）のまま維持。
+2. **開始予定+3時間自動クローズ（[`maintenance.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/maintenance.js), [`scheduled.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/scheduled.js)）**:
+   - `recruitments.start_at` があれば「開始予定 + 3時間」、無ければ「投稿時刻 + 3時間」を期限とする `resolveAdhocExpireTargetMs()` を実装（満員成立済みは `isFullAdhocCard()` で除外）。
+   - `*/5 * * * *`（5分ごとの相乗り処理）で毎回実行し、クローズ発生時は通知なしでタイトル更新・ボタン撤去・台帳 `closed` 化＋末尾パネルサイレント再投稿を行う。
+3. **検証**:
+   - `node --check` 通過、[`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs) を含む `_tests_v3/*.test.mjs` **34/34 合格**。
+
+---
+
 ### 🔕 【03_SYSTEMS】`#募集` 末尾パネルの移動タイミングを「募集終了時のみ」＋サイレント送信へ変更（15:28 JST）
 
 **概要**:
