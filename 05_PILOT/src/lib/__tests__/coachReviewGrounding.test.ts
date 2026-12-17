@@ -313,4 +313,50 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.equal(secondDragon.verdict, '争えた');
     assert.equal(REVIEW_GROUNDING_THRESHOLDS.HIGH_HP_PCT, 70);
   });
+
+  it('交換の二重カウント防止: 16:35味方タワーは最も近い16:59ドラゴン(24秒差)にのみ割り当てられ、16:06ヘラルド(29秒差)は近接レーン-4082Gで「争えなかった」になること', () => {
+    const { matchParticipants, timelineParticipants } = makeParticipants();
+    const frames: any[] = Array.from({ length: 18 }, (_, m) => ({
+      timestamp: m * 60_000,
+      participantFrames: {
+        1: { totalGold: 4000, position: { x: 2000, y: 12000 } },
+        2: { totalGold: 4200, position: { x: 5000, y: 5000 } },
+        3: { totalGold: 4000, position: { x: 7500, y: 7500 } },
+        4: { totalGold: 5000, position: { x: 13000, y: 2000 } },
+        5: { totalGold: 3000, position: { x: 13000, y: 2200 } },
+        // TOP -2500G, MID -1582G -> 合計 -4082G
+        6: { totalGold: 6500, position: { x: BARON_PIT_CENTER.x, y: BARON_PIT_CENTER.y } },
+        7: { totalGold: 5000, position: { x: BARON_PIT_CENTER.x + 100, y: BARON_PIT_CENTER.y } },
+        8: { totalGold: 5582, position: { x: BARON_PIT_CENTER.x - 100, y: BARON_PIT_CENTER.y } },
+        9: { totalGold: 5000, position: { x: DRAGON_PIT_CENTER.x, y: DRAGON_PIT_CENTER.y } },
+        10: { totalGold: 3000, position: { x: DRAGON_PIT_CENTER.x + 100, y: DRAGON_PIT_CENTER.y } },
+      },
+      events: [],
+    }));
+
+    // 16:06 敵ヘラルド (16:35まで29秒)
+    // 16:35 味方による敵タワー破壊 (BUILDING_KILL teamId=200)
+    // 16:59 敵ドラゴン (16:35から24秒)
+    frames[17].events.push(
+      { type: 'ELITE_MONSTER_KILL', timestamp: 16 * 60_000 + 6_000, monsterType: 'RIFTHERALD', killerTeamId: 200 },
+      { type: 'BUILDING_KILL', timestamp: 16 * 60_000 + 35_000, buildingType: 'TOWER_BUILDING', teamId: 200 },
+      { type: 'ELITE_MONSTER_KILL', timestamp: 16 * 60_000 + 59_000, monsterType: 'DRAGON', killerTeamId: 200 },
+    );
+
+    const contests = evaluateObjectiveContests({
+      frames,
+      matchParticipants,
+      timelineParticipants,
+      myTeamId: 100,
+    });
+
+    const herald = contests.find((c) => c.monsterType === 'RIFTHERALD')!;
+    const dragon = contests.find((c) => c.monsterType === 'DRAGON')!;
+
+    assert.equal(dragon.verdict, '交換妥当');
+    assert.ok(dragon.tradeObjective?.includes('16:35'));
+    assert.equal(herald.tradeObjective, null);
+    assert.equal(herald.nearbyLaneGoldDiffSum, -4082);
+    assert.equal(herald.verdict, '争えなかった');
+  });
 });

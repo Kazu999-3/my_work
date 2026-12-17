@@ -11,7 +11,7 @@ import { BARON_PIT_CENTER, DRAGON_PIT_CENTER, calculateDistance, type MapPositio
 import { calcHpPercent, resolveItemLabel, type TimelineItemEvent } from './coachBuildContext';
 
 /**
- * 判定閾値定数（初期案: 2026-12-17）
+ * 判定閾値定数（確定済み: 2026-12-17 本人確認済み）
  * 変更時はテスト期待値変更とセットで理由を DAILY_LOG.md に残すこと。
  */
 export const REVIEW_GROUNDING_THRESHOLDS = {
@@ -289,9 +289,79 @@ export function evaluateObjectiveContests(params: {
     }
   }
 
+  // 1交換を最も近い1つの敵獲得オブジェクトにのみ割り当てる（二重カウント防止）
+  const tradeCandidates: {
+    id: string;
+    kind: 'MONSTER' | 'TOWER';
+    monsterType: string | null;
+    timestamp: number;
+    label: string;
+  }[] = [];
+  groupedMonsters.forEach((g, idx) => {
+    if (g.killerTeam === '味方') {
+      tradeCandidates.push({
+        id: `M_${idx}`,
+        kind: 'MONSTER',
+        monsterType: g.monsterType,
+        timestamp: g.timestamp,
+        label: `${fmtTime(g.timestamp)} 味方${OBJECTIVE_NAMES[g.monsterType] || g.monsterType}`,
+      });
+    }
+  });
+  buildingEvents.forEach((b, idx) => {
+    if (b.killerTeam === '味方') {
+      tradeCandidates.push({
+        id: `T_${idx}`,
+        kind: 'TOWER',
+        monsterType: null,
+        timestamp: b.timestamp,
+        label: `${fmtTime(b.timestamp)} ${b.label}`,
+      });
+    }
+  });
+
+  const tradePairs: {
+    enemyMonsterIdx: number;
+    candId: string;
+    candKind: 'MONSTER' | 'TOWER';
+    diffMs: number;
+    label: string;
+  }[] = [];
+  groupedMonsters.forEach((g, eIdx) => {
+    if (g.killerTeam !== '敵') return;
+    for (const cand of tradeCandidates) {
+      if (cand.kind === 'MONSTER' && cand.monsterType === g.monsterType) continue;
+      const diffMs = Math.abs(cand.timestamp - g.timestamp);
+      if (diffMs <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_TRADE_WINDOW_MS) {
+        tradePairs.push({
+          enemyMonsterIdx: eIdx,
+          candId: cand.id,
+          candKind: cand.kind,
+          diffMs,
+          label: cand.label,
+        });
+      }
+    }
+  });
+  tradePairs.sort((a, b) => {
+    if (a.diffMs !== b.diffMs) return a.diffMs - b.diffMs;
+    if (a.candKind !== b.candKind) return a.candKind === 'MONSTER' ? -1 : 1;
+    return a.enemyMonsterIdx - b.enemyMonsterIdx;
+  });
+
+  const assignedTradeByMonsterIdx = new Map<number, string>();
+  const usedTradeCandIds = new Set<string>();
+  for (const pair of tradePairs) {
+    if (assignedTradeByMonsterIdx.has(pair.enemyMonsterIdx)) continue;
+    if (usedTradeCandIds.has(pair.candId)) continue;
+    assignedTradeByMonsterIdx.set(pair.enemyMonsterIdx, pair.label);
+    usedTradeCandIds.add(pair.candId);
+  }
+
   const evaluations: ObjectiveContestEvaluation[] = [];
 
-  for (const ev of groupedMonsters) {
+  for (let evIdx = 0; evIdx < groupedMonsters.length; evIdx++) {
+    const ev = groupedMonsters[evIdx];
     const objName = OBJECTIVE_NAMES[ev.monsterType] || ev.monsterType;
     const isDragon = ev.monsterType === 'DRAGON';
     const pitSide: 'BOT_SIDE' | 'TOP_SIDE' = isDragon ? 'BOT_SIDE' : 'TOP_SIDE';
@@ -361,28 +431,9 @@ export function evaluateObjectiveContests(params: {
       pitEnemiesCount = eCount;
     }
 
-    // 4. 交換妥当のチェック（前後90秒以内に味方が別オブジェクトまたは敵タワーを獲得）
-    let tradeObjective: string | null = null;
-    if (ev.killerTeam === '敵') {
-      const tradedMonster = rawMonsterEvents.find(
-        (other) =>
-          other.killerTeam === '味方' &&
-          other.monsterType !== ev.monsterType &&
-          Math.abs(other.timestamp - ev.timestamp) <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_TRADE_WINDOW_MS,
-      );
-      if (tradedMonster) {
-        tradeObjective = `${fmtTime(tradedMonster.timestamp)} 味方${OBJECTIVE_NAMES[tradedMonster.monsterType] || tradedMonster.monsterType}`;
-      } else {
-        const tradedTower = buildingEvents.find(
-          (b) =>
-            b.killerTeam === '味方' &&
-            Math.abs(b.timestamp - ev.timestamp) <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_TRADE_WINDOW_MS,
-        );
-        if (tradedTower) {
-          tradeObjective = `${fmtTime(tradedTower.timestamp)} ${tradedTower.label}`;
-        }
-      }
-    }
+    // 4. 交換妥当のチェック（1対1で最も近い別オブジェクトまたは敵タワーが割り当てられているか）
+    const tradeObjective: string | null =
+      ev.killerTeam === '敵' ? (assignedTradeByMonsterIdx.get(evIdx) ?? null) : null;
 
     // 5. 決定的判定
     let verdict: ObjectiveContestVerdict = '争えた';
@@ -647,7 +698,7 @@ export function buildGroundingPromptSection(params: {
     ``,
     `【デス詳細ファクト（関与人数・直前HP鮮度・帰還購入記録）】`,
     ...deathLines,
-    ...(prohibitionLines.length > 0 ? ['', `【矛盾表現の禁止制約（違反時は自動除去対象）】`, ...prohibitionLines] : []),
+    ...(prohibitionLines.length > 0 ? ['', `【矛盾表現の禁止制約（違反時は自動除去対象。この見出しや【】タグ名自体は本文に転記しないこと）】`, ...prohibitionLines] : []),
   ].join('\n');
 }
 

@@ -36,6 +36,7 @@ import {
   type EarlyLaneDeaths15m,
   type ObjectiveContestEvaluation,
   type DeathGroundingInfo,
+  type ReviewViolation,
 } from './coachReviewGrounding';
 
 const supabase = supabaseClient!;
@@ -353,6 +354,11 @@ export interface PostGameReviewResult {
   objectiveContests?: ObjectiveContestEvaluation[];
   earlyLaneDeaths15m?: EarlyLaneDeaths15m | null;
   deathGroundings?: DeathGroundingInfo[];
+  validationSummary?: {
+    initialViolations: ReviewViolation[];
+    retried: boolean;
+    finalViolations: ReviewViolation[];
+  };
 }
 
 /** 許可対象外のキュー（例: ノーマル取得に混入した ARAM 等）をAI消費なしでスキップするための専用エラー */
@@ -1151,8 +1157,11 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     objectiveContests,
     deathGroundings,
   });
+  const initialViolations = [...validation.violations];
+  let retried = false;
 
   if (!validation.isValid && validation.violations.length > 0) {
+    retried = true;
     const violationNotes = validation.violations.map((v) => `・${v.message}（該当: ${v.snippet}）`).join('\n');
     const retryPrompt = `${prompt}\n\n【重要: 前回出力の事実矛盾修正指示】\n前回の出力に以下の事実矛盾がありました。これらを完全に解消し、実数値根拠のみに基づいて書き直してください:\n${violationNotes}`;
     try {
@@ -1257,6 +1266,11 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     objectiveContests,
     earlyLaneDeaths15m,
     deathGroundings,
+    validationSummary: {
+      initialViolations,
+      retried,
+      finalViolations: validation.violations,
+    },
   };
 }
 
