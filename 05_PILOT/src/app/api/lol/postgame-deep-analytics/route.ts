@@ -15,6 +15,12 @@ import { getLatestPatch } from '@/lib/ddragonClient';
 import { auditTacticalBible, type PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
 import { buildFightVerification, type FightVerificationReport } from '@/lib/fightPositionVerifier';
 import { calculateObjectiveConversion, type ObjectiveConversionResult } from '@/lib/objectiveConversion';
+import {
+  computeEarlyLaneDeathsBy15m,
+  evaluateObjectiveContests,
+  type EarlyLaneDeaths15m,
+  type ObjectiveContestEvaluation,
+} from '@/lib/coachReviewGrounding';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -332,6 +338,29 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    let objective_contests: ObjectiveContestEvaluation[] = [];
+    let early_lane_deaths_15m: EarlyLaneDeaths15m | null = null;
+    if (timeline) {
+      try {
+        const tFrames = timeline?.info?.frames || [];
+        const tParticipants = timeline?.info?.participants || [];
+        objective_contests = evaluateObjectiveContests({
+          frames: tFrames,
+          matchParticipants: match.participants,
+          timelineParticipants: tParticipants,
+          myTeamId: me.teamId,
+        });
+        early_lane_deaths_15m = computeEarlyLaneDeathsBy15m(
+          tFrames,
+          match.participants,
+          tParticipants,
+          me.teamId,
+        );
+      } catch (e: any) {
+        console.warn('[postgame-deep-analytics] objective contests error:', e);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       selected_match_id: targetMatchId,
@@ -360,6 +389,8 @@ export async function GET(request: NextRequest) {
       tactical_bible_audit,
       fight_verification,
       objective_conversion,
+      objective_contests,
+      early_lane_deaths_15m,
       path_map,
       ddragon_patch,
     });

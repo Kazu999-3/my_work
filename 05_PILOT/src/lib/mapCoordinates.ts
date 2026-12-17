@@ -37,8 +37,8 @@ export function calculateDistance(p1: MapPosition, p2: MapPosition): number {
   return Math.round(Math.sqrt(dx * dx + dy * dy));
 }
 
-const BARON_PIT_CENTER: MapPosition = { x: 5007, y: 10471 };
-const DRAGON_PIT_CENTER: MapPosition = { x: 9866, y: 4414 };
+export const BARON_PIT_CENTER: MapPosition = { x: 5007, y: 10471 };
+export const DRAGON_PIT_CENTER: MapPosition = { x: 9866, y: 4414 };
 const PIT_RADIUS = 900;
 
 interface JungleCampDef {

@@ -27,6 +27,16 @@ import {
   auditObjectivePrep,
   summarizeRecurringHabits,
 } from './coachTimelineAudit';
+import {
+  computeEarlyLaneDeathsBy15m,
+  evaluateObjectiveContests,
+  analyzeDeathGroundings,
+  buildGroundingPromptSection,
+  validateAndCleanPostGameReview,
+  type EarlyLaneDeaths15m,
+  type ObjectiveContestEvaluation,
+  type DeathGroundingInfo,
+} from './coachReviewGrounding';
 
 const supabase = supabaseClient!;
 
@@ -257,11 +267,13 @@ export interface VisionStatsInput {
  * 数値だけでなく「入力データに無い事実全般」の断定と、データ不在テーマの改善アクション採用を禁止する。
  */
 export const POST_GAME_GROUNDING_RULES = `【事実・数値の厳格ルール（厳守）】
-1. 数値（%・秒・ゴールド・CS・視界スコア・ワード数・オブジェクト数等）は下に示したものだけを使うこと。示していない指標（KP@15、時間帯別の値など）を作らないこと。
+1. 数値（%・秒・ゴールド・CS・視界スコア・ワード数・オブジェクト数等）は下に示したものだけを使うこと。示していない指標（KP@15、時間帯別の値など）を作らないこと。主張には必ず根拠数値を併記し、数値を併記できない主張・評価語は書かないこと。
 2. 入力データに無い事実全般を断定しないこと（「〜していなかった」「〜に固執した」「〜が不足していた」など、入力データから直接裏づけできない行動・姿勢・意図の断定を禁止する）。
 3. データが存在しないテーマ（ワードの設置場所、ディープワードの有無・不足、防衛的/攻撃的な視界の姿勢など）は、本文での断定も、改善アクション・次戦アクション（JSONの actionItems を含む）への採用も一切行わないこと。触れる必要がある場合は「データなし」と明記すること。
 4. 視界に言及する場合は、必ず【視界データ（試合データの実測）】に示された実数値（視界スコア・ワード設置数・ワード破壊数・コントロールワード購入数および対面比較）を根拠として明記すること。
-5. オブジェクト（ドラゴン・グラブ・ヘラルド・バロン・タワー）に言及する場合は、試合全体の獲得数（【チーム状況】の味方-敵）と15分までの序盤イベントを混同せず、試合全体の数値を【チーム状況】の実数値と完全に一致させること。`;
+5. オブジェクト（ドラゴン・グラブ・ヘラルド・バロン・タワー）に言及する場合は、試合全体の獲得数（【チーム状況】の味方-敵）と15分までの序盤イベントを混同せず、試合全体の数値を【チーム状況】の実数値と完全に一致させること。
+6. オブジェクト争奪の可否は【オブジェクト争奪可否の決定的判定】に従うこと。「争えなかった」と判定されたオブジェクトについては、本人の視界不足・位置取りミス・セットアップ不足の責任として書かないこと。
+7. デスの記述は【デス詳細ファクト】に従い、ソロキル（関与1人）を複数人表現（「囲まれた」「人数不利」等）にせず、HP高（70%以上）または帰還挟み等でHP不明のデスにHP管理助言（「HPを最大維持」等）を出さないこと。`;
 
 /**
  * 自分と対面（JGなら敵JG）の視界実測データ比較ブロックを組み立てる。
@@ -338,6 +350,9 @@ export interface PostGameReviewResult {
   timingComparison?: JungleTimingComparison | null;
   worstDeath?: WorstDeathInfo | null;
   recallEfficiency?: RecallEfficiencyInfo | null;
+  objectiveContests?: ObjectiveContestEvaluation[];
+  earlyLaneDeaths15m?: EarlyLaneDeaths15m | null;
+  deathGroundings?: DeathGroundingInfo[];
 }
 
 /** 許可対象外のキュー（例: ノーマル取得に混入した ARAM 等）をAI消費なしでスキップするための専用エラー */
@@ -441,6 +456,9 @@ export async function runPostGameReview(opts: {
   let recallEfficiency: RecallEfficiencyInfo | null = null;
   let earlyRouteSummary: ReturnType<typeof extractEarlyJungleRoute> = null;
   let objectivePrepEvents: ReturnType<typeof auditObjectivePrep> = [];
+  let earlyLaneDeaths15m: EarlyLaneDeaths15m | null = null;
+  let objectiveContests: ObjectiveContestEvaluation[] = [];
+  let deathGroundings: DeathGroundingInfo[] = [];
   // ★ 2026-10-08: チーム状況。以前は自分と対面の数字しか渡しておらず、「味方のどのレーンが負けていたか」を AI が知らなかった
   const laneGoldAt15: { role: string; ally: string; enemy: string; diff: number; isMe: boolean }[] = [];
   let laneGoldMinute: number | null = null;
@@ -693,6 +711,22 @@ export async function runPostGameReview(opts: {
         if (curMyJungleCs !== null) prevMyJungleCs = curMyJungleCs;
       }
 
+      // SPEC 57: 15分までの味方レーン別デス数、オブジェクト争奪可否、デス詳細ファクト（関与人数・HP鮮度・帰還）を決定的に算出
+      earlyLaneDeaths15m = computeEarlyLaneDeathsBy15m(frames, match.participants, participants, me.teamId);
+      objectiveContests = evaluateObjectiveContests({
+        frames,
+        matchParticipants: match.participants,
+        timelineParticipants: participants,
+        myTeamId: me.teamId,
+      });
+      deathGroundings = analyzeDeathGroundings({
+        frames,
+        myParticipantId,
+        participantIdToChampion,
+        timelineItemEvents,
+        itemNames: resolvedItemNames,
+      });
+
       const FIGHT_WINDOW_MS = 20000;
       const PRIOR_ALLY_DEATH_WINDOW_MS = 30000;
       const TRADE_WINDOW_MS = 15000;
@@ -761,7 +795,9 @@ export async function runPostGameReview(opts: {
               : '、味方近傍での被キャッチ';
 
         const locNote = d.spatialInfo ? `【${d.spatialInfo.areaName}】(周囲味方${d.spatialInfo.alliesCountNearby}人/敵${d.spatialInfo.enemiesCountNearby}人)` : '';
-        deathTimeline.push(`${d.min}分${d.sec}秒(${d.phase}): ${d.killer}に討伐 ${locNote}${d.teamGoldDiffAtDeath !== null ? `（総ゴールド差: ${d.teamGoldDiffAtDeath >= 0 ? '+' : ''}${d.teamGoldDiffAtDeath}G）` : ''}${fightNote}`);
+        const dg = deathGroundings.find((g) => g.timestamp === d.timestamp);
+        const dgNote = dg ? ` | ${dg.summaryLine}` : '';
+        deathTimeline.push(`${d.min}分${d.sec}秒(${d.phase}): ${d.killer}に討伐 ${locNote}${d.teamGoldDiffAtDeath !== null ? `（総ゴールド差: ${d.teamGoldDiffAtDeath >= 0 ? '+' : ''}${d.teamGoldDiffAtDeath}G）` : ''}${fightNote}${dgNote}`);
         deathEvents.push({ min: d.min, phase: d.phase, killer: d.killer, teamGoldDiffAtDeath: d.teamGoldDiffAtDeath, nearbyFightKills });
 
         // ワースト1デスのスコアリング (1〜100点)
@@ -1004,6 +1040,15 @@ export async function runPostGameReview(opts: {
   ].filter(Boolean).join('\n');
 
   const visionBlock = buildVisionComparisonBlock(me, enemyLaner, gameMins, isJungle);
+  const groundingBlock = buildGroundingPromptSection({
+    earlyLaneDeaths15m: earlyLaneDeaths15m ?? {
+      total: 0,
+      byLane: { TOP: 0, JG: 0, MID: 0, ADC: 0, SUP: 0 },
+      summaryLine: '15分までの味方デス数: データなし',
+    },
+    objectiveContests,
+    deathGroundings,
+  });
   const buildAuditBlock = buildBuildAuditBlock({
     me,
     enemyLaner,
@@ -1027,6 +1072,8 @@ ${getPlayerStylePromptContext()}
 
 【チーム状況（試合データの実測）】
 ${teamBlock}
+
+${groundingBlock}
 
 【視界データ（試合データの実測）】
 ${visionBlock}
@@ -1075,22 +1122,63 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
 }
 \`\`\``;
 
-  const rawAdvice = await callGemini(prompt);
-
-  let advice = rawAdvice;
-  let rootCauses: string[] = [];
-  let actionItems: { action: string; why: string }[] = [];
-
-  try {
-    const jsonMatch = rawAdvice.match(/```json\s*([\s\S]*?)\s*```/) || rawAdvice.match(/\{[\s\S]*"actionItems"[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[1] || jsonMatch[0]);
-      if (Array.isArray(parsed.rootCauses)) rootCauses = parsed.rootCauses;
-      if (Array.isArray(parsed.actionItems)) actionItems = parsed.actionItems;
-      advice = rawAdvice.replace(/```json[\s\S]*```/, '').trim();
+  const parseReviewResponse = (rawText: string) => {
+    let parsedAdvice = rawText;
+    let parsedRootCauses: string[] = [];
+    let parsedActionItems: { action: string; why: string }[] = [];
+    try {
+      const jsonMatch = rawText.match(/```json\s*([\s\S]*?)\s*```/) || rawText.match(/\{[\s\S]*"actionItems"[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[1] || jsonMatch[0]);
+        if (Array.isArray(parsed.rootCauses)) parsedRootCauses = parsed.rootCauses;
+        if (Array.isArray(parsed.actionItems)) parsedActionItems = parsed.actionItems;
+        parsedAdvice = rawText.replace(/```json[\s\S]*```/, '').trim();
+      }
+    } catch (e) {
+      console.warn('[coachPostGame] JSON parsing fallback:', e);
     }
-  } catch (e) {
-    console.warn('[coachPostGame] JSON parsing fallback:', e);
+    return { advice: parsedAdvice, rootCauses: parsedRootCauses, actionItems: parsedActionItems };
+  };
+
+  const rawAdvice = await callGemini(prompt);
+  let { advice, rootCauses, actionItems } = parseReviewResponse(rawAdvice);
+
+  // SPEC 57: 生成後バリデーション（矛盾表現があれば1回だけ修正指示付きで再生成し、残存違反は決定的に除去）
+  let validation = validateAndCleanPostGameReview({
+    advice,
+    rootCauses,
+    actionItems,
+    objectiveContests,
+    deathGroundings,
+  });
+
+  if (!validation.isValid && validation.violations.length > 0) {
+    const violationNotes = validation.violations.map((v) => `・${v.message}（該当: ${v.snippet}）`).join('\n');
+    const retryPrompt = `${prompt}\n\n【重要: 前回出力の事実矛盾修正指示】\n前回の出力に以下の事実矛盾がありました。これらを完全に解消し、実数値根拠のみに基づいて書き直してください:\n${violationNotes}`;
+    try {
+      const retryRaw = await callGemini(retryPrompt);
+      const retried = parseReviewResponse(retryRaw);
+      const revalidated = validateAndCleanPostGameReview({
+        advice: retried.advice,
+        rootCauses: retried.rootCauses,
+        actionItems: retried.actionItems,
+        objectiveContests,
+        deathGroundings,
+      });
+      advice = revalidated.cleanedAdvice;
+      rootCauses = revalidated.cleanedRootCauses;
+      actionItems = revalidated.cleanedActionItems;
+      validation = revalidated;
+    } catch (e) {
+      console.warn('[coachPostGame] 再生成に失敗したため初回出力のクレンジング結果を採用:', e);
+      advice = validation.cleanedAdvice;
+      rootCauses = validation.cleanedRootCauses;
+      actionItems = validation.cleanedActionItems;
+    }
+  } else {
+    advice = validation.cleanedAdvice;
+    rootCauses = validation.cleanedRootCauses;
+    actionItems = validation.cleanedActionItems;
   }
 
   // 次戦のアクションは JSON の中にしか無いことがある（本文が「以下の2点を徹底してください。」で終わる）。
@@ -1166,6 +1254,9 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     timingComparison,
     worstDeath,
     recallEfficiency,
+    objectiveContests,
+    earlyLaneDeaths15m,
+    deathGroundings,
   };
 }
 

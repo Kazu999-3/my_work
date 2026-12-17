@@ -1,0 +1,832 @@
+/**
+ * Pilot SPEC 57: 振り返り根拠グラウンディング（決定的判定・数値根拠・矛盾バリデーション）
+ *
+ * 大原則:
+ * - 判定は数値閾値の決定的計算で行い、LLMは計算済みの判定と根拠数値を文章化するだけ。
+ * - 主張には必ず根拠数値を併記し、データなしは「データなし」と明記する。
+ * - 閾値はすべて REVIEW_GROUNDING_THRESHOLDS に集約する。
+ */
+
+import { BARON_PIT_CENTER, DRAGON_PIT_CENTER, calculateDistance, type MapPosition } from './mapCoordinates';
+import { calcHpPercent, resolveItemLabel, type TimelineItemEvent } from './coachBuildContext';
+
+/**
+ * 判定閾値定数（初期案: 2026-12-17）
+ * 変更時はテスト期待値変更とセットで理由を DAILY_LOG.md に残すこと。
+ */
+export const REVIEW_GROUNDING_THRESHOLDS = {
+  /** オブジェクト発生前チェックウィンドウ (ms) */
+  OBJECTIVE_PRE_WINDOW_MS: 60_000,
+  /** 交換妥当とみなす別オブジェクト獲得ウィンドウ (ms) */
+  OBJECTIVE_TRADE_WINDOW_MS: 90_000,
+  /** 同種モンスター（例: グラブ複数体）を1争奪イベントにまとめるウィンドウ (ms) */
+  OBJECTIVE_GROUP_WINDOW_MS: 60_000,
+  /** ピット周辺人数を数える半径 (units) */
+  PIT_NEARBY_RADIUS: 3000,
+  /** ピット周辺生存者判定で直前死亡者を除外するウィンドウ (ms) */
+  RECENT_DEATH_EXCLUDE_MS: 35_000,
+  /** 直前60秒以内の味方デスがこの人数以上なら「争えなかった」 */
+  UNCONTESTABLE_PRIOR_ALLY_DEATHS: 2,
+  /** 近接レーン合計ゴールド差がこの値以下かつ不利条件ありなら「争えなかった」 */
+  UNCONTESTABLE_NEARBY_GOLD_DIFF: -1500,
+  /** 近接レーン合計ゴールド差がこの値以下なら単独で「争えなかった」 */
+  SEVERE_NEARBY_GOLD_DIFF: -2500,
+  /** ピット周辺人数差 (味方 - 敵) がこの値以下なら人数大幅不利 */
+  PIT_OUTNUMBERED_DIFF: -2,
+  /** 15分までの序盤集計境界 (ms) */
+  EARLY_15M_CUTOFF_MS: 15 * 60 * 1000,
+  /** 直前HPがこの値以上なら「高HP」とみなしHP管理助言を禁止する (%) */
+  HIGH_HP_PCT: 70,
+  /** デス直前の帰還購入を検出するウィンドウ (ms) */
+  RECENT_RECALL_WINDOW_MS: 90_000,
+} as const;
+
+export type ObjectiveContestVerdict = '争えた' | '争えなかった' | '交換妥当';
+
+export interface ObjectiveContestEvaluation {
+  timestamp: number;
+  min: number;
+  sec: number;
+  timeLabel: string;
+  monsterType: string;
+  objectiveName: string;
+  killerTeam: '味方' | '敵';
+  pitSide: 'BOT_SIDE' | 'TOP_SIDE';
+  nearbyLanes: { role: string; goldDiff: number }[];
+  nearbyLaneGoldDiffSum: number | null;
+  priorAllyDeaths60s: { champ: string; role: string; secBefore: number }[];
+  pitAlliesCount: number | null;
+  pitEnemiesCount: number | null;
+  tradeObjective: string | null;
+  verdict: ObjectiveContestVerdict;
+  reasonWithNumbers: string;
+}
+
+export interface EarlyLaneDeaths15m {
+  total: number;
+  byLane: Record<'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP', number>;
+  summaryLine: string;
+}
+
+export type DeathHpStatus = 'HIGH' | 'LOW' | 'UNKNOWN_RECALLED' | 'UNKNOWN_NO_DATA';
+
+export interface DeathGroundingInfo {
+  timestamp: number;
+  min: number;
+  sec: number;
+  timeLabel: string;
+  killerId: number;
+  killerChamp: string;
+  assistingChamps: string[];
+  involvedEnemyCount: number;
+  isSoloKill: boolean;
+  snapshotMin: number | null;
+  hpFreshnessSec: number | null;
+  myHpPct: number | null;
+  hpStatus: DeathHpStatus;
+  recalledAfterSnapshot: boolean;
+  recentPurchases: { timeLabel: string; secBefore: number; items: string[] }[];
+  summaryLine: string;
+}
+
+export interface ReviewViolation {
+  code: 'UNCONTESTABLE_BLAME' | 'UNGROUNDED_HP_ADVICE' | 'SOLO_AS_MULTI';
+  message: string;
+  snippet: string;
+}
+
+export interface ReviewValidationResult {
+  isValid: boolean;
+  violations: ReviewViolation[];
+  cleanedAdvice: string;
+  cleanedRootCauses: string[];
+  cleanedActionItems: { action: string; why: string }[];
+}
+
+const ROLE_NORM: Record<string, 'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP'> = {
+  TOP: 'TOP',
+  JUNGLE: 'JG',
+  MIDDLE: 'MID',
+  MID: 'MID',
+  BOTTOM: 'ADC',
+  ADC: 'ADC',
+  UTILITY: 'SUP',
+  SUPPORT: 'SUP',
+};
+
+const OBJECTIVE_NAMES: Record<string, string> = {
+  DRAGON: 'ドラゴン',
+  HORDE: 'ヴォイドグラブ',
+  RIFTHERALD: 'リフトヘラルド',
+  BARON_NASHOR: 'バロン',
+};
+
+function fmtTime(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function fmtSignedGold(g: number): string {
+  const rounded = Math.round(g);
+  return `${rounded >= 0 ? '+' : ''}${rounded.toLocaleString('en-US')}G`;
+}
+
+function normalizeRole(lane: string | undefined): 'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP' | 'OTHER' {
+  const key = String(lane || '').toUpperCase();
+  return ROLE_NORM[key] || 'OTHER';
+}
+
+/**
+ * 指定タイムスタンプ以前の最新フレームを取得する。
+ */
+function findSnapshotFrameBefore(frames: any[], timestampMs: number): { frame: any; min: number; timestamp: number } | null {
+  if (!Array.isArray(frames) || frames.length === 0) return null;
+  let bestIdx = 0;
+  for (let i = 0; i < frames.length; i++) {
+    const fTs = typeof frames[i]?.timestamp === 'number' ? frames[i].timestamp : i * 60_000;
+    if (fTs <= timestampMs) {
+      bestIdx = i;
+    } else {
+      break;
+    }
+  }
+  const frame = frames[bestIdx];
+  const ts = typeof frame?.timestamp === 'number' ? frame.timestamp : bestIdx * 60_000;
+  return { frame, min: Math.floor(ts / 60_000), timestamp: ts };
+}
+
+/**
+ * 15分までの味方レーン別デス数を決定的に集計する。
+ */
+export function computeEarlyLaneDeathsBy15m(
+  frames: any[],
+  matchParticipants: any[],
+  timelineParticipants: any[],
+  myTeamId: number,
+): EarlyLaneDeaths15m {
+  const byLane: Record<'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP', number> = {
+    TOP: 0,
+    JG: 0,
+    MID: 0,
+    ADC: 0,
+    SUP: 0,
+  };
+  let total = 0;
+
+  const pidToRole = new Map<number, 'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP' | 'OTHER'>();
+  const pidToTeam = new Map<number, number>();
+  for (const tp of timelineParticipants || []) {
+    const mp = (matchParticipants || []).find((p: any) => p.puuid === tp.puuid);
+    if (mp) {
+      pidToRole.set(tp.participantId, normalizeRole(mp.lane || mp.teamPosition));
+      pidToTeam.set(tp.participantId, mp.teamId);
+    }
+  }
+
+  for (const frame of frames || []) {
+    for (const ev of frame?.events || []) {
+      if (ev.type !== 'CHAMPION_KILL') continue;
+      if (ev.timestamp > REVIEW_GROUNDING_THRESHOLDS.EARLY_15M_CUTOFF_MS) continue;
+      const vTeam = pidToTeam.get(ev.victimId);
+      if (vTeam !== myTeamId) continue;
+      total++;
+      const role = pidToRole.get(ev.victimId) || 'OTHER';
+      if (role !== 'OTHER') {
+        byLane[role]++;
+      }
+    }
+  }
+
+  const summaryLine = `15分までの味方デス数: 計${total}デス (TOP ${byLane.TOP} / JG ${byLane.JG} / MID ${byLane.MID} / ADC ${byLane.ADC} / SUP ${byLane.SUP})`;
+  return { total, byLane, summaryLine };
+}
+
+/**
+ * オブジェクト争奪可否（争えた / 争えなかった / 交換妥当）を数値閾値から決定的に計算する。
+ */
+export function evaluateObjectiveContests(params: {
+  frames: any[];
+  matchParticipants: any[];
+  timelineParticipants: any[];
+  myTeamId: number;
+}): ObjectiveContestEvaluation[] {
+  const { frames, matchParticipants, timelineParticipants, myTeamId } = params;
+  if (!Array.isArray(frames) || frames.length === 0) return [];
+
+  const pidToInfo = new Map<number, { teamId: number; championName: string; role: string }>();
+  const myLanes = new Map<string, number[]>();
+  const enemyLanes = new Map<string, number[]>();
+
+  for (const tp of timelineParticipants || []) {
+    const mp = (matchParticipants || []).find((p: any) => p.puuid === tp.puuid);
+    if (!mp) continue;
+    const role = normalizeRole(mp.lane || mp.teamPosition);
+    pidToInfo.set(tp.participantId, {
+      teamId: mp.teamId,
+      championName: mp.championName || 'Unknown',
+      role,
+    });
+    if (role !== 'OTHER') {
+      const targetMap = mp.teamId === myTeamId ? myLanes : enemyLanes;
+      const list = targetMap.get(role) || [];
+      list.push(tp.participantId);
+      targetMap.set(role, list);
+    }
+  }
+
+  const kills: { timestamp: number; victimId: number; victimTeam: number; victimChamp: string; victimRole: string }[] = [];
+  const rawMonsterEvents: { timestamp: number; monsterType: string; killerTeam: '味方' | '敵'; killerTeamId: number }[] = [];
+  const buildingEvents: { timestamp: number; killerTeam: '味方' | '敵'; label: string }[] = [];
+
+  for (const frame of frames) {
+    for (const ev of frame?.events || []) {
+      if (ev.type === 'CHAMPION_KILL') {
+        const vInfo = pidToInfo.get(ev.victimId);
+        if (vInfo) {
+          kills.push({
+            timestamp: ev.timestamp,
+            victimId: ev.victimId,
+            victimTeam: vInfo.teamId,
+            victimChamp: vInfo.championName,
+            victimRole: vInfo.role,
+          });
+        }
+      } else if (ev.type === 'ELITE_MONSTER_KILL') {
+        const mType = String(ev.monsterType || '');
+        if (!OBJECTIVE_NAMES[mType]) continue;
+        const kTeam: '味方' | '敵' = ev.killerTeamId === myTeamId ? '味方' : '敵';
+        rawMonsterEvents.push({
+          timestamp: ev.timestamp,
+          monsterType: mType,
+          killerTeam: kTeam,
+          killerTeamId: ev.killerTeamId,
+        });
+      } else if (ev.type === 'BUILDING_KILL' && ev.buildingType === 'TOWER_BUILDING') {
+        // ev.teamId は破壊されたタワーの所有チーム
+        const destroyedByMe = ev.teamId !== myTeamId;
+        buildingEvents.push({
+          timestamp: ev.timestamp,
+          killerTeam: destroyedByMe ? '味方' : '敵',
+          label: '敵タワー破壊',
+        });
+      }
+    }
+  }
+
+  // 同種・同チームの60秒以内の連続討伐（ヴォイドグラブ3体等）を1争奪イベントへ統合
+  const groupedMonsters: typeof rawMonsterEvents = [];
+  for (const ev of rawMonsterEvents) {
+    const prev = groupedMonsters.find(
+      (g) =>
+        g.monsterType === ev.monsterType &&
+        g.killerTeam === ev.killerTeam &&
+        Math.abs(ev.timestamp - g.timestamp) <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_GROUP_WINDOW_MS,
+    );
+    if (!prev) {
+      groupedMonsters.push(ev);
+    }
+  }
+
+  const evaluations: ObjectiveContestEvaluation[] = [];
+
+  for (const ev of groupedMonsters) {
+    const objName = OBJECTIVE_NAMES[ev.monsterType] || ev.monsterType;
+    const isDragon = ev.monsterType === 'DRAGON';
+    const pitSide: 'BOT_SIDE' | 'TOP_SIDE' = isDragon ? 'BOT_SIDE' : 'TOP_SIDE';
+    const pitCenter: MapPosition = isDragon ? DRAGON_PIT_CENTER : BARON_PIT_CENTER;
+    const targetRoles: ('TOP' | 'MID' | 'ADC' | 'SUP')[] = isDragon ? ['MID', 'ADC', 'SUP'] : ['TOP', 'MID'];
+
+    const snap = findSnapshotFrameBefore(frames, ev.timestamp);
+    const pFrames = snap?.frame?.participantFrames || {};
+
+    // 1. 近接レーンのゴールド差
+    const nearbyLanes: { role: string; goldDiff: number }[] = [];
+    for (const r of targetRoles) {
+      const aPids = myLanes.get(r) || [];
+      const ePids = enemyLanes.get(r) || [];
+      if (aPids.length === 0 || ePids.length === 0) continue;
+      const aGold = aPids.reduce((acc, pid) => acc + (pFrames[String(pid)]?.totalGold ?? 0), 0);
+      const eGold = ePids.reduce((acc, pid) => acc + (pFrames[String(pid)]?.totalGold ?? 0), 0);
+      if (pFrames[String(aPids[0])] && pFrames[String(ePids[0])]) {
+        nearbyLanes.push({ role: r, goldDiff: aGold - eGold });
+      }
+    }
+    const nearbyLaneGoldDiffSum =
+      nearbyLanes.length > 0 ? nearbyLanes.reduce((acc, l) => acc + l.goldDiff, 0) : null;
+
+    // 2. 発生前60秒の味方デス
+    const priorAllyDeaths60s = kills
+      .filter(
+        (k) =>
+          k.victimTeam === myTeamId &&
+          k.timestamp <= ev.timestamp &&
+          ev.timestamp - k.timestamp <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_PRE_WINDOW_MS,
+      )
+      .map((k) => ({
+        champ: k.victimChamp,
+        role: k.victimRole,
+        secBefore: Math.max(0, Math.round((ev.timestamp - k.timestamp) / 1000)),
+      }));
+
+    // 3. ピット周辺人数（直前35秒以内の死亡者を除外）
+    let pitAlliesCount: number | null = null;
+    let pitEnemiesCount: number | null = null;
+    const snapTs = snap?.timestamp ?? ev.timestamp;
+    const recentDeadPids = new Set(
+      kills
+        .filter((k) => k.timestamp <= snapTs && snapTs - k.timestamp <= REVIEW_GROUNDING_THRESHOLDS.RECENT_DEATH_EXCLUDE_MS)
+        .map((k) => k.victimId),
+    );
+
+    let hasAnyPos = false;
+    let aCount = 0;
+    let eCount = 0;
+    for (const [pidStr, pf] of Object.entries<any>(pFrames)) {
+      const pid = Number(pidStr);
+      if (recentDeadPids.has(pid)) continue;
+      const pos: MapPosition | undefined = pf?.position;
+      if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') continue;
+      hasAnyPos = true;
+      const dist = calculateDistance(pos, pitCenter);
+      if (dist <= REVIEW_GROUNDING_THRESHOLDS.PIT_NEARBY_RADIUS) {
+        const info = pidToInfo.get(pid);
+        if (info?.teamId === myTeamId) aCount++;
+        else if (info) eCount++;
+      }
+    }
+    if (hasAnyPos) {
+      pitAlliesCount = aCount;
+      pitEnemiesCount = eCount;
+    }
+
+    // 4. 交換妥当のチェック（前後90秒以内に味方が別オブジェクトまたは敵タワーを獲得）
+    let tradeObjective: string | null = null;
+    if (ev.killerTeam === '敵') {
+      const tradedMonster = rawMonsterEvents.find(
+        (other) =>
+          other.killerTeam === '味方' &&
+          other.monsterType !== ev.monsterType &&
+          Math.abs(other.timestamp - ev.timestamp) <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_TRADE_WINDOW_MS,
+      );
+      if (tradedMonster) {
+        tradeObjective = `${fmtTime(tradedMonster.timestamp)} 味方${OBJECTIVE_NAMES[tradedMonster.monsterType] || tradedMonster.monsterType}`;
+      } else {
+        const tradedTower = buildingEvents.find(
+          (b) =>
+            b.killerTeam === '味方' &&
+            Math.abs(b.timestamp - ev.timestamp) <= REVIEW_GROUNDING_THRESHOLDS.OBJECTIVE_TRADE_WINDOW_MS,
+        );
+        if (tradedTower) {
+          tradeObjective = `${fmtTime(tradedTower.timestamp)} ${tradedTower.label}`;
+        }
+      }
+    }
+
+    // 5. 決定的判定
+    let verdict: ObjectiveContestVerdict = '争えた';
+    if (ev.killerTeam === '味方') {
+      verdict = '争えた';
+    } else if (tradeObjective) {
+      verdict = '交換妥当';
+    } else {
+      const pitDiff =
+        pitAlliesCount !== null && pitEnemiesCount !== null ? pitAlliesCount - pitEnemiesCount : null;
+      const allNearbyLanesBehind = nearbyLanes.length > 0 && nearbyLanes.every((l) => l.goldDiff < 0);
+      const manyPriorDeaths =
+        priorAllyDeaths60s.length >= REVIEW_GROUNDING_THRESHOLDS.UNCONTESTABLE_PRIOR_ALLY_DEATHS;
+      const severeGoldBehind =
+        nearbyLaneGoldDiffSum !== null &&
+        nearbyLaneGoldDiffSum <= REVIEW_GROUNDING_THRESHOLDS.SEVERE_NEARBY_GOLD_DIFF;
+      const goldAndDisadvantage =
+        nearbyLaneGoldDiffSum !== null &&
+        nearbyLaneGoldDiffSum <= REVIEW_GROUNDING_THRESHOLDS.UNCONTESTABLE_NEARBY_GOLD_DIFF &&
+        (allNearbyLanesBehind ||
+          priorAllyDeaths60s.length >= 1 ||
+          (pitDiff !== null && pitDiff <= -1));
+      const outnumberedWithDeath =
+        pitDiff !== null &&
+        pitDiff <= REVIEW_GROUNDING_THRESHOLDS.PIT_OUTNUMBERED_DIFF &&
+        priorAllyDeaths60s.length >= 1;
+
+      if (manyPriorDeaths || severeGoldBehind || goldAndDisadvantage || outnumberedWithDeath) {
+        verdict = '争えなかった';
+      }
+    }
+
+    // 6. 根拠数値文字列
+    const laneStr =
+      nearbyLaneGoldDiffSum !== null
+        ? `近接レーン(${nearbyLanes.map((l) => l.role).join('/')})計 ${fmtSignedGold(nearbyLaneGoldDiffSum)} [${nearbyLanes.map((l) => `${l.role} ${fmtSignedGold(l.goldDiff)}`).join(' / ')}]`
+        : '近接レーンゴールド差: データなし';
+    const deathStr = `直前60秒味方デス ${priorAllyDeaths60s.length}人${priorAllyDeaths60s.length > 0 ? `(${priorAllyDeaths60s.map((d) => `${d.champ}-${d.secBefore}s`).join(',')})` : ''}`;
+    const pitStr =
+      pitAlliesCount !== null && pitEnemiesCount !== null
+        ? `ピット周辺 味方${pitAlliesCount} vs 敵${pitEnemiesCount}`
+        : 'ピット周辺人数: データなし';
+    const tradeStr = tradeObjective ? ` / 反対側で${tradeObjective}獲得` : '';
+
+    evaluations.push({
+      timestamp: ev.timestamp,
+      min: Math.floor(ev.timestamp / 60_000),
+      sec: Math.floor((ev.timestamp % 60_000) / 1000),
+      timeLabel: fmtTime(ev.timestamp),
+      monsterType: ev.monsterType,
+      objectiveName: objName,
+      killerTeam: ev.killerTeam,
+      pitSide,
+      nearbyLanes,
+      nearbyLaneGoldDiffSum,
+      priorAllyDeaths60s,
+      pitAlliesCount,
+      pitEnemiesCount,
+      tradeObjective,
+      verdict,
+      reasonWithNumbers: `${laneStr} / ${deathStr} / ${pitStr}${tradeStr}`,
+    });
+  }
+
+  return evaluations;
+}
+
+/**
+ * 自分の各デスについて、関与人数・直前HP%(鮮度付き)・帰還購入記録を決定的に解析する。
+ */
+export function analyzeDeathGroundings(params: {
+  frames: any[];
+  myParticipantId: number;
+  participantIdToChampion: Map<number, string>;
+  timelineItemEvents: TimelineItemEvent[];
+  itemNames?: Map<number, string>;
+}): DeathGroundingInfo[] {
+  const { frames, myParticipantId, participantIdToChampion, timelineItemEvents, itemNames } = params;
+  if (!Array.isArray(frames) || frames.length === 0) return [];
+
+  // UNDOを考慮した有効な ITEM_PURCHASED を抽出
+  const validPurchases: { timestamp: number; itemId: number; itemName: string }[] = [];
+  for (const ev of timelineItemEvents || []) {
+    if (ev.participantId !== myParticipantId) continue;
+    if (ev.type === 'ITEM_PURCHASED' && typeof ev.itemId === 'number' && ev.itemId > 0) {
+      validPurchases.push({
+        timestamp: ev.timestamp,
+        itemId: ev.itemId,
+        itemName: resolveItemLabel(ev.itemId, itemNames),
+      });
+    } else if (ev.type === 'ITEM_UNDO' && typeof ev.beforeId === 'number' && ev.beforeId > 0) {
+      for (let i = validPurchases.length - 1; i >= 0; i--) {
+        if (validPurchases[i].itemId === ev.beforeId) {
+          validPurchases.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  const results: DeathGroundingInfo[] = [];
+
+  for (const frame of frames) {
+    for (const ev of frame?.events || []) {
+      if (ev.type !== 'CHAMPION_KILL' || ev.victimId !== myParticipantId) continue;
+
+      const killerId: number = typeof ev.killerId === 'number' ? ev.killerId : 0;
+      const killerChamp = killerId > 0 ? participantIdToChampion.get(killerId) || `Enemy#${killerId}` : 'タワー/ミニオン';
+      const assistingIds: number[] = Array.isArray(ev.assistingParticipantIds) ? ev.assistingParticipantIds : [];
+      const assistingChamps = assistingIds.map((id) => participantIdToChampion.get(id) || `Enemy#${id}`);
+      const involvedEnemyCount = (killerId > 0 ? 1 : 0) + assistingIds.length;
+      const isSoloKill = killerId > 0 && assistingIds.length === 0;
+
+      const snap = findSnapshotFrameBefore(frames, ev.timestamp);
+      const snapshotTs = snap?.timestamp ?? null;
+      const snapshotMin = snap?.min ?? null;
+      const hpFreshnessSec = snapshotTs !== null ? Math.max(0, Math.round((ev.timestamp - snapshotTs) / 1000)) : null;
+
+      // デス直前90秒以内の帰還購入をタイムスタンプ近接（10秒以内）でまとめる
+      const rawRecent = validPurchases.filter(
+        (p) =>
+          p.timestamp < ev.timestamp &&
+          ev.timestamp - p.timestamp <= REVIEW_GROUNDING_THRESHOLDS.RECENT_RECALL_WINDOW_MS,
+      );
+      const recentPurchases: { timeLabel: string; secBefore: number; items: string[]; timestamp: number }[] = [];
+      for (const p of rawRecent) {
+        const last = recentPurchases[recentPurchases.length - 1];
+        if (last && Math.abs(p.timestamp - last.timestamp) <= 10_000) {
+          if (!last.items.includes(p.itemName)) last.items.push(p.itemName);
+        } else {
+          recentPurchases.push({
+            timestamp: p.timestamp,
+            timeLabel: fmtTime(p.timestamp),
+            secBefore: Math.max(1, Math.round((ev.timestamp - p.timestamp) / 1000)),
+            items: [p.itemName],
+          });
+        }
+      }
+
+      const recalledAfterSnapshot =
+        snapshotTs !== null && rawRecent.some((p) => p.timestamp > snapshotTs && p.timestamp < ev.timestamp);
+
+      let myHpPct: number | null = null;
+      let hpStatus: DeathHpStatus = 'UNKNOWN_NO_DATA';
+
+      if (recalledAfterSnapshot) {
+        myHpPct = null;
+        hpStatus = 'UNKNOWN_RECALLED';
+      } else if (snap) {
+        const stats = snap.frame?.participantFrames?.[String(myParticipantId)]?.championStats;
+        const pct = calcHpPercent(stats?.health, stats?.healthMax);
+        if (pct !== null) {
+          myHpPct = pct;
+          hpStatus = pct >= REVIEW_GROUNDING_THRESHOLDS.HIGH_HP_PCT ? 'HIGH' : 'LOW';
+        }
+      }
+
+      const actorStr = isSoloKill
+        ? `ソロキル(関与1人: ${killerChamp})`
+        : `複数人関与(関与${involvedEnemyCount}人: ${[killerChamp, ...assistingChamps].join(' + ')})`;
+
+      let hpStr = '直前HP: データなし';
+      if (hpStatus === 'UNKNOWN_RECALLED') {
+        const latestRec = recentPurchases[recentPurchases.length - 1];
+        hpStr = `直前HP: 不明（${snapshotMin}:00スナップショット後の${latestRec?.timeLabel || ''}に帰還購入あり）`;
+      } else if (myHpPct !== null) {
+        hpStr = `直前HP: ${myHpPct}%（${hpFreshnessSec}秒前の${snapshotMin}:00スナップショット）`;
+      }
+
+      const purchaseStr =
+        recentPurchases.length > 0
+          ? ` / 帰還購入: ${recentPurchases.map((r) => `${r.timeLabel}(${r.items.join('・')})`).join(', ')}`
+          : ' / 直前90秒以内の帰還購入なし';
+
+      const timeLabel = fmtTime(ev.timestamp);
+      results.push({
+        timestamp: ev.timestamp,
+        min: Math.floor(ev.timestamp / 60_000),
+        sec: Math.floor((ev.timestamp % 60_000) / 1000),
+        timeLabel,
+        killerId,
+        killerChamp,
+        assistingChamps,
+        involvedEnemyCount,
+        isSoloKill,
+        snapshotMin,
+        hpFreshnessSec,
+        myHpPct,
+        hpStatus,
+        recalledAfterSnapshot,
+        recentPurchases: recentPurchases.map(({ timeLabel: tl, secBefore, items }) => ({
+          timeLabel: tl,
+          secBefore,
+          items,
+        })),
+        summaryLine: `${timeLabel} ${actorStr} / ${hpStr}${purchaseStr}`,
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * プロンプトに埋め込む決定的な根拠ブロックを生成する。
+ */
+export function buildGroundingPromptSection(params: {
+  earlyLaneDeaths15m: EarlyLaneDeaths15m;
+  objectiveContests: ObjectiveContestEvaluation[];
+  deathGroundings: DeathGroundingInfo[];
+}): string {
+  const { earlyLaneDeaths15m, objectiveContests, deathGroundings } = params;
+
+  const objLines =
+    objectiveContests.length > 0
+      ? objectiveContests.map(
+          (o) =>
+            `・${o.timeLabel} ${o.objectiveName}(${o.killerTeam}獲得) → 判定:【${o.verdict}】| 根拠: ${o.reasonWithNumbers}`,
+        )
+      : ['・エリートモンスター記録なし（データなし）'];
+
+  const uncontestableObjs = objectiveContests.filter((o) => o.verdict === '争えなかった');
+  const deathLines =
+    deathGroundings.length > 0
+      ? deathGroundings.map((d) => `・${d.summaryLine}`)
+      : ['・デスなし'];
+
+  const noLowHpDeaths =
+    deathGroundings.length > 0 && deathGroundings.every((d) => d.hpStatus !== 'LOW');
+  const soloKillDeaths = deathGroundings.filter((d) => d.isSoloKill);
+
+  const prohibitionLines: string[] = [];
+  if (uncontestableObjs.length > 0) {
+    prohibitionLines.push(
+      `・【争えなかったオブジェクトの免責（厳守）】${uncontestableObjs.map((o) => `${o.timeLabel}の${o.objectiveName}`).join('・')}は数値上「争えなかった」と確定しているため、本人の視界不足・位置取り・セットアップ不足の責任として絶対に書かないこと。`,
+    );
+  }
+  if (noLowHpDeaths) {
+    prohibitionLines.push(
+      `・【HP管理助言の禁止（厳守）】低HP(<${REVIEW_GROUNDING_THRESHOLDS.HIGH_HP_PCT}%)が確認されたデスが0件（全て高HPまたは帰還後のためHP不明）のため、「HPを最大維持」「体力を保って」「低HPで戦った」等のHP管理助言を書かないこと。`,
+    );
+  } else {
+    const highOrUnknown = deathGroundings.filter((d) => d.hpStatus !== 'LOW');
+    if (highOrUnknown.length > 0) {
+      prohibitionLines.push(
+        `・【個別デスHP制約】${highOrUnknown.map((d) => d.timeLabel).join('・')}のデスは低HP根拠がない（高HPまたは帰還後HP不明）ため、HP管理不足を原因にしないこと。`,
+      );
+    }
+  }
+  if (soloKillDeaths.length > 0) {
+    prohibitionLines.push(
+      `・【ソロキル表現の厳守】${soloKillDeaths.map((d) => `${d.timeLabel}(vs ${d.killerChamp})`).join('・')}は関与1人のソロキルのため、「複数人に囲まれた」「人数不利」「ガンクを受けた」等の複数人表現を絶対に使わないこと。`,
+    );
+  }
+
+  return [
+    `【序盤15分までの味方デス集計（実測）】`,
+    `・${earlyLaneDeaths15m.summaryLine}`,
+    ``,
+    `【オブジェクト争奪可否の決定的判定（数値根拠付き）】`,
+    ...objLines,
+    ``,
+    `【デス詳細ファクト（関与人数・直前HP鮮度・帰還購入記録）】`,
+    ...deathLines,
+    ...(prohibitionLines.length > 0 ? ['', `【矛盾表現の禁止制約（違反時は自動除去対象）】`, ...prohibitionLines] : []),
+  ].join('\n');
+}
+
+const BLAME_PATTERNS = [
+  /視界(不足|確保|が足り|を取れ|を広げ|セットアップ|管理)/,
+  /ディープワード/,
+  /ワード(が少な|不足|を置)/,
+  /位置取り(が悪|のミス|を誤|の問題)/,
+  /寄り(が遅|ができ|不足)/,
+  /セットアップ(不足|ができ|を怠)/,
+];
+
+const HP_ADVICE_PATTERNS = [
+  /HPを最大(限)?(に)?維持/,
+  /HP(が|の)低い/,
+  /低HP/,
+  /体力(が|の)低い/,
+  /体力(を)?維持/,
+  /HP管理/,
+  /体力管理/,
+  /削られた(状態|まま)/,
+];
+
+const MULTI_ENEMY_PATTERNS = [
+  /複数人/,
+  /囲まれ/,
+  /人数不利/,
+  /挟まれ/,
+  /[2-5]対1/,
+  /[2-5]v1/i,
+  /集団で/,
+  /ガンク(を|に|で)(受|食|倒)/,
+];
+
+function containsAny(text: string, patterns: RegExp[]): boolean {
+  return patterns.some((re) => re.test(text));
+}
+
+function getObjectKeywords(monsterType: string): string[] {
+  switch (monsterType) {
+    case 'DRAGON':
+      return ['ドラゴン'];
+    case 'HORDE':
+      return ['グラブ', 'ヴォイドグラブ'];
+    case 'RIFTHERALD':
+      return ['ヘラルド', 'リフトヘラルド'];
+    case 'BARON_NASHOR':
+      return ['バロン'];
+    default:
+      return [];
+  }
+}
+
+/**
+ * 生成後のレビュー文・rootCauses・actionItems から、決定的ファクトと矛盾する定型表現を検出し除去する純関数。
+ */
+export function validateAndCleanPostGameReview(params: {
+  advice: string;
+  rootCauses: string[];
+  actionItems: { action: string; why: string }[];
+  objectiveContests: ObjectiveContestEvaluation[];
+  deathGroundings: DeathGroundingInfo[];
+}): ReviewValidationResult {
+  const { advice, rootCauses, actionItems, objectiveContests, deathGroundings } = params;
+  const violations: ReviewViolation[] = [];
+
+  const uncontestableObjs = objectiveContests.filter((o) => o.verdict === '争えなかった');
+  const uncontestableKeywords = Array.from(
+    new Set(uncontestableObjs.flatMap((o) => getObjectKeywords(o.monsterType))),
+  );
+  // 同じ種類のオブジェクトで「争えた」ものが1つも無い場合、そのオブジェクト名全般への責任転嫁を禁止
+  const strictlyUncontestableKeywords = uncontestableKeywords.filter((kw) => {
+    const sameTypeObjs = objectiveContests.filter((o) => getObjectKeywords(o.monsterType).includes(kw));
+    return sameTypeObjs.length > 0 && sameTypeObjs.every((o) => o.verdict === '争えなかった');
+  });
+
+  const allDeathsNoLowHp = deathGroundings.length > 0 && deathGroundings.every((d) => d.hpStatus !== 'LOW');
+  const highOrUnknownDeaths = deathGroundings.filter((d) => d.hpStatus !== 'LOW');
+  const allDeathsSolo = deathGroundings.length > 0 && deathGroundings.every((d) => d.isSoloKill);
+  const soloDeaths = deathGroundings.filter((d) => d.isSoloKill);
+
+  const checkSentenceViolation = (sentence: string): ReviewViolation | null => {
+    const s = sentence.trim();
+    if (!s) return null;
+
+    // 1. 争えなかったオブジェクトへの責任転嫁
+    if (containsAny(s, BLAME_PATTERNS)) {
+      const hitKw = strictlyUncontestableKeywords.find((kw) => s.includes(kw));
+      const hitTimeObj = uncontestableObjs.find(
+        (o) => s.includes(o.timeLabel) || s.includes(`${o.min}分`),
+      );
+      if (hitKw || hitTimeObj) {
+        return {
+          code: 'UNCONTESTABLE_BLAME',
+          message: `「争えなかった」判定のオブジェクト（${hitKw || hitTimeObj?.objectiveName}）に対して視界・位置取り等の責任表現が含まれています`,
+          snippet: s,
+        };
+      }
+    }
+
+    // 2. HP高/不明デスへのHP管理助言
+    if (containsAny(s, HP_ADVICE_PATTERNS)) {
+      const mentionsHighOrUnknownTime = highOrUnknownDeaths.some(
+        (d) => s.includes(d.timeLabel) || s.includes(`${d.min}分`),
+      );
+      if (allDeathsNoLowHp || mentionsHighOrUnknownTime) {
+        return {
+          code: 'UNGROUNDED_HP_ADVICE',
+          message: 'HP高(70%以上)または帰還後HP不明のデスに対してHP管理助言が含まれています',
+          snippet: s,
+        };
+      }
+    }
+
+    // 3. ソロキルの複数人表現
+    if (containsAny(s, MULTI_ENEMY_PATTERNS)) {
+      const mentionsSoloTime = soloDeaths.some(
+        (d) => s.includes(d.timeLabel) || s.includes(`${d.min}分`),
+      );
+      if (allDeathsSolo || mentionsSoloTime) {
+        return {
+          code: 'SOLO_AS_MULTI',
+          message: '関与1人のソロキルに対して複数人関与の表現が含まれています',
+          snippet: s,
+        };
+      }
+    }
+
+    return null;
+  };
+
+  // advice を行ごと・文ごとに分割してチェック
+  const lines = advice.split('\n');
+  const cleanedLines: string[] = [];
+
+  for (const line of lines) {
+    // 「。」で区切られた文単位で検査（末尾の改行構造は保持）
+    const parts = line.split(/(?<=。)/);
+    const keptParts: string[] = [];
+    for (const part of parts) {
+      const v = checkSentenceViolation(part);
+      if (v) {
+        violations.push(v);
+      } else {
+        keptParts.push(part);
+      }
+    }
+    const joined = keptParts.join('').trim();
+    if (joined || line.trim() === '') {
+      cleanedLines.push(joined);
+    }
+  }
+
+  const cleanedAdvice = cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+  const cleanedRootCauses = (rootCauses || []).filter((rc) => {
+    const v = checkSentenceViolation(rc);
+    if (v) {
+      violations.push(v);
+      return false;
+    }
+    return true;
+  });
+
+  const cleanedActionItems = (actionItems || []).filter((item) => {
+    const combined = `${item.action} ${item.why}`;
+    const v = checkSentenceViolation(combined);
+    if (v) {
+      violations.push(v);
+      return false;
+    }
+    return true;
+  });
+
+  return {
+    isValid: violations.length === 0,
+    violations,
+    cleanedAdvice,
+    cleanedRootCauses,
+    cleanedActionItems,
+  };
+}

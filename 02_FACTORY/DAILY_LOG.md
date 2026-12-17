@@ -29542,3 +29542,29 @@ AI戦術コーチ（`05_PILOT/src/app/api/coach/ask/route.ts`）に動的RAG検�
   - `[要検証]`: `/api/lol/tactic-verify` の HTTP 500 と `/api/lol/lane-diff` の HTTP 404 の原因特定、`MissionCard` / VOD・ファイト位置検証の英語チャンプ名残り解消。
   - `[継続ウォッチ]`: 辞典172体の現行パッチ一括更新バッチの運用計画と鮮度推移。
   - `[発信候補]`: なし（内部品質改善）。
+
+---
+## 2026-12-17 Pilot SPEC 57 実装（レビュー根拠グラウンディング・決定的判定・矛盾除去）
+- **実施内容**:
+  - `05_PILOT/src/lib/coachReviewGrounding.ts` を新設し、オブジェクト争奪可否（`争えた` / `争えなかった` / `交換妥当`）、15分までの味方レーン別デス数、デス詳細ファクト（関与人数・直前HP%と鮮度・帰還購入記録）、および生成後バリデーション（`validateAndCleanPostGameReview`）を純関数で実装。
+  - `05_PILOT/src/lib/coachPostGame.ts` に上記根拠計算・禁止制約プロンプト・1回限りの再生成ガード＋決定的クレンジングを統合。
+  - `05_PILOT/src/app/api/lol/postgame-deep-analytics/route.ts` と `05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx` の「この試合の要点」にオブジェクト争奪可否（根拠数値付き）と15分までの味方デス集計を追加。
+  - `05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts` に 12/16 ジャーヴァン戦・12/17 ザイラ戦フィクスチャを含む回帰テストを追加（全236テスト通過、`npx tsc --noEmit` 通過）。既存レビューの一括再生成は未実施。
+- **判定閾値の初期案（確定は本人確認後 / `REVIEW_GROUNDING_THRESHOLDS`）**:
+  - `OBJECTIVE_PRE_WINDOW_MS = 60_000`（発生前60秒の味方デス集計ウィンドウ）
+  - `OBJECTIVE_TRADE_WINDOW_MS = 90_000`（前後90秒以内に味方が別オブジェクト/敵タワー獲得で `交換妥当`）
+  - `PIT_NEARBY_RADIUS = 3000`（ピット周辺人数の半径、`RECENT_DEATH_EXCLUDE_MS = 35_000` 以内の直前死亡者は除外）
+  - `UNCONTESTABLE_PRIOR_ALLY_DEATHS = 2`（直前60秒の味方デス2人以上で `争えなかった`）
+  - `SEVERE_NEARBY_GOLD_DIFF = -2500`（近接レーン合計ゴールド差 -2500G以下で単独 `争えなかった`）
+  - `UNCONTESTABLE_NEARBY_GOLD_DIFF = -1500`（近接レーン合計ゴールド差 -1500G以下＋全近接レーン負け/直前デス1人以上/ピット人数不利で `争えなかった`）
+  - `PIT_OUTNUMBERED_DIFF = -2`（ピット周辺人数差 味方-敵 <= -2 かつ直前60秒デス1人以上で `争えなかった`）
+  - `HIGH_HP_PCT = 70`（直前HP 70%以上は高HPとみなしHP管理助言を禁止。スナップショット後の帰還購入挟みはHP不明扱い）
+  - `RECENT_RECALL_WINDOW_MS = 90_000`（デス直前90秒以内の `ITEM_PURCHASED` を帰還購入記録として明示）
+- **再利用可能な3行ナレッジ**:
+  1. 「LLMに『争えたか/HPが低かったか』を推測させると一般論（視界不足・HP最大維持）が出るため、コード定数の閾値で決定的に分類し、LLMには根拠数値付きの結論だけを渡す。」
+  2. 「Riot TimelineのHPは1分スナップショット由来のため、イベントとの秒差（鮮度）を必ず計算し、スナップショット後に `ITEM_PURCHASED` を挟んでいたらHP不明へ倒すことで誤助言を防げる。」
+  3. 「プロンプト禁止だけでは定型表現が漏れることがあるため、生成後の純関数バリデーション（違反時は1回再生成＋決定的除去）と2試合フィクスチャ回帰テストをセットにする。」
+- **分類メモ**:
+  - `[要検証]`: `REVIEW_GROUNDING_THRESHOLDS` の各初期閾値（-1500G / -2500G / 2デス / HP70%等）について本人確認後に確定（変更時はテスト期待値とセットで理由を本ログに追記）。
+  - `[継続ウォッチ]`: 今後の新規試合レビューで「争えなかった」オブジェクトへの責任転嫁やソロキル誤表現が再発しないか。
+  - `[発信候補]`: なし（内部品質改善）。

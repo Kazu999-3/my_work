@@ -21,6 +21,7 @@ import type { WhatIfAnalysisReport } from '@/lib/whatIfAnalyzer';
 import type { PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
 import type { FightVerificationReport } from '@/lib/fightPositionVerifier';
 import type { ObjectiveConversionResult } from '@/lib/objectiveConversion';
+import type { ObjectiveContestEvaluation, EarlyLaneDeaths15m } from '@/lib/coachReviewGrounding';
 import FightVerificationCard from './FightVerificationCard';
 
 // 試合後: 詳細分析（2026-10-05 全面見直し）
@@ -113,6 +114,8 @@ interface PostGameData {
   tactical_bible_audit?: PostgameBibleAuditReport | null;
   fight_verification?: FightVerificationReport | null;
   objective_conversion?: ObjectiveConversionResult | null;
+  objective_contests?: ObjectiveContestEvaluation[];
+  early_lane_deaths_15m?: EarlyLaneDeaths15m | null;
 }
 
 interface PostGameDashboardProps {
@@ -438,8 +441,8 @@ export default function PostGameDeepAnalyticsDashboard({
         </div>
       )}
 
-      {/* この試合の要点: AI自動振り返り（通知と同じ内容）＋ What-If の敗因分岐点 */}
-      {(review || tp) && (
+      {/* この試合の要点: AI自動振り返り（通知と同じ内容）＋ What-If の敗因分岐点 ＋ オブジェクト争奪可否 */}
+      {(review || tp || (data.objective_contests && data.objective_contests.length > 0) || data.early_lane_deaths_15m) && (
         <div className="bg-stone-950 border border-amber-800/60 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="text-xs font-black text-stone-100 flex items-center gap-1.5">
@@ -608,6 +611,52 @@ export default function PostGameDeepAnalyticsDashboard({
               <p className="text-[10px] text-stone-400 leading-relaxed">
                 ※ {data.objective_conversion.definition}
               </p>
+            </div>
+          )}
+
+          {/* SPEC 57: オブジェクト争奪可否の決定的判定（数値根拠付き）＋ 15分味方デス */}
+          {((data.objective_contests && data.objective_contests.length > 0) || data.early_lane_deaths_15m) && (
+            <div className="mt-3 p-3 rounded-xl bg-stone-950/80 border border-stone-800 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-stone-200">オブジェクト争奪可否の決定的判定</span>
+                {data.early_lane_deaths_15m && (
+                  <span className="text-[10px] font-mono text-stone-400">
+                    {data.early_lane_deaths_15m.summaryLine}
+                  </span>
+                )}
+              </div>
+              {data.objective_contests && data.objective_contests.length > 0 ? (
+                <div className="space-y-1.5">
+                  {data.objective_contests.map((oc, ocIdx) => {
+                    const badgeCls =
+                      oc.verdict === '争えた'
+                        ? oc.killerTeam === '味方'
+                          ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70'
+                          : 'bg-amber-950/60 text-amber-300 border-amber-700/70'
+                        : oc.verdict === '交換妥当'
+                        ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                        : 'bg-stone-800 text-stone-300 border-stone-600';
+                    return (
+                      <div key={ocIdx} className="flex flex-col gap-0.5 border-t border-stone-800/70 pt-1.5 first:border-t-0 first:pt-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[10px] text-stone-400">{oc.timeLabel}</span>
+                          <span className="font-bold text-stone-200">
+                            {oc.objectiveName}（{oc.killerTeam}獲得）
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeCls}`}>
+                            {oc.verdict}
+                          </span>
+                        </div>
+                        <p className="text-[10px] font-mono text-stone-400 leading-relaxed">
+                          根拠: {oc.reasonWithNumbers}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[10px] text-stone-500">エリートモンスターの記録: データなし</p>
+              )}
             </div>
           )}
         </div>
