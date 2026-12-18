@@ -139,13 +139,17 @@ test('recruitmentLedger: toggleInterestedUser / removeInterestedUser / markInter
   }
 });
 
-test('notifyInterestedUsers: DM優先送信し、失敗者のみチャンネルメンションへフォールバックする', async () => {
+test('notifyInterestedUsers: 個別案内チャンネルへ優先送信し、無い場合はDM→チャンネルメンションへフォールバックする', async () => {
   const origFetch = globalThis.fetch;
   const sentMessages = [];
+  const fakeEnv = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'test-key' };
 
   globalThis.fetch = async (url, opts) => {
     const u = String(url);
     const body = opts?.body ? JSON.parse(opts.body) : null;
+    if (u.includes('/onboarding_channel_state')) {
+      return new Response(JSON.stringify([{ owner_user_id: 'u0', channel_id: 'onb-u0' }]), { status: 200 });
+    }
     if (u.endsWith('/users/@me/channels')) {
       if (body?.recipient_id === 'u2') {
         return new Response('Cannot send messages to this user', { status: 403 });
@@ -160,32 +164,38 @@ test('notifyInterestedUsers: DM優先送信し、失敗者のみチャンネル�
   };
 
   try {
-    // 1. 全員DM成功時はチャンネルメンションなし
+    // 1. u0は個別案内チャンネルへ送信、u1は個別案内が無いためDM送信
     const resAllOk = await notifyInterestedUsers({
+      env: fakeEnv,
       botToken: 'bot-token',
       channelId: 'ch-1',
       msgId: 'card-1',
       shortName: '土曜カスタム',
       notifyRemaining: 2,
-      interestedUsers: [{ discord_id: 'u1' }],
+      interestedUsers: [{ discord_id: 'u0' }, { discord_id: 'u1' }],
     });
-    assert.deepEqual(resAllOk, { dmSentIds: ['u1'], fallbackIds: [] });
-    assert.equal(sentMessages.length, 1);
-    assert.equal(sentMessages[0].url.endsWith('/channels/dm-u1/messages'), true);
-    assert.match(sentMessages[0].body.content, /⭐あと2名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐/);
+    assert.deepEqual(resAllOk, { onboardingSentIds: ['u0'], dmSentIds: ['u1'], fallbackIds: [] });
+    assert.equal(sentMessages.length, 2);
+    const onbMsg = sentMessages.find((m) => m.url.endsWith('/channels/onb-u0/messages'));
+    const dmMsg0 = sentMessages.find((m) => m.url.endsWith('/channels/dm-u1/messages'));
+    assert.ok(onbMsg);
+    assert.ok(dmMsg0);
+    assert.match(onbMsg.body.content, /<@u0>/);
+    assert.match(onbMsg.body.content, /⭐あと2名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐/);
 
     sentMessages.length = 0;
 
-    // 2. u1はDM成功、u2はDM拒否 → u2のみチャンネルメンションにフォールバック
+    // 2. u0は個別案内、u1はDM成功、u2は個別案内なし＋DM拒否 → u2のみチャンネルメンションにフォールバック
     const resPartial = await notifyInterestedUsers({
+      env: fakeEnv,
       botToken: 'bot-token',
       channelId: 'ch-1',
       msgId: 'card-1',
       shortName: '土曜カスタム',
       notifyRemaining: 1,
-      interestedUsers: [{ discord_id: 'u1' }, { discord_id: 'u2' }],
+      interestedUsers: [{ discord_id: 'u0' }, { discord_id: 'u1' }, { discord_id: 'u2' }],
     });
-    assert.deepEqual(resPartial, { dmSentIds: ['u1'], fallbackIds: ['u2'] });
+    assert.deepEqual(resPartial, { onboardingSentIds: ['u0'], dmSentIds: ['u1'], fallbackIds: ['u2'] });
     const dmMsg = sentMessages.find((m) => m.url.endsWith('/channels/dm-u1/messages'));
     const chMsg = sentMessages.find((m) => m.url.endsWith('/channels/ch-1/messages'));
     assert.ok(dmMsg);
@@ -194,6 +204,7 @@ test('notifyInterestedUsers: DM優先送信し、失敗者のみチャンネル�
     assert.deepEqual(chMsg.body.message_reference, { message_id: 'card-1', fail_if_not_exists: false });
     assert.equal(chMsg.body.content.includes('<@u2>'), true);
     assert.equal(chMsg.body.content.includes('<@u1>'), false);
+    assert.equal(chMsg.body.content.includes('<@u0>'), false);
   } finally {
     globalThis.fetch = origFetch;
   }

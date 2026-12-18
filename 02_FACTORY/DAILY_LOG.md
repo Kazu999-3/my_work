@@ -1,5 +1,22 @@
 ## 📅 2026-12-19（土）
 
+### ⭐ 【03_SYSTEMS / 04_PORTAL】「⭐気になる」個別案内チャンネル優先送信 ＆ MMRソフト再測定削除（04:28 JST）
+
+**概要**:
+ユーザー指示により、定期募集「⭐ 気になる」通知の送信先を個別案内チャンネル優先へ変更し、MMR休眠復帰ソフト再測定を削除した。
+
+1. **「⭐気になる」通知の個別案内チャンネル優先化（[`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js)）**:
+   - `notifyInterestedUsers` に `env` を渡し、`onboarding_channel_state` から各登録者の個別案内チャンネル（`owner_user_id -> channel_id`）を取得して優先送信するよう変更。
+   - 個別案内チャンネルが無い・送信失敗時は従来通り DM → 募集チャンネルメンションへフォールバック。
+   - [`periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs) のテストを個別案内優先送信＋フォールバック検証へ更新。
+2. **MMR休眠復帰ソフト再測定の削除（`04_PORTAL`）**:
+   - [`mmrImprovement.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/mmrImprovement.ts), [`mmr.ts`](file:///d:/my_work/04_PORTAL/src/lib/mmr.ts), [`calculator.ts`](file:///d:/my_work/04_PORTAL/src/lib/matchRecord/calculator.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/match/record/route.ts), [`mmrImprovement.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/mmrImprovement.test.ts) を導入前へ復元。
+3. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: `node --check src/handlers/buttons/periodicRecruit.js` 通過、`_tests_v3/*.test.mjs` **50/50 PASS**。
+   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **244/244 PASS**。
+
+---
+
 ### 🗑️ 【04_PORTAL】カジノ期間限定称号・プロフィール装飾の削除（ユーザー指示）（04:22 JST）
 
 **概要**:

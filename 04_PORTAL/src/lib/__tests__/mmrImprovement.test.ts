@@ -25,10 +25,7 @@ import {
   calculateSurrenderMmrMitigation,
   calculateConsecutiveSecondaryPity,
   calculateAllRoleBonus,
-  detectDormantRecalibration,
-  DORMANT_RECALIBRATION_GAMES,
 } from '../balancer/mmrImprovement';
-import { calculateNewMMRDetailed } from '../mmr';
 
 // ------------------------------------------------------------------------------
 // 1. 少試合プレイヤーの収束加速（K値アダプティブダンパー）
@@ -164,82 +161,4 @@ test('ALL Role Bonus: 通常ロール希望者にはボーナスなし', () => {
   const bonus = calculateAllRoleBonus(false);
   assert.equal(bonus.coinBonus, 0);
   assert.equal(bonus.pityBonus, 0);
-});
-
-// ------------------------------------------------------------------------------
-// 9. 90日以上休眠からの復帰時ソフト再測定（Soft Recalibration）
-// ------------------------------------------------------------------------------
-test('Dormant Recalibration: 履歴なし・89日ブランクは対象外', () => {
-  const now = new Date('2026-12-19T12:00:00Z');
-  assert.equal(detectDormantRecalibration([], now).isDormantRecalibration, false);
-  const day89 = new Date(now.getTime() - 89 * 86400000);
-  assert.equal(detectDormantRecalibration([day89], now).isDormantRecalibration, false);
-});
-
-test('Dormant Recalibration: 90日以上休眠後の復帰1〜4戦目のみ対象になり5戦目で終了する', () => {
-  const base = new Date('2026-06-01T12:00:00Z');
-  const day95 = new Date(base.getTime() + 95 * 86400000);
-
-  // 復帰1戦目
-  const r1 = detectDormantRecalibration([base], day95);
-  assert.equal(r1.isDormantRecalibration, true);
-  assert.equal(r1.recalibrationGameNumber, 1);
-  assert.equal(r1.dormantDays, 95);
-
-  // 復帰4戦目（過去履歴に復帰1〜3戦目がある状態）
-  const r4 = detectDormantRecalibration(
-    [
-      base,
-      day95,
-      new Date(day95.getTime() + 1 * 86400000),
-      new Date(day95.getTime() + 2 * 86400000),
-    ],
-    new Date(day95.getTime() + 3 * 86400000)
-  );
-  assert.equal(r4.isDormantRecalibration, true);
-  assert.equal(r4.recalibrationGameNumber, DORMANT_RECALIBRATION_GAMES);
-
-  // 復帰5戦目は通常に戻る
-  const r5 = detectDormantRecalibration(
-    [
-      base,
-      day95,
-      new Date(day95.getTime() + 1 * 86400000),
-      new Date(day95.getTime() + 2 * 86400000),
-      new Date(day95.getTime() + 3 * 86400000),
-    ],
-    new Date(day95.getTime() + 4 * 86400000)
-  );
-  assert.equal(r5.isDormantRecalibration, false);
-});
-
-test('Dormant Recalibration: 15戦以上の安定期でもソフト再測定中はK値（変動幅）が1.5倍になる', () => {
-  const normal = calculateNewMMRDetailed({
-    currentMmr: 1500,
-    opponentMmr: 1500,
-    isWin: true,
-    kills: 4,
-    deaths: 2,
-    assists: 4,
-    role: 'TOP',
-    numGames: 20,
-    matchupCount: 0,
-    totalWinRate: 50,
-    isDormantRecalibration: false,
-  });
-  const recalib = calculateNewMMRDetailed({
-    currentMmr: 1500,
-    opponentMmr: 1500,
-    isWin: true,
-    kills: 4,
-    deaths: 2,
-    assists: 4,
-    role: 'TOP',
-    numGames: 20,
-    matchupCount: 0,
-    totalWinRate: 50,
-    isDormantRecalibration: true,
-  });
-  assert.equal(recalib.breakdown.dormantRecalibration, true);
-  assert.ok(recalib.delta > normal.delta);
 });

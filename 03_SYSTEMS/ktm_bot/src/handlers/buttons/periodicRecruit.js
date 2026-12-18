@@ -48,9 +48,11 @@ export function getInterestedNotifyRemaining(dayKey, status) {
 
 /**
  * 「⭐ 気になる」登録者へ開催確定間近の通知を送る。
- * 各登録者へまず DM を送信し、DM 送信に失敗した人だけをチャンネルメンションへフォールバックする。
+ * 各登録者の個別案内チャンネル（onboarding_channel_state）へ優先送信し、
+ * 個別案内チャンネルが無い・送信失敗時は DM → 募集チャンネルメンションへフォールバックする。
  */
 export async function notifyInterestedUsers({
+  env = null,
   botToken,
   channelId,
   msgId,
@@ -59,20 +61,61 @@ export async function notifyInterestedUsers({
   interestedUsers,
 }) {
   const userIds = [...new Set((interestedUsers || []).map((u) => u?.discord_id).filter(Boolean))];
-  if (userIds.length === 0) return { dmSentIds: [], fallbackIds: [] };
+  if (userIds.length === 0) return { onboardingSentIds: [], dmSentIds: [], fallbackIds: [] };
 
   const prefix = shortName ? `**【${shortName}】** ` : '';
-  const dmContent = `${prefix}⭐あと${notifyRemaining}名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐`;
+  const bodyText = `${prefix}⭐あと${notifyRemaining}名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐`;
 
-  const dmResults = await Promise.all(
+  // 個別案内チャンネルのマップを取得（owner_user_id -> channel_id）
+  const onboardingMap = new Map();
+  if (env) {
+    try {
+      const encodedIds = userIds.map((id) => encodeURIComponent(String(id))).join(',');
+      const rows = await fetchSupabase(
+        env,
+        'onboarding_channel_state',
+        `owner_user_id=in.(${encodedIds})&select=owner_user_id,channel_id`
+      );
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          if (r?.owner_user_id && r?.channel_id) {
+            onboardingMap.set(String(r.owner_user_id), String(r.channel_id));
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('個別案内チャンネル取得失敗（フォールバックへ）:', e);
+    }
+  }
+
+  const onboardingSentIds = [];
+  const dmSentIds = [];
+  const fallbackIds = [];
+
+  await Promise.all(
     userIds.map(async (id) => {
-      const ok = await sendDirectMessage(botToken, id, dmContent).catch(() => false);
-      return { id, ok };
+      const onboardingChId = onboardingMap.get(String(id));
+      if (onboardingChId) {
+        try {
+          await sendDiscordMessage(`channels/${onboardingChId}/messages`, botToken, 'POST', {
+            content: `<@${id}> ${bodyText}`,
+            allowed_mentions: { users: [id] },
+          });
+          onboardingSentIds.push(id);
+          return;
+        } catch (e) {
+          console.warn(`個別案内チャンネル送信失敗 (${id}):`, e);
+        }
+      }
+
+      const dmOk = await sendDirectMessage(botToken, id, bodyText).catch(() => false);
+      if (dmOk) {
+        dmSentIds.push(id);
+      } else {
+        fallbackIds.push(id);
+      }
     })
   );
-
-  const dmSentIds = dmResults.filter((r) => r.ok).map((r) => r.id);
-  const fallbackIds = dmResults.filter((r) => !r.ok).map((r) => r.id);
 
   if (fallbackIds.length > 0) {
     const mentions = fallbackIds.map((id) => `<@${id}>`).join(' ');
@@ -83,7 +126,7 @@ export async function notifyInterestedUsers({
     }).catch((e) => console.warn('気になる通知の送信失敗:', e));
   }
 
-  return { dmSentIds, fallbackIds };
+  return { onboardingSentIds, dmSentIds, fallbackIds };
 }
 
 // 定期募集（土日カード）への参加・代理追加
@@ -728,6 +771,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
               const acquired = await markInterestedNotified(env, recruitment.id).catch(() => false);
               if (acquired) {
                 await notifyInterestedUsers({
+                  env,
                   botToken,
                   channelId,
                   msgId,
