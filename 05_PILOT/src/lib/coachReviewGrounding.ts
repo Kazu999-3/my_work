@@ -39,6 +39,12 @@ export const REVIEW_GROUNDING_THRESHOLDS = {
   HIGH_HP_PCT: 70,
   /** デス直前の帰還購入を検出するウィンドウ (ms) */
   RECENT_RECALL_WINDOW_MS: 90_000,
+  /** 連続デスとみなす前回デスからの経過時間上限 (ms: 150秒) */
+  CONSECUTIVE_DEATH_WINDOW_MS: 150_000,
+  /** デス直後のオブジェクト喪失とみなすウィンドウ (ms: 90秒) */
+  DEATH_OBJECTIVE_LOSS_WINDOW_MS: 90_000,
+  /** 孤立デス判定で周囲に生存味方がいるかを見る半径 (units) */
+  DEATH_ISOLATION_RADIUS: 2500,
 } as const;
 
 export type ObjectiveContestVerdict = '争えた' | '争えなかった' | '交換妥当';
@@ -89,8 +95,20 @@ export interface DeathGroundingInfo {
   summaryLine: string;
 }
 
+export interface DeathQualitySummary {
+  totalDeaths: number;
+  isolatedDeaths: number;
+  inFightDeaths: number;
+  consecutiveDeaths150s: number;
+  consecutiveDeathPairs: string[];
+  objectiveLossesAfterDeath90s: number;
+  objectiveLossDetails: string[];
+  soloKillDeaths: number;
+  summaryLine: string;
+}
+
 export interface ReviewViolation {
-  code: 'UNCONTESTABLE_BLAME' | 'UNGROUNDED_HP_ADVICE' | 'SOLO_AS_MULTI' | 'UNGROUNDED_EVALUATION';
+  code: 'UNCONTESTABLE_BLAME' | 'UNGROUNDED_HP_ADVICE' | 'SOLO_AS_MULTI' | 'UNGROUNDED_EVALUATION' | 'DEATH_COUNT_ONLY_BLAME';
   message: string;
   snippet: string;
 }
@@ -638,14 +656,169 @@ export function analyzeDeathGroundings(params: {
 }
 
 /**
+ * デスの質（孤立・連続デス・直後オブジェクト喪失・ソロキル・交戦圏内）を決定的に集計する。
+ */
+export function summarizeDeathQuality(params: {
+  frames: any[];
+  myParticipantId: number;
+  myTeamId: number;
+  deathGroundings: DeathGroundingInfo[];
+}): DeathQualitySummary {
+  const { frames, myParticipantId, myTeamId, deathGroundings } = params;
+  const totalDeaths = deathGroundings.length;
+  if (totalDeaths === 0 || !Array.isArray(frames) || frames.length === 0) {
+    return {
+      totalDeaths: 0,
+      isolatedDeaths: 0,
+      inFightDeaths: 0,
+      consecutiveDeaths150s: 0,
+      consecutiveDeathPairs: [],
+      objectiveLossesAfterDeath90s: 0,
+      objectiveLossDetails: [],
+      soloKillDeaths: 0,
+      summaryLine: 'デスなし（孤立0回・連続デス0回・直後オブジェクト喪失0件・ソロキル0回・交戦圏内0回）',
+    };
+  }
+
+  // 全イベントを時系列で収集（デス位置、味方死亡時刻、敵オブジェクト獲得・味方建造物破壊）
+  const myDeathPositions = new Map<number, MapPosition>();
+  const allyDeathTimestamps = new Map<number, number[]>();
+  const enemyObjectiveEvents: { timestamp: number; label: string }[] = [];
+
+  for (const frame of frames) {
+    for (const ev of frame?.events || []) {
+      if (ev.type === 'CHAMPION_KILL') {
+        if (ev.victimId === myParticipantId && ev.position) {
+          myDeathPositions.set(ev.timestamp, ev.position);
+        }
+        // 味方（teamId判定はparticipantFramesのキー1..5が100、6..10が200の標準仕様＋myParticipantId<=5）
+        const victimId = Number(ev.victimId);
+        const victimIsAlly = myTeamId === 100 ? victimId >= 1 && victimId <= 5 : victimId >= 6 && victimId <= 10;
+        if (victimIsAlly && victimId !== myParticipantId) {
+          const arr = allyDeathTimestamps.get(victimId) || [];
+          arr.push(ev.timestamp);
+          allyDeathTimestamps.set(victimId, arr);
+        }
+      } else if (ev.type === 'ELITE_MONSTER_KILL') {
+        const killerTeamId = Number(ev.killerTeamId);
+        if (killerTeamId && killerTeamId !== myTeamId) {
+          const mType = String(ev.monsterType || '');
+          const label =
+            mType === 'DRAGON' ? 'ドラゴン' :
+            mType === 'BARON_NASHOR' ? 'バロン' :
+            mType === 'RIFTHERALD' ? 'ヘラルド' :
+            mType === 'HORDE' ? 'グラブ' : mType || 'エリートモンスター';
+          enemyObjectiveEvents.push({ timestamp: ev.timestamp, label });
+        }
+      } else if (ev.type === 'BUILDING_KILL') {
+        // BUILDING_KILL の teamId は破壊された建造物のチームID
+        if (Number(ev.teamId) === myTeamId) {
+          const bType = String(ev.buildingType || '');
+          const label = bType === 'INHIBITOR_BUILDING' ? 'インヒビター' : 'タワー';
+          enemyObjectiveEvents.push({ timestamp: ev.timestamp, label });
+        }
+      }
+    }
+  }
+
+  let isolatedDeaths = 0;
+  let inFightDeaths = 0;
+  let consecutiveDeaths150s = 0;
+  const consecutiveDeathPairs: string[] = [];
+  let objectiveLossesAfterDeath90s = 0;
+  const objectiveLossDetails: string[] = [];
+  const soloKillDeaths = deathGroundings.filter((d) => d.isSoloKill).length;
+
+  const sortedDeaths = [...deathGroundings].sort((a, b) => a.timestamp - b.timestamp);
+
+  for (let i = 0; i < sortedDeaths.length; i++) {
+    const d = sortedDeaths[i];
+
+    // 1. 150秒以内の連続デス
+    if (i > 0) {
+      const prev = sortedDeaths[i - 1];
+      const diffMs = d.timestamp - prev.timestamp;
+      if (diffMs <= REVIEW_GROUNDING_THRESHOLDS.CONSECUTIVE_DEATH_WINDOW_MS) {
+        consecutiveDeaths150s++;
+        consecutiveDeathPairs.push(`${prev.timeLabel}→${d.timeLabel}(${Math.round(diffMs / 1000)}秒)`);
+      }
+    }
+
+    // 2. デス直後90秒以内のオブジェクト喪失
+    const lostObjs = enemyObjectiveEvents.filter(
+      (o) => o.timestamp > d.timestamp && o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS,
+    );
+    if (lostObjs.length > 0) {
+      objectiveLossesAfterDeath90s += lostObjs.length;
+      const counts = new Map<string, number>();
+      for (const o of lostObjs) {
+        counts.set(o.label, (counts.get(o.label) || 0) + 1);
+      }
+      const desc = Array.from(counts.entries())
+        .map(([k, v]) => (v > 1 ? `${k}${v}本` : k))
+        .join('+');
+      objectiveLossDetails.push(`${d.timeLabel}→${desc}`);
+    }
+
+    // 3. 孤立デス vs 交戦圏内デス
+    const pos = myDeathPositions.get(d.timestamp);
+    if (pos) {
+      const snap = findSnapshotFrameBefore(frames, d.timestamp);
+      const pFrames = snap?.frame?.participantFrames || {};
+      let nearbyAllies = 0;
+      const allyIds = myTeamId === 100 ? [1, 2, 3, 4, 5] : [6, 7, 8, 9, 10];
+      for (const pid of allyIds) {
+        if (pid === myParticipantId) continue;
+        const deaths = allyDeathTimestamps.get(pid) || [];
+        const recentlyDead = deaths.some(
+          (dt) => dt <= d.timestamp && d.timestamp - dt <= REVIEW_GROUNDING_THRESHOLDS.RECENT_DEATH_EXCLUDE_MS,
+        );
+        if (recentlyDead) continue;
+        const allyPos = pFrames[String(pid)]?.position;
+        if (allyPos && calculateDistance(pos, allyPos) <= REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS) {
+          nearbyAllies++;
+        }
+      }
+      if (nearbyAllies === 0) {
+        isolatedDeaths++;
+      } else {
+        inFightDeaths++;
+      }
+    }
+  }
+
+  const parts = [
+    `総デス${totalDeaths}回`,
+    `孤立デス${isolatedDeaths}回`,
+    `交戦圏内デス${inFightDeaths}回`,
+    `150秒以内連続デス${consecutiveDeaths150s}回${consecutiveDeathPairs.length > 0 ? `(${consecutiveDeathPairs.join(', ')})` : ''}`,
+    `デス直後90秒以内オブジェクト喪失${objectiveLossesAfterDeath90s}件${objectiveLossDetails.length > 0 ? `(${objectiveLossDetails.join(', ')})` : ''}`,
+    `ソロキル${soloKillDeaths}回`,
+  ];
+
+  return {
+    totalDeaths,
+    isolatedDeaths,
+    inFightDeaths,
+    consecutiveDeaths150s,
+    consecutiveDeathPairs,
+    objectiveLossesAfterDeath90s,
+    objectiveLossDetails,
+    soloKillDeaths,
+    summaryLine: parts.join(' / '),
+  };
+}
+
+/**
  * プロンプトに埋め込む決定的な根拠ブロックを生成する。
  */
 export function buildGroundingPromptSection(params: {
   earlyLaneDeaths15m: EarlyLaneDeaths15m;
   objectiveContests: ObjectiveContestEvaluation[];
   deathGroundings: DeathGroundingInfo[];
+  deathQualitySummary?: DeathQualitySummary;
 }): string {
-  const { earlyLaneDeaths15m, objectiveContests, deathGroundings } = params;
+  const { earlyLaneDeaths15m, objectiveContests, deathGroundings, deathQualitySummary } = params;
 
   const objLines =
     objectiveContests.length > 0
@@ -688,10 +861,16 @@ export function buildGroundingPromptSection(params: {
       `・【ソロキル表現の厳守】${soloKillDeaths.map((d) => `${d.timeLabel}(vs ${d.killerChamp})`).join('・')}は関与1人のソロキルのため、「複数人に囲まれた」「人数不利」「ガンクを受けた」等の複数人表現を絶対に使わないこと。`,
     );
   }
+  if (deathQualitySummary) {
+    prohibitionLines.push(
+      `・【デス総数だけの弱点断定禁止（厳守）】「デス数${deathQualitySummary.totalDeaths}（要改善）」「弱点はデス数${deathQualitySummary.totalDeaths}」のようにデス総数だけを根拠に弱点と断定しないこと。必ず上記のデスの質（孤立デス${deathQualitySummary.isolatedDeaths}回・150秒以内連続デス${deathQualitySummary.consecutiveDeaths150s}回・直後90秒以内オブジェクト喪失${deathQualitySummary.objectiveLossesAfterDeath90s}件・ソロキル${deathQualitySummary.soloKillDeaths}回・交戦圏内デス${deathQualitySummary.inFightDeaths}回）の数値と該当場面を根拠に述べること。`,
+    );
+  }
 
   return [
     `【序盤15分までの味方デス集計（実測）】`,
     `・${earlyLaneDeaths15m.summaryLine}`,
+    ...(deathQualitySummary ? ['', `【デスの質サマリー（決定的判定）】`, `・${deathQualitySummary.summaryLine}`] : []),
     ``,
     `【オブジェクト争奪可否の決定的判定（数値根拠付き）】`,
     ...objLines,
@@ -731,6 +910,21 @@ const MULTI_ENEMY_PATTERNS = [
   /[2-5]v1/i,
   /集団で/,
   /ガンク(を|に|で)(受|食|倒)/,
+];
+
+const DEATH_COUNT_ONLY_PATTERNS = [
+  /デス数\s*\d+\s*[（(]要改善[）)]/,
+  /弱点はデス数\s*\d+/,
+  /デス(?:が|数)?\s*\d+\s*(?:回|デス)?\s*(?:と|で)?\s*(?:多く|多い|要改善|課題|問題)/,
+];
+
+const DEATH_QUALITY_EVIDENCE_PATTERNS = [
+  /孤立/,
+  /連続デス/,
+  /オブジェクト喪失/,
+  /ソロキル/,
+  /交戦圏内/,
+  /タワー|インヒビター|バロン|ドラゴン|ヘラルド|グラブ/,
 ];
 
 /**
@@ -890,7 +1084,16 @@ export function validateAndCleanPostGameReview(params: {
       }
     }
 
-    // 4. 数値根拠のない評価語（見出し行のみは除外）
+    // 4. デス総数だけの断定表現（「デス数10（要改善）」等、デスの質の根拠なし）
+    if (containsAny(s, DEATH_COUNT_ONLY_PATTERNS) && !containsAny(s, DEATH_QUALITY_EVIDENCE_PATTERNS)) {
+      return {
+        code: 'DEATH_COUNT_ONLY_BLAME',
+        message: 'デス総数だけを根拠に「デス数○（要改善）」等と断定しています。孤立デス・連続デス・直後オブジェクト喪失等のデスの質を根拠にしてください',
+        snippet: s,
+      };
+    }
+
+    // 5. 数値根拠のない評価語（見出し行のみは除外）
     if (!isHeadingOnlyLine(s)) {
       if (containsAny(s, STRICT_QUANTIFIED_EVALUATION_PATTERNS) && !hasNumericEvidence(s, true)) {
         return {

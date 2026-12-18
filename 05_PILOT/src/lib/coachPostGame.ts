@@ -31,11 +31,13 @@ import {
   computeEarlyLaneDeathsBy15m,
   evaluateObjectiveContests,
   analyzeDeathGroundings,
+  summarizeDeathQuality,
   buildGroundingPromptSection,
   validateAndCleanPostGameReview,
   type EarlyLaneDeaths15m,
   type ObjectiveContestEvaluation,
   type DeathGroundingInfo,
+  type DeathQualitySummary,
   type ReviewViolation,
 } from './coachReviewGrounding';
 
@@ -465,6 +467,7 @@ export async function runPostGameReview(opts: {
   let earlyLaneDeaths15m: EarlyLaneDeaths15m | null = null;
   let objectiveContests: ObjectiveContestEvaluation[] = [];
   let deathGroundings: DeathGroundingInfo[] = [];
+  let deathQualitySummary: DeathQualitySummary | undefined;
   // ★ 2026-10-08: チーム状況。以前は自分と対面の数字しか渡しておらず、「味方のどのレーンが負けていたか」を AI が知らなかった
   const laneGoldAt15: { role: string; ally: string; enemy: string; diff: number; isMe: boolean }[] = [];
   let laneGoldMinute: number | null = null;
@@ -731,6 +734,12 @@ export async function runPostGameReview(opts: {
         participantIdToChampion,
         timelineItemEvents,
         itemNames: resolvedItemNames,
+      });
+      deathQualitySummary = summarizeDeathQuality({
+        frames,
+        myParticipantId,
+        myTeamId: me.teamId,
+        deathGroundings,
       });
 
       const FIGHT_WINDOW_MS = 20000;
@@ -1057,6 +1066,7 @@ export async function runPostGameReview(opts: {
     },
     objectiveContests,
     deathGroundings,
+    deathQualitySummary,
   });
   const buildAuditBlock = buildBuildAuditBlock({
     me,
@@ -1116,7 +1126,7 @@ ${focus ? `\n=== この試合で意識すると宣言した「今日の焦点」
 以下の構成で日本語750字程度でアドバイスし、最後に必ずJSONブロックを出力してください:
 0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【チーム状況】を見て、結果が自分の動きによるものか、他レーンの負け（対面とのゴールド差・デス数）によるものかを分けて評価すること。他レーンが大きく負けていた場合は、それを前提に「自分がどう助けられたか／どう被害を減らせたか」を述べる。
 1. ${me.win ? '勝因' : '負けた根本要因'}と序盤〜中盤の数値分析: ${isJungle ? 'JG視点での最序盤(Lv1〜6)のルート・スカトル争奪・ガンク成否、および【チャンピオン辞典の基準タイム（フルクリアや1コア完成時間）との実測時間差】を数値で比較して評価すること' : '序盤のレーン主導権（CS・ゴールド差）とターニングポイント、アイテム完成時間の実測と基準比較'}。
-2. ${isJungle ? '対面JGとのパワースパイク比較＆デス判断の検証: 自分と相手のどちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、「仕掛け/バーストを狙ってよかった場面」と「ギブすべきだった場面」を具体的に切り分けること。' : '対面とのレーン戦＆デス判断の検証: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、仕掛けるべきだったか引くべきだったかを具体的に述べること。'}
+2. ${isJungle ? '対面JGとのパワースパイク比較＆デス判断の検証: 自分と相手のどちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、「仕掛け/バーストを狙ってよかった場面」と「ギブすべきだった場面」を具体的に切り分けること。なお、デス総数だけで弱点と断定することは禁止し、必ず【デスの質サマリー】の数値（孤立デス数・150秒以内連続デス回数・直後90秒以内オブジェクト喪失・ソロキル回数・交戦圏内デス数）を根拠に述べること。' : '対面とのレーン戦＆デス判断の検証: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、仕掛けるべきだったか引くべきだったかを具体的に述べること。なお、デス総数だけで弱点と断定することは禁止し、必ず【デスの質サマリー】の数値を根拠に述べること。'}
 3. ビルド選択の振り返り: 【ビルド選択と相手装備】の実測購入順・時刻と敵の耐久装備（MR靴・シールドボウ・デスダンス・ゾーニャ等の個数と所持者）を実数値で比較し、2nd/3rdコアの順序や代替アイテム案（バースト vs 貫通・継続火力・防御）の妥当性を根拠数値付きで検証すること（数値根拠なしに「最適」と断定しないこと）。
 4. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動（※入力データに存在する根拠のみから選び、ワード設置場所・ディープワード等データ不在のテーマは採用しないこと）。
 ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】または【未達成】と明記した上で根拠を述べる。` : ''}

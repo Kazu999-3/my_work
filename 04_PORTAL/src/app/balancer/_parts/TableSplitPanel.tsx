@@ -1,7 +1,12 @@
 "use client";
 
 import React from "react";
-import { getDownwardOffroleRule, TIER_BAND_THRESHOLD, type TierBandSplitResult } from "../../../lib/balancer/tierBand";
+import {
+  getDownwardOffroleRule,
+  normalizeTierPromotionPref,
+  TIER_BAND_THRESHOLD,
+  type TierBandSplitResult,
+} from "../../../lib/balancer/tierBand";
 import type { TableSplit } from "./types";
 
 // 定期カスタム 2帯ロビー編成パネル（SPEC 10: MMR 1450 基準）
@@ -117,15 +122,31 @@ export default function TableSplitPanel({
                 ) : (
                   t.members.map((m: any) => {
                     const isPromoted = promotedSet.has(m.id) && t.band === "UPPER";
+                    const isPromotedDuplicateInLower = !tableSplit.isTwoTables && promotedSet.has(m.id) && t.band === "LOWER";
                     const isSupporter = supportSet.has(m.id) && t.band === "LOWER";
                     const strict = isSupporter && getDownwardOffroleRule(m.mmr) === "STRICT_OFFROLE";
+                    const promoPref = normalizeTierPromotionPref(m.tier_promotion_pref);
+                    const pityVal = Number(m.pity || 0);
                     return (
-                      <div key={m.id} className="flex justify-between items-center gap-2">
+                      <div key={m.id} className={`flex justify-between items-center gap-2 ${isPromotedDuplicateInLower ? "opacity-60" : ""}`}>
                         <div className="flex items-center gap-1 min-w-0">
                           <span className="truncate text-foreground-soft font-medium">{m.name}</span>
                           {isPromoted && (
                             <span className="text-[9px] font-bold px-1 rounded bg-success-500/15 text-success-700 shrink-0">
-                              ⬆️ 繰上
+                              ⬆️ 繰上{promoPref === "mix_ok" ? "(上の帯OK)" : ""}
+                            </span>
+                          )}
+                          {isPromoted && pityVal > 0 && (
+                            <span className="text-[9px] font-bold px-1 rounded bg-primary-500/15 text-primary-700 shrink-0">
+                              Pity {pityVal}
+                            </span>
+                          )}
+                          {isPromotedDuplicateInLower && (
+                            <span
+                              className="text-[9px] font-bold px-1 rounded bg-black/10 text-muted-strong shrink-0"
+                              title="1卓モードの候補として上位帯側にも繰り上げ表示されています（重複）"
+                            >
+                              🔄 上位卓へ繰上中
                             </span>
                           )}
                           {isSupporter && (

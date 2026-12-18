@@ -1,5 +1,35 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】帯分けロビー編成画面（TableSplitPanel / tierBand）の表示・判定理由修正（08:45 JST）
+
+**概要**:
+参加13名（上位6名・中初級7名）のケースで報告された3点の表示・ロジックの疑問点を調査し、修正を実施した。
+
+1. **問題1（案A推奨が上位ベースになる件）**:
+   - [`buildTierBandLobbies`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/balancer/tierBand.ts) を確認したところ、`upperReady && lowerReady` の場合は正しく `lowerNative.length >= upperNative.length` で中初級ベース優先になっていた。
+   - 上位6名・中初級7名で上位ベースが推奨されたのは、上位サポ（`allow_lower_support`）不足により中初級ベースが10名未満（`lowerReady === false`）となり、10名成立する上位ベースへフォールバックしたため。
+   - `reasonText` に「※中初級N名だが上位サポ不足(X/10名)のため上位ベースを推奨」と理由を明記するよう修正した。
+2. **問題2（繰り上げ対象者が両帯に表示され合計17名に見える件）**:
+   - [`TableSplitPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/TableSplitPanel.tsx) にて、1卓モードの中初級帯リストに表示される繰り上げ対象者を薄く表示（`opacity-60`）し、`🔄 上位卓へ繰上中` バッジを付与して重複であることが一目で分かるようにした（10人未満判定・中初級ベース選択機能は維持）。
+3. **問題3（繰り上げ順の優先根拠が分からない件）**:
+   - `promotableCandidates` のソート順は仕様通り（`mix_ok` 優先 → MMR降順 → `pity` 降順）であることを確認。
+   - UI上で `⬆️ 繰上(上の帯OK)` および `Pity N`（`pity > 0` 時）バッジを表示するよう修正し、繰り上げ順の根拠が画面上で判別できるようにした。
+
+**検証結果**:
+- `git diff` による変更確認済み（`04_PORTAL/src/lib/balancer/tierBand.ts`, `04_PORTAL/src/app/balancer/_parts/TableSplitPanel.tsx`）。
+- `node --test 04_PORTAL/src/lib/__tests__/tierBand.test.ts` は Node 単体での拡張子なし TS import 非対応のため未通過（`tsx --test` 等の実行はシェル制限により未実施）。
+
+**再利用可能な3行ナレッジ**:
+1. 1卓モードで両案を独立評価して左右に並べるUIでは、繰り上げ対象者に重複バッジを付けないと参加合計人数を誤認しやすい。
+2. フォールバックで別案を推奨する場合は、結果だけでなく「なぜ本来の優先案（人数が多い帯）を選べなかったか（サポ不足等）」を `reasonText` に残す。
+3. 多段階ソート（`mix_ok` → MMR → `pity`）の結果を一覧表示するときは、ソートキーとなる属性（`上の帯OK`・`Pity`）をバッジで可視化する。
+
+- `[要検証]`: `04_PORTAL` での `npm test`（`tsx --test`）および画面表示確認。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ### 🛠️ 【04_PORTAL / 05_PILOT / 03_SYSTEMS】調査指摘5件の修正（07:35 JST）
 
 **概要**:
@@ -30042,3 +30072,15 @@ AI戦術コーチ（`05_PILOT/src/app/api/coach/ask/route.ts`）に動的RAG検�
   1. 「オブジェクト交換判定は `find` で都度探索すると1つのタワー破壊が複数オブジェクトに二重計上されるため、全ペアを時間差昇順にソートして1対1貪欲マッチングする必要がある。」
   2. 「`gemini-3.5-flash` が日次無料枠429に達しても、`geminiClient.ts` の `FALLBACK_MODELS`（`gemini-3.5-flash-lite` 等）が自動引き継ぎするためレビュー再生成を完遂できる。」
   3. 「プロンプトに『内部タグ【〜】を本文に転記しないこと』を明記すると、ルール見出し名がそのままユーザー向け文章に漏れ出るのを防げる。」
+
+### 2026-12-19: Pilot 試合後AIレビューのデス質判定化
+- **経緯**: 12/18 23:20 ザイラJG戦（21/10/17、勝利）で「弱点はデス数10（要改善）」と総数だけで断定された問題への対処。
+- **実装**:
+  - `05_PILOT/src/lib/coachReviewGrounding.ts`: `REVIEW_GROUNDING_THRESHOLDS` に `CONSECUTIVE_DEATH_WINDOW_MS (150_000)` / `DEATH_OBJECTIVE_LOSS_WINDOW_MS (90_000)` / `DEATH_ISOLATION_RADIUS (2500)` を追加し、`summarizeDeathQuality` で孤立デス・交戦圏内デス・150秒以内連続デス・直後90秒以内オブジェクト喪失・ソロキル回数を決定的集計。`buildGroundingPromptSection` にサマリーと総数断定禁止制約を追加。`validateAndCleanPostGameReview` に `DEATH_COUNT_ONLY_BLAME` 検出・除去を追加。
+  - `05_PILOT/src/lib/coachPostGame.ts`: `summarizeDeathQuality` を呼び出して `buildGroundingPromptSection` に渡し、コーチング指示へデス総数だけの弱点断定禁止を明記。
+  - `05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts`: ザイラJG戦フィクスチャの回帰テストを追加。
+- **検証**: `node --check`（3ファイル）および `node --test 05_PILOT/src/lib/__tests__/coachContentQuality.test.ts`（4/4 pass）を確認。`coachReviewGrounding.test.ts` は拡張子なしTSインポートのため `npx tsx --test` での実行が必要（本セッションのコマンド制限により未実行）。
+- **再利用可能な3行ナレッジ**:
+  1. デス数のような単純合計値でAIに評価させると、集団戦やトレードを含む高KDA勝利試合でも誤った弱点断定が起きる。
+  2. 連続デス（150秒）や直後オブジェクト喪失（90秒）など、試合への悪影響を機械的に集計してプロンプトに渡すことで根拠が安定する。
+  3. バリデータ側でも「総数だけの断定」を検出し、質の根拠が伴わない文を差し戻す二重防御が有効。

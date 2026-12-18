@@ -5,6 +5,7 @@ import {
   computeEarlyLaneDeathsBy15m,
   evaluateObjectiveContests,
   analyzeDeathGroundings,
+  summarizeDeathQuality,
   buildGroundingPromptSection,
   validateAndCleanPostGameReview,
 } from '../coachReviewGrounding';
@@ -395,5 +396,125 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.deepEqual(validation.cleanedRootCauses, ['15分対面ゴールド差 -560G']);
     assert.equal(validation.cleanedActionItems.length, 1);
     assert.ok(validation.cleanedActionItems[0].action.includes('8:16'));
+  });
+
+  it('フィクスチャ4（12/18 23:20 ザイラJG戦 21/10/17 勝利）: デス総数10だけで要改善と断定せず、孤立1・連続デス2・直後オブジェクト喪失の質で判定し、総数だけの断定を差し戻すこと', () => {
+    const { matchParticipants, timelineParticipants } = makeParticipants();
+    const pIdToChamp = new Map<number, string>(matchParticipants.map((p) => [p.participantId, p.championName]));
+
+    // 10デスのタイムスタンプ（17:19 -> 18:35 -> 19:57 が150秒以内の連続デス、27:08 の直後にタワー5本+インヒビター喪失）
+    const deathTimestamps = [
+      4 * 60_000 + 10_000,   // 4:10 交戦圏内
+      8 * 60_000 + 20_000,   // 8:20 孤立デス
+      12 * 60_000 + 5_000,   // 12:05 交戦圏内
+      17 * 60_000 + 19_000,  // 17:19 交戦圏内
+      18 * 60_000 + 35_000,  // 18:35 連続デス1 (+76秒) 交戦圏内
+      19 * 60_000 + 57_000,  // 19:57 連続デス2 (+82秒) 交戦圏内
+      23 * 60_000 + 15_000,  // 23:15 交戦圏内
+      27 * 60_000 + 8_000,   // 27:08 交戦圏内 → 直後にタワー5本+インヒビター喪失
+      31 * 60_000 + 40_000,  // 31:40 交戦圏内
+      35 * 60_000 + 10_000,  // 35:10 交戦圏内
+    ];
+
+    const frames: any[] = Array.from({ length: 37 }, (_, m) => {
+      const isIsolatedFrame = m === 8;
+      return {
+        timestamp: m * 60_000,
+        participantFrames: {
+          1: { totalGold: 5000, position: isIsolatedFrame ? { x: 1000, y: 14000 } : { x: 7200, y: 7200 }, championStats: { health: 1500, healthMax: 2000 } },
+          2: { totalGold: 6000, position: { x: 7000, y: 7000 }, championStats: { health: 1200, healthMax: 1500 } },
+          3: { totalGold: 5500, position: isIsolatedFrame ? { x: 1000, y: 14000 } : { x: 7300, y: 7300 }, championStats: { health: 1400, healthMax: 1800 } },
+          4: { totalGold: 5500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : { x: 7400, y: 7400 }, championStats: { health: 1400, healthMax: 1800 } },
+          5: { totalGold: 4500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : { x: 7500, y: 7500 }, championStats: { health: 1400, healthMax: 1800 } },
+          6: { totalGold: 5000, position: { x: 7000, y: 7000 } },
+          7: { totalGold: 5200, position: { x: 7000, y: 7000 } },
+          8: { totalGold: 5100, position: { x: 7000, y: 7000 } },
+          9: { totalGold: 5300, position: { x: 7000, y: 7000 } },
+          10: { totalGold: 4400, position: { x: 7000, y: 7000 } },
+        },
+        events: [] as any[],
+      };
+    });
+
+    for (const ts of deathTimestamps) {
+      const m = Math.floor(ts / 60_000);
+      frames[m].events.push({
+        type: 'CHAMPION_KILL',
+        timestamp: ts,
+        killerId: 7,
+        victimId: 2,
+        assistingParticipantIds: [8],
+        position: { x: 7000, y: 7000 },
+      });
+    }
+
+    // 27:08 デスの直後90秒以内（27:30〜28:20）にタワー5本 + インヒビター1本喪失
+    const lossBase = 27 * 60_000 + 8_000;
+    for (let i = 1; i <= 5; i++) {
+      frames[27].events.push({
+        type: 'BUILDING_KILL',
+        timestamp: lossBase + i * 10_000,
+        teamId: 100,
+        buildingType: 'TOWER_BUILDING',
+      });
+    }
+    frames[28].events.push({
+      type: 'BUILDING_KILL',
+      timestamp: lossBase + 60_000,
+      teamId: 100,
+      buildingType: 'INHIBITOR_BUILDING',
+    });
+
+    const deathGroundings = analyzeDeathGroundings({
+      frames,
+      myParticipantId: 2,
+      participantIdToChampion: pIdToChamp,
+      timelineItemEvents: [],
+    });
+    const quality = summarizeDeathQuality({
+      frames,
+      myParticipantId: 2,
+      myTeamId: 100,
+      deathGroundings,
+    });
+
+    assert.equal(quality.totalDeaths, 10);
+    assert.equal(quality.isolatedDeaths, 1);
+    assert.equal(quality.inFightDeaths, 9);
+    assert.equal(quality.consecutiveDeaths150s, 2);
+    assert.equal(quality.objectiveLossesAfterDeath90s, 6);
+    assert.equal(quality.soloKillDeaths, 0);
+    assert.ok(quality.summaryLine.includes('孤立デス1回'));
+    assert.ok(quality.summaryLine.includes('150秒以内連続デス2回'));
+
+    const promptSection = buildGroundingPromptSection({
+      earlyLaneDeaths15m: { total: 2, byLane: { TOP: 1, JG: 0, MID: 1, ADC: 0, SUP: 0 }, summaryLine: '15分まで2デス' },
+      objectiveContests: [],
+      deathGroundings,
+      deathQualitySummary: quality,
+    });
+    assert.ok(promptSection.includes('【デスの質サマリー（決定的判定）】'));
+    assert.ok(promptSection.includes('デス総数だけの弱点断定禁止'));
+
+    const validation = validateAndCleanPostGameReview({
+      advice: [
+        '弱点はデス数10（要改善）です。',
+        '17:19→18:35→19:57の150秒以内連続デス2回と、27:08のデス直後にタワー5本+インヒビターを失った場面が改善点です。',
+      ].join('\n'),
+      rootCauses: ['デス数10（要改善）', '17:19〜19:57の連続デス2回と27:08の直後オブジェクト喪失'],
+      actionItems: [
+        { action: 'デス数10（要改善）を減らす', why: 'デスが多いため' },
+        { action: 'デス復帰後150秒以内の再交戦を控える', why: '連続デス2回と27:08の直後オブジェクト喪失を防ぐため' },
+      ],
+      objectiveContests: [],
+      deathGroundings,
+    });
+
+    assert.equal(validation.isValid, false);
+    assert.ok(validation.violations.some((v) => v.code === 'DEATH_COUNT_ONLY_BLAME'));
+    assert.ok(!validation.cleanedAdvice.includes('弱点はデス数10（要改善）'));
+    assert.ok(validation.cleanedAdvice.includes('150秒以内連続デス2回'));
+    assert.deepEqual(validation.cleanedRootCauses, ['17:19〜19:57の連続デス2回と27:08の直後オブジェクト喪失']);
+    assert.equal(validation.cleanedActionItems.length, 1);
   });
 });

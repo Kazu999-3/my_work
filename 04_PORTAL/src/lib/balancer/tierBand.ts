@@ -248,7 +248,10 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
   } else if (upperReady) {
     recommendedMode = 'COMBINED_UPPER';
     recommendedBand = 'UPPER';
-    reasonText = `案A推奨: 上位ベース1卓（上位${upperNative.length}名＋中初級繰上${promoted.length}名）`;
+    reasonText =
+      lowerNative.length >= upperNative.length
+        ? `案A推奨: 上位ベース1卓（上位${upperNative.length}名＋中初級繰上${promoted.length}名）※中初級${lowerNative.length}名だが上位サポ不足(${lowerMembers.length}/10名)のため上位ベースを推奨`
+        : `案A推奨: 上位ベース1卓（上位${upperNative.length}名＋中初級繰上${promoted.length}名）`;
   }
 
   return {
