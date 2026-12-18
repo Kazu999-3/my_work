@@ -41,11 +41,12 @@ export async function POST(req: Request) {
       const currentPatch = await getCalendarPatch();
       const nowIso = new Date().toISOString();
       let verifiedCount = 0;
+      let skippedCount = 0;
 
       for (const champ of champions) {
         const clean = String(champ || '').trim();
         if (!clean) continue;
-        const { error: upErr } = await supabase
+        const { data: updatedRows, error: upErr } = await supabase
           .from('champion_facts')
           .update({
             confidence: 'verified',
@@ -54,14 +55,21 @@ export async function POST(req: Request) {
             last_verified_by: 'admin',
             updated_at: nowIso,
           })
-          .ilike('champion', clean);
-        if (!upErr) verifiedCount++;
+          .ilike('champion', clean)
+          .select('champion');
+        if (!upErr && Array.isArray(updatedRows) && updatedRows.length > 0) {
+          verifiedCount++;
+        } else {
+          skippedCount++;
+        }
       }
 
+      const skipNote = skippedCount > 0 ? `（DB未登録等 ${skippedCount} 件は対象外）` : '';
       return NextResponse.json({
         success: true,
         verifiedCount,
-        message: `${verifiedCount} 体のチャンピオンを一括で「確認済み（パッチ ${currentPatch}）」に設定しました`,
+        skippedCount,
+        message: `${verifiedCount} 体のチャンピオンを一括で「確認済み（パッチ ${currentPatch}）」に設定しました${skipNote}`,
       });
     }
 
@@ -73,7 +81,7 @@ export async function POST(req: Request) {
     if (action === 'verify') {
       const currentPatch = await getCalendarPatch();
 
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from('champion_facts')
         .update({
           confidence: 'verified',
@@ -82,9 +90,13 @@ export async function POST(req: Request) {
           last_verified_by: 'admin',
           updated_at: new Date().toISOString(),
         })
-        .ilike('champion', champion);
+        .ilike('champion', champion)
+        .select('champion');
 
       if (error) throw error;
+      if (!updatedRows || updatedRows.length === 0) {
+        return NextResponse.json({ error: `${champion} は辞典DB（champion_facts）に未登録のため確認済みにできません` }, { status: 404 });
+      }
       return NextResponse.json({ success: true, message: `${champion} を確認済みに設定しました` });
     }
 

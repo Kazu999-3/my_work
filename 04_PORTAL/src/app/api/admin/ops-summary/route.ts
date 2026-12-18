@@ -56,7 +56,8 @@ export async function GET(req: Request) {
   if (!auth.ok) return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 });
 
   try {
-    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, combinedLogsRes] = await Promise.all([
+    const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, combinedLogsRes, satRecruitLogsRes] = await Promise.all([
       supabase
         .from('bot_cron_runs')
         .select('id, job, source, status, detail, started_at, finished_at')
@@ -81,6 +82,15 @@ export async function GET(req: Request) {
         .select('id, user_id, user_name, action, message_id, created_at')
         .in('action', ['COMBINED_PROMOTE', 'JOIN'])
         .order('created_at', { ascending: false })
+        .limit(1000),
+      // 中初級ベース合同卓の現在参加者復元用（直近7日間の土曜募集ログ全件）
+      supabase
+        .from('recruitment_activity_logs')
+        .select('recruitment_type, user_id, action, created_at')
+        .in('recruitment_type', ['sat', 'periodic_sat'])
+        .in('action', ['JOIN', 'PROXY_ADD', 'LEAVE'])
+        .gte('created_at', sevenDaysAgoIso)
+        .order('created_at', { ascending: true })
         .limit(1000),
     ]);
     if (playersRes.error) throw playersRes.error;
@@ -163,7 +173,7 @@ export async function GET(req: Request) {
     const oneTimeFollowups = extractOneTimeFollowups(daysOf, activePlayerNames, now);
 
     // 中初級ベース合同卓の上位帯候補提示
-    const currentSatParticipantIds = extractCurrentSatParticipantIds(recruitRes.error ? [] : recruitRes.data || [], now);
+    const currentSatParticipantIds = extractCurrentSatParticipantIds(satRecruitLogsRes.error ? [] : satRecruitLogsRes.data || [], now);
     const lowerBaseCandidates = computeLowerBaseCandidates(players as any[], currentSatParticipantIds);
 
     // 分布（名簿全員 / 直近60日に出場した人）

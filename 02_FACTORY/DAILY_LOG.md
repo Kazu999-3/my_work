@@ -1,5 +1,34 @@
 ## 📅 2026-12-19（土）
 
+### 🐛 【バグ・不具合調査】Portal / Pilot / Bot 全般点検（05:10 JST）
+
+1. **発見した不具合（重大度順）**:
+   - **【中】Portal 助っ人候補（`ops-summary`）のログ40件上限による参加者欠落**:
+     - 根拠: [`ops-summary/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/ops-summary/route.ts#L72-L77) が `recruitment_activity_logs` を `.limit(40)` でしか取得しておらず、[`opsCombinedCandidates.ts`](file:///d:/my_work/04_PORTAL/src/lib/opsCombinedCandidates.ts#L53-L81) が直近7日間の `sat` / `periodic_sat` ログ全件を前提としている。
+     - 再現条件: 水曜12:00〜土曜の間に都度募集・日曜募集・離脱を含め合計40件超のログが発生すると、土曜募集の古い `JOIN` / `PROXY_ADD` が溢れ、参加者が未参加扱いになり不足レーン計算・候補除外が誤動作する。
+   - **【中】Pilot 辞書一括確認（`bulk_verify`）の0件更新誤カウント**:
+     - 根拠: [`verify/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/verify/route.ts#L48-L58) が `.update(...).ilike('champion', clean)` の戻り値更新行数を検証せず `if (!upErr) verifiedCount++;` としている。
+     - 再現条件: DB（`champion_facts`）にレコード未登録のチャンピオンを含めて一括確認を実行すると、実際には0件更新でも「確認済みに設定しました」と成功返却する（単体 `verify` も同様）。
+   - **【低（仕様確認）】観戦者「参加へ切替」による20:00後確定時の繰り上げDM未発火**:
+     - 根拠: [`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L1035-L1048) は 20:00判定時点でのみ `notifyAndLogCombinedPromotions` を呼び、[`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L564-L575) 側の観戦者合流確定パスからは呼ばれていない。
+2. **本番エラー・Issue #61・デプロイ・CI**:
+   - **Bot エラーログ**: データなし（ローカルから Cloudflare Workers リアルタイムログ未取得）。
+   - **GitHub Issue #61**: 最新コメントは `2026-12-14 06:26 JST`（`2026-12-11` コメントにて YouTube新着監視 failure・`pg_cron` 24時間失敗6件 `job startup timeout` を記録。12/15〜12/19 の新規診断コメントなし）。
+   - **Vercel デプロイ（`my-work-8jbd`）**: 直近4本すべて `Ready`（1本のみ連続pushによる `Canceled`）。`05_PILOT` 別プロジェクト分はローカルCLIからは `my-work-8jbd` が参照されたためデータなし。
+   - **CI（`ci.yml`）**: 直近実行 `50377620203` にて `pilot-test` / `bot-syntax` 成功（`portal-test` 実行中・前回 `50371534053` は全ジョブ成功）。
+3. **DBデータ整合性（`recruitment_activity_logs` / `mentorship_profiles・matches` / `coin_transactions`）**:
+   - 実データの負数・重複・孤立レコード有無: **データなし**（`.env` 非読取ルールにより本番DB未照会）。
+4. **文面・表示の矛盾再照合**:
+   - 先ほど `PageSections.tsx`, `BalanceResultModal.tsx`, `periodicRecruit.js`, `recruitmentStatus.js` の4箇所を統一済み。その他 `GuideBotTab.tsx`, `page.tsx`, `embeds.js`, `eventNotify.js` は台帳・正本と一致（Discord実チャンネル3行はAPI未照会のためデータなし）。
+5. **今夜の定期カスタム判定コード再確認**:
+   - 20:00判定（`checkCustomStatusAt2000`）・合同卓ベース表示（`COMBINED_UPPER`/`COMBINED_LOWER`）・LoL ID 20:00以降確定時表示（`isAfterDayDecisionTime` / `showIgn: true`）・繰り上げDM（`notifyAndLogCombinedPromotions`）のコードは整合。ただし上記「観戦者合流後の繰り上げDM」のみ20:00時限定設計。
+6. **承認後修正実施（05:12 JST）**:
+   - [`ops-summary/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/ops-summary/route.ts): 助っ人候補算出用に過去7日間の `sat`/`periodic_sat` ログ専用クエリ（上限1000件）を分離追加し、40件上限による参加者欠落を解消。
+   - [`verify/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/verify/route.ts): `bulk_verify` / `verify` に `.select('champion')` を追加し、DB未登録チャンプの0件更新を成功カウントしないよう修正（単体時は404返却）。
+   - 検証: `04_PORTAL` `npx tsc --noEmit` 通過・`opsCombinedCandidates.test.ts` 2/2 PASS、`05_PILOT` `npx tsc --noEmit` 通過。
+
+---
+
 ### 🔍 【見直し監査5件】未レビュー棚卸し・nextGenBalancer・SPEC 11/12・文面台帳照合・辞書確認優先順（05:00 JST）
 
 1. **未レビューコミットの棚卸し**:
