@@ -6,6 +6,7 @@ import {
   parseDateCandidates,
   togglePollVote,
   buildLowbandPollMessage,
+  buildLowbandChannelIntroMessage,
 } from '../src/handlers/lowbandPoll.js';
 import { validateCommandDefinitions, COMMAND_DEFINITIONS } from '../src/commandDefinitions.js';
 
@@ -54,4 +55,9 @@ test('togglePollVote & buildLowbandPollMessage: 仮押さえのトグルと8名�
   const afterMsg = buildLowbandPollMessage(decidedPoll);
   assert.equal(afterMsg.components[0].components[0].disabled, true);
   assert.equal(afterMsg.components[1].components[0].custom_id, 'lowband_poll:quick_join_sat');
+
+  // 案内文に要望受付と馴染みにくさへのフォローが含まれること
+  const intro = buildLowbandChannelIntroMessage();
+  assert.ok(intro.content.includes('要望・相談もいつでも受け付けています'));
+  assert.ok(intro.content.includes('馴染みにくい環境'));
 });

@@ -234,17 +234,58 @@ function isPollAdmin(interaction, env, userId) {
 }
 
 /**
+ * 初中級チャット新設時の案内文（要望受付込み）を組み立てる。
+ */
+export function buildLowbandChannelIntroMessage() {
+  return {
+    content: [
+      '🌱 **ここは中初級帯（アイアン〜ゴールド帯・初参加の方）向けのカスタム相談・日程調整チャットです！**',
+      '',
+      '最近、サーバー全体に強い人が増えてきて、中初級の人が馴染みにくい環境になりつつあると感じています。',
+      'そのため、**「この日なら行けそう！」という日を裏で合わせて、みんなで集中して応募できる場所**としてこのチャットを作りました。',
+      '',
+      '**【このチャンネルの使い方】**',
+      '1. **日程の仮押さえ**: Bot から「日程仮押さえアンケート」が出たら、予定が確定していなくても **「この日なら行けそう！」** に気軽にボタンを押してください（複数選択OK）。',
+      '2. **集中日の決定**: 一番人が集まりそうな日にターゲットを絞って、みんなでそこへ集中して応募します！',
+      '3. **そのまま一斉参加**: 開催週の水曜に本募集が開いたら、このチャンネルのボタンからそのまま土曜カスタムへエントリーできます✨',
+      '',
+      '💬 **要望・相談もいつでも受け付けています！**',
+      '「こんなルール・イベントなら参加しやすい」「ここがやりづらい・不安」といった要望や意見があれば、このチャットに気軽に書いてください（運営が見て改善に活かします！）。',
+      '勝ち負けよりも同レベル帯で楽しく遊ぶことが目的なので、雑談や「今日1戦だけどう？」の声かけも大歓迎です。',
+    ].join('\n'),
+  };
+}
+
+/**
  * 指定チャンネルへ仮押さえアンケートカードを自動投稿する（スラッシュコマンド不要）。
+ * そのチャンネルへの初回投稿時は案内文（要望受付込み）も自動で先に投稿する。
  */
 export async function postLowbandPoll(env, {
   channelId,
   dates = '',
   targetCount = LOWBAND_POLL_DEFAULT_TARGET,
   nowMs = Date.now(),
+  withIntro,
 } = {}) {
   const targetChannelId = channelId || env?.LOWBAND_CHAT_CHANNEL_ID || CONFIG.LOWBAND_CHAT_CHANNEL_ID;
   if (!targetChannelId) {
     return { ok: false, error: '初中級チャットのチャンネルIDが未設定です' };
+  }
+
+  const prev = await loadLowbandPoll(env);
+  const shouldPostIntro = typeof withIntro === 'boolean'
+    ? withIntro
+    : String(prev?.introPostedChannelId || '') !== String(targetChannelId);
+
+  let introPosted = false;
+  if (shouldPostIntro) {
+    const introRes = await sendDiscordMessage(
+      `channels/${targetChannelId}/messages`,
+      env.DISCORD_TOKEN,
+      'POST',
+      buildLowbandChannelIntroMessage(),
+    );
+    introPosted = Boolean(introRes?.ok);
   }
 
   const candidates = parseDateCandidates(dates, nowMs);
@@ -257,19 +298,20 @@ export async function postLowbandPoll(env, {
     decidedKey: null,
     decidedAt: null,
     notifiedWeekKey: null,
+    introPostedChannelId: introPosted ? String(targetChannelId) : (prev?.introPostedChannelId || null),
   };
 
   const payload = buildLowbandPollMessage(poll);
   const res = await sendDiscordMessage(`channels/${targetChannelId}/messages`, env.DISCORD_TOKEN, 'POST', payload);
   if (!res.ok) {
-    return { ok: false, error: `Discord投稿エラー (${res.status})` };
+    return { ok: false, error: `Discord投稿エラー (${res.status})`, introPosted };
   }
   const posted = await res.json().catch(() => null);
   if (posted?.id) {
     poll.messageId = posted.id;
     await saveLowbandPoll(env, poll);
   }
-  return { ok: true, pollId: poll.pollId, channelId: targetChannelId, messageId: poll.messageId };
+  return { ok: true, pollId: poll.pollId, channelId: targetChannelId, messageId: poll.messageId, introPosted };
 }
 
 /**
