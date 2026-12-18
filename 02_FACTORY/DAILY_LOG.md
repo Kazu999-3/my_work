@@ -1,5 +1,18 @@
 ## 📅 2026-12-19（土）
 
+### 🗑️ 【04_PORTAL】カジノ期間限定称号・プロフィール装飾の削除（ユーザー指示）（04:22 JST）
+
+**概要**:
+ユーザー指示により、先ほど追加したカジノの期間限定称号・プロフィール装飾機能をコードベースから完全に削除した（MMR休眠復帰ソフト再測定は維持）。
+
+1. **削除・復元したファイル**:
+   - [`shopItems.ts`](file:///d:/my_work/04_PORTAL/src/lib/shopItems.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/shop/route.ts), [`ShopTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/ShopTab.tsx), [`UserStatusPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/UserStatusPanel.tsx) を導入前の状態へ復元。
+   - `04_PORTAL/src/lib/__tests__/shopItems.test.ts` を削除。
+2. **検証結果**:
+   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **247/247 PASS**。
+
+---
+
 ### 🛠️ 【04_PORTAL】ktm_rules_copy.mjs の型定義追加（tsc --noEmit 対応）（03:24 JST）
 
 **概要**:

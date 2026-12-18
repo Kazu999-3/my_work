@@ -1,14 +1,14 @@
 "use client";
 
 import { CheckCircle2, ShoppingBag } from 'lucide-react';
-import { SHOP_ITEM_LIST, isShopItemAvailable, type InventoryItemLike } from '../../../lib/shopItems';
+import { SHOP_ITEM_LIST } from '../../../lib/shopItems';
 
 // タブ5: KTMショップ
 // 2026-10-07: app/casino/page.tsx（1,635行）から分割。表示内容・動作は分割前と同じ。
 export default function ShopTab({ shopMessage, handleBuyItem, inventory = [] }: {
   shopMessage: string | null;
   handleBuyItem: (itemId: string, itemName: string, price: number, quantity?: number) => void;
-  inventory?: InventoryItemLike[];
+  inventory?: Array<{ id: string; name: string; icon: string; boughtAt: string }>;
 }) {
   return (
     <>
@@ -20,7 +20,7 @@ export default function ShopTab({ shopMessage, handleBuyItem, inventory = [] }: 
                 </div>
                 <div>
                   <h2 className="text-lg font-black text-foreground">KTMショップ</h2>
-                  <p className="text-xs text-muted-strong">貯めたコインで、宝くじ・スクラッチ・保険・激闘チケットや期間限定の称号・装飾と交換できます</p>
+                  <p className="text-xs text-muted-strong">貯めたコインで、宝くじ・スクラッチくじ・全損保険・激闘チケットと交換できます</p>
                 </div>
               </div>
             </div>
@@ -90,35 +90,16 @@ export default function ShopTab({ shopMessage, handleBuyItem, inventory = [] }: 
                         <span>今すぐ削る！</span>
                       </button>
                     ) : (() => {
-                      const now = new Date();
-                      const available = isShopItemAvailable(item, now);
-                      if (!available) {
-                        return (
-                          <button
-                            disabled
-                            className="px-4 py-2 rounded-xl bg-surface-subtle border border-border text-foreground-soft text-xs font-black cursor-not-allowed opacity-75"
-                          >
-                            販売終了
-                          </button>
-                        );
-                      }
-                      const holdCount = inventory.filter((it) => {
-                        if (it.id !== item.id) return false;
-                        if (item.durationDays && it.expiresAt) {
-                          const exp = new Date(it.expiresAt).getTime();
-                          if (!Number.isNaN(exp) && exp <= now.getTime()) return false;
-                        }
-                        return true;
-                      }).length;
+                      const holdCount = inventory.filter((it: any) => it.id === item.id).length;
                       const isMax = Boolean(item.maxHold && holdCount >= item.maxHold);
                       if (isMax) {
                         return (
                           <button
                             disabled
                             className="px-4 py-2 rounded-xl bg-surface-subtle border border-border text-foreground-soft text-xs font-black cursor-not-allowed opacity-75"
-                            title={item.category === 'cosmetic' ? '有効期間中は購入済みです' : `最大${item.maxHold}枚までしか所持できません（現在: ${holdCount}/${item.maxHold}枚）`}
+                            title={`最大${item.maxHold}枚までしか所持できません（現在: ${holdCount}/${item.maxHold}枚）`}
                           >
-                            {item.category === 'cosmetic' ? '適用中' : `所持上限 (${holdCount}/${item.maxHold})`}
+                            所持上限 ({holdCount}/{item.maxHold})
                           </button>
                         );
                       }
@@ -127,11 +108,7 @@ export default function ShopTab({ shopMessage, handleBuyItem, inventory = [] }: 
                           onClick={() => handleBuyItem(item.id, item.name, item.price, 1)}
                           className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-primary-600 text-white text-xs font-black transition-colors cursor-pointer shadow-sm"
                         >
-                          {item.category === 'cosmetic'
-                            ? '装飾を解放する'
-                            : item.maxHold
-                              ? `交換する (${holdCount}/${item.maxHold})`
-                              : '交換する'}
+                          {item.maxHold ? `交換する (${holdCount}/${item.maxHold})` : '交換する'}
                         </button>
                       );
                     })()}
