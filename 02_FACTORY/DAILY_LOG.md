@@ -1,5 +1,25 @@
 ## 📅 2026-12-18（金）
 
+### 🏅 【03_SYSTEMS】内部MMR換算ランク絵文字を `rank_*` から独自メダル `ktm_*` へ差し替え（20:15 JST）
+
+**概要**:
+公式エンブレム（`rank_*`）をソロキュー最高ランク用に予約し、内部MMR換算ランク（`getKtmRank` 由来）をサーバー登録済みの独自メダル絵文字（`ktm_iron` 〜 `ktm_diamond`）で区別表示するよう修正した（push前・構文/テスト確認完了）。
+
+1. **名前解決の差し替え ＆ フォールバック（[`guildEmojis.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/guildEmojis.js)）**:
+   - `RANK_KEY_TO_EMOJI_NAME` を `ktm_diamond` 〜 `ktm_iron` へ変更（IDは直書きせず実行時に `fetchGuildEmojiMap` で名前解決）。未登録時は従来通り `【シル】` 等のテキストへフォールバック。
+2. **既存カード読み戻し互換（[`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js)）**:
+   - `EMOJI_RANK_TO_TIER_GROUP` および `getNormalizedTier()` が新 `ktm_*` と旧 `rank_*` の両方を認識できるよう拡張し、既存カードの読み戻し・帯判定・参加/辞退/変更時のパース（`extractEntryLines` 等）が壊れないようにした。
+3. **フッター注記追加（[`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)）**:
+   - 定期カードの `PERIODIC_FOOTER_TEXT` 1行目に「`｜ メダルはKTM内部ランクです`」を短く追記。
+4. **検証**:
+   - `node --check`（`guildEmojis.js` / `recruitmentStatus.js` / `embeds.js`）通過、[`guildEmojis.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/guildEmojis.test.mjs) を含む `_tests_v3/*.test.mjs` **48/48 合格**。
+
+**再利用可能な3行ナレッジ**:
+1. 定期カードの表示絵文字を変更する際は、すでに投稿済みのカードテキストから読み戻す `getNormalizedTier()` 側に旧絵文字（`rank_*`）の互換マッピングを残しておくと無停止で移行できる。
+2. ギルド絵文字の名前解決を `RANK_KEY_TO_EMOJI_NAME` 1箇所に集約しておいたことで、定期カード・台帳生成の両方を安全に一括切り替えできた。
+
+---
+
 ### ✏️ 【03_SYSTEMS】募集カード（定期・都度）を「ランク絵文字＋括弧なしロール文字表記」へ変更（20:01 JST）
 
 **概要**:

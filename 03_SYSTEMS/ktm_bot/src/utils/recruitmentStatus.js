@@ -163,8 +163,15 @@ const RANK_LINE_PATTERN = new RegExp(
   'i'
 );
 
-// 絵文字形式 (<:rank_silver:123>) → 正規化4大ランク
+// 絵文字形式 (<:ktm_silver:123> および既存カード互換用の <:rank_silver:123>) → 正規化4大ランク
 const EMOJI_RANK_TO_TIER_GROUP = {
+  ktm_diamond: 'プラチナ',
+  ktm_emerald: 'プラチナ',
+  ktm_platinum: 'プラチナ',
+  ktm_gold: 'ゴールド',
+  ktm_silver: 'シルバー',
+  ktm_bronze: 'ブロンズ',
+  ktm_iron: 'ブロンズ',
   rank_diamond: 'プラチナ',
   rank_emerald: 'プラチナ',
   rank_platinum: 'プラチナ',
@@ -182,7 +189,7 @@ export function getNormalizedTier(line) {
     const key = RANK_WORD_TO_KEY[match[1]] || RANK_WORD_TO_KEY[match[1].toUpperCase()];
     return TIER_GROUP[key] || 'シルバー';
   }
-  const emojiMatch = str.match(/<a?:(rank_[a-z]+):\d+>/i);
+  const emojiMatch = str.match(/<a?:((?:ktm|rank)_[a-z]+):\d+>/i);
   if (emojiMatch) {
     return EMOJI_RANK_TO_TIER_GROUP[emojiMatch[1].toLowerCase()] || 'シルバー';
   }

@@ -402,7 +402,7 @@ export function extractPlayersFromEmbed(embed) {
 // 400で弾かれ、カードが1枚も投稿されない。参加者が増えた場合や旧カードからの
 // 引き継ぎで超えうるため、入りきらない分は件数だけ示して切り詰める。
 const FIELD_VALUE_LIMIT = 1024;
-const PERIODIC_FOOTER_TEXT = '土曜・日曜は別々エントリー ｜ 20:00に開催判定\n予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません';
+const PERIODIC_FOOTER_TEXT = '土曜・日曜は別々エントリー ｜ 20:00に開催判定 ｜ メダルはKTM内部ランクです\n予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません';
 
 export function getPeriodicBannerImageUrl(dayKey, portalUrl = CONFIG.PORTAL_URL) {
   const base = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');

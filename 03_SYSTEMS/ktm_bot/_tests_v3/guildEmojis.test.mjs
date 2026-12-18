@@ -24,13 +24,13 @@ import { renderRoles } from '../src/ui/embeds.js';
 
 function makeEmojiMap() {
   return new Map([
-    ['rank_iron', '<:rank_iron:101>'],
-    ['rank_bronze', '<:rank_bronze:102>'],
-    ['rank_silver', '<:rank_silver:103>'],
-    ['rank_gold', '<:rank_gold:104>'],
-    ['rank_platinum', '<:rank_platinum:105>'],
-    ['rank_emerald', '<:rank_emerald:106>'],
-    ['rank_diamond', '<:rank_diamond:107>'],
+    ['ktm_iron', '<:ktm_iron:101>'],
+    ['ktm_bronze', '<:ktm_bronze:102>'],
+    ['ktm_silver', '<:ktm_silver:103>'],
+    ['ktm_gold', '<:ktm_gold:104>'],
+    ['ktm_platinum', '<:ktm_platinum:105>'],
+    ['ktm_emerald', '<:ktm_emerald:106>'],
+    ['ktm_diamond', '<:ktm_diamond:107>'],
     ['role_top', '<:role_top:201>'],
     ['role_jg', '<:role_jg:202>'],
     ['role_mid', '<:role_mid:203>'],
@@ -51,14 +51,14 @@ test('fetchGuildEmojiMap: ギルド絵文字を名前で解決し、失敗時は
       return {
         ok: true,
         json: async () => [
-          { id: '103', name: 'rank_silver', animated: false },
+          { id: '103', name: 'ktm_silver', animated: false },
           { id: '201', name: 'role_top', animated: false },
         ],
       };
     },
   });
   assert.equal(calls, 1);
-  assert.equal(map1.get('rank_silver'), '<:rank_silver:103>');
+  assert.equal(map1.get('ktm_silver'), '<:ktm_silver:103>');
   assert.equal(map1.get('role_top'), '<:role_top:201>');
 
   // キャッシュヒットで再フェッチしない
@@ -67,7 +67,7 @@ test('fetchGuildEmojiMap: ギルド絵文字を名前で解決し、失敗時は
     fetchFn: async () => { calls++; return { ok: false }; },
   });
   assert.equal(calls, 1);
-  assert.equal(map2.get('rank_silver'), '<:rank_silver:103>');
+  assert.equal(map2.get('ktm_silver'), '<:ktm_silver:103>');
 
   // 失敗時は空Mapで例外を投げない
   clearGuildEmojiCache();
@@ -78,10 +78,11 @@ test('fetchGuildEmojiMap: ギルド絵文字を名前で解決し、失敗時は
   assert.equal(emptyMap.size, 0);
 });
 
-test('formatRankBadge / formatLaneBadges: ランクは絵文字(未登録時フォールバック)、ロールは括弧なし文字表記を返す', () => {
+test('formatRankBadge / formatLaneBadges: ランクは ktm_* 絵文字(未登録時フォールバック)、ロールは括弧なし文字表記を返す', () => {
   const emojiMap = makeEmojiMap();
-  assert.equal(formatRankBadge('SILVER', emojiMap), ' <:rank_silver:103>');
+  assert.equal(formatRankBadge('SILVER', emojiMap), ' <:ktm_silver:103>');
   assert.equal(formatRankBadge('SILVER', null), ' 【シル】');
+  assert.equal(formatRankBadge('SILVER', new Map([['rank_silver', '<:rank_silver:999>']])), ' 【シル】'); // ktm_* が無ければフォールバック
   assert.equal(formatRankBadge('MASTER', emojiMap), ' 【マス】'); // マスター絵文字は未定義のためテキスト
 
   assert.equal(formatLaneBadges('TOP', 'MID'), ' TOP/MID');
@@ -99,7 +100,7 @@ test('定期カード読み戻し互換性: ランク絵文字+括弧なしロ�
     def,
     emojiMap,
   );
-  assert.ok(lineSilverTop.includes('<:rank_silver:103>'));
+  assert.ok(lineSilverTop.includes('<:ktm_silver:103>'));
   assert.ok(lineSilverTop.includes(' TOP/MID（上の帯NG）'));
   assert.ok(!lineSilverTop.includes('【TOP/MID】'));
 
@@ -109,7 +110,7 @@ test('定期カード読み戻し互換性: ランク絵文字+括弧なしロ�
     def,
     emojiMap,
   );
-  assert.ok(linePlatSup.includes('<:rank_platinum:105>'));
+  assert.ok(linePlatSup.includes('<:ktm_platinum:105>'));
   assert.ok(linePlatSup.includes(' SUP'));
 
   // パース・帯判定・レーン順・レーン抽出
@@ -123,14 +124,14 @@ test('定期カード読み戻し互換性: ランク絵文字+括弧なしロ�
   assert.deepEqual([...extractPlayerLanes(linePlatSup)], ['SUP']);
 
   // IGNに「TOP」が含まれていても希望レーン誤爆しないこと
-  const lineWithTopInIgn = '- <@3001>（LoL: グランメソンTOP#7176） <:rank_gold:104> SUP/MID';
+  const lineWithTopInIgn = '- <@3001>（LoL: グランメソンTOP#7176） <:ktm_gold:104> SUP/MID';
   assert.equal(getNormalizedTier(lineWithTopInIgn), 'ゴールド');
   assert.equal(getLaneOrder(lineWithTopInIgn), 5); // SUP が先頭なので 5
   assert.deepEqual([...extractPlayerLanes(lineWithTopInIgn)], ['SUP', 'MID']);
 
   // cleanEntryLine / extractEntryLines を通しても絵文字・括弧なしロールが破壊されない
   const cleaned = cleanEntryLine(lineSilverTop);
-  assert.ok(cleaned.includes('<:rank_silver:103>'));
+  assert.ok(cleaned.includes('<:ktm_silver:103>'));
   assert.ok(cleaned.includes('TOP/MID（上の帯NG）'));
 
   const extracted = extractEntryLines([linePlatSup, lineSilverTop].join('\n'));
@@ -141,8 +142,13 @@ test('定期カード読み戻し互換性: ランク絵文字+括弧なしロ�
   assert.equal(status.low.joined, 1);
   assert.equal(status.high.joined, 1);
 
-  // 絵文字ロール形式・旧テキスト形式の読み戻しも壊れないこと
-  const emojiRoleLine = '- <@2002> <:rank_silver:103> <:role_jg:202>/<:role_adc:204>';
+  // 旧 rank_* 絵文字形式・絵文字ロール形式・旧テキスト形式の読み戻しも壊れないこと
+  const legacyRankEmojiLine = '- <@2003> <:rank_diamond:107> TOP';
+  assert.equal(getNormalizedTier(legacyRankEmojiLine), 'プラチナ');
+  assert.equal(getLineBand(legacyRankEmojiLine), 'high');
+  assert.equal(getLaneOrder(legacyRankEmojiLine), 1);
+
+  const emojiRoleLine = '- <@2002> <:ktm_silver:103> <:role_jg:202>/<:role_adc:204>';
   assert.equal(getNormalizedTier(emojiRoleLine), 'シルバー');
   assert.equal(getLaneOrder(emojiRoleLine), 2);
   assert.deepEqual([...extractPlayerLanes(emojiRoleLine)], ['JG', 'ADC']);

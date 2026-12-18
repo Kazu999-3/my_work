@@ -3,13 +3,13 @@ import { fetchWithRetry } from './api.js';
 import { RANK_SHORT_JP_MAP, RANK_JP_MAP } from './recruitmentStatus.js';
 
 export const RANK_KEY_TO_EMOJI_NAME = {
-  DIAMOND: 'rank_diamond',
-  EMERALD: 'rank_emerald',
-  PLATINUM: 'rank_platinum',
-  GOLD: 'rank_gold',
-  SILVER: 'rank_silver',
-  BRONZE: 'rank_bronze',
-  IRON: 'rank_iron',
+  DIAMOND: 'ktm_diamond',
+  EMERALD: 'ktm_emerald',
+  PLATINUM: 'ktm_platinum',
+  GOLD: 'ktm_gold',
+  SILVER: 'ktm_silver',
+  BRONZE: 'ktm_bronze',
+  IRON: 'ktm_iron',
 };
 
 export const LANE_TO_EMOJI_NAME = {
@@ -83,7 +83,7 @@ function getEmojiTag(emojiMap, name) {
 }
 
 /**
- * ランク表記を組み立てる（該当する rank_* 絵文字があれば絵文字1つ、無ければ従来の 【シル】 等）。
+ * ランク表記を組み立てる（該当する ktm_* 絵文字があれば絵文字1つ、無ければ従来の 【シル】 等）。
  */
 export function formatRankBadge(tierName, emojiMap = null) {
   if (!tierName) return '';
