@@ -1,5 +1,34 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【03_SYSTEMS / 04_PORTAL / shared】合同卓ベース表示 ＆ 中初級ベース上位帯候補提示（03:15 JST）
+
+**概要**:
+最新 `master` 上で、定期カスタム募集カードの合同卓ベース表示と、Portal 管理画面（運用サマリー）の中初級ベース合同卓・上位帯候補提示を実装・検証した。
+
+1. **合同卓のベース表示（[`ktm_rules_copy.mjs`](file:///home/hatch/workspace/ktm-clean/shared/ktm_rules_copy.mjs), [`recruitmentStatus.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js)）**:
+   - `KTM_RULE_CONSTANTS` に `COMBINED_BASE_UPPER_LABEL`（`'上位ベース'`）と `COMBINED_BASE_LOWER_LABEL`（`'中初級ベース'`）を追加。
+   - `buildDayBanner` の合同1卓確定時・募集中（見込み）状態の両方で、既存の合同卓判定ロジック（人数が多い方の帯ベース、同数なら中初級ベース優先）に合わせてベースラベルを明示するよう更新。
+   - [`periodicCardUi.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs) に募集中見込み・確定時・同数時中初級優先のテストを追加。
+2. **中初級ベース合同卓の上位帯候補提示（[`opsCombinedCandidates.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/opsCombinedCandidates.ts), [`route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/ops-summary/route.ts), [`OpsSummaryPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx)）**:
+   - 直近7日の土曜募集ログから現在参加者を復元し、中初級参加者の希望レーンから不足レーン（2枠未満）を算出、上位帯で不足レーン対応可能・繰り上げNGでない未参加者をMMR低い順に最大5名抽出する純粋関数を実装。
+   - `ops-summary` API を拡張して `lowerBaseCandidates` を返却し、`OpsSummaryPanel` に候補一覧セクション（MMR・希望レーン・繰り上げ設定付き、Botボタンなし）を追加。
+   - [`opsCombinedCandidates.test.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/__tests__/opsCombinedCandidates.test.ts) にテストを追加。
+3. **検証結果**:
+   - `node --check shared/ktm_rules_copy.mjs` / `node --check 03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js`: 通過
+   - `node --test 03_SYSTEMS/ktm_bot/_tests_v3/*.test.mjs`: **50/50 PASS**
+   - `node --test 04_PORTAL/src/lib/__tests__/opsCombinedCandidates.test.ts`: **2/2 PASS**
+
+**再利用可能な3行ナレッジ**:
+1. 合同卓のベース判定（`bestBase`）は、`allow_lower_support` が未設定の上位帯プレイヤーを含まない `lowerBaseLines` と `upperBaseLines` の人数差で決まるため、テストでも `playerMap` の `allow_lower_support` を明示すると正確に検証できる。
+2. Node.js 24 の `node --test` で `.ts` テストを直接実行する場合、相対インポートに `.ts` 拡張子を付けるとビルドなしで即座に検証できる。
+3. `ops-summary` のような集計APIに新セクションを足す際は、純粋関数を `src/lib/` に切り出すことで DB モック不要の単体テストが書ける。
+
+- `[要検証]`: Portal 管理画面での実データ表示確認（`OpsSummaryPanel` の候補一覧）。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ### ⭐ 【03_SYSTEMS / 04_PORTAL】「⭐気になる」DM優先通知・確定済み抑止 ＆ メンターバッジ数修正（02:55 JST）
 
 **概要**:

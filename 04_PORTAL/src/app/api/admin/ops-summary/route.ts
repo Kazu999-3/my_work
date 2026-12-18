@@ -3,6 +3,7 @@ import { verifyAdminSession } from '../../../../lib/adminAuth';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { fetchAllRows } from '../../../../lib/fetchAll';
 import { summarizeCombinedPromotions, extractOneTimeFollowups } from '../../../../lib/opsCombinedRetention';
+import { extractCurrentSatParticipantIds, computeLowerBaseCandidates } from '../../../../lib/opsCombinedCandidates';
 
 // 管理画面「運営の状況」タブ（2026-10-20）。
 // - Bot の定期実行の記録（bot_cron_runs、migration 115/116）
@@ -62,7 +63,7 @@ export async function GET(req: Request) {
         .not('job', 'like', 'noop%')
         .order('started_at', { ascending: false })
         .limit(30),
-      supabase.from('ktm_players').select('name, highest_rank, role_preferences, created_at, metadata, is_active'),
+      supabase.from('ktm_players').select('discord_id, name, mmr, allow_lower_support, highest_rank, role_preferences, created_at, metadata, is_active'),
       // 出場記録は1,000件を超えているため分けて読む。出場記録の created_at は記録を作り直すと変わるため、日付は試合側を使う
       fetchAllRows((from, to) =>
         supabase.from('ktm_match_participants').select('player_name, match_id').order('id').range(from, to)
@@ -71,7 +72,7 @@ export async function GET(req: Request) {
       // カスタム募集の参加・辞退の記録（Bot が書く。以前は 05 の管理画面でしか見られなかった）
       supabase
         .from('recruitment_activity_logs')
-        .select('id, recruitment_type, user_name, action, style, created_at')
+        .select('id, recruitment_type, user_id, user_name, action, style, created_at')
         .order('created_at', { ascending: false })
         .limit(40),
       // 合同卓繰り上げ参加者とその後4週間以内の再参加表明を追跡するため、COMBINED_PROMOTE と JOIN を取得
@@ -161,6 +162,10 @@ export async function GET(req: Request) {
     // 初参加1回きりの早期フォロー対象（14〜28日未参加）
     const oneTimeFollowups = extractOneTimeFollowups(daysOf, activePlayerNames, now);
 
+    // 中初級ベース合同卓の上位帯候補提示
+    const currentSatParticipantIds = extractCurrentSatParticipantIds(recruitRes.error ? [] : recruitRes.data || [], now);
+    const lowerBaseCandidates = computeLowerBaseCandidates(players as any[], currentSatParticipantIds);
+
     // 分布（名簿全員 / 直近60日に出場した人）
     const activeNames = new Set(
       [...daysOf.entries()].filter(([, days]) => now - dayMs(days[days.length - 1]) < 60 * DAY).map(([name]) => name)
@@ -193,6 +198,7 @@ export async function GET(req: Request) {
       combinedPromotions: combinedLogsRes.error
         ? { total: 0, rejoinedCount: 0, retentionPct: 0, items: [] }
         : summarizeCombinedPromotions(combinedLogsRes.data || []),
+      lowerBaseCandidates,
     });
   } catch (err: any) {
     console.error('[ops-summary] error:', err);

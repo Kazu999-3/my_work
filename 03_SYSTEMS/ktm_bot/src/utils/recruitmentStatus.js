@@ -12,6 +12,8 @@
 //   2026-08〜2026-09で2回発生している。description を毎回まるごと組み直す方式にすれば、
 //   その再発経路自体が無くなる。差し替えが必要な箇所では replaceBanner() を使うこと。
 
+import { KTM_RULE_CONSTANTS } from '../../../../shared/ktm_rules_copy.mjs';
+
 export const RECRUITMENT_COLORS = {
   recruiting: 0x2980b9,        // 後方互換用（土曜ロイヤルブルー）
   recruitingSat: 0x2980b9,     // 土曜（実力均等）: 鮮やかなロイヤルブルー
@@ -875,29 +877,32 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
   } else if (low?.isReady) {
     header = '✅ **中初級帯 開催確定！**（上位帯 募集中）';
   } else if (combined?.mode === 'COMBINED_LOWER') {
-    header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・中初級ベース ／ 各帯10名で2部屋開催）`;
+    header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL} ／ 各帯10名で2部屋開催）`;
   } else if (combined?.mode === 'COMBINED_UPPER') {
     if (combined.neverLowCount > 0) {
-      header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・上位ベース：上位${combined.highNativeM1Count}名＋中初級繰上${combined.promotableLowCount}名 ／ 各帯10名で2部屋開催）`;
+      header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL}：上位${combined.highNativeM1Count}名＋中初級繰上${combined.promotableLowCount}名 ／ 各帯10名で2部屋開催）`;
     } else {
-      header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・上位ベース ／ 各帯10名で2部屋開催）`;
+      header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL} ／ 各帯10名で2部屋開催）`;
     }
   } else if (combined?.mode === 'COMBINED_MATCH2_LOWER') {
-    header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・中初級ベース）`;
+    header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL}）`;
   } else if (combined?.mode === 'COMBINED_MATCH2_UPPER') {
     const m2Never = combined.m2?.neverLowLines?.length ?? 0;
     if (m2Never > 0) {
-      header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・上位ベース：上位${combined.m2.highNativeCount}名＋中初級繰上${combined.m2.promotableLowLines.length}名）`;
+      header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL}：上位${combined.m2.highNativeCount}名＋中初級繰上${combined.m2.promotableLowLines.length}名）`;
     } else {
-      header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・上位ベース）`;
+      header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL}）`;
     }
   } else if (combined && typeof combined.bestShortfall === 'number' && status.joined > 0) {
+    const baseLabel = combined.bestBase === 'upper'
+      ? KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL
+      : KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL;
     const rawTotal = (high?.match1Count ?? 0) + (low?.match1Count ?? 0);
     const hasNgMismatch = combined.neverLowCount > 0 && combined.bestBase === 'upper' && rawTotal !== combined.upperBaseM1Count;
     if (hasNgMismatch) {
-      header = `🔥 **募集中**（合同1卓まであと${combined.bestShortfall}名／対象${combined.upperBaseM1Count}名：上位${combined.highNativeM1Count}名＋中初級・繰上可${combined.promotableLowCount}名）`;
+      header = `🔥 **募集中**（合同1卓まであと${combined.bestShortfall}名・${baseLabel}見込み／対象${combined.upperBaseM1Count}名：上位${combined.highNativeM1Count}名＋中初級・繰上可${combined.promotableLowCount}名）`;
     } else {
-      header = `🔥 **募集中**（合同1卓まであと${combined.bestShortfall}名）`;
+      header = `🔥 **募集中**（合同1卓まであと${combined.bestShortfall}名・${baseLabel}見込み）`;
     }
   } else {
     header = '🔥 **募集中**';

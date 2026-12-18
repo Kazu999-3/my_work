@@ -21,6 +21,11 @@ type Summary = {
   oneTimeFollowups?: { name: string; firstDay: string; daysSince: number }[];
   distribution: { all: Dist; active: Dist };
   combinedPromotions?: { total: number; rejoinedCount: number; retentionPct: number; items: CombinedPromotionItem[] };
+  lowerBaseCandidates?: {
+    shortageLanes: string[];
+    lowParticipantCount: number;
+    candidates: { name: string; discordId: string | null; mmr: number; lanes: string[]; upgradeLabel: string }[];
+  };
 };
 
 const JOB_LABELS: Record<string, string> = {
@@ -393,6 +398,41 @@ export default function OpsSummaryPanel() {
                     </table>
                   </div>
                 </section>
+
+                {/* 中初級ベース合同卓の上位帯候補提示 */}
+                {data.lowerBaseCandidates && (
+                  <section className="bg-surface border border-border rounded-2xl p-4 space-y-2 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-black text-foreground">中初級ベース合同卓・上位帯候補（MMR低い順・最大5名）</h3>
+                      <span className="text-[11px] text-muted-strong">
+                        中初級参加 {data.lowerBaseCandidates.lowParticipantCount}名
+                        {data.lowerBaseCandidates.shortageLanes.length > 0
+                          ? ` ／ 不足レーン: ${data.lowerBaseCandidates.shortageLanes.join('・')}`
+                          : ' ／ 不足レーンなし'}
+                      </span>
+                    </div>
+                    {data.lowerBaseCandidates.shortageLanes.length === 0 ? (
+                      <div className="text-xs text-muted-strong">中初級帯の希望レーンは全レーン2枠以上揃っています。</div>
+                    ) : data.lowerBaseCandidates.candidates.length === 0 ? (
+                      <div className="text-xs text-muted-strong">条件に合う上位帯の未参加候補が見つかりませんでした。</div>
+                    ) : (
+                      <div className="divide-y divide-border/60">
+                        {data.lowerBaseCandidates.candidates.map((c) => (
+                          <div key={c.discordId || c.name} className="py-1.5 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <span className="font-bold text-foreground">{c.name}</span>
+                              <span className="ml-2 font-mono text-primary-700">MMR {c.mmr}</span>
+                              <span className="ml-2 text-muted-strong">[{c.lanes.join('/')}]</span>
+                            </div>
+                            <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border bg-primary-100 text-primary-700 border-primary-edge-soft">
+                              {c.upgradeLabel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
 
                 {/* Bot の定期実行ログ */}
                 <section className="bg-surface border border-border rounded-2xl p-4 space-y-2 shadow-xs">

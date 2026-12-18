@@ -21,6 +21,10 @@ export const KTM_RULE_CONSTANTS = Object.freeze({
   CAPACITY_PER_LOBBY: 10,
   /** 交代制になる人数閾値 */
   ROTATION_THRESHOLD: 11,
+  /** 合同卓ベース表示ラベル（上位帯ベース） */
+  COMBINED_BASE_UPPER_LABEL: '上位ベース',
+  /** 合同卓ベース表示ラベル（中初級帯ベース） */
+  COMBINED_BASE_LOWER_LABEL: '中初級ベース',
 });
 
 /**
