@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Swords, Shuffle, Info, ChevronDown } from "lucide-react";
 import { getPlayerTier } from "../../../lib/playerTier";
+import { KTM_RULE_CONSTANTS, KTM_RULE_COPY } from "../../../lib/ktm_rules_copy.mjs";
 
 // 内戦バランサー画面の小さな表示部品。
 // 2026-10-07: app/balancer/page.tsx から分離（表示内容は分離前と同じ）。
@@ -68,7 +69,7 @@ export function UsageGuide() {
           <p>② 希望レーン（TOP/JG/MID/ADC/SUP）やNGレーンを確認する</p>
           <p>③ 画面下の「⚔️ チーム分け実行」を押すだけ！</p>
           <p className="text-[11px] font-medium text-muted-strong pt-1 border-t border-primary-edge/30">
-            💡 <strong>帯分けの仕組み:</strong> 定期カスタムは実力（Portal MMR 1450）を基準に「上位帯」と「中初級帯」に分かれます。上位帯が10人未満の時は、マイページで繰り上げ許可しているメンバーから自動で補充されます。
+            💡 <strong>帯分けの仕組み:</strong> 定期カスタムは実力（Portal MMR {KTM_RULE_CONSTANTS.TIER_BOUNDARY_MMR}）を基準に「上位帯」と「中初級帯」に分かれます。{KTM_RULE_COPY.guidePortalCombinedLobbyNote}
           </p>
         </div>
       )}

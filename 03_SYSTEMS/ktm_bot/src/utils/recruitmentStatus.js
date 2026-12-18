@@ -22,7 +22,7 @@ export const RECRUITMENT_COLORS = {
 };
 
 export const DAY_CAPACITY = 10;
-export const BAND_BOUNDARY_MMR = 1450;
+export const BAND_BOUNDARY_MMR = KTM_RULE_CONSTANTS.TIER_BOUNDARY_MMR;
 export const LOBBY_CAPACITY = 10;
 
 export function normalizeTierPromotionPref(value) {

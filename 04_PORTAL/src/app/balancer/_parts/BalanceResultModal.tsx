@@ -8,6 +8,7 @@ import { BalancerBo3Manager } from "../components/BalancerBo3Manager";
 import { WinRatePredictorCard } from "./WinRatePredictorCard";
 import NemesisClashCard from "./NemesisClashCard";
 import { LaneMatchupRow } from "./LaneMatchupRow";
+import { KTM_RULE_CONSTANTS } from "../../../lib/ktm_rules_copy.mjs";
 import type { BalanceResultModalProps, ClashResponseData, BalanceTeamMember, FestivalRestriction, BalanceResult } from "./types";
 
 // ★ チーム分け結果モーダル
@@ -243,7 +244,7 @@ export default function BalanceResultModal({
                 <span>⚠️ 【管理者確認】格上対面が許可されていないプレイヤーが含まれています</span>
               </div>
               <p className="text-xs text-danger-800/90 dark:text-danger-300/90 leading-relaxed">
-                以下の対面はMMR差が200以上（シルバーvsプラチナ等）ありますが、下位側プレイヤーの「格上との対面」が「🛡️守ってほしい」になっています。10人構成の都合上やむを得ずマッチングされた可能性があります。
+                以下の対面はMMR差が{KTM_RULE_CONSTANTS.LANE_PROTECT_MMR_DIFF}以上（シルバーvsプラチナ等）ありますが、下位側プレイヤーの「格上との対面」が「🛡️守ってほしい」になっています。10人構成の都合上やむを得ずマッチングされた可能性があります。
               </p>
               <div className="space-y-1 bg-white/80 dark:bg-black/40 p-2.5 rounded-lg border border-danger-200 dark:border-danger-800 text-xs">
                 {unallowedHigherMatchups.map((m: { role: string; weakerName: string; weakerMmr: number; strongerName: string; strongerMmr: number; diff: number }, idx: number) => (

@@ -1,5 +1,61 @@
 ## 📅 2026-12-19（土）
 
+### 🔍 【見直し監査5件】未レビュー棚卸し・nextGenBalancer・SPEC 11/12・文面台帳照合・辞書確認優先順（05:00 JST）
+
+1. **未レビューコミットの棚卸し**:
+   - **2026-11-23 Portal管理画面バッチ（5件）**:
+     - `144beca`: 名簿テーブルを11列→10列化（第1希望列独立・第2希望/回避を展開パネル＋バッジ化、`RoleIcon` に `ALL` 追加、`primary_role` ソート追加）。自己決定仕様: なし。
+     - `2cc21ed`: 横見切れ解消のため8列化（Discord ID/Riot IGN/備考を展開パネルへ移動、初中級サポ列新設、`allow_lower_support` ソート追加）。自己決定仕様: なし。
+     - `e7c698d`: 最高Rank列を固定バッジ化（編集は展開パネルへ退避）、詳細設定列を独立新設（9列）、`riot-sync/route.ts` でタグ/名前欠損Riot IDを `continue` スキップ。自己決定仕様: なし。
+     - `4d339f0`: サイドバーの `TaskStatusDrawer` / `NotificationBell` 撤去、管理画面「外部分析」タブ削除、個別案内タブの3大サマリーカード＆一斉連絡アコーディオン化、運営タブKPIカード追加。自己決定仕様: なし。
+     - `41fce48`: 運営タブを①健康状態サマリー、②声かけ・参加者の動き（30日以上未参加常連＋直近募集ログ）、③詳細データ（初期折りたたみ `showDetailSection=false`）へ再構成。自己決定仕様: UI初期折りたたみ等（4d339f0の延長、APIデータは既存）。
+   - **Pilot SPEC 44〜50（注: 44・45に番号重複あり）**:
+     - SPEC 44A (`44-bible-d14-grub-fix.md` / `2a6a8075`): `postgameBibleAudit.ts` D14を `monsterType === 'HORDE'` へ修正。自己決定なし。
+     - SPEC 44B (`44-coach-daily-via-bot-cron.md` / `3fb3f27e`): `ktm_bot/src/handlers/scheduled.js` の `intro_watch` (`*/5`) に `coach_daily`（JST 05:20〜05:29）を相乗り実装。自己決定なし（SPEC暫定枠通り。`PORTAL_CRON_SECRET` 設定・翌日実機確認・GH workflow `schedule:` 削除の完了状況は未確認）。
+     - SPEC 45A (`45-fight-position-verification.md` / `bb2f2e07`): `fightPositionVerifier.ts` / `FightVerificationCard.tsx` 新設、`whatIfAnalyzer.ts` 連携。SPEC委任の技術判断として閾値6種（`FIGHT_PRESENCE_RADIUS=2500`, `ABSENT_DISTANCE_THRESHOLD=4500`, `ISOLATION_ALLY_DISTANCE_THRESHOLD=3000`, `OBJECTIVE_FIGHT_WINDOW_SEC=45`, `OBJECTIVE_FIGHT_RADIUS=3500`, `OBJECTIVE_GROUP_GAP_SEC=60`）を設定（コードコメントに根拠明記）。
+     - SPEC 45B (`45-review-no-ungrounded-claims.md` / `ba68a144` 等): `coachPostGame.ts` に根拠なし断定禁止ルールと視界実数値入力を追加。自己決定なし。
+     - SPEC 46 (`46-ally-isolation-at-turning-points.md` / `00239bb4`): 分かれ目/オブジェクト戦の死亡味方全員の孤立判定を追加。自己決定なし（既存閾値3000使用）。
+     - SPEC 47 (`47-multiple-turning-points.md` / `6b376b01`): 5分以降の1分窓から `-2,000G` 以下の急落を重複統合・最大3件抽出しファイト検証を紐づけ。自己決定なし。
+     - SPEC 48 (`48-backdoor-splitpush-detection.md` / `10fccf94`): 建造物喪失（バックドア）検出とスプリットプッシュ検知を追加。SPEC委任の閾値5種（`BACKDOOR_KILL_SEPARATION_DISTANCE=4000`, `BACKDOOR_DEFENDER_RADIUS=2500`, `SPLIT_PUSH_MIN_DISTANCE_FROM_FIGHT=4500`, `SPLIT_PUSH_LANE_CS_GAIN_CONFIRMED=6`, `SPLIT_PUSH_LANE_CS_GAIN_ESTIMATED=3`）を設定（コードコメントに根拠明記）。
+     - SPEC 49 (`49-splitpush-midgame-only.md` / `3b5a3d17`): スプリットプッシュ検知を14:00（840秒）以降に限定。自己決定なし。
+     - SPEC 50 (`50-daily-digest-output.md` / `1a642d9f`): `/api/digest`、`dailyDigest.ts`、`145_daily_digests.sql`、`proxy.ts` 更新、Bot側 `pilotDigestDm.js` を実装。`review_status` 条件・メインピック6体優先ソート等はユーザー確認済みと記録。
+2. **`nextGenBalancer.ts` の位置づけ**:
+   - 指定パス `04_PORTAL/src/lib/nextGenBalancer.ts` は存在せず、実体は [`nextGenBalancer.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/nextGenBalancer.ts)（263行）。
+   - **利用状況**: 本番コード（ページ/API/`balancer.ts`）からは一切未使用。[`nextGenBalancer.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/nextGenBalancer.test.ts) のみが参照。
+   - **現行バランサー（[`balancer.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer.ts)）との違い**: 現行は10人＋観戦者のチーム分け・ロール割り当て探索エンジン（重み/相性/禁止・固定ペア/メンター/不満対面回避等）。`nextGenBalancer.ts` は確定済み2チームの事後診断器（ボス相殺・静的MMR>=1400ベースのスタイル衝突・スノーボール耐性・`Math.random()` による非決定論的1,000回モンテカルロ）。
+   - **判断材料**: 本番未使用・実測スタッツ未連動・非再現乱数シミュレーションのため「削除（またはアイデアのみ別出し）」が妥当。将来的に「エース相殺・全レーン不利アラート」を補助診断UIへ移植する前提なら「保留」。
+3. **Pilot SPEC 11（`b84d0c3`）と CI修正 12（`24652e9`）のレビュー**:
+   - **SPEC 11 (`b84d0c3`)**:
+     - 不具合あり: [`youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py) L978〜L1005 で、Whisper が例外で失敗した場合（`except Exception as we:`）も `whisper_attempted = True` かつ `whisper_chars = 0` のまま L1003 に到達し、`Whisper文字起こし結果が短すぎます（0文字 < ...）。実況・解説音声なし動画の可能性があります` と誤ったエラー文を投げる。
+     - 残課題: SPEC 11 の完了条件である「実機検証した動画ID・結果・`error_no_transcript` の失敗分類件数報告」が `DAILY_LOG.md` L5413（見出しのみで本文空）に記録されておらず、データなし／未確認。
+   - **指示文 12 (`24652e9`)**:
+     - 実装は SPEC 通り（`t.skip` によるスキップ）。その後 SPEC 14 により `GEMINI_API_KEY || GEMINI_API_KEY_FREE` チェックへ更新。
+     - `gh run list --workflow=ci.yml --limit 3` にて直近3件とも `completed success` を確認済み（残課題なし）。
+4. **文面台帳（[`COPY_LEDGER.md`](file:///d:/my_work/shared/COPY_LEDGER.md)）と実物の照合**:
+   - 正本 [`ktm_rules_copy.mjs`](file:///d:/my_work/shared/ktm_rules_copy.mjs) 参照箇所（`onboardingProcessor.ts`, `GuideRulesTab.tsx`, `GuidePortalTab.tsx`, `GuideQuickStartTab.tsx`, `embeds.js`, `eventNotify.js`, `recruitmentStatus.js` の一部）および `GuideBotTab.tsx`, `PlayerSettingsPanel.tsx`, `mentorship/*` は一致。
+   - **ズレ・要統一箇所**:
+     1. [`PageSections.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/PageSections.tsx#L71): `1450` が直書きかつ「上位帯が10人未満の時は、マイページで繰り上げ許可しているメンバーから自動で補充されます」と、現行の合同卓（上位ベース／中初級ベース・20:00判定）と表現がズレている。
+     2. [`BalanceResultModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/BalanceResultModal.tsx#L246): `MMR差が200以上` が直書き（正本定数 `LANE_PROTECT_MMR_DIFF` 未使用）。
+     3. [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L254): `fill_only: '繰り上げのみ可'`（正本 `DEFAULT_UPGRADE_LABEL` は `'人数不足時の繰り上げ可'`）。
+     4. [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js#L25): `BAND_BOUNDARY_MMR = 1450` が直書き（正本定数 `TIER_BOUNDARY_MMR` 未使用）。
+   - **データなし（実物未確認）**: Discord 実チャンネル（`#はじめに`、`#連絡板` 2026-10-08/10-17/11-25/12-16、`#定期カスタム` トピック等）はDiscord本番API未照会のため実物未確認（`#連絡板` 整理案は [`NOTICE_DEPRECATION_DRAFTS.md`](file:///d:/my_work/shared/NOTICE_DEPRECATION_DRAFTS.md) に存在）。
+5. **チャンピオン辞書173件の人間確認優先順**:
+   - 正本 [`champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json) は173件（うち JG ロール含む 56体）。
+   - **データなし項目**: 本番 Supabase `champion_facts` の各件ごとの `patch`・`confidence`・`last_verified_at`、および個人戦績に基づく全173体の使用頻度ランキングは、ローカル環境からDB未参照（`.env` 非読取）のためデータなし。
+   - **確認可能な優先基準（ローカル確認データ＋[`dict-health/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/route.ts) ロジックに基づく順序）**:
+     - **最優先（Tier 1）**: メインピック6体（[`dailyDigest.ts`](file:///d:/my_work/05_PILOT/src/lib/dailyDigest.ts) 定義: `Zyra`, `MonkeyKing`, `JarvanIV`, `Lillia`, `Shyvana`, `Vi`）＋直近パッチ変更対象で監視/メインに関わる `Nocturne`（[`patch_modified_champions.json`](file:///d:/my_work/01_INTEL/_LOL/patch_modified_champions.json) `16.23.1→16.24.1` 変更4体の1つかつコア監視10体に含まれる）。
+     - **第2優先（Tier 2）**: `16.23.1→16.24.1` パッチ変更の残り3体（`Ekko` [JG対象], `Leona`, `Ziggs`）および [`current_patch.json`](file:///d:/my_work/01_INTEL/_LOL/current_patch.json) のコア監視残り（`Aatrox`, `Darius`, `Fiora`, `Jax`, `LeeSin`, `Viego`, `XinZhao`）。
+     - **第3優先（Tier 3）**: [`dict-health/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/route.ts) の `priorityScore` 順（`100`: `strengths` 空、`80`: 現行パッチ未満、`70`: `confidence === 'stale'`、`50`: 現行パッチで `ai_generated`）に、JGロール残り（計56体の残り）→ 他レーンを高Tier順に確認。
+
+- `[要検証]`: [`youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py) L978〜L1005 の Whisper 例外時エラーメッセージ誤表示バグの修正可否、および SPEC 44B（`coach_daily`）・SPEC 11 実機分類の記録補完。
+- **承認後修正実施（05:00 JST）**:
+  - [`youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py): `whisper_error` を導入し、Whisper 例外失敗時に「文字数不足・音声なし」と誤表示しないよう修正（`py_compile` 通過）。
+  - 文面正本統一: [`PageSections.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/PageSections.tsx), [`BalanceResultModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/BalanceResultModal.tsx), [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js), [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js) を `KTM_RULE_CONSTANTS` / `KTM_RULE_COPY` 参照へ統一。
+  - 未使用モジュール削除: `04_PORTAL/src/lib/balancer/nextGenBalancer.ts`, `04_PORTAL/src/lib/__tests__/nextGenBalancer.test.ts`, `04_PORTAL/scripts/compare_balancer_shadow.ts` を削除。
+  - 検証: `04_PORTAL` `npx tsc --noEmit` 通過・`npm test` 235/235 PASS、`ktm_bot` `node --check` 通過・`combinedProtection.test.mjs` 5/5 PASS。
+
+---
+
 ### 🤖 【03_SYSTEMS】Discord Bot プロフィール説明文の9コマンド同期確認・更新（04:48 JST）
 
 **概要**:

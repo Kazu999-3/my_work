@@ -1,3 +1,4 @@
+import { KTM_RULE_CONSTANTS } from '../../../../../shared/ktm_rules_copy.mjs';
 import { CONFIG, getPortalUrl } from '../../config.js';
 import { sendDiscordMessage, sendDirectMessage, sendInteractionFollowup } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
@@ -251,7 +252,7 @@ async function refreshEntryLines(env, lines, def, emojiMap = null) {
 
 export const TIER_PREF_LABELS = {
   mix_ok: '混ざるの歓迎',
-  fill_only: '繰り上げのみ可',
+  fill_only: KTM_RULE_CONSTANTS.DEFAULT_UPGRADE_LABEL,
   never: '上の帯NG',
 };
 
