@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
         .select('status')
         .eq('puuid', puuid)
         .gte('created_at', weekRange.thisWeekStartIso)
-        .in('status', ['achieved', 'failed']),
+        .in('status', ['achieved', 'missed']),
       supabase
         .from('soloq_reflections')
         .select('mental_rating, next_focus_point')

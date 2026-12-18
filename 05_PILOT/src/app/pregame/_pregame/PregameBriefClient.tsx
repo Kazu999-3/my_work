@@ -492,44 +492,7 @@ export default function PregameBriefClient() {
         </section>
 
         {/* 🎯 今の課題（次の試合：試合後から引き継ぎ） */}
-        {nextMatchRule && (
-          <section className="rounded-2xl p-3.5 sm:p-4 border border-amber-600/60 bg-amber-950/40 shadow-xs space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-amber-950/350 text-white text-[10px] font-black">
-                  次戦の1点ルール（試合後から引き継ぎ）
-                </span>
-                <span className="text-xs sm:text-sm font-black text-zinc-100">{nextMatchRule.title}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  clearNextMatchRule();
-                  setNextMatchRule(null);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-700 text-[11px] font-bold text-zinc-300 transition cursor-pointer"
-              >
-                ✓ 意識できた・クリア
-              </button>
-            </div>
-            <p className="text-xs sm:text-sm font-bold text-zinc-200 leading-relaxed">
-              {nextMatchRule.actionRule}
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-              <span className="font-mono">根拠: {nextMatchRule.triggerEvidence}</span>
-              {nextMatchRule.studyUrl && (
-                <Link
-                  href={nextMatchRule.studyUrl}
-                  className="text-sky-300 hover:text-sky-200 font-bold underline"
-                >
-                  📘 {nextMatchRule.studyLabel || '攻略ライブラリで復習'} ↗
-                </Link>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* 🎯 今の課題（今日の課題：/coach と共通） */}
+        {/* 🎯 今の課題（試合前表示は課題1つだけ：coach_missions に一本化） */}
         {riotId && riotId.includes('#') ? (
           <MissionCard riotId={riotId} />
         ) : (

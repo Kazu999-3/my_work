@@ -91,7 +91,22 @@ export default function PostGameReflectionForm({ matchId, champion, enemyChampio
           actionRule: nextFocus.trim(),
           triggerEvidence: `試合 ${matchId}（${isWin ? '勝利' : '敗北'} / ${kda}）`,
         });
-        msgs.push({ ok: true, text: '「次戦で意識すること」を /pregame ＆ /overlay へ自動反映しました' });
+        const savedRiotId = typeof window !== 'undefined' ? window.localStorage.getItem('coach_riot_id') || '' : '';
+        if (savedRiotId.includes('#')) {
+          fetch('/api/coach/mission', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'attach_evidence',
+              riotId: savedRiotId,
+              sourceType: 'next_focus',
+              evidenceSummary: `試合後振り返り（${champion} vs ${enemyChampion || '対面'}）: ${nextFocus.trim()}`,
+              evidenceRef: `reflection_${matchId}`,
+              actionRule: nextFocus.trim(),
+            }),
+          }).catch(() => {});
+        }
+        msgs.push({ ok: true, text: '「次戦で意識すること」をミッション根拠として自動紐づけしました' });
       }
       setStatus(msgs);
       setSavedSnapshot(snapshot);

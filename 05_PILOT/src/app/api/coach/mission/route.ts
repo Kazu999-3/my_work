@@ -5,8 +5,8 @@ import { fetchPuuidByRiotId, fetchCoachMatchIds, fetchMatchDetails, RiotRateLimi
 import { getTargetTier, tierNeedsDivision } from '@/lib/coachSettings';
 import { BENCHMARK_WINDOW_DAYS } from '@/lib/coachTargetMetrics';
 import {
-  MISSION_METRIC_BY_KEY, isAchieved, metricsFromParticipant, selectMission,
-  type MatchMetrics, type MissionHistoryEntry, type MissionMetricKey,
+  MISSION_METRIC_BY_KEY, calcMissionEffectDelta, isAchieved, metricsFromParticipant, selectMission,
+  type MatchMetrics, type MissionHistoryEntry, type MissionMetricKey, type MissionSourceType,
 } from '@/lib/missionLoop';
 
 // 1試合1課題ループ（2026-10-19）。試合前タブ・試合後タブの「🎯 今日の1課題」カードが読む。
@@ -85,6 +85,7 @@ async function createMission(params: {
       benchmark: plan.benchmark,
       target_tier: bench?.tier || null,
       reason: plan.reason,
+      source_type: 'auto_benchmark',
       status: 'active',
       last_checked_match_id: params.latestMatchId,
     })
@@ -104,27 +105,28 @@ async function createMission(params: {
 async function respond(puuid: string, mission: any, notice: string | null, evaluated: any | null) {
   const { data: history } = await supabase!
     .from('coach_missions')
-    .select('id, metric, target, actual, status, champion, match_id, role, created_at, evaluated_at')
+    .select('id, metric, target, actual, baseline, effect_delta, source_type, evidence_summary, status, champion, match_id, role, created_at, evaluated_at')
     .eq('puuid', puuid)
     .in('status', ['achieved', 'missed'])
     .order('created_at', { ascending: false })
     .limit(20);
   const h = history || [];
   const achieved = h.filter((x) => x.status === 'achieved').length;
+  const deltas = h.map((x) => x.effect_delta).filter((v): v is number => v != null && Number.isFinite(Number(v))).map(Number);
+  const avgEffectDelta = deltas.length ? Number((deltas.reduce((a, b) => a + b, 0) / deltas.length).toFixed(2)) : null;
   return NextResponse.json({
     mission,
     evaluated, // 今回の読み込みで判定した試合（あれば）
     history: h,
-    stats: { total: h.length, achieved, rate: h.length ? Math.round((achieved / h.length) * 100) : null },
+    stats: { total: h.length, achieved, rate: h.length ? Math.round((achieved / h.length) * 100) : null, avgEffectDelta },
     notice,
   });
 }
 
-async function handle(req: Request, action: 'view' | 'skip') {
+async function handle(req: Request, action: 'view' | 'skip' | 'attach_evidence', body: any = {}) {
   if (!supabase) return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
   const apiKey = process.env.RIOT_API_KEY;
   if (!apiKey) return NextResponse.json({ error: 'RIOT_API_KEY が未設定です。' }, { status: 500 });
-  const body = action === 'skip' ? await req.json().catch(() => ({})) : {};
   const riotId = getRiotId(req, body);
   if (!riotId) return NextResponse.json({ error: RIOT_ID_REQUIRED_MESSAGE }, { status: 400 });
   const riotIdStr = `${riotId.gameName}#${riotId.tagLine}`;
@@ -147,6 +149,33 @@ async function handle(req: Request, action: 'view' | 'skip') {
   const details = (await Promise.all(matchIds.map((id) => fetchMatchDetails(id, apiKey).catch(() => null))))
     .map((d) => (d ? { d, m: myMetrics(d, puuid) } : null))
     .filter((x): x is { d: MatchDetail; m: NonNullable<ReturnType<typeof myMetrics>> } => !!x && !!x.m && x.d.gameDuration >= REMAKE_SEC);
+
+  if (action === 'attach_evidence') {
+    const allowedSources: MissionSourceType[] = ['auto_benchmark', 'next_rule', 'next_focus', 'trend_analysis'];
+    const sourceType: MissionSourceType = allowedSources.includes(body?.sourceType) ? body.sourceType : 'next_focus';
+    const evidenceSummary = typeof body?.evidenceSummary === 'string' ? body.evidenceSummary.trim().slice(0, 500) : '';
+    const evidenceRef = typeof body?.evidenceRef === 'string' ? body.evidenceRef.trim().slice(0, 200) : null;
+    const actionRule = typeof body?.actionRule === 'string' ? body.actionRule.trim().slice(0, 300) : evidenceSummary || null;
+    let targetMission = active;
+    if (!targetMission) {
+      const created = await createMission({ puuid, riotId: riotIdStr, details, history, latestMatchId });
+      targetMission = created.mission;
+      if (!targetMission) return respond(puuid, null, created.notice, null);
+    }
+    const { data: updated, error } = await supabase
+      .from('coach_missions')
+      .update({
+        source_type: sourceType,
+        evidence_summary: evidenceSummary || targetMission.evidence_summary || null,
+        evidence_ref: evidenceRef || targetMission.evidence_ref || null,
+        action_rule: actionRule || targetMission.action_rule || null,
+      })
+      .eq('id', targetMission.id)
+      .select('*')
+      .single();
+    if (error) throw error;
+    return respond(puuid, updated, null, null);
+  }
 
   if (action === 'skip') {
     if (active) await supabase.from('coach_missions').update({ status: 'skipped', evaluated_at: new Date().toISOString() }).eq('id', active.id);
@@ -171,14 +200,22 @@ async function handle(req: Request, action: 'view' | 'skip') {
     }
     const actual = target.m.metrics[active.metric as MissionMetricKey];
     const ok = isAchieved(active.metric as MissionMetricKey, actual, Number(active.target));
+    const effectDelta = calcMissionEffectDelta(
+      active.metric as MissionMetricKey,
+      active.baseline != null ? Number(active.baseline) : null,
+      actual,
+    );
+    const nowIso = new Date().toISOString();
     const { data: done, error } = await supabase
       .from('coach_missions')
       .update({
         status: ok ? 'achieved' : 'missed',
         actual,
+        effect_delta: effectDelta,
+        effect_measured_at: nowIso,
         match_id: target.d.matchId,
         champion: target.m.champion,
-        evaluated_at: new Date().toISOString(),
+        evaluated_at: nowIso,
       })
       .eq('id', active.id)
       .eq('status', 'active') // 別の画面が先に判定していたら二重に記録しない
@@ -208,5 +245,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  try { return await handle(req, 'skip'); } catch (e) { return errorResponse(e); }
+  try {
+    const body = await req.json().catch(() => ({}));
+    const action = body?.action === 'attach_evidence' ? 'attach_evidence' : 'skip';
+    return await handle(req, action, body);
+  } catch (e) { return errorResponse(e); }
 }

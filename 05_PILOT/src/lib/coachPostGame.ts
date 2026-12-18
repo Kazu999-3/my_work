@@ -1020,9 +1020,12 @@ export async function runPostGameReview(opts: {
   ]);
   const spikeBlockPost = [mySpikePost, enemySpikePost].filter(Boolean).join('\n\n');
   const recurringHabits = summarizeRecurringHabits((pastAnalysesRes as any)?.data || []);
-  const savedRuleText = (nextRuleRes as any)?.data?.value?.rule
-    ? String((nextRuleRes as any).data.value.rule).trim()
-    : '';
+  const rawRuleValue = (nextRuleRes as any)?.data?.value;
+  const savedRuleText = rawRuleValue?.actionRule
+    ? String(rawRuleValue.actionRule).trim()
+    : rawRuleValue?.rule
+      ? String(rawRuleValue.rule).trim()
+      : '';
 
   const focus = opts.focus || savedRuleText || undefined;
   const isJungle = lane === 'JUNGLE';

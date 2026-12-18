@@ -5,6 +5,7 @@ import {
   isGoldOrBelowRank,
   buildOnboardingWelcomeText,
 } from '../onboardingProcessor';
+import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
 
 test('parseIntroMessage: 全角＃を含む LoL ID を半角#に正規化して抽出できる', () => {
   const content = [
@@ -72,11 +73,11 @@ test('buildOnboardingWelcomeText: ゴールド以下のみ中初級帯の3行が
     rankDisplay: 'GOLD II',
     grantedRoles: ['`🔰 初参加`', '`ゴールド`', '`MID`', '`SUP`', '`🔔 募集通知`'],
   });
-  assert.ok(goldText.includes('🍀 ゴールド以下の方は「中初級帯」で、同じくらいのランク同士で対戦します'));
-  assert.ok(goldText.includes('・上の帯への繰り上げは希望者だけです。「自分の帯のみ」設定なら安心です'));
-  assert.ok(goldText.includes('・人数が集まるほど同レベル同士の部屋が成立しやすくなります。気軽にボタンを押してください'));
-  assert.ok(goldText.indexOf('🍀 ゴールド以下の方は') > goldText.indexOf('初めてでも大丈夫です'));
-  assert.ok(goldText.indexOf('📋 **登録内容**') > goldText.indexOf('気軽にボタンを押してください'));
+  for (const line of KTM_RULE_COPY.onboardingTierLines) {
+    assert.ok(goldText.includes(line), `goldText should include: ${line}`);
+  }
+  assert.ok(goldText.indexOf(KTM_RULE_COPY.onboardingTierLines[0]) > goldText.indexOf('初めてでも大丈夫です'));
+  assert.ok(goldText.indexOf('📋 **登録内容**') > goldText.indexOf(KTM_RULE_COPY.onboardingTierLines[2]));
   assert.ok(goldText.length <= 2000);
 
   const platText = buildOnboardingWelcomeText({
@@ -85,7 +86,6 @@ test('buildOnboardingWelcomeText: ゴールド以下のみ中初級帯の3行が
     rankDisplay: 'PLATINUM IV',
     grantedRoles: ['`🔰 初参加`', '`プラチナ`', '`MID`', '`SUP`', '`🔔 募集通知`'],
   });
-  assert.ok(!platText.includes('🍀 ゴールド以下の方は'));
-  assert.ok(!platText.includes('中初級帯'));
+  assert.ok(!platText.includes(KTM_RULE_COPY.onboardingTierLines[0]));
   assert.ok(platText.length <= 2000);
 });

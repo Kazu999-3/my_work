@@ -7,6 +7,7 @@ import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, ext
 import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, resolveGuildId, cleanupOldReminderMessages } from './periodicCards.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 
+import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
 // 開催前の中間アナウンス・リマインドと、土日20:00の開催判定
 // 2026-10-07: handlers/scheduled.js（1,441行）から分割。処理は分割前と同じ。
 
@@ -63,7 +64,7 @@ export function buildCombinedPromoteDmContent() {
     '',
     '本日20:00の判定で、上位帯＋中初級帯からの繰り上げによる**合同1卓**での開催が確定しました。',
     '・チーム分けでは、**対面が同等レベルになるよう運営が個別調整**を行います。',
-    '・もし参加が難しい場合でも、**辞退してもペナルティはありません**ので無理せずご判断ください。',
+    KTM_RULE_COPY.upgradeDmDeclineNote,
   ].join('\n');
 }
 

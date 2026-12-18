@@ -8,6 +8,8 @@
 export type MissionMetricKey =
   | 'cs_per_min' | 'deaths' | 'vision_per_min' | 'control_wards_bought' | 'kill_participation' | 'damage_share';
 
+export type MissionSourceType = 'auto_benchmark' | 'next_rule' | 'next_focus' | 'trend_analysis';
+
 export interface MissionMetricDef {
   key: MissionMetricKey;
   label: string;
@@ -202,4 +204,21 @@ export function selectMission(input: {
 export function describeTarget(metric: MissionMetricKey, target: number): string {
   const d = MISSION_METRIC_BY_KEY[metric];
   return `${d.label} ${target}${d.unit}`;
+}
+
+/**
+ * 効果測定: baseline（課題設定時の直近平均）と actual（判定試合の実測）の差分を
+ * 「正の値 = 改善、負の値 = 悪化」に正規化して返す。
+ */
+export function calcMissionEffectDelta(
+  metric: MissionMetricKey,
+  baseline: number | null | undefined,
+  actual: number | null | undefined,
+): number | null {
+  if (baseline == null || actual == null || !Number.isFinite(baseline) || !Number.isFinite(actual)) {
+    return null;
+  }
+  const def = MISSION_METRIC_BY_KEY[metric];
+  const raw = def.lowerIsBetter ? baseline - actual : actual - baseline;
+  return round(raw, Math.max(1, def.digits));
 }

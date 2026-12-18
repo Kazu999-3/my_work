@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectMission, targetFor, isAchieved, metricsFromParticipant, MISSION_METRIC_BY_KEY, type MatchMetrics } from '../missionLoop';
+import { calcMissionEffectDelta, selectMission, targetFor, isAchieved, metricsFromParticipant, MISSION_METRIC_BY_KEY, type MatchMetrics } from '../missionLoop';
 
 const m = (o: Partial<MatchMetrics>): MatchMetrics => ({
   deaths: 5, cs_per_min: 7, vision_per_min: 1, control_wards_bought: 1, kill_participation: 50, damage_share: 25, ...o,
@@ -66,5 +66,12 @@ describe('missionLoop', () => {
     const team = [me, { kills: 7, damageDealtToChampions: 30000, teamId: 100 }, { kills: 9, damageDealtToChampions: 1, teamId: 200 }];
     const r = metricsFromParticipant(me, team, 1800);
     assert.deepEqual(r, { deaths: 2, cs_per_min: 6, vision_per_min: 1, control_wards_bought: 2, kill_participation: 80, damage_share: 25 });
+  });
+
+  it('効果測定（calcMissionEffectDelta）は改善を正、悪化を負として算出する', () => {
+    assert.equal(calcMissionEffectDelta('deaths', 6.2, 4), 2.2);
+    assert.equal(calcMissionEffectDelta('deaths', 4.0, 6), -2.0);
+    assert.equal(calcMissionEffectDelta('cs_per_min', 5.8, 6.5), 0.7);
+    assert.equal(calcMissionEffectDelta('cs_per_min', null, 6.5), null);
   });
 });

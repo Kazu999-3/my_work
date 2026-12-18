@@ -7,6 +7,7 @@ import {
 import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
 import { formatLaneBadges } from '../utils/guildEmojis.js';
 import { parseStartTime } from '../utils/helpers.js';
+import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
 
 function formatRankConditionLine(rankCondition) {
   const cond = String(rankCondition || '').trim();
@@ -255,11 +256,9 @@ export function getWelcomeContent() {
     "- 🎪 **日曜**: ランク不問のお祭り枠。初参加の人はこちらからがおすすめです",
     "- 都度の募集は <#1485995531434987541> で自由に立てられます（下の「⚔️ メンバー募集開始」から）",
     "",
-    "### 🍀 ゴールド以下の方へ",
-    "- 定期カスタムは帯が分かれていて、ゴールド以下は「中初級帯」で同じくらいのランク同士で対戦します",
-    "- 上の帯への繰り上げは希望した人だけです。「自分の帯のみ」設定なら繰り上げされません",
-    "- 対面も大きく格上にならないよう調整されます。「下手で迷惑をかけるかも」と思わなくて大丈夫です",
-    "- 中初級帯の人数が集まるほど、同レベル同士の部屋が成立しやすくなります",
+    "### 🍀 帯分け・繰り上げについて",
+    KTM_RULE_COPY.botWelcomeRuleLine,
+    "- 合同卓の日は上位帯と混ざりますが、対面保護の目安や設定はマイページで調整できます",
     "",
     "### 📜 お約束",
     "- 暴言・一方的なダメ出しはしない（アドバイスは求められたときに優しく）",
@@ -402,7 +401,7 @@ export function extractPlayersFromEmbed(embed) {
 // 400で弾かれ、カードが1枚も投稿されない。参加者が増えた場合や旧カードからの
 // 引き継ぎで超えうるため、入りきらない分は件数だけ示して切り詰める。
 const FIELD_VALUE_LIMIT = 1024;
-const PERIODIC_FOOTER_TEXT = '土曜・日曜は別々エントリー ｜ 20:00に開催判定 ｜ メダルはKTM内部ランクです\n予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません';
+const PERIODIC_FOOTER_TEXT = KTM_RULE_COPY.periodicFooterText;
 
 export function getPeriodicBannerImageUrl(dayKey, portalUrl = CONFIG.PORTAL_URL) {
   const base = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');

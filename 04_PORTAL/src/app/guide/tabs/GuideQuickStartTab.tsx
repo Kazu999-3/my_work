@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { NEW_PLAYER_INITIAL_COINS, COIN_UNIT } from '../../../lib/constants/rewards';
+import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
 import { 
   Sparkles, 
   ArrowRight, 
@@ -322,7 +323,7 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
               <span>❓</span> 初心者やランクの低い人でも楽しめますか？
             </h4>
             <p className="text-[11px] text-muted leading-relaxed">
-              はい！参加ボタンを押した人は全員出場が基本で、バランサーが両チームの実力を五分五分に組みます。定期カスタムでは実力（MMR 1450）を境に「上位帯」と「中初級帯」の2つの帯（グループ）に分けて編成し、上の帯が不足した時だけ繰り上げ希望者を補充します。格上（実力が大きく上の相手）と当たるのが不安な人は、マイページで「同じ試合での対面保護」を「🛡️守ってほしい」に、「上の帯への繰り上げ参加」を「🔒 自分の帯のみ」にしておけます。
+              はい！{KTM_RULE_COPY.guideParticipationBody} {KTM_RULE_COPY.guideTierAndProtectionBody}
               <button
                 type="button"
                 onClick={() => onSelectTab && onSelectTab('portal')}

@@ -3,6 +3,7 @@ import { discordFetch } from './discordFetch';
 import { fetchPuuidByRiotId, fetchLeagueByPuuid } from './riot';
 import { RANKS, performFullMmrRebuild, rankScore } from './mmr';
 import { updateMemberDiscordRankRole, getRankRoleName } from './discordRoleSync';
+import { KTM_RULE_COPY } from '../../../shared/ktm_rules_copy.mjs';
 
 export const INTRO_CHANNEL_ID = '1485646578621616209'; // #📝自己紹介
 export const GUILD_ID = '1485636149379858567';
@@ -60,11 +61,7 @@ export function buildOnboardingWelcomeText(params: {
   } = params;
 
   const goldOrBelowLines = isGoldOrBelowRank(rankTier)
-    ? [
-        '🍀 ゴールド以下の方は「中初級帯」で、同じくらいのランク同士で対戦します',
-        '・上の帯への繰り上げは希望者だけです。「自分の帯のみ」設定なら安心です',
-        '・人数が集まるほど同レベル同士の部屋が成立しやすくなります。気軽にボタンを押してください',
-      ]
+    ? KTM_RULE_COPY.onboardingTierLines
     : [];
 
   return [

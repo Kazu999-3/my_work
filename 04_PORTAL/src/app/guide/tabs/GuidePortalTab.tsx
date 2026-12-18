@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { KTM_RULE_COPY, KTM_RULE_CONSTANTS } from '../../../../shared/ktm_rules_copy.mjs';
 import { 
   Globe, 
   User, 
@@ -414,7 +415,7 @@ export default function GuidePortalTab() {
               レーンごとに管理しているのは「TOPは得意だがSUPは不慣れ」といった差を正しく反映するためです。
             </p>
             <p>
-              🏟️ <strong>帯分けと繰り上げ参加:</strong> 定期カスタムは代表MMR 1450 を境に「上位帯」「中初級帯」の2帯に分けて編成します。上位帯が10人未満の時は、マイページの「上の実力帯への繰り上げ参加」が有効な方からMMRが近い順に補充されます。
+              🏟️ <strong>帯分けと繰り上げ参加:</strong> 定期カスタムは代表MMR {KTM_RULE_CONSTANTS.TIER_BOUNDARY_MMR} を境に「上位帯」「中初級帯」の2帯に分けて編成します。{KTM_RULE_COPY.guidePortalCombinedLobbyNote}
             </p>
             <p>
               🎟️ <strong>待機優先度 (Pity):</strong> 見学枠に回った場合や希望外レーンになった場合にポイントが貯まり、次回優先して出場・希望レーンに割り当てられます。

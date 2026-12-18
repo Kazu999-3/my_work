@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
 import { 
   Sparkles, 
   Swords, 
@@ -73,18 +74,17 @@ export default function GuideRulesTab() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* ① 全員出場が基本（2026-10-17 から。以前の「20名で2部屋」「1ランク差の10名を選出」は廃止） */}
+          {/* ① 出場ルール（10人以上開催・11人以上交代制） */}
           <div className="p-5 rounded-2xl bg-success-50/50 dark:bg-success-950/20 border border-success-edge-soft/80 dark:border-success-edge-strong/40 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="px-2.5 py-1 rounded-lg bg-success-600 text-white text-xs font-black">
                 ① 出場
               </span>
-              <span className="text-xs font-bold text-success-700 dark:text-success-400">🙌 全員出場が基本</span>
+              <span className="text-xs font-bold text-success-700 dark:text-success-400">🙌 交代制で出場</span>
             </div>
-            <h4 className="text-sm font-black text-foreground dark:text-white">参加ボタンを押した人は全員出場</h4>
+            <h4 className="text-sm font-black text-foreground dark:text-white">{KTM_RULE_COPY.guideParticipationTitle}</h4>
             <p className="text-xs text-muted leading-relaxed">
-              ランクで人を選んで外すことはしません。観戦になるのは、自分で「👀 観戦希望」を選んだ人だけです。<br />
-              11人以上いる試合では、主催者が試合ごとに出る人を選びます（休んだ回数が多い人から、など）。
+              {KTM_RULE_COPY.guideParticipationBody}
             </p>
           </div>
 
@@ -111,7 +111,10 @@ export default function GuideRulesTab() {
               </span>
               <span className="text-xs font-bold text-muted">⏰ 当日20:00に判定</span>
             </div>
-            <h4 className="text-sm font-black text-foreground dark:text-white">第1戦の人数で決まります</h4>
+            <h4 className="text-sm font-black text-foreground dark:text-white">第1戦の人数・帯構成で決まります</h4>
+            <p className="text-xs text-muted leading-relaxed">
+              {KTM_RULE_COPY.guideDecision2000Summary}
+            </p>
             <ul className="text-xs text-muted leading-relaxed space-y-1">
               <li>・第1戦が10人 → <strong>開催確定</strong></li>
               <li>・第2戦なら10人 → <strong>第2戦から開催</strong></li>

@@ -20,6 +20,10 @@ interface Mission {
   benchmark: number | null;
   target_tier: string | null;
   reason: string | null;
+  source_type?: string | null;
+  evidence_summary?: string | null;
+  action_rule?: string | null;
+  effect_delta?: number | null;
   status: string;
   actual: number | null;
   champion: string | null;
@@ -31,7 +35,7 @@ interface Payload {
   mission: Mission | null;
   evaluated: Mission | null;
   history: Mission[];
-  stats: { total: number; achieved: number; rate: number | null };
+  stats: { total: number; achieved: number; rate: number | null; avgEffectDelta?: number | null };
   notice: string | null;
 }
 
@@ -129,7 +133,14 @@ export default function MissionCard({ riotId }: { riotId: string }) {
               <span className="text-stone-500 ml-1">※この課題は段階ステップ目標</span>
             </p>
           </div>
-          <p className="text-xs text-stone-300"><span className="text-stone-500">意識すること: </span>{def.focus}</p>
+          <p className="text-xs text-stone-300">
+            <span className="text-stone-500">意識すること: </span>{m.action_rule || def.focus}
+          </p>
+          {m.evidence_summary && (
+            <p className="text-[11px] text-emerald-300/90 bg-emerald-950/30 border border-emerald-800/40 rounded-lg px-2.5 py-1.5">
+              <span className="text-emerald-400 font-bold">紐づけ根拠: </span>{m.evidence_summary}
+            </p>
+          )}
           {m.reason && <p className="text-[11px] text-stone-500">{m.reason}</p>}
         </div>
       ) : (
@@ -141,6 +152,11 @@ export default function MissionCard({ riotId }: { riotId: string }) {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-400">
             <span>これまで {data!.stats.achieved}/{data!.stats.total} 達成</span>
+            {data!.stats.avgEffectDelta != null && (
+              <span className={data!.stats.avgEffectDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                （平均改善幅: {data!.stats.avgEffectDelta >= 0 ? `+${data!.stats.avgEffectDelta}` : data!.stats.avgEffectDelta}）
+              </span>
+            )}
             <span className="flex gap-1" aria-label="直近の結果（古い順）">
               {recent.map((h) => {
                 const roleLabel = ROLE_LABEL[h.role] || h.role || '—';
