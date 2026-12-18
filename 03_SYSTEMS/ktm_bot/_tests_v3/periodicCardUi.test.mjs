@@ -48,9 +48,9 @@ test('buildDayRecruitEmbed & applyDayCardState: バナー画像URL・空ロビ�
   // 土曜 0人
   const satEmpty = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, []);
   assert.equal(satEmpty.image?.url, 'https://my-work-8jbd.vercel.app/banners/ktm-saturday-banner.png');
-  assert.match(satEmpty.footer.text, /予定が変わったら辞退ボタンでいつでもOK。ペナルティはありません/);
+  assert.match(satEmpty.footer.text, /開催確定後の辞退は希望レーン優先権がリセットされます/);
   assert.equal(satEmpty.fields[0].value, '💎 最初の一人募集中！');
-  assert.equal(satEmpty.fields[1].value, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します');
+  assert.equal(satEmpty.fields[1].value, '🍀 最初の一人募集中！集まるほど近い実力帯の部屋が成立しやすくなります');
   assert.equal(satEmpty.description.includes('🔰初参加'), false);
   assert.equal(satEmpty.description.includes('👀 気になってる人'), false);
 

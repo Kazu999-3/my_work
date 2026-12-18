@@ -73,7 +73,7 @@ test('notifyAndLogCombinedPromotions: 合同1卓(上位ベース)確定時に繰
   const dmText = buildCombinedPromoteDmContent();
   assert.ok(dmText.includes('合同1卓'));
   assert.ok(dmText.includes('同等レベル'));
-  assert.ok(dmText.includes('ペナルティはありません'));
+  assert.ok(dmText.includes('希望レーン優先権が0にリセットされます'));
 
   const sentDms = [];
   const recordedLogs = [];

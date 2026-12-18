@@ -136,11 +136,11 @@ jobs:
           decomposed_items = []
           for mc in multi_candidates[:3]:
               try:
-                  dec = call_review({
+                  dec = call_review_with_retry({
                       "action": "decompose_auto",
                       "id": mc["id"],
                       "autoApproved": True,
-                  })
+                  }, f"decompose_auto {mc['id']}")
                   if dec.get("success"):
                       decomposed_items.append({
                           "id": mc["id"],

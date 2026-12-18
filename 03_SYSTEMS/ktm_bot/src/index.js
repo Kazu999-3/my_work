@@ -192,7 +192,7 @@ export default {
       }
       const description = (
         url.searchParams.get('description')
-        || 'KTM LoL部の公式Bot。定期カスタム・募集・ランキング・カジノ。コマンドは /recruit /welcome /stats /lane /ign など'
+        || 'KTM LoL部の公式Bot。週末定期・都度募集・MMR戦績・ランキング・コイン/カジノ。コマンド: /welcome /ign /lane /recruit /stats /ranking /coins /casino /tip'
       ).trim();
       try {
         const res = await fetch('https://discord.com/api/v10/applications/@me', {

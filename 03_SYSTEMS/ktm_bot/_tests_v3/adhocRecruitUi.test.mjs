@@ -264,7 +264,7 @@ test('reopenAdhocRecruitment: 閉じた未成立カードを復元し台帳をop
   }
 });
 
-test('定期カードのLoL ID表示は開催確定時のみ付与され、募集中は非表示・保存行に影響しない', () => {
+test('定期カードのLoL ID表示は当日20:00判定後の開催確定時のみ付与され、判定前・募集中は非表示・保存行に影響しない', () => {
   const playerMap = new Map([
     ['111', { discord_id: '111', ign: 'Kazuki#JP1', mmr: 1350 }],
     ['222', { discord_id: '222', ign: '', mmr: 1600 }],
@@ -274,19 +274,38 @@ test('定期カードのLoL ID表示は開催確定時のみ付与され、募�
     '- <@222> 🟢フル 【プラチナ】 【JG】',
   ];
 
-  // 募集中（2名・未確定）のときは LoL ID を表示しない
-  const recruitingEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, baseLines, { playerMap });
+  // 土曜 19:59 JST（20:00判定前）と 土曜 20:00 JST（20:00判定後）
+  // 2026-12-19 は土曜日。19:59 JST = 10:59 UTC、20:00 JST = 11:00 UTC
+  const beforeDecision = new Date('2026-12-19T10:59:00.000Z');
+  const afterDecision = new Date('2026-12-19T11:00:00.000Z');
+
+  // 1. 募集中（2名・未確定）のときは 20:00前後を問わず LoL ID を表示しない
+  const recruitingEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, baseLines, {
+    playerMap,
+    now: afterDecision,
+  });
   assert.match(recruitingEmbed.fields[0].value, /<@222>/);
   assert.equal(recruitingEmbed.fields[0].value.includes('（LoL:'), false);
   assert.match(recruitingEmbed.fields[1].value, /<@111>/);
   assert.equal(recruitingEmbed.fields[1].value.includes('（LoL:'), false);
 
-  // 開催確定時（10名到達）はまとめて LoL ID を表示する
+  // 2. 10名到達（開催確定）でも 20:00判定前（19:59 JST）は LoL ID を表示しない
   const readyLines = [
     ...baseLines,
     ...Array.from({ length: 8 }, (_, i) => `- <@30${i}> 🟢フル 【ゴールド】 【MID】`),
   ];
-  const readyEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, readyLines, { playerMap });
+  const readyBeforeDecisionEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, readyLines, {
+    playerMap,
+    now: beforeDecision,
+  });
+  assert.match(readyBeforeDecisionEmbed.fields[1].value, /<@111>/);
+  assert.equal(readyBeforeDecisionEmbed.fields[1].value.includes('（LoL:'), false);
+
+  // 3. 当日20:00判定後（20:00 JST）かつ開催確定時はまとめて LoL ID を表示する
+  const readyEmbed = buildDayRecruitEmbed({ dayKey: 'sat', label: '12/19(土)' }, readyLines, {
+    playerMap,
+    now: afterDecision,
+  });
   assert.match(readyEmbed.fields[1].value, /<@111>（LoL: Kazuki#JP1）/);
 
   // 保存行(baseLines)自体は汚れていない

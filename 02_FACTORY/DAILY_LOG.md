@@ -1,3 +1,23 @@
+## 📅 2026-12-19（土）
+
+### 🔗 【03_SYSTEMS / 04_PORTAL / 05_PILOT】SPEC 46 (`509da5d`) 統合 ＆ LoL ID 20:00判定・メンテナンス修正統合（00:45 JST）
+
+**概要**:
+重複していたローカルの SPEC 46 分を整理して `git pull` で agy 側実装（`509da5d`：`shared/ktm_rules_copy.mjs`・ミッション台帳一本化等）を取り込み、「LoL ID 当日20:00判定後表示」および「メンテナンス修正」を統合した上で、テスト・型不整合を解消した。
+
+1. **統合した変更**:
+   - **LoL ID 当日20:00判定後表示**: [`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)（`isAfterDayDecisionTime`・`applyDayCardState`）, [`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js)（20:00確定時 `PATCH` 再描画）, [`adhocRecruitUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/adhocRecruitUi.test.mjs)。
+   - **メンテナンス修正**: [`.github/workflows/knowledge-auto-approve.yml`](file:///d:/my_work/.github/workflows/knowledge-auto-approve.yml)（`decompose_auto` リトライ化）, [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js)（`/sync-bot-description` 全9コマンド更新）, [`casino/rules/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/rules/page.tsx)（宝くじ2等「1,000コイン・不足分金庫補充」修正）。
+2. **`509da5d` 側の不整合修正**:
+   - [`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)（`getWelcomeContent`・`renderLobbyList`）と [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js) L391 に残っていた禁止表現（`全員出場`・`同レベル同士`）を解消し、Bot テスト3件（[`combinedProtection.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/combinedProtection.test.mjs), [`periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs), [`welcomeContent.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/welcomeContent.test.mjs)）のアサーションを新文面へ更新。
+   - [`GuideQuickStartTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/guide/tabs/GuideQuickStartTab.tsx) / [`GuidePortalTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/guide/tabs/GuidePortalTab.tsx) / [`GuideRulesTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/guide/tabs/GuideRulesTab.tsx) の `shared/ktm_rules_copy.mjs` 相対パス（4階層→5階層）と [`copyConsistency.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/copyConsistency.test.ts) の型エラーを修正。
+3. **検証結果**:
+   - `ktm_bot`: `node --check` 通過、`_tests_v3/*.test.mjs` **48/48 合格**。
+   - `04_PORTAL`: `npm test` **242/242 合格**、`copyConsistency.test.ts` **2/2 合格**、`npx tsc --noEmit` 通過（終了コード 0）。
+   - `05_PILOT`: `npx tsc --noEmit` 通過（終了コード 0）。
+
+---
+
 ## 📅 2026-12-18（金）
 
 ### 🏅 【03_SYSTEMS】内部MMR換算ランク絵文字を `rank_*` から独自メダル `ktm_*` へ差し替え（20:15 JST）

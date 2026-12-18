@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import {
   RECRUITMENT_COLORS, getDayDef, buildDayBanner, replaceBanner,
   computeDayStatus, parseEntryBreakdown, cleanEntryLine,
-  sortEntryLinesByLane,
+  sortEntryLinesByLane, resolveWeekendTargets,
 } from '../utils/recruitmentStatus.js';
 import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
 import { formatLaneBadges } from '../utils/guildEmojis.js';
@@ -252,7 +252,7 @@ export function getWelcomeContent() {
     "　→「⏱️ 1戦のみ」「🌙 2戦目から」「👀 観戦希望」も選べます。初参加の人も大歓迎です",
     "",
     "### ⚔️ 週末定期カスタム（毎週土日 21:00〜）",
-    "- 🛡️ **土曜**: 真剣勝負（MMRあり）。参加した人は全員出場が基本で、チームは実力五分五分に組みます",
+    `- 🛡️ **土曜**: 真剣勝負（MMRあり）。${KTM_RULE_COPY.guideParticipationTitle}で、チームは実力五分五分に組みます`,
     "- 🎪 **日曜**: ランク不問のお祭り枠。初参加の人はこちらからがおすすめです",
     "- 都度の募集は <#1485995531434987541> で自由に立てられます（下の「⚔️ メンバー募集開始」から）",
     "",
@@ -531,6 +531,20 @@ function formatLobbyHeader(icon, name) {
  * @param {string} dayKey 'sat' | 'sun'
  * @param {string[]|object} entryLines 参加者行配列またはロビー別オブジェクト
  */
+/**
+ * 対象日（'sat' | 'sun'）の「当日 20:00 JST 開催判定時刻」を過ぎているかを判定する。
+ */
+export function isAfterDayDecisionTime(dayKey, now = new Date()) {
+  const nowDate = now instanceof Date ? now : new Date(now);
+  if (!Number.isFinite(nowDate.getTime())) return false;
+  const targets = resolveWeekendTargets(nowDate);
+  const target = targets.find((t) => t.dayKey === dayKey);
+  if (!target?.startAtIso) return false;
+  const startMs = new Date(target.startAtIso).getTime();
+  if (!Number.isFinite(startMs)) return false;
+  return nowDate.getTime() >= startMs - 60 * 60 * 1000;
+}
+
 export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
   const def = getDayDef(dayKey);
   const lines = entryLines || [];
@@ -542,6 +556,13 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
   embed.description = banner;
   embed.color = status.color;
   embed.image = { url: getPeriodicBannerImageUrl(def.key, options?.portalUrl) };
+
+  // LoL ID は「当日20:00の開催判定後」かつ「開催確定時」のみ表示し、募集受付中の行折り返しを防ぐ
+  const nowDate = options?.now instanceof Date ? options.now : (options?.now ? new Date(options.now) : new Date());
+  const showIgn = typeof options?.showIgn === 'boolean'
+    ? options.showIgn
+    : (Boolean(status.isReady) && isAfterDayDecisionTime(dayKey, nowDate));
+  const ignPlayerMap = showIgn ? options?.playerMap : null;
 
   // 日曜（お祭り枠）: 帯を分けず全体で単一の参加者フィールド
   if (dayKey === 'sun' || !status.high || !status.low) {
@@ -562,7 +583,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     embed.fields = [
       {
         name: fieldTitle,
-        value: renderEntryList(lines, status, status.isReady ? options?.playerMap : null),
+        value: renderEntryList(lines, status, ignPlayerMap),
         inline: false,
       },
     ];
@@ -571,8 +592,6 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
     const high = status.high;
     const low = status.low;
     const spec = status.spectator;
-    const isAnyReady = Boolean(status.isReady);
-    const ignPlayerMap = isAnyReady ? options?.playerMap : null;
 
     embed.fields = [
       {
@@ -582,7 +601,7 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
       },
       {
         name: formatLobbyHeader('🍀', '中初級帯ロビー'),
-        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど同レベル同士の部屋が成立します', ignPlayerMap),
+        value: renderLobbyList(low, '🍀 最初の一人募集中！集まるほど近い実力帯の部屋が成立しやすくなります', ignPlayerMap),
         inline: false,
       },
     ];

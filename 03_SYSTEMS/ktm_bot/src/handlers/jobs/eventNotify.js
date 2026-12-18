@@ -1,4 +1,4 @@
-import { CONFIG } from '../../config.js';
+import { CONFIG, getPortalUrl } from '../../config.js';
 import { fetchWithRetry, sendDirectMessage } from '../../utils/api.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { fetchSupabase } from '../../utils/supabase.js';
@@ -6,6 +6,8 @@ import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
 import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
 import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, resolveGuildId, cleanupOldReminderMessages } from './periodicCards.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
+import { applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
+import { fetchInterestedUsers } from '../../utils/recruitmentLedger.js';
 
 import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
 // 開催前の中間アナウンス・リマインドと、土日20:00の開催判定
@@ -1056,12 +1058,36 @@ export async function checkCustomStatusAt2000(env) {
       }
     }
 
-    // 中止告知の後のカード締め切り:
+    // 中止告知の後のカード締め切り / 開催確定時のカード再描画（20:00判定後の LoL ID 表示反映）:
     // 全ての決定が中止になった場合のみカード全体を締め切る
     const isAllCancelled = decisions.every((d) => !d.isReady);
     if (isAllCancelled && !skipCancel && summary.messageId) {
       await closePeriodicCard(env, postChannelId, summary.messageId)
         .catch((e) => console.warn('[Check2000] 中止したカードの締め切りに失敗:', e));
+    } else if (!isAllCancelled && summary.messageId && summary.message?.embeds?.[0]) {
+      try {
+        const updatedEmbed = structuredClone(summary.message.embeds[0]);
+        const interestedUsers = summary.recruitId
+          ? await fetchInterestedUsers(env, summary.recruitId).catch(() => [])
+          : [];
+        applyDayCardState(updatedEmbed, dayKey, summary.lines, {
+          playerMap: summary.playerMap,
+          showIgn: true,
+          interestedCount: interestedUsers.length,
+          portalUrl: getPortalUrl(env),
+        });
+        await fetchWithRetry(`https://discord.com/api/v10/channels/${postChannelId}/messages/${summary.messageId}`, {
+          method: 'PATCH',
+          headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            embeds: [updatedEmbed],
+            components: buildDayRecruitComponents(dayKey),
+            allowed_mentions: { roles: [] },
+          }),
+        });
+      } catch (patchErr) {
+        console.warn('[Check2000] 開催確定後のカードLoL ID再描画に失敗:', patchErr);
+      }
     }
 
     const hasError = outcomes.some((o) => o.action === 'error');

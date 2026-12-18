@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getWelcomeContent } from '../src/ui/embeds.js';
 
-test('getWelcomeContent: ゴールド以下の方への案内が週末定期カスタムの後ろに含まれ、2000文字以内である', () => {
+test('getWelcomeContent: 帯分け・繰り上げについての案内が週末定期カスタムの後ろに含まれ、2000文字以内である', () => {
   const content = getWelcomeContent();
-  assert.ok(content.includes('### 🍀 ゴールド以下の方へ'));
-  assert.ok(content.includes('上の帯への繰り上げは希望した人だけです。「自分の帯のみ」設定なら繰り上げされません'));
+  assert.ok(content.includes('### 🍀 帯分け・繰り上げについて'));
+  assert.ok(content.includes('帯分けは内部MMR 1450 基準、初期設定は「人数不足時の繰り上げ可」です'));
 
   const customIdx = content.indexOf('### ⚔️ 週末定期カスタム');
-  const goldIdx = content.indexOf('### 🍀 ゴールド以下の方へ');
+  const goldIdx = content.indexOf('### 🍀 帯分け・繰り上げについて');
   const promiseIdx = content.indexOf('### 📜 お約束');
 
   assert.ok(customIdx !== -1 && goldIdx !== -1 && promiseIdx !== -1);

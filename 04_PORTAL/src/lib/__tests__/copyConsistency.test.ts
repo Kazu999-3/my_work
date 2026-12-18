@@ -49,7 +49,7 @@ test('buildKtmRuleCopy: 定数を変更すると文面が自動で追随する',
     DECISION_TIME_JST: '20:30',
     CAPACITY_PER_LOBBY: 12,
     ROTATION_THRESHOLD: 13,
-  });
+  } as unknown as typeof KTM_RULE_CONSTANTS);
 
   assert.ok(custom.onboardingTierLines[0].includes('1600'));
   assert.ok(custom.onboardingTierLines[2].includes('250'));
