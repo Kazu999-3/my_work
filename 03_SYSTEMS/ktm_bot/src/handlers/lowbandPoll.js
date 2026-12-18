@@ -122,7 +122,7 @@ export function buildLowbandPollMessage(poll) {
     const ids = c.userIds || [];
     const reached = ids.length >= targetCount;
     const isDecided = poll?.decidedKey === c.key;
-    const badge = isDecided ? ' ✅ 開催決定！' : reached ? ' 🔥 目標達成！' : '';
+    const badge = isDecided ? ' 🎯 この日に集中！' : reached ? ' 🔥 目標達成！' : '';
     return {
       name: `📅 ${c.label} — 仮押さえ: ${ids.length}/${targetCount}名${badge}`,
       value: ids.length > 0 ? ids.map((id) => `<@${id}>`).join(' ') : 'まだ仮押さえなし',
@@ -131,7 +131,7 @@ export function buildLowbandPollMessage(poll) {
   });
 
   const description = decidedCandidate
-    ? `✅ **${decidedCandidate.label} での中初級メインカスタム開催が決定しました！**\n該当週の募集が出たら、下のボタンからそのまま土曜カスタムへ一斉参加できます。`
+    ? `🎯 **${decidedCandidate.label} に集中して応募しちゃおう！**\n一番人数が集まりそうなので、この日にみんなで合わせてエントリーしましょう✨（該当週の募集が出たら下のボタンからそのまま参加できます）`
     : [
         'まだ予定が確定していなくても **「この日なら行けそう！」** に気軽にポチッと押してください（複数選択OK・もう一度押すと解除）。',
         `・**中初級帯（1450未満）の人数確認用**です（目安 **${targetCount}名**／6〜7名でも運営判断でGO可）`,
@@ -139,7 +139,7 @@ export function buildLowbandPollMessage(poll) {
 
   const embed = {
     title: decidedCandidate
-      ? `🎉 【開催決定】${decidedCandidate.label} 中初級メインカスタム`
+      ? `🎯 【この日に集中！】${decidedCandidate.label} 中初級メインカスタム`
       : '🌱 【日程仮押さえ】中初級メインカスタム',
     description,
     color: decidedCandidate ? 0x2ecc71 : 0x3498db,
@@ -447,9 +447,9 @@ export async function handleLowbandPollButtons(interaction, env, ctx, { customId
         const mentions = (best.userIds || []).map((id) => `<@${id}>`).join(' ');
         await sendDiscordMessage(`channels/${interaction.channel_id}/messages`, botToken, 'POST', {
           content: [
-            `🎉 **【開催決定】${best.label} を今月の中初級メインカスタム日に決定しました！**`,
-            `仮押さえいただいた皆さま（${best.userIds.length}名）ありがとうございます！`,
-            `該当週の土曜定期募集が出たら、アンケートの「そのまま参加」ボタンから一斉エントリーできます✨`,
+            `🎯 **【この日に集中しよう！】${best.label} が一番集まりそうです！**`,
+            `仮押さえ ${best.userIds.length}名！まだ押していなかった人も、この日に集中して本募集へ応募しちゃいましょう✨`,
+            `該当週の土曜定期募集が出たら、アンケートの「そのまま参加」ボタンから一斉エントリーできます！`,
             mentions ? `\n${mentions}` : '',
           ].filter(Boolean).join('\n'),
           allowed_mentions: { users: best.userIds || [] },
