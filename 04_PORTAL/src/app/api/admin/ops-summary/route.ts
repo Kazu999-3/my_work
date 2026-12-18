@@ -56,8 +56,9 @@ export async function GET(req: Request) {
   if (!auth.ok) return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 });
 
   try {
-    const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, combinedLogsRes, satRecruitLogsRes] = await Promise.all([
+    const now = Date.now();
+    const sevenDaysAgoIso = new Date(now - 7 * DAY).toISOString();
+    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, satLogsRes, combinedLogsRes] = await Promise.all([
       supabase
         .from('bot_cron_runs')
         .select('id, job, source, status, detail, started_at, finished_at')
@@ -76,6 +77,13 @@ export async function GET(req: Request) {
         .select('id, recruitment_type, user_id, user_name, action, style, created_at')
         .order('created_at', { ascending: false })
         .limit(40),
+      // 直近7日間の土曜募集ログ（40件上限による取りこぼしを防ぐため別クエリで期間指定取得）
+      supabase
+        .from('recruitment_activity_logs')
+        .select('recruitment_type, user_id, action, created_at')
+        .in('recruitment_type', ['sat', 'periodic_sat'])
+        .gte('created_at', sevenDaysAgoIso)
+        .order('created_at', { ascending: true }),
       // 合同卓繰り上げ参加者とその後4週間以内の再参加表明を追跡するため、COMBINED_PROMOTE と JOIN を取得
       supabase
         .from('recruitment_activity_logs')
@@ -83,21 +91,11 @@ export async function GET(req: Request) {
         .in('action', ['COMBINED_PROMOTE', 'JOIN'])
         .order('created_at', { ascending: false })
         .limit(1000),
-      // 中初級ベース合同卓の現在参加者復元用（直近7日間の土曜募集ログ全件）
-      supabase
-        .from('recruitment_activity_logs')
-        .select('recruitment_type, user_id, action, created_at')
-        .in('recruitment_type', ['sat', 'periodic_sat'])
-        .in('action', ['JOIN', 'PROXY_ADD', 'LEAVE'])
-        .gte('created_at', sevenDaysAgoIso)
-        .order('created_at', { ascending: true })
-        .limit(1000),
     ]);
     if (playersRes.error) throw playersRes.error;
     if (partsRes.error) throw partsRes.error;
     if (matchesRes.error) throw matchesRes.error;
 
-    const now = Date.now();
     const players = playersRes.data || [];
     const matchAt = new Map((matchesRes.data || []).map((m: any) => [m.id, new Date(m.created_at).getTime()]));
     // 試合の日時が分かる出場記録だけを、試合の古い順に並べる
@@ -173,7 +171,7 @@ export async function GET(req: Request) {
     const oneTimeFollowups = extractOneTimeFollowups(daysOf, activePlayerNames, now);
 
     // 中初級ベース合同卓の上位帯候補提示
-    const currentSatParticipantIds = extractCurrentSatParticipantIds(satRecruitLogsRes.error ? [] : satRecruitLogsRes.data || [], now);
+    const currentSatParticipantIds = extractCurrentSatParticipantIds(satLogsRes.error ? [] : satLogsRes.data || [], now);
     const lowerBaseCandidates = computeLowerBaseCandidates(players as any[], currentSatParticipantIds);
 
     // 分布（名簿全員 / 直近60日に出場した人）

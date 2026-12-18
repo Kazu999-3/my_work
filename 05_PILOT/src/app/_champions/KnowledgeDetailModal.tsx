@@ -6,11 +6,12 @@ import type { KnowledgeDetail } from "./types";
 
 // 📒 攻略知見詳細ポップアップモーダル
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
-export default function KnowledgeDetailModal({ selectedKnowledgeId, setSelectedKnowledgeId, knowledgeDetail, knowledgeLoading, knowledgeCopied, setKnowledgeCopied }: {
+export default function KnowledgeDetailModal({ selectedKnowledgeId, setSelectedKnowledgeId, knowledgeDetail, knowledgeLoading, knowledgeError, knowledgeCopied, setKnowledgeCopied }: {
   selectedKnowledgeId: string | number | null;
   setSelectedKnowledgeId: (v: string | number | null) => void;
   knowledgeDetail: KnowledgeDetail | null;
   knowledgeLoading: boolean;
+  knowledgeError?: string | null;
   knowledgeCopied: boolean;
   setKnowledgeCopied: (v: boolean) => void;
 }) {
@@ -108,7 +109,7 @@ export default function KnowledgeDetailModal({ selectedKnowledgeId, setSelectedK
                   </div>
                 </>
               ) : (
-                <div className="py-16 text-center text-zinc-500">知見の取得に失敗しました。</div>
+                <div className="py-16 text-center text-zinc-500">{knowledgeError || "知見の取得に失敗しました。"}</div>
               )}
             </div>
           </div>

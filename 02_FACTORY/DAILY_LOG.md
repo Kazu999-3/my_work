@@ -1,148 +1,79 @@
 ## 📅 2026-12-19（土）
 
-### 🐛 【バグ・不具合調査】Portal / Pilot / Bot 全般点検（05:10 JST）
-
-1. **発見した不具合（重大度順）**:
-   - **【中】Portal 助っ人候補（`ops-summary`）のログ40件上限による参加者欠落**:
-     - 根拠: [`ops-summary/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/ops-summary/route.ts#L72-L77) が `recruitment_activity_logs` を `.limit(40)` でしか取得しておらず、[`opsCombinedCandidates.ts`](file:///d:/my_work/04_PORTAL/src/lib/opsCombinedCandidates.ts#L53-L81) が直近7日間の `sat` / `periodic_sat` ログ全件を前提としている。
-     - 再現条件: 水曜12:00〜土曜の間に都度募集・日曜募集・離脱を含め合計40件超のログが発生すると、土曜募集の古い `JOIN` / `PROXY_ADD` が溢れ、参加者が未参加扱いになり不足レーン計算・候補除外が誤動作する。
-   - **【中】Pilot 辞書一括確認（`bulk_verify`）の0件更新誤カウント**:
-     - 根拠: [`verify/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/verify/route.ts#L48-L58) が `.update(...).ilike('champion', clean)` の戻り値更新行数を検証せず `if (!upErr) verifiedCount++;` としている。
-     - 再現条件: DB（`champion_facts`）にレコード未登録のチャンピオンを含めて一括確認を実行すると、実際には0件更新でも「確認済みに設定しました」と成功返却する（単体 `verify` も同様）。
-   - **【低（仕様確認）】観戦者「参加へ切替」による20:00後確定時の繰り上げDM未発火**:
-     - 根拠: [`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L1035-L1048) は 20:00判定時点でのみ `notifyAndLogCombinedPromotions` を呼び、[`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L564-L575) 側の観戦者合流確定パスからは呼ばれていない。
-2. **本番エラー・Issue #61・デプロイ・CI**:
-   - **Bot エラーログ**: データなし（ローカルから Cloudflare Workers リアルタイムログ未取得）。
-   - **GitHub Issue #61**: 最新コメントは `2026-12-14 06:26 JST`（`2026-12-11` コメントにて YouTube新着監視 failure・`pg_cron` 24時間失敗6件 `job startup timeout` を記録。12/15〜12/19 の新規診断コメントなし）。
-   - **Vercel デプロイ（`my-work-8jbd`）**: 直近4本すべて `Ready`（1本のみ連続pushによる `Canceled`）。`05_PILOT` 別プロジェクト分はローカルCLIからは `my-work-8jbd` が参照されたためデータなし。
-   - **CI（`ci.yml`）**: 直近実行 `50377620203` にて `pilot-test` / `bot-syntax` 成功（`portal-test` 実行中・前回 `50371534053` は全ジョブ成功）。
-3. **DBデータ整合性（`recruitment_activity_logs` / `mentorship_profiles・matches` / `coin_transactions`）**:
-   - 実データの負数・重複・孤立レコード有無: **データなし**（`.env` 非読取ルールにより本番DB未照会）。
-4. **文面・表示の矛盾再照合**:
-   - 先ほど `PageSections.tsx`, `BalanceResultModal.tsx`, `periodicRecruit.js`, `recruitmentStatus.js` の4箇所を統一済み。その他 `GuideBotTab.tsx`, `page.tsx`, `embeds.js`, `eventNotify.js` は台帳・正本と一致（Discord実チャンネル3行はAPI未照会のためデータなし）。
-5. **今夜の定期カスタム判定コード再確認**:
-   - 20:00判定（`checkCustomStatusAt2000`）・合同卓ベース表示（`COMBINED_UPPER`/`COMBINED_LOWER`）・LoL ID 20:00以降確定時表示（`isAfterDayDecisionTime` / `showIgn: true`）・繰り上げDM（`notifyAndLogCombinedPromotions`）のコードは整合。ただし上記「観戦者合流後の繰り上げDM」のみ20:00時限定設計。
-6. **承認後修正実施（05:12 JST）**:
-   - [`ops-summary/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/ops-summary/route.ts): 助っ人候補算出用に過去7日間の `sat`/`periodic_sat` ログ専用クエリ（上限1000件）を分離追加し、40件上限による参加者欠落を解消。
-   - [`verify/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/verify/route.ts): `bulk_verify` / `verify` に `.select('champion')` を追加し、DB未登録チャンプの0件更新を成功カウントしないよう修正（単体時は404返却）。
-   - 検証: `04_PORTAL` `npx tsc --noEmit` 通過・`opsCombinedCandidates.test.ts` 2/2 PASS、`05_PILOT` `npx tsc --noEmit` 通過。
-
----
-
-### 🔍 【見直し監査5件】未レビュー棚卸し・nextGenBalancer・SPEC 11/12・文面台帳照合・辞書確認優先順（05:00 JST）
-
-1. **未レビューコミットの棚卸し**:
-   - **2026-11-23 Portal管理画面バッチ（5件）**:
-     - `144beca`: 名簿テーブルを11列→10列化（第1希望列独立・第2希望/回避を展開パネル＋バッジ化、`RoleIcon` に `ALL` 追加、`primary_role` ソート追加）。自己決定仕様: なし。
-     - `2cc21ed`: 横見切れ解消のため8列化（Discord ID/Riot IGN/備考を展開パネルへ移動、初中級サポ列新設、`allow_lower_support` ソート追加）。自己決定仕様: なし。
-     - `e7c698d`: 最高Rank列を固定バッジ化（編集は展開パネルへ退避）、詳細設定列を独立新設（9列）、`riot-sync/route.ts` でタグ/名前欠損Riot IDを `continue` スキップ。自己決定仕様: なし。
-     - `4d339f0`: サイドバーの `TaskStatusDrawer` / `NotificationBell` 撤去、管理画面「外部分析」タブ削除、個別案内タブの3大サマリーカード＆一斉連絡アコーディオン化、運営タブKPIカード追加。自己決定仕様: なし。
-     - `41fce48`: 運営タブを①健康状態サマリー、②声かけ・参加者の動き（30日以上未参加常連＋直近募集ログ）、③詳細データ（初期折りたたみ `showDetailSection=false`）へ再構成。自己決定仕様: UI初期折りたたみ等（4d339f0の延長、APIデータは既存）。
-   - **Pilot SPEC 44〜50（注: 44・45に番号重複あり）**:
-     - SPEC 44A (`44-bible-d14-grub-fix.md` / `2a6a8075`): `postgameBibleAudit.ts` D14を `monsterType === 'HORDE'` へ修正。自己決定なし。
-     - SPEC 44B (`44-coach-daily-via-bot-cron.md` / `3fb3f27e`): `ktm_bot/src/handlers/scheduled.js` の `intro_watch` (`*/5`) に `coach_daily`（JST 05:20〜05:29）を相乗り実装。自己決定なし（SPEC暫定枠通り。`PORTAL_CRON_SECRET` 設定・翌日実機確認・GH workflow `schedule:` 削除の完了状況は未確認）。
-     - SPEC 45A (`45-fight-position-verification.md` / `bb2f2e07`): `fightPositionVerifier.ts` / `FightVerificationCard.tsx` 新設、`whatIfAnalyzer.ts` 連携。SPEC委任の技術判断として閾値6種（`FIGHT_PRESENCE_RADIUS=2500`, `ABSENT_DISTANCE_THRESHOLD=4500`, `ISOLATION_ALLY_DISTANCE_THRESHOLD=3000`, `OBJECTIVE_FIGHT_WINDOW_SEC=45`, `OBJECTIVE_FIGHT_RADIUS=3500`, `OBJECTIVE_GROUP_GAP_SEC=60`）を設定（コードコメントに根拠明記）。
-     - SPEC 45B (`45-review-no-ungrounded-claims.md` / `ba68a144` 等): `coachPostGame.ts` に根拠なし断定禁止ルールと視界実数値入力を追加。自己決定なし。
-     - SPEC 46 (`46-ally-isolation-at-turning-points.md` / `00239bb4`): 分かれ目/オブジェクト戦の死亡味方全員の孤立判定を追加。自己決定なし（既存閾値3000使用）。
-     - SPEC 47 (`47-multiple-turning-points.md` / `6b376b01`): 5分以降の1分窓から `-2,000G` 以下の急落を重複統合・最大3件抽出しファイト検証を紐づけ。自己決定なし。
-     - SPEC 48 (`48-backdoor-splitpush-detection.md` / `10fccf94`): 建造物喪失（バックドア）検出とスプリットプッシュ検知を追加。SPEC委任の閾値5種（`BACKDOOR_KILL_SEPARATION_DISTANCE=4000`, `BACKDOOR_DEFENDER_RADIUS=2500`, `SPLIT_PUSH_MIN_DISTANCE_FROM_FIGHT=4500`, `SPLIT_PUSH_LANE_CS_GAIN_CONFIRMED=6`, `SPLIT_PUSH_LANE_CS_GAIN_ESTIMATED=3`）を設定（コードコメントに根拠明記）。
-     - SPEC 49 (`49-splitpush-midgame-only.md` / `3b5a3d17`): スプリットプッシュ検知を14:00（840秒）以降に限定。自己決定なし。
-     - SPEC 50 (`50-daily-digest-output.md` / `1a642d9f`): `/api/digest`、`dailyDigest.ts`、`145_daily_digests.sql`、`proxy.ts` 更新、Bot側 `pilotDigestDm.js` を実装。`review_status` 条件・メインピック6体優先ソート等はユーザー確認済みと記録。
-2. **`nextGenBalancer.ts` の位置づけ**:
-   - 指定パス `04_PORTAL/src/lib/nextGenBalancer.ts` は存在せず、実体は [`nextGenBalancer.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/nextGenBalancer.ts)（263行）。
-   - **利用状況**: 本番コード（ページ/API/`balancer.ts`）からは一切未使用。[`nextGenBalancer.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/nextGenBalancer.test.ts) のみが参照。
-   - **現行バランサー（[`balancer.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer.ts)）との違い**: 現行は10人＋観戦者のチーム分け・ロール割り当て探索エンジン（重み/相性/禁止・固定ペア/メンター/不満対面回避等）。`nextGenBalancer.ts` は確定済み2チームの事後診断器（ボス相殺・静的MMR>=1400ベースのスタイル衝突・スノーボール耐性・`Math.random()` による非決定論的1,000回モンテカルロ）。
-   - **判断材料**: 本番未使用・実測スタッツ未連動・非再現乱数シミュレーションのため「削除（またはアイデアのみ別出し）」が妥当。将来的に「エース相殺・全レーン不利アラート」を補助診断UIへ移植する前提なら「保留」。
-3. **Pilot SPEC 11（`b84d0c3`）と CI修正 12（`24652e9`）のレビュー**:
-   - **SPEC 11 (`b84d0c3`)**:
-     - 不具合あり: [`youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py) L978〜L1005 で、Whisper が例外で失敗した場合（`except Exception as we:`）も `whisper_attempted = True` かつ `whisper_chars = 0` のまま L1003 に到達し、`Whisper文字起こし結果が短すぎます（0文字 < ...）。実況・解説音声なし動画の可能性があります` と誤ったエラー文を投げる。
-     - 残課題: SPEC 11 の完了条件である「実機検証した動画ID・結果・`error_no_transcript` の失敗分類件数報告」が `DAILY_LOG.md` L5413（見出しのみで本文空）に記録されておらず、データなし／未確認。
-   - **指示文 12 (`24652e9`)**:
-     - 実装は SPEC 通り（`t.skip` によるスキップ）。その後 SPEC 14 により `GEMINI_API_KEY || GEMINI_API_KEY_FREE` チェックへ更新。
-     - `gh run list --workflow=ci.yml --limit 3` にて直近3件とも `completed success` を確認済み（残課題なし）。
-4. **文面台帳（[`COPY_LEDGER.md`](file:///d:/my_work/shared/COPY_LEDGER.md)）と実物の照合**:
-   - 正本 [`ktm_rules_copy.mjs`](file:///d:/my_work/shared/ktm_rules_copy.mjs) 参照箇所（`onboardingProcessor.ts`, `GuideRulesTab.tsx`, `GuidePortalTab.tsx`, `GuideQuickStartTab.tsx`, `embeds.js`, `eventNotify.js`, `recruitmentStatus.js` の一部）および `GuideBotTab.tsx`, `PlayerSettingsPanel.tsx`, `mentorship/*` は一致。
-   - **ズレ・要統一箇所**:
-     1. [`PageSections.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/PageSections.tsx#L71): `1450` が直書きかつ「上位帯が10人未満の時は、マイページで繰り上げ許可しているメンバーから自動で補充されます」と、現行の合同卓（上位ベース／中初級ベース・20:00判定）と表現がズレている。
-     2. [`BalanceResultModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/BalanceResultModal.tsx#L246): `MMR差が200以上` が直書き（正本定数 `LANE_PROTECT_MMR_DIFF` 未使用）。
-     3. [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L254): `fill_only: '繰り上げのみ可'`（正本 `DEFAULT_UPGRADE_LABEL` は `'人数不足時の繰り上げ可'`）。
-     4. [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js#L25): `BAND_BOUNDARY_MMR = 1450` が直書き（正本定数 `TIER_BOUNDARY_MMR` 未使用）。
-   - **データなし（実物未確認）**: Discord 実チャンネル（`#はじめに`、`#連絡板` 2026-10-08/10-17/11-25/12-16、`#定期カスタム` トピック等）はDiscord本番API未照会のため実物未確認（`#連絡板` 整理案は [`NOTICE_DEPRECATION_DRAFTS.md`](file:///d:/my_work/shared/NOTICE_DEPRECATION_DRAFTS.md) に存在）。
-5. **チャンピオン辞書173件の人間確認優先順**:
-   - 正本 [`champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json) は173件（うち JG ロール含む 56体）。
-   - **データなし項目**: 本番 Supabase `champion_facts` の各件ごとの `patch`・`confidence`・`last_verified_at`、および個人戦績に基づく全173体の使用頻度ランキングは、ローカル環境からDB未参照（`.env` 非読取）のためデータなし。
-   - **確認可能な優先基準（ローカル確認データ＋[`dict-health/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/route.ts) ロジックに基づく順序）**:
-     - **最優先（Tier 1）**: メインピック6体（[`dailyDigest.ts`](file:///d:/my_work/05_PILOT/src/lib/dailyDigest.ts) 定義: `Zyra`, `MonkeyKing`, `JarvanIV`, `Lillia`, `Shyvana`, `Vi`）＋直近パッチ変更対象で監視/メインに関わる `Nocturne`（[`patch_modified_champions.json`](file:///d:/my_work/01_INTEL/_LOL/patch_modified_champions.json) `16.23.1→16.24.1` 変更4体の1つかつコア監視10体に含まれる）。
-     - **第2優先（Tier 2）**: `16.23.1→16.24.1` パッチ変更の残り3体（`Ekko` [JG対象], `Leona`, `Ziggs`）および [`current_patch.json`](file:///d:/my_work/01_INTEL/_LOL/current_patch.json) のコア監視残り（`Aatrox`, `Darius`, `Fiora`, `Jax`, `LeeSin`, `Viego`, `XinZhao`）。
-     - **第3優先（Tier 3）**: [`dict-health/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/route.ts) の `priorityScore` 順（`100`: `strengths` 空、`80`: 現行パッチ未満、`70`: `confidence === 'stale'`、`50`: 現行パッチで `ai_generated`）に、JGロール残り（計56体の残り）→ 他レーンを高Tier順に確認。
-
-- `[要検証]`: [`youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py) L978〜L1005 の Whisper 例外時エラーメッセージ誤表示バグの修正可否、および SPEC 44B（`coach_daily`）・SPEC 11 実機分類の記録補完。
-- **承認後修正実施（05:00 JST）**:
-  - [`youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py): `whisper_error` を導入し、Whisper 例外失敗時に「文字数不足・音声なし」と誤表示しないよう修正（`py_compile` 通過）。
-  - 文面正本統一: [`PageSections.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/PageSections.tsx), [`BalanceResultModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/BalanceResultModal.tsx), [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js), [`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js) を `KTM_RULE_CONSTANTS` / `KTM_RULE_COPY` 参照へ統一。
-  - 未使用モジュール削除: `04_PORTAL/src/lib/balancer/nextGenBalancer.ts`, `04_PORTAL/src/lib/__tests__/nextGenBalancer.test.ts`, `04_PORTAL/scripts/compare_balancer_shadow.ts` を削除。
-  - 検証: `04_PORTAL` `npx tsc --noEmit` 通過・`npm test` 235/235 PASS、`ktm_bot` `node --check` 通過・`combinedProtection.test.mjs` 5/5 PASS。
-
----
-
-### 🤖 【03_SYSTEMS】Discord Bot プロフィール説明文の9コマンド同期確認・更新（04:48 JST）
+### 🛠️ 【04_PORTAL / 05_PILOT / 03_SYSTEMS】調査指摘5件の修正（07:35 JST）
 
 **概要**:
-Discord Bot プロフィール説明文（About Me）の反映状態を確認し、未更新だったため [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js) L195 と同一の全9コマンド表記へ更新・検証した。
+同日05:46 JSTのコード調査で検出した5件（高1・中2・低2）をすべて修正した。
 
-1. **状態確認 ＆ 原因**:
-   - `GET https://discord.com/api/v10/applications/@me` で確認したところ、初期状態では旧文面（`コマンドは /recruit /welcome /stats /lane /ign など`）のままだった（ワンショットエンドポイント `/sync-bot-description` が未実行だったこと、およびローカル環境変数に `BOT_WORKER_URL` が未設定で Worker 経由実行ができなかったため）。
-2. **更新 ＆ 検証結果**:
-   - `PATCH https://discord.com/api/v10/applications/@me`（HTTP 200）で [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js) 定義の最新文面へ更新。
-   - 更新後 `GET /applications/@me`（HTTP 200）にて9コマンド（`/welcome`, `/ign`, `/lane`, `/recruit`, `/stats`, `/ranking`, `/coins`, `/casino`, `/tip`）すべてが含まれていることを確認（`missing commands: []`）。
+1. **【高】`04_PORTAL/src/app/api/onboarding/process-intro/route.ts` の `GET` 認証追加**:
+   - `CRON_SECRET` / `verifyBotSecret` / `verifyAdminSession` を検証する共通関数 `authorizeRequest` を抽出し、`GET` と `POST` の双方で実行するよう修正。
+2. **【中】`04_PORTAL/src/app/api/admin/ops-summary/route.ts` の土曜参加者復元ログ取得改善**:
+   - 直近40件の `recruitLogs` とは別に、直近7日間（`now - 7 * DAY` 以降）の `sat` / `periodic_sat` ログを期間指定で取得するクエリ `satLogsRes` を追加し、`extractCurrentSatParticipantIds` へ渡すよう修正。
+3. **【中】`05_PILOT/src/app/_champions/useKnowledgeModal.ts` 等のエラー処理・状態リセット追加**:
+   - `openKnowledgeModal` 開始時に `knowledgeDetail` と `knowledgeError` を `null` にリセット。
+   - `!res.ok`、記事空（`!data?.article`）、および `catch` 時に `knowledgeError` を設定し、`KnowledgeDetailModal.tsx` でエラーメッセージを表示するよう修正。
+4. **【低】`03_SYSTEMS/ktm_bot/src/index.js` の `/post-lowband-poll` 重複分岐解消**:
+   - 重複定義されていた2つ目の `/post-lowband-poll` 分岐を削除。
+5. **【低】`04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx` の新規定着率当月0名時表示修正**:
+   - `monthly` 配列の末尾要素ではなく、JST当月（`YYYY-MM`）に一致する要素を参照するよう変更し、当月初参加0名時に前月データへフォールバックせず `0%` / `初参加 0名 ➔ 2回目 0名` と表示するよう修正。
 
----
+**検証結果**:
+- `node --check 03_SYSTEMS/ktm_bot/src/index.js`: 通過
 
-### 🗄️ 【DB / 05_PILOT】`148_coach_missions_unify.sql` 本番適用確認（04:45 JST）
+**再利用可能な3行ナレッジ**:
+1. APIルートで `GET` と `POST` が同じ機微情報・操作を扱う場合は、認証ロジックを共通ヘルパーにまとめて片側の抜け漏れを防ぐ。
+2. 期間ベースの集計・復元には件数上限付きの一覧取得を流用せず、期間指定の専用クエリを分離する。
+3. 月次サマリーカードで「最新月」を表示するときは、配列末尾ではなく当月キーで明示的にルックアップしないと、当月0件時に前月値が誤表示される。
 
-**概要**:
-`04_PORTAL/supabase/migrations/148_coach_missions_unify.sql` の本番 Supabase への適用状態と `coach_missions` の実データを確認した。
-
-1. **本番適用状態（GitHub Actions `Supabase Migrations`）**:
-   - コミット `509da5d` の push 時に `migrate.yml`（Run ID: `50329401564` / `2026-12-18T15:41:51Z`）が成功し、`_migrations` テーブルへ `148_coach_missions_unify.sql`（`applied_at: 2026-12-18T15:42:06.428822+00:00`）として適用済みであることを確認。
-2. **`coach_missions` 実データ確認**:
-   - 総件数: **7件**（新カラム `source_type` / `evidence_summary` / `evidence_ref` / `action_rule` / `effect_delta` / `effect_measured_at` がすべて存在、既存7件は `source_type = 'auto_benchmark'`）。
-   - `status = 'active'` のミッションが `Kazu#4036`（ID: 7 / `vision_per_min`）および `Kazurin#4036`（ID: 4 / `control_wards_bought`）に各1件存在することを確認。
-   - （補足）本番 `/api/coach/mission` への直接 Bearer 呼び出しは `05_PILOT/src/proxy.ts` の Cookie 認証仕様により HTTP 401 となるため、ブラウザのログイン状態での表示確認は `[要検証]` とする。
-3. **ロールバック手順（問題発生時）**:
-   - `ALTER TABLE public.coach_missions DROP COLUMN IF EXISTS effect_measured_at, DROP COLUMN IF EXISTS effect_delta, DROP COLUMN IF EXISTS action_rule, DROP COLUMN IF EXISTS evidence_ref, DROP COLUMN IF EXISTS evidence_summary, DROP COLUMN IF EXISTS source_type;` および `DELETE FROM public._migrations WHERE name = '148_coach_missions_unify.sql';`。
-
-- `[要検証]`: 05_PILOT 本番の試合前画面（`/pregame`）にログインした状態でミッション1件が表示されることの実機目視確認。
-
----
-
-### ⭐ 【03_SYSTEMS / 04_PORTAL】「⭐気になる」個別案内チャンネル優先送信 ＆ MMRソフト再測定削除（04:28 JST）
-
-**概要**:
-ユーザー指示により、定期募集「⭐ 気になる」通知の送信先を個別案内チャンネル優先へ変更し、MMR休眠復帰ソフト再測定を削除した。
-
-1. **「⭐気になる」通知の個別案内チャンネル優先化（[`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js)）**:
-   - `notifyInterestedUsers` に `env` を渡し、`onboarding_channel_state` から各登録者の個別案内チャンネル（`owner_user_id -> channel_id`）を取得して優先送信するよう変更。
-   - 個別案内チャンネルが無い・送信失敗時は従来通り DM → 募集チャンネルメンションへフォールバック。
-   - [`periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs) のテストを個別案内優先送信＋フォールバック検証へ更新。
-2. **MMR休眠復帰ソフト再測定の削除（`04_PORTAL`）**:
-   - [`mmrImprovement.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/mmrImprovement.ts), [`mmr.ts`](file:///d:/my_work/04_PORTAL/src/lib/mmr.ts), [`calculator.ts`](file:///d:/my_work/04_PORTAL/src/lib/matchRecord/calculator.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/match/record/route.ts), [`mmrImprovement.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/mmrImprovement.test.ts) を導入前へ復元。
-3. **検証結果**:
-   - `03_SYSTEMS/ktm_bot`: `node --check src/handlers/buttons/periodicRecruit.js` 通過、`_tests_v3/*.test.mjs` **50/50 PASS**。
-   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **244/244 PASS**。
+- `[要検証]`: `04_PORTAL` / `05_PILOT` の TypeScript 型チェック・ビルド確認（本タスクではシェル制限により未実行）。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
 
 ---
 
-### 🗑️ 【04_PORTAL】カジノ期間限定称号・プロフィール装飾の削除（ユーザー指示）（04:22 JST）
+### 🔍 【04_PORTAL / 05_PILOT / 03_SYSTEMS】コード調査：バグ・不具合・改善案一覧（05:46 JST）
 
 **概要**:
-ユーザー指示により、先ほど追加したカジノの期間限定称号・プロフィール装飾機能をコードベースから完全に削除した（MMR休眠復帰ソフト再測定は維持）。
+KTM Portal（`04_PORTAL`）・Pilot（`05_PILOT`）・Bot（`03_SYSTEMS/ktm_bot`）のコード読み取り調査を実施し、発見事項を重大度順に整理した（既知の残件である `CRON_SECRET` 値設定、メンター導線、カジノ消費先は除外）。
 
-1. **削除・復元したファイル**:
-   - [`shopItems.ts`](file:///d:/my_work/04_PORTAL/src/lib/shopItems.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/shop/route.ts), [`ShopTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/ShopTab.tsx), [`UserStatusPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/UserStatusPanel.tsx) を導入前の状態へ復元。
-   - `04_PORTAL/src/lib/__tests__/shopItems.test.ts` を削除。
-2. **検証結果**:
-   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **247/247 PASS**。
+#### 1. 【高 / セキュリティ・権限】`04_PORTAL` 自己紹介プレビューAPIの `GET` 無認証
+- **根拠**: [`04_PORTAL/src/app/api/onboarding/process-intro/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/onboarding/process-intro/route.ts#L12-L61)
+- **内容**: `POST` ハンドラには `CRON_SECRET` / `verifyBotSecret` / `verifyAdminSession` の認証があるが、`GET` ハンドラには認証チェックが一切ない。未認証の外部リクエストで Discord 自己紹介チャンネル（`INTRO_CHANNEL_ID`）の最新メッセージ本文・送信者名・Discord ID を取得可能になっている。
+- **改善案**: `GET` ハンドラ冒頭にも `verifyAdminSession(req)`（または同等認証）を追加する。
+
+#### 2. 【中 / 数値の整合性】`04_PORTAL` 運営サマリーAPIの土曜参加者復元ログ上限不足
+- **根拠**: [`04_PORTAL/src/app/api/admin/ops-summary/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/ops-summary/route.ts#L73-L77) および [L166](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/ops-summary/route.ts#L166)
+- **内容**: `recruitment_activity_logs` を `.limit(40)` で40件のみ取得し、その結果をそのまま `extractCurrentSatParticipantIds`（直近7日間の土曜募集ログから現在参加者を復元）へ渡している。直近7日間の募集関連ログが40件を超えると古い土曜参加ログが欠落し、`lowerBaseCandidates`（中初級参加数・不足レーン・上位帯候補）の数値が不正確になる。
+- **改善案**: 土曜募集ログ復元用に直近7日間の `sat` / `periodic_sat` ログを別途十分な上限（または期間指定）で取得する。
+
+#### 3. 【中 / エラー表示・空状態】`05_PILOT` 知見詳細モーダルのエラーハンドリング欠如
+- **根拠**: [`05_PILOT/src/app/_champions/useKnowledgeModal.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/_champions/useKnowledgeModal.ts#L13-L32)
+- **内容**: `openKnowledgeModal` 実行時に `setKnowledgeDetail(null)` で前回表示内容をクリアしておらず、また `res.ok` が偽または `data.article` が空の場合のエラー状態・UI通知がない。取得失敗時に前回の記事が残るか、無言で空表示になる。
+- **改善案**: 取得開始時に `knowledgeDetail` を初期化し、`error` 状態を保持してモーダル内にエラーメッセージを表示する。
+
+#### 4. 【低 / 保守性・デッドコード】`03_SYSTEMS/ktm_bot` エンドポイント分岐の重複
+- **根拠**: [`03_SYSTEMS/ktm_bot/src/index.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/index.js#L72-L94) および [L219-L240](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/index.js#L219-L240)
+- **内容**: `url.pathname === '/post-lowband-poll'` のハンドラが2箇所に重複定義されており、L219-L240 は到達不能なデッドコードになっている。
+- **改善案**: 重複している L219-L240 を削除する。
+
+#### 5. 【低 / 数値の整合性】`04_PORTAL` 運営サマリーの新規定着率「最新月」フォールバック
+- **根拠**: [`04_PORTAL/src/app/api/admin/ops-summary/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/ops-summary/route.ts#L140-L149)、[`OpsSummaryPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx#L109-L112)
+- **内容**: `monthly` は初参加があった月のみキーが作られるため、当月の初参加者が0名の場合、`latestMonthly` が前月以前のデータを参照する（バッジに月名が出るため誤認は軽微だが、当月0名であることが直接は分からない）。
+
+#### 未確認（データなし）項目
+- **表示崩れ**: データなし（実ブラウザ描画による網羅確認は未実施）
+- **リンク切れ**: データなし（全遷移先の網羅確認は未実施）
+- **文面の矛盾**: データなし
+- **パフォーマンス**: データなし
+
+**再利用可能な3行ナレッジ**:
+1. APIルートで `POST` だけ認証を追加し `GET` プレビューを無認証のまま残すと、チャネル情報等の意図しない情報露出につながる。
+2. 直近N日間の状態復元ロジックに固定件数（`.limit(40)` 等）のログ取得結果を流用すると、アクティビティ増加時に静かに集計が欠落する。
+3. モーダル用フェッチフックでは、開始時の状態リセットとエラー状態のUI伝播をセットで実装する必要がある。
+
+- `[要検証]`: `/api/onboarding/process-intro` の `GET` 認証追加による運用影響（管理画面等からの利用有無）。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
 
 ---
 
@@ -229,126 +160,6 @@ CI `portal-test` の `npx tsc --noEmit` 失敗原因となっていた `04_PORTA
 - `[要検証]`: Portal 管理画面での実データ表示確認（`OpsSummaryPanel` の候補一覧）。
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし。
-
----
-
-### 📢 【Discord】`#📢連絡板` 旧仕様お知らせの廃止・最新化投稿（04:05 JST）
-
-**概要**:
-[`NOTICE_DEPRECATION_DRAFTS.md`](file:///d:/my_work/shared/NOTICE_DEPRECATION_DRAFTS.md) に沿って、`#📢連絡板`（`1485646610427019405`）の旧仕様お知らせ（`2026-10-08` / `2026-10-17` / `2026-12-16`）を確認し、最新仕様のお知らせを新規投稿した。
-
-1. **対象投稿の確認結果**:
-   - `2026-10-08`（`1557743070890565777`）/ `2026-10-17`（`1560995660424024165`）/ `2026-12-16`（`1582737630838399068`）の3件はいずれもユーザー投稿（`kazuki_999`, `isBot=false`）であり、Discord API 上 Bot による直接編集は不可。
-2. **新規お知らせ投稿**:
-   - `#📢連絡板`（`1485646610427019405`）へ、上記3投稿の廃止・一部更新の明示と最新ルール文面をまとめたお知らせを Bot から新規投稿した（メッセージID: `1583558235762458781`）。
-
-**再利用可能な3行ナレッジ**:
-1. Discord `#📢連絡板` の過去アナウンスは運営ユーザー投稿（`isBot=false`）のため、Bot からの `PATCH` 編集は仕様上不可能であり、新規お知らせ投稿で廃止・更新を明示する運用が正攻法。
-2. お知らせ投稿時は `allowed_mentions: { parse: [] }` を指定することで、意図しない全体メンション通知を防げる。
-
-- `[要検証]`: 必要に応じて元投稿（`1557743070890565777` / `1560995660424024165` / `1582737630838399068`）へ運営アカウント側で取り消し線またはピン留め解除を実施。
-
----
-
-### 📖 【05_PILOT】チャンピオン辞書173件の人間確認導線（優先順・連続確認・一括確認）実装（04:01 JST）
-
-**概要**:
-`05_PILOT` の辞典ヘルス監査センター（`/admin/dict-health`）に、全173体の人間確認を効率よく回すための優先順ソート・ワンクリック連続確認・一括確認機能を実装した。
-
-1. **一括確認 API（[`route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/verify/route.ts)）**:
-   - `action: 'bulk_verify'` を追加し、`champions: string[]` を一括で `confidence: 'verified'`, `patch: currentPatch`, `last_verified_at`, `last_verified_by: 'admin'` に更新できるようにした。
-2. **優先順・連続確認・一括選択 UI（[`page.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/dict-health/page.tsx)）**:
-   - **優先順ソート**: デフォルトの並び順を `priorityScore` 降順（空データ/旧パッチ/AI未確認が上位）に設定し、名前順との切り替えトグルを追加。
-   - **連続確認導線**: 詳細展開パネル内に「確認済みにして次の未確認を開く（`handleVerifyAndNext`）」ボタンを追加し、確認ダイアログなしで即座に確定→次の未確認チャンピオンを自動展開するようにした。
-   - **一括選択＆一括確認バー**: 行チェックボックス、「未確認の上位10件を選択」「表示中の未確認を全選択」「選択した N 件を一括確認済みにする」を実装。
-3. **検証結果**:
-   - `05_PILOT`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **239/239 PASS**。
-
-**再利用可能な3行ナレッジ**:
-1. 173件の人間確認を回す場合、「1件ずつ確認ダイアログ→手動で次の行を開く」導線はボトルネックになるため、「確認して次を自動展開」＋「上位10件一括確認」の両輪が効く。
-2. API 側の `priorityScore` をそのまま UI 側のデフォルトソート基準に使うことで、画面を開いた瞬間に最優先チャンプから順に処理できる。
-3. テーブル列（選択チェックボックス）を追加する際は、ロード中行・空行・展開詳細行の `colSpan` も忘れずに合わせる。
-
-- `[要検証]`: `/admin/dict-health` 画面での連続確認・一括確認の実機操作。
-
----
-
-### 🪙 【04_PORTAL】カジノ期間限定称号・装飾 ＆ MMR休眠復帰ソフト再測定の実装（03:58 JST）
-
-**概要**:
-カジノのコイン消費先（ゲームバランス非影響）として期間限定の称号・プロフィール装飾を追加し、90日以上休眠したプレイヤーの復帰後4戦のみK値（変動幅）を一時的に引き上げるソフト再測定を実装した。
-
-1. **カジノ期間限定の称号・プロフィール装飾**:
-   - [`shopItems.ts`](file:///d:/my_work/04_PORTAL/src/lib/shopItems.ts): 期間限定アイテム3種（`title_winter_legend_2026` 500pt / `title_high_roller_2026` 1,200pt / `frame_golden_aurora_2026` 1,500pt、各30日間有効・2027-01-31まで販売・`maxHold: 1`）と、`isShopItemAvailable` / `getActiveCosmetics` ヘルパーを追加。
-   - [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/shop/route.ts): 販売期間チェック、有効期限切れ後の再購入許容、`expiresAt` / `category` / `cosmeticType` の保存、購入完了メッセージの分岐を追加。
-   - [`ShopTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/ShopTab.tsx), [`UserStatusPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/UserStatusPanel.tsx): 期間限定販売終了・適用中表示、有効な称号バッジ・アバター枠装飾の反映、所持チケット欄からのコスメティック分離を実装。
-2. **MMR休眠復帰ソフト再測定（復帰後4戦）**:
-   - [`mmrImprovement.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/mmrImprovement.ts): `detectDormantRecalibration`（90日以上のブランク明け復帰1〜4戦目を判定する純粋関数）を追加。
-   - [`mmr.ts`](file:///d:/my_work/04_PORTAL/src/lib/mmr.ts): `MmrCalcContext.isDormantRecalibration` を追加し、ソフト再測定中はプレースメントと同等の一時的K値引き上げ（1.5倍・上限+70 / 下限-60）を適用、`MmrBreakdown.dormantRecalibration` に記録。
-   - [`calculator.ts`](file:///d:/my_work/04_PORTAL/src/lib/matchRecord/calculator.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/match/record/route.ts): `ktm_matches.created_at` を取得し、各参加者の過去試合日時からソフト再測定判定を連携。
-3. **検証結果**:
-   - [`mmrImprovement.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/mmrImprovement.test.ts) にソフト再測定テスト3件、[`shopItems.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/shopItems.test.ts) にショップ装飾テスト3件を追加。
-   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **248/248 PASS**。
-
-**再利用可能な3行ナレッジ**:
-1. 期間限定の称号・装飾は既存 `ktm_players.inventory`（JSON配列）に `expiresAt` と `category: 'cosmetic'` を持たせるだけで、DBマイグレーションなし・既存チケット消費ロジック非干渉で実装できる。
-2. 90日休眠のソフト再測定を「DB上のカウンタ」ではなく「試合日時履歴のギャップ判定（`detectDormantRecalibration`）」にすることで、リアルタイム記録と全試合リビルドで完全に同じ結果になる。
-3. テストファイルで `MmrCalcContext` を直接組み立てる際は、`matchupCount` と `totalWinRate` の必須プロパティ漏れに注意する。
-
-- `[要検証]`: 実際のカジノ画面での装飾購入〜表示確認と、90日以上休眠プレイヤー復帰戦での `mmrBreakdown.dormantRecalibration` 発火確認。
-
----
-
-### 🔐 【CI/Docs】`CRON_SECRET` ローテーション準備（命名統一 ＆ 手順書更新）（03:54 JST）
-
-**概要**:
-`CRON_SECRET` ローテーション Phase 2 のうち、秘密情報の値を扱わないコード・ワークフロー側の命名統一と設定手順書の整備を完了した（値の設定・削除・再デプロイはユーザー承認後に実施）。
-
-1. **GitHub Actions ワークフローの命名統一**:
-   - [`onboarding-intro-watcher.yml`](file:///d:/my_work/.github/workflows/onboarding-intro-watcher.yml): 内部変数・エラー文言の `VERCEL_CRON_SECRET` を `CRON_SECRET` に統一。
-   - [`portal-weekly-crons.yml`](file:///d:/my_work/.github/workflows/portal-weekly-crons.yml): 未設定警告メッセージの `VERCEL_CRON_SECRET` を `CRON_SECRET` に統一。
-   - [`soloq-coach-poll.yml`](file:///d:/my_work/.github/workflows/soloq-coach-poll.yml): ヘッダコメントの旧記名 `VERCEL_CRON_SECRET` を実態に合わせて `PILOT_SECRET_TOKEN` に修正。
-   - （補足）`04_PORTAL` API ルート群および `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js` はすでに `CRON_SECRET` 参照へ統一済みであることを確認。
-2. **手順書の更新**:
-   - [`secrets-ledger.md`](file:///d:/my_work/03_SYSTEMS/docs/secrets-ledger.md) に「5. `CRON_SECRET` ローテーション手順書（値の設定・更新・確認）」を追記（Vercel / Cloudflare / GitHub Actions / Supabase Vault `vercel_cron_secret` の更新順、Portal 再デプロイ、疎通確認手順）。
-3. **検証結果**:
-   - `yaml.safe_load` で変更した3ワークフローの YAML 構文チェック通過（`YAML OK`）。
-
-**再利用可能な3行ナレッジ**:
-1. シークレット参照先（`${{ secrets.CRON_SECRET }}`）を統一済みでも、ワークフロー内の env 変数名やログ文言に旧名（`VERCEL_CRON_SECRET`）が残りやすいため一括検索で確認するのが有効。
-2. `soloq-coach-poll.yml` のように `05_PILOT` 側へ移ったジョブは、`CRON_SECRET` ではなく `PILOT_SECRET_TOKEN` を使うためコメントも含めて実態に合わせる必要がある。
-3. 値の設定は4か所（Vercel / CF / GH / Supabase Vault）＋Portal再デプロイを一気に行わないと定期ジョブが 401 になるため、手順書に順序を明記した。
-
-- `[要検証]`: ユーザー承認後の値ローテーション実施と `/trigger-scheduled?mode=coach_daily` での HTTP 200 疎通確認。
-
----
-
-### 📊 【調査】DB実数値集計（メンター・カジノ・MMR休眠・⭐転換）（03:50 JST）
-
-**概要**:
-Supabase 本番DB（読み取り専用クエリ）から以下4領域の実数値を集計した（調査のみ、実装変更なし）。
-
-1. **メンター（`mentorship_profiles` / `mentorship_matches`）**:
-   - 希望者（`PUPIL`）: **10名**（`OPEN`: 7, `MATCHED`: 3）
-   - 先輩（`MENTOR`）: **7名**（`OPEN`: 7）
-   - 成立ペア（`ACTIVE`）: **3件**（うち期間満了超過: 0件）
-   - 期限切れペア: `ACTIVE` の期限切れ **0件** / 過去の自動解散済み（`CANCELLED`・`autoDisbanded`）**6件**（参考: `PENDING` 12件, `REJECTED` 2件）
-2. **カジノ（`coin_transactions` 直近4週間: 784件 / `ktm_players` 96名 / `ktm_settings`）**:
-   - 直近4週間の発行総量: **157,770 コイン**
-   - 直近4週間の消費総量: **137,134 コイン**（純増 **+20,636 コイン**、うち `shop_purchase` は 13,500 コイン・20件）
-   - 保有総量: **225,456 コイン**（96名合計）
-   - ジャックポット残高: **3,550 コイン**（直近当選: 2026-11-29 / 5,677 コイン）
-3. **MMR休眠（最終参加90日以上、`ktm_players` 96名 × `ktm_match_participants` / `ktm_matches`）**:
-   - 最終参加90日以上の人数: **16名**（参考: 90日以内参加 39名, 試合参加履歴なし 41名）
-   - MMR分布（16名）: 最小 `1092` / 最大 `1563` / 平均 `1388` / 中央値 `1441`
-     - `1000-1099`: 1名 / `1100-1199`: 1名 / `1200-1299`: 2名 / `1300-1399`: 3名 / `1400-1499`: 5名 / `1500-1599`: 4名
-4. **⭐登録者の参加転換件数（`recruitment_interests` × `recruitment_participants`）**:
-   - ⭐登録総数: **2件** / 同一募集への参加転換件数: **0件**
-
-**再利用可能な3行ナレッジ**:
-1. カジノの直近4週間収支は純増 +20,636 コインで、ショップ消費は 13,500 コイン（20件）と総流通量（225,456 コイン）に対して小さく、称号・装飾などの恒常・期間限定消費先の余地が大きい。
-2. 90日以上休眠している16名のMMRは 1400〜1599 帯が過半（9/16名）を占めており、復帰時のソフト再測定で適正値へ素早く収束させる意義がある。
-3. メンターは期限切れ猶予超過の放置 `ACTIVE` ペアは 0件（自動解散6件が正常機能）だが、`PENDING` が 12件滞留している。
 
 ---
 

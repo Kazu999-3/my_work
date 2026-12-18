@@ -68,31 +68,6 @@ export default {
       }
     }
 
-    // 初中級チャットへ日程仮押さえアンケートを投稿するワンショットエンドポイント
-    if (url.pathname === '/post-lowband-poll') {
-      const expectedSecret = env.BOT_TRIGGER_KEY;
-      const providedSecret = extractTriggerSecret(request, url);
-      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
-        return new Response('Unauthorized', { status: 401 });
-      }
-      try {
-        const { postLowbandPoll } = await import('./handlers/lowbandPoll.js');
-        const channelId = url.searchParams.get('channel_id') || env.LOWBAND_CHAT_CHANNEL_ID || CONFIG.LOWBAND_CHAT_CHANNEL_ID;
-        const dates = url.searchParams.get('dates') || '';
-        const targetCount = Number(url.searchParams.get('target')) || undefined;
-        const result = await postLowbandPoll({ ...env, DISCORD_TOKEN }, { channelId, dates, targetCount });
-        return new Response(JSON.stringify(result, null, 2), {
-          status: result.ok ? 200 : 400,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (e) {
-        return new Response(JSON.stringify({ ok: false, error: e.message }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
     // 誤って自動クローズされた都度募集カードを復元するワンショットエンドポイント
     if (url.pathname === '/reopen-adhoc-recruit') {
       const expectedSecret = env.BOT_TRIGGER_KEY;
@@ -126,31 +101,6 @@ export default {
         const result = await refreshRecruitEntryPanel({ ...env, DISCORD_TOKEN });
         return new Response(JSON.stringify(result, null, 2), {
           status: result.ok ? 200 : 500,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (e) {
-        return new Response(JSON.stringify({ ok: false, error: e.message }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
-    // 初中級チャットへ日程仮押さえアンケートを投稿するワンショットエンドポイント
-    if (url.pathname === '/post-lowband-poll') {
-      const expectedSecret = env.BOT_TRIGGER_KEY;
-      const providedSecret = extractTriggerSecret(request, url);
-      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
-        return new Response('Unauthorized', { status: 401 });
-      }
-      try {
-        const { postLowbandPoll } = await import('./handlers/lowbandPoll.js');
-        const channelId = url.searchParams.get('channel_id') || env.LOWBAND_CHAT_CHANNEL_ID || CONFIG.LOWBAND_CHAT_CHANNEL_ID;
-        const dates = url.searchParams.get('dates') || '';
-        const targetCount = Number(url.searchParams.get('target')) || undefined;
-        const result = await postLowbandPoll({ ...env, DISCORD_TOKEN }, { channelId, dates, targetCount });
-        return new Response(JSON.stringify(result, null, 2), {
-          status: result.ok ? 200 : 400,
           headers: { 'Content-Type': 'application/json' },
         });
       } catch (e) {
@@ -206,31 +156,6 @@ export default {
         const bodyText = await res.text();
         return new Response(JSON.stringify({ ok: res.ok, status: res.status, description, detail: bodyText.slice(0, 300) }, null, 2), {
           status: res.ok ? 200 : 502,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (e) {
-        return new Response(JSON.stringify({ ok: false, error: e.message }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
-    // 初中級チャットへ日程仮押さえアンケートを投稿するワンショットエンドポイント
-    if (url.pathname === '/post-lowband-poll') {
-      const expectedSecret = env.BOT_TRIGGER_KEY;
-      const providedSecret = extractTriggerSecret(request, url);
-      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
-        return new Response('Unauthorized', { status: 401 });
-      }
-      try {
-        const { postLowbandPoll } = await import('./handlers/lowbandPoll.js');
-        const channelId = url.searchParams.get('channel_id') || env.LOWBAND_CHAT_CHANNEL_ID || CONFIG.LOWBAND_CHAT_CHANNEL_ID;
-        const dates = url.searchParams.get('dates') || '';
-        const targetCount = Number(url.searchParams.get('target')) || undefined;
-        const result = await postLowbandPoll({ ...env, DISCORD_TOKEN }, { channelId, dates, targetCount });
-        return new Response(JSON.stringify(result, null, 2), {
-          status: result.ok ? 200 : 400,
           headers: { 'Content-Type': 'application/json' },
         });
       } catch (e) {

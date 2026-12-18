@@ -7,10 +7,33 @@ import { verifyAdminSession } from '../../../../lib/adminAuth';
 import { discordFetch } from '../../../../lib/discordFetch';
 
 /**
+ * 認証: 1. CRON_SECRET (pg_cron/Vercel Cron), 2. Bot共有シークレット, 3. 管理者Cookieセッション
+ */
+async function authorizeRequest(req: Request): Promise<NextResponse | null> {
+  const authHeader = req.headers.get('authorization') || '';
+  const cronSecret = process.env.CRON_SECRET;
+  const isCronOk = !!cronSecret && authHeader === `Bearer ${cronSecret}`;
+  if (isCronOk) return null;
+
+  const authResult = verifyBotSecret(req);
+  if (authResult.ok) return null;
+
+  // verifyAdminSession は { ok } を返す。以前は戻り値をそのまま真偽値として見ており、
+  // オブジェクトは常に真なので誰でもこの処理を起動できた（2026-10-17 修正）
+  const adminResult = await verifyAdminSession(req);
+  if (adminResult.ok) return null;
+
+  return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: 401 });
+}
+
+/**
  * GET: 自己紹介チャンネルの最新メッセージと解析結果のプレビュー (ドライラン)
  */
 export async function GET(req: Request) {
   try {
+    const authError = await authorizeRequest(req);
+    if (authError) return authError;
+
     const token = process.env.DISCORD_BOT_TOKEN;
     if (!token) {
       return NextResponse.json({ error: 'DISCORD_BOT_TOKEN is not set' }, { status: 500 });
@@ -65,22 +88,8 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    // 認証: 1. CRON_SECRET (pg_cron/Vercel Cron), 2. Bot共有シークレット, 3. 管理者Cookieセッション
-    const authHeader = req.headers.get('authorization') || '';
-    const cronSecret = process.env.CRON_SECRET;
-    const isCronOk = !!cronSecret && authHeader === `Bearer ${cronSecret}`;
-
-    if (!isCronOk) {
-      const authResult = verifyBotSecret(req);
-      if (!authResult.ok) {
-        // verifyAdminSession は { ok } を返す。以前は戻り値をそのまま真偽値として見ており、
-        // オブジェクトは常に真なので誰でもこの処理を起動できた（2026-10-17 修正）
-        const adminResult = await verifyAdminSession(req);
-        if (!adminResult.ok) {
-          return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: 401 });
-        }
-      }
-    }
+    const authError = await authorizeRequest(req);
+    if (authError) return authError;
 
     let options = {};
     try {

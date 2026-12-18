@@ -8,10 +8,13 @@ export function useKnowledgeModal() {
   const [selectedKnowledgeId, setSelectedKnowledgeId] = useState<string | number | null>(null);
   const [knowledgeDetail, setKnowledgeDetail] = useState<KnowledgeDetail | null>(null);
   const [knowledgeLoading, setKnowledgeLoading] = useState(false);
+  const [knowledgeError, setKnowledgeError] = useState<string | null>(null);
   const [knowledgeCopied, setKnowledgeCopied] = useState(false);
 
   const openKnowledgeModal = async (id: string | number) => {
     setSelectedKnowledgeId(id);
+    setKnowledgeDetail(null);
+    setKnowledgeError(null);
     setKnowledgeLoading(true);
     setKnowledgeCopied(false);
     try {
@@ -20,12 +23,19 @@ export function useKnowledgeModal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      const data = await res.json();
-      if (res.ok && data.article) {
-        setKnowledgeDetail(data.article);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setKnowledgeError(data?.error || `知見の取得に失敗しました (${res.status})`);
+        return;
       }
+      if (!data?.article) {
+        setKnowledgeError("該当する知見記事が見つかりませんでした。");
+        return;
+      }
+      setKnowledgeDetail(data.article);
     } catch (e) {
       console.error("知見詳細取得失敗:", e);
+      setKnowledgeError("知見の取得中にエラーが発生しました。");
     } finally {
       setKnowledgeLoading(false);
     }
@@ -35,6 +45,7 @@ export function useKnowledgeModal() {
     selectedKnowledgeId, setSelectedKnowledgeId,
     knowledgeDetail, setKnowledgeDetail,
     knowledgeLoading,
+    knowledgeError,
     knowledgeCopied, setKnowledgeCopied,
     openKnowledgeModal,
   };

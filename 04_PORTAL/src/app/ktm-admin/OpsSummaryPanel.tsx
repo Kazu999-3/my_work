@@ -106,9 +106,10 @@ export default function OpsSummaryPanel() {
 
   const dist = data?.distribution[scope];
   const latestWeek = data?.weeks?.[data.weeks.length - 1];
-  const latestMonthly = data?.monthly?.[data.monthly.length - 1];
-  const retentionPct = latestMonthly && latestMonthly.firstTime
-    ? Math.round((latestMonthly.cameBack / latestMonthly.firstTime) * 100)
+  const currentMonth = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const currentMonthly = data?.monthly?.find((m) => m.month === currentMonth);
+  const retentionPct = currentMonthly && currentMonthly.firstTime
+    ? Math.round((currentMonthly.cameBack / currentMonthly.firstTime) * 100)
     : 0;
 
   return (
@@ -156,13 +157,13 @@ export default function OpsSummaryPanel() {
               <div className="flex items-center justify-between text-xs text-muted-strong font-bold">
                 <span className="flex items-center gap-1.5"><TrendingUp className="w-4 h-4 text-emerald-600" /> 新規定着率（2回目参加）</span>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${retentionPct >= 50 ? 'bg-emerald-500/10 text-emerald-700' : 'bg-primary-500/10 text-primary-700'}`}>
-                  {latestMonthly?.month ? `${latestMonthly.month.replace('-', '/')}月期` : '直近'}
+                  {`${currentMonth.replace('-', '/')}月期`}
                 </span>
               </div>
               <div className="flex items-baseline justify-between pt-1">
                 <span className="text-3xl font-black text-emerald-600">{retentionPct}%</span>
                 <span className="text-xs text-muted-strong font-mono">
-                  初参加 {latestMonthly?.firstTime ?? 0}名 ➔ 2回目 {latestMonthly?.cameBack ?? 0}名
+                  初参加 {currentMonthly?.firstTime ?? 0}名 ➔ 2回目 {currentMonthly?.cameBack ?? 0}名
                 </span>
               </div>
               <div className="w-full h-2 rounded-full bg-black/8 overflow-hidden mt-1.5">

@@ -86,7 +86,7 @@ function PilotApp() {
   // 📒 攻略知見詳細ポップアップモーダル状態
   const {
     selectedKnowledgeId, setSelectedKnowledgeId, knowledgeDetail, setKnowledgeDetail,
-    knowledgeLoading, knowledgeCopied, setKnowledgeCopied, openKnowledgeModal,
+    knowledgeLoading, knowledgeError, knowledgeCopied, setKnowledgeCopied, openKnowledgeModal,
   } = useKnowledgeModal();
 
   // お気に入り・レーン所属・アイテム辞書・Lolalyticsメタ（端末とDBを同期）
@@ -306,7 +306,7 @@ function PilotApp() {
 
       {/* 📒 攻略知見詳細ポップアップモーダル */}
       {selectedKnowledgeId && (
-        <KnowledgeDetailModal selectedKnowledgeId={selectedKnowledgeId} setSelectedKnowledgeId={setSelectedKnowledgeId} knowledgeDetail={knowledgeDetail} knowledgeLoading={knowledgeLoading} knowledgeCopied={knowledgeCopied} setKnowledgeCopied={setKnowledgeCopied} />
+        <KnowledgeDetailModal selectedKnowledgeId={selectedKnowledgeId} setSelectedKnowledgeId={setSelectedKnowledgeId} knowledgeDetail={knowledgeDetail} knowledgeLoading={knowledgeLoading} knowledgeError={knowledgeError} knowledgeCopied={knowledgeCopied} setKnowledgeCopied={setKnowledgeCopied} />
       )}
 
       {/* 📜 チャンピオン各項目 編集・統合履歴モーダル */}
