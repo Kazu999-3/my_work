@@ -78,18 +78,18 @@ test('fetchGuildEmojiMap: ギルド絵文字を名前で解決し、失敗時は
   assert.equal(emptyMap.size, 0);
 });
 
-test('formatRankBadge / formatLaneBadges: 絵文字ありは絵文字表示、未登録時は従来テキストへフォールバックする', () => {
+test('formatRankBadge / formatLaneBadges: ランクは絵文字(未登録時フォールバック)、ロールは括弧なし文字表記を返す', () => {
   const emojiMap = makeEmojiMap();
   assert.equal(formatRankBadge('SILVER', emojiMap), ' <:rank_silver:103>');
   assert.equal(formatRankBadge('SILVER', null), ' 【シル】');
   assert.equal(formatRankBadge('MASTER', emojiMap), ' 【マス】'); // マスター絵文字は未定義のためテキスト
 
-  assert.equal(formatLaneBadges('TOP', 'MID', emojiMap), ' <:role_top:201>/<:role_mid:203>');
-  assert.equal(formatLaneBadges('ALL', '', emojiMap), ' <:role_fill:206>');
-  assert.equal(formatLaneBadges('TOP', 'MID', null), ' 【TOP/MID】');
+  assert.equal(formatLaneBadges('TOP', 'MID'), ' TOP/MID');
+  assert.equal(formatLaneBadges('ALL', ''), ' ALL');
+  assert.equal(formatLaneBadges('JG', ''), ' JG');
 });
 
-test('定期カード読み戻し互換性: 絵文字形式とテキスト形式の両方で帯判定・レーン順・抽出・「（上の帯NG）」維持が壊れない', () => {
+test('定期カード読み戻し互換性: ランク絵文字+括弧なしロール文字、絵文字ロール形式、旧テキスト形式のすべてで帯判定・レーン順・抽出が壊れない', () => {
   const emojiMap = makeEmojiMap();
   const def = getDayDef('sat');
 
@@ -100,8 +100,8 @@ test('定期カード読み戻し互換性: 絵文字形式とテキスト形式
     emojiMap,
   );
   assert.ok(lineSilverTop.includes('<:rank_silver:103>'));
-  assert.ok(lineSilverTop.includes('<:role_top:201>/<:role_mid:203>'));
-  assert.ok(lineSilverTop.includes('（上の帯NG）'));
+  assert.ok(lineSilverTop.includes(' TOP/MID（上の帯NG）'));
+  assert.ok(!lineSilverTop.includes('【TOP/MID】'));
 
   const linePlatSup = formatParticipantDisplayLine(
     { discord_id: '1002', style: 'full', rank_tier: 'PLATINUM', primary_lane: 'SUP' },
@@ -110,7 +110,7 @@ test('定期カード読み戻し互換性: 絵文字形式とテキスト形式
     emojiMap,
   );
   assert.ok(linePlatSup.includes('<:rank_platinum:105>'));
-  assert.ok(linePlatSup.includes('<:role_sup:205>'));
+  assert.ok(linePlatSup.includes(' SUP'));
 
   // パース・帯判定・レーン順・レーン抽出
   assert.equal(getNormalizedTier(lineSilverTop), 'シルバー');
@@ -122,11 +122,16 @@ test('定期カード読み戻し互換性: 絵文字形式とテキスト形式
   assert.deepEqual([...extractPlayerLanes(lineSilverTop)], ['TOP', 'MID']);
   assert.deepEqual([...extractPlayerLanes(linePlatSup)], ['SUP']);
 
-  // cleanEntryLine / extractEntryLines を通しても絵文字が破壊されない
+  // IGNに「TOP」が含まれていても希望レーン誤爆しないこと
+  const lineWithTopInIgn = '- <@3001>（LoL: グランメソンTOP#7176） <:rank_gold:104> SUP/MID';
+  assert.equal(getNormalizedTier(lineWithTopInIgn), 'ゴールド');
+  assert.equal(getLaneOrder(lineWithTopInIgn), 5); // SUP が先頭なので 5
+  assert.deepEqual([...extractPlayerLanes(lineWithTopInIgn)], ['SUP', 'MID']);
+
+  // cleanEntryLine / extractEntryLines を通しても絵文字・括弧なしロールが破壊されない
   const cleaned = cleanEntryLine(lineSilverTop);
   assert.ok(cleaned.includes('<:rank_silver:103>'));
-  assert.ok(cleaned.includes('<:role_top:201>/<:role_mid:203>'));
-  assert.ok(cleaned.includes('（上の帯NG）'));
+  assert.ok(cleaned.includes('TOP/MID（上の帯NG）'));
 
   const extracted = extractEntryLines([linePlatSup, lineSilverTop].join('\n'));
   const sorted = sortEntryLinesByLane(extracted);
@@ -136,27 +141,29 @@ test('定期カード読み戻し互換性: 絵文字形式とテキスト形式
   assert.equal(status.low.joined, 1);
   assert.equal(status.high.joined, 1);
 
-  // 従来のテキスト形式もそのまま読めること
+  // 絵文字ロール形式・旧テキスト形式の読み戻しも壊れないこと
+  const emojiRoleLine = '- <@2002> <:rank_silver:103> <:role_jg:202>/<:role_adc:204>';
+  assert.equal(getNormalizedTier(emojiRoleLine), 'シルバー');
+  assert.equal(getLaneOrder(emojiRoleLine), 2);
+  assert.deepEqual([...extractPlayerLanes(emojiRoleLine)], ['JG', 'ADC']);
+
   const legacyLine = '- <@2001> 【シル】 【JG/ADC】';
   assert.equal(getNormalizedTier(legacyLine), 'シルバー');
   assert.equal(getLaneOrder(legacyLine), 2);
   assert.deepEqual([...extractPlayerLanes(legacyLine)], ['JG', 'ADC']);
 });
 
-test('都度募集カード renderRoles: ノーマルとカスタムで絵文字表示・フォールバックが機能する', () => {
+test('都度募集カード renderRoles: ロールは文字表記・ノーマルは従来アイコン表示になる', () => {
   const emojiMap = makeEmojiMap();
   const normalData = {
     mode: 'ノーマル',
     joined: ['1', '2'],
     roles: { Top: '1', Jg: null, Mid: null, Adc: null, Sup: null },
   };
-  const normalWithEmoji = renderRoles(normalData, emojiMap);
-  assert.ok(normalWithEmoji.includes('<:role_top:201> **Top**:'));
-  assert.ok(normalWithEmoji.includes('<:role_fill:206> **FILL**:'));
-
-  const normalFallback = renderRoles(normalData, null);
-  assert.ok(normalFallback.includes('🛡️ **Top**:'));
-  assert.ok(normalFallback.includes('🎲 **FILL**:'));
+  const normalRendered = renderRoles(normalData, emojiMap);
+  assert.ok(normalRendered.includes('🛡️ **Top**:'));
+  assert.ok(normalRendered.includes('🎲 **FILL**:'));
+  assert.ok(!normalRendered.includes('<:role_'));
 
   const customData = {
     mode: 'カスタム',
@@ -164,8 +171,8 @@ test('都度募集カード renderRoles: ノーマルとカスタムで絵文字
     joined: ['1'],
     lanes: { 1: 'TOP/MID' },
   };
-  assert.ok(renderRoles(customData, emojiMap).includes('<:role_top:201>/<:role_mid:203>'));
-  assert.ok(renderRoles(customData, null).includes('【TOP/MID】'));
-  assert.equal(formatSingleRoleIcon('JG', emojiMap, '⚔️'), '<:role_jg:202>');
-  assert.equal(formatSingleRoleIcon('JG', null, '⚔️'), '⚔️');
+  const customRendered = renderRoles(customData, emojiMap);
+  assert.ok(customRendered.includes(' TOP/MID'));
+  assert.ok(!customRendered.includes('【TOP/MID】'));
+  assert.ok(!customRendered.includes('<:role_'));
 });

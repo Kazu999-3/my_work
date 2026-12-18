@@ -5,7 +5,7 @@ import {
   sortEntryLinesByLane,
 } from '../utils/recruitmentStatus.js';
 import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
-import { formatSingleRoleIcon, formatLaneBadges } from '../utils/guildEmojis.js';
+import { formatLaneBadges } from '../utils/guildEmojis.js';
 import { parseStartTime } from '../utils/helpers.js';
 
 function formatRankConditionLine(rankCondition) {
@@ -110,13 +110,11 @@ export function renderRoles(data, emojiMap = null) {
     lines.push("🟦 **希望ポジション (ROLES)**");
     ['Top', 'Jg', 'Mid', 'Adc', 'Sup'].forEach(r => {
       const pId = data.roles ? data.roles[r] : null;
-      const roleIcon = formatSingleRoleIcon(r, emojiMap, icons[r]);
-      lines.push(`${roleIcon} **${r}**: ${pId ? `<@${pId}>${getIgn(pId)}${getMark(pId)}` : "🟩 **空き**"}`);
+      lines.push(`${icons[r]} **${r}**: ${pId ? `<@${pId}>${getIgn(pId)}${getMark(pId)}` : "🟩 **空き**"}`);
     });
     const pooled = data.joined.filter(id => !(data.roles && Object.values(data.roles).includes(id)));
     if (pooled.length > 0) {
-      const fillIcon = formatSingleRoleIcon('FILL', emojiMap, '🎲');
-      lines.push(`${fillIcon} **FILL**:`);
+      lines.push('🎲 **FILL**:');
       pooled.forEach(id => lines.push(`　<@${id}>${getIgn(id)}${getMark(id)}`));
     }
   } else {
@@ -124,7 +122,7 @@ export function renderRoles(data, emojiMap = null) {
     const getLaneBadge = (id) => {
       if (!isCustom || !data.lanes || !data.lanes[id] || data.lanes[id] === 'ALL') return '';
       const parts = String(data.lanes[id]).split('/').map((s) => s.trim()).filter(Boolean);
-      return formatLaneBadges(parts[0] || '', parts[1] || '', emojiMap);
+      return formatLaneBadges(parts[0] || '', parts[1] || '');
     };
     data.joined.forEach((id, i) => lines.push(`\`${String(i + 1).padStart(2, '0')}.\` <@${id}>${getIgn(id)}${getMark(id)}${getLaneBadge(id)}`));
     const targetMax = data.maxCount || (isCustom ? 10 : 5);

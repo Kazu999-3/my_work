@@ -1,5 +1,29 @@
 ## 📅 2026-12-18（金）
 
+### ✏️ 【03_SYSTEMS】募集カード（定期・都度）を「ランク絵文字＋括弧なしロール文字表記」へ変更（20:01 JST）
+
+**概要**:
+募集カードの表示視認性を整えるため、ランクは `rank_*` カスタム絵文字のまま維持しつつ、希望ロール表示を絵文字・括弧なしの文字表記（例: `TOP/MID`、`ALL`）へ変更し、読み戻しパーサーの3形式互換性を実装した。
+
+1. **表示形式の変更（[`guildEmojis.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/guildEmojis.js), [`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js)）**:
+   - `formatLaneBadges` を括弧なしの文字表記（` TOP/MID`, ` ALL` 等）へ変更。
+   - 都度募集カード `renderRoles` のノーマル表示を従来アイコン（`🛡️`〜`🩹`, `🎲`）へ戻し、カスタムのレーン表記を括弧なし文字表記（` TOP/MID` 等）へ変更。ランク絵文字（`rank_*`）およびフォールバック、`（上の帯NG）` 等の他表示はそのまま維持。
+2. **パーサーの3形式互換性 ＆ IGN誤爆防止（[`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js)）**:
+   - `getLaneOrder`, `extractPlayerLanes` に `stripNonLaneNoise`（`<@...>`・`（LoL:...）`・`<:...>` 除去）＋ `BARE_LANE_PATTERN` を追加し、IGN内に `TOP` 等が含まれる行（例: `グランメソンTOP#7176`）でも誤爆せず末尾の `TOP/MID` を正しく読み戻せるようにした。
+   - 従来の `【TOP/MID】`・絵文字 `<:role_top:...>`・括弧なし `TOP/MID` の3形式すべてと互換。
+3. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: 全 `src/**/*.js` `node --check` 通過、[`guildEmojis.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/guildEmojis.test.mjs) を含む `_tests_v3/*.test.mjs` **48/48 PASS**。
+
+**再利用可能な3行ナレッジ**:
+1. 括弧なしロール文字表記（`TOP/MID`）をパースする際は、`（LoL: グランメソンTOP#7176）` のようにサモナー名に含まれる `TOP` 等に誤爆しないよう、`（LoL:...）` とメンション・絵文字タグを先に除外してからマッチングする必要がある。
+2. 表示形式を変更する際も、旧カードや移行過渡期のカードが混在するため、パーサー側は「新形式（括弧なし文字）」「絵文字形式」「旧【】形式」の3系統を並列で読めるようにしておくと安全。
+
+- `[要検証]`: 実際の Discord カードで参加・辞退・スタイル変更を押し、`@〇〇（LoL: ...）<ランク絵文字> TOP/MID` が崩れず再描画されること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ### 🎨 【03_SYSTEMS】募集カード（定期・都度）のランク・ロール表示のカスタム絵文字化（19:52 JST）
 
 **概要**:

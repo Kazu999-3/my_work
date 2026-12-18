@@ -293,10 +293,19 @@ const EMOJI_ROLE_TO_LANE = {
   role_sup: 'SUP',
 };
 
+function stripNonLaneNoise(rawLine) {
+  return (rawLine || '')
+    .replace(/<@!?\d+>/g, ' ')
+    .replace(/（LoL:[^）]*）/g, ' ')
+    .replace(/<a?:[^:]+:\d+>/g, ' ');
+}
+
+const BARE_LANE_PATTERN = /\b(TOP|JG|JUNGLE|MID|MIDDLE|ADC|BOT|BOTTOM|SUP|SUPPORT)(?:\/(TOP|JG|JUNGLE|MID|MIDDLE|ADC|BOT|BOTTOM|SUP|SUPPORT))?\b/i;
+
 /** 行から第一希望レーンのソート順を取得（TOP:1, JG:2, MID:3, ADC/BOT:4, SUP:5, おまかせ:6） */
 export function getLaneOrder(rawLine) {
   const line = rawLine || '';
-  // 新形式 【TOP/JG】 または 【TOP】
+  // 旧テキスト形式 【TOP/JG】 または 【TOP】
   const shortMatch = line.match(/【([A-Za-z]+)(?:\/([A-Za-z]+))?】/);
   if (shortMatch) {
     const r1 = shortMatch[1]?.toUpperCase();
@@ -307,6 +316,12 @@ export function getLaneOrder(rawLine) {
   if (emojiMatch) {
     const lane = EMOJI_ROLE_TO_LANE[emojiMatch[1].toLowerCase()];
     if (lane && ROLE_SORT_ORDER[lane]) return ROLE_SORT_ORDER[lane];
+  }
+  // 括弧なし新形式 TOP/MID または TOP（IGN内誤爆を防ぐため LoL: ... 等を除外して検索）
+  const bareMatch = stripNonLaneNoise(line).match(BARE_LANE_PATTERN);
+  if (bareMatch) {
+    const r1 = bareMatch[1]?.toUpperCase();
+    if (ROLE_SORT_ORDER[r1]) return ROLE_SORT_ORDER[r1];
   }
   // 旧形式 【第1: TOP ...】
   const p1 = line.match(/第1:\s*([A-Za-z]+)/)?.[1]?.toUpperCase();
@@ -335,6 +350,8 @@ export function extractPlayerLanes(rawLine) {
     const lane = EMOJI_ROLE_TO_LANE[m[1].toLowerCase()];
     if (lane) lanes.add(lane);
   }
+  const bareMatch = stripNonLaneNoise(line).match(BARE_LANE_PATTERN);
+  if (bareMatch) { add(bareMatch[1]); add(bareMatch[2]); }
   return lanes;
 }
 

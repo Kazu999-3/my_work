@@ -96,23 +96,15 @@ export function formatRankBadge(tierName, emojiMap = null) {
 }
 
 /**
- * 希望レーン表記を組み立てる（全指定レーンに該当する role_* 絵文字が揃えば絵文字並び、無ければ従来の 【TOP/MID】 等）。
+ * 希望レーン表記を組み立てる（括弧なしの文字表記、例: " TOP/MID", " TOP", " ALL"）。
  */
-export function formatLaneBadges(p1, p2 = '', emojiMap = null) {
+export function formatLaneBadges(p1, p2 = '') {
   const r1 = p1 ? String(p1).trim() : '';
   const r2 = p2 ? String(p2).trim() : '';
   if (!r1 && !r2) return '';
 
   const list = [r1, r2].filter(Boolean);
-  const tags = list.map((r) => {
-    const emojiName = LANE_TO_EMOJI_NAME[r.toUpperCase()];
-    return emojiName ? getEmojiTag(emojiMap, emojiName) : null;
-  });
-
-  if (tags.every(Boolean)) {
-    return ` ${tags.join('/')}`;
-  }
-  return list.length === 2 ? ` 【${list[0]}/${list[1]}】` : ` 【${list[0]}】`;
+  return ` ${list.join('/')}`;
 }
 
 /**
