@@ -1,5 +1,31 @@
 ## 📅 2026-12-18（金）
 
+### 📅 【03_SYSTEMS】初中級チャット向け 日程仮押さえアンケート（`/lowband-poll`）＆ 一斉参加機能実装（19:05 JST）
+
+**概要**:
+初中級チャットを新設した後にその場で日程仮押さえアンケートを投稿し、既存の定期募集フローを変更せず裏で中初級メンバーを集めて土曜カスタムへ一気に参加させられる仕組みを実装した。
+
+1. **仮押さえアンケート ＆ 一斉参加（[`lowbandPoll.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/lowbandPoll.js)）**:
+   - `/lowband-poll`（運営用）を実行したチャンネルへ、向こう3週の土曜候補日（または `dates` 指定）の仮押さえアンケートカードを投稿（目標既定: 8名、`ktm_settings` の `lowband_poll_current` に保存）。
+   - 中初級帯（`isLowBandPlayer`: 1450未満または未設定）のみ仮押さえトグルをカウントし、上位帯（1450+）が押した場合はカウントせず案内のみ返す。
+   - 8名達成は目標目安とし、8名未満（6〜7名等）でも運営用ボタン「📣 最多の候補日で確定する」でいつでもGOサインを出せる設計とした。
+   - 確定後は「⚔️ 土曜カスタムにそのまま参加（フル）」ボタンを出し、押下時に最新の土曜定期カード台帳（`recruitments`）へ直接登録＆定期カードを再描画更新する。
+2. **定期カード連携 ＆ コマンド登録定義（[`periodicCards.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/periodicCards.js), [`commandDefinitions.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/commandDefinitions.js), [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js), [`components.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/components.js), [`unregister_discord_commands.mjs`](file:///d:/my_work/03_SYSTEMS/TOOLS/unregister_discord_commands.mjs)）**:
+   - 水曜12:00の定期募集投稿時に、確定済みの `lowband_poll` 日付と今週の土曜が一致していれば、初中級チャットへ一斉参加ボタン付きのリマインドを自動投稿（`notifiedWeekKey` で冪等化）。
+3. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: 全 `src/**/*.js` `node --check` 通過、[`lowbandPoll.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/lowbandPoll.test.mjs) を含む `_tests_v3/*.test.mjs` **44/44 PASS**。
+
+**再利用可能な3行ナレッジ**:
+1. 新規チャンネル開設前提の機能はチャンネルIDをハードコードせず「スラッシュコマンドを実行した `interaction.channel_id` へ投稿＆保存」にすることで、チャンネル作成後すぐ運用開始できる。
+2. `periodicCards.js` から `lowbandPoll.js` を呼ぶ際は動的 `import()` を使うことで、双方向の依存（`lowbandPoll.js` 側の `fetchRecentBotMessages` / `findDayCard` 参照）による循環参照を防げる。
+3. 本募集への一斉参加は `recruitments` 台帳の `recordParticipant` と `applyDayCardState` を再利用すれば、別チャンネルのボタンからでも既存の定期募集カードと完全同期できる。
+
+- `[要検証]`: Discord 側へ `/lowband-poll` コマンド登録後、新設する初中級チャットで `/lowband-poll` を実行し、仮押さえ→確定→一斉参加の一連の動作確認。
+- `[継続ウォッチ]`: 初中級チャットでの仮押さえからの本募集成立率推移。
+- `[発信候補]`: なし（コミュニティ運営機能）。
+
+---
+
 ### ⚔️ 【05_PILOT】JGガンクミクロ・終盤集団戦・経済効率知見（K12〜K14）をAIコーチへ追加（18:43 JST）
 
 **概要**:
