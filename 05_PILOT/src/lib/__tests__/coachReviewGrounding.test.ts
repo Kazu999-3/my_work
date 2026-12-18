@@ -359,4 +359,41 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.equal(herald.nearbyLaneGoldDiffSum, -4082);
     assert.equal(herald.verdict, '争えなかった');
   });
+
+  it('数値根拠のない評価語（テンポ・最適・重要・慎重等）を検出し、定量根拠付き表現や見出し行は保持すること', () => {
+    const validation = validateAndCleanPostGameReview({
+      advice: [
+        '【勝因・テンポの分析】',
+        'CS/min 8.1（JG基準5.5〜6.5）を記録しファームテンポは優れていました。',
+        '4分2秒にキルしてテンポを掴みました。',
+        'もっと楽に勝つためには、序盤のゴールド差を縮めるテンポ管理が必要でした。',
+        '2ndコアのシャドウフレイム遅延（21:29）を解消し、貫通ビルドへの移行が最適でした。',
+        '敵耐久装備3個に対し35:15にクリプトブルーム（魔法防御貫通30%）を購入した判断は有効でした。',
+        '位置取りを慎重に行うことが重要でした。',
+      ].join('\n'),
+      rootCauses: ['テンポ管理の失敗', '15分対面ゴールド差 -560G'],
+      actionItems: [
+        { action: '2ndコア遅延を防ぐためテンポを維持する', why: 'ファーム効率を落とさないため' },
+        { action: '8:16のような1v1インベード被弾を防ぐ', why: '青バフ周辺の視界とスキル温存でデスを減らすため' },
+      ],
+      objectiveContests: [],
+      deathGroundings: [],
+    });
+
+    assert.equal(validation.isValid, false);
+    const evalViolations = validation.violations.filter((v) => v.code === 'UNGROUNDED_EVALUATION');
+    assert.equal(evalViolations.length, 6);
+
+    assert.ok(validation.cleanedAdvice.includes('【勝因・テンポの分析】'));
+    assert.ok(validation.cleanedAdvice.includes('CS/min 8.1'));
+    assert.ok(validation.cleanedAdvice.includes('魔法防御貫通30%'));
+    assert.ok(!validation.cleanedAdvice.includes('テンポを掴みました'));
+    assert.ok(!validation.cleanedAdvice.includes('テンポ管理が必要でした'));
+    assert.ok(!validation.cleanedAdvice.includes('移行が最適でした'));
+    assert.ok(!validation.cleanedAdvice.includes('慎重に行うことが重要でした'));
+
+    assert.deepEqual(validation.cleanedRootCauses, ['15分対面ゴールド差 -560G']);
+    assert.equal(validation.cleanedActionItems.length, 1);
+    assert.ok(validation.cleanedActionItems[0].action.includes('8:16'));
+  });
 });

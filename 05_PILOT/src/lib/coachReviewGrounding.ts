@@ -90,7 +90,7 @@ export interface DeathGroundingInfo {
 }
 
 export interface ReviewViolation {
-  code: 'UNCONTESTABLE_BLAME' | 'UNGROUNDED_HP_ADVICE' | 'SOLO_AS_MULTI';
+  code: 'UNCONTESTABLE_BLAME' | 'UNGROUNDED_HP_ADVICE' | 'SOLO_AS_MULTI' | 'UNGROUNDED_EVALUATION';
   message: string;
   snippet: string;
 }
@@ -733,6 +733,69 @@ const MULTI_ENEMY_PATTERNS = [
   /ガンク(を|に|で)(受|食|倒)/,
 ];
 
+/**
+ * SPEC 57: 数値根拠が必須の評価語（感想ベースの抽象評価を防ぐ）
+ * - STRICT_QUANTIFIED_EVALUATION_PATTERNS: 時刻1つだけではなく定量・比較数値（G, %, /min, 差, 平均, 個数等）の併記が必須
+ * - GENERAL_EVALUATION_PATTERNS: 定量数値または時刻等の実測数値の併記が必須
+ */
+const STRICT_QUANTIFIED_EVALUATION_PATTERNS = [
+  /テンポ/,
+  /最適(性|解|だっ|でし|と|な|に|化)?/,
+];
+
+const GENERAL_EVALUATION_PATTERNS = [
+  /(経済|ファーム)?(効率|非効率)/,
+  /(有効|効果的|重要|不可欠|必須)(だっ|でし|です|と|な)/,
+  /(優れて|優秀|理想的|完璧|十分|不十分|適切|不適切|頑健)/,
+  /(安定(して|的)|堅実|慎重)(に|な|で)/,
+];
+
+const QUANTIFIED_EVIDENCE_PATTERNS = [
+  /[+-]?\d[\d,]*\s*G\b/,
+  /\d+(?:\.\d+)?\s*%/,
+  /\d+(?:\.\d+)?\s*(?:\/分|\/min)/i,
+  /(?:CS\/min|Vision\/min|KDA|比率|スコア)\s*[:：]?\s*\d+(?:\.\d+)?/i,
+  /\d+\s*\/\s*\d+\s*\/\s*\d+/,
+  /\d+(?:\.\d+)?\s*(?:本|体|個|回|デス|キル|アシスト|人|秒)/,
+  /\d+\s*-\s*\d+/,
+  /\d+(?:\.\d+)?\s*vs\s*\d+(?:\.\d+)?/i,
+  /(?:平均|基準|差)\s*[+-]?\d+(?:\.\d+)?/,
+];
+
+const TIME_EVIDENCE_PATTERNS = [
+  /\d{1,2}:\d{2}/,
+  /\d+分(?:\d+秒)?/,
+];
+
+function stripNonEvidenceNumbers(text: string): string {
+  return text
+    .replace(/^\s*\d+\.\s*/g, '')
+    .replace(/\b[1-5](?:st|nd|rd|th)\b/gi, '')
+    .replace(/\bLv\.?\s*\d+\b/gi, '')
+    .replace(/レベル\s*\d+/g, '');
+}
+
+export function hasNumericEvidence(text: string, strictQuantified = false): boolean {
+  const cleaned = stripNonEvidenceNumbers(text);
+  const forQuantified = cleaned.replace(/\d+分\d+秒/g, '');
+  if (QUANTIFIED_EVIDENCE_PATTERNS.some((re) => re.test(forQuantified))) {
+    return true;
+  }
+  if (!strictQuantified && TIME_EVIDENCE_PATTERNS.some((re) => re.test(cleaned))) {
+    return true;
+  }
+  return false;
+}
+
+function isHeadingOnlyLine(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (/^【[^】]+】$/.test(t)) return true;
+  if (/^\*\*[^*]+\*\*$/.test(t)) return true;
+  if (/^#{1,4}\s+/.test(t) && !t.includes('。')) return true;
+  return false;
+}
+
 function containsAny(text: string, patterns: RegExp[]): boolean {
   return patterns.some((re) => re.test(text));
 }
@@ -822,6 +885,24 @@ export function validateAndCleanPostGameReview(params: {
         return {
           code: 'SOLO_AS_MULTI',
           message: '関与1人のソロキルに対して複数人関与の表現が含まれています',
+          snippet: s,
+        };
+      }
+    }
+
+    // 4. 数値根拠のない評価語（見出し行のみは除外）
+    if (!isHeadingOnlyLine(s)) {
+      if (containsAny(s, STRICT_QUANTIFIED_EVALUATION_PATTERNS) && !hasNumericEvidence(s, true)) {
+        return {
+          code: 'UNGROUNDED_EVALUATION',
+          message: '「テンポ」「最適」等の評価語に対して定量・比較数値の根拠（G・%・/min・個数・平均差等）が併記されていません',
+          snippet: s,
+        };
+      }
+      if (containsAny(s, GENERAL_EVALUATION_PATTERNS) && !hasNumericEvidence(s, false)) {
+        return {
+          code: 'UNGROUNDED_EVALUATION',
+          message: '評価語（重要・効率・優れて・慎重等）に対して根拠数値が併記されていません',
           snippet: s,
         };
       }

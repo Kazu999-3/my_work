@@ -1,3 +1,84 @@
+## 📅 2026-12-18（金）
+
+### 🛡️ 【05_PILOT】SPEC 57 残課題修正：AIレビュー生成時刻更新 ＆ 数値根拠なし評価語バリデーション（17:42 JST）
+
+**概要**:
+SPEC 57 の残り2点（①再生成時の生成時刻未更新、②数値根拠のない評価語の残存）を修正し、判定閾値（`REVIEW_GROUNDING_THRESHOLDS`）は変更せずに対象2試合を再生成・本番DB検証した。
+
+1. **生成時刻の更新修正（[`coachPostGame.ts`](file:///d:/my_work/05_PILOT/src/lib/coachPostGame.ts)）**:
+   - `coach_analyses` への `upsert`（`onConflict: 'puuid,match_id'`）時に `created_at` を渡していなかったため、再生成しても初回作成日時（`2026-12-16T20:20:xxZ` = JST `12/17 05:20`）のまま残っていた問題を修正し、`created_at: new Date().toISOString()` を明示設定するようにした。
+2. **数値根拠なし評価語バリデーション追加（[`coachReviewGrounding.ts`](file:///d:/my_work/05_PILOT/src/lib/coachReviewGrounding.ts), [`coachPostGame.ts`](file:///d:/my_work/05_PILOT/src/lib/coachPostGame.ts)）**:
+   - `validateAndCleanPostGameReview` に `UNGROUNDED_EVALUATION` 検査を追加。序数詞（`1st`/`2nd` 等）・箇条書き番号・`Lv` 表記・`MM分SS秒` の時刻単体を除外した上で、「テンポ」「最適（性）」には定量・比較数値（`G`・`%`・`/min`・個数・平均差等）の併記を必須とし、その他評価語（`効率`・`重要`・`有効`・`優れて`・`慎重` 等）にも実測数値の併記を必須化（見出し行のみは除外）。
+   - `POST_GAME_GROUNDING_RULES` と【コーチング指示】の項目1・3からも「テンポ」「より最適だった選択肢」等の曖昧誘導表現を改め、実数値比較ベースの指示へ変更。
+3. **構文・テスト・ビルド・対象2試合再生成検証**:
+   - [`coachReviewGrounding.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts) に `UNGROUNDED_EVALUATION` 回帰テストを追加し、`npm test` **238/238 PASS**（36 suites）、`npx tsc --noEmit` エラー0、`npm run build`（30/30ページ生成）通過。
+   - 対象2試合を `runPostGameReview` で再生成し、両試合とも `validationSummary` が `initialViolations: [], retried: false, finalViolations: []` で通過、数値なし評価語（テンポ・最適等）の残存ゼロを確認。
+     - `JP1_618782215`（ジャーヴァンIV vs タロン）: `created_at` → `2026-12-18T08:39:03.158+00:00`（JST `12/18 17:39`）へ更新。
+     - `JP1_618787715`（ザイラ vs ウーコン）: `created_at` → `2026-12-18T08:40:09.838+00:00`（JST `12/18 17:40`）へ更新。
+
+**再利用可能な3行ナレッジ**:
+1. Supabase の `upsert(..., { onConflict })` は `created_at` をペイロードに含めないと既存行の `created_at` が更新されないため、再生成時刻を表示基準に使う場合は明示的に `new Date().toISOString()` を渡す必要がある。
+2. 評価語の数値根拠チェックは単純な `\d+` 判定だと `2ndコア` や行頭番号 `1.` で素通りするため、序数詞・レベル表記・`X分Y秒` の時刻単体を除外した定量パターン判定が必須になる。
+3. プロンプトの【コーチング指示】側に「テンポの分析」「より最適だった選択肢」といった抽象語を残すと LLM がそのまま感想語を出力するため、バリデーション追加と同時に指示文側の誘導語も実数値表現へ置き換えるのが効果的。
+
+- `[要検証]`: `/coach` 画面の本番表示（Vercelデプロイ反映後）で、ジャーヴァン戦・ザイラ戦の生成時刻が `12/18 17:39` / `17:40` に更新されていること。
+- `[継続ウォッチ]`: 今後の自動生成レビューで `UNGROUNDED_EVALUATION` 違反や新たな感想ベース評価語が出ないか。
+- `[発信候補]`: なし（内部品質改善）。
+
+---
+
+### 🧭 【05_PILOT】JGウェーブ読解・マッチアップ3すくみ・オブジェクト60秒前セットアップをAIコーチへ追加（15:25 JST）
+
+**概要**:
+追加ディープリサーチで抽出した3つの実戦JGスキルを [`reference_items_catalog.json`](file:///d:/my_work/05_PILOT/src/data/reference_items_catalog.json)（`K9`〜`K11`）および [`referenceSearch.ts`](file:///d:/my_work/05_PILOT/src/lib/referenceSearch.ts) へ追加し、JSON構文チェックおよび `npx tsc --noEmit` を通過させた。
+
+1. `K9`: JG目線のウェーブ読解（フリーズ＝最優先ガンク／スロープッシュ＝ダイブ準備／押し込み＝寄りテンポ）と介入3場面（キル後プッシュ補助・タワークラッシュ回収・敵フリーズ解除）。
+2. `K10`: JGマッチアップ3すくみ（ファーム型 vs ガンク型 vs インベイド型）＆ 縦割りジャングル（Vertical Jungling）の判断基準。
+3. `K11`: オブジェクト60秒前セットアップ（60〜45秒前リセット、45〜30秒前チョークポイント先取り、Turning vs Burning、バースト合算スマイト＆敵CC把握）。
+
+---
+
+### 🌲 【01_INTEL / 05_PILOT】2026年JGレート上げ ディープリサーチ ＆ 統合（12:55 JST）
+
+**概要**:
+Season 2026最新仕様（0:55湧き・2:55スカトル・Role Quest 35体討伐・ドラゴンHP+35%等）および海外トップコーチ（Agurin / PerryJG / Nathan Mott）・統計相関・コミュニティ議論を5軸でディープリサーチし、`01_INTEL` と `05_PILOT` へ統合した。
+
+1. **帝国ナレッジ統合（[`jg_tempo_and_clearing_law.md`](file:///d:/my_work/01_INTEL/concepts/jg_tempo_and_clearing_law.md)）**:
+   - 第5章として「2026年最新仕様補正・統計クラスタ基準（15分未満デス<1.5〜2、KP 50〜70%）・Agurin同期クロック・PerryJG 4原則・1キャンプ1回Fキー習慣」を追記。
+2. **パイロットAIコーチ反映（[`reference_items_catalog.json`](file:///d:/my_work/05_PILOT/src/data/reference_items_catalog.json), [`referenceSearch.ts`](file:///d:/my_work/05_PILOT/src/lib/referenceSearch.ts)）**:
+   - `K7`（2026年JG仕様＆統計クラスタ）、`K8`（Agurin同期クロック・PerryJG 4原則・1キャンプ1回Fキー）を追加し、関連キーワードを紐付け。JSON構文チェックおよび `npx tsc --noEmit` 通過。
+
+**再利用可能な3行ナレッジ**:
+1. 古いJGガイドの「1:30湧き・リーシュ確認・3:30スカトル」は2026年仕様（0:55湧き・2:55スカトル・35体クエスト）と乖離しているため、リサーチ時は必ずパッチ仕様との突合（Conflict Resolution）を行う。
+2. 勝率相関は単体指標（CS/分のみ等）ではなく「15分未満デス<1.5〜2 × 対面CSD@15優位 × KP 50〜70%」のクラスタで評価するとコーチング精度が上がる。
+3. キャンプAA/スキル硬直中の「1キャンプ1回Fキー」と「死にレーンのピンに釣られて2キャンプ残して歩かない」規律は、低〜中レートのJG勝率を最も手堅く引き上げる行動習慣である。
+
+---
+
+### 👑 【01_INTEL / 05_PILOT】Coach Kirei (@KireiLoL) Xスレッド全19件解析・ナレッジ統合（02:45 JST）
+
+**概要**:
+Coach Kirei（`@KireiLoL`）の最新スレッド・固定ポスト（13連投）・検索上位15件（計19件）をブラウザ経由で収集・解析し、帝国ナレッジおよび `05_PILOT` のAIコーチ動的RAGへ統合した。
+
+1. **帝国ナレッジ統合**:
+   - [`kirei_x_threads_master.md`](file:///d:/my_work/01_INTEL/_LOL/tactics/kirei_x_threads_master.md) を新規作成（中盤5ステップ、最初の3デス Micro/Macro 2軸レビュー、ELO別優先順位、80%反復法則、20%逆転法則、Lillia JG攻略、Patch 26.24/26.17/26.15 JG Tier評価）。
+   - [`challenger_mental_principles.md`](file:///d:/my_work/01_INTEL/_LOL/DNA/challenger_mental_principles.md) にランク上げ4原則・ティルト緊急リセット2問・2チャンププール論等を追記統合。
+2. **パイロットAIコーチ反映（[`reference_items_catalog.json`](file:///d:/my_work/05_PILOT/src/data/reference_items_catalog.json), [`referenceSearch.ts`](file:///d:/my_work/05_PILOT/src/lib/referenceSearch.ts)）**:
+   - `K1`〜`K6` の6件を追加し、ランク・復習・ティルト・プール・Lillia等のキーワードで自動参照されるよう紐付け。JSON構文チェックおよび `npx tsc --noEmit` 通過。
+
+**捨てた案**: `/api/knowledge/ingest`（単発ツイート→`matchup_sentinel` 保存）へ投入する案 → 連投スレッド・汎用マクロ/メンタル論には不向きなため、AIコーチが直接検索参照する `reference_items_catalog.json` ＋ `01_INTEL` 書庫への構造化統合を採用した。
+
+**再利用可能な3行ナレッジ**:
+1. Xの検索・過去タイムライン遡りはログイン必須だが、ログイン済みセッションまたは個別ポストURL直接指定であれば長文スレッド（「さらに表示」展開含む）を網羅回収できる。
+2. Kirei氏の復習理論は「最初の3デス」を Micro（脅威回避・操作）× Macro（ゴールド消費・最強の味方と行動・人数カウント）に分解する点で、AIコーチの自動診断プロンプトと非常に相性が良い。
+3. 汎用マクロやメンタル原則は `matchup_sentinel`（チャンプ別）ではなく `reference_items_catalog.json`（動的RAG）＋ `referenceSearch.ts` キーワードマップに追加することで全レーン・全チャンプの相談に即時反映できる。
+
+- `[要検証]`: `05_PILOT` の `/coach` 画面で「ティルトしそう」「最初の3デスの振り返り」「リリアのコツ」等を質問し、`K1`〜`K6` がソース引用されるか実機確認。
+- `[継続ウォッチ]`: Kirei氏の新規Xスレッド（パッチ更新時のTier表やマクロ投稿）の定期取り込み。
+- `[発信候補]`: 「14期連続チャレンジャーが教える最初の3デス復習法＆ティルト緊急リセット2問」のnote記事・Xスレッド化。
+
+---
+
 ## 📅 2026-12-16（火）
 
 ### ⭐ 【03_SYSTEMS】定期カード「気になる」を⭐へ統一 ＆「途中参加」表記簡潔化（21:24 JST）
