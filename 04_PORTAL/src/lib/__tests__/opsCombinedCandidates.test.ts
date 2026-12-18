@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeLowerBaseCandidates,
   extractCurrentSatParticipantIds,
-} from '../opsCombinedCandidates.ts';
+} from '../opsCombinedCandidates';
 
 test('extractCurrentSatParticipantIds: 直近7日の土曜ログからJOIN/PROXY_ADDの現在参加者を復元する', () => {
   const nowMs = Date.parse('2026-12-19T12:00:00+09:00');
