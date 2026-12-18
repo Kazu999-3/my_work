@@ -1,5 +1,36 @@
 ## 📅 2026-12-19（土）
 
+### 🤖 【03_SYSTEMS】Discord Bot プロフィール説明文の9コマンド同期確認・更新（04:48 JST）
+
+**概要**:
+Discord Bot プロフィール説明文（About Me）の反映状態を確認し、未更新だったため [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js) L195 と同一の全9コマンド表記へ更新・検証した。
+
+1. **状態確認 ＆ 原因**:
+   - `GET https://discord.com/api/v10/applications/@me` で確認したところ、初期状態では旧文面（`コマンドは /recruit /welcome /stats /lane /ign など`）のままだった（ワンショットエンドポイント `/sync-bot-description` が未実行だったこと、およびローカル環境変数に `BOT_WORKER_URL` が未設定で Worker 経由実行ができなかったため）。
+2. **更新 ＆ 検証結果**:
+   - `PATCH https://discord.com/api/v10/applications/@me`（HTTP 200）で [`index.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/index.js) 定義の最新文面へ更新。
+   - 更新後 `GET /applications/@me`（HTTP 200）にて9コマンド（`/welcome`, `/ign`, `/lane`, `/recruit`, `/stats`, `/ranking`, `/coins`, `/casino`, `/tip`）すべてが含まれていることを確認（`missing commands: []`）。
+
+---
+
+### 🗄️ 【DB / 05_PILOT】`148_coach_missions_unify.sql` 本番適用確認（04:45 JST）
+
+**概要**:
+`04_PORTAL/supabase/migrations/148_coach_missions_unify.sql` の本番 Supabase への適用状態と `coach_missions` の実データを確認した。
+
+1. **本番適用状態（GitHub Actions `Supabase Migrations`）**:
+   - コミット `509da5d` の push 時に `migrate.yml`（Run ID: `50329401564` / `2026-12-18T15:41:51Z`）が成功し、`_migrations` テーブルへ `148_coach_missions_unify.sql`（`applied_at: 2026-12-18T15:42:06.428822+00:00`）として適用済みであることを確認。
+2. **`coach_missions` 実データ確認**:
+   - 総件数: **7件**（新カラム `source_type` / `evidence_summary` / `evidence_ref` / `action_rule` / `effect_delta` / `effect_measured_at` がすべて存在、既存7件は `source_type = 'auto_benchmark'`）。
+   - `status = 'active'` のミッションが `Kazu#4036`（ID: 7 / `vision_per_min`）および `Kazurin#4036`（ID: 4 / `control_wards_bought`）に各1件存在することを確認。
+   - （補足）本番 `/api/coach/mission` への直接 Bearer 呼び出しは `05_PILOT/src/proxy.ts` の Cookie 認証仕様により HTTP 401 となるため、ブラウザのログイン状態での表示確認は `[要検証]` とする。
+3. **ロールバック手順（問題発生時）**:
+   - `ALTER TABLE public.coach_missions DROP COLUMN IF EXISTS effect_measured_at, DROP COLUMN IF EXISTS effect_delta, DROP COLUMN IF EXISTS action_rule, DROP COLUMN IF EXISTS evidence_ref, DROP COLUMN IF EXISTS evidence_summary, DROP COLUMN IF EXISTS source_type;` および `DELETE FROM public._migrations WHERE name = '148_coach_missions_unify.sql';`。
+
+- `[要検証]`: 05_PILOT 本番の試合前画面（`/pregame`）にログインした状態でミッション1件が表示されることの実機目視確認。
+
+---
+
 ### ⭐ 【03_SYSTEMS / 04_PORTAL】「⭐気になる」個別案内チャンネル優先送信 ＆ MMRソフト再測定削除（04:28 JST）
 
 **概要**:
