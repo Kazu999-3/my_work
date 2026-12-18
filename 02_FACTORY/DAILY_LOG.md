@@ -1,5 +1,31 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】ktm_rules_copy.mjs の型定義追加（tsc --noEmit 対応）（03:24 JST）
+
+**概要**:
+CI `portal-test` の `npx tsc --noEmit` 失敗原因となっていた `04_PORTAL/src/lib/ktm_rules_copy.mjs` への型定義不足を解消するため、Portal 側にも型定義ファイルを追加した。
+
+1. **型定義ファイルの追加**:
+   - `shared/ktm_rules_copy.d.ts` を参考に [`04_PORTAL/src/lib/ktm_rules_copy.d.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/ktm_rules_copy.d.ts) を作成。
+   - `04_PORTAL/src/lib/ktm_rules_copy.mjs` に含まれる `COMBINED_BASE_UPPER_LABEL` / `COMBINED_BASE_LOWER_LABEL` も `KTM_RULE_CONSTANTS` の型定義に反映。
+2. **他の tsc 失敗要因の確認**:
+   - `04_PORTAL/src/lib/__tests__/opsCombinedCandidates.test.ts` は `../opsCombinedCandidates.ts` のみを import しており、`shared` 参照なし。
+   - `04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` は `.mjs` であり `04_PORTAL/tsconfig.json` の `include` 対象外。
+3. **検証結果**:
+   - `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs`: **1/1 PASS**
+   - `node --test 04_PORTAL/src/lib/__tests__/opsCombinedCandidates.test.ts`: **2/2 PASS**
+
+**再利用可能な3行ナレッジ**:
+1. `.mjs` モジュールを `strict: true` な TypeScript プロジェクトから import する場合は、同名の `.d.ts` を隣に配置しないと `tsc --noEmit` で型解決エラーになる。
+2. 正本をコピー配置する際は `.mjs` だけでなく `.d.ts` の定数追加（例: `COMBINED_BASE_UPPER_LABEL` 等）も同期させる必要がある。
+3. `04_PORTAL/tsconfig.json` の `include` は `**/*.ts`, `**/*.tsx`, `**/*.mts` であり、`.mjs` テストは対象外となる。
+
+- `[要検証]`: CI `portal-test` での `npx tsc --noEmit` 通過確認。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ### 🛠️ 【04_PORTAL】CI portal-test / Vercel ビルド失敗の修正（ktm_rules_copy.mjs の Portal 内配置）（03:18 JST）
 
 **概要**:
