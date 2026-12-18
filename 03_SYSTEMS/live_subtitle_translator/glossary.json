@@ -212,7 +212,20 @@
     "Zilean": "ジリアン",
     "Zoe": "ゾーイ",
     "Zyra": "ザイラ",
-    "Lilia": "リリア"
+    "Lilia": "リリア",
+    "Evelyn": "イブリン",
+    "Jace": "ジェイス",
+    "Echo": "エコー",
+    "Niko": "ニーコ",
+    "Hecrem": "ヘカリム",
+    "Kazix": "カ＝ジックス",
+    "Lily": "リリア",
+    "Lili": "リリア",
+    "Thalia": "タリヤ",
+    "Sivana": "シヴァーナ",
+    "Zara": "ザイラ",
+    "Rukong": "ウーコン",
+    "Etrox": "エイトロックス"
   },
   "items": {
     "<rarityLegendary>Death's Daughter</rarityLegendary><br><subtitleLeft><silver>500 Silver Serpents</silver></subtitleLeft>": "<rarityLegendary>死の女神</rarityLegendary><br><subtitleLeft><silver>500シルバーサーペント</silver></subtitleLeft>",
@@ -817,7 +830,14 @@
     "Dive": "タワーダイブ",
     "Priority": "主導権",
     "Wave": "ウェーブ",
-    "Ultimates": "アルティメット"
+    "Ultimates": "アルティメット",
+    "Crab": "スカトルクラブ",
+    "Gribbies": "ヴォイドグラブ",
+    "Grubbies": "ヴォイドグラブ",
+    "Scaling": "スケーリング",
+    "Sidelane": "サイドレーン",
+    "Midlaner": "ミッドレーナー",
+    "Smites": "スマイト"
   },
   "post_replacements": {
     "ライアンドリーの苦悶": "ライアンドリーの仮面",

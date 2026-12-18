@@ -21,6 +21,29 @@
 - `Ultimates` → アルティメット（`terms`）
 - `Liandry` → ライアンドリーの仮面（`items`）
 
+### 追加済み（第2弾: 20件 / 2026-12-19）
+
+- `Evelyn` → イブリン（`champions`）
+- `Crab` → スカトルクラブ（`terms`）
+- `Gribbies` → ヴォイドグラブ（`terms`）
+- `Grubbies` → ヴォイドグラブ（`terms`）
+- `Jace` → ジェイス（`champions`）
+- `Echo` → エコー（`champions`）
+- `Niko` → ニーコ（`champions`）
+- `Scaling` → スケーリング（`terms`）
+- `Sidelane` → サイドレーン（`terms`）
+- `Hecrem` → ヘカリム（`champions`）
+- `Kazix` → カ＝ジックス（`champions`）
+- `Lily` → リリア（`champions`）
+- `Lili` → リリア（`champions`）
+- `Thalia` → タリヤ（`champions`）
+- `Sivana` → シヴァーナ（`champions`）
+- `Midlaner` → ミッドレーナー（`terms`）
+- `Smites` → スマイト（`terms`）
+- `Zara` → ザイラ（`champions`）
+- `Rukong` → ウーコン（`champions`）
+- `Etrox` → エイトロックス（`champions`）
+
 ## 出現回数 上位100語（縮約形・一般英単語除外）
 
 | 順位 | 語句 | 出現回数 | 例文（原文 / 訳文） |
