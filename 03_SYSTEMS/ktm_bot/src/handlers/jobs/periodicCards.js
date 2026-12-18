@@ -8,6 +8,7 @@ import { computeDayStatus, getDayDef, detectDayKey, extractEntryLines, extractDi
 import { cleanupStaleAdhocRecruitments } from './maintenance.js';
 import { getRecruitmentByMessageId, fetchActiveParticipants, buildDisplayLinesFromDb, fetchPlayerRowsMap, fetchInterestedUsers } from '../../utils/recruitmentLedger.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
+import { fetchGuildEmojiMap } from '../../utils/guildEmojis.js';
 
 // 週末の定期募集カード（投稿・受付終了・旧形式からの移行・リセット・集計）と古いリマインドの掃除
 // 2026-10-07: handlers/scheduled.js（1,441行）から分割。処理は分割前と同じ。
@@ -568,9 +569,12 @@ export async function loadDayRecruitmentSummary(env, target, messages) {
     }
 
     if (recruitmentRow) {
-      const activeParticipants = await fetchActiveParticipants(env, recruitmentRow.id);
+      const [activeParticipants, emojiMap] = await Promise.all([
+        fetchActiveParticipants(env, recruitmentRow.id),
+        fetchGuildEmojiMap(env),
+      ]);
       const playerMap = await fetchPlayerRowsMap(env, activeParticipants.map((p) => p.discord_id));
-      const dbLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def);
+      const dbLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def, emojiMap);
 
       return {
         target,

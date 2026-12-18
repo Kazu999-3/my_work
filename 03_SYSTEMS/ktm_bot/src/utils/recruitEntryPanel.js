@@ -6,6 +6,7 @@ import { createRecruitment } from './recruitPermission.js';
 import { getPlayerActiveMark } from './ktmRank.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from './recruitmentLedger.js';
+import { fetchGuildEmojiMap } from './guildEmojis.js';
 
 export const RECRUIT_ENTRY_PANEL_KEY = 'recruit_entry_panel';
 
@@ -331,9 +332,10 @@ export async function postAdhocRecruitmentCard(env, {
     lanes,
   };
 
+  const emojiMap = await fetchGuildEmojiMap(env);
   const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, botToken, 'POST', {
     content: createMessageContent(metadata),
-    embeds: [createRecruitEmbed(metadata)],
+    embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
     components: createRecruitButtons(metadata),
   });
 

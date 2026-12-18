@@ -163,12 +163,30 @@ const RANK_LINE_PATTERN = new RegExp(
   'i'
 );
 
+// 絵文字形式 (<:rank_silver:123>) → 正規化4大ランク
+const EMOJI_RANK_TO_TIER_GROUP = {
+  rank_diamond: 'プラチナ',
+  rank_emerald: 'プラチナ',
+  rank_platinum: 'プラチナ',
+  rank_gold: 'ゴールド',
+  rank_silver: 'シルバー',
+  rank_bronze: 'ブロンズ',
+  rank_iron: 'ブロンズ',
+};
+
 /** 行から正規化した4大ランク（ブロンズ・シルバー・ゴールド・プラチナ）を取得 */
 export function getNormalizedTier(line) {
-  const match = (line || '').match(RANK_LINE_PATTERN);
-  if (!match) return 'シルバー';
-  const key = RANK_WORD_TO_KEY[match[1]] || RANK_WORD_TO_KEY[match[1].toUpperCase()];
-  return TIER_GROUP[key] || 'シルバー';
+  const str = line || '';
+  const match = str.match(RANK_LINE_PATTERN);
+  if (match) {
+    const key = RANK_WORD_TO_KEY[match[1]] || RANK_WORD_TO_KEY[match[1].toUpperCase()];
+    return TIER_GROUP[key] || 'シルバー';
+  }
+  const emojiMatch = str.match(/<a?:(rank_[a-z]+):\d+>/i);
+  if (emojiMatch) {
+    return EMOJI_RANK_TO_TIER_GROUP[emojiMatch[1].toLowerCase()] || 'シルバー';
+  }
+  return 'シルバー';
 }
 
 export function isSingleMatch(line) {
@@ -267,6 +285,14 @@ const ROLE_SORT_ORDER = {
   SUPPORT: 5,
 };
 
+const EMOJI_ROLE_TO_LANE = {
+  role_top: 'TOP',
+  role_jg: 'JG',
+  role_mid: 'MID',
+  role_adc: 'ADC',
+  role_sup: 'SUP',
+};
+
 /** 行から第一希望レーンのソート順を取得（TOP:1, JG:2, MID:3, ADC/BOT:4, SUP:5, おまかせ:6） */
 export function getLaneOrder(rawLine) {
   const line = rawLine || '';
@@ -275,6 +301,12 @@ export function getLaneOrder(rawLine) {
   if (shortMatch) {
     const r1 = shortMatch[1]?.toUpperCase();
     if (ROLE_SORT_ORDER[r1]) return ROLE_SORT_ORDER[r1];
+  }
+  // 絵文字形式 <:role_top:123>
+  const emojiMatch = line.match(/<a?:(role_[a-z]+):\d+>/i);
+  if (emojiMatch) {
+    const lane = EMOJI_ROLE_TO_LANE[emojiMatch[1].toLowerCase()];
+    if (lane && ROLE_SORT_ORDER[lane]) return ROLE_SORT_ORDER[lane];
   }
   // 旧形式 【第1: TOP ...】
   const p1 = line.match(/第1:\s*([A-Za-z]+)/)?.[1]?.toUpperCase();
@@ -299,6 +331,10 @@ export function extractPlayerLanes(rawLine) {
   const old = line.match(/第1:\s*([A-Za-z]+)[^】]*?第2:\s*([A-Za-z]+)/);
   if (old) { add(old[1]); add(old[2]); return lanes; }
   for (const m of line.matchAll(/【([A-Za-z]+)(?:\/([A-Za-z]+))?】/g)) { add(m[1]); add(m[2]); }
+  for (const m of line.matchAll(/<a?:(role_[a-z]+):\d+>/gi)) {
+    const lane = EMOJI_ROLE_TO_LANE[m[1].toLowerCase()];
+    if (lane) lanes.add(lane);
+  }
   return lanes;
 }
 

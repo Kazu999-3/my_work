@@ -5,6 +5,7 @@ import {
   sortEntryLinesByLane,
 } from '../utils/recruitmentStatus.js';
 import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
+import { formatSingleRoleIcon, formatLaneBadges } from '../utils/guildEmojis.js';
 import { parseStartTime } from '../utils/helpers.js';
 
 function formatRankConditionLine(rankCondition) {
@@ -37,7 +38,7 @@ function renderProgressBar(current, max) {
  * @param {object} metadata 募集メタデータ
  * @param {string} [tierLine] レート帯の内訳
  */
-export function createRecruitEmbed(metadata, tierLine) {
+export function createRecruitEmbed(metadata, tierLine, emojiMap = null) {
   const isCustom = metadata.mode === 'カスタム';
   const maxCount = metadata.maxCount || (isCustom ? 10 : 5);
   const currentCount = metadata.joined.length;
@@ -89,14 +90,14 @@ export function createRecruitEmbed(metadata, tierLine) {
       name: `👤 募集主: ${ownerName}`,
       ...(metadata.ownerAvatarUrl ? { icon_url: metadata.ownerAvatarUrl } : {}),
     },
-    description: bannerText + renderRoles(metadata) + (tierLine ? `\n\n${tierLine}` : '') + customGuide,
+    description: bannerText + renderRoles(metadata, emojiMap) + (tierLine ? `\n\n${tierLine}` : '') + customGuide,
     color: isFull ? RECRUITMENT_COLORS.confirmed : (isAlmostFull ? 0xe67e22 : RECRUITMENT_COLORS.recruiting),
     thumbnail: { url: pixelUrl },
     timestamp: metadata.createdAt || new Date().toISOString()
   };
 }
 
-export function renderRoles(data) {
+export function renderRoles(data, emojiMap = null) {
   const isCustom = data.mode === 'カスタム';
   const icons = { Top: '🛡️', Jg: '⚔️', Mid: '🧙', Adc: '🏹', Sup: '🩹' };
   let lines = [];
@@ -109,18 +110,21 @@ export function renderRoles(data) {
     lines.push("🟦 **希望ポジション (ROLES)**");
     ['Top', 'Jg', 'Mid', 'Adc', 'Sup'].forEach(r => {
       const pId = data.roles ? data.roles[r] : null;
-      lines.push(`${icons[r]} **${r}**: ${pId ? `<@${pId}>${getIgn(pId)}${getMark(pId)}` : "🟩 **空き**"}`);
+      const roleIcon = formatSingleRoleIcon(r, emojiMap, icons[r]);
+      lines.push(`${roleIcon} **${r}**: ${pId ? `<@${pId}>${getIgn(pId)}${getMark(pId)}` : "🟩 **空き**"}`);
     });
     const pooled = data.joined.filter(id => !(data.roles && Object.values(data.roles).includes(id)));
     if (pooled.length > 0) {
-      lines.push('🎲 **FILL**:');
+      const fillIcon = formatSingleRoleIcon('FILL', emojiMap, '🎲');
+      lines.push(`${fillIcon} **FILL**:`);
       pooled.forEach(id => lines.push(`　<@${id}>${getIgn(id)}${getMark(id)}`));
     }
   } else {
     lines.push(`👥 **参加メンバー一覧 (${data.joined.length}/${data.maxCount || (isCustom ? 10 : 5)}人)**`);
     const getLaneBadge = (id) => {
       if (!isCustom || !data.lanes || !data.lanes[id] || data.lanes[id] === 'ALL') return '';
-      return ` 【${data.lanes[id]}】`;
+      const parts = String(data.lanes[id]).split('/').map((s) => s.trim()).filter(Boolean);
+      return formatLaneBadges(parts[0] || '', parts[1] || '', emojiMap);
     };
     data.joined.forEach((id, i) => lines.push(`\`${String(i + 1).padStart(2, '0')}.\` <@${id}>${getIgn(id)}${getMark(id)}${getLaneBadge(id)}`));
     const targetMax = data.maxCount || (isCustom ? 10 : 5);

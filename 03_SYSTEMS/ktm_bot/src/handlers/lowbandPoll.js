@@ -14,6 +14,7 @@ import {
 } from '../utils/recruitmentLedger.js';
 import { fetchRecentBotMessages, findDayCard } from './jobs/periodicCards.js';
 import { getDayDef, resolveWeekendTargets } from '../utils/recruitmentStatus.js';
+import { fetchGuildEmojiMap } from '../utils/guildEmojis.js';
 import { applyDayCardState, buildDayRecruitComponents } from '../ui/embeds.js';
 import { recordRecruitmentActivity } from '../utils/recruitmentAudit.js';
 
@@ -540,12 +541,15 @@ export async function handleLowbandPollButtons(interaction, env, ctx, { customId
         });
 
         const def = getDayDef('sat');
-        const activeParticipants = await fetchActiveParticipants(env, recruitment.id);
+        const [activeParticipants, emojiMap] = await Promise.all([
+          fetchActiveParticipants(env, recruitment.id),
+          fetchGuildEmojiMap(env),
+        ]);
         const playerMap = await fetchPlayerRowsMap(env, activeParticipants.map((p) => p.discord_id));
         if (playerRow && !playerMap.has(String(userId))) {
           playerMap.set(String(userId), playerRow);
         }
-        const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def);
+        const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def, emojiMap);
         const interestedUsers = await fetchInterestedUsers(env, recruitment.id).catch(() => []);
         const updatedEmbed = { ...satCard.embeds?.[0] };
         const stateRes = applyDayCardState(updatedEmbed, 'sat', nextLines, {

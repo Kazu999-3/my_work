@@ -7,6 +7,7 @@ import { createRecruitment } from '../utils/recruitPermission.js';
 import { getTierEmoji, getPlayerActiveMark } from '../utils/ktmRank.js';
 import { recordParticipant, fetchPlayerRowsMap, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
 import { getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
+import { fetchGuildEmojiMap } from '../utils/guildEmojis.js';
 
 export function handleRecruitDirect(interaction, env, ctx) {
   const options = interaction.data.options || [];
@@ -133,11 +134,12 @@ export function handleRecruitDirect(interaction, env, ctx) {
                 mergedMeta.igns[id] = String(pRow.ign).trim();
               }
             }
+            const emojiMap = await fetchGuildEmojiMap(env);
             await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
               method: 'PATCH',
               headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                embeds: [createRecruitEmbed(mergedMeta)],
+                embeds: [createRecruitEmbed(mergedMeta, undefined, emojiMap)],
               }),
               signal: AbortSignal.timeout(8_000),
             });

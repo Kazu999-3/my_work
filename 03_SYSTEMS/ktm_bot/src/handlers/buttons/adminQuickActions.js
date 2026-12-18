@@ -5,6 +5,7 @@ import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '
 import { notifyAdminError } from '../../utils/alert.js';
 import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
 import { buildRecruitPresetPickerPayload } from '../../utils/recruitEntryPanel.js';
+import { fetchGuildEmojiMap } from '../../utils/guildEmojis.js';
 
 // 管理メニュー・クイック募集・MMR初期化・勝敗ボタン
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -82,8 +83,9 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
     ctx.waitUntil((async () => {
       const { patchInteractionResponse } = await import('../../utils/api.js');
       try {
+        const emojiMap = await fetchGuildEmojiMap(env);
         const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, botToken, "POST", {
-          content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata)
+          content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata)
         });
 
         // ⚠️ 2026-09-29 是正: 以前は成否を確認せず、無条件に「⚡ 投下しました！」を返していた。

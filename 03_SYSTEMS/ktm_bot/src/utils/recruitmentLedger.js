@@ -8,6 +8,7 @@
 import { fetchSupabase, fetchSupabaseAll } from './supabase.js';
 import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge, getPlayerActiveMark } from './ktmRank.js';
 import { RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier } from './recruitmentStatus.js';
+import { formatRankBadge, formatLaneBadges } from './guildEmojis.js';
 
 export const BAND_BOUNDARY_MMR = 1450;
 export const PLAYER_SELECT = 'discord_id,mmr,mmr_top,mmr_jg,mmr_mid,mmr_adc,mmr_sup,role_preferences,name,ign,games_top,games_jg,games_mid,games_adc,games_sup,metadata,allow_higher,tier_promotion_pref,allow_lower_support';
@@ -162,7 +163,7 @@ export async function fetchActiveParticipants(env, recruitmentId) {
 /**
  * 1人の参加者レコードから名簿表示行（- <@id> 🟢フル ...）を生成する
  */
-export function formatParticipantDisplayLine(participant, playerRow, def) {
+export function formatParticipantDisplayLine(participant, playerRow, def, emojiMap = null) {
   const discordId = participant.discord_id;
   const style = participant.style;
 
@@ -180,13 +181,11 @@ export function formatParticipantDisplayLine(participant, playerRow, def) {
   if (def.showRank) {
     const tierName = participant.rank_tier;
     if (tierName) {
-      const shortName = RANK_SHORT_JP_MAP[tierName] || RANK_JP_MAP[tierName] || tierName;
-      rankStr = ` 【${shortName}】`;
+      rankStr = formatRankBadge(tierName, emojiMap);
     } else if (playerRow) {
       const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
       if (tier?.name) {
-        const shortName = RANK_SHORT_JP_MAP[tier.name] || RANK_JP_MAP[tier.name] || tier.name;
-        rankStr = ` 【${shortName}】`;
+        rankStr = formatRankBadge(tier.name, emojiMap);
       }
     }
   }
@@ -196,9 +195,9 @@ export function formatParticipantDisplayLine(participant, playerRow, def) {
   const p1 = participant.primary_lane;
   const p2 = participant.secondary_lane;
   if (p1 && p2) {
-    lanePrefStr = ` 【${p1}/${p2}】`;
+    lanePrefStr = formatLaneBadges(p1, p2, emojiMap);
   } else if (p1) {
-    lanePrefStr = ` 【${p1}】`;
+    lanePrefStr = formatLaneBadges(p1, '', emojiMap);
   }
 
   // 指示文42: 中初級帯の参加者行に、繰り上げ拒否（tier_promotion_pref='never'）の人だけ「（上の帯NG）」を付与
@@ -228,12 +227,12 @@ export function formatParticipantDisplayLine(participant, playerRow, def) {
 /**
  * DBの参加者一覧と名簿情報から、カード描画用の entryLines 配列を生成する
  */
-export function buildDisplayLinesFromDb(participants, playerRowsMap, def) {
+export function buildDisplayLinesFromDb(participants, playerRowsMap, def, emojiMap = null) {
   return (participants || []).map((p) => {
     const playerRow = playerRowsMap instanceof Map
       ? (playerRowsMap.get(p.discord_id) || null)
       : (playerRowsMap?.[p.discord_id] || null);
-    return formatParticipantDisplayLine(p, playerRow, def);
+    return formatParticipantDisplayLine(p, playerRow, def, emojiMap);
   });
 }
 

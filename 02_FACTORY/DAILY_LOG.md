@@ -1,5 +1,32 @@
 ## 📅 2026-12-18（金）
 
+### 🎨 【03_SYSTEMS】募集カード（定期・都度）のランク・ロール表示のカスタム絵文字化（19:52 JST）
+
+**概要**:
+Discord サーバー絵文字（`rank_iron`〜`rank_diamond`, `role_top`〜`role_fill` の13種）を名前で解決し、定期カスタム・都度募集カードの両方でランク・希望ロールを絵文字表示化する対応と、読み戻しパーサーの互換性対応を実装した。
+
+1. **ギルド絵文字解決 ＆ フォールバック（[`guildEmojis.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/guildEmojis.js)）**:
+   - `fetchGuildEmojiMap` で `GET /guilds/{guildId}/emojis` から名前キーの Map を取得（10分インメモリキャッシュ、失敗時・未登録時は空 Map へ安全フォールバック）。絵文字IDのハードコードなし。
+   - `formatRankBadge`（`rank_*` があれば `<:rank_*:id>`、マスター以上・未登録時は従来の `【シル】` 等）、`formatLaneBadges`（`role_*` が揃えば `<:role_top:id>/<:role_mid:id>`、ALL は `role_fill`、未登録時は `【TOP/MID】` 等）、`formatSingleRoleIcon` を実装。
+2. **定期カード読み戻しパーサー互換性（[`recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js)）**:
+   - `getNormalizedTier`, `getLaneOrder`, `extractPlayerLanes` が従来の `【...】` テキスト形式に加えて `<:rank_*:id>` / `<:role_*:id>` 絵文字形式も正しく読み戻せるよう拡張。`（上の帯NG）` 等の他表示は非変更。
+3. **定期・都度カードへの適用**:
+   - [`recruitmentLedger.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentLedger.js), [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js), [`periodicCards.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/periodicCards.js), [`lowbandPoll.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/lowbandPoll.js) で定期カード生成・更新時に `emojiMap` を注入。
+   - [`embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js), [`commands.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/commands.js), [`modals.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/modals.js), [`recruitCard.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js), [`adminQuickActions.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/adminQuickActions.js), [`recruitEntryPanel.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitEntryPanel.js) で都度募集カードのノーマルアイコン・FILL・カスタムレーン表記を絵文字対応。
+4. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: 全 `src/**/*.js` `node --check` 通過、[`guildEmojis.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/guildEmojis.test.mjs) を含む `_tests_v3/*.test.mjs` **48/48 PASS**。
+
+**再利用可能な3行ナレッジ**:
+1. カスタム絵文字はコードにIDを直書きせず `GET /guilds/{id}/emojis`＋TTLキャッシュで名前解決すると、絵文字の差し替えや未登録サーバーでのテスト・フォールバックが容易になる。
+2. 定期カードのように表示テキストが参加データを兼ねるUIでは、描画側の絵文字化と同時にパーサー（`getNormalizedTier` / `getLaneOrder` / `extractPlayerLanes`）を「絵文字形式＋従来テキスト形式」の両対応にしないと帯判定やレーン順が壊れる。
+3. `handleRecruitDirect` のような同期返却契約を持つスラッシュコマンドハンドラは、`async` に変えると即時応答や既存テスト契約を壊すため、元の同期返却を保ったまま `waitUntil` 内の `PATCH` で絵文字・バッジを反映するのが安全。
+
+- `[要検証]`: Discord サーバーへ13種のカスタム絵文字が登録された状態で、定期・都度カードの参加ボタンを押し、絵文字表示と帯分け・レーン順が正しく動くことの実機確認。
+- `[継続ウォッチ]`: ギルド絵文字キャッシュのTTL（10分）や API レート制限への影響。
+- `[発信候補]`: なし（UI視認性改善）。
+
+---
+
 ### 📅 【03_SYSTEMS】初中級チャット向け 日程仮押さえアンケート（`/lowband-poll`）＆ 一斉参加機能実装（19:05 JST）
 
 **概要**:

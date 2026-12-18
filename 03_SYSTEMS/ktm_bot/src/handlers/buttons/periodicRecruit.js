@@ -9,6 +9,7 @@ import { cleanupOldReminderMessages } from '../scheduled.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
+import { fetchGuildEmojiMap, formatRankBadge, formatLaneBadges } from '../../utils/guildEmojis.js';
 import {
   getRecruitmentByMessageId,
   recordParticipant,
@@ -73,7 +74,7 @@ function readDayEntryLines(embed) {
 }
 
 /** 名簿行の「経験バッジ・ランク（土曜のみ）・希望レーン」部分。playerRow が無い（未登録）時は 🔰 だけ */
-function buildEntrySuffix(playerRow, def) {
+function buildEntrySuffix(playerRow, def, emojiMap = null) {
   const expBadge = getPlayerExperienceBadge(playerRow);
   const expBadgeStr = expBadge?.tier === 'new' ? ' 🔰' : expBadge?.tier === 'light' ? ' 🌱' : '';
 
@@ -83,8 +84,7 @@ function buildEntrySuffix(playerRow, def) {
   if (def.showRank && playerRow) {
     const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
     if (tier && tier.name) {
-      const shortName = RANK_SHORT_JP_MAP[tier.name] || RANK_JP_MAP[tier.name] || tier.name;
-      rankStr = ` 【${shortName}】`;
+      rankStr = formatRankBadge(tier.name, emojiMap);
     }
   }
 
@@ -106,9 +106,9 @@ function buildEntrySuffix(playerRow, def) {
       // 第1希望が ALL ならどのレーンでも希望どおり扱いで、第2希望はチーム分けで使われないので出さない
       if (p2 === p1 || p1 === 'ALL') p2 = '';
       if (p1 && p2) {
-        lanePrefStr = ` 【${p1}/${p2}】`;
+        lanePrefStr = formatLaneBadges(p1, p2, emojiMap);
       } else if (p1 || p2) {
-        lanePrefStr = ` 【${p1 || p2}】`;
+        lanePrefStr = formatLaneBadges(p1 || p2, '', emojiMap);
       }
     }
   } catch (e) {
@@ -148,7 +148,7 @@ function buildEntrySuffix(playerRow, def) {
 // 部屋分け（最多の帯を基準に出場対象・観戦を分ける）が古い値で行われていた。
 // 参加形態のタグ（⏱️【1戦のみ】等）は行頭にあり、ここでは <@id> より後ろだけを書き換えるので消えない。
 // 押した本人の行（「🟢フル」等が <@id> の直後に付いた組み立て直後の行）は最新なので触らない。
-async function refreshEntryLines(env, lines, def) {
+async function refreshEntryLines(env, lines, def, emojiMap = null) {
   const tailRe = /<@(\d+)>(.*)$/;
   const ids = [...new Set(lines.map((l) => l.match(tailRe)?.[1]).filter(Boolean))];
   if (ids.length === 0) return { lines, playerMap: new Map() };
@@ -160,7 +160,7 @@ async function refreshEntryLines(env, lines, def) {
     if (/フル|1戦のみ|途中参加|観戦/.test(m[2])) return l;
     const row = byId.get(m[1]);
     if (!row) return l; // 未登録の人は 🔰 のまま
-    const { expBadgeStr, rankStr, lanePrefStr, promotionPrefStr } = buildEntrySuffix(row, def);
+    const { expBadgeStr, rankStr, lanePrefStr, promotionPrefStr } = buildEntrySuffix(row, def, emojiMap);
     return l.replace(tailRe, `<@${m[1]}>${expBadgeStr}${rankStr}${lanePrefStr}${promotionPrefStr || ''}`);
   });
   return { lines: updatedLines, playerMap: byId };
@@ -322,7 +322,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
               const playerMap = await fetchPlayerRowsMap(env, activeParticipants.map((p) => p.discord_id));
               const updatedRow = { ...playerRow, tier_promotion_pref: nextPref, allow_higher: nextPref !== 'never' };
               playerMap.set(String(userId), updatedRow);
-              const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def);
+              const emojiMap = await fetchGuildEmojiMap(env);
+              const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def, emojiMap);
               const interestedUsers = await fetchInterestedUsers(env, recruitment.id).catch(() => []);
               const stateRes = applyDayCardState(targetEmbed, 'sat', nextLines, {
                 playerMap,
@@ -384,12 +385,13 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
         const msgId = interaction.message.id;
         const channelId = interaction.channel_id;
 
-        const [msgRes, playerRow, recruitment] = await Promise.all([
+        const [msgRes, playerRow, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
             headers: { "Authorization": `Bot ${botToken}` }
           }),
           fetchPlayerRow(env, userId).catch(() => null),
           getRecruitmentByMessageId(env, msgId).catch(() => null),
+          fetchGuildEmojiMap(env),
         ]);
 
         if (!msgRes.ok) return;
@@ -417,7 +419,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           if (playerRow && !playerMap.has(userId)) {
             playerMap.set(userId, playerRow);
           }
-          const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def);
+          const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def, emojiMap);
           const interestedUsers = await fetchInterestedUsers(env, recruitment.id).catch(() => []);
           const stateRes = applyDayCardState(targetEmbed, dayKey, nextLines, {
             playerMap,
@@ -439,12 +441,12 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             return;
           }
 
-          const { expBadgeStr, rankStr, lanePrefStr } = buildEntrySuffix(playerRow, def);
+          const { expBadgeStr, rankStr, lanePrefStr } = buildEntrySuffix(playerRow, def, emojiMap);
           const entryLine = `- ${userMention} 🟢フル${expBadgeStr}${rankStr}${lanePrefStr}`;
           const nextLines = currentLines.filter((l) => !l.includes(userMention));
           nextLines.push(entryLine);
 
-          const { lines: healedLines, playerMap } = await refreshEntryLines(env, nextLines, def);
+          const { lines: healedLines, playerMap } = await refreshEntryLines(env, nextLines, def, emojiMap);
           if (playerRow && !playerMap.has(userId)) {
             playerMap.set(userId, playerRow);
           }
@@ -538,7 +540,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
         const msgId = interaction.message.id;
         const channelId = interaction.channel_id;
 
-        const [msgRes, playerRow, recruitment] = await Promise.all([
+        const [msgRes, playerRow, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
             headers: { "Authorization": `Bot ${botToken}` }
           }),
@@ -546,6 +548,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             // 読み込み失敗は undefined（未登録の null と区別し、🔰 を書き込まない）
             .catch((e) => { console.warn('join_periodic: 名簿取得に失敗:', e); return undefined; }),
           getRecruitmentByMessageId(env, msgId).catch(() => null),
+          fetchGuildEmojiMap(env),
         ]);
         const lookupFailed = playerRow === undefined;
 
@@ -562,7 +565,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           const playerMapBefore = await fetchPlayerRowsMap(env, activeBefore.map((p) => p.discord_id));
           if (playerRow && !playerMapBefore.has(userId)) playerMapBefore.set(userId, playerRow);
           prevPlayerMap = playerMapBefore;
-          currentLines = buildDisplayLinesFromDb(activeBefore, playerMapBefore, def);
+          currentLines = buildDisplayLinesFromDb(activeBefore, playerMapBefore, def, emojiMap);
           existingLine = currentLines.find((l) => l.includes(userMention));
           const existingParticipant = activeBefore.find((p) => p.discord_id === userId);
 
@@ -648,7 +651,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           ]);
           const playerMapAfter = await fetchPlayerRowsMap(env, activeAfter.map((p) => p.discord_id));
           if (playerRow && !playerMapAfter.has(userId)) playerMapAfter.set(userId, playerRow);
-          nextLines = buildDisplayLinesFromDb(activeAfter, playerMapAfter, def);
+          nextLines = buildDisplayLinesFromDb(activeAfter, playerMapAfter, def, emojiMap);
 
           const targetEmbed = { ...msg.embeds[0] };
           const stateRes = applyDayCardState(targetEmbed, dayKey, nextLines, {
@@ -687,7 +690,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           }
 
           if (playerRow) {
-            const suffix = buildEntrySuffix(playerRow, def);
+            const suffix = buildEntrySuffix(playerRow, def, emojiMap);
             rankStr = suffix.rankStr;
             lanePrefStr = suffix.lanePrefStr;
           }
@@ -708,7 +711,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
             const { expBadgeStr, rankStr: rStr, lanePrefStr: lStr, promotionPrefStr: pStr } = lookupFailed
               ? { expBadgeStr: '', rankStr: '', lanePrefStr: '', promotionPrefStr: '' }
-              : buildEntrySuffix(playerRow, def);
+              : buildEntrySuffix(playerRow, def, emojiMap);
 
             const entryLine = `- ${userMention}${styleBadge}${expBadgeStr}${rStr}${lStr}${pStr || ''}`;
 
@@ -731,7 +734,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
               }
             }
 
-            const { lines: healedLines, playerMap } = await refreshEntryLines(env, nLines, def);
+            const { lines: healedLines, playerMap } = await refreshEntryLines(env, nLines, def, emojiMap);
             if (playerRow && !playerMap.has(userId)) {
               playerMap.set(userId, playerRow);
             }

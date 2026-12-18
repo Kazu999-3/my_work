@@ -6,6 +6,7 @@ import { createRecruitment, getAdminDiscordIds } from '../utils/recruitPermissio
 import { fetchSupabase } from '../utils/supabase.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
 import { postAdhocRecruitmentCard, getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
+import { fetchGuildEmojiMap } from '../utils/guildEmojis.js';
 
 export async function handleModalSubmit(interaction, env, ctx) {
   const customId = interaction.data.custom_id;
@@ -441,11 +442,12 @@ export async function handleModalSubmit(interaction, env, ctx) {
       );
     }
     
+    const emojiMap = await fetchGuildEmojiMap(env);
     return Response.json({
       type: 7, 
       data: {
         content: createMessageContent(metadata),
-        embeds: [createRecruitEmbed(metadata)],
+        embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
         components: createRecruitButtons(metadata)
       }
     });
