@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     const { data: historyData, error: hError } = await fetchAllRows((from, to) =>
       supabase
         .from('ktm_match_participants')
-        .select('match_id, player_name, team, role, ktm_matches!inner(winning_team)')
+        .select('match_id, player_name, team, role, created_at, ktm_matches!inner(winning_team, created_at)')
         .in('player_name', names)
         .range(from, to)
     );

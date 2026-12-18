@@ -40,7 +40,7 @@ jobs:
           INPUT_JOB: ${{ github.event.inputs.job }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
-            echo "::warning::VERCEL_CRON_SECRET が未設定のためスキップします"
+            echo "::warning::CRON_SECRET が未設定のためスキップします"
             exit 0
           fi
 

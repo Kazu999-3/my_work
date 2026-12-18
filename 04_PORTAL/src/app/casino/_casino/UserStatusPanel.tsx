@@ -1,6 +1,7 @@
 "use client";
 
 import { Flame, Gift, LogIn } from 'lucide-react';
+import { getActiveCosmetics, type InventoryItemLike } from '../../../lib/shopItems';
 
 // ログイン状態（残高・おみくじ・破産救済・チップ・連勝・所持チケット）／未ログイン時の案内
 // 2026-10-07: app/casino/page.tsx（1,635行）から分割。表示内容・動作は分割前と同じ。
@@ -10,7 +11,7 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
   lastRescueMonth: string | null;
   userStreak: number;
   userMaxStreak: number;
-  inventory: Array<{ id: string; name: string; icon: string; boughtAt: string }>;
+  inventory: InventoryItemLike[];
   handleClaimBonus: (type: 'daily' | 'rescue') => void;
   setTipToPlayer: (v: string) => void;
   setIsTipModalOpen: (v: boolean) => void;
@@ -25,20 +26,35 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
             ログイン状態を確認中...
           </div>
         ) : user ? (
+          (() => {
+            const activeCosmetics = getActiveCosmetics(inventory);
+            const activeFrame = activeCosmetics.find((c) => c.shopItem.cosmeticType === 'frame');
+            const activeTitles = activeCosmetics.filter((c) => c.shopItem.cosmeticType === 'title');
+            const ticketInventory = inventory.filter((it) => it.category !== 'cosmetic');
+            return (
           <div className="p-5 rounded-3xl bg-primary-500/10 border-2 border-primary-edge-strong/30 space-y-4 shadow-sm">
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex items-center gap-3">
                 <img
                   src={user.avatar}
                   alt={user.displayName}
-                  className="w-12 h-12 rounded-2xl border-2 border-primary-edge-strong shadow-sm"
+                  className={`w-12 h-12 rounded-2xl border-2 shadow-sm ${activeFrame?.shopItem.styleClass || 'border-primary-edge-strong'}`}
                 />
                 <div>
-                  <div className="text-sm font-black text-foreground flex items-center gap-2">
+                  <div className="text-sm font-black text-foreground flex items-center gap-2 flex-wrap">
                     {user.displayName}
                     <span className="text-[10px] px-2 py-0.5 rounded-md bg-primary-200 text-primary-900 font-bold border border-primary-edge">
                       {user.rank}
                     </span>
+                    {activeTitles.map((t, i) => (
+                      <span
+                        key={`${t.id}-${i}`}
+                        className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${t.shopItem.styleClass || 'bg-amber-100 text-amber-900 border-amber-400'}`}
+                        title={t.expiresAt ? `有効期限: ${new Date(t.expiresAt).toLocaleDateString('ja-JP')}` : '期間限定称号'}
+                      >
+                        {t.name}
+                      </span>
+                    ))}
                   </div>
                   <div className="text-xs font-bold text-primary-800 flex items-center gap-1.5 mt-0.5">
                     <span>🪙 あなたの残高:</span>
@@ -151,11 +167,11 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
             <div className="pt-3 border-t border-primary-edge-strong/20">
               <div className="flex items-center gap-2 text-xs font-bold text-primary-950 mb-2">
                 <span>🎒 あなたの所持チケット:</span>
-                <span className="text-[11px] font-normal text-muted">({inventory.length}枚保有中)</span>
+                <span className="text-[11px] font-normal text-muted">({ticketInventory.length}枚保有中)</span>
               </div>
-              {inventory.length > 0 ? (
+              {ticketInventory.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                  {inventory.map((item, idx) => (
+                  {ticketInventory.map((item, idx) => (
                     <div
                       key={idx}
                       className="p-3 rounded-2xl bg-surface border border-primary-edge text-foreground text-xs font-bold flex flex-col justify-between gap-2 shadow-sm"
@@ -200,6 +216,8 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
               )}
             </div>
           </div>
+            );
+          })()
         ) : (
           <div className="p-6 rounded-3xl bg-gradient-to-br from-primary-950 via-stone-900 to-primary-950 border border-primary-edge-strong/30 text-white flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl text-center md:text-left">
             <div className="flex items-center gap-3">

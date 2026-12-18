@@ -115,6 +115,8 @@ function DictHealthDashboardContent() {
     initialStatus && STATUS_FILTERS.includes(initialStatus) ? initialStatus : 'ALL'
   );
   const [openChamp, setOpenChamp] = useState<string | null>(searchParams.get('open'));
+  const [sortMode, setSortMode] = useState<'priority' | 'name'>('priority');
+  const [selectedChamps, setSelectedChamps] = useState<string[]>([]);
   const tableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -222,7 +224,7 @@ function DictHealthDashboardContent() {
   const filteredChampions = useMemo(() => {
     if (!data?.champions) return [];
     const q = search.trim().toLowerCase();
-    return data.champions.filter((c) => {
+    const list = data.champions.filter((c) => {
       const matchSearch =
         !q ||
         c.champion.toLowerCase().includes(q) ||
@@ -230,7 +232,99 @@ function DictHealthDashboardContent() {
       const matchStatus = statusFilter === 'ALL' || c.status === statusFilter;
       return matchSearch && matchStatus;
     });
-  }, [data, search, statusFilter]);
+    if (sortMode === 'priority') {
+      return [...list].sort((a, b) => b.priorityScore - a.priorityScore || a.champion.localeCompare(b.champion));
+    }
+    return [...list].sort((a, b) => a.champion.localeCompare(b.champion));
+  }, [data, search, statusFilter, sortMode]);
+
+  // ワンクリックで「確認済みにする」＆ 次の未確認チャンピオンを自動で開く
+  const handleVerifyAndNext = async (champion: string) => {
+    setActionLoading(champion + '_verify');
+    const nextCandidate = filteredChampions.find(
+      (c) => c.champion.toLowerCase() !== champion.toLowerCase() && c.status !== 'verified'
+    );
+    if (data) {
+      setData((prev) => {
+        if (!prev) return prev;
+        const updatedChamps = prev.champions.map((c) =>
+          c.champion.toLowerCase() === champion.toLowerCase()
+            ? { ...c, status: 'verified' as const, confidence: 'verified' as const, priorityScore: 10 }
+            : c
+        );
+        return {
+          ...prev,
+          summary: {
+            verified: updatedChamps.filter((c) => c.status === 'verified').length,
+            aiGenerated: updatedChamps.filter((c) => c.status === 'ai_generated').length,
+            stale: updatedChamps.filter((c) => c.status === 'stale').length,
+          },
+          priorityChampions: updatedChamps.filter((c) => c.status !== 'verified').sort((a, b) => b.priorityScore - a.priorityScore).slice(0, 10),
+          champions: updatedChamps,
+        };
+      });
+    }
+    setOpenChamp(nextCandidate ? nextCandidate.champion : null);
+    setSelectedChamps((prev) => prev.filter((ch) => ch.toLowerCase() !== champion.toLowerCase()));
+
+    try {
+      const res = await fetch('/api/admin/dict-health/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify', champion }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        showMessage(json.message, 'success');
+        fetchHealth(true);
+      } else {
+        showMessage(json.error || '処理に失敗しました', 'error');
+        fetchHealth(true);
+      }
+    } catch {
+      showMessage('通信エラーが発生しました', 'error');
+      fetchHealth(true);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // 選択したチャンピオンを一括で確認済みにする
+  const handleBulkVerify = async () => {
+    if (selectedChamps.length === 0) return;
+    if (!confirm(`選択中の ${selectedChamps.length} 体のチャンピオンを一括で「確認済み」にしますか？`)) return;
+    setActionLoading('bulk_verify');
+    try {
+      const res = await fetch('/api/admin/dict-health/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'bulk_verify', champions: selectedChamps }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        showMessage(json.message, 'success');
+        setSelectedChamps([]);
+        fetchHealth(true);
+      } else {
+        showMessage(json.error || '一括確認に失敗しました', 'error');
+      }
+    } catch {
+      showMessage('通信エラーが発生しました', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const toggleSelectChamp = (champion: string) => {
+    setSelectedChamps((prev) =>
+      prev.includes(champion) ? prev.filter((c) => c !== champion) : [...prev, champion]
+    );
+  };
+
+  const selectUnverified = (limit?: number) => {
+    const targets = filteredChampions.filter((c) => c.status !== 'verified').map((c) => c.champion);
+    setSelectedChamps(limit ? targets.slice(0, limit) : targets);
+  };
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
@@ -425,7 +519,7 @@ function DictHealthDashboardContent() {
             />
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex items-center gap-2 self-start sm:self-auto overflow-x-auto pb-1 sm:pb-0 flex-wrap">
             <span className="text-[11px] text-zinc-400 font-medium flex items-center gap-1">
               <Filter className="w-3 h-3" /> 状態:
             </span>
@@ -445,7 +539,54 @@ function DictHealthDashboardContent() {
                 {st === 'stale' && '🔴 要対応'}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setSortMode(sortMode === 'priority' ? 'name' : 'priority')}
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-950 border border-zinc-800 text-amber-300 hover:bg-zinc-800 transition-colors"
+              title="並び順を切り替え"
+            >
+              並び: {sortMode === 'priority' ? '🔥 優先順' : '🔤 名前順'}
+            </button>
           </div>
+        </div>
+
+        {/* 一括確認アクションバー */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-zinc-900/60 px-4 py-2.5 rounded-xl border border-zinc-800 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-zinc-400 font-semibold">一括操作:</span>
+            <button
+              type="button"
+              onClick={() => selectUnverified(10)}
+              className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white transition-colors"
+            >
+              未確認の上位10件を選択
+            </button>
+            <button
+              type="button"
+              onClick={() => selectUnverified()}
+              className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white transition-colors"
+            >
+              表示中の未確認を全選択
+            </button>
+            {selectedChamps.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedChamps([])}
+                className="px-2 py-1 rounded-lg text-zinc-400 hover:text-zinc-200"
+              >
+                選択解除 ({selectedChamps.length})
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={selectedChamps.length === 0 || actionLoading === 'bulk_verify'}
+            onClick={handleBulkVerify}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-bold transition-colors"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            選択した {selectedChamps.length} 件を一括確認済みにする
+          </button>
         </div>
 
         {/* チャンピオン一覧テーブル */}
@@ -454,6 +595,7 @@ function DictHealthDashboardContent() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-zinc-950/70 text-zinc-400 border-b border-zinc-800 text-[11px] uppercase tracking-wider font-semibold">
+                  <th className="py-3 pl-4 pr-2 w-8">選択</th>
                   <th className="py-3 px-4">チャンピオン</th>
                   <th className="py-3 px-3">ステータス</th>
                   <th className="py-3 px-3">パッチ</th>
@@ -465,14 +607,14 @@ function DictHealthDashboardContent() {
               <tbody className="divide-y divide-zinc-800/60">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-zinc-500">
+                    <td colSpan={7} className="py-12 text-center text-zinc-500">
                       <div className="inline-block animate-spin w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full mr-2 align-middle" />
                       辞典データを集計中...
                     </td>
                   </tr>
                 ) : filteredChampions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-zinc-500">
+                    <td colSpan={7} className="py-10 text-center text-zinc-500">
                       該当するチャンピオンが見つかりません
                     </td>
                   </tr>
@@ -486,6 +628,15 @@ function DictHealthDashboardContent() {
                     return (
                       <React.Fragment key={c.champion}>
                       <tr className={`transition-colors ${isOpen ? 'bg-zinc-800/40' : 'hover:bg-zinc-800/40'}`}>
+                        <td className="py-2.5 pl-4 pr-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedChamps.includes(c.champion)}
+                            onChange={() => toggleSelectChamp(c.champion)}
+                            aria-label={`${c.champion} を選択`}
+                            className="w-3.5 h-3.5 accent-emerald-500 cursor-pointer"
+                          />
+                        </td>
                         <td className="py-2.5 px-4">
                           <button
                             type="button"
@@ -622,8 +773,21 @@ function DictHealthDashboardContent() {
                       </tr>
                       {isOpen && (
                         <tr className="bg-zinc-900/60">
-                          <td colSpan={6} className="px-4 py-4 border-t border-zinc-800/60">
+                          <td colSpan={7} className="px-4 py-4 border-t border-zinc-800/60 space-y-3">
                             <ChampDetailPanel champion={c.champion} />
+                            {!isVerified && (
+                              <div className="flex justify-end pt-2 border-t border-zinc-800/60">
+                                <button
+                                  type="button"
+                                  onClick={() => handleVerifyAndNext(c.champion)}
+                                  disabled={actionLoading === c.champion + '_verify'}
+                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  確認済みにして次の未確認を開く
+                                </button>
+                              </div>
+                            )}
                           </td>
                         </tr>
                       )}

@@ -16,7 +16,7 @@ jobs:
         env:
           KTM_WORKER_URL: ${{ secrets.BOT_WORKER_URL }}
           KTM_TRIGGER_KEY: ${{ secrets.BOT_TRIGGER_KEY }}
-          VERCEL_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
           PORTAL_URL: https://my-work-8jbd.vercel.app
         run: |
@@ -49,12 +49,12 @@ jobs:
           fi
 
           echo "🚀 未処理の自己紹介を ${PENDING_COUNT} 件検知しました。Vercel オンボーディングを実行します..."
-          if [ -n "$VERCEL_CRON_SECRET" ]; then
-            AUTH_HEADER="Authorization: Bearer $VERCEL_CRON_SECRET"
+          if [ -n "$CRON_SECRET" ]; then
+            AUTH_HEADER="Authorization: Bearer $CRON_SECRET"
           elif [ -n "$PORTAL_BOT_SECRET" ]; then
             AUTH_HEADER="x-bot-secret: $PORTAL_BOT_SECRET"
           else
-            echo "::error::VERCEL_CRON_SECRET および PORTAL_BOT_SECRET が未設定です"
+            echo "::error::CRON_SECRET および PORTAL_BOT_SECRET が未設定です"
             exit 1
           fi
 

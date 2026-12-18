@@ -36,6 +36,35 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, message: `${enqueued} 体のチャンピオンを更新キューに追加しました` });
     }
 
+    // A2. 一括人間確認済みに変更: bulk_verify
+    if (action === 'bulk_verify' && Array.isArray(champions) && champions.length > 0) {
+      const currentPatch = await getCalendarPatch();
+      const nowIso = new Date().toISOString();
+      let verifiedCount = 0;
+
+      for (const champ of champions) {
+        const clean = String(champ || '').trim();
+        if (!clean) continue;
+        const { error: upErr } = await supabase
+          .from('champion_facts')
+          .update({
+            confidence: 'verified',
+            patch: currentPatch,
+            last_verified_at: nowIso,
+            last_verified_by: 'admin',
+            updated_at: nowIso,
+          })
+          .ilike('champion', clean);
+        if (!upErr) verifiedCount++;
+      }
+
+      return NextResponse.json({
+        success: true,
+        verifiedCount,
+        message: `${verifiedCount} 体のチャンピオンを一括で「確認済み（パッチ ${currentPatch}）」に設定しました`,
+      });
+    }
+
     if (!champion) {
       return NextResponse.json({ error: 'champion パラメータが必要です' }, { status: 400 });
     }

@@ -5,7 +5,7 @@ name: SoloQ Coach Poll
 # こちらのGitHub Actionsで代替する。実際の分析ロジック(振り返り生成・
 # coach_analysesへの保存・ポータル通知)は全てVercel側にあるので、
 # ここでは15分おきにそのURLを叩くだけの薄いポーラー。
-# 必要シークレット: VERCEL_CRON_SECRET (Vercelの環境変数 CRON_SECRET と同じ値)
+# 必要シークレット: PILOT_SECRET_TOKEN (05_PILOT の管理認証トークン)
 
 on:
   # 2026-10-20: 定期実行を外した。2026-10-07 から Supabase の pg_cron（poll-soloq-coach、毎時25分。migration 93/107）が

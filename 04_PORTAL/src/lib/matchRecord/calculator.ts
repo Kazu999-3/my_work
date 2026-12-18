@@ -6,7 +6,7 @@ import {
   computeRepresentativeMmr,
   propagateCrossLaneMmr
 } from '../mmr';
-import { calculateSurrenderMmrMitigation } from '../balancer/mmrImprovement';
+import { calculateSurrenderMmrMitigation, detectDormantRecalibration } from '../balancer/mmrImprovement';
 import { computePityAfterMatch } from '../matchSettlement';
 import { getPlayerInventory as readInventory, consumeInventoryItems } from '../playerCoins';
 import { MatchRecordBody, PlayerSettlementResult, ParticipantInput } from './types';
@@ -26,9 +26,9 @@ export interface MmrCalculationInput {
 export function calculateMatchParticipantsMmr(input: MmrCalculationInput) {
   const { participants, winningTeam, gameDuration, isExhibition, dbPlayers, historyData } = input;
 
-  const statsMap: Record<string, { roleGames: Record<string, number>, totalGames: number, totalWins: number }> = {};
+  const statsMap: Record<string, { roleGames: Record<string, number>, totalGames: number, totalWins: number, matchDates: string[] }> = {};
   participants.forEach(p => {
-    statsMap[p.name] = { roleGames: {}, totalGames: 0, totalWins: 0 };
+    statsMap[p.name] = { roleGames: {}, totalGames: 0, totalWins: 0, matchDates: [] };
   });
 
   if (historyData) {
@@ -40,6 +40,8 @@ export function calculateMatchParticipantsMmr(input: MmrCalculationInput) {
       statsMap[pName].totalGames += 1;
       if (isWin) statsMap[pName].totalWins += 1;
       statsMap[pName].roleGames[role] = (statsMap[pName].roleGames[role] || 0) + 1;
+      const mDate = row.ktm_matches?.created_at || row.created_at;
+      if (mDate) statsMap[pName].matchDates.push(mDate);
     });
   }
 
@@ -72,9 +74,10 @@ export function calculateMatchParticipantsMmr(input: MmrCalculationInput) {
     const isWin = part.team === winningTeam;
     const mainRank = dbP.highest_rank ? dbP.highest_rank.split(' ')[0].toUpperCase() : 'UNRANKED';
 
-    const pStats = statsMap[part.name] || { roleGames: {}, totalGames: 0, totalWins: 0 };
+    const pStats = statsMap[part.name] || { roleGames: {}, totalGames: 0, totalWins: 0, matchDates: [] };
     const numGames = pStats.roleGames[part.role] || 0;
     const totalWinRate = pStats.totalGames > 0 ? (pStats.totalWins / pStats.totalGames) * 100 : 50;
+    const dormantStatus = detectDormantRecalibration(pStats.matchDates);
 
     let matchupCount = 0;
     if (historyData && opponent) {
@@ -117,6 +120,7 @@ export function calculateMatchParticipantsMmr(input: MmrCalculationInput) {
       isObjectiveMvp,
       isTankMvp,
       isHealMvp,
+      isDormantRecalibration: dormantStatus.isDormantRecalibration,
     };
 
     let mmrDelta = 0;

@@ -211,6 +211,7 @@ export interface MmrCalcContext {
   isTankMvp?: boolean;
   isHealMvp?: boolean;
   csd15?: number; // 15分時点での対面とのCS差
+  isDormantRecalibration?: boolean; // 90日以上休眠からの復帰後3〜5戦（ソフト再測定）
 }
 
 /**
@@ -246,6 +247,8 @@ export function calculateNewMMR(ctx: MmrCalcContext): number {
   // プレースメント: そのレーンでの試合数が5未満なら、対面ダンパーを無効化し変動を1.5倍にして
   // 早く適正レートへ寄せる(N5)。numGamesが渡されない場合は通常扱い。
   const isPlacement = (ctx.numGames ?? 0) < 5;
+  // ソフト再測定: 90日以上休眠からの復帰後4戦は一時的にK値（変動幅）を1.5倍へ引き上げる
+  const hasBoostedK = isPlacement || Boolean(ctx.isDormantRecalibration);
 
   // ① 勝敗のベースポイント (スタッツ加点がなくなった分、ベースを少し底上げ)
   let baseDelta = isWin ? 18 : -20;
@@ -306,16 +309,16 @@ export function calculateNewMMR(ctx: MmrCalcContext): number {
 
   // ボーナスを合算
   let delta = (baseDelta + kdaBonus + giantKillingBonus) * matchupDampener;
-  if (isPlacement) delta *= 1.5; // プレースメント中は変動を増幅(N5)
+  if (hasBoostedK) delta *= 1.5; // プレースメントまたは休眠復帰ソフト再測定中は変動を増幅
   delta = Math.round(delta);
 
-  // ⑤ 上限・下限のセーフティ（プレースメント中は上限/下限を広げて早く動かす）
+  // ⑤ 上限・下限のセーフティ（プレースメント・ソフト再測定中は上限/下限を広げて早く動かす）
   if (isWin) {
-    delta = Math.max(0, Math.min(isPlacement ? 70 : 50, delta));
+    delta = Math.max(0, Math.min(hasBoostedK ? 70 : 50, delta));
   } else {
     // 敗北は必ず最低3ポイント減点する(M2)。以前は高KDA×格上相手だと加点で相殺され
     // delta が0になり「負けても下がらない」ことがあり、レートの上振れ(インフレ)要因だった。
-    delta = Math.max(isPlacement ? -60 : -40, Math.min(-3, delta));
+    delta = Math.max(hasBoostedK ? -60 : -40, Math.min(-3, delta));
   }
 
   return delta;
@@ -371,6 +374,7 @@ export interface MmrBreakdown {
   kda: number;         // KDAボーナス
   dampener: number;    // 対面回数係数(0.7〜1.0)
   placement: boolean;  // プレースメント(×1.5)適用か
+  dormantRecalibration?: boolean; // 90日以上休眠復帰ソフト再測定(×1.5)適用か
   final: number;       // クランプ後の最終変動
 }
 
@@ -398,7 +402,9 @@ export function calculateNewMMRDetailed(ctx: MmrCalcContext): { delta: number; b
     delta,
     breakdown: {
       base, elo: Math.round(elo * 10) / 10, wrAdjust: Math.round(wrAdjust * 10) / 10,
-      kda: Math.round(kda * 10) / 10, dampener, placement, final: delta,
+      kda: Math.round(kda * 10) / 10, dampener, placement,
+      dormantRecalibration: Boolean(ctx.isDormantRecalibration),
+      final: delta,
     },
   };
 }

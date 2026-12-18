@@ -88,6 +88,30 @@ tags: [Security, Infrastructure, Secrets, Ledger, SSoT]
 
 ---
 
+## 🔄 5. `CRON_SECRET` ローテーション手順書（値の設定・更新・確認）
+
+> **注意**: 途中で止めると定期ジョブ（`coach_daily`・オンボーディング・宝くじ等）が HTTP 401 になるため、4か所の設定と Portal 再デプロイは同じ時間帯に一気に行う。**秘密情報の値はファイル・チャットに一切保存しない。**
+
+1. **新しいランダム値を用意する**（ローカルで生成し、ブラウザ操作中のみクリップボードに保持。32バイト以上のURLセーフ文字列推奨）。
+2. **Vercel `my-work-8jbd`（Portal）**:
+   - Settings → Environment Variables → `CRON_SECRET`（Production）を新しい値に更新する。
+   - まだ変更を反映しない（後続の3か所を揃えてから再デプロイする、または先に他3か所を更新してから再デプロイする）。
+3. **Cloudflare Worker `ktm-os-worker`**:
+   - Workers & Pages → `ktm-os-worker` → Settings → Variables and Secrets → `CRON_SECRET`（Secret）を同じ新しい値で上書き（または CLI `npx wrangler secret put CRON_SECRET`）。
+   - 旧名 `PORTAL_CRON_SECRET` が残っている場合は、動作確認後に削除する。
+4. **GitHub Actions（`Kazu999-3/my_work`）**:
+   - Settings → Secrets and variables → Actions → Repository secrets → `CRON_SECRET` を同じ新しい値に更新する。
+   - 旧名 `VERCEL_CRON_SECRET` が残っている場合は、動作確認後に削除する。
+5. **Supabase Vault（`pg_cron` 参照用）**:
+   - Supabase Dashboard → SQL Editor（または Vault 画面）で `vercel_cron_secret` の値を新しい値に更新する（`SELECT vault.update_secret((SELECT id FROM vault.secrets WHERE name = 'vercel_cron_secret'), '<新しい値>');`）。
+6. **Vercel Portal 再デプロイ**:
+   - Vercel `my-work-8jbd` の最新 Production デプロイを Redeploy して新しい `CRON_SECRET` を読み込ませる。
+7. **疎通確認**:
+   - Bot の `/trigger-scheduled?mode=coach_daily` を手動実行し、HTTP 200（401 が解消していること）を確認する。
+   - GitHub Actions の `Portal Scheduled Crons`（`workflow_dispatch`）で `onboarding-daily` 等を1件手動実行し、HTTP 200 を確認する。
+
+---
+
 ## 🧠 設計判断の経緯（没理由）
 - **採用（デュアル参照による段階移行）**: 先にコード側を「新名優先・旧名フォールバック」へ更新してデプロイすることで、ダッシュボード上の改名作業を分割しても本番が落ちない構造にした。
 - **採用（GitHub Actions `CRON_SECRET` のフォールバック順）**: GitHub Actions には既に古い残骸の `CRON_SECRET` が存在するため、移行期間中は `secrets.VERCEL_CRON_SECRET || secrets.CRON_SECRET` の順で参照する。これにより、ローテーション前は現行の `VERCEL_CRON_SECRET` で動き続け、ローテーション時に `CRON_SECRET` へ新値を上書き＋`VERCEL_CRON_SECRET` を削除した瞬間に無停止で切り替わる。

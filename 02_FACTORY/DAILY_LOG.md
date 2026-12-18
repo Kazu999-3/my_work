@@ -86,6 +86,126 @@ CI `portal-test` の `npx tsc --noEmit` 失敗原因となっていた `04_PORTA
 
 ---
 
+### 📢 【Discord】`#📢連絡板` 旧仕様お知らせの廃止・最新化投稿（04:05 JST）
+
+**概要**:
+[`NOTICE_DEPRECATION_DRAFTS.md`](file:///d:/my_work/shared/NOTICE_DEPRECATION_DRAFTS.md) に沿って、`#📢連絡板`（`1485646610427019405`）の旧仕様お知らせ（`2026-10-08` / `2026-10-17` / `2026-12-16`）を確認し、最新仕様のお知らせを新規投稿した。
+
+1. **対象投稿の確認結果**:
+   - `2026-10-08`（`1557743070890565777`）/ `2026-10-17`（`1560995660424024165`）/ `2026-12-16`（`1582737630838399068`）の3件はいずれもユーザー投稿（`kazuki_999`, `isBot=false`）であり、Discord API 上 Bot による直接編集は不可。
+2. **新規お知らせ投稿**:
+   - `#📢連絡板`（`1485646610427019405`）へ、上記3投稿の廃止・一部更新の明示と最新ルール文面をまとめたお知らせを Bot から新規投稿した（メッセージID: `1583558235762458781`）。
+
+**再利用可能な3行ナレッジ**:
+1. Discord `#📢連絡板` の過去アナウンスは運営ユーザー投稿（`isBot=false`）のため、Bot からの `PATCH` 編集は仕様上不可能であり、新規お知らせ投稿で廃止・更新を明示する運用が正攻法。
+2. お知らせ投稿時は `allowed_mentions: { parse: [] }` を指定することで、意図しない全体メンション通知を防げる。
+
+- `[要検証]`: 必要に応じて元投稿（`1557743070890565777` / `1560995660424024165` / `1582737630838399068`）へ運営アカウント側で取り消し線またはピン留め解除を実施。
+
+---
+
+### 📖 【05_PILOT】チャンピオン辞書173件の人間確認導線（優先順・連続確認・一括確認）実装（04:01 JST）
+
+**概要**:
+`05_PILOT` の辞典ヘルス監査センター（`/admin/dict-health`）に、全173体の人間確認を効率よく回すための優先順ソート・ワンクリック連続確認・一括確認機能を実装した。
+
+1. **一括確認 API（[`route.ts`](file:///d:/my_work/05_PILOT/src/app/api/admin/dict-health/verify/route.ts)）**:
+   - `action: 'bulk_verify'` を追加し、`champions: string[]` を一括で `confidence: 'verified'`, `patch: currentPatch`, `last_verified_at`, `last_verified_by: 'admin'` に更新できるようにした。
+2. **優先順・連続確認・一括選択 UI（[`page.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/dict-health/page.tsx)）**:
+   - **優先順ソート**: デフォルトの並び順を `priorityScore` 降順（空データ/旧パッチ/AI未確認が上位）に設定し、名前順との切り替えトグルを追加。
+   - **連続確認導線**: 詳細展開パネル内に「確認済みにして次の未確認を開く（`handleVerifyAndNext`）」ボタンを追加し、確認ダイアログなしで即座に確定→次の未確認チャンピオンを自動展開するようにした。
+   - **一括選択＆一括確認バー**: 行チェックボックス、「未確認の上位10件を選択」「表示中の未確認を全選択」「選択した N 件を一括確認済みにする」を実装。
+3. **検証結果**:
+   - `05_PILOT`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **239/239 PASS**。
+
+**再利用可能な3行ナレッジ**:
+1. 173件の人間確認を回す場合、「1件ずつ確認ダイアログ→手動で次の行を開く」導線はボトルネックになるため、「確認して次を自動展開」＋「上位10件一括確認」の両輪が効く。
+2. API 側の `priorityScore` をそのまま UI 側のデフォルトソート基準に使うことで、画面を開いた瞬間に最優先チャンプから順に処理できる。
+3. テーブル列（選択チェックボックス）を追加する際は、ロード中行・空行・展開詳細行の `colSpan` も忘れずに合わせる。
+
+- `[要検証]`: `/admin/dict-health` 画面での連続確認・一括確認の実機操作。
+
+---
+
+### 🪙 【04_PORTAL】カジノ期間限定称号・装飾 ＆ MMR休眠復帰ソフト再測定の実装（03:58 JST）
+
+**概要**:
+カジノのコイン消費先（ゲームバランス非影響）として期間限定の称号・プロフィール装飾を追加し、90日以上休眠したプレイヤーの復帰後4戦のみK値（変動幅）を一時的に引き上げるソフト再測定を実装した。
+
+1. **カジノ期間限定の称号・プロフィール装飾**:
+   - [`shopItems.ts`](file:///d:/my_work/04_PORTAL/src/lib/shopItems.ts): 期間限定アイテム3種（`title_winter_legend_2026` 500pt / `title_high_roller_2026` 1,200pt / `frame_golden_aurora_2026` 1,500pt、各30日間有効・2027-01-31まで販売・`maxHold: 1`）と、`isShopItemAvailable` / `getActiveCosmetics` ヘルパーを追加。
+   - [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/shop/route.ts): 販売期間チェック、有効期限切れ後の再購入許容、`expiresAt` / `category` / `cosmeticType` の保存、購入完了メッセージの分岐を追加。
+   - [`ShopTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/ShopTab.tsx), [`UserStatusPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/UserStatusPanel.tsx): 期間限定販売終了・適用中表示、有効な称号バッジ・アバター枠装飾の反映、所持チケット欄からのコスメティック分離を実装。
+2. **MMR休眠復帰ソフト再測定（復帰後4戦）**:
+   - [`mmrImprovement.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/mmrImprovement.ts): `detectDormantRecalibration`（90日以上のブランク明け復帰1〜4戦目を判定する純粋関数）を追加。
+   - [`mmr.ts`](file:///d:/my_work/04_PORTAL/src/lib/mmr.ts): `MmrCalcContext.isDormantRecalibration` を追加し、ソフト再測定中はプレースメントと同等の一時的K値引き上げ（1.5倍・上限+70 / 下限-60）を適用、`MmrBreakdown.dormantRecalibration` に記録。
+   - [`calculator.ts`](file:///d:/my_work/04_PORTAL/src/lib/matchRecord/calculator.ts), [`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/match/record/route.ts): `ktm_matches.created_at` を取得し、各参加者の過去試合日時からソフト再測定判定を連携。
+3. **検証結果**:
+   - [`mmrImprovement.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/mmrImprovement.test.ts) にソフト再測定テスト3件、[`shopItems.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/shopItems.test.ts) にショップ装飾テスト3件を追加。
+   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **248/248 PASS**。
+
+**再利用可能な3行ナレッジ**:
+1. 期間限定の称号・装飾は既存 `ktm_players.inventory`（JSON配列）に `expiresAt` と `category: 'cosmetic'` を持たせるだけで、DBマイグレーションなし・既存チケット消費ロジック非干渉で実装できる。
+2. 90日休眠のソフト再測定を「DB上のカウンタ」ではなく「試合日時履歴のギャップ判定（`detectDormantRecalibration`）」にすることで、リアルタイム記録と全試合リビルドで完全に同じ結果になる。
+3. テストファイルで `MmrCalcContext` を直接組み立てる際は、`matchupCount` と `totalWinRate` の必須プロパティ漏れに注意する。
+
+- `[要検証]`: 実際のカジノ画面での装飾購入〜表示確認と、90日以上休眠プレイヤー復帰戦での `mmrBreakdown.dormantRecalibration` 発火確認。
+
+---
+
+### 🔐 【CI/Docs】`CRON_SECRET` ローテーション準備（命名統一 ＆ 手順書更新）（03:54 JST）
+
+**概要**:
+`CRON_SECRET` ローテーション Phase 2 のうち、秘密情報の値を扱わないコード・ワークフロー側の命名統一と設定手順書の整備を完了した（値の設定・削除・再デプロイはユーザー承認後に実施）。
+
+1. **GitHub Actions ワークフローの命名統一**:
+   - [`onboarding-intro-watcher.yml`](file:///d:/my_work/.github/workflows/onboarding-intro-watcher.yml): 内部変数・エラー文言の `VERCEL_CRON_SECRET` を `CRON_SECRET` に統一。
+   - [`portal-weekly-crons.yml`](file:///d:/my_work/.github/workflows/portal-weekly-crons.yml): 未設定警告メッセージの `VERCEL_CRON_SECRET` を `CRON_SECRET` に統一。
+   - [`soloq-coach-poll.yml`](file:///d:/my_work/.github/workflows/soloq-coach-poll.yml): ヘッダコメントの旧記名 `VERCEL_CRON_SECRET` を実態に合わせて `PILOT_SECRET_TOKEN` に修正。
+   - （補足）`04_PORTAL` API ルート群および `03_SYSTEMS/ktm_bot/src/handlers/scheduled.js` はすでに `CRON_SECRET` 参照へ統一済みであることを確認。
+2. **手順書の更新**:
+   - [`secrets-ledger.md`](file:///d:/my_work/03_SYSTEMS/docs/secrets-ledger.md) に「5. `CRON_SECRET` ローテーション手順書（値の設定・更新・確認）」を追記（Vercel / Cloudflare / GitHub Actions / Supabase Vault `vercel_cron_secret` の更新順、Portal 再デプロイ、疎通確認手順）。
+3. **検証結果**:
+   - `yaml.safe_load` で変更した3ワークフローの YAML 構文チェック通過（`YAML OK`）。
+
+**再利用可能な3行ナレッジ**:
+1. シークレット参照先（`${{ secrets.CRON_SECRET }}`）を統一済みでも、ワークフロー内の env 変数名やログ文言に旧名（`VERCEL_CRON_SECRET`）が残りやすいため一括検索で確認するのが有効。
+2. `soloq-coach-poll.yml` のように `05_PILOT` 側へ移ったジョブは、`CRON_SECRET` ではなく `PILOT_SECRET_TOKEN` を使うためコメントも含めて実態に合わせる必要がある。
+3. 値の設定は4か所（Vercel / CF / GH / Supabase Vault）＋Portal再デプロイを一気に行わないと定期ジョブが 401 になるため、手順書に順序を明記した。
+
+- `[要検証]`: ユーザー承認後の値ローテーション実施と `/trigger-scheduled?mode=coach_daily` での HTTP 200 疎通確認。
+
+---
+
+### 📊 【調査】DB実数値集計（メンター・カジノ・MMR休眠・⭐転換）（03:50 JST）
+
+**概要**:
+Supabase 本番DB（読み取り専用クエリ）から以下4領域の実数値を集計した（調査のみ、実装変更なし）。
+
+1. **メンター（`mentorship_profiles` / `mentorship_matches`）**:
+   - 希望者（`PUPIL`）: **10名**（`OPEN`: 7, `MATCHED`: 3）
+   - 先輩（`MENTOR`）: **7名**（`OPEN`: 7）
+   - 成立ペア（`ACTIVE`）: **3件**（うち期間満了超過: 0件）
+   - 期限切れペア: `ACTIVE` の期限切れ **0件** / 過去の自動解散済み（`CANCELLED`・`autoDisbanded`）**6件**（参考: `PENDING` 12件, `REJECTED` 2件）
+2. **カジノ（`coin_transactions` 直近4週間: 784件 / `ktm_players` 96名 / `ktm_settings`）**:
+   - 直近4週間の発行総量: **157,770 コイン**
+   - 直近4週間の消費総量: **137,134 コイン**（純増 **+20,636 コイン**、うち `shop_purchase` は 13,500 コイン・20件）
+   - 保有総量: **225,456 コイン**（96名合計）
+   - ジャックポット残高: **3,550 コイン**（直近当選: 2026-11-29 / 5,677 コイン）
+3. **MMR休眠（最終参加90日以上、`ktm_players` 96名 × `ktm_match_participants` / `ktm_matches`）**:
+   - 最終参加90日以上の人数: **16名**（参考: 90日以内参加 39名, 試合参加履歴なし 41名）
+   - MMR分布（16名）: 最小 `1092` / 最大 `1563` / 平均 `1388` / 中央値 `1441`
+     - `1000-1099`: 1名 / `1100-1199`: 1名 / `1200-1299`: 2名 / `1300-1399`: 3名 / `1400-1499`: 5名 / `1500-1599`: 4名
+4. **⭐登録者の参加転換件数（`recruitment_interests` × `recruitment_participants`）**:
+   - ⭐登録総数: **2件** / 同一募集への参加転換件数: **0件**
+
+**再利用可能な3行ナレッジ**:
+1. カジノの直近4週間収支は純増 +20,636 コインで、ショップ消費は 13,500 コイン（20件）と総流通量（225,456 コイン）に対して小さく、称号・装飾などの恒常・期間限定消費先の余地が大きい。
+2. 90日以上休眠している16名のMMRは 1400〜1599 帯が過半（9/16名）を占めており、復帰時のソフト再測定で適正値へ素早く収束させる意義がある。
+3. メンターは期限切れ猶予超過の放置 `ACTIVE` ペアは 0件（自動解散6件が正常機能）だが、`PENDING` が 12件滞留している。
+
+---
+
 ### ⭐ 【03_SYSTEMS / 04_PORTAL】「⭐気になる」DM優先通知・確定済み抑止 ＆ メンターバッジ数修正（02:55 JST）
 
 **概要**:
