@@ -1,5 +1,33 @@
 ## 📅 2026-12-18（金）
 
+### 🛡️ 【03_SYSTEMS / 04_PORTAL】中初級参加者の合同卓萎え・離脱防止 3点実装（18:32 JST）
+
+**概要**:
+中初級参加者が「自分が繰り上げ対象だと知らずに合同卓で強い敵と当たって離脱する」ことを防ぐため、帯境界（`1450`）・対面MMR差（`200`）・繰り上げ優先順位は変更せず、以下の3点を実装した。
+
+1. **参加確認メッセージへの格上設定明示 ＆ 即時変更導線（[`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js)）**:
+   - 土曜定期カスタム（`dayKey === 'sat'`）で中初級帯（`<1450` または未設定）が新規参加表明（`JOIN`）した際のみ、本人限定（Ephemeral）で現在の格上設定（`混ざるの歓迎` / `繰り上げのみ可` / `上の帯NG`）を短い文面で明示し、その場で切り替えできるボタン（`set_tier_pref:<msgId>:<pref>`）とマイページリンクを返すようにした（既存のプロフィール未設定案内と統合。上位帯・日曜・辞退/変更時は非表示）。
+   - `set_tier_pref:` 押下時は `ktm_players.tier_promotion_pref` / `allow_higher` を更新し、元の定期募集カード表示も同期更新する。
+2. **合同卓確定時の繰り上げ対象者への個別DM通知（[`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js), [`api.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/api.js)）**:
+   - 土曜20:00判定で合同1卓・上位ベース（`COMBINED_UPPER` / `COMBINED_MATCH2_UPPER`）が確定した際、繰り上げで入る中初級参加者（`promotableLowLines`）へ個別にDMを送信（メンションで晒さない）。
+   - 文面に「合同1卓になったこと」「対面が同等レベルになるよう個別調整すること」「辞退してもペナルティはないこと」を明記し、`recruitment_activity_logs` の `action='COMBINED_PROMOTE'`（`message_id` × `user_id`）で二重送信を防止する冪等設計とした。
+3. **合同卓繰り上げ参加者の4週間以内再参加追跡（[`opsCombinedRetention.ts`](file:///d:/my_work/04_PORTAL/src/lib/opsCombinedRetention.ts), [`ops-summary/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/ops-summary/route.ts), [`OpsSummaryPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx)）**:
+   - 合同卓確定時に `recruitment_activity_logs` へ `action='COMBINED_PROMOTE'` を記録し、Portal 管理画面の運用サマリー（`/api/admin/ops-summary` & `OpsSummaryPanel`）に直近の繰り上げ参加者と4週間（28日）以内の再参加表明（`JOIN`）有無・定着率を表示した（現在時刻に依存しない決定的集計）。
+4. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: 全 `src/**/*.js` の `node --check` 通過、[`combinedProtection.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/combinedProtection.test.mjs) を含む `_tests_v3/*.test.mjs` **39/39 PASS**。
+   - `04_PORTAL`: [`opsCombinedRetention.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/opsCombinedRetention.test.ts) を含む `npm test` **239/239 PASS**、`npx tsc --noEmit` エラー0。
+
+**再利用可能な3行ナレッジ**:
+1. 既存の `recruitment_activity_logs` に `COMBINED_PROMOTE` アクションを記録する形にすれば、DBマイグレーションなしで「合同卓確定時の個別DM二重送信防止（冪等キー）」と「運用サマリーでの4週間定着追跡」を同時に満たせる。
+2. Discord Ephemeral 応答内に設定変更ボタンを置く際、元の募集カード `messageId` を `custom_id` に含めておくと、設定変更と同時に募集カード側の `（上の帯NG）` 表記や合同卓可否も即時再描画できる。
+3. 定着集計は「現在時刻」を混ぜず、`COMBINED_PROMOTE` と後続 `JOIN` のタイムスタンプ差（28日以内）だけで判定する純関数にすると、テスト容易性と決定性を両立できる。
+
+- `[要検証]`: 土曜定期カスタムで実際に参加ボタンを押した際の Ephemeral 設定変更ボタン挙動、および合同1卓（上位ベース）確定時の個別DM受信・運用サマリー表示の実機確認。
+- `[継続ウォッチ]`: 運用サマリーの「合同卓繰り上げ参加者」で4週間以内の再参加率が低下していないか。
+- `[発信候補]`: なし（コミュニティ運営改善）。
+
+---
+
 ### 🛡️ 【05_PILOT】SPEC 57 残課題修正：AIレビュー生成時刻更新 ＆ 数値根拠なし評価語バリデーション（17:42 JST）
 
 **概要**:

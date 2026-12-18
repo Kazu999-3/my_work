@@ -166,8 +166,159 @@ async function refreshEntryLines(env, lines, def) {
   return { lines: updatedLines, playerMap: byId };
 }
 
+export const TIER_PREF_LABELS = {
+  mix_ok: '混ざるの歓迎',
+  fill_only: '繰り上げのみ可',
+  never: '上の帯NG',
+};
+
+/** プレイヤーが中初級帯（代表MMR 1450未満または未設定）かどうかを判定する */
+export function isLowBandPlayer(playerRow) {
+  if (!playerRow) return true;
+  const mmr = getRepresentativeMmr(playerRow) ?? Number(playerRow.mmr);
+  if (mmr != null && Number.isFinite(Number(mmr))) {
+    return Number(mmr) < BAND_BOUNDARY_MMR;
+  }
+  const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
+  const norm = getNormalizedTier(`【${tier?.name || ''}】`);
+  return norm !== 'プラチナ';
+}
+
+function hasPlayerLanePref(playerRow) {
+  try {
+    let pref = playerRow?.role_preferences;
+    if (typeof pref === 'string') { try { pref = JSON.parse(pref); } catch {} }
+    return Boolean(pref && (pref.primary || pref.secondary));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 土曜定期カスタムで中初級帯が参加表明した際の格上設定明示・変更導線メッセージを組み立てる。
+ * 上位帯や日曜には null を返す。
+ */
+export function buildJoinTierPrefNotice({ dayKey, playerRow, msgId, portalUrl }) {
+  if (dayKey !== 'sat' || !isLowBandPlayer(playerRow)) return null;
+
+  const pref = normalizeTierPromotionPref(playerRow?.tier_promotion_pref);
+  const prefLabel = TIER_PREF_LABELS[pref] || TIER_PREF_LABELS.fill_only;
+  const missingLane = !playerRow || !hasPlayerLanePref(playerRow);
+  const missingNote = missingLane
+    ? `\n💡 希望レーンが未設定のため、マイページでの設定もおすすめします。`
+    : '';
+
+  return {
+    content: `⚙️ **現在の格上設定: ${prefLabel}**（合同卓になった際の扱いです）${missingNote}`,
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            label: TIER_PREF_LABELS.mix_ok,
+            style: pref === 'mix_ok' ? 1 : 2,
+            custom_id: `set_tier_pref:${msgId}:mix_ok`,
+            disabled: pref === 'mix_ok',
+          },
+          {
+            type: 2,
+            label: TIER_PREF_LABELS.fill_only,
+            style: pref === 'fill_only' ? 1 : 2,
+            custom_id: `set_tier_pref:${msgId}:fill_only`,
+            disabled: pref === 'fill_only',
+          },
+          {
+            type: 2,
+            label: TIER_PREF_LABELS.never,
+            style: pref === 'never' ? 1 : 2,
+            custom_id: `set_tier_pref:${msgId}:never`,
+            disabled: pref === 'never',
+          },
+          {
+            type: 2,
+            label: 'マイページ',
+            style: 5,
+            url: `${portalUrl}/mypage`,
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /** 該当するボタンなら応答を返し、該当しなければ undefined（次の処理へ）を返す */
 export async function handlePeriodicRecruitButtons(interaction, env, ctx, { customId, userId, appId, token, botToken }) {
+  if (customId.startsWith('set_tier_pref:')) {
+    const [, targetMsgId, rawPref] = customId.split(':');
+    const nextPref = normalizeTierPromotionPref(rawPref);
+    const nextLabel = TIER_PREF_LABELS[nextPref] || TIER_PREF_LABELS.fill_only;
+
+    ctx.waitUntil((async () => {
+      try {
+        const playerRow = await fetchPlayerRow(env, userId).catch(() => null);
+        if (!playerRow) {
+          const portalUrl = getPortalUrl(env);
+          await sendInteractionFollowup(appId, token, {
+            content: `⚠️ 名簿未登録のため設定を保存できませんでした。先に [マイページ](${portalUrl}/mypage) から登録をお願いします。`,
+            flags: 64,
+          });
+          return;
+        }
+
+        await fetchSupabase(env, 'ktm_players', `discord_id=eq.${userId}`, 'PATCH', {
+          tier_promotion_pref: nextPref,
+          allow_higher: nextPref !== 'never',
+        });
+
+        // 元の定期募集カードがあれば表示（上の帯NG表記や合同卓状態）を最新化
+        if (targetMsgId && interaction.channel_id) {
+          const recruitment = await getRecruitmentByMessageId(env, targetMsgId).catch(() => null);
+          if (recruitment) {
+            const msgRes = await fetch(`https://discord.com/api/v10/channels/${interaction.channel_id}/messages/${targetMsgId}`, {
+              headers: { Authorization: `Bot ${botToken}` },
+            }).catch(() => null);
+            if (msgRes?.ok) {
+              const msg = await msgRes.json();
+              const targetEmbed = { ...msg.embeds?.[0] };
+              const def = getDayDef('sat');
+              const activeParticipants = await fetchActiveParticipants(env, recruitment.id);
+              const playerMap = await fetchPlayerRowsMap(env, activeParticipants.map((p) => p.discord_id));
+              const updatedRow = { ...playerRow, tier_promotion_pref: nextPref, allow_higher: nextPref !== 'never' };
+              playerMap.set(String(userId), updatedRow);
+              const nextLines = buildDisplayLinesFromDb(activeParticipants, playerMap, def);
+              const interestedUsers = await fetchInterestedUsers(env, recruitment.id).catch(() => []);
+              const stateRes = applyDayCardState(targetEmbed, 'sat', nextLines, {
+                playerMap,
+                interestedCount: interestedUsers.length,
+                portalUrl: getPortalUrl(env),
+              });
+              const updatedComponents = buildDayRecruitComponents('sat', { isReady: stateRes.status.isReady });
+              await sendDiscordMessage(`channels/${interaction.channel_id}/messages/${targetMsgId}`, botToken, 'PATCH', {
+                content: msg.content,
+                embeds: [targetEmbed],
+                components: updatedComponents,
+              }).catch((e) => console.warn('set_tier_pref card sync error:', e));
+            }
+          }
+        }
+
+        await sendInteractionFollowup(appId, token, {
+          content: `✅ 格上設定を **${nextLabel}** に変更しました。`,
+          flags: 64,
+        });
+      } catch (err) {
+        console.error('set_tier_pref error:', err);
+        await sendInteractionFollowup(appId, token, {
+          content: `❌ 設定変更に失敗しました: ${err.message}`,
+          flags: 64,
+        }).catch(() => {});
+      }
+    })());
+
+    return Response.json({ type: 6 });
+  }
+
   // ── 【指示文31-3 & 指示文32: 20:00観戦者への参加お願い ➔ 参加切り替え＆自動開催確定】 ──
   if (customId.startsWith('spectator_accept:')) {
     const parts = customId.split(':');
@@ -633,22 +784,26 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             }
           }).catch((e) => console.warn('Activity log error:', e));
 
-          // 指示文31 項目4: プロフィール未設定者（希望レーンまたは格上対面設定）へのみ案内（辞退・変更時は出さない）
+          // 土曜×中初級帯: 格上設定の明示と変更導線（既存プロフィール未設定案内と統合）
+          // 上位帯・日曜・辞退・スタイル変更時は出さない
           if (activityAction === 'JOIN') {
-            let hasLanePref = false;
-            try {
-              let pref = playerRow?.role_preferences;
-              if (typeof pref === 'string') { try { pref = JSON.parse(pref); } catch {} }
-              if (pref && (pref.primary || pref.secondary)) hasLanePref = true;
-            } catch {}
-            const hasHigherPref = playerRow?.allow_higher !== null && playerRow?.allow_higher !== undefined;
-
-            if (!playerRow || !hasLanePref || !hasHigherPref) {
-              const portalUrl = getPortalUrl(env);
+            const portalUrl = getPortalUrl(env);
+            const tierNotice = buildJoinTierPrefNotice({ dayKey, playerRow, msgId, portalUrl });
+            if (tierNotice) {
               sendInteractionFollowup(appId, token, {
-                content: `💡 **【プロフィール設定のお願い】**\nまだ希望レーンや格上対面の設定が完了していません。\nチーム分けで希望を最大限反映できるよう、事前にポータルのマイページから設定をお願いします✨\n🔗 [マイページで設定する](${portalUrl}/mypage)`,
+                ...tierNotice,
                 flags: 64,
-              }).catch((e) => console.warn('Profile unset notice error:', e));
+              }).catch((e) => console.warn('Tier pref notice error:', e));
+            } else {
+              const hasLanePref = hasPlayerLanePref(playerRow);
+              const hasHigherPref = playerRow?.allow_higher !== null && playerRow?.allow_higher !== undefined;
+
+              if (!playerRow || !hasLanePref || !hasHigherPref) {
+                sendInteractionFollowup(appId, token, {
+                  content: `💡 **【プロフィール設定のお願い】**\nまだ希望レーンや格上対面の設定が完了していません。\nチーム分けで希望を最大限反映できるよう、事前にポータルのマイページから設定をお願いします✨\n🔗 [マイページで設定する](${portalUrl}/mypage)`,
+                  flags: 64,
+                }).catch((e) => console.warn('Profile unset notice error:', e));
+              }
             }
           }
         }

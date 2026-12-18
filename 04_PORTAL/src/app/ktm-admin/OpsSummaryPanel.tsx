@@ -10,6 +10,7 @@ type Run = { id: number; job: string; source: string; status: string; detail: an
 type Week = { label: string; matches: number; people: number; firstTime: number; secondTime: number; joined: number };
 type Dist = { total: number; rank: { key: string; count: number }[]; lane: { key: string; count: number }[] };
 type RecruitLog = { id: string; recruitment_type: string | null; user_name: string | null; action: string; style: string | null; created_at: string };
+type CombinedPromotionItem = { id: string; userId: string; userName: string; messageId: string | null; promotedAt: string; rejoinedWithin4Weeks: boolean; rejoinedAt: string | null };
 type Summary = {
   botRuns: Run[];
   recruitLogs: RecruitLog[];
@@ -18,6 +19,7 @@ type Summary = {
   monthly: { month: string; firstTime: number; cameBack: number }[];
   lapsed: { name: string; days: number; lastDay: string }[];
   distribution: { all: Dist; active: Dist };
+  combinedPromotions?: { total: number; rejoinedCount: number; retentionPct: number; items: CombinedPromotionItem[] };
 };
 
 const JOB_LABELS: Record<string, string> = {
@@ -31,6 +33,7 @@ const ACTION_LABELS: Record<string, { text: string; cls: string }> = {
   LEAVE: { text: '辞退', cls: 'bg-danger-100 text-danger-700 border-danger-edge-soft' },
   PROXY_ADD: { text: '代理で追加', cls: 'bg-primary-100 text-primary-700 border-primary-edge-soft' },
   STYLE_CHANGE: { text: '参加方法を変更', cls: 'bg-black/5 text-muted-strong border-border' },
+  COMBINED_PROMOTE: { text: '合同卓繰上', cls: 'bg-primary-100 text-primary-700 border-primary-edge-soft' },
 };
 const SOURCE_LABELS: Record<string, string> = { cloudflare: '本命', pg_cron: '保険', manual: '手動' };
 const RANK_LABELS: Record<string, string> = {
@@ -234,6 +237,54 @@ export default function OpsSummaryPanel() {
               )}
             </section>
           </div>
+
+          {/* ②-2 【合同卓繰り上げ参加者・4週間以内再参加フォロー】 */}
+          <section className="bg-surface border border-border rounded-2xl p-4 space-y-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
+                <span>🛡️</span>
+                <span>合同卓繰り上げ参加者（4週間以内の再参加追跡）</span>
+              </h3>
+              {data.combinedPromotions && data.combinedPromotions.total > 0 && (
+                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                  data.combinedPromotions.retentionPct >= 50
+                    ? 'bg-emerald-500/10 text-emerald-700'
+                    : 'bg-amber-500/10 text-amber-700'
+                }`}>
+                  再参加 {data.combinedPromotions.rejoinedCount}/{data.combinedPromotions.total}名（{data.combinedPromotions.retentionPct}%）
+                </span>
+              )}
+            </div>
+            {!data.combinedPromotions || data.combinedPromotions.items.length === 0 ? (
+              <div className="text-xs text-muted-strong p-4 text-center border border-dashed border-border rounded-xl">
+                まだ合同卓（上位ベース）への繰り上げ参加記録がありません。
+              </div>
+            ) : (
+              <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                {data.combinedPromotions.items.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between text-xs p-2 rounded-lg border border-border/60 bg-black/2 gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-bold text-foreground truncate">{item.userName}</span>
+                      <span className="font-mono text-[10px] text-muted-strong shrink-0">
+                        繰上: {fmtTime(item.promotedAt).slice(5)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {item.rejoinedWithin4Weeks ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-success-100 text-success-700 border-success-edge">
+                          ✅ 4週以内再参加あり{item.rejoinedAt ? ` (${fmtTime(item.rejoinedAt).slice(5)})` : ''}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-black/5 text-muted-strong border-border">
+                          ⏳ 4週以内再参加なし
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
           {/* ③ 【詳細データ・分析（アコーディオン折りたたみ）】 */}
           <div className="pt-2">

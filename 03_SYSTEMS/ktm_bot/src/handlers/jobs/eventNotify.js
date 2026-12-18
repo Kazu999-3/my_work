@@ -1,7 +1,8 @@
 import { CONFIG } from '../../config.js';
-import { fetchWithRetry } from '../../utils/api.js';
+import { fetchWithRetry, sendDirectMessage } from '../../utils/api.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { fetchSupabase } from '../../utils/supabase.js';
+import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
 import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
 import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, resolveGuildId, cleanupOldReminderMessages } from './periodicCards.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
@@ -30,6 +31,113 @@ export function buildInviteMeReminderLine(summaries, jstDay, inviteMeRoleId, las
     line: `<@&${inviteMeRoleId}> 🍀中初級帯あと${low.remaining}人です。参加できそうな人は募集カードへどうぞ🎯`,
     weekKey,
   };
+}
+
+/** 合同卓（上位ベース）確定時の繰り上げ対象中初級ユーザーを抽出する */
+export function extractCombinedPromotedTargets(combined, playerMap) {
+  if (!combined) return [];
+  const rawLines =
+    combined.mode === 'COMBINED_UPPER'
+      ? (combined.m1?.promotableLowLines || [])
+      : combined.mode === 'COMBINED_MATCH2_UPPER'
+        ? (combined.m2?.promotableLowLines || [])
+        : [];
+  const seen = new Set();
+  const targets = [];
+  for (const line of rawLines) {
+    const userId = extractDiscordId(line);
+    if (!userId || seen.has(userId)) continue;
+    seen.add(userId);
+    const p = playerMap ? (typeof playerMap.get === 'function' ? playerMap.get(userId) : playerMap[userId]) : null;
+    targets.push({
+      userId,
+      userName: p?.name || 'Unknown',
+    });
+  }
+  return targets;
+}
+
+export function buildCombinedPromoteDmContent() {
+  return [
+    '📢 **【土曜・実力均等カスタム】合同1卓（上位ベース）開催のお知らせ**',
+    '',
+    '本日20:00の判定で、上位帯＋中初級帯からの繰り上げによる**合同1卓**での開催が確定しました。',
+    '・チーム分けでは、**対面が同等レベルになるよう運営が個別調整**を行います。',
+    '・もし参加が難しい場合でも、**辞退してもペナルティはありません**ので無理せずご判断ください。',
+  ].join('\n');
+}
+
+/**
+ * 合同卓（上位ベース）確定時、繰り上げ対象の中初級参加者へ個別DM送信＆監査ログ記録を行う。
+ * recruitment_activity_logs の COMBINED_PROMOTE 記録で冪等に重複防止する。
+ */
+export async function notifyAndLogCombinedPromotions(env, {
+  messageId,
+  channelId,
+  combined,
+  playerMap,
+  fetchSupabaseFn = fetchSupabase,
+  sendDmFn = sendDirectMessage,
+  recordActivityFn = recordRecruitmentActivity,
+}) {
+  const targets = extractCombinedPromotedTargets(combined, playerMap);
+  if (targets.length === 0) return { notified: 0, skipped: 0 };
+
+  const msgKey = String(messageId || '');
+  const alreadySentIds = new Set();
+  if (msgKey && env?.SUPABASE_URL) {
+    try {
+      const existing = await fetchSupabaseFn(
+        env,
+        'recruitment_activity_logs',
+        `message_id=eq.${encodeURIComponent(msgKey)}&action=eq.COMBINED_PROMOTE&select=user_id`,
+        'GET',
+      );
+      if (Array.isArray(existing)) {
+        for (const row of existing) {
+          if (row?.user_id) alreadySentIds.add(String(row.user_id));
+        }
+      }
+    } catch (e) {
+      console.warn('[Check2000] 繰り上げ通知の既送信チェックに失敗（続行）:', e);
+    }
+  }
+
+  const dmContent = buildCombinedPromoteDmContent();
+  let notified = 0;
+  let skipped = 0;
+
+  for (const target of targets) {
+    if (alreadySentIds.has(target.userId)) {
+      skipped++;
+      continue;
+    }
+
+    // 先に記録（またはDMと対で記録）し、再実行時の二重送信を防ぐ
+    await recordActivityFn(env, {
+      messageId: msgKey || 'unknown',
+      recruitmentType: 'periodic_sat',
+      channelId,
+      userId: target.userId,
+      userName: target.userName,
+      action: 'COMBINED_PROMOTE',
+      style: null,
+      metadata: {
+        mode: combined.mode,
+        promoted: true,
+        dm_notified: true,
+      },
+    });
+
+    try {
+      await sendDmFn(env?.DISCORD_TOKEN, target.userId, dmContent);
+    } catch (dmErr) {
+      console.warn(`[Check2000] 繰り上げDM送信失敗 (${target.userId}):`, dmErr);
+    }
+    notified++;
+  }
+
+  return { notified, skipped };
 }
 
 export async function sendEventUsersNotification(env, options = {}) {
@@ -739,6 +847,21 @@ export async function checkCustomStatusAt2000(env) {
       });
       outcomes.push(postOutcome(postRes, d.action));
       console.log(`[Check2000] ${d.action} を投稿しました: ${def.name}`);
+    }
+
+    // 合同1卓（上位ベース）確定時、繰り上げ対象の中初級参加者へ個別DM＆定着追跡ログを記録（冪等）
+    if (
+      dayKey === 'sat' &&
+      (summary.status?.combined?.mode === 'COMBINED_UPPER' || summary.status?.combined?.mode === 'COMBINED_MATCH2_UPPER') &&
+      decisions.some((d) => d.isReady && d.type !== 'CANCEL') &&
+      outcomes.some((o) => o.action === 'posted')
+    ) {
+      await notifyAndLogCombinedPromotions(env, {
+        messageId: summary.messageId || `sat_${todayJst}`,
+        channelId: postChannelId,
+        combined: summary.status.combined,
+        playerMap: summary.playerMap,
+      }).catch((e) => console.warn('[Check2000] 繰り上げ個別通知エラー:', e));
     }
 
     // 中止告知の後のカード締め切り:

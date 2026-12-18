@@ -115,3 +115,18 @@ export async function fetchPortalAPI(env, endpointPath, payload, method = "POST"
   return await res.json();
 }
 
+/** Discord ユーザーへ個別 DM を送信する（DM 拒否時はエラーを返さず false を返す） */
+export async function sendDirectMessage(token, userId, content) {
+  if (!token || !userId || !content) return false;
+  const dmRes = await sendDiscordMessage('users/@me/channels', token, 'POST', {
+    recipient_id: String(userId),
+  });
+  if (!dmRes.ok) return false;
+  const dmChannel = await dmRes.json().catch(() => null);
+  if (!dmChannel?.id) return false;
+  const msgRes = await sendDiscordMessage(`channels/${dmChannel.id}/messages`, token, 'POST', {
+    content,
+  });
+  return Boolean(msgRes?.ok);
+}
+

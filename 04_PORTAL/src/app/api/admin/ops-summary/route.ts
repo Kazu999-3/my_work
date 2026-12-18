@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAdminSession } from '../../../../lib/adminAuth';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { fetchAllRows } from '../../../../lib/fetchAll';
+import { summarizeCombinedPromotions } from '../../../../lib/opsCombinedRetention';
 
 // 管理画面「運営の状況」タブ（2026-10-20）。
 // - Bot の定期実行の記録（bot_cron_runs、migration 115/116）
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
   if (!auth.ok) return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 });
 
   try {
-    const [runsRes, playersRes, partsRes, matchesRes, recruitRes] = await Promise.all([
+    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, combinedLogsRes] = await Promise.all([
       supabase
         .from('bot_cron_runs')
         .select('id, job, source, status, detail, started_at, finished_at')
@@ -73,6 +74,13 @@ export async function GET(req: Request) {
         .select('id, recruitment_type, user_name, action, style, created_at')
         .order('created_at', { ascending: false })
         .limit(40),
+      // 合同卓繰り上げ参加者とその後4週間以内の再参加表明を追跡するため、COMBINED_PROMOTE と JOIN を取得
+      supabase
+        .from('recruitment_activity_logs')
+        .select('id, user_id, user_name, action, message_id, created_at')
+        .in('action', ['COMBINED_PROMOTE', 'JOIN'])
+        .order('created_at', { ascending: false })
+        .limit(1000),
     ]);
     if (playersRes.error) throw playersRes.error;
     if (partsRes.error) throw partsRes.error;
@@ -178,6 +186,9 @@ export async function GET(req: Request) {
         all: dist(players),
         active: dist((players as any[]).filter((p) => activeNames.has(p.name))),
       },
+      combinedPromotions: combinedLogsRes.error
+        ? { total: 0, rejoinedCount: 0, retentionPct: 0, items: [] }
+        : summarizeCombinedPromotions(combinedLogsRes.data || []),
     });
   } catch (err: any) {
     console.error('[ops-summary] error:', err);
