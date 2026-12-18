@@ -1,5 +1,33 @@
 ## 📅 2026-12-18（金）
 
+### 🌱 【03_SYSTEMS / 04_PORTAL】中初級者離脱防止の追加3点（上の帯NG代替導線・初参加1回きり早期フォロー・合同卓翌日感想DM）（18:45 JST）
+
+**概要**:
+中初級参加者の離脱防止をさらに強化するため、追加で提案・採用された3点（3: 上の帯NG見送り者への代替導線、4: 初参加1回きりの早期フォロー枠、5: 合同卓翌日の感想ワンクリックDM）を実装した。
+
+1. **上の帯NG見送り者への代替導線（[`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js)）**:
+   - 土曜20:00判定で上位ベース合同卓が確定した際、公開メッセージの「上の帯NG」除外注記に「見学VCも歓迎・日曜お祭り枠も募集中」を添え、見送り対象者へも個別DM（`notifyAndLogCombinedExclusions`）で代替枠（見学VC・日曜お祭り枠・次回優先枠）を案内するようにした（`COMBINED_EXCLUDED_NOTIFIED` で冪等化）。
+2. **合同卓翌日の感想ワンクリックDM ＆ 応答処理（[`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js), [`scheduled.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/scheduled.js), [`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js), [`api.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/api.js)）**:
+   - `intro_watch`（`*/5`）の日曜 JST 11:00〜11:59 相乗り枠に `runCombinedFollowupDmJob` を追加し、前日の合同卓繰り上げ参加者（`COMBINED_PROMOTE`）へ3択ボタン付きDM（「ちょうどよかった」/「少しキツかった」/「楽しかった」）を送信（`COMBINED_FEEDBACK_SENT` で冪等化）。
+   - ボタン押下時は `periodicRecruit.js` で `recruitment_activity_logs` へ `action='COMBINED_FEEDBACK'` として記録し、お礼の Ephemeral メッセージを返す。
+3. **初参加1回きりの早期フォロー枠（[`opsCombinedRetention.ts`](file:///d:/my_work/04_PORTAL/src/lib/opsCombinedRetention.ts), [`ops-summary/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/ops-summary/route.ts), [`OpsSummaryPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx)）**:
+   - 運用サマリーに `extractOneTimeFollowups` を追加し、1回だけ参加して14〜28日空いているアクティブメンバー（最大10名）を「🌱 初参加1回きり・早期フォロー」として表示した。
+   - `OpsSummaryPanel` の `ACTION_LABELS` に `COMBINED_EXCLUDED_NOTIFIED`・`COMBINED_FEEDBACK` を追加。
+4. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: 全 `src/**/*.js` `node --check` 通過、[`combinedProtection.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/combinedProtection.test.mjs) を含む `_tests_v3/*.test.mjs` **41/41 PASS**。
+   - `04_PORTAL`: [`opsCombinedRetention.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/opsCombinedRetention.test.ts) を含む `npm test` **240/240 PASS**、`npx tsc --noEmit` エラー0。
+
+**再利用可能な3行ナレッジ**:
+1. Cloudflare Workers Free の Cron 5本上限下では、日曜11:00 JST などの翌日フォロー送信も既存の `*/5` ジョブ（`intro_watch`）に時間窓判定＋DB冪等フラグ（`COMBINED_FEEDBACK_SENT`）で相乗りさせるのが安全かつ確実。
+2. `sendDirectMessage` を文字列と `{ content, components }` の両対応にしておくことで、ボタン付きの個別フォローDMを汎用的に送れる。
+3. 常連離脱検知（3日以上・30日以上未参加）とは別に「1回きり・14〜28日未参加」を分離抽出することで、初参加者の2回目離脱を手遅れになる前に拾える。
+
+- `[要検証]`: 日曜11:00 JST 枠での `runCombinedFollowupDmJob` 実動と、DM上のボタン押下→`COMBINED_FEEDBACK` 記録→運用サマリー表示の一連の動作。
+- `[継続ウォッチ]`: 運用サマリーの「初参加1回きり・早期フォロー」対象者の再参加率推移。
+- `[発信候補]`: なし（コミュニティ運営改善）。
+
+---
+
 ### 🛡️ 【03_SYSTEMS / 04_PORTAL】中初級参加者の合同卓萎え・離脱防止 3点実装（18:32 JST）
 
 **概要**:

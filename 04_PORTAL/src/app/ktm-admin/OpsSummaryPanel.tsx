@@ -18,6 +18,7 @@ type Summary = {
   weeks: Week[];
   monthly: { month: string; firstTime: number; cameBack: number }[];
   lapsed: { name: string; days: number; lastDay: string }[];
+  oneTimeFollowups?: { name: string; firstDay: string; daysSince: number }[];
   distribution: { all: Dist; active: Dist };
   combinedPromotions?: { total: number; rejoinedCount: number; retentionPct: number; items: CombinedPromotionItem[] };
 };
@@ -34,6 +35,8 @@ const ACTION_LABELS: Record<string, { text: string; cls: string }> = {
   PROXY_ADD: { text: '代理で追加', cls: 'bg-primary-100 text-primary-700 border-primary-edge-soft' },
   STYLE_CHANGE: { text: '参加方法を変更', cls: 'bg-black/5 text-muted-strong border-border' },
   COMBINED_PROMOTE: { text: '合同卓繰上', cls: 'bg-primary-100 text-primary-700 border-primary-edge-soft' },
+  COMBINED_EXCLUDED_NOTIFIED: { text: '上の帯NG案内', cls: 'bg-black/5 text-muted-strong border-border' },
+  COMBINED_FEEDBACK: { text: '合同卓感想', cls: 'bg-success-100 text-success-700 border-success-edge' },
 };
 const SOURCE_LABELS: Record<string, string> = { cloudflare: '本命', pg_cron: '保険', manual: '手動' };
 const RANK_LABELS: Record<string, string> = {
@@ -237,6 +240,30 @@ export default function OpsSummaryPanel() {
               )}
             </section>
           </div>
+
+          {/* ②-1.5 【初参加1回きり・早期フォロー（14〜28日未参加）】 */}
+          <section className="bg-surface border border-border rounded-2xl p-4 space-y-2.5 shadow-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
+                <span>🌱</span>
+                <span>初参加1回きり・早期フォロー（{(data.oneTimeFollowups || []).length}名 / 14〜28日未参加）</span>
+              </h3>
+            </div>
+            {!data.oneTimeFollowups || data.oneTimeFollowups.length === 0 ? (
+              <div className="text-xs text-muted-strong p-3 text-center border border-dashed border-border rounded-xl">
+                現在、14〜28日空いている初参加1回きりのメンバーはいません。
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
+                {data.oneTimeFollowups.map((p) => (
+                  <span key={p.name} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-xl border border-border bg-black/3 shadow-2xs">
+                    <span className="font-bold text-foreground">{p.name}</span>
+                    <span className="text-[10px] text-emerald-700 bg-emerald-500/10 px-1.5 py-0.2 rounded font-bold">{p.daysSince}日前</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
 
           {/* ②-2 【合同卓繰り上げ参加者・4週間以内再参加フォロー】 */}
           <section className="bg-surface border border-border rounded-2xl p-4 space-y-3 shadow-xs">

@@ -96,3 +96,36 @@ export function summarizeCombinedPromotions(
     items,
   };
 }
+
+export interface OneTimeFollowupItem {
+  name: string;
+  firstDay: string;
+  daysSince: number;
+}
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 初参加1回きりで14〜28日空いているアクティブメンバーを抽出する（決定的な純関数）。
+ */
+export function extractOneTimeFollowups(
+  daysOf: Map<string, string[]>,
+  activePlayerNames: Set<string>,
+  nowMs: number,
+  limit = 10,
+): OneTimeFollowupItem[] {
+  const result: OneTimeFollowupItem[] = [];
+  for (const [name, days] of daysOf.entries()) {
+    if (!activePlayerNames.has(name) || days.length !== 1) continue;
+    const firstDay = days[0];
+    const firstMs = Date.parse(`${firstDay}T00:00:00+09:00`);
+    if (!Number.isFinite(firstMs)) continue;
+    const daysSince = Math.floor((nowMs - firstMs) / ONE_DAY_MS);
+    if (daysSince >= 14 && daysSince <= 28) {
+      result.push({ name, firstDay, daysSince });
+    }
+  }
+  return result
+    .sort((a, b) => b.firstDay.localeCompare(a.firstDay) || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}

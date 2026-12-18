@@ -247,8 +247,44 @@ export function buildJoinTierPrefNotice({ dayKey, playerRow, msgId, portalUrl })
   };
 }
 
+export const COMBINED_FEEDBACK_LABELS = {
+  good: 'ちょうどよかった',
+  hard: '少しキツかった',
+  fun: '楽しかった',
+};
+
 /** 該当するボタンなら応答を返し、該当しなければ undefined（次の処理へ）を返す */
 export async function handlePeriodicRecruitButtons(interaction, env, ctx, { customId, userId, appId, token, botToken }) {
+  if (customId.startsWith('combined_feedback:')) {
+    const [, targetMsgId, rawRating] = customId.split(':');
+    const rating = COMBINED_FEEDBACK_LABELS[rawRating] ? rawRating : 'good';
+    const label = COMBINED_FEEDBACK_LABELS[rating];
+    const userName = interaction.member?.nick || interaction.user?.global_name || interaction.user?.username || 'Unknown';
+
+    ctx.waitUntil((async () => {
+      try {
+        await recordRecruitmentActivity(env, {
+          messageId: targetMsgId || 'unknown',
+          recruitmentType: 'periodic_sat',
+          channelId: interaction.channel_id || null,
+          userId,
+          userName,
+          action: 'COMBINED_FEEDBACK',
+          style: null,
+          metadata: { rating, label },
+        });
+        await sendInteractionFollowup(appId, token, {
+          content: `✅ ご回答（**${label}**）ありがとうございます！今後の対面調整・運営改善に活かします。`,
+          flags: 64,
+        });
+      } catch (err) {
+        console.error('combined_feedback error:', err);
+      }
+    })());
+
+    return Response.json({ type: 6 });
+  }
+
   if (customId.startsWith('set_tier_pref:')) {
     const [, targetMsgId, rawPref] = customId.split(':');
     const nextPref = normalizeTierPromotionPref(rawPref);

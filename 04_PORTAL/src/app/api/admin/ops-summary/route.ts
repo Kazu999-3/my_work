@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyAdminSession } from '../../../../lib/adminAuth';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { fetchAllRows } from '../../../../lib/fetchAll';
-import { summarizeCombinedPromotions } from '../../../../lib/opsCombinedRetention';
+import { summarizeCombinedPromotions, extractOneTimeFollowups } from '../../../../lib/opsCombinedRetention';
 
 // 管理画面「運営の状況」タブ（2026-10-20）。
 // - Bot の定期実行の記録（bot_cron_runs、migration 115/116）
@@ -158,6 +158,9 @@ export async function GET(req: Request) {
       .map(([name, days]) => ({ name, days: days.length, lastDay: days[days.length - 1] }))
       .sort((a, b) => b.lastDay.localeCompare(a.lastDay));
 
+    // 初参加1回きりの早期フォロー対象（14〜28日未参加）
+    const oneTimeFollowups = extractOneTimeFollowups(daysOf, activePlayerNames, now);
+
     // 分布（名簿全員 / 直近60日に出場した人）
     const activeNames = new Set(
       [...daysOf.entries()].filter(([, days]) => now - dayMs(days[days.length - 1]) < 60 * DAY).map(([name]) => name)
@@ -182,6 +185,7 @@ export async function GET(req: Request) {
       })),
       monthly: [...monthly.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, v]) => ({ month, ...v })),
       lapsed,
+      oneTimeFollowups,
       distribution: {
         all: dist(players),
         active: dist((players as any[]).filter((p) => activeNames.has(p.name))),

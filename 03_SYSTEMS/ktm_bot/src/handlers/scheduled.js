@@ -2,7 +2,7 @@ import { CONFIG, getPortalUrl } from '../config.js';
 import { notifyAdminError } from '../utils/alert.js';
 import { fetchSupabase } from '../utils/supabase.js';
 import { fetchWithRetry } from '../utils/api.js';
-import { sendEventUsersNotification, checkCustomStatusAt2000 } from './jobs/eventNotify.js';
+import { sendEventUsersNotification, checkCustomStatusAt2000, runCombinedFollowupDmJob } from './jobs/eventNotify.js';
 import { cleanupStaleAdhocRecruitments } from './jobs/maintenance.js';
 import { postWeeklyRecruitment, MAX_CARDS_PER_RUN, fetchRecentBotMessages, isClosedCard, markTitleClosed, migrateLegacyPeriodicCards, resetPeriodicCards } from './jobs/periodicCards.js';
 import { sendWeeklyReports } from './jobs/weeklyReports.js';
@@ -669,6 +669,8 @@ async function runScheduledJob(event, env, ctx) {
         skipDedupe: false,
         recordRun: true,
       });
+      // 日曜 JST 11:00〜11:59 の相乗り枠で前日合同卓繰り上げ参加者へ感想ワンクリックDMを送信（冪等）
+      await runCombinedFollowupDmJob(env).catch((e) => console.warn('[Scheduled] Combined followup DM error:', e));
       // 月曜 JST 09:00〜09:09 の相乗り枠で前週末カードの自動締切＆期限切れ募集掃除を実行（wrangler cron 5本上限対策）
       try {
         const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeCombinedPromotions } from '../opsCombinedRetention';
+import { summarizeCombinedPromotions, extractOneTimeFollowups } from '../opsCombinedRetention';
 
 test('summarizeCombinedPromotions: 4週間(28日)以内の再参加表明を決定的に集計する', () => {
   const logs = [
@@ -30,4 +30,21 @@ test('summarizeCombinedPromotions: 4週間(28日)以内の再参加表明を決�
     forward.items.map(({ userId, rejoinedWithin4Weeks }) => ({ userId, rejoinedWithin4Weeks })),
     reversed.items.map(({ userId, rejoinedWithin4Weeks }) => ({ userId, rejoinedWithin4Weeks })),
   );
+});
+
+test('extractOneTimeFollowups: 14〜28日未参加の初参加1回きりアクティブメンバーのみ抽出する', () => {
+  const nowMs = Date.parse('2026-12-18T12:00:00+09:00');
+  const daysOf = new Map<string, string[]>([
+    ['Target14', ['2026-12-04']], // 14日前 → 対象
+    ['Target28', ['2026-11-20']], // 28日前 → 対象
+    ['TooRecent', ['2026-12-05']], // 13日前 → 対象外
+    ['TooOld', ['2026-11-19']], // 29日前 → 対象外
+    ['TwoDays', ['2026-12-01', '2026-12-04']], // 2日参加 → 対象外
+    ['Inactive', ['2026-12-01']], // 非アクティブ → 対象外
+  ]);
+  const active = new Set(['Target14', 'Target28', 'TooRecent', 'TooOld', 'TwoDays']);
+  const res = extractOneTimeFollowups(daysOf, active, nowMs);
+  assert.deepEqual(res.map((r) => r.name), ['Target14', 'Target28']);
+  assert.equal(res[0].daysSince, 14);
+  assert.equal(res[1].daysSince, 28);
 });
