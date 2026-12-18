@@ -6,6 +6,21 @@
 - **集計期間**: 2026-12-18 22:13:09 JST 〜 2026-12-19 05:22:17 JST
 - **集計対象**: 出現回数上位50語
 
+## 辞書追加済み（2026-12-19）
+
+以下の10件を `glossary.json` へ追加済みです。
+
+- `Rift` → リフトヘラルド（`terms`）
+- `Dragon` → ドラゴン（`terms`）
+- `Raptors` → ラプター（`terms`）
+- `Dive` → タワーダイブ（`terms`）
+- `Priority` → 主導権（`terms`）
+- `Wave` → ウェーブ（`terms`）
+- `Lilia` → リリア（`champions`）
+- `Darkseal` → ダークシール（`items`）
+- `Ultimates` → アルティメット（`terms`）
+- `Liandry` → ライアンドリーの仮面（`items`）
+
 ## 出現回数 上位50語
 
 | 順位 | 語句 | 出現回数 | 例文（原文 / 訳文） |
