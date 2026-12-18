@@ -234,59 +234,67 @@ function isPollAdmin(interaction, env, userId) {
 }
 
 /**
- * /lowband-poll スラッシュコマンド実行ハンドラ（実行されたチャンネルへ仮押さえカードを投稿）。
+ * 指定チャンネルへ仮押さえアンケートカードを自動投稿する（スラッシュコマンド不要）。
  */
-export async function handleLowbandPollCommand(interaction, env, ctx) {
-  const userId = interaction.member?.user?.id || interaction.user?.id;
-  if (!isPollAdmin(interaction, env, userId)) {
-    return Response.json({
-      type: 4,
-      data: { content: '⚠️ このコマンドは運営・管理者のみ実行できます。', flags: 64 },
-    });
+export async function postLowbandPoll(env, {
+  channelId,
+  dates = '',
+  targetCount = LOWBAND_POLL_DEFAULT_TARGET,
+  nowMs = Date.now(),
+} = {}) {
+  const targetChannelId = channelId || env?.LOWBAND_CHAT_CHANNEL_ID || CONFIG.LOWBAND_CHAT_CHANNEL_ID;
+  if (!targetChannelId) {
+    return { ok: false, error: '初中級チャットのチャンネルIDが未設定です' };
   }
 
-  const options = interaction.data?.options || [];
-  const rawDates = options.find((o) => o.name === 'dates')?.value || '';
-  const targetCount = Number(options.find((o) => o.name === 'target')?.value) || LOWBAND_POLL_DEFAULT_TARGET;
-  const channelId = interaction.channel_id;
-  const candidates = parseDateCandidates(rawDates);
-
+  const candidates = parseDateCandidates(dates, nowMs);
   const poll = {
-    pollId: `lowband_${Date.now()}`,
-    channelId,
+    pollId: `lowband_${nowMs}`,
+    channelId: String(targetChannelId),
     messageId: null,
-    targetCount: Math.max(2, Math.min(10, targetCount)),
+    targetCount: Math.max(2, Math.min(10, Number(targetCount) || LOWBAND_POLL_DEFAULT_TARGET)),
     candidates,
     decidedKey: null,
     decidedAt: null,
     notifiedWeekKey: null,
   };
 
-  ctx.waitUntil((async () => {
-    try {
-      const payload = buildLowbandPollMessage(poll);
-      const res = await sendDiscordMessage(`channels/${channelId}/messages`, env.DISCORD_TOKEN, 'POST', payload);
-      if (res.ok) {
-        const posted = await res.json().catch(() => null);
-        if (posted?.id) {
-          poll.messageId = posted.id;
-          await saveLowbandPoll(env, poll);
-        }
-      }
-      await sendInteractionFollowup(interaction.application_id, interaction.token, {
-        content: '✅ 初中級・日程仮押さえアンケートを投稿しました。',
-        flags: 64,
-      });
-    } catch (err) {
-      console.error('handleLowbandPollCommand error:', err);
-      await sendInteractionFollowup(interaction.application_id, interaction.token, {
-        content: `❌ 投稿に失敗しました: ${err.message}`,
-        flags: 64,
-      }).catch(() => {});
-    }
-  })());
+  const payload = buildLowbandPollMessage(poll);
+  const res = await sendDiscordMessage(`channels/${targetChannelId}/messages`, env.DISCORD_TOKEN, 'POST', payload);
+  if (!res.ok) {
+    return { ok: false, error: `Discord投稿エラー (${res.status})` };
+  }
+  const posted = await res.json().catch(() => null);
+  if (posted?.id) {
+    poll.messageId = posted.id;
+    await saveLowbandPoll(env, poll);
+  }
+  return { ok: true, pollId: poll.pollId, channelId: targetChannelId, messageId: poll.messageId };
+}
 
-  return Response.json({ type: 5, data: { flags: 64 } });
+/**
+ * 水曜12:00の定期募集投稿時:
+ * 1) 確定済み仮押さえ日が今週の土曜と一致していれば一斉参加リマインドを送る
+ * 2) LOWBAND_CHAT_CHANNEL_ID が設定済みで、アクティブな未確定アンケートがなければ自動で新規投稿する
+ */
+export async function ensureAndSyncLowbandPollOnWeeklyRecruit(env, satTarget, nowMs = Date.now()) {
+  await postLowbandQuickJoinIfMatched(env, satTarget).catch(() => false);
+
+  const channelId = env?.LOWBAND_CHAT_CHANNEL_ID || CONFIG.LOWBAND_CHAT_CHANNEL_ID;
+  if (!channelId) return { action: 'skipped', reason: 'LOWBAND_CHAT_CHANNEL_ID未設定' };
+
+  const current = await loadLowbandPoll(env);
+  const jstToday = new Date(nowMs + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  // 未確定で有効な候補日が残っていれば新規投稿しない
+  const hasActiveUndecided = current && !current.decidedKey && (current.candidates || []).some((c) => c.key >= jstToday);
+  // 確定済みでもその日がまだ未来/当日なら完了まで新規投稿しない
+  const hasUpcomingDecided = current && current.decidedKey && current.decidedKey >= jstToday;
+  if (hasActiveUndecided || hasUpcomingDecided) {
+    return { action: 'skipped', reason: '既存の有効な仮押さえアンケートあり' };
+  }
+
+  const res = await postLowbandPoll(env, { channelId, nowMs });
+  return res.ok ? { action: 'posted', ...res } : { action: 'error', ...res };
 }
 
 /**
