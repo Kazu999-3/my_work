@@ -1,5 +1,33 @@
 ## 📅 2026-12-19（土）
 
+### ⭐ 【03_SYSTEMS / 04_PORTAL】「⭐気になる」DM優先通知・確定済み抑止 ＆ メンターバッジ数修正（02:55 JST）
+
+**概要**:
+最新 `master`（`934153d7`）上で、定期募集「⭐ 気になる」通知の DM 優先化・確定済み登録抑止と、師弟マッチング一覧 API の成立済み後輩除外対応を実装・検証した。
+
+1. **⭐気になる通知の修正（[`periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js)）**:
+   - [`api.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/api.js) の `sendDirectMessage` を import し、`notifyInterestedUsers({botToken, channelId, msgId, shortName, notifyRemaining, interestedUsers})` を追加。
+   - 各登録者へまず DM で「`⭐あとN名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐`」を送信し、DM 送信に失敗した人だけを `allowed_mentions.users` ＋ `message_reference` 付きのチャンネルメンションへフォールバックするよう変更（既存のチャンネル一斉メンション送信を置き換え、`markInterestedNotified` の取得条件は維持）。
+   - ⭐押下時、toggle 前に `computeDayStatus` で判定し、すでに開催確定済み（`isReady`）の場合は登録せずエフェメラルで「`ℹ️ この募集はすでに開催確定済みです。参加したい場合は参加ボタンを押してください。`」と案内して終了するガードを追加。
+   - [`periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs) に `notifyInterestedUsers` のユニットテスト（全員DM成功時・一部DM拒否フォールバック時）を追加。
+2. **メンターバッジ数の修正（[`route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/mentorship/profiles/route.ts)）**:
+   - `ACTIVE` マッチ取得の `select` に `pupil_profile_id` を追加し、`activePupilIds`（`Set<string>`）を集計。
+   - `status === 'OPEN' && roleType === 'PUPIL'` の場合、`activePupilIds` に含まれる後輩を `rawProfiles` から除外してから整形・返却するようにし、成立済みの後輩が募集中バッジ数に数えられる問題を解消。
+3. **検証結果**:
+   - `03_SYSTEMS/ktm_bot`: `node --check src/handlers/buttons/periodicRecruit.js` 通過、`_tests_v3/*.test.mjs` **49/49 PASS**。
+   - `04_PORTAL`: `npx tsc --noEmit` 通過（終了コード 0）、`npm test` **242/242 PASS**。
+
+**再利用可能な3行ナレッジ**:
+1. 「気になる」通知のように対象者全員へ一斉通知する処理は、まず `sendDirectMessage` で個別DMを試み、失敗したユーザーIDだけを `allowed_mentions.users` に絞ってチャンネルフォールバックするとチャンネルの視認性と確実性を両立できる。
+2. `computeDayStatus` は `(countOrLines, capacity, dayKey, options)` の引数順を取るため、ボタンハンドラ内で呼ぶ際も `applyDayCardState` と同じく `computeDayStatus(currentLines, undefined, dayKey, { playerMap })` の形で統一する必要がある。
+3. 師弟マッチングの後輩募集一覧はプロフィール側の `status=OPEN` だけでなく、`mentorship_matches` の `status=ACTIVE` に紐づく `pupil_profile_id` を除外して初めて正確な募集中件数になる。
+
+- `[要検証]`: 実際の Discord サーバー上で DM 開放ユーザー・DM 拒否ユーザーの混在時に「気になる」通知が正しく振り分けられること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+---
+
 ### 🔗 【03_SYSTEMS / 04_PORTAL / 05_PILOT】SPEC 46 (`509da5d`) 統合 ＆ LoL ID 20:00判定・メンテナンス修正統合（00:45 JST）
 
 **概要**:

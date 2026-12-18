@@ -1,5 +1,5 @@
 import { CONFIG, getPortalUrl } from '../../config.js';
-import { sendDiscordMessage, sendInteractionFollowup } from '../../utils/api.js';
+import { sendDiscordMessage, sendDirectMessage, sendInteractionFollowup } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed, applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { parseMessageData } from '../../utils/helpers.js';
@@ -44,6 +44,46 @@ export function getInterestedNotifyRemaining(dayKey, status) {
   ].filter((n) => typeof n === 'number' && n >= 1 && n <= 2);
 
   return candidates.length > 0 ? Math.min(...candidates) : null;
+}
+
+/**
+ * 「⭐ 気になる」登録者へ開催確定間近の通知を送る。
+ * 各登録者へまず DM を送信し、DM 送信に失敗した人だけをチャンネルメンションへフォールバックする。
+ */
+export async function notifyInterestedUsers({
+  botToken,
+  channelId,
+  msgId,
+  shortName,
+  notifyRemaining,
+  interestedUsers,
+}) {
+  const userIds = [...new Set((interestedUsers || []).map((u) => u?.discord_id).filter(Boolean))];
+  if (userIds.length === 0) return { dmSentIds: [], fallbackIds: [] };
+
+  const prefix = shortName ? `**【${shortName}】** ` : '';
+  const dmContent = `${prefix}⭐あと${notifyRemaining}名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐`;
+
+  const dmResults = await Promise.all(
+    userIds.map(async (id) => {
+      const ok = await sendDirectMessage(botToken, id, dmContent).catch(() => false);
+      return { id, ok };
+    })
+  );
+
+  const dmSentIds = dmResults.filter((r) => r.ok).map((r) => r.id);
+  const fallbackIds = dmResults.filter((r) => !r.ok).map((r) => r.id);
+
+  if (fallbackIds.length > 0) {
+    const mentions = fallbackIds.map((id) => `<@${id}>`).join(' ');
+    await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
+      content: `⭐ ${mentions}\n${prefix}あと${notifyRemaining}名で開催確定です！参加できそうならボタンをどうぞ⭐`,
+      allowed_mentions: { users: fallbackIds },
+      message_reference: { message_id: msgId, fail_if_not_exists: false },
+    }).catch((e) => console.warn('気になる通知の送信失敗:', e));
+  }
+
+  return { dmSentIds, fallbackIds };
 }
 
 // 定期募集（土日カード）への参加・代理追加
@@ -578,6 +618,15 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
               return;
             }
 
+            const currentStatus = computeDayStatus(currentLines, undefined, dayKey, { playerMap: playerMapBefore });
+            if (currentStatus.isReady) {
+              await sendInteractionFollowup(appId, token, {
+                content: 'ℹ️ この募集はすでに開催確定済みです。参加したい場合は参加ボタンを押してください。',
+                flags: 64,
+              });
+              return;
+            }
+
             const toggleRes = await toggleInterestedUser(env, {
               recruitmentId: recruitment.id,
               discordId: userId,
@@ -672,18 +721,19 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             allowed_mentions: { roles: [] }
           });
 
-          // あと2名以下になったら「👀 気になる」登録者へ1回だけメンション通知
+          // あと2名以下になったら「👀 気になる」登録者へ1回だけ通知（DM優先、失敗時のみチャンネルメンション）
           if (participationStyle !== 'leave' && !recruitment.interested_notified_at && interestedAfter.length > 0) {
             const notifyRemaining = getInterestedNotifyRemaining(dayKey, nextStatus);
             if (notifyRemaining !== null) {
               const acquired = await markInterestedNotified(env, recruitment.id).catch(() => false);
               if (acquired) {
-                const mentionIds = interestedAfter.map((u) => u.discord_id).filter(Boolean);
-                const mentions = mentionIds.map((id) => `<@${id}>`).join(' ');
-                await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
-                  content: `⭐ ${mentions}\n**【${def.shortName}】** あと${notifyRemaining}名で開催確定です！参加できそうならボタンをどうぞ⭐`,
-                  allowed_mentions: { users: mentionIds },
-                  message_reference: { message_id: msgId, fail_if_not_exists: false }
+                await notifyInterestedUsers({
+                  botToken,
+                  channelId,
+                  msgId,
+                  shortName: def.shortName,
+                  notifyRemaining,
+                  interestedUsers: interestedAfter,
                 }).catch((e) => console.warn('気になる通知の送信失敗:', e));
               }
             }

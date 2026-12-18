@@ -157,18 +157,23 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: true, profiles: [] });
     }
 
-    // 進行中（ACTIVE）のマッチを取得して各師匠の弟子数・名前を集計
+    // 進行中（ACTIVE）のマッチを取得して各師匠の弟子数・名前とマッチ中の後輩IDを集計
     const { data: activeMatches } = await supabase
       .from('mentorship_matches')
       .select(`
         mentor_profile_id,
+        pupil_profile_id,
         pupil:mentorship_profiles!mentorship_matches_pupil_profile_id_fkey(player_name)
       `)
       .eq('status', 'ACTIVE');
 
     const mentorActiveMap: Record<string, string[]> = {};
+    const activePupilIds = new Set<string>();
     if (activeMatches) {
       activeMatches.forEach((m: any) => {
+        if (m.pupil_profile_id) {
+          activePupilIds.add(m.pupil_profile_id);
+        }
         if (m.mentor_profile_id) {
           if (!mentorActiveMap[m.mentor_profile_id]) {
             mentorActiveMap[m.mentor_profile_id] = [];
@@ -181,9 +186,16 @@ export async function GET(request: Request) {
       });
     }
 
+    const filteredRawProfiles = (rawProfiles || []).filter((p: any) => {
+      if (status === 'OPEN' && roleType === 'PUPIL' && activePupilIds.has(p.id)) {
+        return false;
+      }
+      return true;
+    });
+
     // 各プレイヤーのTier情報を非同期で並列解決
     const profilesWithTier: MentorshipProfile[] = await Promise.all(
-      (rawProfiles || []).map(async (p: any) => {
+      filteredRawProfiles.map(async (p: any) => {
         const activePupils = mentorActiveMap[p.id] || [];
         const maxPupils = p.max_pupils !== undefined && p.max_pupils !== null ? p.max_pupils : 3;
         let pTierInfo = null;
