@@ -50,6 +50,13 @@ export async function postWeeklyRecruitment(env, options = {}) {
     }
     console.log(`[WeeklyRecruit] 定期カスタム募集カードを ${posted}/${targets.length} 件投稿しました`);
     await syncPeriodicChannelTopic(env).catch(() => {});
+    const satTarget = targets.find((t) => t.dayKey === 'sat');
+    if (satTarget) {
+      const { postLowbandQuickJoinIfMatched } = await import('../lowbandPoll.js');
+      await postLowbandQuickJoinIfMatched(env, satTarget).catch((e) =>
+        console.warn('[WeeklyRecruit] lowband_poll 一斉参加案内エラー:', e),
+      );
+    }
     const failed = targets.length - posted - existing;
 
     if (posted > 0 && options.isBackupKick) {
@@ -110,7 +117,7 @@ export function isClosedCard(msg) {
 }
 
 /** 新形式（参加者フィールド1つ）の、指定した日のカードを探す */
-function findDayCard(messages, target) {
+export function findDayCard(messages, target) {
   const def = getDayDef(target.dayKey);
   return messages.find((m) => {
     const embed = m.embeds?.[0];

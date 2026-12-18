@@ -67,6 +67,24 @@ export const COMMAND_DEFINITIONS = [
     name: 'tip',
     description: '他のメンバーにKTMコインを贈ります（送る相手と金額を指定）',
   },
+  {
+    name: 'lowband-poll',
+    description: '中初級メインカスタムの日程仮押さえアンケートをこのチャンネルに投稿します（運営用）',
+    options: [
+      {
+        name: 'dates',
+        description: '候補日をカンマ区切りで指定（例: 12/28,1/4,1/11）。未指定なら向こう3週の土曜',
+        type: 3,
+        required: false,
+      },
+      {
+        name: 'target',
+        description: '目標人数（既定: 8名）',
+        type: 4,
+        required: false,
+      },
+    ],
+  },
 ];
 
 /** Discordの制限: コマンド名は1〜32文字の小文字英数字とハイフン・アンダースコア */

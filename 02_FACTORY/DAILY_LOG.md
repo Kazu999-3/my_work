@@ -1,5 +1,16 @@
 ## 📅 2026-12-18（金）
 
+### ⚔️ 【05_PILOT】JGガンクミクロ・終盤集団戦・経済効率知見（K12〜K14）をAIコーチへ追加（18:43 JST）
+
+**概要**:
+追加ディープリサーチで抽出した3つの実戦JGスキルを [`reference_items_catalog.json`](file:///d:/my_work/05_PILOT/src/data/reference_items_catalog.json)（`K12`〜`K14`）および [`referenceSearch.ts`](file:///d:/my_work/05_PILOT/src/lib/referenceSearch.ts) へ追加し、JSON構文チェックおよび `npx tsc --noEmit` を通過させた。
+
+1. `K12`: ガンクのミクロ（徒歩アプローチ・移動スキル温存・リアクション追撃・Flash温存基準）。
+2. `K13`: 終盤（25分〜）JGマクロ（サイドレーン・シャドウイング ＆ Peel vs Dive 3秒判定）。
+3. `K14`: JG経済効率（AP JGのDark Seal 350G即買い ＆ コントロールワード75G損益基準）。
+
+---
+
 ### 🌱 【03_SYSTEMS / 04_PORTAL】中初級者離脱防止の追加3点（上の帯NG代替導線・初参加1回きり早期フォロー・合同卓翌日感想DM）（18:45 JST）
 
 **概要**:

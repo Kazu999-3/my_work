@@ -336,6 +336,10 @@ export default {
         if (name === 'welcome') {
           return await handleWelcomeCommand(interaction, context, ctx);
         }
+        if (name === 'lowband-poll') {
+          const { handleLowbandPollCommand } = await import('./handlers/lowbandPoll.js');
+          return await handleLowbandPollCommand(interaction, context, ctx);
+        }
       }
 
       // Message Component (Buttons/Select Menus)

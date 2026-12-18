@@ -9,6 +9,7 @@ import { handleNotifySubstituteButtons } from './buttons/notifySubstitute.js';
 import { handlePeriodicRecruitButtons } from './buttons/periodicRecruit.js';
 import { handleAdminQuickButtons } from './buttons/adminQuickActions.js';
 import { handleRecruitCardButtons } from './buttons/recruitCard.js';
+import { handleLowbandPollButtons } from './lowbandPoll.js';
 
 // ボタン・セレクトの振り分け。各処理は ./buttons/ にある（2026-10-07 に1,486行から分割。処理と判定順は分割前と同じ）。
 
@@ -56,6 +57,7 @@ export async function handleButtonInteraction(interaction, env, ctx) {
     handleNotifySubstituteButtons,
     handlePeriodicRecruitButtons,
     handleAdminQuickButtons,
+    handleLowbandPollButtons,
   ]) {
     const res = await handle(interaction, env, ctx, shared);
     if (res !== undefined) return res;
