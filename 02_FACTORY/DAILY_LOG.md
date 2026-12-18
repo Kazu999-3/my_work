@@ -1,5 +1,36 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】CI portal-test / Vercel ビルド失敗の修正（ktm_rules_copy.mjs の Portal 内配置）（03:18 JST）
+
+**概要**:
+`04_PORTAL/next.config.ts` で `turbopack.root` が `04_PORTAL` に固定されており、Vercel のルートも `04_PORTAL` であるため、ビルド範囲外のリポジトリ直下 `shared/ktm_rules_copy.mjs` への相対 import が解決できず失敗していた問題を修正した。
+
+1. **Portal 側コピーの配置**:
+   - 正本 `shared/ktm_rules_copy.mjs` を維持したまま、`04_PORTAL/src/lib/ktm_rules_copy.mjs` を配置。
+2. **import 経路の修正**:
+   - `04_PORTAL/src/lib/onboardingProcessor.ts`
+   - `04_PORTAL/src/app/guide/tabs/GuideRulesTab.tsx`
+   - `04_PORTAL/src/app/guide/tabs/GuidePortalTab.tsx`
+   - `04_PORTAL/src/app/guide/tabs/GuideQuickStartTab.tsx`
+   - 上記4ファイルの import を `04_PORTAL/src/lib/ktm_rules_copy.mjs` 参照へ変更（Bot 側の `shared/ktm_rules_copy.mjs` 参照は維持）。
+3. **二重管理防止テストの追加**:
+   - `04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を追加し、正本 `shared/ktm_rules_copy.mjs` と Portal 側コピーのファイル内容・エクスポート値の一致を検証。
+4. **検証結果**:
+   - `node --check 04_PORTAL/src/lib/ktm_rules_copy.mjs`: 通過
+   - `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs`: **1/1 PASS**
+   - `node --test 03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs`: **7/7 PASS**
+
+**再利用可能な3行ナレッジ**:
+1. `next.config.ts` で `turbopack.root` がサブディレクトリ（`04_PORTAL`）に固定されている場合、ルート外の共有モジュールを相対 import すると Vercel/Turbopack ビルドで解決できない。
+2. 共有定数をサブディレクトリ内にコピー配置する場合は、正本とのファイル完全一致を検証する `copyConsistency` テストを併設することで二重管理のズレを防げる。
+3. `.mjs` 形式のテストであれば `tsx` を使わず `node --test` 単体で直接実行・検証できる。
+
+- `[要検証]`: CI `portal-test` および Vercel 本番デプロイの通過確認。
+- `[継続ウォッチ]`: `shared/ktm_rules_copy.mjs` 更新時の `04_PORTAL/src/lib/ktm_rules_copy.mjs` 同期。
+- `[発信候補]`: なし。
+
+---
+
 ### 🛠️ 【03_SYSTEMS / 04_PORTAL / shared】合同卓ベース表示 ＆ 中初級ベース上位帯候補提示（03:15 JST）
 
 **概要**:

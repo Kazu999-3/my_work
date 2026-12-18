@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { NEW_PLAYER_INITIAL_COINS, COIN_UNIT } from '../../../lib/constants/rewards';
-import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
+import { KTM_RULE_COPY } from '../../../lib/ktm_rules_copy.mjs';
 import { 
   Sparkles, 
   ArrowRight, 

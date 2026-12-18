@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
+import { KTM_RULE_COPY } from '../../../lib/ktm_rules_copy.mjs';
 import { 
   Sparkles, 
   Swords, 

@@ -3,7 +3,7 @@ import { discordFetch } from './discordFetch';
 import { fetchPuuidByRiotId, fetchLeagueByPuuid } from './riot';
 import { RANKS, performFullMmrRebuild, rankScore } from './mmr';
 import { updateMemberDiscordRankRole, getRankRoleName } from './discordRoleSync';
-import { KTM_RULE_COPY } from '../../../shared/ktm_rules_copy.mjs';
+import { KTM_RULE_COPY } from './ktm_rules_copy.mjs';
 
 export const INTRO_CHANNEL_ID = '1485646578621616209'; // #📝自己紹介
 export const GUILD_ID = '1485636149379858567';

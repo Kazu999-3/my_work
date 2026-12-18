@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { KTM_RULE_COPY, KTM_RULE_CONSTANTS } from '../../../../../shared/ktm_rules_copy.mjs';
+import { KTM_RULE_COPY, KTM_RULE_CONSTANTS } from '../../../lib/ktm_rules_copy.mjs';
 import { 
   Globe, 
   User, 
