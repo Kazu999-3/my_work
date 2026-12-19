@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     });
 
     if (!receiver) {
-      return NextResponse.json({ error: '送信相手が見つかりません。名前やIDの入力ミスがないか確認してください。' }, { status: 404 });
+      return NextResponse.json({ error: '送信相手が見つかりません。名前やIDの入力ミスがないか確認してください。' }, { status: 400 });
     }
 
     // 自分自身への送金を防止

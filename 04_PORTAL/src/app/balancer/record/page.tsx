@@ -211,7 +211,10 @@ function CustomRecordPageContent() {
 
   // 初期ロード時のチーム分け復元
   useEffect(() => {
-    if (pendingId) {
+    const isValidPendingUuid = Boolean(
+      pendingId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pendingId)
+    );
+    if (isValidPendingUuid && pendingId) {
       fetch(`/api/balancer/pending?id=${pendingId}`)
         .then((res) => res.json())
         .then((data) => {

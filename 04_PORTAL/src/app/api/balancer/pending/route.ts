@@ -11,6 +11,7 @@ import { verifyAdminSession } from '../../../../lib/adminAuth';
 // 全インスタンスから見える永続ストアに保存することで解消する。
 const TASK_TYPE = 'balancer_pending';
 const EXPIRE_MS = 3 * 60 * 60 * 1000; // 3時間有効（以前のインメモリ版と同じ）
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   try {
@@ -187,6 +188,10 @@ export async function GET(request: Request) {
       });
     }
 
+    if (!UUID_RE.test(id)) {
+      return NextResponse.json({ error: '指定されたチーム分けIDの形式が不正です。' }, { status: 400 });
+    }
+
     const { data: task, error } = await supabase
       .from('edge_tasks')
       .select('payload, created_at')
@@ -217,6 +222,9 @@ export async function DELETE(request: Request) {
     const id = searchParams.get('id');
 
     if (id) {
+      if (!UUID_RE.test(id)) {
+        return NextResponse.json({ error: '指定されたチーム分けIDの形式が不正です。' }, { status: 400 });
+      }
       await supabase.from('edge_tasks').delete().eq('id', id).eq('task_type', TASK_TYPE);
     }
 

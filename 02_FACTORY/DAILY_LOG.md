@@ -1,5 +1,29 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】`/api/balancer/pending` UUIDエラー500 ＆ `/api/bet/tip` 404誤通知を修正（23:00 JST）
+
+**概要**:
+本番の `#エラーログ` 通知で検知された2件のエラー（`GET /api/balancer/pending` の UUID構文エラー 500、および `POST /api/bet/tip` の送信相手未検出 404 による誤アラート）を修正した。
+
+**実装内容**:
+1. [`04_PORTAL/src/app/api/balancer/pending/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/balancer/pending/route.ts) & [`04_PORTAL/src/app/balancer/record/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/record/page.tsx):
+   - `GET`・`DELETE` で `id` の UUID 形式チェックを追加し、非UUID（例: `"B"`）が渡された場合は DB クエリを実行せず HTTP `400` を返すよう修正。
+   - 画面側でも `pendingId` が UUID 形式でない場合は `/api/balancer/pending` を呼ばないようガード。
+2. [`04_PORTAL/src/app/api/bet/tip/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/tip/route.ts) & [`04_PORTAL/src/app/casino/_casino/TipModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/TipModal.tsx):
+   - 送信相手が見つからない場合のステータスを `404` → `400` へ変更し、入力ミスで `ApiErrorWatcher` が異常アラートを送らないように修正（表示メッセージは維持）。
+   - チップモーダルの直接入力欄に `<datalist>` を追加し、名簿から補完できるように改善。
+
+**検証結果**:
+- `npx tsc --noEmit`: エラーなし（終了コード 0）
+- `npm test`: 236 / 236 パス（失敗 0）
+
+**再利用可能な3行ナレッジ**:
+1. Supabase の `uuid` カラムへ `.eq('id', id)` を投げる前に API 側で UUID 正規表現チェックを行うことで、URL切れ等による 500 エラーを確実に防げる。
+2. `ApiErrorWatcher` は `404` を「APIルート欠損」として通知するため、ユーザーの入力ミス等の業務エラーは `400` を返すべきである。
+3. 自由入力欄に `<datalist>` を紐づけることで、プルダウンと手入力の両立を保ちつつ入力ミスを減らせる。
+
+---
+
 ### 🐛 【04_PORTAL】カスタム勝敗予想で次の試合に前のプールが残る不具合を修正（22:21 JST）
 
 **概要**:

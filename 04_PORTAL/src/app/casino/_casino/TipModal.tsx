@@ -65,11 +65,19 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
                 </div>
                 <input
                   type="text"
+                  list="tip-player-options"
                   placeholder="または直接名前を入力..."
                   value={tipToPlayer}
                   onChange={(e) => setTipToPlayer(e.target.value)}
                   className="w-full bg-background border border-border rounded-xl px-3 py-1.5 text-xs text-foreground-soft focus:outline-none focus:border-primary-edge-strong"
                 />
+                <datalist id="tip-player-options">
+                  {allPlayersList
+                    .filter((p) => p.name !== activePlayerName)
+                    .map((p) => (
+                      <option key={p.name} value={p.name} />
+                    ))}
+                </datalist>
               </div>
 
               {/* 金額選択 */}
