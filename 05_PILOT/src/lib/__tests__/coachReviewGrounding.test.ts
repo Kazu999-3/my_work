@@ -418,12 +418,12 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
 
     const frames: any[] = Array.from({ length: 37 }, (_, m) => {
       const isIsolatedFrame = m === 8;
-      // 12:05 は最寄り味方距離 3000（2500超・3500未満）に配置し、深層分析(ISOLATED>=3500)と一致して交戦圏内扱いになることを検証
+      // 12:05 は最寄り味方距離 2800（2500超・3000未満）に配置し、深層分析(ISOLATED>=3000)と一致して交戦圏内扱いになることを検証
       const isFarButInFightFrame = m === 12;
       return {
         timestamp: m * 60_000,
         participantFrames: {
-          1: { totalGold: 5000, position: isIsolatedFrame ? { x: 1000, y: 14000 } : isFarButInFightFrame ? { x: 10000, y: 7000 } : { x: 7200, y: 7200 }, championStats: { health: 1500, healthMax: 2000 } },
+          1: { totalGold: 5000, position: isIsolatedFrame ? { x: 1000, y: 14000 } : isFarButInFightFrame ? { x: 9800, y: 7000 } : { x: 7200, y: 7200 }, championStats: { health: 1500, healthMax: 2000 } },
           2: { totalGold: 6000, position: { x: 7000, y: 7000 }, championStats: { health: 1200, healthMax: 1500 } },
           3: { totalGold: 5500, position: isIsolatedFrame ? { x: 1000, y: 14000 } : isFarButInFightFrame ? { x: 10500, y: 7000 } : { x: 7300, y: 7300 }, championStats: { health: 1400, healthMax: 1800 } },
           4: { totalGold: 5500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : isFarButInFightFrame ? { x: 11000, y: 7000 } : { x: 7400, y: 7400 }, championStats: { health: 1400, healthMax: 1800 } },
@@ -521,5 +521,93 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.deepEqual(validation.cleanedRootCauses, ['17:19〜19:57の連続デス2回と27:08の直後オブジェクト喪失']);
     assert.equal(validation.cleanedActionItems.length, 1);
     assert.deepEqual(validation.cleanedWeaknesses, ['デスの質 (孤立1回・連続デス2回・直後喪失1回)']);
+  });
+
+  it('分の早い時刻にデスし、その後味方が離れるケース: イベント所属フレームではなくデス時刻に最も近いフレームで孤立判定すること', () => {
+    const { matchParticipants, timelineParticipants } = makeParticipants();
+    const pIdToChamp = new Map<number, string>(matchParticipants.map((p) => [p.participantId, p.championName]));
+
+    // 10:05 にデス（frames[11] 所属だが、最近接は 5秒差の frames[10]）
+    // 15:02 にデス（最近接は 2秒差の frames[15]、最寄り味方距離 4200 >= 3000 で孤立）
+    const death1Ts = 10 * 60_000 + 5_000; // 10:05
+    const death2Ts = 15 * 60_000 + 2_000; // 15:02
+
+    const frames: any[] = Array.from({ length: 17 }, (_, m) => {
+      const pFrames: Record<string, any> = {};
+      for (let pid = 1; pid <= 10; pid++) {
+        // デフォルトは原点付近
+        pFrames[String(pid)] = {
+          participantId: pid,
+          totalGold: 5000,
+          position: { x: 5000, y: 5000 },
+          championStats: { health: 1500, healthMax: 1500 },
+        };
+      }
+      if (m === 10) {
+        // 10:00 スナップショット: 味方(pid=3)が距離 1200 にいる
+        pFrames['2'].position = { x: 5000, y: 5000 };
+        pFrames['3'].position = { x: 6200, y: 5000 };
+      } else if (m === 11) {
+        // 11:00 スナップショット（10:05デスが属するフレーム）: 味方全員が 5000 以上離れた
+        pFrames['2'].position = { x: 5000, y: 5000 };
+        for (const allyPid of [1, 3, 4, 5]) {
+          pFrames[String(allyPid)].position = { x: 10000, y: 5000 };
+        }
+      } else if (m === 15) {
+        // 15:00 スナップショット: 味方全員が 4200 以上離れている
+        pFrames['2'].position = { x: 5000, y: 5000 };
+        for (const allyPid of [1, 3, 4, 5]) {
+          pFrames[String(allyPid)].position = { x: 9200, y: 5000 };
+        }
+      }
+      return {
+        timestamp: m * 60_000,
+        participantFrames: pFrames,
+        events:
+          m === 11
+            ? [
+                {
+                  type: 'CHAMPION_KILL',
+                  timestamp: death1Ts,
+                  killerId: 7,
+                  victimId: 2,
+                  assistingParticipantIds: [8],
+                  position: { x: 5000, y: 5000 },
+                },
+              ]
+            : m === 16
+              ? [
+                  {
+                    type: 'CHAMPION_KILL',
+                    timestamp: death2Ts,
+                    killerId: 7,
+                    victimId: 2,
+                    assistingParticipantIds: [],
+                    position: { x: 5000, y: 5000 },
+                  },
+                ]
+              : [],
+      };
+    });
+
+    const deathGroundings = analyzeDeathGroundings({
+      frames,
+      myParticipantId: 2,
+      participantIdToChampion: pIdToChamp,
+      timelineItemEvents: [],
+    });
+
+    const quality = summarizeDeathQuality({
+      frames,
+      myParticipantId: 2,
+      myTeamId: 100,
+      deathGroundings,
+    });
+
+    assert.equal(quality.totalDeaths, 2);
+    assert.equal(quality.inFightDeaths, 1, '10:05のデスは最近接10:00フレームで味方1200のため交戦圏内になること');
+    assert.equal(quality.isolatedDeaths, 1, '15:02のデスのみ孤立1回になること');
+    assert.deepEqual(quality.isolatedDeathDetails, ['15:02(最寄り味方4200)']);
+    assert.ok(quality.summaryLine.includes('孤立デス1回(15:02(最寄り味方4200))'));
   });
 });

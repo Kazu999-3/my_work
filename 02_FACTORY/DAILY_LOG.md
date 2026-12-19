@@ -1,5 +1,34 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【05_PILOT】孤立デス判定の最近接フレーム方式・閾値3000統一・該当場面一覧出力の実装（13:40 JST）
+
+**概要**:
+`d8fd806` の修正で `summarizeDeathQuality` がイベント所属フレーム（イベント後の分スナップショット、最大約60秒後）を参照していたため孤立デスが過剰判定されていた問題について、深層分析（[`fightPositionVerifier.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/fightPositionVerifier.ts)）と判定ロジック・閾値を統一した。
+
+1. **孤立判定の共通化と最近接フレーム方式への変更**:
+   - [`fightPositionVerifier.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/fightPositionVerifier.ts) の `pickNearestFrameIndex` を `export` し、デス時刻に最も近い分のスナップショット（最大30秒差）から最寄り味方距離と孤立判定を行う `evaluateDeathIsolationFromFrame` を新設・共通化した。
+   - [`summarizeDeathQuality`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachReviewGrounding.ts) がイベント所属フレームではなく `evaluateDeathIsolationFromFrame` を使用するよう修正した。
+2. **閾値の統一（3500 → 3000）**:
+   - `REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS` を `FIGHT_VERIFICATION_THRESHOLDS.ISOLATION_ALLY_DISTANCE_THRESHOLD`（`3000`）に統一した。
+3. **レビュー本文への該当場面一覧出力**:
+   - `DeathQualitySummary` に `isolatedDeathDetails`（例: `15:02(最寄り味方4200)`）を追加し、`summaryLine` に孤立デス・直後オブジェクト喪失の該当場面を出力するようにした。
+   - [`coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts) のプロンプト指示に、孤立デスおよび直後オブジェクト喪失の該当場面（時刻と最寄り味方距離・喪失オブジェクト）を本文中に一覧で明記するよう追記した。
+4. **テスト追加**:
+   - [`coachReviewGrounding.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts) に「分の早い時刻にデスし、その後味方が離れるケース」を追加し、フィクスチャ4の閾値境界テストデータを新閾値 `3000` 未満（2800）へ更新した。
+
+**検証結果**:
+- `node --check 05_PILOT/src/lib/fightPositionVerifier.ts && node --check 05_PILOT/src/lib/coachReviewGrounding.ts && node --check 05_PILOT/src/lib/coachPostGame.ts`: エラーなし（exit code 0）。
+- `node --test --import ./04_PORTAL/node_modules/tsx/dist/loader.mjs 05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts`: 8/8 件パス。
+
+**再利用可能な3行ナレッジ**:
+1. Riot Timeline API でイベントが属するフレームは「イベント後の次の分」のため、分の早い時刻のデスでは最大約60秒後の位置になり、味方が離れた後の座標を拾ってしまう。
+2. `pickNearestFrameIndex` でイベント時刻に最も近い分（最大30秒差）を参照し、`fightPositionVerifier.ts` の `evaluateDeathIsolationFromFrame` を共通利用することで、深層分析とサマリーの孤立判定が完全に一致する。
+3. 孤立デス・直後喪失の回数だけでなく、時刻と最寄り味方距離を `summaryLine` とプロンプト指示に含めることで、レビュー本文に根拠場面を一覧化できる。
+
+- `[要検証]`: なし。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【05_PILOT】デスの質集計（`summarizeDeathQuality`）の本番データ実測ズレ修正（09:30 JST）
 
 **概要**:

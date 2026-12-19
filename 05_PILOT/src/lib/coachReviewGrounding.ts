@@ -9,6 +9,7 @@
 
 import { BARON_PIT_CENTER, DRAGON_PIT_CENTER, calculateDistance, type MapPosition } from './mapCoordinates';
 import { calcHpPercent, resolveItemLabel, type TimelineItemEvent } from './coachBuildContext';
+import { FIGHT_VERIFICATION_THRESHOLDS, evaluateDeathIsolationFromFrame } from './fightPositionVerifier';
 
 /**
  * 判定閾値定数（確定済み: 2026-12-17 本人確認済み）
@@ -43,8 +44,8 @@ export const REVIEW_GROUNDING_THRESHOLDS = {
   CONSECUTIVE_DEATH_WINDOW_MS: 150_000,
   /** デス直後のオブジェクト喪失とみなすウィンドウ (ms: 90秒) */
   DEATH_OBJECTIVE_LOSS_WINDOW_MS: 90_000,
-  /** 孤立デス判定で周囲に生存味方がいるかを見る半径 (units: mapCoordinates.ts の ISOLATED 閾値 3500 と一致) */
-  DEATH_ISOLATION_RADIUS: 3500,
+  /** 孤立デス判定で周囲に生存味方がいるかを見る半径 (units: fightPositionVerifier.ts の ISOLATION_ALLY_DISTANCE_THRESHOLD 3000 と一致) */
+  DEATH_ISOLATION_RADIUS: FIGHT_VERIFICATION_THRESHOLDS.ISOLATION_ALLY_DISTANCE_THRESHOLD,
 } as const;
 
 export type ObjectiveContestVerdict = '争えた' | '争えなかった' | '交換妥当';
@@ -98,6 +99,7 @@ export interface DeathGroundingInfo {
 export interface DeathQualitySummary {
   totalDeaths: number;
   isolatedDeaths: number;
+  isolatedDeathDetails: string[];
   inFightDeaths: number;
   consecutiveDeaths150s: number;
   consecutiveDeathPairs: string[];
@@ -671,6 +673,7 @@ export function summarizeDeathQuality(params: {
     return {
       totalDeaths: 0,
       isolatedDeaths: 0,
+      isolatedDeathDetails: [],
       inFightDeaths: 0,
       consecutiveDeaths150s: 0,
       consecutiveDeathPairs: [],
@@ -681,9 +684,8 @@ export function summarizeDeathQuality(params: {
     };
   }
 
-  // 全イベントを時系列で収集（デス位置・同フレーム参加者位置、敵オブジェクト獲得・味方建造物破壊）
+  // 全イベントを時系列で収集（デス位置、敵オブジェクト獲得・味方建造物破壊）
   const myDeathPositions = new Map<number, MapPosition>();
-  const myDeathFramePFrames = new Map<number, Record<string, any>>();
   const enemyObjectiveEvents: { timestamp: number; label: string }[] = [];
 
   for (const frame of frames) {
@@ -691,9 +693,6 @@ export function summarizeDeathQuality(params: {
       if (ev.type === 'CHAMPION_KILL') {
         if (ev.victimId === myParticipantId && ev.position) {
           myDeathPositions.set(ev.timestamp, ev.position);
-          if (frame?.participantFrames) {
-            myDeathFramePFrames.set(ev.timestamp, frame.participantFrames);
-          }
         }
       } else if (ev.type === 'ELITE_MONSTER_KILL') {
         const killerTeamId = Number(ev.killerTeamId);
@@ -718,6 +717,7 @@ export function summarizeDeathQuality(params: {
   }
 
   let isolatedDeaths = 0;
+  const isolatedDeathDetails: string[] = [];
   let inFightDeaths = 0;
   let consecutiveDeaths150s = 0;
   const consecutiveDeathPairs: string[] = [];
@@ -765,21 +765,20 @@ export function summarizeDeathQuality(params: {
       objectiveLossDetails.push(`${d.timeLabel}→${desc}`);
     }
 
-    // 3. 孤立デス vs 交戦圏内デス（深層分析の analyzeSpatialContext と同じイベント所属フレームの位置スナップショットを使用）
+    // 3. 孤立デス vs 交戦圏内デス（深層分析の fightPositionVerifier と同じくデス時刻に最も近い分のスナップショットで最寄り味方距離 >= 3000 を孤立判定）
     const pos = myDeathPositions.get(d.timestamp);
     if (pos) {
-      const pFrames = myDeathFramePFrames.get(d.timestamp) || findSnapshotFrameBefore(frames, d.timestamp)?.frame?.participantFrames || {};
-      let nearbyAllies = 0;
-      const allyIds = myTeamId === 100 ? [1, 2, 3, 4, 5] : [6, 7, 8, 9, 10];
-      for (const pid of allyIds) {
-        if (pid === myParticipantId) continue;
-        const allyPos = pFrames[String(pid)]?.position;
-        if (allyPos && calculateDistance(pos, allyPos) < REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS) {
-          nearbyAllies++;
-        }
-      }
-      if (nearbyAllies === 0) {
+      const { isIsolated, nearestAllyDistance } = evaluateDeathIsolationFromFrame({
+        frames,
+        timestampMs: d.timestamp,
+        deathPos: pos,
+        myParticipantId,
+        myTeamId,
+      });
+      if (isIsolated) {
         isolatedDeaths++;
+        const distLabel = nearestAllyDistance != null ? `最寄り味方${nearestAllyDistance}` : '最寄り味方不明';
+        isolatedDeathDetails.push(`${d.timeLabel}(${distLabel})`);
       } else {
         inFightDeaths++;
       }
@@ -788,7 +787,7 @@ export function summarizeDeathQuality(params: {
 
   const parts = [
     `総デス${totalDeaths}回`,
-    `孤立デス${isolatedDeaths}回`,
+    `孤立デス${isolatedDeaths}回${isolatedDeathDetails.length > 0 ? `(${isolatedDeathDetails.join(', ')})` : ''}`,
     `交戦圏内デス${inFightDeaths}回`,
     `150秒以内連続デス${consecutiveDeaths150s}回${consecutiveDeathPairs.length > 0 ? `(${consecutiveDeathPairs.join(', ')})` : ''}`,
     `デス直後90秒以内オブジェクト喪失${objectiveLossesAfterDeath90s}件${objectiveLossDetails.length > 0 ? `(${objectiveLossDetails.join(', ')})` : ''}`,
@@ -798,6 +797,7 @@ export function summarizeDeathQuality(params: {
   return {
     totalDeaths,
     isolatedDeaths,
+    isolatedDeathDetails,
     inFightDeaths,
     consecutiveDeaths150s,
     consecutiveDeathPairs,

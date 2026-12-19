@@ -268,7 +268,7 @@ function resolveParticipants(match: any, timeline: any, puuid: string): {
   return { me, byPid };
 }
 
-function pickNearestFrameIndex(frames: any[], timestampMs: number): { index: number; diffSec: number } {
+export function pickNearestFrameIndex(frames: any[], timestampMs: number): { index: number; diffSec: number } {
   if (frames.length === 0) return { index: 0, diffSec: 0 };
   let bestIdx = 0;
   let bestDiff = Infinity;
@@ -281,6 +281,49 @@ function pickNearestFrameIndex(frames: any[], timestampMs: number): { index: num
     }
   }
   return { index: bestIdx, diffSec: Math.round(bestDiff / 1000) };
+}
+
+/**
+ * デス時刻に最も近い分のスナップショット（最大30秒差）から最寄り味方距離を算出し、孤立デスか判定する。
+ */
+export function evaluateDeathIsolationFromFrame(params: {
+  frames: any[];
+  timestampMs: number;
+  deathPos: { x: number; y: number };
+  myParticipantId: number;
+  myTeamId: number;
+}): {
+  isIsolated: boolean;
+  nearestAllyDistance: number | null;
+  snapshotMinute: number;
+  snapshotDiffSec: number;
+} {
+  const { frames, timestampMs, deathPos, myParticipantId, myTeamId } = params;
+  const { index: snapshotMinute, diffSec: snapshotDiffSec } = pickNearestFrameIndex(frames, timestampMs);
+  const pFrames = frames[snapshotMinute]?.participantFrames || {};
+  const allyIds = myTeamId === 100 ? [1, 2, 3, 4, 5] : [6, 7, 8, 9, 10];
+
+  let nearestAllyDistance: number | null = null;
+  for (const pid of allyIds) {
+    if (pid === myParticipantId) continue;
+    const allyPos = pFrames[pid]?.position ?? pFrames[String(pid)]?.position;
+    if (!validPos(allyPos)) continue;
+    const d = dist(deathPos, allyPos);
+    if (nearestAllyDistance == null || d < nearestAllyDistance) {
+      nearestAllyDistance = d;
+    }
+  }
+
+  const isIsolated =
+    nearestAllyDistance == null ||
+    nearestAllyDistance >= FIGHT_VERIFICATION_THRESHOLDS.ISOLATION_ALLY_DISTANCE_THRESHOLD;
+
+  return {
+    isIsolated,
+    nearestAllyDistance,
+    snapshotMinute,
+    snapshotDiffSec,
+  };
 }
 
 function buildSnapshotAnalysis(params: {
