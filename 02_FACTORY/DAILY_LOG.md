@@ -1,5 +1,12 @@
 ## 📅 2026-12-19（土）
 
+### ⏱️ 【04_PORTAL】勝敗予想締切を15分へ再設定（バグ修正は維持）（21:28 JST）
+
+**概要**:
+ユーザー指示により、[`betDeadline.ts`](file:///d:/my_work/04_PORTAL/src/lib/betDeadline.ts) の `BET_DEADLINE_MINUTES` を `25` → **`15`**（15分間）へ戻し、[`betDeadline.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/betDeadline.test.ts) も15分境界へ更新した（古い `balancer_pending` 引き継ぎバグ修正と `BET_DEADLINE_MINUTES` 定数参照統一は維持）。
+
+---
+
 ### 🎨 【04_PORTAL】Portal全体へのランク・レーンアイコン表示の横展開（17:52 JST）
 
 **概要**:
