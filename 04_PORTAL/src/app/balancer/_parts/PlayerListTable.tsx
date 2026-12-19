@@ -14,6 +14,7 @@ import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { Spinner } from "../../../components/Feedback";
 import { RoleIcon, LaneBadge, getGroup } from "./helpers";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
+import { OfficialRankEmblemIcon } from "../../../components/OfficialRankEmblemIcon";
 import { getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
 
 // 参加者リスト（フィルター・表・行ごとの設定）
@@ -273,7 +274,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                         <td className="px-2 py-1.5 text-xs font-semibold text-center align-middle" title="Riot公式 ソロ/フレックス最高ランク（内部MMRとは別）">
                           {p.highest_rank && p.highest_rank !== 'UNRANKED' ? (
                             <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-subtle border border-border/70 ${getColorFromRankName(p.highest_rank)}`}>
-                              <Trophy className="w-3 h-3 shrink-0 opacity-80" />
+                              <OfficialRankEmblemIcon rank={p.highest_rank} size={15} title={`公式最高ランク: ${p.highest_rank}`} />
                               <span>{p.highest_rank.split(' ')[0]}</span>
                             </span>
                           ) : (

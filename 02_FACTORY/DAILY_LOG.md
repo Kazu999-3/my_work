@@ -30398,3 +30398,11 @@ AI戦術コーチ（`05_PILOT/src/app/api/coach/ask/route.ts`）に動的RAG検�
   1. デス数のような単純合計値でAIに評価させると、集団戦やトレードを含む高KDA勝利試合でも誤った弱点断定が起きる。
   2. 連続デス（150秒）や直後オブジェクト喪失（90秒）など、試合への悪影響を機械的に集計してプロンプトに渡すことで根拠が安定する。
   3. バリデータ側でも「総数だけの断定」を検出し、質の根拠が伴わない文を差し戻す二重防御が有効。
+
+## 2026-12-19 Portal ソロ最高ランク表示の公式エンブレム風SVGアイコン化
+- **変更内容**:
+  - [OfficialRankEmblemIcon.tsx](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialRankEmblemIcon.tsx) を新規作成し、内部MMRのメダル風アイコン（`RankMedalIcon`）と視覚的に区別できる「左右ウィング＋上部クラウン＋中央紋章コア」の公式ランクエンブレム風SVGアイコンを実装（11ティアごとの色・4段階の形状バリエーション）。
+  - [PlayerListTable.tsx](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/PlayerListTable.tsx) のソロ/フレックス最高ランク表示を `Trophy` から `OfficialRankEmblemIcon` に差し替え。
+- **検証結果**:
+  - `node --test 04_PORTAL/src/lib/__tests__/*.test.mjs`: 1/1件 PASS。
+  - `04_PORTAL/src/lib/__tests__/*.test.ts` は `tsx --test` 前提のため `node --test` 単体ではモジュール解決エラー（`ERR_UNSUPPORTED_DIR_IMPORT` 等）。
