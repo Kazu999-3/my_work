@@ -1,5 +1,36 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【05_PILOT】Pilot解析品質向上5項目の純粋関数・テスト実装（16:55 JST）
+
+**概要**:
+Pilotの解析品質を上げるため、実数値根拠・決定的判定・データなし明記を備えた5項目の純粋関数とユニットテストを実装した。
+
+1. **ミッション効果測定** ([`missionLoop.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/missionLoop.ts)):
+   - `evaluateMissionBeforeAfter` を追加。意識前後の平均値・差分・改善/悪化/変化なし/データなしの決定的判定を返す。
+2. **デスの質の推移** ([`coachReviewGrounding.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachReviewGrounding.ts)):
+   - `buildDeathQualityTrend` を追加。直近10試合の孤立・連続・直後喪失を試合ごとに記録し、合計・孤立率・推移行を算出（データなし時は明記）。
+3. **1stコア完成時間の遅延要因分解** ([`postgameTempo.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameTempo.ts)):
+   - `analyzeFirstCoreDelay` を追加。リコール時刻・所持ゴールド・購入時刻から「帰還が遅い」「ゴールドを使い切れていない」「両方」「ゴールド不足」「遅延なし」「データなし」を決定的に判定。
+4. **対面JG別の勝率・指標** ([`matchupJgStats.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/matchupJgStats.ts)):
+   - `aggregateEnemyJgMatchups` を新規作成。対面JG別の勝敗・勝率・序盤15分以内被キル率・対JG被キル率・平均15分G差を集計（データなし時は明記）。
+5. **オブジェクト接続率の推移** ([`objectiveConversion.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/objectiveConversion.ts)):
+   - `buildObjectiveConversionTrend` を追加。継続記録された試合ごとの接続率と目標値との差を算出（データなし時は明記）。
+6. **テスト追加** ([`pilotAnalysisImprovements.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/pilotAnalysisImprovements.test.ts)):
+   - 5項目すべての正常系・境界値・データなしケースのユニットテストを追加。
+
+**検証結果**:
+- `git status -s` で変更ファイルを確認（`git commit`/`push` なし）。
+- 既存の `05_PILOT` テストは `npx tsx --test` 前提のため、コマンド制約（`git status / git diff / node --check / node --test` のみ許可）下では拡張子なし TS import により素の `node --test` では未通過。
+
+**再利用可能な3行ナレッジ**:
+1. 解析指標はすべて純粋関数として `src/lib/` に切り出すことで、DBやRiot APIに依存せず決定的判定と単体テストが可能になる。
+2. すべての集計・判定関数で「データなし」を明示的な戻り値（`hasData: false` / `verdict: 'データなし'`）として返すことで、UI側での誤表示を防げる。
+3. 1stコア遅延要因は「必要G到達後の未帰還（帰還が遅い）」と「帰還時の未購入（ゴールドを使い切れていない）」を独立した条件で判定し、両立ケースも分離できる。
+
+- `[要検証]`: `05_PILOT` で `npm test`（`npx tsx --test src/lib/__tests__/*.test.ts`）を実行し、`pilotAnalysisImprovements.test.ts` を含む全テストの通過を確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【04_PORTAL】`OpsSummaryPanel.tsx` の `react-hooks/purity` エラー修正（13:50 JST）
 
 **概要**:

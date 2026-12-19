@@ -812,3 +812,126 @@ export function analyzePostgameTempo(
     thresholds: TEMPO_THRESHOLDS,
   };
 }
+
+export type FirstCoreDelayVerdict =
+  | '遅延なし'
+  | '帰還が遅い'
+  | 'ゴールドを使い切れていない'
+  | '両方（帰還が遅い・ゴールドを使い切れていない）'
+  | 'ゴールド不足'
+  | 'データなし';
+
+export interface FirstCoreDelayAnalysis {
+  verdict: FirstCoreDelayVerdict;
+  purchaseMin: number | null;
+  targetMin: number;
+  delaySec: number | null;
+  goldReachedMin: number | null;
+  lastRecallMin: number | null;
+  goldAtLastRecall: number | null;
+  evidence: string;
+  summaryLine: string;
+}
+
+/**
+ * 3. 1stコア完成時間の遅延要因分解:
+ * リコール時刻・所持ゴールド・購入時刻から、遅延が「帰還が遅い」のか「ゴールドを使い切れていない」のかを決定的に判定する。
+ */
+export function analyzeFirstCoreDelay(params: {
+  firstCorePurchaseTs: number | null;
+  firstCoreGoldCost: number | null;
+  recalls: { ts: number; goldBefore: number | null; goldAfter: number | null }[];
+  frames: { timestamp: number; currentGold: number | null }[];
+  targetMin?: number;
+}): FirstCoreDelayAnalysis {
+  const { firstCorePurchaseTs, firstCoreGoldCost, recalls, frames, targetMin = 13 } = params;
+  const targetMs = targetMin * 60_000;
+
+  if (firstCorePurchaseTs == null || (recalls.length === 0 && frames.length === 0)) {
+    return {
+      verdict: 'データなし',
+      purchaseMin: firstCorePurchaseTs != null ? Number((firstCorePurchaseTs / 60_000).toFixed(1)) : null,
+      targetMin,
+      delaySec: null,
+      goldReachedMin: null,
+      lastRecallMin: null,
+      goldAtLastRecall: null,
+      evidence: '1stコア購入時刻またはタイムラインデータが不足しています',
+      summaryLine: '1stコア遅延要因: データなし',
+    };
+  }
+
+  const purchaseMin = Number((firstCorePurchaseTs / 60_000).toFixed(1));
+  const delaySec = Math.round((firstCorePurchaseTs - targetMs) / 1000);
+
+  if (firstCorePurchaseTs <= targetMs) {
+    return {
+      verdict: '遅延なし',
+      purchaseMin,
+      targetMin,
+      delaySec,
+      goldReachedMin: null,
+      lastRecallMin: null,
+      goldAtLastRecall: null,
+      evidence: `${fmt(firstCorePurchaseTs)}完成（目標${targetMin}:00以内）`,
+      summaryLine: `1stコア完成 ${fmt(firstCorePurchaseTs)}（目標${targetMin}:00以内・遅延なし）`,
+    };
+  }
+
+  // 必要ゴールド到達時刻（framesから最初に firstCoreGoldCost 以上になった時刻）
+  const reachedFrame =
+    firstCoreGoldCost != null
+      ? frames.find((f) => f.timestamp <= firstCorePurchaseTs && f.currentGold != null && f.currentGold >= firstCoreGoldCost)
+      : undefined;
+  const goldReachedMin = reachedFrame ? Number((reachedFrame.timestamp / 60_000).toFixed(1)) : null;
+
+  // 購入前のリコール履歴
+  const priorRecalls = recalls.filter((r) => r.ts < firstCorePurchaseTs);
+  const lastRecall = priorRecalls[priorRecalls.length - 1] ?? null;
+  const lastRecallMin = lastRecall ? Number((lastRecall.ts / 60_000).toFixed(1)) : null;
+  const goldAtLastRecall = lastRecall?.goldBefore ?? null;
+
+  // 1) 「ゴールドを使い切れていない」判定:
+  //    購入前のリコールで必要ゴールド以上を持っていたのに買わなかった
+  const missedBuyAtRecall =
+    firstCoreGoldCost != null &&
+    priorRecalls.some((r) => r.goldBefore != null && r.goldBefore >= firstCoreGoldCost);
+
+  // 2) 「帰還が遅い」判定:
+  //    必要ゴールド到達から購入まで120秒以上経過、または購入前4分以上リコールなし
+  const heldGoldTooLong =
+    reachedFrame != null && firstCorePurchaseTs - reachedFrame.timestamp >= 120_000;
+  const longGapBeforePurchase =
+    lastRecall != null
+      ? firstCorePurchaseTs - lastRecall.ts >= 240_000
+      : firstCorePurchaseTs >= targetMs;
+  const lateRecall = heldGoldTooLong || (longGapBeforePurchase && reachedFrame != null);
+
+  let verdict: FirstCoreDelayVerdict;
+  if (missedBuyAtRecall && lateRecall) {
+    verdict = '両方（帰還が遅い・ゴールドを使い切れていない）';
+  } else if (missedBuyAtRecall) {
+    verdict = 'ゴールドを使い切れていない';
+  } else if (lateRecall) {
+    verdict = '帰還が遅い';
+  } else {
+    verdict = 'ゴールド不足';
+  }
+
+  const parts: string[] = [`購入 ${fmt(firstCorePurchaseTs)} (目標+${delaySec}秒)`];
+  if (reachedFrame) parts.push(`必要G到達 ${fmt(reachedFrame.timestamp)}`);
+  if (lastRecall) parts.push(`直前帰還 ${fmt(lastRecall.ts)}(所持${lastRecall.goldBefore ?? '?'}G)`);
+  const evidence = parts.join(' / ');
+
+  return {
+    verdict,
+    purchaseMin,
+    targetMin,
+    delaySec,
+    goldReachedMin,
+    lastRecallMin,
+    goldAtLastRecall,
+    evidence,
+    summaryLine: `1stコア遅延要因: ${verdict}（${evidence}）`,
+  };
+}

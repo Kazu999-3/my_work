@@ -222,3 +222,76 @@ export function calcMissionEffectDelta(
   const raw = def.lowerIsBetter ? baseline - actual : actual - baseline;
   return round(raw, Math.max(1, def.digits));
 }
+
+export interface MissionBeforeAfterEffect {
+  metric: MissionMetricKey;
+  label: string;
+  unit: string;
+  lowerIsBetter: boolean;
+  beforeCount: number;
+  afterCount: number;
+  beforeAvg: number | null;
+  afterAvg: number | null;
+  /** afterAvg - beforeAvg（生の差分） */
+  rawDelta: number | null;
+  /** 正の値 = 改善、負の値 = 悪化 */
+  improvementDelta: number | null;
+  verdict: '改善' | '悪化' | '変化なし' | 'データなし';
+  summaryLine: string;
+}
+
+/**
+ * 1. ミッション効果測定: ミッションを意識した試合（afterValues）と意識前の試合（beforeValues）で
+ * 対象指標が実際に改善したかを前後比較で算出する。
+ */
+export function evaluateMissionBeforeAfter(params: {
+  metric: MissionMetricKey;
+  beforeValues: number[];
+  afterValues: number[];
+}): MissionBeforeAfterEffect {
+  const { metric, beforeValues, afterValues } = params;
+  const def = MISSION_METRIC_BY_KEY[metric];
+  const validBefore = beforeValues.filter((v) => Number.isFinite(v));
+  const validAfter = afterValues.filter((v) => Number.isFinite(v));
+
+  if (validBefore.length === 0 || validAfter.length === 0) {
+    return {
+      metric,
+      label: def.label,
+      unit: def.unit,
+      lowerIsBetter: def.lowerIsBetter,
+      beforeCount: validBefore.length,
+      afterCount: validAfter.length,
+      beforeAvg: validBefore.length > 0 ? round(validBefore.reduce((a, b) => a + b, 0) / validBefore.length, Math.max(1, def.digits)) : null,
+      afterAvg: validAfter.length > 0 ? round(validAfter.reduce((a, b) => a + b, 0) / validAfter.length, Math.max(1, def.digits)) : null,
+      rawDelta: null,
+      improvementDelta: null,
+      verdict: 'データなし',
+      summaryLine: `${def.label}: データなし（意識前 ${validBefore.length}戦 / 意識後 ${validAfter.length}戦）`,
+    };
+  }
+
+  const d = Math.max(1, def.digits);
+  const beforeAvg = round(validBefore.reduce((a, b) => a + b, 0) / validBefore.length, d);
+  const afterAvg = round(validAfter.reduce((a, b) => a + b, 0) / validAfter.length, d);
+  const rawDelta = round(afterAvg - beforeAvg, d);
+  const improvementDelta = round(def.lowerIsBetter ? beforeAvg - afterAvg : afterAvg - beforeAvg, d);
+  const verdict: MissionBeforeAfterEffect['verdict'] =
+    improvementDelta > 0 ? '改善' : improvementDelta < 0 ? '悪化' : '変化なし';
+  const sign = rawDelta > 0 ? '+' : '';
+
+  return {
+    metric,
+    label: def.label,
+    unit: def.unit,
+    lowerIsBetter: def.lowerIsBetter,
+    beforeCount: validBefore.length,
+    afterCount: validAfter.length,
+    beforeAvg,
+    afterAvg,
+    rawDelta,
+    improvementDelta,
+    verdict,
+    summaryLine: `${def.label}: 意識前 ${beforeAvg} (${validBefore.length}戦) → 意識後 ${afterAvg} (${validAfter.length}戦) / 差 ${sign}${rawDelta} [${verdict}]`,
+  };
+}

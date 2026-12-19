@@ -166,3 +166,109 @@ export function aggregateObjectiveConversions(
     definition: OBJECTIVE_CONVERSION_DEFINITION,
   };
 }
+
+export interface ObjectiveConversionTrendRecord {
+  matchId: string;
+  playedAt?: string;
+  champion?: string;
+  result: ObjectiveConversionResult;
+}
+
+export interface ObjectiveConversionTrendEntry {
+  matchId: string;
+  playedAt?: string;
+  champion?: string;
+  totalKillInvolvements: number;
+  convertedCount: number;
+  conversionRate: number | null;
+  diffFromTarget: number | null;
+  line: string;
+}
+
+export interface ObjectiveConversionTrendResult {
+  hasData: boolean;
+  sampleMatches: number;
+  targetRate: number;
+  overallRate: number | null;
+  diffFromTarget: number | null;
+  totalKillInvolvements: number;
+  convertedCount: number;
+  entries: ObjectiveConversionTrendEntry[];
+  summaryLine: string;
+}
+
+/**
+ * 5. オブジェクト接続率の推移:
+ * キル→オブジェクト接続率を継続記録し、目標値との差を表示する。
+ */
+export function buildObjectiveConversionTrend(
+  records: ObjectiveConversionTrendRecord[],
+  targetRate = 35,
+  limit = 10,
+): ObjectiveConversionTrendResult {
+  const sliced = records.slice(0, Math.max(1, limit));
+  if (sliced.length === 0) {
+    return {
+      hasData: false,
+      sampleMatches: 0,
+      targetRate,
+      overallRate: null,
+      diffFromTarget: null,
+      totalKillInvolvements: 0,
+      convertedCount: 0,
+      entries: [],
+      summaryLine: `オブジェクト接続率推移: データなし (目標 ${targetRate}%)`,
+    };
+  }
+
+  const entries: ObjectiveConversionTrendEntry[] = sliced.map((r) => {
+    const rate = r.result.conversionRate;
+    const diff = rate != null ? rate - targetRate : null;
+    const diffStr = diff != null ? `${diff >= 0 ? '+' : ''}${diff}%` : 'N/A';
+    const date = r.playedAt ? `[${r.playedAt}] ` : '';
+    const champ = r.champion ? `${r.champion} ` : '';
+    return {
+      matchId: r.matchId,
+      playedAt: r.playedAt,
+      champion: r.champion,
+      totalKillInvolvements: r.result.totalKillInvolvements,
+      convertedCount: r.result.convertedCount,
+      conversionRate: rate,
+      diffFromTarget: diff,
+      line: `${date}${champ}(${r.matchId}): ${rate != null ? `${rate}%` : 'データなし'} (${r.result.convertedCount}/${r.result.totalKillInvolvements}, 目標比 ${diffStr})`,
+    };
+  });
+
+  const totalKillInvolvements = entries.reduce((a, e) => a + e.totalKillInvolvements, 0);
+  const convertedCount = entries.reduce((a, e) => a + e.convertedCount, 0);
+  const overallRate =
+    totalKillInvolvements > 0 ? Math.round((convertedCount / totalKillInvolvements) * 100) : null;
+  const diffFromTarget = overallRate != null ? overallRate - targetRate : null;
+
+  if (overallRate == null) {
+    return {
+      hasData: false,
+      sampleMatches: entries.length,
+      targetRate,
+      overallRate: null,
+      diffFromTarget: null,
+      totalKillInvolvements: 0,
+      convertedCount: 0,
+      entries,
+      summaryLine: `オブジェクト接続率推移(直近${entries.length}戦): データなし（キル関与0回 / 目標 ${targetRate}%）`,
+    };
+  }
+
+  const sign = diffFromTarget! >= 0 ? '+' : '';
+  return {
+    hasData: true,
+    sampleMatches: entries.length,
+    targetRate,
+    overallRate,
+    diffFromTarget,
+    totalKillInvolvements,
+    convertedCount,
+    entries,
+    summaryLine: `オブジェクト接続率推移(直近${entries.length}戦): ${overallRate}% (${convertedCount}/${totalKillInvolvements}) / 目標${targetRate}%との差 ${sign}${diffFromTarget}%`,
+  };
+}

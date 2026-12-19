@@ -1175,3 +1175,90 @@ export function validateAndCleanPostGameReview(params: {
     cleanedWeaknesses,
   };
 }
+
+export interface DeathQualityMatchRecord {
+  matchId: string;
+  playedAt?: string;
+  champion?: string;
+  summary: DeathQualitySummary;
+}
+
+export interface DeathQualityTrendEntry {
+  matchId: string;
+  playedAt?: string;
+  champion?: string;
+  totalDeaths: number;
+  isolatedDeaths: number;
+  consecutiveDeaths150s: number;
+  objectiveLossesAfterDeath90s: number;
+  line: string;
+}
+
+export interface DeathQualityTrendResult {
+  hasData: boolean;
+  sampleMatches: number;
+  totalDeaths: number;
+  totalIsolatedDeaths: number;
+  totalConsecutiveDeaths150s: number;
+  totalObjectiveLossesAfterDeath90s: number;
+  isolatedRatePct: number | null;
+  entries: DeathQualityTrendEntry[];
+  summaryLine: string;
+}
+
+/**
+ * 2. デスの質の推移: 孤立・連続・直後喪失を試合ごとに記録し、直近10試合の推移を算出する
+ */
+export function buildDeathQualityTrend(
+  records: DeathQualityMatchRecord[],
+  limit = 10,
+): DeathQualityTrendResult {
+  const sliced = records.slice(0, Math.max(1, limit));
+  if (sliced.length === 0) {
+    return {
+      hasData: false,
+      sampleMatches: 0,
+      totalDeaths: 0,
+      totalIsolatedDeaths: 0,
+      totalConsecutiveDeaths150s: 0,
+      totalObjectiveLossesAfterDeath90s: 0,
+      isolatedRatePct: null,
+      entries: [],
+      summaryLine: 'デスの質推移: データなし',
+    };
+  }
+
+  const entries: DeathQualityTrendEntry[] = sliced.map((r) => {
+    const s = r.summary;
+    const champ = r.champion ? `${r.champion} ` : '';
+    const date = r.playedAt ? `[${r.playedAt}] ` : '';
+    return {
+      matchId: r.matchId,
+      playedAt: r.playedAt,
+      champion: r.champion,
+      totalDeaths: s.totalDeaths,
+      isolatedDeaths: s.isolatedDeaths,
+      consecutiveDeaths150s: s.consecutiveDeaths150s,
+      objectiveLossesAfterDeath90s: s.objectiveLossesAfterDeath90s,
+      line: `${date}${champ}(${r.matchId}): 計${s.totalDeaths}デス / 孤立${s.isolatedDeaths} / 連続${s.consecutiveDeaths150s} / 直後喪失${s.objectiveLossesAfterDeath90s}`,
+    };
+  });
+
+  const totalDeaths = entries.reduce((a, e) => a + e.totalDeaths, 0);
+  const totalIsolatedDeaths = entries.reduce((a, e) => a + e.isolatedDeaths, 0);
+  const totalConsecutiveDeaths150s = entries.reduce((a, e) => a + e.consecutiveDeaths150s, 0);
+  const totalObjectiveLossesAfterDeath90s = entries.reduce((a, e) => a + e.objectiveLossesAfterDeath90s, 0);
+  const isolatedRatePct = totalDeaths > 0 ? Math.round((totalIsolatedDeaths / totalDeaths) * 100) : null;
+
+  return {
+    hasData: true,
+    sampleMatches: entries.length,
+    totalDeaths,
+    totalIsolatedDeaths,
+    totalConsecutiveDeaths150s,
+    totalObjectiveLossesAfterDeath90s,
+    isolatedRatePct,
+    entries,
+    summaryLine: `デスの質推移(直近${entries.length}戦): 計${totalDeaths}デス / 孤立${totalIsolatedDeaths}回(${isolatedRatePct ?? 0}%) / 連続${totalConsecutiveDeaths150s}回 / 直後喪失${totalObjectiveLossesAfterDeath90s}回`,
+  };
+}
