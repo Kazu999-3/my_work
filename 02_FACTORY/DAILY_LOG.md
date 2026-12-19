@@ -1,5 +1,31 @@
 ## 📅 2026-12-19（土）
 
+### 🎨 【04_PORTAL】ランクメダルアイコン・レーンアイコン表示の統一（17:28 JST）
+
+**概要**:
+Portalバランサー（[`PlayerListTable.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/PlayerListTable.tsx)）のランク表示・レーン表示をDiscord側の見た目に揃えた。
+
+**実装内容**:
+1. **内部MMRランク用メダル風SVGアイコン**:
+   - [`RankMedalIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/RankMedalIcon.tsx) を新規作成し、Discordの `ktm_*` メダル絵文字をモチーフにしたティア別メダル風SVG（CHALLENGER〜IRON / UNRANKED）を実装。
+   - 内部MMRランク列には `RankMedalIcon` ＋ MMR数値 ＋ `KTM {ティア}` バッジを表示し、ソロ最高ランク列（`🏆` トロフィーアイコン＋ティア名）と混同しないよう視覚的に分離した。
+2. **レーン表示のアイコン＋テキスト統一**:
+   - [`helpers.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/helpers.tsx) の `RoleIcon` に `ALL` 対応を追加し、`LaneBadge`（アイコン＋テキスト）を実装。
+   - `PlayerListTable.tsx` の第2希望・回避レーン表示を `LaneBadge` に統一した。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs 03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs` を実行し、8/8件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 内部MMRランク（`ktm_*` メダル）とRiotソロ最高ランク（`🏆` トロフィー）でアイコン形状とラベル接頭辞（`KTM`）を分けることで混同を防げる。
+2. SVGメダルコンポーネントを共通化しておくと、Portal内の他画面（プロフィール・結果モーダル等）にもそのまま展開できる。
+3. レーン表示は `LaneBadge` に集約することで、アイコン＋テキストの表記ゆれを防げる。
+
+- `[要検証]`: ブラウザ上でダークモード・ライトモード双方の視認性を確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【04_PORTAL】バランサー参加者チェック状態の自動保存・復元対応（17:25 JST）
 
 **概要**:

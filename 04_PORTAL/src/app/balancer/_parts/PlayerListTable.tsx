@@ -12,7 +12,8 @@ import { BalancerVcManager, updateVcStatus } from "../components/BalancerVcManag
 import { BalancerBo3Manager } from "../components/BalancerBo3Manager";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { Spinner } from "../../../components/Feedback";
-import { RoleIcon, getGroup } from "./helpers";
+import { RoleIcon, LaneBadge, getGroup } from "./helpers";
+import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
 
 // 参加者リスト（フィルター・表・行ごとの設定）
@@ -269,8 +270,15 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             </div>
                           </div>
                         </td>
-                        <td className={`px-2 py-1.5 text-xs font-semibold text-center align-middle ${getColorFromRankName(p.highest_rank)}`}>
-                          {p.highest_rank && p.highest_rank !== 'UNRANKED' ? p.highest_rank.split(' ')[0] : 'ランクなし'}
+                        <td className="px-2 py-1.5 text-xs font-semibold text-center align-middle" title="Riot公式 ソロ/フレックス最高ランク（内部MMRとは別）">
+                          {p.highest_rank && p.highest_rank !== 'UNRANKED' ? (
+                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-subtle border border-border/70 ${getColorFromRankName(p.highest_rank)}`}>
+                              <Trophy className="w-3 h-3 shrink-0 opacity-80" />
+                              <span>{p.highest_rank.split(' ')[0]}</span>
+                            </span>
+                          ) : (
+                            <span className="text-faint text-[11px]">ランクなし</span>
+                          )}
                         </td>
                         <td className="px-2 py-1.5 text-center align-middle">
                           {(() => {
@@ -281,13 +289,14 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             const badgeStyle = getRankBadgeStyle(ktmTier.name);
                             const hasDiff = highestLaneMmr !== repMmr;
                             const tooltip = isProvisional
-                              ? `初参加のため初期仮値: ${repMmr} (KTMランク: ${ktmTier.name})。試合出場で変動します`
+                              ? `初参加のため初期仮値: ${repMmr} (KTM内部MMRランク: ${ktmTier.name})。試合出場で変動します`
                               : hasDiff
-                              ? `代表MMR: ${repMmr} / 最高レーン基準: ${ktmTier.name} (${highestLaneMmr})`
-                              : `KTMランク: ${ktmTier.name} (MMR: ${repMmr})`;
+                              ? `代表MMR: ${repMmr} / 最高レーン基準KTMランク: ${ktmTier.name} (${highestLaneMmr})`
+                              : `KTM内部MMRランク: ${ktmTier.name} (MMR: ${repMmr})`;
                             return (
                               <div className="flex flex-col items-center justify-center gap-0.5" title={tooltip}>
                                 <div className="flex items-center justify-center gap-1 whitespace-nowrap">
+                                  <RankMedalIcon rank={ktmTier.name} size={18} title={`KTM内部MMRランク: ${ktmTier.name}`} />
                                   <span className="font-mono text-xs font-black text-primary-800 dark:text-primary-300">{repMmr}</span>
                                   {isProvisional && (
                                     <span className="text-[9px] font-black px-1 py-0.2 rounded border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 shrink-0 cursor-help" title="初参加のため初期仮値です">
@@ -295,7 +304,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                                     </span>
                                   )}
                                   <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border shrink-0 ${badgeStyle.bg} ${badgeStyle.color} ${badgeStyle.border}`}>
-                                    {ktmTier.name.split(' ')[0]}
+                                    KTM {ktmTier.name.split(' ')[0]}
                                   </span>
                                 </div>
                                 {hasDiff && !isProvisional ? (
@@ -336,14 +345,21 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             {/* 設定済みの小型インジケーター（2段で整然と配置） */}
                             <div className="flex flex-col items-start justify-center gap-0.5 flex-1 min-w-0">
                               {prefs.secondary && prefs.secondary !== '-' && prefs.secondary !== 'ALL' ? (
-                                <span className="px-1.5 py-0.2 rounded bg-surface-subtle border border-border text-foreground-soft font-mono text-[9px] font-bold whitespace-nowrap truncate max-w-full" title={`第2希望: ${prefs.secondary}`}>
-                                  第2:{prefs.secondary}
-                                </span>
+                                <LaneBadge
+                                  role={prefs.secondary}
+                                  prefix="第2:"
+                                  className="px-1.5 py-0.2 rounded bg-surface-subtle border border-border text-foreground-soft font-mono text-[9px] font-bold truncate max-w-full"
+                                  iconClassName="w-2.5 h-2.5"
+                                  title={`第2希望: ${prefs.secondary}`}
+                                />
                               ) : null}
                               <div className="flex items-center gap-1 flex-wrap">
                                 {(p.ng_lane_1 || p.ng_lane_2) && (
-                                  <span className="px-1 py-0.2 rounded bg-danger-100 text-danger-700 border border-danger-edge font-bold text-[9px] whitespace-nowrap" title={`回避レーン: ${[p.ng_lane_1, p.ng_lane_2].filter(Boolean).join('/')}`}>
-                                    回避:{[p.ng_lane_1, p.ng_lane_2].filter(Boolean).join('/')}
+                                  <span className="inline-flex items-center gap-1 px-1 py-0.2 rounded bg-danger-100 text-danger-700 border border-danger-edge font-bold text-[9px] whitespace-nowrap" title={`回避レーン: ${[p.ng_lane_1, p.ng_lane_2].filter(Boolean).join('/')}`}>
+                                    <span>回避:</span>
+                                    {[p.ng_lane_1, p.ng_lane_2].filter(Boolean).map((ngRole: string) => (
+                                      <LaneBadge key={ngRole} role={ngRole} iconClassName="w-2.5 h-2.5" />
+                                    ))}
                                   </span>
                                 )}
                                 {p.allow_higher && (

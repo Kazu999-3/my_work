@@ -1,19 +1,49 @@
 "use client";
 
-import { Shield, Trees, Zap, Target, Heart } from "lucide-react";
+import { Shield, Trees, Zap, Target, Heart, Shuffle } from "lucide-react";
 
 // バランサー画面の共通小部品・ユーティリティ。2026-10-07 page.tsx から分離（内容は分離前と同じ）。
 
 export const RoleIcon = ({ role, className = "w-3.5 h-3.5" }: { role: string; className?: string }) => {
-  const r = role.toUpperCase();
+  const r = (role || '').toUpperCase();
   switch (r) {
     case 'TOP': return <Shield className={`${className} text-primary-700`} />;
     case 'JG': return <Trees className={`${className} text-success-700`} />;
     case 'MID': return <Zap className={`${className} text-danger-700`} />;
     case 'ADC': return <Target className={`${className} text-primary-700`} />;
     case 'SUP': return <Heart className={`${className} text-secondary-700`} />;
+    case 'ALL': return <Shuffle className={`${className} text-muted-strong`} />;
     default: return null;
   }
+};
+
+/**
+ * レーン表示用「アイコン＋テキスト」バッジ
+ */
+export const LaneBadge = ({
+  role,
+  prefix,
+  className = "",
+  iconClassName = "w-3 h-3",
+  title,
+}: {
+  role?: string | null;
+  prefix?: string;
+  className?: string;
+  iconClassName?: string;
+  title?: string;
+}) => {
+  const r = (role || "").toUpperCase().trim();
+  if (!r || r === "-") return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap ${className}`}
+      title={title || (prefix ? `${prefix}${r}` : r)}
+    >
+      <RoleIcon role={r} className={`${iconClassName} shrink-0`} />
+      <span>{prefix ? `${prefix}${r}` : r}</span>
+    </span>
+  );
 };
 
 // ★ カジノ特典バッジ抽出ユーティリティ（※宝くじ等の非試合アイテムは除外、同アイテムは集約表示）
