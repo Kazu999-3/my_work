@@ -3,6 +3,52 @@ import { supabase } from "../../../lib/supabaseClient";
 
 type SetMessage = (m: { type: string; text: string }) => void;
 
+const CHECK_STATE_STORAGE_KEY = "ktm_balancer_check_state_v1";
+
+type SavedCheckStateEntry = {
+  is_active: boolean;
+  is_fixed?: boolean;
+  is_spectator_fixed?: boolean;
+};
+
+type SavedCheckStateMap = Record<string, SavedCheckStateEntry>;
+
+function getPlayerStorageKey(p: any): string | null {
+  const key = p?.id ?? p?.discord_id ?? p?.name;
+  return key !== undefined && key !== null && key !== "" ? String(key) : null;
+}
+
+function loadSavedCheckState(): SavedCheckStateMap | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CHECK_STATE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCheckStateToStorage(players: any[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    const stateMap: SavedCheckStateMap = {};
+    for (const p of players) {
+      const key = getPlayerStorageKey(p);
+      if (!key) continue;
+      stateMap[key] = {
+        is_active: Boolean(p.is_active),
+        is_fixed: Boolean(p.is_fixed),
+        is_spectator_fixed: Boolean(p.is_spectator_fixed),
+      };
+    }
+    window.localStorage.setItem(CHECK_STATE_STORAGE_KEY, JSON.stringify(stateMap));
+  } catch {
+    // localStorage が使えない環境（シークレットモード等）では無視
+  }
+}
+
 /**
  * 参加者リスト: 取得、Supabase Realtime による他端末の変更の反映、入力の自動保存（1.5秒デバウンス）。
  * 2026-10-07: app/balancer/page.tsx から分離（処理は分離前と同じ）。
@@ -52,6 +98,8 @@ export function usePlayerRoster(isAdmin: boolean, setMessage: SetMessage) {
         data = sbData || [];
       }
 
+      const savedCheckState = loadSavedCheckState();
+
       // No順にソートして保持。ローカル用フラグ is_fixed も初期化
       const playersWithNo = (data || []).sort((a: any, b: any) => {
         // Discord サーバー参加日時の順（/api/players/list は joined_at、DB直読みの予備経路は metadata.joined_at）
@@ -60,14 +108,19 @@ export function usePlayerRoster(isAdmin: boolean, setMessage: SetMessage) {
         const timeA = joinedA ? new Date(joinedA).getTime() : Infinity;
         const timeB = joinedB ? new Date(joinedB).getTime() : Infinity;
         return timeA - timeB;
-      }).map((p: any, index: number) => ({
-        ...p,
-        name: p.name || p.ign || `Player-${index + 1}`,
-        no: index + 1,
-        is_fixed: false,
-        is_spectator_fixed: false,
-        allow_lower_support: Boolean(p.allow_lower_support)
-      }));
+      }).map((p: any, index: number) => {
+        const storageKey = getPlayerStorageKey(p);
+        const saved = storageKey && savedCheckState ? savedCheckState[storageKey] : undefined;
+        return {
+          ...p,
+          name: p.name || p.ign || `Player-${index + 1}`,
+          no: index + 1,
+          is_active: saved !== undefined ? Boolean(saved.is_active) : Boolean(p.is_active),
+          is_fixed: saved !== undefined ? Boolean(saved.is_fixed) : false,
+          is_spectator_fixed: saved !== undefined ? Boolean(saved.is_spectator_fixed) : false,
+          allow_lower_support: Boolean(p.allow_lower_support)
+        };
+      });
 
       setPlayers(playersWithNo);
     } catch (err: any) {
@@ -214,6 +267,11 @@ export function usePlayerRoster(isAdmin: boolean, setMessage: SetMessage) {
         }
         return p;
       });
+
+      // チェック状態（is_active / is_fixed / is_spectator_fixed）は画面離脱前に即座に localStorage へ保存
+      if (field === "is_active" || field === "is_fixed" || field === "is_spectator_fixed") {
+        saveCheckStateToStorage(nextPlayers);
+      }
 
       // is_fixed の変更はDBに保存しない一時フラグなので保存トリガーを引かない
       if (field !== "is_fixed") {

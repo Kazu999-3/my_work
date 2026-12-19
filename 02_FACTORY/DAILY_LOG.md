@@ -1,5 +1,30 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】バランサー参加者チェック状態の自動保存・復元対応（17:25 JST）
+
+**概要**:
+Portalバランサー（[`usePlayerRoster.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/usePlayerRoster.ts)）で、参加者チェック状態（`is_active` / `is_fixed` / `is_spectator_fixed`）がチーム分け実行前や1.5秒デバウンス完了前に画面を離れると消える問題を修正した。
+
+**保存先の選定（localStorage）と理由**:
+- **選定**: `localStorage`（キー: `ktm_balancer_check_state_v1`）への即時同期保存＋初期ロード時復元を採用（既存のDB 1.5秒デバウンス保存も併用維持）。
+- **理由**:
+  1. 既存のDB保存は1.5秒デバウンス＋非同期 `fetch` のため、チェック直後に画面遷移・リロードするとキャンセルされ保存されない。`localStorage` ならチェック変更時に同期的に即座保存でき、離脱タイミングに依存しない。
+  2. `is_fixed`（第1希望固定）や `is_spectator_fixed`（見学固定）はDBに保存しない一時フラグであり、`localStorage` で一括管理することで画面復帰時にまとめて復元できる。
+  3. 既存のDB保存・Supabase Realtime同期の仕組みを壊さずに安全に補完できる。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1/1件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 画面離脱前のチェック状態保護には、非同期デバウンスDB保存だけでなく `localStorage` への同期即時保存が確実。
+2. `fetchPlayers` の初期化時に `localStorage` の保存値をマージすることで、DBにないローカル一時フラグ（`is_fixed` 等）も復元できる。
+3. 既存のDB保存・Realtime購読を維持したまま補完できるため、他端末同期との互換性を保てる。
+
+- `[要検証]`: ブラウザ上でチェック変更直後にリロード・別ページ遷移し、復元されることを手動確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🎨 【05_PILOT / 04_PORTAL】UI/UX改善（Pilot・オーバーレイ・Portalトップ＆バランサー）（17:25 JST）
 
 **概要**:
