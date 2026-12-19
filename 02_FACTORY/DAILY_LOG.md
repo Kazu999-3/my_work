@@ -1,5 +1,46 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】`OpsSummaryPanel.tsx` の `react-hooks/purity` エラー修正（13:50 JST）
+
+**概要**:
+CI `portal-test` の ESLint エラー（[`04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/OpsSummaryPanel.tsx#L109) 109行目、レンダー中の `Date.now()` 呼び出しによる `react-hooks/purity`）を修正した。
+
+- **修正内容**: `currentMonth` の算出をレンダー中の直接呼び出しから `useState(() => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7))` に変更し、初回マウント時に一度だけ現在時刻を取得するようにした（表示内容は変更なし）。
+- **確認**: `git diff` にて1行のみの変更であることを確認済み（コマンド制約により `eslint` / `tsc` は未実行、`git commit`/`push` なし）。
+
+**再利用可能な3行ナレッジ**:
+1. `react-hooks/purity` はレンダー中の `Date.now()` 等の非純粋な関数呼び出しを禁止している。
+2. `useState` の遅延初期化関数 `useState(() => ...)` を使うことで、初回レンダー時のみ現在時刻を取得し、表示内容を変えずにルールを遵守できる。
+3. コマンド制約下で `eslint` を直接実行できない場合でも、`git diff` で変更箇所の最小性を確認して記録を残す。
+
+- `[要検証]`: CI またはローカルで `npx eslint src` および `npx tsc --noEmit` を実行し、`OpsSummaryPanel.tsx` のエラー解消を確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
+### 🔍 【04_PORTAL】CI `portal-test` 失敗原因の調査（13:45 JST）
+
+**概要**:
+[`.github/workflows/ci.yml`](file:///home/hatch/workspace/ktm-clean/.github/workflows/ci.yml) の `portal-test` ジョブとローカル `npm test` の差異を調査した。
+
+1. **CI (`portal-test`) とローカル (`npm test`) の違い**:
+   - **Nodeバージョン**: CI は `node-version: '22'`。
+   - **依存インストール**: CI は `npm ci`（`04_PORTAL/package-lock.json` キャッシュ使用）。
+   - **環境変数**: 双方とも特別な指定なし。
+   - **実行コマンド**: ローカルの `npm test`（[`04_PORTAL/package.json`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/package.json)）は `tsx --test src/lib/__tests__/*.test.ts` のみ実行するが、CI の `portal-test` はその前に **`npx tsc --noEmit`** と **`npx eslint src`** を実行している。
+2. **確認された状態**:
+   - `git status` 上、ローカルブランチは `origin/master` より 17 コミット遅れており、`04_PORTAL` 内の複数ファイル（`GuidePortalTab.tsx` 等の `ktm_rules_copy.mjs` 参照先変更、`ktm_rules_copy.mjs` / `ktm_rules_copy.d.ts` / `opsCombinedCandidates.ts` 等の新規ファイル）が未コミット・未追跡の状態。
+   - `node --check 04_PORTAL/src/lib/ktm_rules_copy.mjs` および `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` はパス（1/1件）。
+   - コマンド制約（`git status / git diff / node --check / node --test` のみ許可）のため `npx tsc --noEmit` と `npx eslint src` は未実行。
+
+**再利用可能な3行ナレッジ**:
+1. `04_PORTAL` の `npm test` は `tsx --test` のみで、`tsc --noEmit` と `eslint src` は含まれないため、ローカルで `npm test` が通っても CI の `portal-test` で落ちることがある。
+2. `ktmRulesCopyConsistency.test.mjs` は拡張子が `.mjs` のため、`package.json` の `*.test.ts` 対象外になっている。
+3. CI 失敗の直接原因（`tsc` または `eslint` のエラー内容）を確定するには、ローカルで `npx tsc --noEmit` と `npx eslint src` の実行確認が必要。
+
+- `[要検証]`: `04_PORTAL` で `npx tsc --noEmit` と `npx eslint src` を実行し、エラー有無を確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【05_PILOT】孤立デス判定の最近接フレーム方式・閾値3000統一・該当場面一覧出力の実装（13:40 JST）
 
 **概要**:

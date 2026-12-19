@@ -106,7 +106,7 @@ export default function OpsSummaryPanel() {
 
   const dist = data?.distribution[scope];
   const latestWeek = data?.weeks?.[data.weeks.length - 1];
-  const currentMonth = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const [currentMonth] = useState(() => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7));
   const currentMonthly = data?.monthly?.find((m) => m.month === currentMonth);
   const retentionPct = currentMonthly && currentMonthly.firstTime
     ? Math.round((currentMonthly.cameBack / currentMonthly.firstTime) * 100)
