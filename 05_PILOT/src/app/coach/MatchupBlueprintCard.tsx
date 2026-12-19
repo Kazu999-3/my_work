@@ -11,6 +11,7 @@ import { localizeCoachText } from '@/lib/localizeCoachText';
 import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 import ChampSelect from './ChampSelect';
+import { buildPregameLaneObjectiveBriefing } from '@/lib/lanePriorityCalculator';
 
 // SPEC 54: Phase英語ラベルを日本語化
 function formatPhaseLabel(raw: string): string {

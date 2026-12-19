@@ -189,6 +189,11 @@ export default function EnemyJgTrackerCard({
           <div className="text-[9px] text-slate-400">
             手動タイマー・目安（ヘイスト等で変動／自動検出ではありません）
           </div>
+          {sightings.length > 0 && (
+            <div className="text-[10px] font-bold text-emerald-300 mt-0.5">
+              最終目撃: {SIGHTING_ZONE_LABEL[sightings[0].zone]}（{formatElapsedSinceSighting(sightings[0].gameTimeSec, gameTimeSec)}）
+            </div>
+          )}
         </div>
         <button
           type="button"
@@ -225,9 +230,13 @@ export default function EnemyJgTrackerCard({
               </div>
               <div className="mt-0.5 font-mono text-xs font-black">
                 {btn.status.isRunning ? (
-                  <span>
-                    {formatGameClock(btn.status.remainingSec)}
-                    <span className="text-[9px] font-normal ml-0.5 opacity-80">目安</span>
+                  <span className="flex items-center gap-1">
+                    <span>{formatGameClock(btn.status.remainingSec)}</span>
+                    {btn.status.isAlmostUp ? (
+                      <span className="text-[9px] font-black text-rose-200 bg-rose-600/60 px-1 rounded">まもなく</span>
+                    ) : (
+                      <span className="text-[9px] font-normal opacity-80">目安</span>
+                    )}
                   </span>
                 ) : (
                   <span className="text-[10px] text-emerald-300 font-bold">

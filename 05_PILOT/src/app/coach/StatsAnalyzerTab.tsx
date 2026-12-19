@@ -18,6 +18,8 @@ import PlayRecommendationCard from './PlayRecommendationCard';
 import TimingHeatmapCard from './TimingHeatmapCard';
 import RankGoalCard from './RankGoalCard';
 import { formatRankJa } from '@/lib/rankDisplay';
+import { aggregateEnemyJgMatchups } from '@/lib/matchupJgStats';
+import { buildObjectiveConversionTrend } from '@/lib/objectiveConversion';
 
 // スタッツ分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
 // それまでの 05 版はスキル指数・チャンピオン戦績表・連戦疲労の3つだけの簡易版だった。
@@ -235,6 +237,47 @@ export default function StatsAnalyzerTab() {
             growth={report.growthAssessment}
             objectiveConversion={report.objectiveConversion}
           />
+
+          {/* 対面JG別勝率・序盤被キル率 & オブジェクト接続率推移 */}
+          {(() => {
+            const jgSamples = Array.isArray(report.recentMatches)
+              ? report.recentMatches.map((m: any, idx: number) => ({
+                  matchId: String(m.matchId || idx),
+                  enemyJgChampion: m.enemyJgChampion || m.enemyChampion || null,
+                  isWin: Boolean(m.win),
+                  earlyDeaths15m: Number(m.earlyDeaths15m ?? 0),
+                  earlyKilledByEnemyJg15m: Number(m.earlyKilledByEnemyJg15m ?? 0),
+                  goldDiff15m: typeof m.goldDiff15m === 'number' ? m.goldDiff15m : null,
+                }))
+              : [];
+            const jgReport = aggregateEnemyJgMatchups(jgSamples);
+            const objTrend = buildObjectiveConversionTrend(
+              report.objectiveConversion
+                ? [{ matchId: 'recent', result: report.objectiveConversion }]
+                : [],
+              35,
+              10,
+            );
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
+                  <h4 className="text-xs font-black text-zinc-200">対面JG別戦績・序盤被キル率</h4>
+                  <p className="text-[11px] text-zinc-400">{jgReport.summaryLine}</p>
+                  {jgReport.hasData && (
+                    <ul className="space-y-1 text-[11px] text-zinc-300">
+                      {jgReport.stats.slice(0, 4).map((s) => (
+                        <li key={s.enemyChampion}>{s.summaryLine}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
+                  <h4 className="text-xs font-black text-zinc-200">オブジェクト接続率推移（目標35%）</h4>
+                  <p className="text-[11px] text-zinc-300">{objTrend.summaryLine}</p>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* セクション切替（画面上部固定 sticky でスクロール不要） */}
           <div className="sticky top-20 z-20 bg-zinc-900/95 backdrop-blur-md p-2 rounded-2xl border border-zinc-800 shadow-xl">

@@ -1,10 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateMissionBeforeAfter } from '../missionLoop';
+import { evaluateMissionBeforeAfter, suggestPregameMissionFromWeaknesses } from '../missionLoop';
 import { buildDeathQualityTrend } from '../coachReviewGrounding';
-import { analyzeFirstCoreDelay } from '../postgameTempo';
+import { analyzeFirstCoreDelay, buildCoreTimingTrend, buildVisionBreakdownTrend } from '../postgameTempo';
 import { aggregateEnemyJgMatchups } from '../matchupJgStats';
 import { buildObjectiveConversionTrend } from '../objectiveConversion';
+import { buildPregameLaneObjectiveBriefing } from '../lanePriorityCalculator';
+import { evaluateTeamfightPositioning } from '../fightPositionVerifier';
 
 describe('Pilot 解析品質改善 1〜5', () => {
   it('1. ミッション効果測定: 意識前後の改善・悪化・データなしを判定できる', () => {
@@ -121,5 +123,74 @@ describe('Pilot 解析品質改善 1〜5', () => {
     assert.equal(trend.hasData, true);
     assert.equal(trend.overallRate, 50);
     assert.equal(trend.diffFromTarget, 15);
+  });
+
+  it('6. 試合前ミッションの自動提案: 弱点指標から数値根拠付きで1つ提案し、データなしも扱う', () => {
+    const empty = suggestPregameMissionFromWeaknesses({ recentMetrics: [], role: 'JUNGLE' });
+    assert.equal(empty.hasData, false);
+    assert.match(empty.summaryLine, /データなし/);
+
+    const suggested = suggestPregameMissionFromWeaknesses({
+      recentMetrics: [
+        { deaths: 7, cs_per_min: 6.4, vision_per_min: 0.9, control_wards_bought: 1, kill_participation: 55, damage_share: 20 },
+        { deaths: 6, cs_per_min: 6.5, vision_per_min: 1.0, control_wards_bought: 1, kill_participation: 58, damage_share: 21 },
+      ],
+      role: 'JUNGLE',
+    });
+    assert.equal(suggested.hasData, true);
+    assert.ok(suggested.metric !== null);
+    assert.ok(suggested.target !== null);
+    assert.match(suggested.evidenceLine, /直近2戦平均/);
+  });
+
+  it('7. レーン主導権とオブジェクト判定の試合前ブリーフィング連携', () => {
+    const empty = buildPregameLaneObjectiveBriefing({ myChampion: '', enemyChampion: 'LeeSin', lane: 'JUNGLE' });
+    assert.equal(empty.hasData, false);
+
+    const strong = buildPregameLaneObjectiveBriefing({
+      myChampion: 'JarvanIV',
+      enemyChampion: 'LeeSin',
+      lane: 'JUNGLE',
+      myEarlyPower: 'strong',
+    });
+    assert.equal(strong.hasData, true);
+    assert.equal(strong.lanePriorityVerdict, '主導権あり（押し込み可）');
+  });
+
+  it('8. ビルド完成タイミングの推移: 1st・2ndコア完成時刻と辞典平均との差を算出', () => {
+    const empty = buildCoreTimingTrend([]);
+    assert.equal(empty.hasData, false);
+
+    const trend = buildCoreTimingTrend([
+      { matchId: '1', firstCoreMin: 14.0, secondCoreMin: 22.5 },
+      { matchId: '2', firstCoreMin: 12.0, secondCoreMin: 19.5 },
+    ], 13.0, 21.0);
+    assert.equal(trend.hasData, true);
+    assert.equal(trend.avgFirstCoreMin, 13.0);
+    assert.equal(trend.diff1stMin, 0);
+  });
+
+  it('9. 視界スコアの内訳推移: 設置・破壊・CW購入を集計しボトルネックを判定', () => {
+    const empty = buildVisionBreakdownTrend([]);
+    assert.equal(empty.hasData, false);
+
+    const trend = buildVisionBreakdownTrend([
+      { matchId: '1', wardsPlaced: 8, wardsKilled: 3, controlWardsBought: 1 },
+      { matchId: '2', wardsPlaced: 10, wardsKilled: 4, controlWardsBought: 0 },
+    ]);
+    assert.equal(trend.hasData, true);
+    assert.equal(trend.bottleneck, 'コントロールワード購入不足');
+  });
+
+  it('10. 集団戦の位置取り評価: キル関与時とデス時の最寄り味方距離を比較', () => {
+    const empty = evaluateTeamfightPositioning({ killAllyDistances: [], deathAllyDistances: [] });
+    assert.equal(empty.hasData, false);
+
+    const isolated = evaluateTeamfightPositioning({
+      killAllyDistances: [1200, 1500],
+      deathAllyDistances: [3500, 4200],
+    });
+    assert.equal(isolated.hasData, true);
+    assert.equal(isolated.verdict, 'デス時孤立傾向');
   });
 });

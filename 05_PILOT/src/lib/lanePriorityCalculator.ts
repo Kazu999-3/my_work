@@ -146,3 +146,63 @@ export function calculateLanePriority(
     botSidePrio: botSideOk,
   };
 }
+
+export interface PregameLaneObjectiveBriefing {
+  hasData: boolean;
+  lane: string;
+  lanePriorityVerdict: '主導権あり（押し込み可）' | '互角（ウェーブ次第）' | '主導権なし（受け・ガンク待ち）' | 'データなし';
+  objectivePriority: string;
+  summaryLine: string;
+}
+
+/**
+ * 7. レーン主導権とオブジェクト判定の試合前ブリーフィング連携
+ */
+export function buildPregameLaneObjectiveBriefing(params: {
+  myChampion: string;
+  enemyChampion: string;
+  lane: string;
+  myEarlyPower?: 'strong' | 'even' | 'weak' | null;
+  matchupWinRate?: number | null;
+}): PregameLaneObjectiveBriefing {
+  const { myChampion, enemyChampion, lane, myEarlyPower = null, matchupWinRate = null } = params;
+  if (!myChampion || !enemyChampion) {
+    return {
+      hasData: false,
+      lane,
+      lanePriorityVerdict: 'データなし',
+      objectivePriority: 'データなし（チャンピオン未選択）',
+      summaryLine: '試合前レーン・オブジェクト判定: データなし',
+    };
+  }
+
+  let verdict: PregameLaneObjectiveBriefing['lanePriorityVerdict'] = '互角（ウェーブ次第）';
+  if (myEarlyPower === 'strong' || (matchupWinRate != null && matchupWinRate >= 52)) {
+    verdict = '主導権あり（押し込み可）';
+  } else if (myEarlyPower === 'weak' || (matchupWinRate != null && matchupWinRate <= 48)) {
+    verdict = '主導権なし（受け・ガンク待ち）';
+  }
+
+  const upLane = (lane || '').toUpperCase();
+  let objectivePriority = 'スカトル・リバー視界を先に確保し、味方の寄りが早い側でオブジェクトを触る';
+  if (verdict === '主導権あり（押し込み可）') {
+    if (upLane === 'TOP' || upLane === 'JUNGLE') {
+      objectivePriority = '上スカトル・ヴォイドグラブ（6:00湧き）を優先。先にプッシュしてJGと合流';
+    } else if (upLane === 'ADC' || upLane === 'BOTTOM' || upLane === 'BOT' || upLane === 'SUP' || upLane === 'UTILITY') {
+      objectivePriority = '下スカトル・初手ドラゴンを優先。ウェーブを押し込んでリバー視界を確保';
+    } else {
+      objectivePriority = '両サイドのスカトル・グラブ/ドラゴンへ先に寄れるターンを作る';
+    }
+  } else if (verdict === '主導権なし（受け・ガンク待ち）') {
+    objectivePriority = '無理なオブジェクトファイトは避け、逆サイドの交換（グラブ⇔ドラゴン）かタワー下でファーム優先';
+  }
+
+  const wrText = matchupWinRate != null ? `（対面勝率 ${matchupWinRate}%）` : '';
+  return {
+    hasData: true,
+    lane: upLane || 'JUNGLE',
+    lanePriorityVerdict: verdict,
+    objectivePriority,
+    summaryLine: `${myChampion} vs ${enemyChampion}${wrText}: ${verdict} ／ ${objectivePriority}`,
+  };
+}

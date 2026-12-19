@@ -295,3 +295,99 @@ export function evaluateMissionBeforeAfter(params: {
     summaryLine: `${def.label}: 意識前 ${beforeAvg} (${validBefore.length}戦) → 意識後 ${afterAvg} (${validAfter.length}戦) / 差 ${sign}${rawDelta} [${verdict}]`,
   };
 }
+
+export interface PregameMissionSuggestion {
+  hasData: boolean;
+  metric: MissionMetricKey | null;
+  label: string | null;
+  target: number | null;
+  baseline: number | null;
+  benchmark: number | null;
+  evidenceLine: string;
+  actionRule: string;
+  summaryLine: string;
+}
+
+const DEFAULT_PREGAME_BENCHMARKS: Record<MissionMetricKey, number> = {
+  deaths: 4.5,
+  cs_per_min: 6.5,
+  vision_per_min: 1.0,
+  control_wards_bought: 2,
+  kill_participation: 55,
+  damage_share: 22,
+};
+
+/**
+ * 6. 試合前ミッションの自動提案:
+ * 直近の弱点指標から数値根拠付きで1つ提案する。データ不足時はデータなしを明記。
+ */
+export function suggestPregameMissionFromWeaknesses(params: {
+  recentMetrics: MatchMetrics[];
+  role: string;
+  benchmarks?: Partial<Record<MissionMetricKey, number>>;
+}): PregameMissionSuggestion {
+  const { recentMetrics, role, benchmarks = {} } = params;
+  if (!Array.isArray(recentMetrics) || recentMetrics.length === 0) {
+    return {
+      hasData: false,
+      metric: null,
+      label: null,
+      target: null,
+      baseline: null,
+      benchmark: null,
+      evidenceLine: '直近試合データなし',
+      actionRule: '直近の試合データが取得でき次第、弱点指標から自動提案します。',
+      summaryLine: '試合前ミッション提案: データなし（直近試合なし）',
+    };
+  }
+
+  const upRole = (role || '').toUpperCase();
+  const candidates = MISSION_METRICS.filter((m) => !(m.excludeRoles || []).includes(upRole));
+
+  let best: {
+    def: MissionMetricDef;
+    baseline: number;
+    benchmark: number;
+    gapRatio: number;
+  } | null = null;
+
+  for (const def of candidates) {
+    const vals = recentMetrics.map((r) => r[def.key]).filter((v) => Number.isFinite(v));
+    if (vals.length === 0) continue;
+    const baseline = round(vals.reduce((a, b) => a + b, 0) / vals.length, Math.max(1, def.digits));
+    const benchmark = benchmarks[def.key] ?? DEFAULT_PREGAME_BENCHMARKS[def.key];
+    const denom = Math.max(0.1, Math.abs(benchmark));
+    const gapRatio = def.lowerIsBetter ? (baseline - benchmark) / denom : (benchmark - baseline) / denom;
+    if (!best || gapRatio > best.gapRatio) {
+      best = { def, baseline, benchmark, gapRatio };
+    }
+  }
+
+  if (!best) {
+    return {
+      hasData: false,
+      metric: null,
+      label: null,
+      target: null,
+      baseline: null,
+      benchmark: null,
+      evidenceLine: '有効な指標データなし',
+      actionRule: '有効な指標が不足しています。',
+      summaryLine: '試合前ミッション提案: データなし',
+    };
+  }
+
+  const target = targetFor(best.def, best.baseline, best.benchmark);
+  const evidenceLine = `直近${recentMetrics.length}戦平均 ${best.baseline}（基準 ${best.benchmark}）→ 次戦目標 ${target}${best.def.unit}`;
+  return {
+    hasData: true,
+    metric: best.def.key,
+    label: best.def.label,
+    target,
+    baseline: best.baseline,
+    benchmark: best.benchmark,
+    evidenceLine,
+    actionRule: best.def.focus,
+    summaryLine: `試合前ミッション提案: ${best.def.label} ${target}${best.def.unit}（${evidenceLine}）`,
+  };
+}

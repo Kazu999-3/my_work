@@ -1348,3 +1348,65 @@ export function buildFightVerification(params: {
     items,
   };
 }
+
+// ==========================================
+// 10. 集団戦の位置取り評価（キル関与時とデス時の最寄り味方距離）
+// ==========================================
+export interface TeamfightPositioningEvaluation {
+  hasData: boolean;
+  killSampleCount: number;
+  deathSampleCount: number;
+  avgKillAllyDistance: number | null;
+  avgDeathAllyDistance: number | null;
+  verdict: '連動良好' | 'デス時孤立傾向' | '要調整' | 'データなし';
+  summaryLine: string;
+}
+
+export function evaluateTeamfightPositioning(params: {
+  killAllyDistances: number[];
+  deathAllyDistances: number[];
+}): TeamfightPositioningEvaluation {
+  const kills = (params.killAllyDistances || []).filter((d) => typeof d === 'number' && Number.isFinite(d) && d >= 0);
+  const deaths = (params.deathAllyDistances || []).filter((d) => typeof d === 'number' && Number.isFinite(d) && d >= 0);
+
+  if (kills.length === 0 && deaths.length === 0) {
+    return {
+      hasData: false,
+      killSampleCount: 0,
+      deathSampleCount: 0,
+      avgKillAllyDistance: null,
+      avgDeathAllyDistance: null,
+      verdict: 'データなし',
+      summaryLine: '集団戦位置取り評価: データなし',
+    };
+  }
+
+  const avgKillAllyDistance =
+    kills.length > 0 ? Math.round(kills.reduce((a, b) => a + b, 0) / kills.length) : null;
+  const avgDeathAllyDistance =
+    deaths.length > 0 ? Math.round(deaths.reduce((a, b) => a + b, 0) / deaths.length) : null;
+
+  let verdict: TeamfightPositioningEvaluation['verdict'] = '要調整';
+  if (avgDeathAllyDistance != null && avgDeathAllyDistance >= FIGHT_VERIFICATION_THRESHOLDS.ISOLATION_ALLY_DISTANCE_THRESHOLD) {
+    verdict = 'デス時孤立傾向';
+  } else if (
+    avgKillAllyDistance != null &&
+    avgKillAllyDistance <= FIGHT_VERIFICATION_THRESHOLDS.FIGHT_PRESENCE_RADIUS &&
+    (avgDeathAllyDistance == null || avgDeathAllyDistance < FIGHT_VERIFICATION_THRESHOLDS.ISOLATION_ALLY_DISTANCE_THRESHOLD)
+  ) {
+    verdict = '連動良好';
+  }
+
+  const kStr = avgKillAllyDistance != null ? `キル関与時 ${avgKillAllyDistance} (${kills.length}件)` : 'キル関与時 データなし';
+  const dStr = avgDeathAllyDistance != null ? `デス時 ${avgDeathAllyDistance} (${deaths.length}件)` : 'デス時 データなし';
+
+  return {
+    hasData: true,
+    killSampleCount: kills.length,
+    deathSampleCount: deaths.length,
+    avgKillAllyDistance,
+    avgDeathAllyDistance,
+    verdict,
+    summaryLine: `集団戦位置取り[${verdict}]: 最寄り味方距離 ${kStr} / ${dStr}`,
+  };
+}

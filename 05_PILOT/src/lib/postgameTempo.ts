@@ -199,6 +199,7 @@ export interface PostgameTempoReport {
   };
   prescriptions?: TempoPrescription[];
   highRes?: HighResMatchAnalytics;
+  firstCoreDelay?: FirstCoreDelayAnalysis;
   thresholds: typeof TEMPO_THRESHOLDS;
 }
 
@@ -785,6 +786,20 @@ export function analyzePostgameTempo(
     });
   }
 
+  const highRes = analyzeHighResMatch(match, timeline, puuid);
+  const firstCorePurchaseTs =
+    recalls.find((r) => r.kind !== 'start' && r.goldBefore != null && r.goldBefore >= 2600)?.startMs ?? null;
+  const firstCoreDelay = analyzeFirstCoreDelay({
+    firstCorePurchaseTs,
+    firstCoreGoldCost: 3000,
+    recalls: recalls.map((r) => ({ ts: r.startMs, goldBefore: r.goldBefore, goldAfter: null })),
+    frames: (timeline.info?.frames || []).map((f: any) => ({
+      timestamp: typeof f.timestamp === 'number' ? f.timestamp : 0,
+      currentGold: f.participantFrames?.[String(myPid)]?.currentGold ?? null,
+    })),
+    targetMin: 13,
+  });
+
   return {
     matchId: match.matchId,
     myChampion: me.championName,
@@ -808,7 +823,8 @@ export function analyzePostgameTempo(
     recalls,
     buildAudit: { boots, grievousWounds },
     prescriptions,
-    highRes: analyzeHighResMatch(match, timeline, puuid),
+    highRes,
+    firstCoreDelay,
     thresholds: TEMPO_THRESHOLDS,
   };
 }
@@ -933,5 +949,134 @@ export function analyzeFirstCoreDelay(params: {
     goldAtLastRecall,
     evidence,
     summaryLine: `1stコア遅延要因: ${verdict}（${evidence}）`,
+  };
+}
+
+// ==========================================
+// 8. ビルド完成タイミングの推移（1st・2ndコア完成時刻と辞典平均との差）
+// ==========================================
+export interface CoreTimingSample {
+  matchId: string;
+  firstCoreMin: number | null;
+  secondCoreMin: number | null;
+}
+
+export interface CoreTimingTrendResult {
+  hasData: boolean;
+  sampleMatches: number;
+  avgFirstCoreMin: number | null;
+  avgSecondCoreMin: number | null;
+  dictAvg1stMin: number;
+  dictAvg2ndMin: number;
+  diff1stMin: number | null;
+  diff2ndMin: number | null;
+  summaryLine: string;
+}
+
+export function buildCoreTimingTrend(
+  samples: CoreTimingSample[],
+  dictAvg1stMin = 13.0,
+  dictAvg2ndMin = 21.0,
+  limit = 10,
+): CoreTimingTrendResult {
+  const sliced = samples.slice(0, Math.max(1, limit));
+  const firsts = sliced.map((s) => s.firstCoreMin).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const seconds = sliced.map((s) => s.secondCoreMin).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+
+  if (firsts.length === 0 && seconds.length === 0) {
+    return {
+      hasData: false,
+      sampleMatches: 0,
+      avgFirstCoreMin: null,
+      avgSecondCoreMin: null,
+      dictAvg1stMin,
+      dictAvg2ndMin,
+      diff1stMin: null,
+      diff2ndMin: null,
+      summaryLine: `ビルド完成タイミング推移: データなし（辞典基準 1st:${dictAvg1stMin}分 / 2nd:${dictAvg2ndMin}分）`,
+    };
+  }
+
+  const avgFirstCoreMin = firsts.length > 0 ? Number((firsts.reduce((a, b) => a + b, 0) / firsts.length).toFixed(1)) : null;
+  const avgSecondCoreMin = seconds.length > 0 ? Number((seconds.reduce((a, b) => a + b, 0) / seconds.length).toFixed(1)) : null;
+  const diff1stMin = avgFirstCoreMin != null ? Number((avgFirstCoreMin - dictAvg1stMin).toFixed(1)) : null;
+  const diff2ndMin = avgSecondCoreMin != null ? Number((avgSecondCoreMin - dictAvg2ndMin).toFixed(1)) : null;
+
+  const p1 = avgFirstCoreMin != null ? `1st ${avgFirstCoreMin}分(基準比 ${diff1stMin! >= 0 ? '+' : ''}${diff1stMin}分)` : '1st データなし';
+  const p2 = avgSecondCoreMin != null ? `2nd ${avgSecondCoreMin}分(基準比 ${diff2ndMin! >= 0 ? '+' : ''}${diff2ndMin}分)` : '2nd データなし';
+
+  return {
+    hasData: true,
+    sampleMatches: sliced.length,
+    avgFirstCoreMin,
+    avgSecondCoreMin,
+    dictAvg1stMin,
+    dictAvg2ndMin,
+    diff1stMin,
+    diff2ndMin,
+    summaryLine: `ビルド完成推移(直近${sliced.length}戦): ${p1} / ${p2}`,
+  };
+}
+
+// ==========================================
+// 9. 視界スコアの内訳推移（ワード設置・破壊・コントロールワード購入）
+// ==========================================
+export interface VisionSample {
+  matchId: string;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWardsBought: number;
+  visionPerMin?: number | null;
+}
+
+export interface VisionBreakdownTrendResult {
+  hasData: boolean;
+  sampleMatches: number;
+  avgWardsPlaced: number | null;
+  avgWardsKilled: number | null;
+  avgControlWardsBought: number | null;
+  bottleneck: 'コントロールワード購入不足' | 'ワード破壊不足' | 'ワード設置不足' | '良好' | 'データなし';
+  summaryLine: string;
+}
+
+export function buildVisionBreakdownTrend(
+  samples: VisionSample[],
+  limit = 10,
+): VisionBreakdownTrendResult {
+  const sliced = samples.slice(0, Math.max(1, limit));
+  if (sliced.length === 0) {
+    return {
+      hasData: false,
+      sampleMatches: 0,
+      avgWardsPlaced: null,
+      avgWardsKilled: null,
+      avgControlWardsBought: null,
+      bottleneck: 'データなし',
+      summaryLine: '視界スコア内訳推移: データなし',
+    };
+  }
+
+  const n = sliced.length;
+  const avgWardsPlaced = Number((sliced.reduce((a, s) => a + s.wardsPlaced, 0) / n).toFixed(1));
+  const avgWardsKilled = Number((sliced.reduce((a, s) => a + s.wardsKilled, 0) / n).toFixed(1));
+  const avgControlWardsBought = Number((sliced.reduce((a, s) => a + s.controlWardsBought, 0) / n).toFixed(1));
+
+  let bottleneck: VisionBreakdownTrendResult['bottleneck'] = '良好';
+  if (avgControlWardsBought < 1.5) {
+    bottleneck = 'コントロールワード購入不足';
+  } else if (avgWardsKilled < 2.0) {
+    bottleneck = 'ワード破壊不足';
+  } else if (avgWardsPlaced < 6.0) {
+    bottleneck = 'ワード設置不足';
+  }
+
+  return {
+    hasData: true,
+    sampleMatches: n,
+    avgWardsPlaced,
+    avgWardsKilled,
+    avgControlWardsBought,
+    bottleneck,
+    summaryLine: `視界内訳(直近${n}戦平均): 設置 ${avgWardsPlaced} / 破壊 ${avgWardsKilled} / CW購入 ${avgControlWardsBought}個 [${bottleneck}]`,
   };
 }

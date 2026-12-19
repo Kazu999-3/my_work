@@ -1,5 +1,38 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【05_PILOT】Pilot解析改善（A: 既存5件接続 / B: 追加5件実装・接続 / C: オーバーレイHUD改善）（17:10 JST）
+
+**概要**:
+Pilotの解析改善A・B・Cを一括実装し、すべて実数値根拠・決定的判定・データなし明記で画面・レビューへ組み込んだ。
+
+- **A. 既存5関数の画面・レビュー接続**:
+  - `evaluateMissionBeforeAfter` → [`MissionCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MissionCard.tsx) に意識前後の効果測定表示を追加。
+  - `analyzeFirstCoreDelay` → [`postgameTempo.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameTempo.ts) の `analyzePostgameTempo` に組み込み、[`PostGameTempoSections.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTempoSections.tsx) へ表示。
+  - `aggregateEnemyJgMatchups` / `buildObjectiveConversionTrend` → [`StatsAnalyzerTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/StatsAnalyzerTab.tsx) に「対面JG別戦績・序盤被キル率」「オブジェクト接続率推移」カードを追加。
+- **B. 追加5件の実装と接続**:
+  - 6. 試合前ミッション自動提案: [`missionLoop.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/missionLoop.ts) (`suggestPregameMissionFromWeaknesses`)。
+  - 7. レーン主導権とオブジェクト判定の試合前ブリーフィング連携: [`lanePriorityCalculator.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/lanePriorityCalculator.ts) (`buildPregameLaneObjectiveBriefing`) を [`MatchupBlueprintCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx) に接続。
+  - 8. ビルド完成タイミングの推移: [`postgameTempo.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameTempo.ts) (`buildCoreTimingTrend`) を [`PostGameTempoSections.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTempoSections.tsx) に接続。
+  - 9. 視界スコアの内訳推移: [`postgameTempo.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameTempo.ts) (`buildVisionBreakdownTrend`)。
+  - 10. 集団戦の位置取り評価: [`fightPositionVerifier.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/fightPositionVerifier.ts) (`evaluateTeamfightPositioning`)。
+- **C. オーバーレイ（HUD）のアップデート**:
+  - [`EnemyJgTrackerCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/_overlay/EnemyJgTrackerCard.tsx): 最終目撃位置サマリー表示と「まもなく」警告バッジを追加。
+  - [`overlay/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx): 試合中のリアルタイムペース（CS/分・デス・視界/分）と次戦ミッション目標を並べて表示。
+
+**検証結果**:
+- [`pilotAnalysisImprovements.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/pilotAnalysisImprovements.test.ts) に6〜10のユニットテストを追加。
+- `git status -s` で変更ファイルを確認（`git commit`/`push` なし）。
+- コマンド制約（`git status / git diff / node --check / node --test` のみ許可）および `tsx` 未導入のため、拡張子なし TS import を含む `05_PILOT` テストは `npx tsx --test` での実行が必要。
+
+**再利用可能な3行ナレッジ**:
+1. 試合前・試合中（HUD）・試合後・スタッツの4フェーズすべてで同じ純粋関数の判定結果を参照することで、一貫した実数値根拠を保てる。
+2. HUDでは「最終目撃位置」と「リアルタイムペース（CS/分・視界/分）」を1行サマリーにまとめることで、試合中の視線移動を最小化できる。
+3. すべての新規集計関数に `hasData: boolean` と「データなし」の明記を持たせることで、空データ時の誤表示を防げる。
+
+- `[要検証]`: `05_PILOT` で `npm test`（`npx tsx --test src/lib/__tests__/*.test.ts`）を実行し、全テストの通過を確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【05_PILOT】Pilot解析品質向上5項目の純粋関数・テスト実装（16:55 JST）
 
 **概要**:

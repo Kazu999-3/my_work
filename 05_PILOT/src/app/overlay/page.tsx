@@ -382,6 +382,31 @@ export default function OverlayPage() {
             </span>
           </div>
         )}
+
+        {/* 🎯 試合中ミッション & リアルタイムペース */}
+        {data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (
+          <div className="mt-1.5 flex w-fit flex-wrap items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
+            <span className="font-mono font-bold text-cyan-300">
+              CS/分 {(data.activePlayer.cs / Math.max(1, data.gameTimeSec / 60)).toFixed(1)}
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="font-mono font-bold text-rose-300">
+              デス {data.activePlayer.deaths}
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="font-mono font-bold text-teal-300">
+              視界/分 {(data.activePlayer.wardScore / Math.max(1, data.gameTimeSec / 60)).toFixed(2)}
+            </span>
+            {nextRule && (
+              <>
+                <span className="text-slate-600">|</span>
+                <span className="font-bold text-amber-300 truncate max-w-xs" title={nextRule.actionRule}>
+                  🎯 {nextRule.title}
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 画面左上: 全レーン主導権 ＆ パワースパイク HUD */}

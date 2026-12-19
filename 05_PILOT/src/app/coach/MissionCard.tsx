@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Target, RefreshCw, Shuffle, CheckCircle2, XCircle } from 'lucide-react';
-import { MISSION_METRIC_BY_KEY, describeTarget, MASTERY_STREAK, type MissionMetricKey } from '@/lib/missionLoop';
+import {
+  MISSION_METRIC_BY_KEY,
+  describeTarget,
+  MASTERY_STREAK,
+  evaluateMissionBeforeAfter,
+  type MissionMetricKey,
+} from '@/lib/missionLoop';
 import { formatRankJa } from '@/lib/rankDisplay';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import InsightTipBanner from './InsightTipBanner';
@@ -104,6 +110,18 @@ export default function MissionCard({ riotId }: { riotId: string }) {
   // 直近の結果（今回判定した試合があればそれ、なければ履歴の最新）
   const lastResult = data?.evaluated || data?.history?.[0] || null;
   const recent = (data?.history || []).slice(0, 10).reverse();
+  const targetMetric = m?.metric || lastResult?.metric;
+  const beforeAfterEffect = targetMetric
+    ? evaluateMissionBeforeAfter({
+        metric: targetMetric,
+        beforeValues: (data?.history || [])
+          .filter((h) => h.metric === targetMetric && h.baseline != null && Number.isFinite(Number(h.baseline)))
+          .map((h) => Number(h.baseline)),
+        afterValues: (data?.history || [])
+          .filter((h) => h.metric === targetMetric && h.actual != null && Number.isFinite(Number(h.actual)))
+          .map((h) => Number(h.actual)),
+      })
+    : null;
 
   return (
     <section className="p-4 rounded-2xl bg-stone-900/70 border border-amber-800/40 space-y-3">
@@ -142,6 +160,11 @@ export default function MissionCard({ riotId }: { riotId: string }) {
             </p>
           )}
           {m.reason && <p className="text-[11px] text-stone-500">{m.reason}</p>}
+          {beforeAfterEffect && (
+            <p className="text-[11px] text-sky-300 bg-sky-950/30 border border-sky-800/40 rounded-lg px-2.5 py-1.5">
+              <span className="font-bold">効果測定（意識前後）: </span>{beforeAfterEffect.summaryLine}
+            </p>
+          )}
         </div>
       ) : (
         !loading && data?.notice && <p className="text-xs text-stone-400">{data.notice}</p>

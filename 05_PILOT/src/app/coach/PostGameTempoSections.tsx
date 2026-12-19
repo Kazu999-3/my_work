@@ -3,7 +3,13 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Rewind, Home, Shield, Info, TrendingDown, Wrench, BookOpen, Target, Check, Bot } from 'lucide-react';
-import type { PostgameTempoReport, BuildAuditCheck, MinuteRow, TempoPrescription } from '@/lib/postgameTempo';
+import {
+  buildCoreTimingTrend,
+  type PostgameTempoReport,
+  type BuildAuditCheck,
+  type MinuteRow,
+  type TempoPrescription,
+} from '@/lib/postgameTempo';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 import ProcessGrowthCard from './ProcessGrowthCard';
 import HighResMatchAnalyticsCard from './HighResMatchAnalyticsCard';
@@ -97,6 +103,32 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
               myChampion={report.myChampion}
               opponentChampion={report.opponentChampion}
             />
+          )}
+
+          {/* 0.3 1stコア完成時間の遅延要因分解 */}
+          {report.firstCoreDelay && (
+            <section className="p-4 rounded-2xl bg-stone-900/80 border border-stone-800 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-black text-stone-200">1stコア完成タイミング・遅延要因</h4>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                  report.firstCoreDelay.verdict === '遅延なし'
+                    ? 'bg-emerald-950/30 text-emerald-300 border-emerald-800/60'
+                    : report.firstCoreDelay.verdict === 'データなし'
+                      ? 'bg-stone-900 text-stone-400 border-stone-700'
+                      : 'bg-amber-950/30 text-amber-300 border-amber-800/60'
+                }`}>
+                  {report.firstCoreDelay.verdict}
+                </span>
+              </div>
+              <p className="text-xs text-stone-300">{report.firstCoreDelay.summaryLine}</p>
+              <p className="text-[11px] text-stone-400">
+                {buildCoreTimingTrend(
+                  report.firstCoreDelay.purchaseMin != null
+                    ? [{ matchId: report.matchId, firstCoreMin: report.firstCoreDelay.purchaseMin, secondCoreMin: null }]
+                    : [],
+                ).summaryLine}
+              </p>
+            </section>
           )}
 
           {/* 0.5 具体的解決ルール（If-Then処方箋） */}
