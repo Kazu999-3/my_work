@@ -10,6 +10,8 @@ import { getChampIcon } from '../../lib/ddragonClient';
 import RosterPanel from './RosterPanel';
 import SynergyPanel from './SynergyPanel';
 import { Trophy, Activity, Info, Users, HeartHandshake, Sparkles, Sliders, Grid3x3, ChevronDown } from 'lucide-react';
+import { RankMedalIcon } from '../../components/RankMedalIcon';
+import { LaneBadge } from '../balancer/_parts/helpers';
 
 type Role = 'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP';
 const ROLES: Role[] = ['TOP', 'JG', 'MID', 'ADC', 'SUP'];
@@ -477,10 +479,11 @@ function LeaderboardContent() {
                     className="bg-surface rounded-2xl border border-border/90 overflow-hidden shadow-xs flex flex-col"
                   >
                     <div className="bg-gradient-to-r from-stone-50 to-surface-subtle/60 border-b border-border p-3.5 flex items-center justify-between">
-                      <span className="font-black text-sm text-foreground tracking-wider uppercase flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-primary-500"></span>
-                        {role}
-                      </span>
+                      <LaneBadge
+                        role={role}
+                        className="font-black text-sm text-foreground tracking-wider uppercase"
+                        iconClassName="w-4 h-4"
+                      />
                       <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-surface-hover/70 text-muted">
                         {rows.length}名
                       </span>
@@ -530,8 +533,15 @@ function LeaderboardContent() {
                               <div className="text-xs sm:text-sm font-black font-mono text-primary-800 dark:text-primary-400">
                                 {player.mmr}
                               </div>
-                              <div className="inline-block px-1.5 py-0.5 rounded text-[9px] font-mono font-black border border-primary-edge-soft/60 bg-primary-100/60 dark:bg-primary-950/40 text-primary-900 dark:text-primary-300">
-                                {player.rankBadge?.name && player.rankBadge.name !== 'UNRANKED' ? player.rankBadge.name : 'ランクなし'}
+                              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-black border border-primary-edge-soft/60 bg-primary-100/60 dark:bg-primary-950/40 text-primary-900 dark:text-primary-300" title={`KTM内部MMRランク: ${player.rankBadge?.name || 'UNRANKED'}`}>
+                                {player.rankBadge?.name && player.rankBadge.name !== 'UNRANKED' ? (
+                                  <>
+                                    <RankMedalIcon rank={player.rankBadge.name} size={12} title={`KTM内部MMRランク: ${player.rankBadge.name}`} />
+                                    <span>{player.rankBadge.name}</span>
+                                  </>
+                                ) : (
+                                  'ランクなし'
+                                )}
                               </div>
                             </div>
                           </Link>

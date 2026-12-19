@@ -42,6 +42,9 @@ const MiniMmrChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.M
 const MainMmrChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.MainMmrChart), { ssr: false, loading: chartLoading });
 const WinRateChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.WinRateChart), { ssr: false, loading: chartLoading });
 import { KTM_TIERS, getKtmRank } from "../../../lib/mmr";
+import { OfficialRankEmblemIcon } from "../../../components/OfficialRankEmblemIcon";
+import { RankMedalIcon } from "../../../components/RankMedalIcon";
+import { LaneBadge } from "../../balancer/_parts/helpers";
 import { motion, AnimatePresence } from "framer-motion";
 
 const roleIcons: Record<string, any> = {
@@ -976,8 +979,15 @@ export default function PlayerMyPage() {
                       <span>🎮 ソロ:</span>
                     </span>
                     <span className="text-white font-bold font-mono text-xs truncate max-w-[120px] sm:max-w-none">{player.ign || "未登録"}</span>
-                    <span className="text-primary-300 font-extrabold text-[10px] bg-primary-400/20 px-1.5 py-0.5 rounded border border-primary-edge/30 shrink-0">
-                      {player.highest_rank && player.highest_rank !== "UNRANKED" ? player.highest_rank : "ランクなし"}
+                    <span className="inline-flex items-center gap-1 text-primary-300 font-extrabold text-[10px] bg-primary-400/20 px-1.5 py-0.5 rounded border border-primary-edge/30 shrink-0" title={player.highest_rank && player.highest_rank !== "UNRANKED" ? `Riot公式最高ランク: ${player.highest_rank}` : "ランクなし"}>
+                      {player.highest_rank && player.highest_rank !== "UNRANKED" ? (
+                        <>
+                          <OfficialRankEmblemIcon rank={player.highest_rank} size={13} title={`公式最高ランク: ${player.highest_rank}`} />
+                          <span>{player.highest_rank}</span>
+                        </>
+                      ) : (
+                        "ランクなし"
+                      )}
                     </span>
                     {opggUrl && (
                       <a
@@ -1000,8 +1010,9 @@ export default function PlayerMyPage() {
                     <span className="text-white font-black font-mono shrink-0">
                       MMR {player.mmr || 1200}
                     </span>
-                    <span className="text-[10px] font-bold text-primary-300 bg-primary-500/20 px-1.5 py-0.5 rounded border border-primary-edge-strong/30 shrink-0">
-                      {getKtmRank(player.mmr || 1200).name}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-300 bg-primary-500/20 px-1.5 py-0.5 rounded border border-primary-edge-strong/30 shrink-0" title={`KTM内部MMRランク: ${getKtmRank(player.mmr || 1200).name}`}>
+                      <RankMedalIcon rank={getKtmRank(player.mmr || 1200).name} size={13} title={`KTM内部MMRランク: ${getKtmRank(player.mmr || 1200).name}`} />
+                      <span>{getKtmRank(player.mmr || 1200).name}</span>
                     </span>
                     {overallStats.total > 0 && (
                       <span className="text-success-400 font-extrabold text-[10px] shrink-0 ml-auto sm:ml-0">
@@ -1060,15 +1071,19 @@ export default function PlayerMyPage() {
               <div className="flex gap-4 sm:gap-6">
                 <div className="flex flex-col">
                   <span className="text-[10px] text-faint font-black tracking-wider uppercase mb-1">カスタム第1希望</span>
-                  <span className="text-foreground font-bold text-sm bg-black/5 px-2 py-0.5 rounded border border-black/10 text-center min-w-[36px]">
-                    {(player.role_preferences?.primary || "ALL") === "ALL" ? "おまかせ(ALL)" : player.role_preferences?.primary}
-                  </span>
+                  <LaneBadge
+                    role={player.role_preferences?.primary || "ALL"}
+                    className="text-foreground font-bold text-sm bg-black/5 px-2 py-0.5 rounded border border-black/10 justify-center min-w-[36px]"
+                    iconClassName="w-3.5 h-3.5"
+                  />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10px] text-faint font-black tracking-wider uppercase mb-1">カスタム第2希望</span>
-                  <span className="text-foreground-subtle font-bold text-sm bg-black/5 px-2 py-0.5 rounded border border-black/10 text-center min-w-[36px]">
-                    {(player.role_preferences?.secondary || "ALL") === "ALL" ? "おまかせ(ALL)" : player.role_preferences?.secondary}
-                  </span>
+                  <LaneBadge
+                    role={player.role_preferences?.secondary || "ALL"}
+                    className="text-foreground-subtle font-bold text-sm bg-black/5 px-2 py-0.5 rounded border border-black/10 justify-center min-w-[36px]"
+                    iconClassName="w-3.5 h-3.5"
+                  />
                 </div>
               </div>
               {typeof (typeof player.coins === 'number' ? player.coins : player.role_preferences?.coins) === 'number' && (

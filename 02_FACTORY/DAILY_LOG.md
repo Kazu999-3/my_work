@@ -1,5 +1,35 @@
 ## 📅 2026-12-19（土）
 
+### 🎨 【04_PORTAL】Portal全体へのランク・レーンアイコン表示の横展開（17:52 JST）
+
+**概要**:
+バランサーの `PlayerListTable` に導入されていた `RankMedalIcon`（内部MMRランク用）・`OfficialRankEmblemIcon`（Riot公式ランク用）・`LaneBadge`（レーン用）を、Portal内の主要画面へ展開した。
+
+**実装内容**:
+1. [`04_PORTAL/src/app/leaderboard/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/leaderboard/page.tsx):
+   - ロール別ランキングのヘッダー（`TOP` / `JG` / `MID` / `ADC` / `SUP`）を `LaneBadge` に置き換え。
+   - プレイヤーごとのKTM内部MMRランクバッジに `RankMedalIcon` を追加。
+2. [`04_PORTAL/src/app/leaderboard/RosterPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/leaderboard/RosterPanel.tsx):
+   - 名簿カードの公式最高ランク（`highest_rank`）に `OfficialRankEmblemIcon` を追加。
+   - 希望レーン（第1・第2希望）を `LaneBadge` に置き換え。
+3. [`04_PORTAL/src/app/player/[id]/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/player/[id]/page.tsx):
+   - ソロ最高ランクに `OfficialRankEmblemIcon`、KTM内部MMRランクに `RankMedalIcon` を追加し、両者の視覚的区別を維持。
+   - カスタム第1・第2希望レーンを `LaneBadge` に置き換え。
+4. [`04_PORTAL/src/app/mentorship/MentorshipCard.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/mentorship/MentorshipCard.tsx):
+   - 公式ランク表示に `OfficialRankEmblemIcon` を追加。
+   - レーンピル一覧を `LaneBadge`（`JUNGLE`→`JG`、`BOT`→`ADC`、`SUPPORT`→`SUP` 正規化付き）に置き換え。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` 実行：1/1件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 内部MMRランクには `RankMedalIcon`（シールド型）、Riot公式ソロ/フレックスランクには `OfficialRankEmblemIcon`（ウィング型）を使い分けることで、両者の混同を視覚的に防げる。
+2. `LaneBadge` は `RoleIcon` 経由で `TOP`/`JG`/`MID`/`ADC`/`SUP`/`ALL` に対応しているため、メンターシップの `JUNGLE`/`BOT`/`SUPPORT` 表記は呼び出し側で正規化して渡す。
+3. 許可コマンド制約下では `.mjs` テストのみ `node --test` で直接実行可能。
+
+---
+
 ### 🛠️ 【05_PILOT】MatchupBlueprintCard / StatsAnalyzerTab の型エラー修正（17:32 JST）
 
 **概要**:

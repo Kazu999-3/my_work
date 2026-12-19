@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Search, User, Trophy, Activity, Shield, Trees, Zap, Target, Heart, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { normalizeRole } from "../../lib/roleUtils";
+import { OfficialRankEmblemIcon } from "../../components/OfficialRankEmblemIcon";
+import { LaneBadge } from "../balancer/_parts/helpers";
 
 const ROLE_ICONS: Record<string, any> = {
   TOP: Shield,
@@ -183,22 +185,34 @@ export default function RosterPanel() {
                     </div>
                   </div>
 
-                  <span className="text-[10px] font-black text-primary-800 bg-primary-100/70 border border-primary-edge-soft/80 px-2 py-0.5 rounded-lg shrink-0">
-                    {player.highest_rank && player.highest_rank !== "UNRANKED" ? player.highest_rank : "ランクなし"}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-primary-800 bg-primary-100/70 border border-primary-edge-soft/80 px-2 py-0.5 rounded-lg shrink-0" title={player.highest_rank && player.highest_rank !== "UNRANKED" ? `Riot公式最高ランク: ${player.highest_rank}` : "ランクなし"}>
+                    {player.highest_rank && player.highest_rank !== "UNRANKED" ? (
+                      <>
+                        <OfficialRankEmblemIcon rank={player.highest_rank} size={13} title={`公式最高ランク: ${player.highest_rank}`} />
+                        <span>{player.highest_rank}</span>
+                      </>
+                    ) : (
+                      "ランクなし"
+                    )}
                   </span>
                 </div>
 
                 {/* レーン希望バッジ */}
                 <div className="flex items-center justify-between gap-1.5 text-[11px] font-bold">
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap">
                     <span className="text-muted-strong">希望:</span>
-                    <span className="px-2 py-0.5 rounded-md bg-surface-subtle text-foreground-soft font-mono">
-                      {primaryRole}
-                    </span>
+                    <LaneBadge
+                      role={primaryRole}
+                      className="px-2 py-0.5 rounded-md bg-surface-subtle text-foreground-soft font-mono"
+                      iconClassName="w-3 h-3"
+                    />
                     {secondaryRole !== "FILL" && (
-                      <span className="px-2 py-0.5 rounded-md bg-background text-muted font-mono">
-                        / {secondaryRole}
-                      </span>
+                      <LaneBadge
+                        role={secondaryRole}
+                        prefix="/ "
+                        className="px-2 py-0.5 rounded-md bg-background text-muted font-mono"
+                        iconClassName="w-3 h-3"
+                      />
                     )}
                   </div>
                   <span className="text-[10px] font-mono font-bold text-muted-strong">
