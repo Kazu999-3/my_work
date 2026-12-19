@@ -176,15 +176,13 @@ export default function MatchupBlueprintCard({
   const blueprint: { phases: Phase[]; phases_are_generic?: boolean } = data?.blueprint || { phases: [] };
   const rejected = data?.rejected_intel;
   const briefing = buildPregameLaneObjectiveBriefing({
-    topPriority: currentLane === 'TOP' ? 1 : 0,
-    midPriority: currentLane === 'MID' ? 1 : 0,
-    botPriority: currentLane === 'ADC' || currentLane === 'SUP' ? 1 : 0,
-    myJgClearSec: data?.jungle_clear?.my ?? null,
-    enemyJgClearSec: data?.jungle_clear?.enemy ?? null,
+    myChampion: myChamp,
+    enemyChampion: enemyChamp,
+    lane: currentLane,
   });
   const missionSuggestion = suggestPregameMissionFromWeaknesses({
+    recentMetrics: [],
     role: currentLane,
-    weaknesses: rejected?.weaknesses ? [rejected.weaknesses] : [],
   });
 
   return (
@@ -200,12 +198,16 @@ export default function MatchupBlueprintCard({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/60 space-y-1">
             <div className="text-[11px] font-bold text-emerald-300">狙うオブジェクト</div>
-            <div className="text-sm font-black text-white leading-snug">{briefing.recommendedObjective}</div>
-            <div className="text-xs text-slate-300">{briefing.reason}</div>
+            <div className="text-sm font-black text-white leading-snug">{briefing.objectivePriority}</div>
+            <div className="text-xs text-slate-300">{briefing.lanePriorityVerdict}</div>
           </div>
           <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-700/60 space-y-1">
             <div className="text-[11px] font-bold text-amber-300">今戦のミッション提案</div>
-            <div className="text-sm font-black text-white leading-snug">{missionSuggestion.title}</div>
+            <div className="text-sm font-black text-white leading-snug">
+              {missionSuggestion.hasData && missionSuggestion.label && missionSuggestion.target != null
+                ? `${missionSuggestion.label} ${missionSuggestion.target}`
+                : missionSuggestion.evidenceLine}
+            </div>
             <div className="text-xs text-slate-300">{missionSuggestion.actionRule}</div>
           </div>
           <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-700/60 space-y-1">

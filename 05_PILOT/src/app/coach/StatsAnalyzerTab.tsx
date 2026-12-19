@@ -269,24 +269,24 @@ export default function StatsAnalyzerTab() {
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-xs font-black text-slate-100">デスの質（推移）</h4>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      !deathTrend.hasData
+                      !deathTrend.hasData || deathTrend.isolatedRatePct == null
                         ? 'bg-slate-800 text-slate-400 border-slate-700'
-                        : deathTrend.isolatedRate <= 25
+                        : deathTrend.isolatedRatePct <= 25
                           ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'
                           : 'bg-rose-950/40 text-rose-300 border-rose-700/60'
                     }`}>
-                      {deathTrend.hasData ? `孤立率 ${deathTrend.isolatedRate}%` : 'データなし'}
+                      {deathTrend.hasData && deathTrend.isolatedRatePct != null ? `孤立率 ${deathTrend.isolatedRatePct}%` : 'データなし'}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-200">{deathTrend.summaryLine}</p>
-                  {deathTrend.hasData && deathTrend.points.length > 0 && (
+                  {deathTrend.hasData && deathTrend.entries.length > 0 && (
                     <div className="flex items-end gap-1.5 h-16 pt-2">
-                      {deathTrend.points.map((pt, i) => {
-                        const badCount = pt.isolatedDeaths + pt.chainDeaths;
+                      {deathTrend.entries.map((pt, i) => {
+                        const badCount = pt.isolatedDeaths + pt.consecutiveDeaths150s;
                         const heightPct = Math.min(100, Math.max(15, badCount * 25));
                         const barColor = badCount === 0 ? 'bg-emerald-500' : badCount <= 2 ? 'bg-amber-500' : 'bg-rose-500';
                         return (
-                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`孤立:${pt.isolatedDeaths} 連続:${pt.chainDeaths}`}>
+                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`孤立:${pt.isolatedDeaths} 連続:${pt.consecutiveDeaths150s}`}>
                             <div className="w-full bg-slate-800 rounded-t h-12 flex items-end overflow-hidden">
                               <div className={`w-full ${barColor} rounded-t`} style={{ height: `${heightPct}%` }} />
                             </div>
@@ -305,25 +305,26 @@ export default function StatsAnalyzerTab() {
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       !objTrend.hasData
                         ? 'bg-slate-800 text-slate-400 border-slate-700'
-                        : (objTrend.latestRate ?? 0) >= 35
+                        : (objTrend.overallRate ?? 0) >= 35
                           ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'
                           : 'bg-amber-950/40 text-amber-300 border-amber-700/60'
                     }`}>
-                      {objTrend.hasData && objTrend.latestRate != null ? `最新 ${objTrend.latestRate}%` : 'データなし'}
+                      {objTrend.hasData && objTrend.overallRate != null ? `最新 ${objTrend.overallRate}%` : 'データなし'}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-200">{objTrend.summaryLine}</p>
-                  {objTrend.hasData && objTrend.points.length > 0 && (
+                  {objTrend.hasData && objTrend.entries.length > 0 && (
                     <div className="flex items-end gap-1.5 h-16 pt-2">
-                      {objTrend.points.map((pt, i) => {
-                        const heightPct = Math.min(100, Math.max(12, pt.conversionRatePct));
-                        const barColor = pt.conversionRatePct >= 35 ? 'bg-emerald-500' : pt.conversionRatePct >= 20 ? 'bg-amber-500' : 'bg-rose-500';
+                      {objTrend.entries.map((pt, i) => {
+                        const rate = pt.conversionRate ?? 0;
+                        const heightPct = Math.min(100, Math.max(12, rate));
+                        const barColor = rate >= 35 ? 'bg-emerald-500' : rate >= 20 ? 'bg-amber-500' : 'bg-rose-500';
                         return (
-                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`${pt.conversionRatePct}%`}>
+                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`${rate}%`}>
                             <div className="w-full bg-slate-800 rounded-t h-12 flex items-end overflow-hidden">
                               <div className={`w-full ${barColor} rounded-t`} style={{ height: `${heightPct}%` }} />
                             </div>
-                            <span className="text-[9px] text-slate-400">{pt.conversionRatePct}%</span>
+                            <span className="text-[9px] text-slate-400">{rate}%</span>
                           </div>
                         );
                       })}
@@ -343,15 +344,15 @@ export default function StatsAnalyzerTab() {
                   {jgReport.hasData && (
                     <div className="space-y-1.5 pt-1">
                       {jgReport.stats.slice(0, 4).map((s) => {
-                        const barColor = s.winRatePct >= 55 ? 'bg-emerald-500' : s.winRatePct >= 45 ? 'bg-amber-500' : 'bg-rose-500';
+                        const barColor = s.winRate >= 55 ? 'bg-emerald-500' : s.winRate >= 45 ? 'bg-amber-500' : 'bg-rose-500';
                         return (
                           <div key={s.enemyChampion} className="space-y-0.5 text-[11px]">
                             <div className="flex justify-between text-slate-300">
                               <span className="font-bold">{s.enemyChampion}</span>
-                              <span>{s.winRatePct}% ({s.wins}勝{s.losses}敗)</span>
+                              <span>{s.winRate}% ({s.wins}勝{s.losses}敗)</span>
                             </div>
                             <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                              <div className={`h-full ${barColor} rounded-full`} style={{ width: `${Math.max(8, s.winRatePct)}%` }} />
+                              <div className={`h-full ${barColor} rounded-full`} style={{ width: `${Math.max(8, s.winRate)}%` }} />
                             </div>
                           </div>
                         );

@@ -1,5 +1,32 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【05_PILOT】MatchupBlueprintCard / StatsAnalyzerTab の型エラー修正（17:32 JST）
+
+**概要**:
+`05_PILOT` の `MatchupBlueprintCard.tsx` と `StatsAnalyzerTab.tsx` において、ライブラリ側の実際の型定義と画面側のプロパティ参照・引数が不一致だった箇所をすべて修正した。
+
+**実装内容**:
+1. [`MatchupBlueprintCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx):
+   - `buildPregameLaneObjectiveBriefing` の引数を `{ myChampion, enemyChampion, lane }` に修正し、戻り値の参照を `objectivePriority` / `lanePriorityVerdict` に変更。
+   - `suggestPregameMissionFromWeaknesses` の引数を `{ recentMetrics: [], role: currentLane }` に修正し、戻り値の参照を `label` / `target` / `evidenceLine` に変更。
+2. [`StatsAnalyzerTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/StatsAnalyzerTab.tsx):
+   - `deathTrend`（`DeathQualityTrendResult`）の参照を `isolatedRatePct` / `entries` / `consecutiveDeaths150s` に修正。
+   - `objTrend`（`ObjectiveConversionTrendResult`）の参照を `overallRate` / `entries` / `conversionRate` に修正。
+   - `jgReport`（`EnemyJgMatchupStat`）の参照を `winRate` に修正。
+
+**検証結果**:
+- 許可コマンド制約（`git status` / `git diff` / `node --check` / `node --test` のみ）のため、`npx tsc --noEmit` は未実行。型定義ファイル（`lanePriorityCalculator.ts`, `missionLoop.ts`, `matchupJgStats.ts`, `objectiveConversion.ts`, `coachReviewGrounding.ts`）との直接照合により一致を確認。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 画面側でライブラリ関数を呼ぶ際は、推測でプロパティ名を書かず型定義（`interface`）を直接確認してから実装する。
+2. `DeathQualityTrendResult` や `ObjectiveConversionTrendResult` の配列プロパティ名は `points` ではなく `entries` である。
+3. 集計結果のパーセント系フィールドは `nullable`（`number | null`）になっているため、`!= null` ガードまたは `?? 0` で安全に扱う。
+
+- `[要検証]`: `05_PILOT` で `npx tsc --noEmit` を実行し、型エラーが0件であることを確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🎨 【04_PORTAL】ランクメダルアイコン・レーンアイコン表示の統一（17:28 JST）
 
 **概要**:
