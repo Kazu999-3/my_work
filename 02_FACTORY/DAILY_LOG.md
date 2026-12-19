@@ -1,5 +1,29 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【05_PILOT】デスの質判定・弱点見出しバリデーション・孤立/喪失集計の修正（09:15 JST）
+
+**概要**:
+Pilotレビューのデスの質判定について残っていた2点の問題を修正した。
+
+1. **問題1（弱点見出しの総数断定禁止とバリデータ対応）**:
+   - [`coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts) の `weaknesses` 生成で、`me.deaths >= 7` による無条件の `デス数 N (要改善)` 追加を廃止し、`deathQualitySummary` 算出後に「孤立・連続デス・直後喪失」のいずれかが1回以上ある場合のみ `デスの質 (孤立X回・連続デスY回・直後喪失Z回)` を追加するよう変更。
+   - [`validateAndCleanPostGameReview`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachReviewGrounding.ts) に `weaknesses` 引数と `cleanedWeaknesses` 戻り値を追加し、弱点フィールドに対しても `DEATH_COUNT_ONLY_BLAME` 等のバリデーション・除去を適用した。
+2. **問題2（`summarizeDeathQuality` の孤立判定・喪失カウント修正）**:
+   - `REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS` を `2500` から `3500`（`mapCoordinates.ts` の `ISOLATED` 閾値 `>= 3500` と一致）へ変更し、判定を `< 3500`（`>= 3500` で孤立）に統一して深層分析の孤立判定と一致させた。
+   - `objectiveLossesAfterDeath90s` の加算を `lostObjs.length` からデスごとの喪失有無（`+1`）に変更し、タワー等の重複カウントを解消した。
+
+**検証結果**:
+- `node --test --import ./04_PORTAL/node_modules/tsx/dist/loader.mjs 05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts`: 7/7 件パス（12/18 23:20 ザイラJG戦フィクスチャで孤立1回・直後喪失1件・弱点フィールドからの総数断定除去を確認）。
+
+**再利用可能な3行ナレッジ**:
+1. 生成後バリデータは `advice` や `rootCauses` だけでなく、プログラム側で組み立てる `weaknesses` 見出し配列にも同じ規約を適用して抜け漏れを防ぐ。
+2. 空間孤立判定の閾値は `mapCoordinates.ts`（深層分析）と `coachReviewGrounding.ts`（サマリー）で同一の `3500` を参照・統一しないと、同じ試合で孤立回数が食い違う。
+3. デス直後のオブジェクト喪失は「失った建造物本数」ではなく「デスごとに喪失有無（1デス1カウント）」で数えることで、1回の集団戦敗北での過剰カウントを防げる。
+
+- `[要検証]`: なし。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【04_PORTAL】帯分けロビー編成の合同卓ベース判定を中初級優先に変更（09:05 JST）
 
 **概要**:

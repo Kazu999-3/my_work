@@ -435,7 +435,7 @@ export async function runPostGameReview(opts: {
     targetVision = 0.4;
   }
 
-  const weaknesses: string[] = [];
+  let weaknesses: string[] = [];
   const csVal = parseFloat(csPerMin);
   const visVal = parseFloat(visionPerMin);
 
@@ -445,7 +445,6 @@ export async function runPostGameReview(opts: {
     if (csVal < targetCs) weaknesses.push(`CS/min ${csPerMin} (目標: ${targetCs}以上)`);
   }
   if (visVal < targetVision) weaknesses.push(`Vision/min ${visionPerMin} (目標: ${targetVision}以上)`);
-  if (me.deaths >= 7) weaknesses.push(`デス数 ${me.deaths} (要改善)`);
   if (kda !== 'Perfect' && parseFloat(kda) < 2.0) weaknesses.push(`KDA ${kda} (目標: 2.0以上)`);
 
   const myPosition = me.lane || lane;
@@ -741,6 +740,22 @@ export async function runPostGameReview(opts: {
         myTeamId: me.teamId,
         deathGroundings,
       });
+
+      if (me.deaths >= 7 && deathQualitySummary) {
+        const qualityReasons: string[] = [];
+        if (deathQualitySummary.isolatedDeaths > 0) {
+          qualityReasons.push(`孤立${deathQualitySummary.isolatedDeaths}回`);
+        }
+        if (deathQualitySummary.consecutiveDeaths150s > 0) {
+          qualityReasons.push(`連続デス${deathQualitySummary.consecutiveDeaths150s}回`);
+        }
+        if (deathQualitySummary.objectiveLossesAfterDeath90s > 0) {
+          qualityReasons.push(`直後喪失${deathQualitySummary.objectiveLossesAfterDeath90s}回`);
+        }
+        if (qualityReasons.length > 0) {
+          weaknesses.push(`デスの質 (${qualityReasons.join('・')})`);
+        }
+      }
 
       const FIGHT_WINDOW_MS = 20000;
       const PRIOR_ALLY_DEATH_WINDOW_MS = 30000;
@@ -1167,6 +1182,7 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     advice,
     rootCauses,
     actionItems,
+    weaknesses,
     objectiveContests,
     deathGroundings,
   });
@@ -1184,23 +1200,27 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
         advice: retried.advice,
         rootCauses: retried.rootCauses,
         actionItems: retried.actionItems,
+        weaknesses,
         objectiveContests,
         deathGroundings,
       });
       advice = revalidated.cleanedAdvice;
       rootCauses = revalidated.cleanedRootCauses;
       actionItems = revalidated.cleanedActionItems;
+      weaknesses = revalidated.cleanedWeaknesses;
       validation = revalidated;
     } catch (e) {
       console.warn('[coachPostGame] 再生成に失敗したため初回出力のクレンジング結果を採用:', e);
       advice = validation.cleanedAdvice;
       rootCauses = validation.cleanedRootCauses;
       actionItems = validation.cleanedActionItems;
+      weaknesses = validation.cleanedWeaknesses;
     }
   } else {
     advice = validation.cleanedAdvice;
     rootCauses = validation.cleanedRootCauses;
     actionItems = validation.cleanedActionItems;
+    weaknesses = validation.cleanedWeaknesses;
   }
 
   // 次戦のアクションは JSON の中にしか無いことがある（本文が「以下の2点を徹底してください。」で終わる）。

@@ -43,8 +43,8 @@ export const REVIEW_GROUNDING_THRESHOLDS = {
   CONSECUTIVE_DEATH_WINDOW_MS: 150_000,
   /** デス直後のオブジェクト喪失とみなすウィンドウ (ms: 90秒) */
   DEATH_OBJECTIVE_LOSS_WINDOW_MS: 90_000,
-  /** 孤立デス判定で周囲に生存味方がいるかを見る半径 (units) */
-  DEATH_ISOLATION_RADIUS: 2500,
+  /** 孤立デス判定で周囲に生存味方がいるかを見る半径 (units: mapCoordinates.ts の ISOLATED 閾値 3500 と一致) */
+  DEATH_ISOLATION_RADIUS: 3500,
 } as const;
 
 export type ObjectiveContestVerdict = '争えた' | '争えなかった' | '交換妥当';
@@ -119,6 +119,7 @@ export interface ReviewValidationResult {
   cleanedAdvice: string;
   cleanedRootCauses: string[];
   cleanedActionItems: { action: string; why: string }[];
+  cleanedWeaknesses: string[];
 }
 
 const ROLE_NORM: Record<string, 'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP'> = {
@@ -744,12 +745,12 @@ export function summarizeDeathQuality(params: {
       }
     }
 
-    // 2. デス直後90秒以内のオブジェクト喪失
+    // 2. デス直後90秒以内のオブジェクト喪失（タワー等の重複カウントを避け、デスごとに喪失有無で数える）
     const lostObjs = enemyObjectiveEvents.filter(
       (o) => o.timestamp > d.timestamp && o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS,
     );
     if (lostObjs.length > 0) {
-      objectiveLossesAfterDeath90s += lostObjs.length;
+      objectiveLossesAfterDeath90s += 1;
       const counts = new Map<string, number>();
       for (const o of lostObjs) {
         counts.set(o.label, (counts.get(o.label) || 0) + 1);
@@ -775,7 +776,7 @@ export function summarizeDeathQuality(params: {
         );
         if (recentlyDead) continue;
         const allyPos = pFrames[String(pid)]?.position;
-        if (allyPos && calculateDistance(pos, allyPos) <= REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS) {
+        if (allyPos && calculateDistance(pos, allyPos) < REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS) {
           nearbyAllies++;
         }
       }
@@ -1016,10 +1017,11 @@ export function validateAndCleanPostGameReview(params: {
   advice: string;
   rootCauses: string[];
   actionItems: { action: string; why: string }[];
+  weaknesses?: string[];
   objectiveContests: ObjectiveContestEvaluation[];
   deathGroundings: DeathGroundingInfo[];
 }): ReviewValidationResult {
-  const { advice, rootCauses, actionItems, objectiveContests, deathGroundings } = params;
+  const { advice, rootCauses, actionItems, weaknesses = [], objectiveContests, deathGroundings } = params;
   const violations: ReviewViolation[] = [];
 
   const uncontestableObjs = objectiveContests.filter((o) => o.verdict === '争えなかった');
@@ -1157,11 +1159,21 @@ export function validateAndCleanPostGameReview(params: {
     return true;
   });
 
+  const cleanedWeaknesses = (weaknesses || []).filter((w) => {
+    const v = checkSentenceViolation(w);
+    if (v) {
+      violations.push(v);
+      return false;
+    }
+    return true;
+  });
+
   return {
     isValid: violations.length === 0,
     violations,
     cleanedAdvice,
     cleanedRootCauses,
     cleanedActionItems,
+    cleanedWeaknesses,
   };
 }

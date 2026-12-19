@@ -418,14 +418,16 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
 
     const frames: any[] = Array.from({ length: 37 }, (_, m) => {
       const isIsolatedFrame = m === 8;
+      // 12:05 は最寄り味方距離 3000（2500超・3500未満）に配置し、深層分析(ISOLATED>=3500)と一致して交戦圏内扱いになることを検証
+      const isFarButInFightFrame = m === 12;
       return {
         timestamp: m * 60_000,
         participantFrames: {
-          1: { totalGold: 5000, position: isIsolatedFrame ? { x: 1000, y: 14000 } : { x: 7200, y: 7200 }, championStats: { health: 1500, healthMax: 2000 } },
+          1: { totalGold: 5000, position: isIsolatedFrame ? { x: 1000, y: 14000 } : isFarButInFightFrame ? { x: 10000, y: 7000 } : { x: 7200, y: 7200 }, championStats: { health: 1500, healthMax: 2000 } },
           2: { totalGold: 6000, position: { x: 7000, y: 7000 }, championStats: { health: 1200, healthMax: 1500 } },
-          3: { totalGold: 5500, position: isIsolatedFrame ? { x: 1000, y: 14000 } : { x: 7300, y: 7300 }, championStats: { health: 1400, healthMax: 1800 } },
-          4: { totalGold: 5500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : { x: 7400, y: 7400 }, championStats: { health: 1400, healthMax: 1800 } },
-          5: { totalGold: 4500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : { x: 7500, y: 7500 }, championStats: { health: 1400, healthMax: 1800 } },
+          3: { totalGold: 5500, position: isIsolatedFrame ? { x: 1000, y: 14000 } : isFarButInFightFrame ? { x: 10500, y: 7000 } : { x: 7300, y: 7300 }, championStats: { health: 1400, healthMax: 1800 } },
+          4: { totalGold: 5500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : isFarButInFightFrame ? { x: 11000, y: 7000 } : { x: 7400, y: 7400 }, championStats: { health: 1400, healthMax: 1800 } },
+          5: { totalGold: 4500, position: isIsolatedFrame ? { x: 13000, y: 1000 } : isFarButInFightFrame ? { x: 11500, y: 7000 } : { x: 7500, y: 7500 }, championStats: { health: 1400, healthMax: 1800 } },
           6: { totalGold: 5000, position: { x: 7000, y: 7000 } },
           7: { totalGold: 5200, position: { x: 7000, y: 7000 } },
           8: { totalGold: 5100, position: { x: 7000, y: 7000 } },
@@ -482,10 +484,11 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.equal(quality.isolatedDeaths, 1);
     assert.equal(quality.inFightDeaths, 9);
     assert.equal(quality.consecutiveDeaths150s, 2);
-    assert.equal(quality.objectiveLossesAfterDeath90s, 6);
+    assert.equal(quality.objectiveLossesAfterDeath90s, 1);
     assert.equal(quality.soloKillDeaths, 0);
     assert.ok(quality.summaryLine.includes('孤立デス1回'));
     assert.ok(quality.summaryLine.includes('150秒以内連続デス2回'));
+    assert.ok(quality.summaryLine.includes('直後90秒以内オブジェクト喪失1件'));
 
     const promptSection = buildGroundingPromptSection({
       earlyLaneDeaths15m: { total: 2, byLane: { TOP: 1, JG: 0, MID: 1, ADC: 0, SUP: 0 }, summaryLine: '15分まで2デス' },
@@ -506,6 +509,7 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
         { action: 'デス数10（要改善）を減らす', why: 'デスが多いため' },
         { action: 'デス復帰後150秒以内の再交戦を控える', why: '連続デス2回と27:08の直後オブジェクト喪失を防ぐため' },
       ],
+      weaknesses: ['デス数 10 (要改善)', 'デスの質 (孤立1回・連続デス2回・直後喪失1回)'],
       objectiveContests: [],
       deathGroundings,
     });
@@ -516,5 +520,6 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.ok(validation.cleanedAdvice.includes('150秒以内連続デス2回'));
     assert.deepEqual(validation.cleanedRootCauses, ['17:19〜19:57の連続デス2回と27:08の直後オブジェクト喪失']);
     assert.equal(validation.cleanedActionItems.length, 1);
+    assert.deepEqual(validation.cleanedWeaknesses, ['デスの質 (孤立1回・連続デス2回・直後喪失1回)']);
   });
 });
