@@ -81,15 +81,15 @@ test('buildTierBandLobbies: 上位帯不足時に mix_ok 優先かつ MMR1450に
   assert.deepEqual(res.promotedIds, [102, 103, 104]);
   assert.equal(res.upper.ids.includes(101), false);
   assert.equal(res.upper.excludedNeverCount, 2);
-  // 1卓モードでは中初級ベース卓も削られずに独立評価される（中初級8名）
+  // 1卓モードでは中初級ベース卓も削られずに独立評価され、上位から補充されて10名になる
   assert.equal(res.lower.nativeCount, 8);
-  assert.equal(res.lower.members.length, 8);
+  assert.equal(res.lower.members.length, 10);
   assert.equal(res.lower.ids.includes(101), true);
-  assert.equal(res.recommendedMode, 'COMBINED_UPPER');
-  assert.equal(res.recommendedBand, 'UPPER');
+  assert.equal(res.recommendedMode, 'COMBINED_LOWER');
+  assert.equal(res.recommendedBand, 'LOWER');
 });
 
-test('buildTierBandLobbies: 責任者フラグONの上位帯プレイヤーだけが下位帯サポートに入り、不足分のみMMR昇順で補充されること', () => {
+test('buildTierBandLobbies: サポ許可設定に関係なく上位帯メンバーがMMR昇順で中初級ベース卓へ補充されること', () => {
   const uppers = [
     { id: 1, name: 'Supporter', mmr: 1580, is_active: true, allow_lower_support: true },
     { id: 2, name: 'NormalUpper', mmr: 1500, is_active: true, allow_lower_support: false },
@@ -104,12 +104,14 @@ test('buildTierBandLobbies: 責任者フラグONの上位帯プレイヤーだ�
 
   const res = buildTierBandLobbies([...uppers, ...lowers]);
   assert.ok(res);
-  assert.deepEqual(res.downwardSupportIds, [1]);
-  assert.equal(res.lower.ids.includes(1), true);
-  assert.equal(res.lower.ids.includes(2), false);
+  // MMR昇順で NormalUpper(1500) が先に選ばれる
+  assert.deepEqual(res.downwardSupportIds, [2]);
+  assert.equal(res.lower.ids.includes(2), true);
+  assert.equal(res.lower.ids.includes(1), false);
   assert.equal(res.lower.members.length, 10);
   assert.equal(res.recommendedMode, 'COMBINED_LOWER');
   assert.equal(res.recommendedBand, 'LOWER');
+  assert.match(res.reasonText, /中初級ベース1卓/);
 });
 
 test('buildTierBandLobbies: 案A（同数は中初級ベース優先、中初級多はCOMBINED_LOWER、上位多はCOMBINED_UPPER）', () => {
@@ -149,7 +151,7 @@ test('buildTierBandLobbies: 案A（同数は中初級ベース優先、中初級
   assert.equal(case3.upper.members.length, 10);
 });
 
-test('buildTierBandLobbies: 厳格保護② 上位6(サポ2)+中初級4(うちnever 2) ➔ 両方未達でSHORTAGE', () => {
+test('buildTierBandLobbies: 厳格保護② 上位6+中初級4(うちnever 2) ➔ 上位ベースはnever保護で8名止まり、中初級ベースがCOMBINED_LOWERで成立', () => {
   const players = [
     ...Array.from({ length: 6 }, (_, i) => ({
       id: i + 1, name: `U${i}`, mmr: 1550, is_active: true, allow_lower_support: i < 2,
@@ -163,10 +165,35 @@ test('buildTierBandLobbies: 厳格保護② 上位6(サポ2)+中初級4(うちne
   assert.ok(res);
   assert.equal(res.isTwoTables, false);
   assert.equal(res.upper.members.length, 8);
-  assert.equal(res.lower.members.length, 6);
-  assert.equal(res.recommendedMode, 'SHORTAGE');
-  assert.equal(res.recommendedBand, null);
+  assert.equal(res.lower.members.length, 10);
+  assert.equal(res.recommendedMode, 'COMBINED_LOWER');
+  assert.equal(res.recommendedBand, 'LOWER');
   assert.deepEqual(res.excludedNeverIds, [100, 101]);
+});
+
+test('buildTierBandLobbies: 上位6(サポOFF)・中初級7でも中初級ベース(COMBINED_LOWER)が推奨されること', () => {
+  const uppers = Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1,
+    name: `U${i}`,
+    mmr: 1500 + i * 10,
+    is_active: true,
+    allow_lower_support: false,
+  }));
+  const lowers = Array.from({ length: 7 }, (_, i) => ({
+    id: 100 + i,
+    name: `L${i}`,
+    mmr: 1300 + i * 10,
+    is_active: true,
+    tier_promotion_pref: 'fill_only',
+  }));
+
+  const res = buildTierBandLobbies([...uppers, ...lowers]);
+  assert.ok(res);
+  assert.equal(res.recommendedMode, 'COMBINED_LOWER');
+  assert.equal(res.recommendedBand, 'LOWER');
+  assert.equal(res.lower.members.length, 10);
+  assert.equal(res.downwardSupportIds.length, 3);
+  assert.match(res.reasonText, /中初級7名＋上位補充3名/);
 });
 
 test('buildTierBandLobbies: 2卓同時開催（10+10 および 9+11で1名繰り上げても下位10名残るケース）', () => {

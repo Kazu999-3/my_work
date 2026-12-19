@@ -129,13 +129,12 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
     .filter((p: any) => normalizeTierPromotionPref(p.tier_promotion_pref) === 'never')
     .map((p: any) => p.id);
 
-  const supportCandidates = upperNative
-    .filter((p: any) => Boolean(p.allow_lower_support))
-    .sort((a: any, b: any) => {
-      const mmrDiff = (a.mmr || 1200) - (b.mmr || 1200);
-      if (mmrDiff !== 0) return mmrDiff;
-      return (b.pity || 0) - (a.pity || 0);
-    });
+  // 上位帯メンバーはサポ許可設定に関係なく中初級ベース卓の補充候補にする（オフレーン制限は維持）
+  const supportCandidates = [...upperNative].sort((a: any, b: any) => {
+    const mmrDiff = (a.mmr || 1200) - (b.mmr || 1200);
+    if (mmrDiff !== 0) return mmrDiff;
+    return (b.pity || 0) - (a.pity || 0);
+  });
 
   // ── 2卓同時開催できるか（重複なしで両方10名以上成立） ──
   const needForUpper = Math.max(0, 10 - upperNative.length);
@@ -231,11 +230,11 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
     recommendedBand = 'LOWER';
     reasonText = `中初級帯単独で10名以上成立（${lowerNative.length}名）`;
   } else if (upperReady && lowerReady) {
-    // 案A: ネイティブ人数が多い帯をベース（同数は中初級ベース優先）
+    // 案A: 中初級帯が上位帯以上なら中初級ベース優先、上位帯が上回る場合のみ上位ベース
     if (lowerNative.length >= upperNative.length) {
       recommendedMode = 'COMBINED_LOWER';
       recommendedBand = 'LOWER';
-      reasonText = `案A推奨: 中初級ベース1卓（中初級${lowerNative.length}名＋上位サポ${downwardSupporters.length}名・オフレーン制限）`;
+      reasonText = `案A推奨: 中初級ベース1卓（中初級${lowerNative.length}名＋上位補充${downwardSupporters.length}名・オフレーン制限）`;
     } else {
       recommendedMode = 'COMBINED_UPPER';
       recommendedBand = 'UPPER';
@@ -244,14 +243,11 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
   } else if (lowerReady) {
     recommendedMode = 'COMBINED_LOWER';
     recommendedBand = 'LOWER';
-    reasonText = `案A推奨: 中初級ベース1卓（中初級${lowerNative.length}名＋上位サポ${downwardSupporters.length}名・オフレーン制限）`;
+    reasonText = `案A推奨: 中初級ベース1卓（中初級${lowerNative.length}名＋上位補充${downwardSupporters.length}名・オフレーン制限）`;
   } else if (upperReady) {
     recommendedMode = 'COMBINED_UPPER';
     recommendedBand = 'UPPER';
-    reasonText =
-      lowerNative.length >= upperNative.length
-        ? `案A推奨: 上位ベース1卓（上位${upperNative.length}名＋中初級繰上${promoted.length}名）※中初級${lowerNative.length}名だが上位サポ不足(${lowerMembers.length}/10名)のため上位ベースを推奨`
-        : `案A推奨: 上位ベース1卓（上位${upperNative.length}名＋中初級繰上${promoted.length}名）`;
+    reasonText = `案A推奨: 上位ベース1卓（上位${upperNative.length}名＋中初級繰上${promoted.length}名）`;
   }
 
   return {

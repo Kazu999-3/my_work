@@ -1,5 +1,30 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【04_PORTAL】帯分けロビー編成の合同卓ベース判定を中初級優先に変更（09:05 JST）
+
+**概要**:
+`buildTierBandLobbies`（[`tierBand.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/balancer/tierBand.ts)）の合同卓ベース判定を、中初級優先に変更した。
+
+1. **上位帯メンバーの補充候補化**:
+   - `supportCandidates` から `allow_lower_support` によるフィルタを外し、上位帯メンバー全員をサポ許可設定に関係なく中初級ベース卓の補充候補（MMR昇順・`pity`降順）とした。オフレーン制限（`getDownwardExcludedRoles`）および「自分の帯のみ（`never`）」の中初級メンバーを上位ベース卓に入れない保護は維持。
+2. **中初級優先判定と推奨理由文の更新**:
+   - 中初級帯の人数が上位帯以上（`lowerNative.length >= upperNative.length`）の場合、サポ許可の有無にかかわらず `COMBINED_LOWER`（中初級ベース）が推奨されるようにした。
+   - `reasonText` の表記を「上位補充N名・オフレーン制限」へ更新し、不要になった「上位サポ不足」フォールバック文言を削除した。
+3. **テスト更新・追加**:
+   - [`tierBand.test.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/__tests__/tierBand.test.ts) の既存テストを新仕様に合わせて更新し、「上位6(サポOFF)・中初級7でも中初級ベース(`COMBINED_LOWER`)が推奨されること」のテストケースを追加した。
+
+**検証結果**:
+- `node --test --import ./04_PORTAL/node_modules/tsx/dist/loader.mjs 04_PORTAL/src/lib/__tests__/tierBand.test.ts`: 9/9 件パス。
+
+**再利用可能な3行ナレッジ**:
+1. 合同1卓で中初級人数が上位以上ならサポ許可設定に依存せず中初級ベースを優先し、上位メンバーをMMR昇順で補充候補にすることで人数多数側の希望を通せる。
+2. 一方で「自分の帯のみ（`never`）」の上位卓混入禁止と、上位帯の格下参加時オフレーン制限は独立した保護ルールとして維持する。
+3. `node --test` でも `--import ./04_PORTAL/node_modules/tsx/dist/loader.mjs` を指定すれば TypeScript のテストを直接実行できる。
+
+- `[要検証]`: なし。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【04_PORTAL】帯分けロビー編成画面（TableSplitPanel / tierBand）の表示・判定理由修正（08:45 JST）
 
 **概要**:
