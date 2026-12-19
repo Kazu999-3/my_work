@@ -358,37 +358,23 @@ export async function POST(req: Request) {
       if (!latestPending) {
         return NextResponse.json({ error: '現在、予想を受け付けている試合はありません。' }, { status: 409 });
       }
+      const { betDeadlineMs, BET_DEADLINE_MINUTES } = await import('../../../lib/betDeadline');
       // 観戦投票（勝敗予想）の締め切り判定: Discordへチーム発表した時刻（announcedAt）を起点とする
       const announcedAt = latestPending.payload?.announcedAt || latestPending.payload?.balanceResult?.announcedAt;
 
       // まだDiscordでチーム発表されていない場合（バランサーで案を検討中）のフライング防止
       if (!announcedAt) {
         const draftElapsedMs = Date.now() - new Date(latestPending.created_at).getTime();
-        if (draftElapsedMs < 15 * 60 * 1000) {
+        if (draftElapsedMs < BET_DEADLINE_MINUTES * 60 * 1000) {
           return NextResponse.json({
-            error: 'この試合はまだDiscordでチーム発表されていません。発表後に予想受付が開始されます（発表から15分間）。'
+            error: `この試合はまだDiscordでチーム発表されていません。発表後に予想受付が開始されます（発表から${BET_DEADLINE_MINUTES}分間）。`
           }, { status: 409 });
         }
       }
 
-      let matchCreatedAt = announcedAt || latestPending.payload?.initialCreatedAt || latestPending.created_at;
-      if (!announcedAt && !latestPending.payload?.initialCreatedAt) {
-        try {
-          const { data: oldest } = await supabase
-            .from('edge_tasks')
-            .select('created_at')
-            .eq('task_type', 'balancer_pending')
-            .eq('status', 'pending')
-            .gte('created_at', new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString())
-            .order('created_at', { ascending: true })
-            .limit(1)
-            .maybeSingle();
-          if (oldest?.created_at) matchCreatedAt = oldest.created_at;
-        } catch {}
-      }
-      const { betDeadlineMs } = await import('../../../lib/betDeadline');
+      const matchCreatedAt = announcedAt || latestPending.payload?.initialCreatedAt || latestPending.created_at;
       if (Date.now() > betDeadlineMs(matchCreatedAt)) {
-        return NextResponse.json({ error: 'この試合の予想受付は締め切られました（チーム発表から15分）。' }, { status: 409 });
+        return NextResponse.json({ error: `この試合の予想受付は締め切られました（チーム発表から${BET_DEADLINE_MINUTES}分）。` }, { status: 409 });
       }
     }
 

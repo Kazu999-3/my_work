@@ -201,6 +201,21 @@ Pilotの解析品質を上げるため、実数値根拠・決定的判定・デ
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし。
 
+---
+
+### ⏱️ 【04_PORTAL】カジノ勝敗予想（カスタムの賭け）がすぐ締め切られる問題の修正（21:25 JST）
+
+**概要**:
+カスタム勝敗予想がすぐ締め切られる原因（①古い未処理 `balancer_pending` のタイマー引き継ぎバグ、②発表から15分がロビー集合〜ドラフト〜開始までに対して短い）を特定し、2点とも修正した（push前）。
+
+1. **古い `balancer_pending` の引き継ぎ・残存バグ修正（[`balancer/pending/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/balancer/pending/route.ts), [`discord/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/discord/route.ts), [`bet/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/route.ts)）**:
+   - `POST /api/balancer/pending` が過去3時間の「最古（`ascending: true`）」の `pending` から `initialCreatedAt` / `announcedAt` を引き継いでいたため、前の試合や下書きが残っていると新しいチーム分けでも即締切になる問題を修正（最新1件参照へ変更）。
+   - `POST /api/discord` でチーム発表を送信した際、最新1件以外の古い `balancer_pending` を削除し、今回の `announcedAt: nowIso` の1件だけに統一。
+2. **受付時間の延長 ＆ 定数統一（[`betDeadline.ts`](file:///d:/my_work/04_PORTAL/src/lib/betDeadline.ts), [`BetTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/BetTab.tsx), [`betDeadline.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/betDeadline.test.ts)）**:
+   - `BET_DEADLINE_MINUTES` を `15` → `25`（25分間）へ延長し、`api/bet/route.ts` および `BetTab.tsx` のハードコード「15分」をすべて `BET_DEADLINE_MINUTES` 参照へ統一。
+
+---
+
 ### 🛠️ 【04_PORTAL】`OpsSummaryPanel.tsx` の `react-hooks/purity` エラー修正（13:50 JST）
 
 **概要**:

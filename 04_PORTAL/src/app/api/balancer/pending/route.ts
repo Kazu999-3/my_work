@@ -42,24 +42,24 @@ export async function POST(request: Request) {
       .then(({ error }: { error: any }) => { if (error) console.warn('[balancer/pending] 期限切れデータの削除に失敗:', error); });
 
     // 観戦投票（勝敗予想）の締め切り固定:
-    // Discordへチーム発表した時刻（announcedAt）を優先。同一試合で既に保存されたものがあれば引き継ぐ。
+    // Discordへチーム発表した時刻（announcedAt）を優先。直近の未確定pendingがあれば引き継ぐ。
     const nowIso = new Date().toISOString();
     let initialCreatedAt = nowIso;
     let announcedAt: string | null = null;
     try {
-      const { data: oldestPending } = await supabase
+      const { data: latestPending } = await supabase
         .from('edge_tasks')
         .select('created_at, payload')
         .eq('task_type', TASK_TYPE)
         .eq('status', 'pending')
         .gte('created_at', new Date(Date.now() - EXPIRE_MS).toISOString())
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (oldestPending) {
-        initialCreatedAt = oldestPending.payload?.initialCreatedAt || oldestPending.created_at || nowIso;
-        announcedAt = oldestPending.payload?.announcedAt || oldestPending.payload?.balanceResult?.announcedAt || null;
+      if (latestPending) {
+        initialCreatedAt = latestPending.payload?.initialCreatedAt || latestPending.created_at || nowIso;
+        announcedAt = latestPending.payload?.announcedAt || latestPending.payload?.balanceResult?.announcedAt || null;
       }
     } catch (e) {
       console.warn('[balancer/pending] 初回保存時刻の取得に失敗（現在時刻でフォールバック）:', e);
@@ -165,26 +165,10 @@ export async function GET(request: Request) {
       }
 
       // 締め切り基準時刻: Discordへチーム発表した時刻（announcedAt）を最優先。
-      // 観戦投票（勝敗予想）の15分カウントダウンは、Discordにチーム発表を送信した瞬間から開始する。
+      // 観戦投票（勝敗予想）のカウントダウンは、Discordにチーム発表を送信した瞬間から開始する。
       const announcedAt = latestTask.payload?.announcedAt || latestTask.payload?.balanceResult?.announcedAt || null;
       const isAnnounced = Boolean(announcedAt);
-      let matchCreatedAt = announcedAt || latestTask.payload?.initialCreatedAt || latestTask.created_at;
-      if (!announcedAt && !latestTask.payload?.initialCreatedAt) {
-        try {
-          const { data: oldest } = await supabase
-            .from('edge_tasks')
-            .select('created_at')
-            .eq('task_type', TASK_TYPE)
-            .eq('status', 'pending')
-            .gte('created_at', new Date(Date.now() - EXPIRE_MS).toISOString())
-            .order('created_at', { ascending: true })
-            .limit(1)
-            .maybeSingle();
-          if (oldest?.created_at) {
-            matchCreatedAt = oldest.created_at;
-          }
-        } catch {}
-      }
+      const matchCreatedAt = announcedAt || latestTask.payload?.initialCreatedAt || latestTask.created_at;
 
       return NextResponse.json({
         success: true,

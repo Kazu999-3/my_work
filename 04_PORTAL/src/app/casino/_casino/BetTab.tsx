@@ -2,7 +2,7 @@
 
 import { Coins, Trophy, Flame, Swords, CheckCircle2, ArrowRight, Gift, Clock } from 'lucide-react';
 import Link from 'next/link';
-import type { BetStats, RankingPlayer } from './useCasinoData';
+import { BET_DEADLINE_MINUTES, type BetStats, type RankingPlayer } from './useCasinoData';
 
 const formatTimeLeft = (sec: number) => {
   const mins = Math.floor(sec / 60);
@@ -155,7 +155,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                           </div>
                           <div className="text-[11px] text-muted-strong font-medium mt-0.5">
                             {isWaitingAnnounce
-                              ? 'DiscordのKTMチャンネルへチーム発表が送信されると、そこから15分間の投票受付が自動でスタートします！'
+                              ? `DiscordのKTMチャンネルへチーム発表が送信されると、そこから${BET_DEADLINE_MINUTES}分間の投票受付が自動でスタートします！`
                               : isBetLocked
                               ? '試合終了後に勝敗が記録されると自動で配当コインが精算されます。観戦をお楽しみください！'
                               : '試合開始と同時に受付終了となります。どちらが勝つか予想して投票しよう！'}
@@ -168,7 +168,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                     <div className="flex items-center gap-2 px-4 py-2 rounded-2xl border shadow-xs ml-auto bg-amber-100 border-amber-300 text-amber-900">
                       <Clock size={16} className="text-amber-600 animate-spin" />
                       <span className="text-xs font-black">締切:</span>
-                      <span className="font-mono text-xs sm:text-sm font-black">発表から15分</span>
+                      <span className="font-mono text-xs sm:text-sm font-black">発表から{BET_DEADLINE_MINUTES}分</span>
                     </div>
                   ) : (!isBetLocked && timeLeftSeconds !== null && (
                     <div className={`flex items-center gap-2 px-4 py-2 rounded-2xl border shadow-xs ml-auto ${

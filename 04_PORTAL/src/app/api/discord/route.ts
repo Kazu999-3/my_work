@@ -242,8 +242,7 @@ export async function POST(request: Request) {
         announcedAt: nowIso
       };
 
-      // 直近の未処理 balancer_pending があれば、最新のチーム構成と発表時刻で更新する
-      // （バランサー下書き時の古い initialCreatedAt を Discord発表時刻でリセットし、ここから15分とする）
+      // 古い pending が残っていると締切タイマーが過去の時刻を引き継ぐため、最新1件以外を掃除する
       const { data: existingPending } = await supabase
         .from('edge_tasks')
         .select('id, payload')
@@ -254,6 +253,12 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (existingPending) {
+        await supabase
+          .from('edge_tasks')
+          .delete()
+          .eq('task_type', 'balancer_pending')
+          .eq('status', 'pending')
+          .neq('id', existingPending.id);
         await supabase
           .from('edge_tasks')
           .update({
