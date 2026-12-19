@@ -549,8 +549,13 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
   const def = getDayDef(dayKey);
   const lines = entryLines || [];
   const status = computeDayStatus(lines, undefined, dayKey, options);
+  const nowDate = options?.now instanceof Date ? options.now : (options?.now ? new Date(options.now) : new Date());
+  const afterDecision = typeof options?.afterDecision === 'boolean'
+    ? options.afterDecision
+    : isAfterDayDecisionTime(dayKey, nowDate);
   const banner = buildDayBanner(def.key, status, '', {
     interestedCount: Number(options?.interestedCount) || 0,
+    afterDecision,
   });
 
   embed.description = banner;
@@ -558,10 +563,9 @@ export function applyDayCardState(embed, dayKey, entryLines, options = {}) {
   embed.image = { url: getPeriodicBannerImageUrl(def.key, options?.portalUrl) };
 
   // LoL ID は「当日20:00の開催判定後」かつ「開催確定時」のみ表示し、募集受付中の行折り返しを防ぐ
-  const nowDate = options?.now instanceof Date ? options.now : (options?.now ? new Date(options.now) : new Date());
   const showIgn = typeof options?.showIgn === 'boolean'
     ? options.showIgn
-    : (Boolean(status.isReady) && isAfterDayDecisionTime(dayKey, nowDate));
+    : (Boolean(status.isReady) && afterDecision);
   const ignPlayerMap = showIgn ? options?.playerMap : null;
 
   // 日曜（お祭り枠）: 帯を分けず全体で単一の参加者フィールド

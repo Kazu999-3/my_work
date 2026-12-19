@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { fetchSupabase } from './supabase.js';
 import { resolveWeekendTargets } from './recruitmentStatus.js';
+import { isAfterDayDecisionTime } from '../ui/embeds.js';
 
 export const PERIODIC_TOPIC_STATE_KEY = 'periodic_channel_topic_state';
 export const TOPIC_COOLDOWN_MS = 10 * 60 * 1000;
@@ -8,7 +9,7 @@ export const TOPIC_COOLDOWN_MS = 10 * 60 * 1000;
 /**
  * 週末定期カスタムの集計状況から #定期カスタム のチャンネルトピック文言を組み立てる純粋関数
  */
-export function buildPeriodicChannelTopic(summaries, now = new Date()) {
+export function buildPeriodicChannelTopic(summaries, now = new Date(), options = {}) {
   const list = Array.isArray(summaries) ? summaries.filter((s) => s && s.status && s.target) : [];
   if (list.length === 0) {
     return '⚔️ 週末定期カスタム（毎週土日 21:00〜）';
@@ -18,6 +19,9 @@ export function buildPeriodicChannelTopic(summaries, now = new Date()) {
   const preferredKey = jstDay === 0 ? 'sun' : 'sat';
   const primary = list.find((s) => s.target.dayKey === preferredKey) || list[0];
   const { target, status } = primary;
+  const afterDecision = typeof options?.afterDecision === 'boolean'
+    ? options.afterDecision
+    : isAfterDayDecisionTime(target.dayKey, now);
 
   if (target.dayKey === 'sat') {
     const high = status.high || { isReady: false, remaining: 10 };
@@ -30,13 +34,30 @@ export function buildPeriodicChannelTopic(summaries, now = new Date()) {
       return '✅ 土曜21:00カスタム 両ロビー開催確定！（上位・中初級）';
     }
     if (high.isReady) {
-      return `✅ 土曜21:00カスタム 上位帯開催確定・中初級帯あと${lowRem}名`;
+      return afterDecision
+        ? '✅ 土曜21:00カスタム 上位帯開催確定・中初級帯中止'
+        : `✅ 土曜21:00カスタム 上位帯開催確定・中初級帯あと${lowRem}名`;
     }
     if (low.isReady) {
-      return `✅ 土曜21:00カスタム 中初級帯開催確定・上位帯あと${highRem}名`;
+      return afterDecision
+        ? '✅ 土曜21:00カスタム 中初級帯開催確定・上位帯中止'
+        : `✅ 土曜21:00カスタム 中初級帯開催確定・上位帯あと${highRem}名`;
     }
     if (status.combined?.isReady) {
-      return `✅ 土曜21:00カスタム 合同1卓開催確定！中初級帯あと${lowRem}名`;
+      if (!afterDecision) {
+        return `✅ 土曜21:00カスタム 合同1卓開催確定！中初級帯あと${lowRem}名`;
+      }
+      const mode = status.combined.mode;
+      if (mode === 'COMBINED_LOWER' || mode === 'COMBINED_MATCH2_LOWER') {
+        return '✅ 土曜21:00カスタム 合同1卓開催確定！（中初級ベース）';
+      }
+      if (mode === 'COMBINED_UPPER' || mode === 'COMBINED_MATCH2_UPPER') {
+        return '✅ 土曜21:00カスタム 合同1卓開催確定！（上位ベース）';
+      }
+      return '✅ 土曜21:00カスタム 合同1卓開催確定！';
+    }
+    if (afterDecision) {
+      return '🛑 土曜21:00カスタム 本日は中止';
     }
     return `⚔️ 土曜21:00カスタム受付中・中初級帯あと${lowRem}名（全体あと${shortfall}名）`;
   }
@@ -44,6 +65,9 @@ export function buildPeriodicChannelTopic(summaries, now = new Date()) {
   const rem = status.breakdown?.match1Remaining ?? status.remaining ?? 10;
   if (status.isReady) {
     return '✅ 日曜21:00お祭りカスタム 開催確定！';
+  }
+  if (afterDecision) {
+    return '🛑 日曜21:00お祭りカスタム 本日は中止';
   }
   return `🎪 日曜21:00お祭りカスタム受付中・あと${rem}名`;
 }

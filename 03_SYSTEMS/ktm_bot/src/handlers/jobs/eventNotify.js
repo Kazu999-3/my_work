@@ -1090,6 +1090,9 @@ export async function checkCustomStatusAt2000(env) {
       }
     }
 
+    await syncPeriodicChannelTopic(env, { summaries: [summary], force: true, now })
+      .catch((e) => console.warn('[Check2000] チャンネルトピック更新エラー:', e));
+
     const hasError = outcomes.some((o) => o.action === 'error');
     const summaryReason = outcomes.map((o) => o.reason).filter(Boolean).join(' / ') || '判定完了';
     return { action: hasError ? 'error' : 'posted', reason: summaryReason };

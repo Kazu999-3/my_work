@@ -828,6 +828,7 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
   const low = status.low;
   const newcomerCount = Number(status?.newcomerCount) || 0;
   const interestedCount = Number(options?.interestedCount) || 0;
+  const afterDecision = Boolean(options?.afterDecision);
 
   const extraParts = [];
   if (newcomerCount > 0) extraParts.push(`🔰初参加 ${newcomerCount}人`);
@@ -873,9 +874,13 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
   if (high?.isReady && low?.isReady) {
     header = '✅ **両ロビー 開催確定！**';
   } else if (high?.isReady) {
-    header = '✅ **上位帯 開催確定！**（中初級帯 募集中）';
+    header = afterDecision
+      ? '✅ **上位帯 開催確定！**（中初級帯 中止）'
+      : '✅ **上位帯 開催確定！**（中初級帯 募集中）';
   } else if (low?.isReady) {
-    header = '✅ **中初級帯 開催確定！**（上位帯 募集中）';
+    header = afterDecision
+      ? '✅ **中初級帯 開催確定！**（上位帯 中止）'
+      : '✅ **中初級帯 開催確定！**（上位帯 募集中）';
   } else if (combined?.mode === 'COMBINED_LOWER') {
     header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL} ／ 各帯10名で2部屋開催）`;
   } else if (combined?.mode === 'COMBINED_UPPER') {
@@ -893,6 +898,8 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
     } else {
       header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL}）`;
     }
+  } else if (afterDecision) {
+    header = '🛑 **本日は中止**';
   } else if (combined && typeof combined.bestShortfall === 'number' && status.joined > 0) {
     const baseLabel = combined.bestBase === 'upper'
       ? KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL
@@ -916,8 +923,8 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
     const state = ready
       ? '**開催確定！**'
       : isAnyReady
-        ? `2部屋目まであと${remaining}名`
-        : `あと${remaining}名`;
+        ? (afterDecision ? '開催見送り（中止）' : `2部屋目まであと${remaining}名`)
+        : (afterDecision ? '開催見送り（中止）' : `あと${remaining}名`);
     return `${icon} **${name}**: \`${renderMiniBar(count, DAY_CAPACITY)}\` ${count}/${DAY_CAPACITY}名 → ${state}`;
   };
 

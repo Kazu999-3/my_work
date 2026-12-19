@@ -1,56 +1,34 @@
+## 📅 2026-12-20（日）
+
+### 🛠️ 【03_SYSTEMS/ktm_bot】定期カスタム20:00判定後のカード見出し・チャンネルトピック不一致修正（07:55 JST）
+
+**概要**:
+2026-12-19実地確認で発生した「20:00判定後もチャンネルトピックに『合同1卓開催確定！中初級帯あと1名』が残り、カード見出しに『（上位帯 募集中）』が残る」不一致を修正した。
+
+**実装内容**:
+1. [`03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js) / [`03_SYSTEMS/ktm_bot/src/ui/embeds.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/ui/embeds.js):
+   - `applyDayCardState` から `isAfterDayDecisionTime(dayKey, nowDate)` による `afterDecision` を `buildDayBanner` へ渡すように変更。
+   - 判定前（`afterDecision: false`）は従来通りの「募集中」表記を維持し、判定後（`afterDecision: true`）は「上位帯 中止」「中初級帯 中止」「本日は中止」「開催見送り（中止）」へ切り替えるようにした。
+2. [`03_SYSTEMS/ktm_bot/src/utils/periodicChannelTopic.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/utils/periodicChannelTopic.js):
+   - `buildPeriodicChannelTopic` でも `isAfterDayDecisionTime` を参照し、判定後は片側中止・合同1卓確定（ベース表記のみ、残数表記なし）・全中止に応じたトピック文言を返すようにした。判定前は現状維持。
+3. [`03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js):
+   - `checkCustomStatusAt2000` の判定完了時に `syncPeriodicChannelTopic(env, { summaries: [summary], force: true, now })` を呼び出し、クールダウンを待たずに即座にチャンネルトピックを更新するようにした。
+4. [`03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs):
+   - 20:00判定前後のカード見出し・チャンネルトピック整合性テストを追加。
+
+**検証結果**:
+- `node --check`（修正4ファイル）: エラーなし。
+- `node --test 03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs`: 8/8件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 20:00判定の前後で意味が変わる文言（「募集中」「あとX名」）は、`isAfterDayDecisionTime(dayKey, now)` で時間軸を分岐させ、判定前の表示を壊さずに判定後表示を切り替える。
+2. チャンネルトピック更新は10分クールダウンがあるため、20:00判定直後は `syncPeriodicChannelTopic(..., { force: true })` で強制反映する必要がある。
+3. カード見出し（`buildDayBanner`）とチャンネルトピック（`buildPeriodicChannelTopic`）の双方で同じ判定状態を参照させることで、片側中止時の表示食い違いを防げる。
+
+---
+
 ## 📅 2026-12-19（土）
-
-### 🛠️ 【04_PORTAL】`/api/balancer/pending` UUIDエラー500 ＆ `/api/bet/tip` 404誤通知を修正（23:00 JST）
-
-**概要**:
-本番の `#エラーログ` 通知で検知された2件のエラー（`GET /api/balancer/pending` の UUID構文エラー 500、および `POST /api/bet/tip` の送信相手未検出 404 による誤アラート）を修正した。
-
-**実装内容**:
-1. [`04_PORTAL/src/app/api/balancer/pending/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/balancer/pending/route.ts) & [`04_PORTAL/src/app/balancer/record/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/record/page.tsx):
-   - `GET`・`DELETE` で `id` の UUID 形式チェックを追加し、非UUID（例: `"B"`）が渡された場合は DB クエリを実行せず HTTP `400` を返すよう修正。
-   - 画面側でも `pendingId` が UUID 形式でない場合は `/api/balancer/pending` を呼ばないようガード。
-2. [`04_PORTAL/src/app/api/bet/tip/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/tip/route.ts) & [`04_PORTAL/src/app/casino/_casino/TipModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/TipModal.tsx):
-   - 送信相手が見つからない場合のステータスを `404` → `400` へ変更し、入力ミスで `ApiErrorWatcher` が異常アラートを送らないように修正（表示メッセージは維持）。
-   - チップモーダルの直接入力欄に `<datalist>` を追加し、名簿から補完できるように改善。
-
-**検証結果**:
-- `npx tsc --noEmit`: エラーなし（終了コード 0）
-- `npm test`: 236 / 236 パス（失敗 0）
-
-**再利用可能な3行ナレッジ**:
-1. Supabase の `uuid` カラムへ `.eq('id', id)` を投げる前に API 側で UUID 正規表現チェックを行うことで、URL切れ等による 500 エラーを確実に防げる。
-2. `ApiErrorWatcher` は `404` を「APIルート欠損」として通知するため、ユーザーの入力ミス等の業務エラーは `400` を返すべきである。
-3. 自由入力欄に `<datalist>` を紐づけることで、プルダウンと手入力の両立を保ちつつ入力ミスを減らせる。
-
----
-
-### 🐛 【04_PORTAL】カスタム勝敗予想で次の試合に前のプールが残る不具合を修正（22:21 JST）
-
-**概要**:
-次の試合のチーム分けが出ているのに前の試合の投票プール（金額・人数・`myBet`）が残って表示されていた問題について、[`04_PORTAL/src/app/api/bet/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/route.ts) の `GET` 集計に現在ラウンド（`balancer_predictions` の最新未確定 `id`）での絞り込みを追加した。
-
-**実装内容**:
-- [`04_PORTAL/src/app/api/bet/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/route.ts):
-  - `GET` 処理内で `balancer_predictions`（`match_id IS NULL` の最新1件）から `currentRoundId` を取得し、`filterBetsByRound` で現在ラウンドの `custom_bet` のみを集計するように変更。
-  - `summarizeUserBet` にも `currentRoundId` を渡すように統一。
-
-**検証結果**:
-- `npx tsc --noEmit`: エラーなし（終了コード 0）
-- `npm test`: 236 / 236 パス（失敗 0）
-
-**再利用可能な3行ナレッジ**:
-1. 勝敗予想（`custom_bet`）は `POST` 側で `round_id` を付けていても、`GET` 側が `status = 'pending'` を無条件全件集計すると未精算の過去ラウンドが次試合のプールに混ざる。
-2. オッズ計算・両建てチェック・表示用集計（`GET`）・精算処理の4か所すべてで `round_id` 絞り込みの基準（`balancer_predictions` の最新 `match_id IS NULL`）を揃える必要がある。
-3. `filterBetsByRound` の戻り値型は `rawBets: any[]` として渡さないと、`summarizeUserBet` 等へ渡す際に型推論が `{ round_id? }` に狭まり `tsc` エラーになる。
-
----
-
-### ⏱️ 【04_PORTAL】勝敗予想締切を15分へ再設定（バグ修正は維持）（21:28 JST）
-
-**概要**:
-ユーザー指示により、[`betDeadline.ts`](file:///d:/my_work/04_PORTAL/src/lib/betDeadline.ts) の `BET_DEADLINE_MINUTES` を `25` → **`15`**（15分間）へ戻し、[`betDeadline.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/betDeadline.test.ts) も15分境界へ更新した（古い `balancer_pending` 引き継ぎバグ修正と `BET_DEADLINE_MINUTES` 定数参照統一は維持）。
-
----
 
 ### 🎨 【04_PORTAL】Portal全体へのランク・レーンアイコン表示の横展開（17:52 JST）
 
@@ -252,21 +230,6 @@ Pilotの解析品質を上げるため、実数値根拠・決定的判定・デ
 - `[要検証]`: `05_PILOT` で `npm test`（`npx tsx --test src/lib/__tests__/*.test.ts`）を実行し、`pilotAnalysisImprovements.test.ts` を含む全テストの通過を確認すること。
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし。
-
----
-
-### ⏱️ 【04_PORTAL】カジノ勝敗予想（カスタムの賭け）がすぐ締め切られる問題の修正（21:25 JST）
-
-**概要**:
-カスタム勝敗予想がすぐ締め切られる原因（①古い未処理 `balancer_pending` のタイマー引き継ぎバグ、②発表から15分がロビー集合〜ドラフト〜開始までに対して短い）を特定し、2点とも修正した（push前）。
-
-1. **古い `balancer_pending` の引き継ぎ・残存バグ修正（[`balancer/pending/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/balancer/pending/route.ts), [`discord/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/discord/route.ts), [`bet/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/route.ts)）**:
-   - `POST /api/balancer/pending` が過去3時間の「最古（`ascending: true`）」の `pending` から `initialCreatedAt` / `announcedAt` を引き継いでいたため、前の試合や下書きが残っていると新しいチーム分けでも即締切になる問題を修正（最新1件参照へ変更）。
-   - `POST /api/discord` でチーム発表を送信した際、最新1件以外の古い `balancer_pending` を削除し、今回の `announcedAt: nowIso` の1件だけに統一。
-2. **受付時間の延長 ＆ 定数統一（[`betDeadline.ts`](file:///d:/my_work/04_PORTAL/src/lib/betDeadline.ts), [`BetTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/BetTab.tsx), [`betDeadline.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/betDeadline.test.ts)）**:
-   - `BET_DEADLINE_MINUTES` を `15` → `25`（25分間）へ延長し、`api/bet/route.ts` および `BetTab.tsx` のハードコード「15分」をすべて `BET_DEADLINE_MINUTES` 参照へ統一。
-
----
 
 ### 🛠️ 【04_PORTAL】`OpsSummaryPanel.tsx` の `react-hooks/purity` エラー修正（13:50 JST）
 

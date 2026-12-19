@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { buildDayRecruitEmbed, buildDayRecruitComponents, applyDayCardState } from '../src/ui/embeds.js';
 import { buildRecruitmentContent, computeDayStatus, buildDayBanner } from '../src/utils/recruitmentStatus.js';
+import { buildPeriodicChannelTopic } from '../src/utils/periodicChannelTopic.js';
 import { KTM_RULE_CONSTANTS } from '../../../shared/ktm_rules_copy.mjs';
 import { getInterestedNotifyRemaining, notifyInterestedUsers } from '../src/handlers/buttons/periodicRecruit.js';
 import { toggleInterestedUser, removeInterestedUser, markInterestedNotified } from '../src/utils/recruitmentLedger.js';
@@ -250,4 +251,47 @@ test('buildDayBanner: 土曜カードの合同卓ベース表示（募集中見�
   );
   const confirmedLowerBanner = buildDayBanner('sat', computeDayStatus(confirmedLowerLines, 10, 'sat', { playerMap }));
   assert.equal(confirmedLowerBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
+});
+
+test('20:00判定前後のカード見出しとチャンネルトピックの整合性', () => {
+  const lowOnlyReadyLines = [
+    ...Array.from({ length: 10 }, (_, i) => `- <@L${i}> 🟢フル 【シルバー】`),
+    ...Array.from({ length: 2 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
+  ];
+  const lowOnlyStatus = computeDayStatus(lowOnlyReadyLines, 10, 'sat');
+  const satTarget = { dayKey: 'sat', label: '12/19(土)', startAtIso: '2026-12-19T12:00:00.000Z' };
+  const before2000 = new Date('2026-12-19T10:30:00.000Z'); // 19:30 JST
+  const after2000 = new Date('2026-12-19T11:05:00.000Z');  // 20:05 JST
+
+  // 判定前: 現状維持（募集中）
+  const beforeBanner = buildDayBanner('sat', lowOnlyStatus, '', { afterDecision: false });
+  assert.match(beforeBanner, /中初級帯 開催確定！.*（上位帯 募集中）/);
+  assert.equal(
+    buildPeriodicChannelTopic([{ target: satTarget, status: lowOnlyStatus }], before2000),
+    '✅ 土曜21:00カスタム 中初級帯開催確定・上位帯あと8名'
+  );
+
+  // 判定後: 中初級開催確定・上位中止
+  const afterBanner = buildDayBanner('sat', lowOnlyStatus, '', { afterDecision: true });
+  assert.match(afterBanner, /中初級帯 開催確定！.*（上位帯 中止）/);
+  assert.match(afterBanner, /上位帯ロビー.*開催見送り（中止）/);
+  assert.equal(
+    buildPeriodicChannelTopic([{ target: satTarget, status: lowOnlyStatus }], after2000),
+    '✅ 土曜21:00カスタム 中初級帯開催確定・上位帯中止'
+  );
+
+  // 判定後: 合同1卓確定時は「あとX名」を出さない
+  const combinedLines = [
+    ...Array.from({ length: 6 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
+    ...Array.from({ length: 4 }, (_, i) => `- <@L${i}> 🟢フル 【シルバー】`),
+  ];
+  const combinedStatus = computeDayStatus(combinedLines, 10, 'sat');
+  assert.equal(
+    buildPeriodicChannelTopic([{ target: satTarget, status: combinedStatus }], after2000),
+    '✅ 土曜21:00カスタム 合同1卓開催確定！（上位ベース）'
+  );
+  assert.equal(
+    buildPeriodicChannelTopic([{ target: satTarget, status: combinedStatus }], before2000),
+    '✅ 土曜21:00カスタム 合同1卓開催確定！中初級帯あと6名'
+  );
 });
