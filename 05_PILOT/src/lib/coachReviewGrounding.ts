@@ -681,9 +681,9 @@ export function summarizeDeathQuality(params: {
     };
   }
 
-  // 全イベントを時系列で収集（デス位置、味方死亡時刻、敵オブジェクト獲得・味方建造物破壊）
+  // 全イベントを時系列で収集（デス位置・同フレーム参加者位置、敵オブジェクト獲得・味方建造物破壊）
   const myDeathPositions = new Map<number, MapPosition>();
-  const allyDeathTimestamps = new Map<number, number[]>();
+  const myDeathFramePFrames = new Map<number, Record<string, any>>();
   const enemyObjectiveEvents: { timestamp: number; label: string }[] = [];
 
   for (const frame of frames) {
@@ -691,14 +691,9 @@ export function summarizeDeathQuality(params: {
       if (ev.type === 'CHAMPION_KILL') {
         if (ev.victimId === myParticipantId && ev.position) {
           myDeathPositions.set(ev.timestamp, ev.position);
-        }
-        // 味方（teamId判定はparticipantFramesのキー1..5が100、6..10が200の標準仕様＋myParticipantId<=5）
-        const victimId = Number(ev.victimId);
-        const victimIsAlly = myTeamId === 100 ? victimId >= 1 && victimId <= 5 : victimId >= 6 && victimId <= 10;
-        if (victimIsAlly && victimId !== myParticipantId) {
-          const arr = allyDeathTimestamps.get(victimId) || [];
-          arr.push(ev.timestamp);
-          allyDeathTimestamps.set(victimId, arr);
+          if (frame?.participantFrames) {
+            myDeathFramePFrames.set(ev.timestamp, frame.participantFrames);
+          }
         }
       } else if (ev.type === 'ELITE_MONSTER_KILL') {
         const killerTeamId = Number(ev.killerTeamId);
@@ -728,6 +723,7 @@ export function summarizeDeathQuality(params: {
   const consecutiveDeathPairs: string[] = [];
   let objectiveLossesAfterDeath90s = 0;
   const objectiveLossDetails: string[] = [];
+  const usedObjectiveIndices = new Set<number>();
   const soloKillDeaths = deathGroundings.filter((d) => d.isSoloKill).length;
 
   const sortedDeaths = [...deathGroundings].sort((a, b) => a.timestamp - b.timestamp);
@@ -745,11 +741,19 @@ export function summarizeDeathQuality(params: {
       }
     }
 
-    // 2. デス直後90秒以内のオブジェクト喪失（タワー等の重複カウントを避け、デスごとに喪失有無で数える）
+    // 2. デス直後90秒以内のオブジェクト喪失（同一オブジェクト喪失イベントが複数デスに重複紐づけされないよう管理）
     const lostObjs = enemyObjectiveEvents.filter(
-      (o) => o.timestamp > d.timestamp && o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS,
+      (o, idx) =>
+        !usedObjectiveIndices.has(idx) &&
+        o.timestamp > d.timestamp &&
+        o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS,
     );
     if (lostObjs.length > 0) {
+      enemyObjectiveEvents.forEach((o, idx) => {
+        if (o.timestamp > d.timestamp && o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS) {
+          usedObjectiveIndices.add(idx);
+        }
+      });
       objectiveLossesAfterDeath90s += 1;
       const counts = new Map<string, number>();
       for (const o of lostObjs) {
@@ -761,20 +765,14 @@ export function summarizeDeathQuality(params: {
       objectiveLossDetails.push(`${d.timeLabel}→${desc}`);
     }
 
-    // 3. 孤立デス vs 交戦圏内デス
+    // 3. 孤立デス vs 交戦圏内デス（深層分析の analyzeSpatialContext と同じイベント所属フレームの位置スナップショットを使用）
     const pos = myDeathPositions.get(d.timestamp);
     if (pos) {
-      const snap = findSnapshotFrameBefore(frames, d.timestamp);
-      const pFrames = snap?.frame?.participantFrames || {};
+      const pFrames = myDeathFramePFrames.get(d.timestamp) || findSnapshotFrameBefore(frames, d.timestamp)?.frame?.participantFrames || {};
       let nearbyAllies = 0;
       const allyIds = myTeamId === 100 ? [1, 2, 3, 4, 5] : [6, 7, 8, 9, 10];
       for (const pid of allyIds) {
         if (pid === myParticipantId) continue;
-        const deaths = allyDeathTimestamps.get(pid) || [];
-        const recentlyDead = deaths.some(
-          (dt) => dt <= d.timestamp && d.timestamp - dt <= REVIEW_GROUNDING_THRESHOLDS.RECENT_DEATH_EXCLUDE_MS,
-        );
-        if (recentlyDead) continue;
         const allyPos = pFrames[String(pid)]?.position;
         if (allyPos && calculateDistance(pos, allyPos) < REVIEW_GROUNDING_THRESHOLDS.DEATH_ISOLATION_RADIUS) {
           nearbyAllies++;

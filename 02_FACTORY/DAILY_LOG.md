@@ -1,5 +1,29 @@
 ## 📅 2026-12-19（土）
 
+### 🛠️ 【05_PILOT】デスの質集計（`summarizeDeathQuality`）の本番データ実測ズレ修正（09:30 JST）
+
+**概要**:
+本番データで「再生成後の表示（孤立2回・連続デス5回・直後喪失6回）」が深層分析の実測（「孤立1回（34:42のみ）、交戦圏内7回、直後オブジェクト喪失は27:08の1件のみ」）とずれる問題について、[`coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts) の深層分析（`analyzeSpatialContext`）と [`summarizeDeathQuality`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachReviewGrounding.ts) の集計経路を比較し、以下を修正した。
+
+1. **孤立デス判定のスナップショット・味方除外の統一**:
+   - `summarizeDeathQuality` が `findSnapshotFrameBefore`（デス時刻以前の最大59秒前フレーム）と `RECENT_DEATH_EXCLUDE_MS`（直前35秒以内に死んだ味方の除外）を使っていたため、集団戦（交戦圏内）で味方が先に落ちたケースや位置ズレが「孤立デス」に誤分類されていた。
+   - 深層分析と同じく、イベントが属する `frame.participantFrames` を優先使用し、直前死亡味方の除外を行わないよう修正した。
+2. **直後オブジェクト喪失の重複紐づけ防止**:
+   - 同一のオブジェクト喪失イベントが複数のデス（90秒ウィンドウ内）に重複してカウントされないよう、`usedObjectiveIndices` で1イベント1デスの紐づけに制限した。
+
+**検証結果**:
+- `node --check 05_PILOT/src/lib/coachReviewGrounding.ts`: エラーなし（exit code 0）。
+- `node --test --import ./04_PORTAL/node_modules/tsx/dist/loader.mjs 05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts`: 7/7 件パス。
+
+**再利用可能な3行ナレッジ**:
+1. Riot Timeline API ではイベントが属する `frame.participantFrames` が深層分析（`analyzeSpatialContext`）の基準スナップショットであり、`findSnapshotFrameBefore` を使うと最大1分の位置ズレが生じる。
+2. 孤立デス判定で「直前に死んだ味方」を除外すると、集団戦（交戦圏内）で味方が先に倒れた場面が孤立デスに誤カウントされる。
+3. デス直後のオブジェクト喪失は、連続デス時に同じ喪失イベントが複数デスへ重複紐づけされないよう消費済み管理を行う。
+
+- `[要検証]`: なし。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【05_PILOT】デスの質判定・弱点見出しバリデーション・孤立/喪失集計の修正（09:15 JST）
 
 **概要**:
