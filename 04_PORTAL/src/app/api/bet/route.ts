@@ -69,6 +69,22 @@ export async function GET(req: Request) {
     let myBet: { team: 'BLUE' | 'RED'; amount: number } | null = null;
 
     try {
+      // 現在アクティブなラウンド（最新の未確定 balancer_predictions）を特定し、
+      // 前の試合の未精算ベットが次の試合の投票プールに混ざるのを防ぐ
+      let currentRoundId: string | number | null = null;
+      try {
+        const { data: liveRound } = await supabase
+          .from('balancer_predictions')
+          .select('id')
+          .is('match_id', null)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        currentRoundId = liveRound?.id ?? null;
+      } catch (rErr) {
+        console.warn('[bet GET] round linkage lookup warning:', rErr);
+      }
+
       const { data: betTasks } = await supabase
         .from('edge_tasks')
         .select('payload')
@@ -76,7 +92,9 @@ export async function GET(req: Request) {
         .eq('status', 'pending');
 
       if (betTasks && betTasks.length > 0) {
-        const bets = betTasks.map((t: any) => t.payload).filter(Boolean);
+        const { filterBetsByRound } = await import('../../../lib/betOdds');
+        const rawBets: any[] = betTasks.map((t: any) => t.payload).filter(Boolean);
+        const bets = filterBetsByRound(rawBets, currentRoundId);
         blueAmount = bets.filter((b: any) => b.team === 'BLUE').reduce((s: number, b: any) => s + (b.amount || 0), 0);
         redAmount = bets.filter((b: any) => b.team === 'RED').reduce((s: number, b: any) => s + (b.amount || 0), 0);
         blueCount = bets.filter((b: any) => b.team === 'BLUE').length;
@@ -84,7 +102,7 @@ export async function GET(req: Request) {
 
         if (discordId || name) {
           const { summarizeUserBet } = await import('../../../lib/betValidation');
-          myBet = summarizeUserBet(bets, { discordId, name });
+          myBet = summarizeUserBet(bets, { discordId, name }, currentRoundId);
         }
       }
     } catch {}

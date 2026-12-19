@@ -1,5 +1,26 @@
 ## 📅 2026-12-19（土）
 
+### 🐛 【04_PORTAL】カスタム勝敗予想で次の試合に前のプールが残る不具合を修正（22:21 JST）
+
+**概要**:
+次の試合のチーム分けが出ているのに前の試合の投票プール（金額・人数・`myBet`）が残って表示されていた問題について、[`04_PORTAL/src/app/api/bet/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/route.ts) の `GET` 集計に現在ラウンド（`balancer_predictions` の最新未確定 `id`）での絞り込みを追加した。
+
+**実装内容**:
+- [`04_PORTAL/src/app/api/bet/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/bet/route.ts):
+  - `GET` 処理内で `balancer_predictions`（`match_id IS NULL` の最新1件）から `currentRoundId` を取得し、`filterBetsByRound` で現在ラウンドの `custom_bet` のみを集計するように変更。
+  - `summarizeUserBet` にも `currentRoundId` を渡すように統一。
+
+**検証結果**:
+- `npx tsc --noEmit`: エラーなし（終了コード 0）
+- `npm test`: 236 / 236 パス（失敗 0）
+
+**再利用可能な3行ナレッジ**:
+1. 勝敗予想（`custom_bet`）は `POST` 側で `round_id` を付けていても、`GET` 側が `status = 'pending'` を無条件全件集計すると未精算の過去ラウンドが次試合のプールに混ざる。
+2. オッズ計算・両建てチェック・表示用集計（`GET`）・精算処理の4か所すべてで `round_id` 絞り込みの基準（`balancer_predictions` の最新 `match_id IS NULL`）を揃える必要がある。
+3. `filterBetsByRound` の戻り値型は `rawBets: any[]` として渡さないと、`summarizeUserBet` 等へ渡す際に型推論が `{ round_id? }` に狭まり `tsc` エラーになる。
+
+---
+
 ### ⏱️ 【04_PORTAL】勝敗予想締切を15分へ再設定（バグ修正は維持）（21:28 JST）
 
 **概要**:
