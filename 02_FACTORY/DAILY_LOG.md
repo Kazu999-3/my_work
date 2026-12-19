@@ -1,5 +1,34 @@
 ## 📅 2026-12-19（土）
 
+### 🎨 【05_PILOT / 04_PORTAL】UI/UX改善（Pilot・オーバーレイ・Portalトップ＆バランサー）（17:25 JST）
+
+**概要**:
+Pilot（試合後・スタッツ・試合前・配色）、オーバーレイ（HUD）、Portal（トップ・バランサー）のUI/UX改善を一括実装した。
+
+1. **Pilot（05_PILOT）**:
+   - **配色刷新**: [`globals.css`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/globals.css) の背景・カード色を見やすいスレートダーク（`#0f172a` / `#1e293b`）へ変更し、結論カードが目立つコントラストに調整。
+   - **試合後**: [`PostGameTempoSections.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTempoSections.tsx) の最上部に「試合後の結論カード」（最大の弱点・1コア目完成の遅れ・次の試合でやること1つ）を追加。
+   - **スタッツ**: [`StatsAnalyzerTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/StatsAnalyzerTab.tsx) に「デスの質」「オブジェクト接続率」「対面JG別勝率」の推移・比較グラフを追加。
+   - **試合前**: [`MatchupBlueprintCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx) の最上部に「試合前ブリーフィング結論カード」（狙うオブジェクト・今戦のミッション提案・対面JG傾向）を追加。
+2. **オーバーレイ（HUD）**:
+   - [`overlay/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx): リアルタイムペースに「CS/分・視界/分・1コア目までの残りゴールド」を太字・半透明背景で表示し、HUDの位置（四隅）と文字サイズ（小/中/大）の切替ボタンを追加。
+3. **Portal（トップとバランサーのみ）**:
+   - **トップ**: [`04_PORTAL/src/app/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/page.tsx) に次回カスタム開催状況（日時・開催確定・帯内訳・参加状況）の大型カードと画面下部の固定参加ボタンを追加。
+   - **バランサー**: [`TableSplitPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/TableSplitPanel.tsx) の最上部に推奨結果の結論バナー・待機者理由・MMR差警告の色分けを追加。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs 03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs` を実行し、8/8件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 「結論 → 数値 → 詳細」の階層を全画面で揃えることで、試合前後の判断スピードが上がる。
+2. オーバーレイHUDは半透明背景＋太字＋位置・サイズ調整により、プレイ中の視認性と邪魔にならない配置を両立できる。
+3. Portalトップの固定参加ボタンとバランサーの推奨結論バナーにより、参加導線とロビー判断が直感的になる。
+
+- `[要検証]`: `04_PORTAL` / `05_PILOT` のビルド・型チェック（`tsc --noEmit`）をCIまたはローカルで確認すること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【05_PILOT】Pilot解析改善（A: 既存5件接続 / B: 追加5件実装・接続 / C: オーバーレイHUD改善）（17:10 JST）
 
 **概要**:

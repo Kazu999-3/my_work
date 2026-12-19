@@ -85,6 +85,56 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
 
   return (
     <div className="space-y-5">
+          {/* 結論カード（最優先表示：弱点・1コア目遅延・次のアクション1つ） */}
+          <section className="p-5 rounded-2xl bg-slate-900/95 border-2 border-amber-500/60 shadow-lg space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                試合後の結論
+              </span>
+              <span className="text-xs text-slate-400">
+                結論 → 数値 → 詳細の順で確認
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-700/60 space-y-1">
+                <div className="text-[11px] font-bold text-rose-300">最大の弱点</div>
+                <div className="text-base font-black text-white leading-snug">
+                  {report.prescriptions?.[0]?.title
+                    || (report.replay.lossSegments[0]
+                      ? `${report.replay.lossSegments[0].minute}分頃のテンポ低下`
+                      : '大きな失速は見つかりませんでした')}
+                </div>
+                {report.prescriptions?.[0]?.triggerEvidence && (
+                  <div className="text-xs text-rose-200/80">{report.prescriptions[0].triggerEvidence}</div>
+                )}
+              </div>
+
+              <div className={`p-3.5 rounded-xl border space-y-1 ${
+                report.firstCoreDelay?.verdict === '遅延なし'
+                  ? 'bg-emerald-950/30 border-emerald-700/60'
+                  : report.firstCoreDelay?.verdict === 'データなし' || !report.firstCoreDelay
+                    ? 'bg-slate-800/70 border-slate-700'
+                    : 'bg-amber-950/30 border-amber-700/60'
+              }`}>
+                <div className="text-[11px] font-bold text-slate-300">1コア目完成の遅れ</div>
+                <div className="text-base font-black text-white leading-snug">
+                  {report.firstCoreDelay?.verdict || 'データなし'}
+                </div>
+                <div className="text-xs text-slate-300">
+                  {report.firstCoreDelay?.summaryLine || '購入時刻データがありません'}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-600/60 space-y-1">
+                <div className="text-[11px] font-bold text-emerald-300">次の試合でやること（1つだけ）</div>
+                <div className="text-base font-black text-white leading-snug">
+                  {report.prescriptions?.[0]?.actionRule || '序盤のリコールタイミングを目標ゴールド到達直後に揃える'}
+                </div>
+              </div>
+            </div>
+          </section>
+
           {!hasOpp && (
             <div className="p-3 rounded-xl bg-stone-900/60 border border-stone-800 text-[11px] text-stone-400 flex items-center gap-2">
               <Info className="w-4 h-4 shrink-0" />

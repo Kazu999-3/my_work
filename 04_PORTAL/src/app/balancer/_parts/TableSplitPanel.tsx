@@ -24,6 +24,31 @@ export default function TableSplitPanel({
 
   return (
     <div className="bg-surface border border-primary-edge-soft rounded-xl p-4 space-y-3">
+      {/* 推奨結果の結論バナー（最優先表示） */}
+      <div className={`rounded-xl border-2 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+        tableSplit.recommendedBand
+          ? "border-success-edge bg-success-500/10"
+          : "border-warning-edge-soft bg-warning-500/10"
+      }`}>
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`text-xs font-black px-2 py-0.5 rounded-full ${
+              tableSplit.recommendedBand
+                ? "bg-success-600 text-white"
+                : "bg-warning-600 text-white"
+            }`}>
+              {tableSplit.recommendedBand ? `推奨: ${tableSplit.recommendedBand === "UPPER" ? "上位帯" : "中初級帯"}` : "要人数調整"}
+            </span>
+            <span className="text-xs font-black text-foreground">
+              {tableSplit.reasonText}
+            </span>
+          </div>
+          <div className="text-[11px] text-muted-strong">
+            待機者・除外理由: 上の帯NG設定や10名未満の帯は自動保護・待機扱いになります（MMR差が大きい場合は警告色で表示）。
+          </div>
+        </div>
+      </div>
+
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">

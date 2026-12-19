@@ -5,21 +5,21 @@
 @variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-background: #1e1f22;
-  --color-foreground: #f2f3f5;
-  --color-foreground-soft: #f2f3f5;
-  --color-foreground-subtle: #f2f3f5;
-  --color-primary: #e07a1e;
-  --color-primary-glow: rgba(224, 122, 30, 0.35);
-  --color-accent: #f59e0b;
+  --color-background: #0f172a;
+  --color-foreground: #f8fafc;
+  --color-foreground-soft: #e2e8f0;
+  --color-foreground-subtle: #cbd5e1;
+  --color-primary: #f59e0b;
+  --color-primary-glow: rgba(245, 158, 11, 0.35);
+  --color-accent: #fbbf24;
   --color-gold: #d4af37;
   --color-gold-glow: rgba(212, 175, 55, 0.35);
   --color-success: #10b981;
-  --color-danger: #ef4444;
-  --color-surface: #2b2d31;
-  --color-surface-subtle: #1e1f22;
-  --color-surface-hover: #35373c;
-  --color-border: #3f4147;
+  --color-danger: #f43f5e;
+  --color-surface: #1e293b;
+  --color-surface-subtle: #0f172a;
+  --color-surface-hover: #334155;
+  --color-border: #334155;
   --color-muted-strong: #e2e8f0;
   --color-muted: #e2e8f0;
   --color-faint: #cbd5e1;
@@ -83,7 +83,7 @@
 
 @layer base {
   :root {
-    --background: #0a0d14;
+    --background: #0f172a;
     --foreground: #f8fafc;
   }
 }

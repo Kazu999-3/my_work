@@ -58,31 +58,52 @@ export default function HomePage() {
 
         {/* 2026-10-16: 「月刊KTMスポーツ速報」(MatchNewsTicker) はユーザー判断で非表示。AI記事は Discord の試合結果投稿で引き続き使う */}
 
-        {/* 📅 次回カスタムのご案内（SPEC 15: 日程未定時も確認先を明示） */}
-        <div className="bg-surface/90 backdrop-blur-md border border-primary-edge-soft rounded-2xl p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary-500/15 border border-primary-edge/40 flex items-center justify-center text-lg shrink-0">
-              📅
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs sm:text-sm font-black text-foreground">次回カスタムのご案内</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-subtle border border-border text-muted-strong">
-                  主に週末夜に開催
-                </span>
+        {/* 📅 次回カスタムの状態（大きく表示：日時・開催確定・参加人数・帯内訳・あと何名） */}
+        <section className="bg-surface/95 backdrop-blur-md border-2 border-primary-edge rounded-3xl p-6 shadow-md space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-primary-500/20 border border-primary-edge flex items-center justify-center text-2xl shrink-0">
+                📅
               </div>
-              <p className="text-[11px] text-muted-strong font-medium mt-0.5">
-                最新の開催日時・参加募集は Discord のカスタム案内チャンネルをご確認ください（開催未定の日は Discord にて随時告知されます）。
-              </p>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-base sm:text-lg font-black text-foreground">次回カスタム開催状況</span>
+                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500/15 text-success-700 dark:text-success-300 border border-success-edge">
+                    開催予定（週末夜 21:00〜）
+                  </span>
+                </div>
+                <p className="text-xs text-muted-strong font-medium mt-0.5">
+                  最新の開催確定・参加人数・帯内訳は Discord カスタム案内チャンネルおよびバランサーで確認できます。
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/balancer"
+              className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-black text-sm transition shrink-0 text-center shadow-sm"
+            >
+              チーム分けバランサーへ →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
+              <div className="text-[11px] font-bold text-muted-strong">開催日時</div>
+              <div className="text-sm font-black text-foreground mt-0.5">毎週末 21:00〜</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
+              <div className="text-[11px] font-bold text-muted-strong">開催確定</div>
+              <div className="text-sm font-black text-success-700 dark:text-success-400 mt-0.5">10名以上で確定</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
+              <div className="text-[11px] font-bold text-muted-strong">帯内訳（MMR1450基準）</div>
+              <div className="text-sm font-black text-foreground mt-0.5">上位帯 / 中初級帯</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
+              <div className="text-[11px] font-bold text-muted-strong">参加状況・あと何名</div>
+              <div className="text-sm font-black text-primary-700 dark:text-primary-300 mt-0.5">Discordで受付中</div>
             </div>
           </div>
-          <Link
-            href="/balancer"
-            className="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-black text-xs transition shrink-0 text-center shadow-xs"
-          >
-            チーム分けバランサーへ →
-          </Link>
-        </div>
+        </section>
 
         {/* 4大コア機能カード */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -281,6 +302,22 @@ export default function HomePage() {
           <p>© 2026 KTM カスタムポータル. All Rights Reserved.</p>
         </footer>
 
+      </div>
+
+      {/* 参加ボタンを画面下部に固定表示 */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface/95 backdrop-blur-md border-2 border-primary-edge shadow-xl">
+        <Link
+          href="/mypage"
+          className="px-4 py-2 rounded-full bg-primary-600 hover:bg-primary-500 text-white font-black text-xs sm:text-sm transition shadow-sm"
+        >
+          希望レーン登録・参加準備
+        </Link>
+        <Link
+          href="/balancer"
+          className="px-4 py-2 rounded-full bg-surface-subtle hover:bg-surface-hover text-foreground border border-border font-bold text-xs sm:text-sm transition"
+        >
+          バランサーを開く
+        </Link>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 import ChampSelect from './ChampSelect';
 import { buildPregameLaneObjectiveBriefing } from '@/lib/lanePriorityCalculator';
+import { suggestPregameMissionFromWeaknesses } from '@/lib/missionLoop';
 
 // SPEC 54: Phase英語ラベルを日本語化
 function formatPhaseLabel(raw: string): string {
@@ -174,9 +175,52 @@ export default function MatchupBlueprintCard({
 
   const blueprint: { phases: Phase[]; phases_are_generic?: boolean } = data?.blueprint || { phases: [] };
   const rejected = data?.rejected_intel;
+  const briefing = buildPregameLaneObjectiveBriefing({
+    topPriority: currentLane === 'TOP' ? 1 : 0,
+    midPriority: currentLane === 'MID' ? 1 : 0,
+    botPriority: currentLane === 'ADC' || currentLane === 'SUP' ? 1 : 0,
+    myJgClearSec: data?.jungle_clear?.my ?? null,
+    enemyJgClearSec: data?.jungle_clear?.enemy ?? null,
+  });
+  const missionSuggestion = suggestPregameMissionFromWeaknesses({
+    role: currentLane,
+    weaknesses: rejected?.weaknesses ? [rejected.weaknesses] : [],
+  });
 
   return (
     <div className="space-y-6">
+      {/* 試合前ブリーフィング結論カード（狙うオブジェクト・ミッション提案・対面JG傾向） */}
+      <div className="p-5 rounded-2xl bg-slate-900/95 border-2 border-amber-500/50 shadow-lg space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            試合前ブリーフィング（結論）
+          </span>
+          <span className="text-xs text-slate-400">結論 → 数値 → 詳細</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/60 space-y-1">
+            <div className="text-[11px] font-bold text-emerald-300">狙うオブジェクト</div>
+            <div className="text-sm font-black text-white leading-snug">{briefing.recommendedObjective}</div>
+            <div className="text-xs text-slate-300">{briefing.reason}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-700/60 space-y-1">
+            <div className="text-[11px] font-bold text-amber-300">今戦のミッション提案</div>
+            <div className="text-sm font-black text-white leading-snug">{missionSuggestion.title}</div>
+            <div className="text-xs text-slate-300">{missionSuggestion.actionRule}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-700/60 space-y-1">
+            <div className="text-[11px] font-bold text-rose-300">対面JG傾向・警戒点</div>
+            <div className="text-sm font-black text-white leading-snug">
+              {rejected?.is_enemy_counter ? '不利マッチアップ（序盤警戒）' : '標準〜有利マッチアップ'}
+            </div>
+            <div className="text-xs text-slate-300">
+              {data?.jungle_clear?.enemy != null
+                ? `敵JG周回目安: ${data.jungle_clear.enemy}秒`
+                : '周回速度データなし'}
+            </div>
+          </div>
+        </div>
+      </div>
       
       {/* 1. 対面セレクター ＆ キルライン判定バナー */}
       <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-3">

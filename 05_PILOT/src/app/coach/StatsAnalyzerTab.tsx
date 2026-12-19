@@ -20,6 +20,7 @@ import RankGoalCard from './RankGoalCard';
 import { formatRankJa } from '@/lib/rankDisplay';
 import { aggregateEnemyJgMatchups } from '@/lib/matchupJgStats';
 import { buildObjectiveConversionTrend } from '@/lib/objectiveConversion';
+import { buildDeathQualityTrend } from '@/lib/coachReviewGrounding';
 
 // スタッツ分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
 // それまでの 05 版はスキル指数・チャンピオン戦績表・連戦疲労の3つだけの簡易版だった。
@@ -238,7 +239,7 @@ export default function StatsAnalyzerTab() {
             objectiveConversion={report.objectiveConversion}
           />
 
-          {/* 対面JG別勝率・序盤被キル率 & オブジェクト接続率推移 */}
+          {/* 推移グラフ（デスの質・オブジェクト接続率・対面JG別） */}
           {(() => {
             const jgSamples = Array.isArray(report.recentMatches)
               ? report.recentMatches.map((m: any, idx: number) => ({
@@ -258,22 +259,105 @@ export default function StatsAnalyzerTab() {
               35,
               10,
             );
+            const deathTrend = buildDeathQualityTrend(
+              Array.isArray(report.deathQualityMatches) ? report.deathQualityMatches : [],
+            );
             return (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                  <h4 className="text-xs font-black text-zinc-200">対面JG別戦績・序盤被キル率</h4>
-                  <p className="text-[11px] text-zinc-400">{jgReport.summaryLine}</p>
-                  {jgReport.hasData && (
-                    <ul className="space-y-1 text-[11px] text-zinc-300">
-                      {jgReport.stats.slice(0, 4).map((s) => (
-                        <li key={s.enemyChampion}>{s.summaryLine}</li>
-                      ))}
-                    </ul>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* 1. デスの質 推移グラフ */}
+                <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-slate-100">デスの質（推移）</h4>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      !deathTrend.hasData
+                        ? 'bg-slate-800 text-slate-400 border-slate-700'
+                        : deathTrend.isolatedRate <= 25
+                          ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'
+                          : 'bg-rose-950/40 text-rose-300 border-rose-700/60'
+                    }`}>
+                      {deathTrend.hasData ? `孤立率 ${deathTrend.isolatedRate}%` : 'データなし'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-200">{deathTrend.summaryLine}</p>
+                  {deathTrend.hasData && deathTrend.points.length > 0 && (
+                    <div className="flex items-end gap-1.5 h-16 pt-2">
+                      {deathTrend.points.map((pt, i) => {
+                        const badCount = pt.isolatedDeaths + pt.chainDeaths;
+                        const heightPct = Math.min(100, Math.max(15, badCount * 25));
+                        const barColor = badCount === 0 ? 'bg-emerald-500' : badCount <= 2 ? 'bg-amber-500' : 'bg-rose-500';
+                        return (
+                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`孤立:${pt.isolatedDeaths} 連続:${pt.chainDeaths}`}>
+                            <div className="w-full bg-slate-800 rounded-t h-12 flex items-end overflow-hidden">
+                              <div className={`w-full ${barColor} rounded-t`} style={{ height: `${heightPct}%` }} />
+                            </div>
+                            <span className="text-[9px] text-slate-400">{i + 1}戦</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
-                <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                  <h4 className="text-xs font-black text-zinc-200">オブジェクト接続率推移（目標35%）</h4>
-                  <p className="text-[11px] text-zinc-300">{objTrend.summaryLine}</p>
+
+                {/* 2. オブジェクト接続率 推移グラフ */}
+                <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-slate-100">オブジェクト接続率（目標35%）</h4>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      !objTrend.hasData
+                        ? 'bg-slate-800 text-slate-400 border-slate-700'
+                        : (objTrend.latestRate ?? 0) >= 35
+                          ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'
+                          : 'bg-amber-950/40 text-amber-300 border-amber-700/60'
+                    }`}>
+                      {objTrend.hasData && objTrend.latestRate != null ? `最新 ${objTrend.latestRate}%` : 'データなし'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-200">{objTrend.summaryLine}</p>
+                  {objTrend.hasData && objTrend.points.length > 0 && (
+                    <div className="flex items-end gap-1.5 h-16 pt-2">
+                      {objTrend.points.map((pt, i) => {
+                        const heightPct = Math.min(100, Math.max(12, pt.conversionRatePct));
+                        const barColor = pt.conversionRatePct >= 35 ? 'bg-emerald-500' : pt.conversionRatePct >= 20 ? 'bg-amber-500' : 'bg-rose-500';
+                        return (
+                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`${pt.conversionRatePct}%`}>
+                            <div className="w-full bg-slate-800 rounded-t h-12 flex items-end overflow-hidden">
+                              <div className={`w-full ${barColor} rounded-t`} style={{ height: `${heightPct}%` }} />
+                            </div>
+                            <span className="text-[9px] text-slate-400">{pt.conversionRatePct}%</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. 対面JG別 勝率グラフ */}
+                <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-slate-100">対面JG別 勝率・序盤被キル</h4>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                      {jgReport.hasData ? `${jgReport.stats.length}体` : 'データなし'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-200">{jgReport.summaryLine}</p>
+                  {jgReport.hasData && (
+                    <div className="space-y-1.5 pt-1">
+                      {jgReport.stats.slice(0, 4).map((s) => {
+                        const barColor = s.winRatePct >= 55 ? 'bg-emerald-500' : s.winRatePct >= 45 ? 'bg-amber-500' : 'bg-rose-500';
+                        return (
+                          <div key={s.enemyChampion} className="space-y-0.5 text-[11px]">
+                            <div className="flex justify-between text-slate-300">
+                              <span className="font-bold">{s.enemyChampion}</span>
+                              <span>{s.winRatePct}% ({s.wins}勝{s.losses}敗)</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                              <div className={`h-full ${barColor} rounded-full`} style={{ width: `${Math.max(8, s.winRatePct)}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             );

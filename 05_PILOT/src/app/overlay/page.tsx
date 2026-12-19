@@ -60,6 +60,8 @@ export default function OverlayPage() {
   const [compact, setCompact] = useState<boolean>(false);
   const [showSamplePreview, setShowSamplePreview] = useState<boolean>(false);
   const [nextRule, setNextRule] = useState<NextMatchRule | null>(null);
+  const [hudPosition, setHudPosition] = useState<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'>('top-right');
+  const [hudScale, setHudScale] = useState<0.85 | 1 | 1.15>(1);
 
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
@@ -322,21 +324,27 @@ export default function OverlayPage() {
             <span className="tracking-wider">{formatTime(data.gameTimeSec)}</span>
           </div>
 
-          {/* CS ＆ 分間CS */}
+          {/* リアルタイムペース（CS/分・視界/分・1stコアまで） */}
           {me && (
             <div className="flex items-center gap-3 border-r border-cyan-500/20 pr-4 text-xs font-mono">
               <div>
-                <div className="text-[9px] font-bold uppercase text-slate-400">CS / 分</div>
-                <div className="font-black text-emerald-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {me.cs} <span className="text-[9px] text-slate-300 font-bold">({csPerMin})</span>
+                <div className="text-[9px] font-bold text-slate-300">CS / 分</div>
+                <div className="text-sm font-black text-emerald-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                  {csPerMin} <span className="text-[10px] text-slate-300 font-bold">({me.cs})</span>
                 </div>
               </div>
-
-              {/* 対面CS差 */}
+              <div>
+                <div className="text-[9px] font-bold text-slate-300">視界 / 分</div>
+                <div className="text-sm font-black text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                  {data.gameTimeSec && data.gameTimeSec > 60
+                    ? (me.wardScore / (data.gameTimeSec / 60)).toFixed(2)
+                    : '0.00'}
+                </div>
+              </div>
               {csDiff !== null && (
-                <div className="pl-1">
-                  <div className="text-[9px] font-bold uppercase text-slate-400">対面差</div>
-                  <div className={`font-black drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
+                <div>
+                  <div className="text-[9px] font-bold text-slate-300">対面CS差</div>
+                  <div className={`text-sm font-black drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
                     csDiff >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}>
                     {csDiff >= 0 ? `+${csDiff}` : csDiff}
@@ -346,13 +354,36 @@ export default function OverlayPage() {
             </div>
           )}
 
-          {/* 所持ゴールド */}
+          {/* 所持ゴールド ＆ 1コア目まで */}
           {me && (
-            <div className="flex items-center gap-1.5 text-xs font-mono font-black text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+            <div className="flex items-center gap-2 text-xs font-mono font-black text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
               <Coins className="h-4 w-4 text-amber-400" />
-              <span className="tracking-wide">{me.currentGold.toLocaleString()} G</span>
+              <span className="text-sm tracking-wide">{me.currentGold.toLocaleString()} G</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900/80 border border-amber-500/40 text-amber-200">
+                1コア目まで {Math.max(0, 3100 - me.currentGold).toLocaleString()}G
+              </span>
             </div>
           )}
+
+          {/* 位置・サイズ調整 */}
+          <div className="flex items-center gap-1 pl-2 border-l border-cyan-500/20 text-[10px] font-bold">
+            <button
+              type="button"
+              onClick={() => setHudPosition((p) => (p === 'top-right' ? 'top-left' : p === 'top-left' ? 'bottom-left' : p === 'bottom-left' ? 'bottom-right' : 'top-right'))}
+              className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
+              title="表示位置を切り替え"
+            >
+              位置:{hudPosition === 'top-right' ? '右上' : hudPosition === 'top-left' ? '左上' : hudPosition === 'bottom-left' ? '左下' : '右下'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setHudScale((s) => (s === 1 ? 1.15 : s === 1.15 ? 0.85 : 1))}
+              className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
+              title="文字サイズを切り替え"
+            >
+              {hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
+            </button>
+          </div>
         </div>
 
         {/* 🎯 試合後・試合前から引き継いだ次戦ルール（HUD常時表示） */}
