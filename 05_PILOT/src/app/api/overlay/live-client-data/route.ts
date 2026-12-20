@@ -100,7 +100,8 @@ export async function GET() {
         cs: p.scores?.creepScore || 0,
         items: (p.items || []).map((it: any) => it.itemID)
       })),
-      recentEvents: events.slice(-5)
+      recentEvents: events.slice(-5),
+      events,
     });
   } catch {
     return NextResponse.json({ inGame: false });

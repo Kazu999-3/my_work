@@ -1,5 +1,31 @@
 ## 📅 2026-12-20（日）
 
+### 🔧 【05_PILOT/overlay】オーバーレイ未配線の解消（09:40 JST）
+
+**概要**:
+オーバーレイ（`/overlay`）で常に「データなし」になっていた未配線項目を解消した。
+
+**実装内容**:
+1. **ドラゴン・バロン湧きカウントダウンの全イベント判定**:
+   - [`05_PILOT/src/app/api/overlay/live-client-data/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/overlay/live-client-data/route.ts): `recentEvents: events.slice(-5)` に加え、全イベント配列 `events` を返すように変更。
+   - [`05_PILOT/src/app/overlay/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx): `computeObjectiveCountdown` へ `data.events ?? data.recentEvents` を渡すように修正し、直近5件からキルイベントが外れてもカウントダウンが維持されるようにした。
+2. **ミッション達成率バーの台帳連携**:
+   - [`05_PILOT/src/app/overlay/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx): 試合中に `activePlayer.summonerName`（Riot ID）を使って `/api/coach/mission?riotId=...` を1回フェッチし、ミッション台帳の `stats.achieved / stats.total` から達成率バーを表示するように配線。
+3. **フラッシュ残り・ワード最短残りの手動タイマー化**:
+   - **理由**: Riot Live Client Data API (`127.0.0.1:2999/liveclientdata/allgamedata`) は競技公平性上、サモナースペル（フラッシュ）のクールダウン残り時間や設置済みワードの残り時間配列を公開していないため、自動取得は不可。
+   - **対応**: [`05_PILOT/src/app/overlay/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx) でクリック操作による手動タイマー（自分F: 300秒、ワード最短: 90秒、再クリックでリセット）を実装し、`formatFlashRemaining` / `formatMinWardRemaining` へ配線した。
+
+**検証結果**:
+- `node --test 05_PILOT/src/lib/__tests__/hudOverlayMetrics.test.ts`: 5/5件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. Live Client Data API の `events.Events` は試合全体のイベントを含むため、オブジェクト湧き判定には `slice(-5)` ではなく全配列を渡す必要がある。
+2. Live Client Data API で取得できないサモナーCD・ワード残時間は、推測値で埋めずゲーム内時刻ベースの手動タイマーとして扱う。
+3. `[要検証]` 実戦またはプラクティスモードで `/overlay` を開き、ドラゴン・バロン・ミッション台帳・手動タイマーの表示動作を確認する。
+
+---
+
 ### 🌐 【03_SYSTEMS/live_subtitle_translator & 05_PILOT/overlay】翻訳精度向上5項目＆オーバーレイ改良5項目の実装（09:22 JST）
 
 **概要**:

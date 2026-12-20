@@ -56,6 +56,7 @@ interface LiveGameData {
     riotId: string | null;
   } | null;
   recentEvents?: LiveEventLike[];
+  events?: LiveEventLike[];
   flashRemainingSec?: number | null;
   wardRemainingSeconds?: number[] | null;
   missionProgress?: { label?: string; current?: number | null; target?: number | null } | null;
@@ -73,6 +74,13 @@ export default function OverlayPage() {
   const [nextRule, setNextRule] = useState<NextMatchRule | null>(null);
   const [hudPosition, setHudPosition] = useState<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'>('top-right');
   const [hudScale, setHudScale] = useState<0.85 | 1 | 1.15>(1);
+  const [missionLedger, setMissionLedger] = useState<{
+    mission?: { metric: string; target: number } | null;
+    stats?: { total: number; achieved: number } | null;
+  } | null>(null);
+  const missionFetchedForRef = useRef<string | null>(null);
+  const [flashEndGameTimeSec, setFlashEndGameTimeSec] = useState<number | null>(null);
+  const [wardEndGameTimeSec, setWardEndGameTimeSec] = useState<number | null>(null);
 
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
@@ -81,6 +89,20 @@ export default function OverlayPage() {
       if (r) setNextRule(r);
     });
   }, []);
+
+  // ミッション台帳（/api/coach/mission）を試合中に1回取得
+  useEffect(() => {
+    const riotId = data.activePlayer?.summonerName;
+    if (!data.inGame || !riotId || !riotId.includes('#')) return;
+    if (missionFetchedForRef.current === riotId) return;
+    missionFetchedForRef.current = riotId;
+    fetch(`/api/coach/mission?riotId=${encodeURIComponent(riotId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json) setMissionLedger(json);
+      })
+      .catch(() => {});
+  }, [data.inGame, data.activePlayer?.summonerName]);
 
   // M キーでミニモード/通常モードをトグル切替
   useEffect(() => {
@@ -739,19 +761,40 @@ export default function OverlayPage() {
 
         {/* オブジェクト・サモナー・視界・ミッションHUD（データなし時は推測せず「データなし」表示） */}
         {!compact && data.inGame && (() => {
+          const allEvents = data.events ?? data.recentEvents;
           const dragonCd = computeObjectiveCountdown({
             type: 'dragon',
             gameTimeSec: data.gameTimeSec,
-            events: data.recentEvents,
+            events: allEvents,
           });
           const baronCd = computeObjectiveCountdown({
             type: 'baron',
             gameTimeSec: data.gameTimeSec,
-            events: data.recentEvents,
+            events: allEvents,
           });
-          const flashStatus = formatFlashRemaining(data.flashRemainingSec);
-          const wardMinStatus = formatMinWardRemaining(data.wardRemainingSeconds);
-          const missionStatus = computeMissionProgress(data.missionProgress);
+          const manualFlashSec =
+            flashEndGameTimeSec !== null && typeof data.gameTimeSec === 'number'
+              ? Math.max(0, flashEndGameTimeSec - data.gameTimeSec)
+              : null;
+          const flashStatus = formatFlashRemaining(manualFlashSec ?? data.flashRemainingSec);
+
+          const manualWardSec =
+            wardEndGameTimeSec !== null && typeof data.gameTimeSec === 'number'
+              ? Math.max(0, wardEndGameTimeSec - data.gameTimeSec)
+              : null;
+          const wardMinStatus = formatMinWardRemaining(
+            manualWardSec !== null ? [manualWardSec] : data.wardRemainingSeconds,
+          );
+
+          const ledgerProgress = (() => {
+            if (data.missionProgress) return data.missionProgress;
+            const stats = missionLedger?.stats;
+            if (stats && stats.total > 0) {
+              return { label: 'ミッション達成率', current: stats.achieved, target: stats.total };
+            }
+            return null;
+          })();
+          const missionStatus = computeMissionProgress(ledgerProgress);
 
           return (
             <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md w-64 space-y-2">
@@ -768,24 +811,46 @@ export default function OverlayPage() {
                     {baronCd.label}
                   </span>
                 </div>
-                <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (flashEndGameTimeSec !== null) {
+                      setFlashEndGameTimeSec(null);
+                    } else if (typeof data.gameTimeSec === 'number') {
+                      setFlashEndGameTimeSec(data.gameTimeSec + 300);
+                    }
+                  }}
+                  title="クリックで300秒手動タイマー開始/リセット（Live Client API非対応のため手動計測）"
+                  className="rounded-lg bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 px-2 py-1 flex items-center justify-between cursor-pointer transition text-left"
+                >
                   <span className="text-slate-400 font-bold">自分F</span>
                   <span className={`font-mono font-black ${flashStatus.status === 'ready' ? 'text-yellow-300' : 'text-slate-500'}`}>
-                    {flashStatus.label}
+                    {flashStatus.status === 'ready' ? flashStatus.label : '手動計測'}
                   </span>
-                </div>
-                <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1 flex items-center justify-between">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (wardEndGameTimeSec !== null) {
+                      setWardEndGameTimeSec(null);
+                    } else if (typeof data.gameTimeSec === 'number') {
+                      setWardEndGameTimeSec(data.gameTimeSec + 90);
+                    }
+                  }}
+                  title="クリックで90秒手動タイマー開始/リセット（Live Client API非対応のため手動計測）"
+                  className="rounded-lg bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 px-2 py-1 flex items-center justify-between cursor-pointer transition text-left"
+                >
                   <span className="text-slate-400 font-bold">ワード最短</span>
                   <span className={`font-mono font-black ${wardMinStatus.status === 'ready' ? 'text-teal-300' : 'text-slate-500'}`}>
-                    {wardMinStatus.label}
+                    {wardMinStatus.status === 'ready' ? wardMinStatus.label : '手動計測'}
                   </span>
-                </div>
+                </button>
               </div>
 
               <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1.5 space-y-1">
                 <div className="flex items-center justify-between text-[10px]">
                   <span className="text-slate-300 font-bold truncate">
-                    {data.missionProgress?.label || 'ミッション達成率'}
+                    {ledgerProgress?.label || 'ミッション達成率'}
                   </span>
                   <span className={`font-mono font-black ${missionStatus.status === 'ready' ? 'text-cyan-300' : 'text-slate-500'}`}>
                     {missionStatus.label}
