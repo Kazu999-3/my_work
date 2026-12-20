@@ -22,7 +22,14 @@ import {
   calculateObjectiveConversion,
   aggregateObjectiveConversions,
   type AggregatedObjectiveConversion,
+  type ObjectiveConversionResult,
 } from '@/lib/objectiveConversion';
+import {
+  analyzeDeathGroundings,
+  summarizeDeathQuality,
+  type DeathQualityMatchRecord,
+} from '@/lib/coachReviewGrounding';
+import type { VisionBreakdownMatchRecord } from '@/lib/visionTarget';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -64,6 +71,21 @@ export async function POST(request: NextRequest) {
     let role = 'JUNGLE';
     let rawMatches: RawMatchRecord[] = [];
     let puuid = '';
+    const matchMetaById = new Map<string, {
+      matchId: string;
+      win: boolean;
+      champion: string;
+      enemyJgChampion: string | null;
+      myParticipantId: number;
+      myTeamId: number;
+      enemyJgParticipantId: number | null;
+      participantIdToChampion: Map<number, string>;
+      visionScore: number;
+      gameDurationSec: number;
+      wardsPlaced: number;
+      wardsKilled: number;
+      controlWardsBought: number;
+    }>();
 
     // 1. Riot APIからPUUID・ランク・マッチ履歴を取得 (最大35試合)
     try {
@@ -163,6 +185,33 @@ export async function POST(request: NextRequest) {
                 turretTakedowns: p.turretTakedowns ?? null,
                 laningAhead: p.laningPhaseGoldExpAdvantage == null ? null : p.laningPhaseGoldExpAdvantage > 0,
               };
+              const enemyJg = detail.participants.find(
+                (part) =>
+                  part.teamId !== p.teamId &&
+                  ((part as any).individualPosition === 'JUNGLE' || part.lane === 'JUNGLE'),
+              );
+              const pidToChamp = new Map<number, string>();
+              detail.participants.forEach((part: any) => {
+                if (typeof part.participantId === 'number') {
+                  pidToChamp.set(part.participantId, part.championName || 'Unknown');
+                }
+              });
+              matchMetaById.set(mId, {
+                matchId: mId,
+                win: p.win,
+                champion: p.championName,
+                enemyJgChampion: enemyJg?.championName || null,
+                myParticipantId: (p as any).participantId,
+                myTeamId: p.teamId,
+                enemyJgParticipantId: (enemyJg as any)?.participantId ?? null,
+                participantIdToChampion: pidToChamp,
+                visionScore: p.visionScore || 0,
+                gameDurationSec: durSec,
+                wardsPlaced: (p as any).wardsPlaced || 0,
+                wardsKilled: (p as any).wardsKilled || 0,
+                controlWardsBought: (p as any).visionWardsBoughtInGame || 0,
+              });
+
               return record;
             } catch (e: any) {
               if (attempt < 2 && (e?.name === 'RiotRateLimitError' || String(e).includes('429'))) {
@@ -583,26 +632,117 @@ ${benchmarkPromptBlock}
     // SPEC 55: 成長判定（効果量 / 直近10試合 vs その前10試合）
     const growthAssessment = calculateGrowthAssessment(rawMatches, GROWTH_DEFAULT_WINDOW, role);
 
-    // SPEC 55: キル後オブジェクト接続率（レート制限保護のため直近最大5試合のタイムラインから安全集計）
+    // SPEC 55: キル後オブジェクト接続率・デスの質・対面JG序盤統計（直近最大5試合のタイムラインから安全集計）
     let objectiveConversion: AggregatedObjectiveConversion | null = null;
+    const objectiveConversionMatches: { matchId: string; result: ObjectiveConversionResult }[] = [];
+    const deathQualityMatches: DeathQualityMatchRecord[] = [];
+    const earlyStatsByMatchId = new Map<string, { earlyDeaths15m: number; earlyKilledByEnemyJg15m: number; goldDiff15m: number | null }>();
+
     if (puuid && apiKey && rawMatches.length > 0) {
       try {
         const sampleIds = rawMatches.slice(0, 5).map((m) => m.matchId).filter(Boolean);
         const tlResults = await Promise.all(
           sampleIds.map((mId) =>
             fetchMatchTimeline(mId, apiKey)
-              .then((tl) => calculateObjectiveConversion({ timelineData: tl, targetPuuid: puuid }))
+              .then((tl) => ({ mId, tl }))
               .catch(() => null),
           ),
         );
-        const validResults = tlResults.filter((r): r is NonNullable<typeof r> => r !== null);
-        if (validResults.length > 0) {
-          objectiveConversion = aggregateObjectiveConversions(validResults);
+        const validConvResults: ObjectiveConversionResult[] = [];
+        for (const item of tlResults) {
+          if (!item || !item.tl) continue;
+          const { mId, tl } = item;
+          const conv = calculateObjectiveConversion({ timelineData: tl, targetPuuid: puuid });
+          if (conv) {
+            validConvResults.push(conv);
+            objectiveConversionMatches.push({ matchId: mId, result: conv });
+          }
+
+          const meta = matchMetaById.get(mId);
+          const frames: any[] = tl?.info?.frames || [];
+          if (meta && frames.length > 0) {
+            const timelineItemEvents: any[] = [];
+            let earlyDeaths15m = 0;
+            let earlyKilledByEnemyJg15m = 0;
+            for (const f of frames) {
+              for (const ev of f.events || []) {
+                if (ev.type === 'ITEM_PURCHASED' || ev.type === 'ITEM_UNDO') {
+                  timelineItemEvents.push(ev);
+                }
+                if (ev.type === 'CHAMPION_KILL' && ev.victimId === meta.myParticipantId && (ev.timestamp || 0) <= 15 * 60 * 1000) {
+                  earlyDeaths15m += 1;
+                  if (meta.enemyJgParticipantId != null && ev.killerId === meta.enemyJgParticipantId) {
+                    earlyKilledByEnemyJg15m += 1;
+                  }
+                }
+              }
+            }
+            const frame15 = frames[Math.min(15, frames.length - 1)];
+            const myGold15 = frame15?.participantFrames?.[String(meta.myParticipantId)]?.totalGold;
+            const enemyJgGold15 = meta.enemyJgParticipantId != null
+              ? frame15?.participantFrames?.[String(meta.enemyJgParticipantId)]?.totalGold
+              : undefined;
+            const goldDiff15m = typeof myGold15 === 'number' && typeof enemyJgGold15 === 'number'
+              ? myGold15 - enemyJgGold15
+              : null;
+            earlyStatsByMatchId.set(mId, { earlyDeaths15m, earlyKilledByEnemyJg15m, goldDiff15m });
+
+            const groundings = analyzeDeathGroundings({
+              frames,
+              myParticipantId: meta.myParticipantId,
+              participantIdToChampion: meta.participantIdToChampion,
+              timelineItemEvents,
+            });
+            const summary = summarizeDeathQuality({
+              frames,
+              myParticipantId: meta.myParticipantId,
+              myTeamId: meta.myTeamId,
+              deathGroundings: groundings,
+            });
+            deathQualityMatches.push({
+              matchId: mId,
+              champion: meta.champion,
+              summary,
+            });
+          }
+        }
+        if (validConvResults.length > 0) {
+          objectiveConversion = aggregateObjectiveConversions(validConvResults);
         }
       } catch (e) {
-        console.warn('[deep-intel] objective conversion aggregation skipped:', e);
+        console.warn('[deep-intel] objective conversion / death quality aggregation skipped:', e);
       }
     }
+
+    const recentMatches = rawMatches.map((m) => {
+      const meta = matchMetaById.get(m.matchId);
+      const early = earlyStatsByMatchId.get(m.matchId);
+      return {
+        matchId: m.matchId,
+        win: m.win,
+        champion: m.championName,
+        enemyJgChampion: meta?.enemyJgChampion ?? null,
+        earlyDeaths15m: early?.earlyDeaths15m ?? 0,
+        earlyKilledByEnemyJg15m: early?.earlyKilledByEnemyJg15m ?? 0,
+        goldDiff15m: early?.goldDiff15m ?? null,
+      };
+    });
+
+    const visionBreakdownMatches: VisionBreakdownMatchRecord[] = rawMatches
+      .map((m) => {
+        const meta = matchMetaById.get(m.matchId);
+        if (!meta) return null;
+        return {
+          matchId: m.matchId,
+          champion: meta.champion,
+          visionScore: meta.visionScore,
+          gameDurationSec: meta.gameDurationSec,
+          wardsPlaced: meta.wardsPlaced,
+          wardsKilled: meta.wardsKilled,
+          controlWardsBought: meta.controlWardsBought,
+        };
+      })
+      .filter((v): v is NonNullable<typeof v> => v !== null);
 
     const report = {
       summoner: {
@@ -631,6 +771,10 @@ ${benchmarkPromptBlock}
       sessionAnalytics: calculatedSessionAnalytics,
       growthAssessment,
       objectiveConversion,
+      objectiveConversionMatches,
+      deathQualityMatches,
+      recentMatches,
+      visionBreakdownMatches,
       analysis: aiResult,
       generatedAt: new Date().toISOString(),
     };

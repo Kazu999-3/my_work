@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import type {
-  FightEventKind,
-  FightPositionTag,
-  FightVerificationItem,
-  FightVerificationReport,
+import {
+  evaluateTeamfightPositioning,
+  type FightEventKind,
+  type FightPositionTag,
+  type FightVerificationItem,
+  type FightVerificationReport,
 } from '@/lib/fightPositionVerifier';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
@@ -93,6 +94,20 @@ export default function FightVerificationCard({
     return filtered.find((i) => i.id === selectedId) ?? filtered[0];
   }, [filtered, selectedId]);
 
+  const positioningEval = useMemo(() => {
+    const killAllyDistances: number[] = [];
+    const deathAllyDistances: number[] = [];
+    for (const item of report.items) {
+      if (item.nearestAllyDistance == null) continue;
+      if (item.kind === 'self_death') {
+        deathAllyDistances.push(item.nearestAllyDistance);
+      } else if (item.selfInvolved) {
+        killAllyDistances.push(item.nearestAllyDistance);
+      }
+    }
+    return evaluateTeamfightPositioning({ killAllyDistances, deathAllyDistances });
+  }, [report.items]);
+
   const mapUrl = `https://ddragon.leagueoflegends.com/cdn/${patch || '16.19.1'}/img/map/map11.png`;
   const radius = report.thresholds.FIGHT_PRESENCE_RADIUS;
 
@@ -143,6 +158,24 @@ export default function FightVerificationCard({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* 集団戦位置取り評価 */}
+      <div className="rounded-xl border border-stone-800 bg-stone-900/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-bold text-stone-200">{positioningEval.summaryLine}</span>
+        <span
+          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+            !positioningEval.hasData
+              ? 'bg-stone-800 text-stone-400 border-stone-700'
+              : positioningEval.verdict === '連動良好'
+                ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'
+                : positioningEval.verdict === 'デス時孤立傾向'
+                  ? 'bg-rose-950/40 text-rose-300 border-rose-700/60'
+                  : 'bg-amber-950/40 text-amber-300 border-amber-700/60'
+          }`}
+        >
+          {positioningEval.verdict}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

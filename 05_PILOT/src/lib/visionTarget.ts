@@ -39,3 +39,81 @@ export function getVisionPerMinTarget(
     sourceLabel: `ロール基準目安 ${fallback.toFixed(1)}/分`,
   };
 }
+
+export interface VisionBreakdownMatchRecord {
+  matchId: string;
+  champion?: string;
+  visionScore: number;
+  gameDurationSec: number;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWardsBought: number;
+}
+
+export interface VisionBreakdownTrendEntry {
+  matchId: string;
+  champion?: string;
+  visionPerMin: number;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWardsBought: number;
+}
+
+export interface VisionBreakdownTrendResult {
+  hasData: boolean;
+  sampleMatches: number;
+  avgVisionPerMin: number | null;
+  avgWardsPlaced: number | null;
+  avgWardsKilled: number | null;
+  avgControlWards: number | null;
+  entries: VisionBreakdownTrendEntry[];
+  summaryLine: string;
+}
+
+export function buildVisionBreakdownTrend(
+  records: VisionBreakdownMatchRecord[],
+  limit = 10,
+): VisionBreakdownTrendResult {
+  const sliced = (records || []).slice(0, Math.max(1, limit));
+  if (sliced.length === 0) {
+    return {
+      hasData: false,
+      sampleMatches: 0,
+      avgVisionPerMin: null,
+      avgWardsPlaced: null,
+      avgWardsKilled: null,
+      avgControlWards: null,
+      entries: [],
+      summaryLine: '視界内訳推移: データなし',
+    };
+  }
+
+  const entries: VisionBreakdownTrendEntry[] = sliced.map((r) => {
+    const mins = Math.max(1, (r.gameDurationSec || 0) / 60);
+    return {
+      matchId: r.matchId,
+      champion: r.champion,
+      visionPerMin: Number(((r.visionScore || 0) / mins).toFixed(2)),
+      wardsPlaced: r.wardsPlaced || 0,
+      wardsKilled: r.wardsKilled || 0,
+      controlWardsBought: r.controlWardsBought || 0,
+    };
+  });
+
+  const n = entries.length;
+  const avgVisionPerMin = Number((entries.reduce((a, e) => a + e.visionPerMin, 0) / n).toFixed(2));
+  const avgWardsPlaced = Number((entries.reduce((a, e) => a + e.wardsPlaced, 0) / n).toFixed(1));
+  const avgWardsKilled = Number((entries.reduce((a, e) => a + e.wardsKilled, 0) / n).toFixed(1));
+  const avgControlWards = Number((entries.reduce((a, e) => a + e.controlWardsBought, 0) / n).toFixed(1));
+
+  return {
+    hasData: true,
+    sampleMatches: n,
+    avgVisionPerMin,
+    avgWardsPlaced,
+    avgWardsKilled,
+    avgControlWards,
+    entries,
+    summaryLine: `視界内訳(直近${n}戦): ${avgVisionPerMin}/分 (設置${avgWardsPlaced} / 破壊${avgWardsKilled} / ピンク${avgControlWards})`,
+  };
+}

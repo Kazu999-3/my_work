@@ -21,6 +21,7 @@ import { formatRankJa } from '@/lib/rankDisplay';
 import { aggregateEnemyJgMatchups } from '@/lib/matchupJgStats';
 import { buildObjectiveConversionTrend } from '@/lib/objectiveConversion';
 import { buildDeathQualityTrend } from '@/lib/coachReviewGrounding';
+import { buildVisionBreakdownTrend } from '@/lib/visionTarget';
 
 // スタッツ分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
 // それまでの 05 版はスキル指数・チャンピオン戦績表・連戦疲労の3つだけの簡易版だった。
@@ -253,17 +254,22 @@ export default function StatsAnalyzerTab() {
               : [];
             const jgReport = aggregateEnemyJgMatchups(jgSamples);
             const objTrend = buildObjectiveConversionTrend(
-              report.objectiveConversion
-                ? [{ matchId: 'recent', result: report.objectiveConversion }]
-                : [],
+              Array.isArray(report.objectiveConversionMatches) && report.objectiveConversionMatches.length > 0
+                ? report.objectiveConversionMatches
+                : report.objectiveConversion
+                  ? [{ matchId: 'recent', result: report.objectiveConversion }]
+                  : [],
               35,
               10,
             );
             const deathTrend = buildDeathQualityTrend(
               Array.isArray(report.deathQualityMatches) ? report.deathQualityMatches : [],
             );
+            const visionTrend = buildVisionBreakdownTrend(
+              Array.isArray(report.visionBreakdownMatches) ? report.visionBreakdownMatches : [],
+            );
             return (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                 {/* 1. デスの質 推移グラフ */}
                 <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -354,6 +360,39 @@ export default function StatsAnalyzerTab() {
                             <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                               <div className={`h-full ${barColor} rounded-full`} style={{ width: `${Math.max(8, s.winRate)}%` }} />
                             </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. 視界内訳 推移グラフ */}
+                <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-slate-100">視界内訳（推移）</h4>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      !visionTrend.hasData || visionTrend.avgVisionPerMin == null
+                        ? 'bg-slate-800 text-slate-400 border-slate-700'
+                        : visionTrend.avgVisionPerMin >= 1.0
+                          ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'
+                          : 'bg-amber-950/40 text-amber-300 border-amber-700/60'
+                    }`}>
+                      {visionTrend.hasData && visionTrend.avgVisionPerMin != null ? `平均 ${visionTrend.avgVisionPerMin}/分` : 'データなし'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-200">{visionTrend.summaryLine}</p>
+                  {visionTrend.hasData && visionTrend.entries.length > 0 && (
+                    <div className="flex items-end gap-1.5 h-16 pt-2">
+                      {visionTrend.entries.map((pt, i) => {
+                        const heightPct = Math.min(100, Math.max(12, Math.round(pt.visionPerMin * 50)));
+                        const barColor = pt.visionPerMin >= 1.0 ? 'bg-emerald-500' : pt.visionPerMin >= 0.7 ? 'bg-amber-500' : 'bg-rose-500';
+                        return (
+                          <div key={pt.matchId || i} className="flex-1 flex flex-col items-center gap-1" title={`${pt.visionPerMin}/分 (設置:${pt.wardsPlaced} 破壊:${pt.wardsKilled} ピンク:${pt.controlWardsBought})`}>
+                            <div className="w-full bg-slate-800 rounded-t h-12 flex items-end overflow-hidden">
+                              <div className={`w-full ${barColor} rounded-t`} style={{ height: `${heightPct}%` }} />
+                            </div>
+                            <span className="text-[9px] text-slate-400">{pt.visionPerMin}</span>
                           </div>
                         );
                       })}

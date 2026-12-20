@@ -1,5 +1,50 @@
 ## 📅 2026-12-20（日）
 
+### 🔧 【05_PILOT】`deep-intel/route.ts` の `matchMetaById` スコープ外参照による型エラー修正（23:23 JST）
+
+**概要**:
+[`05_PILOT/src/app/api/analyzer/deep-intel/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/analyzer/deep-intel/route.ts) で発生していた `matchMetaById` 未定義の型エラー（3件）を修正した。
+
+**原因と対応**:
+- **原因**: `matchMetaById` が Riot API 取得用の `try` ブロック内で `const` 宣言されていたため、ブロック外のタイムライン集計・`recentMatches`・`visionBreakdownMatches` 生成箇所（3箇所）から参照できず未定義エラーとなっていた。
+- **対応**: `matchMetaById` の宣言を `rawMatches` や `puuid` と同じ外側の `POST` 関数スコープへ移動した。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`tsc` / `npm test` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. `try` ブロック内で構築したメタ情報 `Map` を後続の集計処理で参照する場合は、必ず `try` の外側のスコープで宣言する。
+2. `[要検証]` `05_PILOT` で `npx tsc --noEmit` を実行し、`deep-intel/route.ts` の型エラーが解消されていることを確認する。
+
+---
+
+### 🔌 【05_PILOT】未接続分析（視界内訳推移・集団戦位置取り評価）の画面接続 ＆ スタッツ推移カードのデータ配線（23:25 JST）
+
+**概要**:
+Pilot の未接続機能（`evaluateTeamfightPositioning`・`buildVisionBreakdownTrend`）を画面へ接続し、[`05_PILOT/src/app/api/analyzer/deep-intel/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/analyzer/deep-intel/route.ts) から試合ごとのデスの質・対面JG・オブジェクト接続率・視界内訳を返してスタッツ推移カードに実数値が表示されるようにした。
+
+**変更内容**:
+1. **集団戦位置取り評価（`evaluateTeamfightPositioning`）の画面接続**:
+   - [`05_PILOT/src/app/coach/FightVerificationCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/FightVerificationCard.tsx): `report.items` からキル関与時・デス時の最寄り味方距離を抽出し、`evaluateTeamfightPositioning` の判定バッジ（`連動良好` / `デス時孤立傾向` / `要調整` / `データなし`）とサマリー行を表示。
+2. **視界内訳推移（`buildVisionBreakdownTrend`）の実装・接続**:
+   - [`05_PILOT/src/lib/visionTarget.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/visionTarget.ts): `buildVisionBreakdownTrend` を実装（データなし時は `hasData: false` / `データなし` を返し推測で埋めない）。
+   - [`05_PILOT/src/app/coach/StatsAnalyzerTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/StatsAnalyzerTab.tsx): 推移グラフグリッドに「視界内訳（推移）」カードを追加接続。
+3. **`/api/analyzer/deep-intel` のデータ配線 ＆ 推移カード実数値表示**:
+   - [`05_PILOT/src/app/api/analyzer/deep-intel/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/analyzer/deep-intel/route.ts): 直近最大5試合のタイムラインおよび試合詳細から `deathQualityMatches`（`analyzeDeathGroundings` + `summarizeDeathQuality`）、`objectiveConversionMatches`（試合ごとの `calculateObjectiveConversion`）、`recentMatches`（`enemyJgChampion`・`earlyDeaths15m`・`earlyKilledByEnemyJg15m`・`goldDiff15m`）、`visionBreakdownMatches` を算出して `report` に追加。
+   - [`05_PILOT/src/app/coach/StatsAnalyzerTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/StatsAnalyzerTab.tsx): `objTrend` が `report.objectiveConversionMatches` を優先参照するよう更新。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`tsc` / `npm test` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. `deep-intel` で既に取得している直近5試合のタイムラインを再利用することで、追加の Riot API 呼び出しなしにデスの質・序盤15分被キル・ゴールド差・オブジェクト接続率の試合別推移を返せる。
+2. データが存在しない場合は空配列をそのまま渡し、各集計関数の `hasData: false`（`データなし`）表示に委ねることで推測値の混入を防げる。
+3. `[要検証]` `05_PILOT` で `npx tsc --noEmit` および実画面での `/api/analyzer/deep-intel` 応答確認を行う。
+
+---
+
 ### 🔧 【05_PILOT】`tacticVerifier.test.ts` のジャングル反対側ファームテストデータ修正（23:06 JST）
 
 **概要**:
