@@ -6,7 +6,7 @@ import {
   formatFlashRemaining,
   formatMinWardRemaining,
   computeMissionProgress,
-} from '../hudOverlayMetrics.ts';
+} from '../hudOverlayMetrics';
 
 test('1. 敵JG最終目撃の経過時間で色トーンが変化する（直近=recent/赤, 古い=stale/灰色）', () => {
   assert.equal(getEnemyJgSightingTone(100, 110), 'recent');
