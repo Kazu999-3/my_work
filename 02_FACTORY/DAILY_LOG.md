@@ -1,5 +1,31 @@
 ## 📅 2026-12-20（日）
 
+### 📊 【04_PORTAL/ktm-admin】直近7日間のメンバー成績・MMR増減ページ追加（09:50 JST）
+
+**概要**:
+Portal の管理者向け画面として、KTMメンバーの直近7日間の試合数・勝敗・勝率・MMR増減（開始時と現在の差）を一覧・並び替えできるページ（`/ktm-admin/weekly-stats`）を追加した。
+
+**実装内容**:
+1. **集計・ソート純粋ロジック**:
+   - [`04_PORTAL/src/lib/weeklyMemberStats.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/weeklyMemberStats.ts): `buildWeeklyMemberStats` / `sortWeeklyMemberStats` / `normalizeMainLane` を実装。直近7日間の試合がないメンバーは `hasData: false`（`wins`/`losses`/`winRate`/`mmrDelta`/`startMmr` は `null`）とし、推測値で埋めない仕様とした。
+2. **管理者用APIルート**:
+   - [`04_PORTAL/src/app/api/admin/weekly-stats/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/weekly-stats/route.ts): 既存の `verifyAdminSession(req)` で管理者権限を検証し、未認証時は `401` を返却。`ktm_players`・直近7日間の `ktm_matches`・`ktm_match_participants` を取得して集計結果を返す。
+3. **管理者用UIページ**:
+   - [`04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx): 既存の `/api/auth/verify` で管理者権限をチェックし、`RankMedalIcon` と `LaneBadge` を用いてランク・レーンを表示。「MMR増減の大きい順」「試合数の多い順」の並び替えに対応し、データなし項目は「データなし」と表示。
+4. **単体テスト**:
+   - [`04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts): 集計・データなし判定・ソートの3テストを追加。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs`: 4/4件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 管理者ページ（`/ktm-admin/*`）は `middleware.ts` の `/admin/*` マッチャー外のため、API側で `verifyAdminSession`、UI側で `POST /api/auth/verify` を明示的に呼んで権限チェックを揃える。
+2. 直近7日間のMMR増減は `現在MMR - 7日間のmmr_delta合計` で開始時MMRを逆算でき、出場0戦のメンバーは `null` として「データなし」表示に統一する。
+3. `[要検証]` 開発サーバーまたは本番環境で `/ktm-admin/weekly-stats` にアクセスし、実データでの表示・並び替え動作を確認する。
+
+---
+
 ### 🔧 【05_PILOT/overlay】オーバーレイ未配線の解消（09:40 JST）
 
 **概要**:
