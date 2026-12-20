@@ -1,7 +1,23 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { normalizeRankTierKey, type RankTierKey } from "./RankMedalIcon";
+
+const CDRAGON_RANKED_EMBLEM_BASE =
+  "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem";
+
+const OFFICIAL_RANK_EMBLEM_URLS: Partial<Record<RankTierKey, string>> = {
+  IRON: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-iron.png`,
+  BRONZE: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-bronze.png`,
+  SILVER: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-silver.png`,
+  GOLD: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-gold.png`,
+  PLATINUM: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-platinum.png`,
+  EMERALD: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-emerald.png`,
+  DIAMOND: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-diamond.png`,
+  MASTER: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-master.png`,
+  GRANDMASTER: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-grandmaster.png`,
+  CHALLENGER: `${CDRAGON_RANKED_EMBLEM_BASE}/emblem-challenger.png`,
+};
 
 interface EmblemStyle {
   core: string;
@@ -104,9 +120,9 @@ const EMBLEM_STYLES: Record<RankTierKey, EmblemStyle> = {
 };
 
 /**
- * Riot公式ソロ/フレックスランク用のクレスト（紋章）風SVGアイコン。
- * 内部MMR用の RankMedalIcon（シールド型メダル）と見た目で区別できるよう、
- * 左右に広がる翼（ウィング）とティア別の王冠・宝石シルエットを持つ。
+ * Riot公式ソロ/フレックスランク用の翼エンブレム（CommunityDragon 公式アセット）を表示するコンポーネント。
+ * 内部MMR用の RankMedalIcon（Kメダル）と明確に区別する。
+ * 画像が読み込めない場合や UNRANKED の場合はフォールバック用の SVG アイコンを表示する。
  */
 export function OfficialRankEmblemIcon({
   rank,
@@ -119,8 +135,29 @@ export function OfficialRankEmblemIcon({
   className?: string;
   title?: string;
 }) {
+  const [failedTier, setFailedTier] = useState<RankTierKey | null>(null);
   const tier = normalizeRankTierKey(rank);
   const s = EMBLEM_STYLES[tier];
+  const emblemUrl = OFFICIAL_RANK_EMBLEM_URLS[tier];
+  const label = title || `公式ランク ${s.label}`;
+
+  if (emblemUrl && failedTier !== tier) {
+    return (
+      <img
+        key={tier}
+        src={emblemUrl}
+        alt={label}
+        title={title}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedTier(tier)}
+        style={{ width: size, height: size }}
+        className={`inline-block object-contain shrink-0 ${className}`}
+      />
+    );
+  }
 
   return (
     <svg
@@ -130,7 +167,7 @@ export function OfficialRankEmblemIcon({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`inline-block shrink-0 ${className}`}
-      aria-label={title || `公式ランク ${s.label}`}
+      aria-label={label}
       role="img"
     >
       {title ? <title>{title}</title> : null}

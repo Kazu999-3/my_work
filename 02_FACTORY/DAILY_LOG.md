@@ -1,5 +1,29 @@
 ## 📅 2026-12-20（日）
 
+### 🎨 【04_PORTAL】OfficialRankEmblemIcon の公式翼エンブレム画像化 ＆ ランクアイコン統一確認（17:02 JST）
+
+**概要**:
+Portal のソロ最高ランク表示コンポーネント [`04_PORTAL/src/components/OfficialRankEmblemIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialRankEmblemIcon.tsx) を SVG 描画から CommunityDragon の Riot 公式ランクエンブレム画像参照へ変更し、内部MMRランク（`RankMedalIcon`）との役割分離を統一した。
+
+**変更内容**:
+1. [`04_PORTAL/src/components/OfficialRankEmblemIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialRankEmblemIcon.tsx):
+   - CommunityDragon（`https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-{tier}.png`）の公式翼エンブレム画像を `<img>` で参照するように変更。
+   - `UNRANKED` および画像読み込み失敗時（`onError`）は既存の SVG 描画へフォールバックする構成を維持（`failedTier` によるティア単位の制御）。
+2. 主要画面の確認:
+   - ソロ最高ランク表示（`RosterPanel.tsx` / `MentorshipCard.tsx` / `PlayerListTable.tsx` / `ProfileModal.tsx` / `player/[id]/page.tsx`）が `OfficialRankEmblemIcon`、内部MMRランク表示（`leaderboard/page.tsx` / `PlayerListTable.tsx` / `ProfileModal.tsx` / `player/[id]/page.tsx`）が `RankMedalIcon` で統一されていることを確認。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1件パスを確認。
+- `04_PORTAL/src/lib/__tests__/*.test.ts` は `tsx --test` 用のため `node --test` 直接実行では ESM パス解決エラー（`ERR_MODULE_NOT_FOUND` / `ERR_UNSUPPORTED_DIR_IMPORT`）となった。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. CommunityDragon の公式ランクエンブレムは `ranked-emblem/emblem-{iron,bronze,silver,gold,platinum,emerald,diamond,master,grandmaster,challenger}.png` で取得できる。
+2. `OfficialLaneIcon` と同様に `<img>` + `onError` でSVGフォールバックを持たせることで、ネットワーク障害時や `UNRANKED` 時も表示崩れを防げる。
+3. `[要検証]` ブラウザ上で CommunityDragon の公式ランクエンブレム画像の表示および `onError` フォールバックを目視確認する。
+
+---
+
 ### 🎨 【04_PORTAL】OfficialLaneIcon を Riot公式レーンアイコン画像へ置換（13:45 JST）
 
 **概要**:
