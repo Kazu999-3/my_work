@@ -88,7 +88,12 @@ describe('Tactic Verifier Tests', () => {
         timestamp: m * 60_000,
         participantFrames: {
           '1': { participantId: 1, totalGold: m * 400, jungleMinionsKilled: m * 5, position: { x: 5000, y: 10000 } },
-          '2': { participantId: 2, totalGold: m * 500, jungleMinionsKilled: m * 6, position: { x: 4000, y: 11000 } }, // Top側
+          '2': {
+            participantId: 2,
+            totalGold: m * 500,
+            jungleMinionsKilled: m * 6,
+            position: m === 14 ? { x: 4000, y: 11000 } : { x: 10000, y: 4000 }, // 14分のみTop側、15分以降はBot側
+          },
         },
         events: m === 15 ? [
           { type: 'WARD_PLACED', creatorId: 2, timestamp: 14 * 60_000 + 30_000 }, // 30秒前ワード
