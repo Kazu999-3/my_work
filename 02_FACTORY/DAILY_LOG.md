@@ -1,5 +1,27 @@
 ## 📅 2026-12-20（日）
 
+### 🎨 【04_PORTAL】LaneBadge / RoleIcon を LoL 公式レーンアイコン風 SVG に刷新（11:37 JST）
+
+**概要**:
+Portal 全体（バランサー、週間成績ページ `/ktm-admin/weekly-stats`、名簿、プレイヤー詳細、メンターシップ等）で使用されている `LaneBadge` / `RoleIcon` の汎用アイコン（Lucide の Shield/Trees/Zap/Target/Heart）を、LoL 公式レーンアイコン（TOP/JG/MID/ADC/SUP）を模したカスタム SVG アイコンに置き換えた。
+
+**変更内容**:
+1. [`04_PORTAL/src/components/OfficialLaneIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialLaneIcon.tsx)（新規作成）:
+   - `TOP`（左上L字強調）、`JG`（3本の草・ブッシュ）、`MID`（対角線強調）、`ADC`（右下L字強調、`BOT` も同扱い）、`SUP`（翼とコア）の SVG アイコンを `currentColor` ベースで実装。
+2. [`04_PORTAL/src/app/balancer/_parts/helpers.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/helpers.tsx):
+   - `RoleIcon` 内の `TOP` / `JG` / `MID` / `ADC` / `SUP`（および `JUNGLE` / `BOT` / `SUPPORT`）を `OfficialLaneIcon` に置き換え。`ALL` / `FILL` は `Shuffle` を維持。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1件パスを確認。
+- `git status --short` で変更ファイルを確認。`git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. Portal 全体のレーン表示は `04_PORTAL/src/app/balancer/_parts/helpers.tsx` の `RoleIcon` と `LaneBadge` を共通参照しているため、ここを差し替えることで週間成績ページを含む全画面に一括反映できる。
+2. `OfficialLaneIcon` は `currentColor` を使用しているため、呼び出し側の `text-*` クラスでロール別の色分けをそのまま維持できる。
+3. `[要検証]` ブラウザ上でバランサー・週間成績ページ・名簿の実際の描画サイズ（`w-3 h-3` 等）での視認性を確認する。
+
+---
+
 ### 🔧 【04_PORTAL/ktm-admin】weekly-stats API の実在しないカラム select 削除とエラーメッセージ改善（11:27 JST）
 
 **概要**:

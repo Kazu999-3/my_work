@@ -1,19 +1,31 @@
 "use client";
 
-import { Shield, Trees, Zap, Target, Heart, Shuffle } from "lucide-react";
+import { Shuffle } from "lucide-react";
+import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 
 // バランサー画面の共通小部品・ユーティリティ。2026-10-07 page.tsx から分離（内容は分離前と同じ）。
 
 export const RoleIcon = ({ role, className = "w-3.5 h-3.5" }: { role: string; className?: string }) => {
-  const r = (role || '').toUpperCase();
+  const r = (role || '').toUpperCase().trim();
   switch (r) {
-    case 'TOP': return <Shield className={`${className} text-primary-700`} />;
-    case 'JG': return <Trees className={`${className} text-success-700`} />;
-    case 'MID': return <Zap className={`${className} text-danger-700`} />;
-    case 'ADC': return <Target className={`${className} text-primary-700`} />;
-    case 'SUP': return <Heart className={`${className} text-secondary-700`} />;
-    case 'ALL': return <Shuffle className={`${className} text-muted-strong`} />;
-    default: return null;
+    case 'TOP':
+      return <OfficialLaneIcon role="TOP" className={`${className} text-primary-700`} />;
+    case 'JG':
+    case 'JUNGLE':
+      return <OfficialLaneIcon role="JG" className={`${className} text-success-700`} />;
+    case 'MID':
+      return <OfficialLaneIcon role="MID" className={`${className} text-danger-700`} />;
+    case 'ADC':
+    case 'BOT':
+      return <OfficialLaneIcon role="ADC" className={`${className} text-primary-700`} />;
+    case 'SUP':
+    case 'SUPPORT':
+      return <OfficialLaneIcon role="SUP" className={`${className} text-secondary-700`} />;
+    case 'ALL':
+    case 'FILL':
+      return <Shuffle className={`${className} text-muted-strong`} />;
+    default:
+      return null;
   }
 };
 
