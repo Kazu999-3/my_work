@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { SecretMatchProposal, SecretMatchBatchProposal } from '../../lib/mentorshipMatchmaker';
 import { toast } from '../../components/Toaster';
+import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 import { Sparkles, Shield, Send, CheckCircle2, XCircle, Clock, User, HeartHandshake, AlertCircle, X, ExternalLink, Users, Layers } from 'lucide-react';
 
 interface SecretMatchmakerModalProps {
@@ -518,8 +519,14 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                           <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-surface-subtle text-foreground-subtle">
                             {batch.pupil.rank}
                           </span>
-                          <span className="text-xs text-foreground-subtle font-medium">
-                            🛡️ {batch.pupil.primaryLane}{batch.pupil.secondaryLane ? ` (サブ: ${batch.pupil.secondaryLane})` : ''}
+                          <span className="text-xs text-foreground-subtle font-medium inline-flex items-center gap-1">
+                            <OfficialLaneIcon role={batch.pupil.primaryLane} className="w-3.5 h-3.5" />
+                            <span>{batch.pupil.primaryLane}</span>
+                            {batch.pupil.secondaryLane && (
+                              <span className="inline-flex items-center gap-0.5">
+                                (サブ: <OfficialLaneIcon role={batch.pupil.secondaryLane} className="w-3 h-3" /> {batch.pupil.secondaryLane})
+                              </span>
+                            )}
                           </span>
                         </div>
                         {batch.pupil.hasLearnRole && (
@@ -801,8 +808,14 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                                 {proposal.mentor.rank}
                               </span>
                             </div>
-                            <div className="text-[11px] text-foreground-subtle">
-                              🛡️ {proposal.mentor.lanes.join('/')}
+                            <div className="text-[11px] text-foreground-subtle flex items-center gap-1 flex-wrap">
+                              {proposal.mentor.lanes.map((lane, li) => (
+                                <span key={lane} className="inline-flex items-center gap-0.5">
+                                  {li > 0 && <span className="mr-0.5">/</span>}
+                                  <OfficialLaneIcon role={lane} className="w-3 h-3" />
+                                  <span>{lane}</span>
+                                </span>
+                              ))}
                             </div>
                           </div>
                         </div>

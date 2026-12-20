@@ -30744,3 +30744,16 @@ AI戦術コーチ（`05_PILOT/src/app/api/coach/ask/route.ts`）に動的RAG検�
 - **検証結果**:
   - `node --test 04_PORTAL/src/lib/__tests__/*.test.mjs`: 1/1件 PASS。
   - `04_PORTAL/src/lib/__tests__/*.test.ts` は `tsx --test` 前提のため `node --test` 単体ではモジュール解決エラー（`ERR_UNSUPPORTED_DIR_IMPORT` 等）。
+
+### 2026-12-20 Portal 絵文字レーンラベルの OfficialLaneIcon 統一
+- **変更ファイル**:
+  - `04_PORTAL/src/app/balancer/_parts/PlayerListTable.tsx`: 希望ロールフィルターボタンに `OfficialLaneIcon` を追加
+  - `04_PORTAL/src/app/mentorship/MentorshipHubPanel.tsx`: `LANE_FILTERS` の絵文字を `OfficialLaneIcon` に置換
+  - `04_PORTAL/src/app/mentorship/MentorshipProfileModal.tsx`: `AVAILABLE_LANES` の絵文字を `OfficialLaneIcon` に置換し、表示ラベルを `JG` / `SUP` に統一（内部IDは後方互換のため維持）
+  - `04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx`: 後輩・先輩のレーン表示の `🛡️` 絵文字を `OfficialLaneIcon` に置換
+  - `04_PORTAL/src/app/player/[id]/page.tsx`: グラフ凡例（`TOP`〜`SUP`）の絵文字を `OfficialLaneIcon` に置換
+- **テスト結果**: `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` パス（1/1）
+- **再利用可能な3行ナレッジ**:
+  1. `OfficialLaneIcon` は `TOP/JG/MID/ADC/SUP` だけでなく `JUNGLE/BOT/SUPPORT` も内部で正規化するため、DB保存値（`id`）を変更せずにUIだけ統一できる。
+  2. メンター画面のプロフィールモーダルでは `id` を `'JUNGLE'` 等で維持しつつ `label` のみ `'JG'` にすることで既存データとの互換性を保てる。
+  3. `[要検証]` ARAMローテーション画面の該当ファイルパス特定および `npm run build` / `tsx` テストの実行確認。

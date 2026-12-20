@@ -9,6 +9,7 @@ import { getChampIcon } from '../../lib/ddragonClient';
 import { DURATION_OPTIONS } from '../../lib/mentorshipConstants';
 import { Search, Plus, X, Sparkles, Volume2, Video, Swords, BookOpen, Clock, Shield, Check, Users } from 'lucide-react';
 import { toast } from '../../components/Toaster';
+import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 
 interface MentorshipProfileModalProps {
   isOpen: boolean;
@@ -25,11 +26,11 @@ interface MentorshipProfileModalProps {
 }
 
 const AVAILABLE_LANES = [
-  { id: 'TOP', label: '🛡️ TOP' },
-  { id: 'JUNGLE', label: '🌲 JUNGLE' },
-  { id: 'MID', label: '⚡ MID' },
-  { id: 'BOT', label: '🏹 BOT' },
-  { id: 'SUPPORT', label: '💖 SUPPORT' },
+  { id: 'TOP', label: 'TOP' },
+  { id: 'JUNGLE', label: 'JG' },
+  { id: 'MID', label: 'MID' },
+  { id: 'BOT', label: 'BOT' },
+  { id: 'SUPPORT', label: 'SUP' },
 ];
 
 const RANKS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER', 'UNRANKED'];
@@ -570,7 +571,10 @@ export function MentorshipProfileModal({
                             : 'bg-background border-border text-foreground-subtle hover:bg-surface-subtle'
                         }`}
                       >
-                        {lane.label}
+                        <span className="inline-flex items-center gap-1.5">
+                          <OfficialLaneIcon role={lane.id} className="w-3.5 h-3.5" />
+                          <span>{lane.label}</span>
+                        </span>
                       </button>
                     );
                   })}

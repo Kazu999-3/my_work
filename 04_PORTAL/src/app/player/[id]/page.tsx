@@ -1799,11 +1799,11 @@ export default function PlayerMyPage() {
                           <div className="flex flex-wrap items-center justify-center gap-2 text-[10px]">
                             {([
                               ['TOTAL', '👑 総合', '#06b6d4'],
-                              ['TOP', '⚔️ TOP', '#3b82f6'],
-                              ['JG', '🌲 JG', '#10b981'],
-                              ['MID', '⚡ MID', '#f59e0b'],
-                              ['ADC', '🏹 ADC', '#f43f5e'],
-                              ['SUP', '🛡️ SUP', '#a855f7'],
+                              ['TOP', 'TOP', '#3b82f6'],
+                              ['JG', 'JG', '#10b981'],
+                              ['MID', 'MID', '#f59e0b'],
+                              ['ADC', 'ADC', '#f43f5e'],
+                              ['SUP', 'SUP', '#a855f7'],
                             ] as const).map(([l, name, col]) => {
                               const isSelected = activeLane === l;
                               const laneMmr = l === 'TOTAL' ? player?.mmr : player?.[`mmr_${l.toLowerCase()}`];
@@ -1820,6 +1820,7 @@ export default function PlayerMyPage() {
                                   title={`${name}の推移を強調表示します`}
                                 >
                                   <span className="w-3 h-1 rounded-full inline-block" style={{ backgroundColor: col }} />
+                                  {l !== 'TOTAL' && <OfficialLaneIcon role={l} className="w-3 h-3" />}
                                   <span>{name}</span>
                                   {laneMmr && (
                                     <span className="text-[9px] opacity-75 font-normal">({laneMmr})</span>

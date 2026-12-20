@@ -15,6 +15,7 @@ import { Spinner } from "../../../components/Feedback";
 import { RoleIcon, LaneBadge, getGroup } from "./helpers";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { OfficialRankEmblemIcon } from "../../../components/OfficialRankEmblemIcon";
+import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 import { getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
 
 // 参加者リスト（フィルター・表・行ごとの設定）
@@ -125,7 +126,8 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                     onClick={() => setRoleFilter(roleFilter === role ? null : role)}
                     className={`px-2.5 py-1.5 rounded-md font-bold transition flex items-center gap-1 ${roleFilter === role ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                   >
-                    {role}
+                    <OfficialLaneIcon role={role} className="w-3.5 h-3.5" />
+                    <span>{role}</span>
                   </button>
                 ))}
               </div>

@@ -12,16 +12,17 @@ import { SecretMatchmakerModal, formatOfferDate } from './SecretMatchmakerModal'
 import { toast } from '../../components/Toaster';
 import { MENTORSHIP_FIRST_PROFILE_BONUS_COINS, COIN_UNIT } from '../../lib/constants/rewards';
 import ScrollToTopButton from '../../components/ScrollToTopButton';
+import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 import { HeartHandshake, Sparkles, Plus, Search, Shield, Award, Users, Swords, BookOpen, MessageSquare, Rocket, Leaf, Star, ExternalLink, RefreshCw } from 'lucide-react';
 
 
 const LANE_FILTERS = [
   { id: 'ALL', label: '🌐 全て' },
-  { id: 'TOP', label: '🛡️ TOP' },
-  { id: 'JUNGLE', label: '🌲 JG' },
-  { id: 'MID', label: '⚡ MID' },
-  { id: 'BOT', label: '🏹 BOT' },
-  { id: 'SUPPORT', label: '💖 SUP' },
+  { id: 'TOP', label: 'TOP' },
+  { id: 'JUNGLE', label: 'JG' },
+  { id: 'MID', label: 'MID' },
+  { id: 'BOT', label: 'BOT' },
+  { id: 'SUPPORT', label: 'SUP' },
 ];
 
 export default function MentorshipHubPanel() {
@@ -1122,13 +1123,14 @@ export default function MentorshipHubPanel() {
                   key={f.id}
                   type="button"
                   onClick={() => setLaneFilter(f.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-black transition shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-black transition shrink-0 cursor-pointer flex items-center gap-1 ${
                     laneFilter === f.id
                       ? 'bg-stone-900 text-white dark:bg-primary-600 shadow-xs'
                       : 'bg-surface-subtle hover:bg-surface-hover text-muted'
                   }`}
                 >
-                  {f.label}
+                  {f.id !== 'ALL' && <OfficialLaneIcon role={f.id} className="w-3.5 h-3.5" />}
+                  <span>{f.label}</span>
                 </button>
               ))}
             </div>
