@@ -1,5 +1,27 @@
 ## 📅 2026-12-20（日）
 
+### 🎨 【04_PORTAL】ProfileModal.tsx のランク・MMRアイコン統一（12:52 JST）
+
+**概要**:
+Portal 内のランク・レーン表示統一の一環として、[`04_PORTAL/src/app/ktm-admin/ProfileModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/ProfileModal.tsx) のソロ最高ランク表示に `OfficialRankEmblemIcon`、内部MMR表示に `RankMedalIcon` を適用した。
+
+**変更内容**:
+1. [`04_PORTAL/src/app/ktm-admin/ProfileModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/ProfileModal.tsx):
+   - ソロ最高ランク（`player.highest_rank`）のバッジに `<OfficialRankEmblemIcon rank={player.highest_rank} size={14} />` を追加。
+   - 内部MMR（`player.mmr`）のバッジに `<RankMedalIcon rank={getKtmRank(player.mmr || 1200).name} size={14} />` を追加。
+   - （レーン表示は `OfficialLaneIcon` へ移行済みであることを確認）
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1件パスを確認。
+- `git diff 04_PORTAL/src/app/ktm-admin/ProfileModal.tsx` で差分を確認。`git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 管理画面モーダル（`ProfileModal.tsx`）のようにテキストのみでランク・MMRを表示していた箇所も、`OfficialRankEmblemIcon` と `RankMedalIcon` を揃えることで他ページと視覚的統一が取れる。
+2. 内部MMRからランク名を取得する際は `getKtmRank(mmr).name` を `RankMedalIcon` に渡す。
+3. `[要検証]` `04_PORTAL` で `npx tsc --noEmit` を実行し、型エラーがないことを最終確認する。
+
+---
+
 ### 🛠️ 【04_PORTAL】PlayerSettingsPanel.tsx の型エラー修正（12:26 JST）
 
 **概要**:

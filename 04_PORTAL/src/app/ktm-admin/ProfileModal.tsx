@@ -13,6 +13,9 @@ interface ProfileModalProps {
 }
 
 import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
+import { OfficialRankEmblemIcon } from "../../components/OfficialRankEmblemIcon";
+import { RankMedalIcon } from "../../components/RankMedalIcon";
+import { getKtmRank } from "../../lib/mmr";
 
 const roleIcons: Record<string, any> = {
   TOP: <OfficialLaneIcon role="TOP" className="w-5 h-5 text-primary-700" />,
@@ -94,11 +97,13 @@ export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSy
                     <span>{reSyncingPlayerId === player.id ? '同期中...' : 'Riot再同期'}</span>
                   </button>
                 )}
-                <span className="bg-primary-100 text-primary-700 border border-primary-edge-soft px-2 py-0.5 rounded text-xs font-bold">
-                  {player.highest_rank || "UNRANKED"}
+                <span className="inline-flex items-center gap-1 bg-primary-100 text-primary-700 border border-primary-edge-soft px-2 py-0.5 rounded text-xs font-bold">
+                  <OfficialRankEmblemIcon rank={player.highest_rank} size={14} />
+                  <span>{player.highest_rank || "UNRANKED"}</span>
                 </span>
-                <span className="bg-primary-100 text-primary-700 border border-primary-edge-soft px-2 py-0.5 rounded text-xs font-bold">
-                  MMR: {player.mmr || 1200}
+                <span className="inline-flex items-center gap-1 bg-primary-100 text-primary-700 border border-primary-edge-soft px-2 py-0.5 rounded text-xs font-bold">
+                  <RankMedalIcon rank={getKtmRank(player.mmr || 1200).name} size={14} />
+                  <span>MMR: {player.mmr || 1200}</span>
                 </span>
                 {(() => {
                   const totalG = player.total_games ?? player.games ?? player.metadata?.games ?? stats?.totalMatches ?? 0;
