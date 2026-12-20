@@ -1,5 +1,33 @@
 ## 📅 2026-12-20（日）
 
+### 🌲 【05_PILOT】試合後レビュー判定へのジャングル実戦チェックリスト組み込み（22:24 JST）
+
+**概要**:
+Pilot の試合後レビュー判定（[`05_PILOT/src/lib/tacticVerifier.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/tacticVerifier.ts)）に、Riot Match-V5 Timeline の実データで測定可能なジャングル実戦チェックリスト基準を組み込み、[`TacticScoreCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/TacticScoreCard.tsx) の画面・レビュー本文へ接続した。
+
+**実装内容（実データで測れる数値判定）**:
+1. **オブジェクト前の視界準備（`jg_objective_vision_prep`）**:
+   - `ELITE_MONSTER_KILL`（ドラゴン/バロン/ヘラルド/ヴォイドグラブ）発生の90秒前〜発生時刻に味方の `WARD_PLACED` イベントが存在した割合を算出し、50%以上（または対象オブジェクト0件）で達成と判定。
+2. **勝ち側での反対側ファーム回避（`jg_winning_side_discipline`）**:
+   - 14分以降のフレームで味方チームがゴールドリード中（`myTeamGold > enemyTeamGold`）かつ、直近3分以内のオブジェクト位置と逆サイド（`y - x` の符号が逆）でジャングルCSが増加した分数（フレーム数）を計測し、2分以下で達成と判定。
+3. **総合スコア正規化 ＆ テスト追加**:
+   - ルール数増加に伴い、総合スコアを100点満点に正規化。[`05_PILOT/src/lib/__tests__/tacticVerifier.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/tacticVerifier.test.ts) にジャングル用テストケースを追加。
+
+**実データで測れないため未実装とした項目と理由**:
+- **オブジェクト40秒前に味方レーンが押し出していたか**: Riot Match-V5 Timeline にはミニオンウェーブの位置データが存在せず、また `WARD_PLACED` にも設置座標が含まれないため、ウェーブ押し出し状況の正確な判定は不可。
+- **HP半分以下で追わない（オーバーターン回避）**: `CHAMPION_KILL` / `ELITE_MONSTER_KILL` イベント発生瞬間のプレイヤーHPが Timeline イベントに含まれず、`participantFrames` のHPも1分間隔のスナップショットしかないため、キル/オブジェクト直後のHP50%以下判定は正確に測れない。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`npm test` / `tsc` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. Riot Match-V5 Timeline では「ミニオンウェーブ位置」「ワード設置座標」「イベント瞬間のHP」が取得できないため、これらに依存する判定は無理に近似せず対象外とするのが安全。
+2. `verifyMatchTactics` の総合スコアを `rules.length * 25` で正規化することで、ロール別ルール追加時も100点満点評価と既存テストを両立できる。
+3. `[要検証]` `05_PILOT` で `npm test`（`tsx --test src/lib/__tests__/*.test.ts`）を実行し、`tacticVerifier.test.ts` がパスすることを確認する。
+
+---
+
 ### 🎨 【04_PORTAL】ソロ最高ランクの文字表示化 ＆ 内部MMRランクのKメダル統一（17:35 JST）
 
 **概要**:

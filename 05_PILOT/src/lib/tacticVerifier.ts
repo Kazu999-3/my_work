@@ -183,9 +183,121 @@ export function verifyMatchTactics(
   });
 
   // ============================================================
-  // 総合スコア計算
+  // ルール5 & 6（ジャングル専用）: 実戦チェックリスト基準
   // ============================================================
-  const totalScore = rules.reduce((sum, r) => sum + r.scoreImpact, 0);
+  const isJungle =
+    participant.teamPosition === 'JUNGLE' ||
+    participant.individualPosition === 'JUNGLE' ||
+    participant.lane === 'JUNGLE';
+
+  if (isJungle) {
+    const myTeamId = participant.teamId;
+    const teammateIds = new Set<number>(
+      participants
+        .map((p: any, idx: number) => ({
+          teamId: p.teamId,
+          pid:
+            typeof p.participantId === 'number'
+              ? p.participantId
+              : (timelineParticipants.find((tp: any) => tp.puuid === p.puuid)?.participantId ?? idx + 1),
+        }))
+        .filter((x) => x.teamId === myTeamId)
+        .map((x) => x.pid)
+    );
+
+    const allEvents = frames.flatMap((f: any) => f.events || []);
+    const objectiveEvents = allEvents.filter(
+      (ev: any) =>
+        ev.type === 'ELITE_MONSTER_KILL' &&
+        ['DRAGON', 'BARON_NASHOR', 'RIFTHERALD', 'HORDE'].includes(ev.monsterType)
+    );
+    const allyWardEvents = allEvents.filter(
+      (ev: any) => ev.type === 'WARD_PLACED' && teammateIds.has(ev.creatorId)
+    );
+
+    // ルール5: オブジェクト前の視界準備（90秒前〜発生時刻に味方ワード設置があるか）
+    // ※ウェーブ押し出し状況・ワード設置座標はTimelineに存在しないため視界準備アクションのみ計測
+    let preppedObjectives = 0;
+    for (const obj of objectiveEvents) {
+      const hasPrepWard = allyWardEvents.some(
+        (w: any) => w.timestamp >= obj.timestamp - 90_000 && w.timestamp <= obj.timestamp
+      );
+      if (hasPrepWard) preppedObjectives++;
+    }
+
+    const objTotal = objectiveEvents.length;
+    const objVisionComplied = objTotal === 0 || preppedObjectives / objTotal >= 0.5;
+    rules.push({
+      id: 'jg_objective_vision_prep',
+      category: 'OBJECTIVE',
+      title: 'オブジェクト前の視界準備（40秒前セットアップ）',
+      description: 'ジャングル実戦基準：ドラゴン/バロン等の前に味方が視界ワードを準備できたか',
+      complied: objVisionComplied,
+      scoreImpact: objVisionComplied ? 25 : 10,
+      evidence:
+        objTotal === 0
+          ? '対象オブジェクト戦なし（基準クリア扱い）'
+          : `オブジェクト ${objTotal}回中 ${preppedObjectives}回で事前視界準備を確認（達成率 ${Math.round((preppedObjectives / objTotal) * 100)}%）`,
+    });
+
+    // ルール6: 勝ち側で反対側ファームしない（ゴールドリード時にオブジェクトと逆サイドでファームした時間）
+    let oppositeFarmMinutes = 0;
+    let prevJgCs: number | null = null;
+    for (let m = 0; m < frames.length; m++) {
+      const pFrames = frames[m].participantFrames || {};
+      const myFrame = pFrames[String(participantId)];
+      if (!myFrame) continue;
+
+      const curJgCs = myFrame.jungleMinionsKilled || 0;
+      const didJgFarm = prevJgCs !== null && curJgCs > prevJgCs;
+      prevJgCs = curJgCs;
+
+      if (m < 14 || !didJgFarm || !myFrame.position) continue;
+
+      let myTeamGold = 0;
+      let enemyTeamGold = 0;
+      for (const [pidStr, pf] of Object.entries<any>(pFrames)) {
+        const pidNum = Number(pidStr);
+        if (teammateIds.has(pidNum)) myTeamGold += pf.totalGold || 0;
+        else enemyTeamGold += pf.totalGold || 0;
+      }
+
+      if (myTeamGold <= enemyTeamGold) continue;
+
+      // 直近のオブジェクトイベント（前後3分以内）を探し、そのサイドと逆側にいるか判定
+      const frameTs = frames[m].timestamp ?? m * 60_000;
+      const nearObj = objectiveEvents.find(
+        (ev: any) => Math.abs(ev.timestamp - frameTs) <= 180_000 && ev.position
+      );
+      if (nearObj && nearObj.position) {
+        const objTopSide = nearObj.position.y - nearObj.position.x > 0;
+        const myTopSide = myFrame.position.y - myFrame.position.x > 0;
+        if (objTopSide !== myTopSide) {
+          oppositeFarmMinutes++;
+        }
+      }
+    }
+
+    const winningSideComplied = oppositeFarmMinutes <= 2;
+    rules.push({
+      id: 'jg_winning_side_discipline',
+      category: 'FARMING',
+      title: '勝ち側での反対側ファーム回避',
+      description: 'ジャングル実戦基準：ゴールドリード時にオブジェクトと逆サイドで孤立ファームしない',
+      complied: winningSideComplied,
+      scoreImpact: winningSideComplied ? 25 : 0,
+      evidence: winningSideComplied
+        ? `ゴールドリード時のオブジェクト逆側ファーム: ${oppositeFarmMinutes}分（許容範囲内）`
+        : `ゴールドリード時にオブジェクト逆側で ${oppositeFarmMinutes}分間ファームを検出。有利時はオブジェクト側へ寄せる意識を。`,
+    });
+  }
+
+  // ============================================================
+  // 総合スコア計算（ルール数に関わらず100点満点に正規化）
+  // ============================================================
+  const rawScore = rules.reduce((sum, r) => sum + r.scoreImpact, 0);
+  const maxScore = Math.max(1, rules.length * 25);
+  const totalScore = Math.round((rawScore / maxScore) * 100);
   let rating: TacticVerificationReport['rating'] = 'POOR';
   if (totalScore >= 90) rating = 'PERFECT';
   else if (totalScore >= 70) rating = 'GOOD';
