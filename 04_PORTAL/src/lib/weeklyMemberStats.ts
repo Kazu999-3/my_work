@@ -18,6 +18,7 @@ export interface WeeklyMatchInput {
 export interface WeeklyParticipantInput {
   match_id: string | number;
   player_name: string;
+  player_discord_id?: string | null;
   team?: string | null;
   mmr_delta?: number | null;
 }
@@ -63,25 +64,20 @@ export function buildWeeklyMemberStats(params: {
     const t = new Date(m.created_at).getTime();
     if (!Number.isFinite(t) || t < cutoffMs) continue;
     if (m.winning_team === 'DRAW') continue;
+    const matchType = String(m.match_type || 'NORMAL').trim().toUpperCase();
+    if (matchType !== 'NORMAL') continue;
     recentMatchMap.set(String(m.id), m);
   }
 
-  const aggMap = new Map<
-    string,
-    { games: number; wins: number; losses: number; mmrDeltaSum: number; hasMmrDelta: boolean }
-  >();
+  type Agg = { games: number; wins: number; losses: number; mmrDeltaSum: number; hasMmrDelta: boolean };
+  const aggByDiscordId = new Map<string, Agg>();
+  const aggByNameLower = new Map<string, Agg>();
 
-  for (const p of participants) {
-    const match = recentMatchMap.get(String(p.match_id));
-    if (!match) continue;
-
-    const name = String(p.player_name || '').trim();
-    if (!name) continue;
-
-    let agg = aggMap.get(name);
+  const addToAgg = (map: Map<string, Agg>, key: string, p: WeeklyParticipantInput, match: WeeklyMatchInput) => {
+    let agg = map.get(key);
     if (!agg) {
       agg = { games: 0, wins: 0, losses: 0, mmrDeltaSum: 0, hasMmrDelta: false };
-      aggMap.set(name, agg);
+      map.set(key, agg);
     }
 
     agg.games += 1;
@@ -100,12 +96,43 @@ export function buildWeeklyMemberStats(params: {
       agg.mmrDeltaSum += p.mmr_delta;
       agg.hasMmrDelta = true;
     }
+  };
+
+  for (const p of participants) {
+    const match = recentMatchMap.get(String(p.match_id));
+    if (!match) continue;
+
+    const discordId = String(p.player_discord_id || '').trim();
+    if (discordId) {
+      addToAgg(aggByDiscordId, discordId, p, match);
+      continue;
+    }
+
+    const nameLower = String(p.player_name || '').trim().toLowerCase();
+    if (nameLower) {
+      addToAgg(aggByNameLower, nameLower, p, match);
+    }
   }
 
   return players
     .filter((pl) => pl.is_active !== false)
     .map((pl) => {
-      const agg = aggMap.get(pl.name);
+      const discordId = String(pl.discord_id || '').trim();
+      const nameLower = String(pl.name || '').trim().toLowerCase();
+      const byId = discordId ? aggByDiscordId.get(discordId) : undefined;
+      const byName = nameLower ? aggByNameLower.get(nameLower) : undefined;
+
+      const agg: Agg | undefined =
+        byId && byName
+          ? {
+              games: byId.games + byName.games,
+              wins: byId.wins + byName.wins,
+              losses: byId.losses + byName.losses,
+              mmrDeltaSum: byId.mmrDeltaSum + byName.mmrDeltaSum,
+              hasMmrDelta: byId.hasMmrDelta || byName.hasMmrDelta,
+            }
+          : byId || byName;
+
       const currentMmr = typeof pl.mmr === 'number' && Number.isFinite(pl.mmr) ? pl.mmr : null;
       const mainLane = normalizeMainLane(pl.role_preferences?.primary);
 

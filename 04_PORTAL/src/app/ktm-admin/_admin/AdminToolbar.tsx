@@ -1,6 +1,7 @@
 "use client";
 
-import { Users, RefreshCw, Filter, X, Zap, PartyPopper, UserPlus, Shield } from "lucide-react";
+import Link from "next/link";
+import { Users, RefreshCw, Filter, X, Zap, PartyPopper, UserPlus, Shield, TrendingUp } from "lucide-react";
 
 // 名簿タブの見出し・検索・自動保存の状態・操作ボタン（お祭り参加+1 / 自己紹介取込 / Discord & Riot同期 / 全員メンテ）
 export default function AdminToolbar({
@@ -158,6 +159,16 @@ export default function AdminToolbar({
             🛡️ ロール設定
           </button>
         )}
+
+        {/* 📈 直近7日間成績リンク */}
+        <Link
+          href="/ktm-admin/weekly-stats"
+          className="flex items-center gap-2 px-4 py-2 rounded-lg font-bold transition border text-xs shadow-sm bg-surface hover:bg-black/5 text-foreground border-border cursor-pointer"
+          title="直近7日間のメンバー別成績とMMR増減を確認します"
+        >
+          <TrendingUp className="h-4 w-4 text-primary-500" />
+          📈 直近7日間成績
+        </Link>
 
         {/* ローディング強制解除ボタン（通信中のみ表示される救済策） */}
         {(syncingDiscord || syncingMaintenance || processingIntros || saving) && (

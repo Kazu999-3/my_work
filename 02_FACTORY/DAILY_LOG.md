@@ -1,5 +1,33 @@
 ## 📅 2026-12-20（日）
 
+### 🔧 【04_PORTAL/ktm-admin】weekly-stats 集計定義・UI・ダッシュボード導線の修正（10:00 JST）
+
+**概要**:
+管理者用ページ（`/ktm-admin/weekly-stats`）の集計定義とUI表示を4点修正し、管理ダッシュボードからの導線を追加した。
+
+**修正内容**:
+1. **通常戦（NORMAL）のみに絞り込み**:
+   - [`04_PORTAL/src/lib/weeklyMemberStats.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/weeklyMemberStats.ts): `buildWeeklyMemberStats` 内で `match_type` が `NORMAL`（未設定含む）以外の試合（`EVENT` / `TOURNAMENT` 等）を除外。
+2. **開始MMR表示の削除（MMR増減合計と現在MMRのみ表示）**:
+   - [`04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx): 列見出しを「MMR増減 / 現在MMR」に変更し、`startMmr → currentMmr` 表記を廃止して `現在 ${m.currentMmr}` のみ表示。
+3. **参加者の名寄せを既存方式（Discord ID優先＋名前小文字フォールバック）に統一**:
+   - [`04_PORTAL/src/app/api/admin/weekly-stats/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/weekly-stats/route.ts): `ktm_match_participants` の取得カラムに `player_discord_id` を追加。
+   - [`04_PORTAL/src/lib/weeklyMemberStats.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/weeklyMemberStats.ts): `player_discord_id` 優先で集計し、未設定の場合は `player_name` の小文字でフォールバック名寄せして合算するよう変更。
+   - [`04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts): 通常戦フィルタと Discord ID / 名前小文字フォールバック名寄せのテストケースを追加。
+4. **管理ダッシュボードへのリンク追加**:
+   - [`04_PORTAL/src/app/ktm-admin/_admin/AdminToolbar.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/_admin/AdminToolbar.tsx): `/ktm-admin/weekly-stats` への「📈 直近7日間成績」リンクボタンを追加。
+
+**検証結果**:
+- 許可コマンド制約（`node --test` / `node --check`）では TypeScript ファイルの拡張子なしインポートおよび `export type` 構文が非対応のため実行不可（`ERR_MODULE_NOT_FOUND` / `SyntaxError`）。
+- `git status --short` で対象ファイルの変更を確認済み。`git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. `ktm_match_participants` の名寄せは `player_discord_id` 優先＋`player_name.trim().toLowerCase()` フォールバックを基本とする。
+2. `04_PORTAL` のテストは `tsx --test` 前提のため、素の `node --test` では拡張子なし TS インポートが解決できない。
+3. `[要検証]` `04_PORTAL` で `npm test`（`tsx --test`）および `npx tsc --noEmit` を実行し、追加テストを含む全テストと型チェックが通ることを確認する。
+
+---
+
 ### 🔧 【04_PORTAL/ktm-admin】weekly-stats の TypeScript 型エラー修正（09:55 JST）
 
 **概要**:
