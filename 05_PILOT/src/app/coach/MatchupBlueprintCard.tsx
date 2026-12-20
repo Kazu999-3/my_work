@@ -11,6 +11,7 @@ import { localizeCoachText } from '@/lib/localizeCoachText';
 import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
 import ChampSelect from './ChampSelect';
+import ChampionSkillsStrip from './ChampionSkillsStrip';
 import { buildPregameLaneObjectiveBriefing } from '@/lib/lanePriorityCalculator';
 import { suggestPregameMissionFromWeaknesses } from '@/lib/missionLoop';
 
@@ -326,6 +327,67 @@ export default function MatchupBlueprintCard({
         {/* SPEC 54: 定番対面を入力欄直下へ配置 */}
         {presetsBar}
       </div>
+
+      {/* 1.5. 対面対策サマリーカード（Vallheimガイド構成参考：相性・勝ち筋・警戒ポイント） */}
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-md space-y-3">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-emerald-400" />
+            <h3 className="text-xs font-black text-white">
+              対面対策カード（{getChampionJaName(myChamp)} vs {getChampionJaName(enemyChamp)}）
+            </h3>
+          </div>
+          <span
+            className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+              rejected?.is_enemy_counter
+                ? 'bg-rose-950/70 text-rose-300 border-rose-700/70'
+                : rejected?.counter_champions
+                ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
+                : 'bg-zinc-950 text-zinc-400 border-zinc-700'
+            }`}
+          >
+            {rejected?.is_enemy_counter
+              ? '相性: 不利・要警戒'
+              : rejected?.counter_champions
+              ? '相性: 標準'
+              : '相性: データなし'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+          <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
+            <span className="text-[10px] font-bold text-emerald-400 block">勝ち筋（Win Condition）</span>
+            <p className="text-[11px] text-zinc-200 leading-relaxed">
+              {blueprint.phases?.[0]?.win_trigger
+                ? localizeCoachText(blueprint.phases[0].win_trigger)
+                : 'データなし'}
+            </p>
+          </div>
+          <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
+            <span className="text-[10px] font-bold text-amber-400 block">序盤の立ち回り指針</span>
+            <p className="text-[11px] text-zinc-200 leading-relaxed line-clamp-3">
+              {blueprint.phases?.[0]?.action
+                ? localizeCoachText(splitActionAndReason(blueprint.phases[0].action).action)
+                : 'データなし'}
+            </p>
+          </div>
+          <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
+            <span className="text-[10px] font-bold text-rose-400 block">警戒ポイント・弱み</span>
+            <p className="text-[11px] text-zinc-200 leading-relaxed line-clamp-3">
+              {rejected?.matchup_memo
+                ? localizeCoachText(rejected.matchup_memo)
+                : rejected?.weaknesses
+                ? localizeCoachText(rejected.weaknesses)
+                : 'データなし'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 1.6. 対面チャンピオンスキル一覧（comaneci LoLOverlay参考） */}
+      {enemyChamp && (
+        <ChampionSkillsStrip championId={enemyChamp} label="対面スキル一覧" />
+      )}
 
       {/* 2. 3段階フェーズ別 戦術手順書 */}
       {/* 2. 結論3点（初期表示は結論のみ・序盤〜終盤の長文詳細は折りたたみ） */}

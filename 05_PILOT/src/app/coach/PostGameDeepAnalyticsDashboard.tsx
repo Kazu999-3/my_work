@@ -23,6 +23,10 @@ import type { FightVerificationReport } from '@/lib/fightPositionVerifier';
 import type { ObjectiveConversionResult } from '@/lib/objectiveConversion';
 import type { ObjectiveContestEvaluation, EarlyLaneDeaths15m } from '@/lib/coachReviewGrounding';
 import FightVerificationCard from './FightVerificationCard';
+import PostGameGoldAndBuildCard, {
+  type GoldTimelinePoint,
+  type BuildOrderItem,
+} from './PostGameGoldAndBuildCard';
 
 // 試合後: 詳細分析（2026-10-05 全面見直し）
 // 旧版はリコールのテンポ損失・ワード監査の採点・ランク水準ラベル・「最重要改善アクション」など、
@@ -116,6 +120,8 @@ interface PostGameData {
   objective_conversion?: ObjectiveConversionResult | null;
   objective_contests?: ObjectiveContestEvaluation[];
   early_lane_deaths_15m?: EarlyLaneDeaths15m | null;
+  build_order?: BuildOrderItem[] | null;
+  gold_timeline?: GoldTimelinePoint[] | null;
 }
 
 interface PostGameDashboardProps {
@@ -682,6 +688,11 @@ export default function PostGameDeepAnalyticsDashboard({
 
       {activeTab === 'core' && (
         <div className="space-y-3">
+          <PostGameGoldAndBuildCard
+            goldTimeline={data.gold_timeline}
+            buildOrder={data.build_order}
+            ddragonPatch={data.ddragon_patch}
+          />
           <div className="flex justify-end">
             <button
               type="button"

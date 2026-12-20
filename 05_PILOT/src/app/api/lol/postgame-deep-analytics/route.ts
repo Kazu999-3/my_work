@@ -227,13 +227,44 @@ export async function GET(request: NextRequest) {
 
     // ---- コントロールワード購入時刻（ITEM_UNDO を反映） ----
     const controlWardTimes: number[] = [];
+    // ---- 試合後ビルド順（購入タイムライン、ITEM_UNDO 反映） ----
+    const buildOrderRaw: { itemId: number; timestampMs: number }[] = [];
     if (myPid != null) {
       for (const f of frames) {
         for (const ev of f.events || []) {
           if (ev.participantId !== myPid) continue;
-          if (ev.type === 'ITEM_PURCHASED' && ev.itemId === CONTROL_WARD_ITEM_ID) controlWardTimes.push(ev.timestamp);
-          if (ev.type === 'ITEM_UNDO' && ev.beforeId === CONTROL_WARD_ITEM_ID) controlWardTimes.pop();
+          if (ev.type === 'ITEM_PURCHASED' && typeof ev.itemId === 'number' && ev.itemId > 0) {
+            if (ev.itemId === CONTROL_WARD_ITEM_ID) controlWardTimes.push(ev.timestamp);
+            buildOrderRaw.push({ itemId: ev.itemId, timestampMs: ev.timestamp });
+          }
+          if (ev.type === 'ITEM_UNDO' && typeof ev.beforeId === 'number') {
+            if (ev.beforeId === CONTROL_WARD_ITEM_ID) controlWardTimes.pop();
+            for (let i = buildOrderRaw.length - 1; i >= 0; i--) {
+              if (buildOrderRaw[i].itemId === ev.beforeId) {
+                buildOrderRaw.splice(i, 1);
+                break;
+              }
+            }
+          }
         }
+      }
+    }
+
+    // ---- 毎分ゴールド推移（自分 vs 対面） ----
+    const gold_timeline: { minute: number; myGold: number; enemyGold: number | null; goldDiff: number | null }[] = [];
+    if (myPid != null && frames.length > 0) {
+      for (let i = 0; i < frames.length; i++) {
+        const pfMe = frames[i]?.participantFrames?.[myPid];
+        if (!pfMe || typeof pfMe.totalGold !== 'number') continue;
+        const pfEnemy = enemyPid != null ? frames[i]?.participantFrames?.[enemyPid] : null;
+        const myGold = pfMe.totalGold;
+        const enemyGold = pfEnemy && typeof pfEnemy.totalGold === 'number' ? pfEnemy.totalGold : null;
+        gold_timeline.push({
+          minute: Math.round((frames[i].timestamp || i * 60000) / 60000),
+          myGold,
+          enemyGold,
+          goldDiff: enemyGold != null ? myGold - enemyGold : null,
+        });
       }
     }
 
@@ -289,6 +320,13 @@ export async function GET(request: NextRequest) {
       }
     }
     const ddragon_patch = await getLatestPatch().catch(() => null);
+
+    const build_order = buildOrderRaw.map((b) => ({
+      itemId: b.itemId,
+      name: (itemMeta as any)?.[b.itemId]?.name || `アイテム #${b.itemId}`,
+      timestampMs: b.timestampMs,
+      timeStr: fmtTs(b.timestampMs),
+    }));
 
     const allies_troll_analysis = detectAlliesTroll(match.participants, puuid, match.gameDuration);
 
@@ -393,6 +431,8 @@ export async function GET(request: NextRequest) {
       early_lane_deaths_15m,
       path_map,
       ddragon_patch,
+      build_order,
+      gold_timeline,
     });
   } catch (error: any) {
     console.error('[postgame-deep-analytics] Error:', error);

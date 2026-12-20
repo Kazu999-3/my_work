@@ -1,5 +1,27 @@
 ## 📅 2026-12-21（月）
 
+### 🎮 【05_PILOT】comaneci LoLOverlay ＆ Vallheim Jaxガイド参考の機能取り込み（01:28 JST）
+
+**実装内容**:
+1. **試合後ビルド順表示 ＆ ゴールド差推移チャート（comaneci LoLOverlay参考）**:
+   - [`05_PILOT/src/app/api/lol/postgame-deep-analytics/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/lol/postgame-deep-analytics/route.ts): タイムラインの `ITEM_PURCHASED` / `ITEM_UNDO` から `build_order`（購入時刻付きアイテム順）を、毎分フレームから `gold_timeline`（自分 vs 対面のゴールド差推移）を抽出して返却するよう追加。
+   - [`05_PILOT/src/app/coach/PostGameGoldAndBuildCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameGoldAndBuildCard.tsx): 毎分ゴールド差推移SVGチャート（最大リード・最大ビハインド表示付き）と、購入タイムライン順のビルド表示カードを新規作成し、[`05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx) の `core` タブに接続（データなし時は「データなし」表示）。
+2. **チャンピオンスキル一覧表示（comaneci LoLOverlay参考）**:
+   - [`05_PILOT/src/app/coach/ChampionSkillsStrip.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/ChampionSkillsStrip.tsx): DDragon API から対面チャンピオンの P/Q/W/E/R スキル（アイコン・CD・コスト・説明）を取得して確認できる折りたたみストリップを新規作成。
+3. **対面チャンピオン別の対策カード改善（Vallheim Jaxガイド参考）**:
+   - [`05_PILOT/src/app/coach/MatchupBlueprintCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx): 「結論3点」の上に、相性バッジ・勝ち筋（Win Condition）・序盤の立ち回り指針・警戒ポイント/弱みを構造化した「対面対策カード」と `ChampionSkillsStrip` を追加（未取得項目は「データなし」表示）。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`tsc` / `npm test` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. タイムラインの `ITEM_PURCHASED` と `ITEM_UNDO` を順に処理し、`ITEM_UNDO` 時に直近の `beforeId` を配列から取り除くことで、正確な試合後ビルド購入順を復元できる。
+2. DDragon の `champion/{id}.json`（`ja_JP`）をクライアント側でオンデマンド取得することで、DBスキーマ変更なしに最新の P/Q/W/E/R スキル一覧を表示できる。
+3. `[要検証]` `05_PILOT` で `npx tsc --noEmit` を実行し、今回追加・編集したファイルの型チェックを行う。
+
+---
+
 ### 🤝 【04_PORTAL/mentorship】メンター機能の現状確認 ＆ 未マッチ希望者への声かけ機能実装（01:16 JST）
 
 **現状ソース確認結果**:
