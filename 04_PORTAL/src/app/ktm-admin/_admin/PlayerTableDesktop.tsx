@@ -5,6 +5,7 @@ import { Info, ChevronDown, Settings, RefreshCw } from "lucide-react";
 import { HIGHEST_RANK_OPTIONS, getColorFromRankName } from "../../../lib/mmr";
 import { getPlayerTierBand } from "../../../lib/balancer/tierBand";
 import { RoleIcon, MmrBadgeInput, getColorFromRole, getPlayerExperienceBadge, getRankFromMMR } from "./adminUtils";
+import { RankMedalIcon } from "../../../components/RankMedalIcon";
 
 // 名簿（デスクトップ用の表: 並び替え・出欠・最高Rank・希望/NGレーン・レーン別MMRの展開編集・Discord ID・Riot ID・備考）
 // 2026-10-07: app/ktm-admin/page.tsx（1,885行）から分割。表示内容・動作は分割前と同じ。
@@ -185,13 +186,16 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                         </td>
                         <td className="px-2 py-1.5 text-center text-xs font-bold align-middle">
                           <div className="flex items-center justify-center gap-1.5">
-                            <span>{p.mmr || 1200}</span>
                             {(() => {
                               const r = getRankFromMMR(p.mmr || 1200);
                               return (
-                                <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border border-border shadow-2xs ${r.color}`}>
-                                  {r.tier}
-                                </span>
+                                <>
+                                  <RankMedalIcon rank={r.tier} size={15} title={`KTM内部MMRランク: ${r.tier}`} />
+                                  <span>{p.mmr || 1200}</span>
+                                  <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border border-border shadow-2xs ${r.color}`}>
+                                    {r.tier}
+                                  </span>
+                                </>
                               );
                             })()}
                           </div>

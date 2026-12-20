@@ -8,7 +8,6 @@ import { CHAMPION_JA } from '../../lib/championConstants';
 import { getChampIcon } from '../../lib/ddragonClient';
 import { DURATION_OPTIONS } from '../../lib/mentorshipConstants';
 import { Clock, Sparkles, Zap } from 'lucide-react';
-import { OfficialRankEmblemIcon } from '../../components/OfficialRankEmblemIcon';
 import { LaneBadge } from '../balancer/_parts/helpers';
 
 interface MentorshipCardProps {
@@ -169,7 +168,6 @@ export function MentorshipCard({
             </h3>
             <div className="flex items-center gap-2 text-xs mt-0.5 flex-wrap">
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-black ${rankBadge.bg} ${rankBadge.color} border ${rankBadge.border} shadow-2xs`} title={`Riot公式ランク: ${profile.current_rank || 'UNRANKED'}`}>
-                <OfficialRankEmblemIcon rank={profile.current_rank || 'UNRANKED'} size={13} title={`公式ランク: ${profile.current_rank || 'UNRANKED'}`} />
                 <span>{profile.current_rank || 'UNRANKED'}</span>
               </span>
             </div>

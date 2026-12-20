@@ -13,7 +13,6 @@ interface ProfileModalProps {
 }
 
 import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
-import { OfficialRankEmblemIcon } from "../../components/OfficialRankEmblemIcon";
 import { RankMedalIcon } from "../../components/RankMedalIcon";
 import { getKtmRank } from "../../lib/mmr";
 
@@ -98,7 +97,6 @@ export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSy
                   </button>
                 )}
                 <span className="inline-flex items-center gap-1 bg-primary-100 text-primary-700 border border-primary-edge-soft px-2 py-0.5 rounded text-xs font-bold">
-                  <OfficialRankEmblemIcon rank={player.highest_rank} size={14} />
                   <span>{player.highest_rank || "UNRANKED"}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 bg-primary-100 text-primary-700 border border-primary-edge-soft px-2 py-0.5 rounded text-xs font-bold">

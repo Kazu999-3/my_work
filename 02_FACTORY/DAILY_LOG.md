@@ -1,5 +1,33 @@
 ## 📅 2026-12-20（日）
 
+### 🎨 【04_PORTAL】ソロ最高ランクの文字表示化 ＆ 内部MMRランクのKメダル統一（17:35 JST）
+
+**概要**:
+Portal のランク表示ルールを変更し、ソロ最高ランクはエンブレム画像を廃止してティア名のテキストのみに戻し、内部MMRランク表示は全ページで Kメダル（`RankMedalIcon`）に統一した。
+
+**変更内容**:
+1. **ソロ最高ランクの文字表示化（`OfficialRankEmblemIcon` 削除）**:
+   - [`04_PORTAL/src/app/leaderboard/RosterPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/leaderboard/RosterPanel.tsx)
+   - [`04_PORTAL/src/app/mentorship/MentorshipCard.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/mentorship/MentorshipCard.tsx)
+   - [`04_PORTAL/src/app/ktm-admin/ProfileModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/ProfileModal.tsx)
+   - [`04_PORTAL/src/app/balancer/_parts/PlayerListTable.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/PlayerListTable.tsx)
+   - [`04_PORTAL/src/app/player/[id]/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/player/[id]/page.tsx)
+2. **内部MMRランクの Kメダル（`RankMedalIcon`）統一**:
+   - 既に適用済みの `leaderboard/page.tsx` / `PlayerListTable.tsx` / `ProfileModal.tsx` / `player/[id]/page.tsx` に加え、未適用だった管理画面名簿の2ファイルに `RankMedalIcon` を追加した。
+   - [`04_PORTAL/src/app/ktm-admin/_admin/PlayerTableDesktop.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/_admin/PlayerTableDesktop.tsx): 平均MMR列に `RankMedalIcon` を追加。
+   - [`04_PORTAL/src/app/ktm-admin/_admin/PlayerCardsMobile.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/_admin/PlayerCardsMobile.tsx): MMRバッジに `RankMedalIcon` を追加。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`tsc` / テストは未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. ソロ最高ランクはテキストのみ、内部MMRランクは `RankMedalIcon` と役割を完全に分離したことで、視覚的な混乱を防げる。
+2. 管理画面（`ktm-admin/_admin/PlayerTableDesktop.tsx`・`PlayerCardsMobile.tsx`）のMMR表示にも `RankMedalIcon` を揃えることで、全ページでの統一が完了する。
+3. `[要検証]` `04_PORTAL` で `npx tsc --noEmit` を実行し、型エラーがないことを確認する。
+
+---
+
 ### 🎨 【04_PORTAL】OfficialRankEmblemIcon の公式翼エンブレム画像化 ＆ ランクアイコン統一確認（17:02 JST）
 
 **概要**:

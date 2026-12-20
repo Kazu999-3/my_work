@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Search, User, Trophy, Activity, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { normalizeRole } from "../../lib/roleUtils";
-import { OfficialRankEmblemIcon } from "../../components/OfficialRankEmblemIcon";
 import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
 import { LaneBadge } from "../balancer/_parts/helpers";
 
@@ -179,14 +178,7 @@ export default function RosterPanel() {
                   </div>
 
                   <span className="inline-flex items-center gap-1 text-[10px] font-black text-primary-800 bg-primary-100/70 border border-primary-edge-soft/80 px-2 py-0.5 rounded-lg shrink-0" title={player.highest_rank && player.highest_rank !== "UNRANKED" ? `Riot公式最高ランク: ${player.highest_rank}` : "ランクなし"}>
-                    {player.highest_rank && player.highest_rank !== "UNRANKED" ? (
-                      <>
-                        <OfficialRankEmblemIcon rank={player.highest_rank} size={13} title={`公式最高ランク: ${player.highest_rank}`} />
-                        <span>{player.highest_rank}</span>
-                      </>
-                    ) : (
-                      "ランクなし"
-                    )}
+                    {player.highest_rank && player.highest_rank !== "UNRANKED" ? player.highest_rank : "ランクなし"}
                   </span>
                 </div>
 

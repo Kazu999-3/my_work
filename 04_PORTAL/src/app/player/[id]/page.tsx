@@ -42,7 +42,6 @@ const MiniMmrChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.M
 const MainMmrChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.MainMmrChart), { ssr: false, loading: chartLoading });
 const WinRateChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.WinRateChart), { ssr: false, loading: chartLoading });
 import { KTM_TIERS, getKtmRank } from "../../../lib/mmr";
-import { OfficialRankEmblemIcon } from "../../../components/OfficialRankEmblemIcon";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 import { LaneBadge } from "../../balancer/_parts/helpers";
@@ -981,14 +980,7 @@ export default function PlayerMyPage() {
                     </span>
                     <span className="text-white font-bold font-mono text-xs truncate max-w-[120px] sm:max-w-none">{player.ign || "未登録"}</span>
                     <span className="inline-flex items-center gap-1 text-primary-300 font-extrabold text-[10px] bg-primary-400/20 px-1.5 py-0.5 rounded border border-primary-edge/30 shrink-0" title={player.highest_rank && player.highest_rank !== "UNRANKED" ? `Riot公式最高ランク: ${player.highest_rank}` : "ランクなし"}>
-                      {player.highest_rank && player.highest_rank !== "UNRANKED" ? (
-                        <>
-                          <OfficialRankEmblemIcon rank={player.highest_rank} size={13} title={`公式最高ランク: ${player.highest_rank}`} />
-                          <span>{player.highest_rank}</span>
-                        </>
-                      ) : (
-                        "ランクなし"
-                      )}
+                      {player.highest_rank && player.highest_rank !== "UNRANKED" ? player.highest_rank : "ランクなし"}
                     </span>
                     {opggUrl && (
                       <a

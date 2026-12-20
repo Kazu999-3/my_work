@@ -1,7 +1,8 @@
 "use client";
 
 import { Info, RefreshCw } from "lucide-react";
-import { HIGHEST_RANK_OPTIONS, getColorFromRankName } from "../../../lib/mmr";
+import { HIGHEST_RANK_OPTIONS, getColorFromRankName, getKtmRank } from "../../../lib/mmr";
+import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { getColorFromRole, getPlayerExperienceBadge } from "./adminUtils";
 
 // 名簿（スマホ用カード: 片手で出欠・ロール・最高Rankを編集）
@@ -53,8 +54,9 @@ export default function PlayerCardsMobile({ sortedPlayers, handleInputChange, ha
                         <button onClick={() => setSelectedPlayer(p)} className="text-primary-700 p-1 hover:bg-black/5 rounded">
                           <Info className="w-4 h-4" />
                         </button>
-                        <span className="text-xs font-mono font-black text-primary-900 bg-primary-100 px-2 py-0.5 rounded-lg border border-primary-edge-soft">
-                          MMR {p.mmr || 1200}
+                        <span className="inline-flex items-center gap-1 text-xs font-mono font-black text-primary-900 bg-primary-100 px-2 py-0.5 rounded-lg border border-primary-edge-soft">
+                          <RankMedalIcon rank={getKtmRank(p.mmr || 1200).name} size={13} title={`KTM内部MMRランク: ${getKtmRank(p.mmr || 1200).name}`} />
+                          <span>MMR {p.mmr || 1200}</span>
                         </span>
                       </div>
                     </div>
