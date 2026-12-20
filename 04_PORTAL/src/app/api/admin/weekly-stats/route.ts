@@ -1,0 +1,77 @@
+import { NextResponse } from 'next/server';
+import { verifyAdminSession } from '../../../../lib/adminAuth';
+import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
+import { fetchAllRows } from '../../../../lib/fetchAll';
+import {
+  buildWeeklyMemberStats,
+  type WeeklyMatchInput,
+  type WeeklyParticipantInput,
+  type WeeklyPlayerInput,
+} from '../../../../lib/weeklyMemberStats';
+
+export const dynamic = 'force-dynamic';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export async function GET(req: Request) {
+  const auth = await verifyAdminSession(req);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const nowMs = Date.now();
+    const sevenDaysAgoIso = new Date(nowMs - 7 * DAY_MS).toISOString();
+
+    const [playersRes, matchesRes] = await Promise.all([
+      supabase
+        .from('ktm_players')
+        .select('discord_id, name, mmr, role_preferences, is_active'),
+      supabase
+        .from('ktm_matches')
+        .select('id, created_at, winning_team, match_type')
+        .gte('created_at', sevenDaysAgoIso)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    if (playersRes.error) throw playersRes.error;
+    if (matchesRes.error) throw matchesRes.error;
+
+    const players = (playersRes.data || []) as WeeklyPlayerInput[];
+    const matches = (matchesRes.data || []) as WeeklyMatchInput[];
+    const matchIds = matches.map((m) => m.id);
+
+    let participants: WeeklyParticipantInput[] = [];
+    if (matchIds.length > 0) {
+      const participantsRes = await fetchAllRows<WeeklyParticipantInput>((from, to) =>
+        supabase
+          .from('ktm_match_participants')
+          .select('match_id, player_name, player_discord_id, team, mmr_delta')
+          .in('match_id', matchIds)
+          .order('id')
+          .range(from, to)
+      );
+      if (participantsRes.error) throw participantsRes.error;
+      participants = participantsRes.data || [];
+    }
+
+    const stats = buildWeeklyMemberStats({
+      players,
+      matches,
+      participants,
+      nowMs,
+      days: 7,
+    });
+
+    return NextResponse.json({
+      periodDays: 7,
+      generatedAt: new Date(nowMs).toISOString(),
+      totalMembers: stats.length,
+      activeMembers: stats.filter((s) => s.hasData).length,
+      members: stats,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

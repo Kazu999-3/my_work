@@ -1,0 +1,249 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowUpDown, RefreshCw, Shield, TrendingUp } from "lucide-react";
+import { RankMedalIcon } from "../../../components/RankMedalIcon";
+import { LaneBadge } from "../../balancer/_parts/helpers";
+import { getKtmRank } from "../../../lib/mmr";
+import {
+  sortWeeklyMemberStats,
+  type WeeklyMemberStat,
+  type WeeklySortKey,
+} from "../../../lib/weeklyMemberStats";
+
+interface WeeklyStatsResponse {
+  periodDays: number;
+  generatedAt: string;
+  totalMembers: number;
+  activeMembers: number;
+  members: WeeklyMemberStat[];
+}
+
+export default function WeeklyStatsAdminPage() {
+  const [authLoading, setAuthLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<WeeklyStatsResponse | null>(null);
+  const [sortBy, setSortBy] = useState<WeeklySortKey>("mmr_delta_desc");
+
+  useEffect(() => {
+    fetch("/api/auth/verify", { method: "POST", credentials: "include" })
+      .then((res) => setIsAdmin(res.ok))
+      .catch(() => setIsAdmin(false))
+      .finally(() => setAuthLoading(false));
+  }, []);
+
+  const fetchWeeklyStats = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/weekly-stats", { credentials: "include" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
+      const json: WeeklyStatsResponse = await res.json();
+      setData(json);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "データの取得に失敗しました");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!authLoading && isAdmin) {
+      fetchWeeklyStats();
+    }
+  }, [authLoading, isAdmin]);
+
+  const sortedMembers = useMemo(() => {
+    if (!data?.members) return [];
+    return sortWeeklyMemberStats(data.members, sortBy);
+  }, [data, sortBy]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-foreground-muted">
+        認証状態を確認中...
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 gap-4 text-center">
+        <Shield className="w-10 h-10 text-danger-500" />
+        <h1 className="text-xl font-bold">管理者権限が必要です</h1>
+        <p className="text-sm text-foreground-muted">
+          このページを閲覧するには管理者としてログインしてください。
+        </p>
+        <Link
+          href="/login"
+          className="px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700"
+        >
+          ログインページへ
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <Link
+            href="/ktm-admin"
+            className="inline-flex items-center gap-1.5 text-xs text-foreground-muted hover:text-foreground"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            管理ダッシュボードへ戻る
+          </Link>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <TrendingUp className="w-6 h-6 text-primary-500" />
+            直近7日間のメンバー成績・MMR増減
+          </h1>
+          {data && (
+            <p className="text-xs text-foreground-muted">
+              対象メンバー: {data.totalMembers}名（直近7日間の出場あり: {data.activeMembers}名）
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+            <button
+              type="button"
+              onClick={() => setSortBy("mmr_delta_desc")}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-colors ${
+                sortBy === "mmr_delta_desc"
+                  ? "bg-primary-600 text-white"
+                  : "text-foreground-muted hover:text-foreground"
+              }`}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+              MMR増減の大きい順
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortBy("games_desc")}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-colors ${
+                sortBy === "games_desc"
+                  ? "bg-primary-600 text-white"
+                  : "text-foreground-muted hover:text-foreground"
+              }`}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+              試合数の多い順
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={fetchWeeklyStats}
+            disabled={loading}
+            className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium hover:bg-surface-hover flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            更新
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3 rounded-lg border border-danger-500/40 bg-danger-500/10 text-danger-600 text-sm">
+          {error}
+        </div>
+      )}
+
+      <div className="rounded-xl border border-border bg-surface overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="border-b border-border bg-black/5 text-xs text-foreground-muted">
+            <tr>
+              <th className="py-3 px-4 font-medium">メンバー</th>
+              <th className="py-3 px-3 font-medium">ランク / レーン</th>
+              <th className="py-3 px-3 font-medium text-right">試合数</th>
+              <th className="py-3 px-3 font-medium text-right">勝敗</th>
+              <th className="py-3 px-3 font-medium text-right">勝率</th>
+              <th className="py-3 px-4 font-medium text-right">MMR増減 / 現在MMR</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {loading && !data ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-foreground-muted">
+                  読み込み中...
+                </td>
+              </tr>
+            ) : sortedMembers.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-foreground-muted">
+                  メンバーが見つかりません
+                </td>
+              </tr>
+            ) : (
+              sortedMembers.map((m) => {
+                const rankInfo = m.currentMmr !== null ? getKtmRank(m.currentMmr) : null;
+                const tier = rankInfo?.name ?? "UNRANKED";
+                const deltaClass =
+                  m.mmrDelta === null
+                    ? "text-foreground-muted"
+                    : m.mmrDelta > 0
+                    ? "text-success-600 font-bold"
+                    : m.mmrDelta < 0
+                    ? "text-danger-600 font-bold"
+                    : "text-foreground-muted";
+
+                return (
+                  <tr key={m.discordId || m.name} className="hover:bg-black/[0.02]">
+                    <td className="py-3 px-4 font-medium">{m.name}</td>
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-2">
+                        <RankMedalIcon rank={tier} size={20} />
+                        {m.mainLane ? (
+                          <LaneBadge role={m.mainLane} />
+                        ) : (
+                          <span className="text-xs text-foreground-muted">データなし</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono">
+                      {m.hasData ? `${m.games}戦` : "データなし"}
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono">
+                      {m.hasData && m.wins !== null && m.losses !== null
+                        ? `${m.wins}勝 ${m.losses}敗`
+                        : "データなし"}
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono">
+                      {m.hasData && m.winRate !== null ? `${m.winRate}%` : "データなし"}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono">
+                      {m.hasData && m.mmrDelta !== null ? (
+                        <div className="inline-flex flex-col items-end">
+                          <span className={deltaClass}>
+                            {m.mmrDelta > 0 ? `+${m.mmrDelta}` : m.mmrDelta}
+                          </span>
+                          <span className="text-[11px] text-foreground-muted">
+                            {m.currentMmr !== null ? `現在 ${m.currentMmr}` : "現在MMRなし"}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-foreground-muted">
+                          {m.currentMmr !== null ? `現在 ${m.currentMmr}` : "データなし"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
