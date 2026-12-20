@@ -25,14 +25,6 @@ interface MentorshipCardProps {
   isPendingSent?: boolean;
 }
 
-const LANE_ICONS: Record<string, string> = {
-  TOP: '🛡️ TOP',
-  JUNGLE: '🌲 JG',
-  MID: '⚡ MID',
-  BOT: '🏹 BOT',
-  SUPPORT: '💖 SUP',
-};
-
 export function MentorshipCard({
   profile,
   isMine,

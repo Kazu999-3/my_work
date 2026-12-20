@@ -1,5 +1,51 @@
 ## 📅 2026-12-20（日）
 
+### 🛠️ 【04_PORTAL】PlayerSettingsPanel.tsx の型エラー修正（12:26 JST）
+
+**概要**:
+`OfficialLaneIcon` 統一時に発生していた [`04_PORTAL/src/app/player/PlayerSettingsPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/player/PlayerSettingsPanel.tsx) の3件の型エラー（`Shield` 未定義 ×2、`r.icon` 不在 ×1）を修正した。
+
+**変更内容**:
+1. `lucide-react` からのインポートに `Shield` を復元（ウェルカムバナーの「AIチームバランサー」アイコンおよびヘッダータイトルアイコンで使用）。
+2. `ROLES.filter(...).map((r) => ...)` 内の不要な `const Icon = r.icon;` を削除（アイコン描画は `<OfficialLaneIcon role={r.id} className="w-4 h-4" />` に移行済み）。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1件パスを確認。
+- `git status --short` で変更ファイルを確認。`git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. レーンアイコンを `OfficialLaneIcon` へ置換する際、同じファイル内の別用途（見出し・バナー等）で使われている `Shield` などの汎用アイコンまでインポートから消さないよう注意する。
+2. 配列オブジェクトから `icon` プロパティを削除した際は、`map` 内の `const Icon = r.icon;` のような残存参照も同時に削除する。
+3. `[要検証]` `04_PORTAL` で `npx tsc --noEmit` を実行し、型エラーが解消されていることを最終確認する。
+
+---
+
+### 🎨 【04_PORTAL】Portal内の旧レーンアイコン・絵文字を OfficialLaneIcon に統一（12:30 JST）
+
+**概要**:
+Portal 内で残存していた旧レーンアイコン（Lucide の Shield/Trees/Zap/Target/Heart 等）および絵文字ラベル（🛡️/🌲/⚡/🏹/✨/💖）を [`OfficialLaneIcon`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialLaneIcon.tsx) に統一した。
+
+**変更内容**:
+1. [`04_PORTAL/src/app/ktm-admin/_admin/adminUtils.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/_admin/adminUtils.tsx): `RoleIcon` 内の TOP/JG/MID/ADC/SUP を `OfficialLaneIcon` に置換（`ALL` の `🔀` は維持）。
+2. [`04_PORTAL/src/app/leaderboard/RosterPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/leaderboard/RosterPanel.tsx): 旧 `ROLE_ICONS` マップを削除し、`OfficialLaneIcon`（対象外ロールは `User`）に置換。
+3. [`04_PORTAL/src/app/balancer/components/BalancerStadiumView.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/components/BalancerStadiumView.tsx): `ROLE_ICONS` を `OfficialLaneIcon` に置換。
+4. [`04_PORTAL/src/app/ktm-admin/ProfileModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/ProfileModal.tsx): `roleIcons` を `OfficialLaneIcon` に置換。
+5. [`04_PORTAL/src/app/player/[id]/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/player/[id]/page.tsx): `roleIcons` を `OfficialLaneIcon` に置換。
+6. [`04_PORTAL/src/app/player/PlayerSettingsPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/player/PlayerSettingsPanel.tsx): `ROLES` 選択UIのアイコンを `OfficialLaneIcon` に置換。
+7. [`04_PORTAL/src/app/mentorship/MentorshipCard.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/mentorship/MentorshipCard.tsx): 未使用の旧絵文字マップ `LANE_ICONS` を削除（表示自体は `LaneBadge` へ移行済み）。
+8. [`04_PORTAL/src/app/festival/pick/_parts/CapturePreviewModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/festival/pick/_parts/CapturePreviewModal.tsx) & [`ChampionPoolView.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/festival/pick/_parts/ChampionPoolView.tsx): `roleLabelMap` の絵文字アイコンを `OfficialLaneIcon` に置換。
+
+**検証結果**:
+- `cd 04_PORTAL && node --test src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1件パスを確認。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. Portal のレーン表示は `OfficialLaneIcon`（`currentColor` 対応）へ統一することで、各画面のテーマカラーを維持したまま公式SVGアイコン化できる。
+2. `MentorshipCard.tsx` の `LANE_ICONS` のように、既に `LaneBadge` へ移行済みのファイルに旧定義のデッドコードが残ることがあるため、あわせて整理すると保守性が上がる。
+3. `[要検証]` `04_PORTAL` で `npx tsc --noEmit` およびお祭りピック・ARAMローテーション周辺（今回の検索で見つからなかった画面があれば別途確認）の目視確認を行う。
+
+---
+
 ### 🎨 【04_PORTAL】LaneBadge / RoleIcon を LoL 公式レーンアイコン風 SVG に刷新（11:37 JST）
 
 **概要**:

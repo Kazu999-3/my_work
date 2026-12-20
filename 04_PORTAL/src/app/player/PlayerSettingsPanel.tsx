@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { 
-  Shield, Trees, Zap, Target, Heart, Shuffle, Ban, 
+  Shield, Shuffle, Ban, 
   Save, CheckCircle2, AlertTriangle, RefreshCw, Moon,
   Swords, Users, Snowflake, Coffee, BookOpen, Sparkles,
   Coins, X
 } from "lucide-react";
 import ThemeToggle from "../../components/ThemeToggle";
+import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
 import { getPlayerTierBand, normalizeTierPromotionPref, TIER_BAND_THRESHOLD, type TierPromotionPref } from "../../lib/balancer/tierBand";
 
 interface PlayerSettingsPanelProps {
@@ -16,12 +17,12 @@ interface PlayerSettingsPanelProps {
 }
 
 const ROLES = [
-  { id: "TOP", name: "トップ", icon: Shield, color: "text-primary-600 border-primary-edge-strong/40 bg-primary-500/10" },
-  { id: "JG", name: "ジャングル", icon: Trees, color: "text-success-600 border-success-edge-strong/40 bg-success-500/10" },
-  { id: "MID", name: "ミッド", icon: Zap, color: "text-secondary-600 border-secondary-edge-strong/40 bg-secondary-500/10" },
-  { id: "ADC", name: "ボット(ADC)", icon: Target, color: "text-danger-600 border-danger-edge-strong/40 bg-danger-500/10" },
-  { id: "SUP", name: "サポート", icon: Heart, color: "text-primary-600 border-primary-edge-strong/40 bg-primary-500/10" },
-  { id: "ALL", name: "おまかせ(ALL)", icon: Shuffle, color: "text-muted border-stone-500/40 bg-stone-500/10" },
+  { id: "TOP", name: "トップ", color: "text-primary-600 border-primary-edge-strong/40 bg-primary-500/10" },
+  { id: "JG", name: "ジャングル", color: "text-success-600 border-success-edge-strong/40 bg-success-500/10" },
+  { id: "MID", name: "ミッド", color: "text-secondary-600 border-secondary-edge-strong/40 bg-secondary-500/10" },
+  { id: "ADC", name: "ボット(ADC)", color: "text-danger-600 border-danger-edge-strong/40 bg-danger-500/10" },
+  { id: "SUP", name: "サポート", color: "text-primary-600 border-primary-edge-strong/40 bg-primary-500/10" },
+  { id: "ALL", name: "おまかせ(ALL)", color: "text-muted border-stone-500/40 bg-stone-500/10" },
 ];
 
 const PLAYSTYLE_ITEMS = [
@@ -482,7 +483,6 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
             </div>
 
             {ROLES.filter((r) => r.id !== "ALL").map((r) => {
-              const Icon = r.icon;
               const choice = getLaneChoice(r.id);
               const buttons: { key: LaneChoice; label: string; activeCls: string }[] = [
                 {
@@ -515,7 +515,7 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
                   <div className="sm:col-span-4 flex items-center justify-between sm:justify-start gap-2">
                     <div className="flex items-center gap-2">
                       <span className={`p-1.5 rounded-xl border ${r.color}`}>
-                        <Icon className="w-4 h-4" />
+                        <OfficialLaneIcon role={r.id} className="w-4 h-4" />
                       </span>
                       <span className="text-xs sm:text-sm font-black text-foreground">{r.name}</span>
                     </div>

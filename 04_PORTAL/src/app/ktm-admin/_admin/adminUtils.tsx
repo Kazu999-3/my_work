@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Shield, Trees, Zap, Target, Heart } from "lucide-react";
+import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 import { getKtmRank, calculateInitialMmr } from "../../../lib/mmr";
 import { getPlayerTier } from "../../../lib/playerTier";
 
@@ -71,11 +71,11 @@ export function isValidRiotId(ign: string | undefined | null) {
 export const RoleIcon = ({ role, className = "w-3.5 h-3.5" }: { role: string; className?: string }) => {
   const r = role.toUpperCase();
   switch (r) {
-    case 'TOP': return <Shield className={`${className} text-primary-700`} />;
-    case 'JG': return <Trees className={`${className} text-success-700`} />;
-    case 'MID': return <Zap className={`${className} text-danger-400`} />;
-    case 'ADC': return <Target className={`${className} text-primary-700`} />;
-    case 'SUP': return <Heart className={`${className} text-secondary-700`} />;
+    case 'TOP': return <OfficialLaneIcon role="TOP" className={`${className} text-primary-700`} />;
+    case 'JG': return <OfficialLaneIcon role="JG" className={`${className} text-success-700`} />;
+    case 'MID': return <OfficialLaneIcon role="MID" className={`${className} text-danger-400`} />;
+    case 'ADC': return <OfficialLaneIcon role="ADC" className={`${className} text-primary-700`} />;
+    case 'SUP': return <OfficialLaneIcon role="SUP" className={`${className} text-secondary-700`} />;
     case 'ALL': return <span className="text-xs shrink-0 leading-none">🔀</span>;
     default: return null;
   }

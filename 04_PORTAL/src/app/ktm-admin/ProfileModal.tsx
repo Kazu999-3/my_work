@@ -12,12 +12,14 @@ interface ProfileModalProps {
   reSyncingPlayerId?: number | null;
 }
 
+import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
+
 const roleIcons: Record<string, any> = {
-  TOP: <Shield className="w-5 h-5 text-primary-700" />,
-  JG: <Zap className="w-5 h-5 text-success-700" />,
-  MID: <Star className="w-5 h-5 text-danger-400" />,
-  ADC: <Crosshair className="w-5 h-5 text-primary-700" />,
-  SUP: <Star className="w-5 h-5 text-primary-700" />
+  TOP: <OfficialLaneIcon role="TOP" className="w-5 h-5 text-primary-700" />,
+  JG: <OfficialLaneIcon role="JG" className="w-5 h-5 text-success-700" />,
+  MID: <OfficialLaneIcon role="MID" className="w-5 h-5 text-danger-400" />,
+  ADC: <OfficialLaneIcon role="ADC" className="w-5 h-5 text-primary-700" />,
+  SUP: <OfficialLaneIcon role="SUP" className="w-5 h-5 text-primary-700" />
 };
 
 export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSyncingPlayerId }: ProfileModalProps) {

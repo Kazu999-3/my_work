@@ -2,19 +2,12 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { Search, User, Trophy, Activity, Shield, Trees, Zap, Target, Heart, Sparkles, SlidersHorizontal } from "lucide-react";
+import { Search, User, Trophy, Activity, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { normalizeRole } from "../../lib/roleUtils";
 import { OfficialRankEmblemIcon } from "../../components/OfficialRankEmblemIcon";
+import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
 import { LaneBadge } from "../balancer/_parts/helpers";
-
-const ROLE_ICONS: Record<string, any> = {
-  TOP: Shield,
-  JG: Trees,
-  MID: Zap,
-  ADC: Target,
-  SUP: Heart,
-};
 
 export default function RosterPanel() {
   const { user: currentUser } = useCurrentUser();
@@ -158,7 +151,7 @@ export default function RosterPanel() {
           const prefs = player.role_preferences || {};
           const primaryRole = normalizeRole(prefs.primary) || prefs.primary || "FILL";
           const secondaryRole = normalizeRole(prefs.secondary) || prefs.secondary || "FILL";
-          const RoleIcon = ROLE_ICONS[primaryRole] || User;
+          const hasLaneIcon = ["TOP", "JG", "MID", "ADC", "SUP"].includes(primaryRole);
           const isActive = player.is_active !== false;
 
           return (
@@ -173,7 +166,7 @@ export default function RosterPanel() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-edge-soft flex items-center justify-center text-primary-700 font-bold text-sm shrink-0 group-hover:scale-105 transition">
-                      <RoleIcon size={18} />
+                      {hasLaneIcon ? <OfficialLaneIcon role={primaryRole} className="w-[18px] h-[18px]" /> : <User size={18} />}
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-sm font-black text-foreground truncate group-hover:text-primary-800 transition">

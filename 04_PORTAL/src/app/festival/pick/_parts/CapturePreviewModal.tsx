@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { Camera, Copy, Check, Maximize2, Shield } from 'lucide-react';
 import { toast } from '../../../../components/Toaster';
+import { OfficialLaneIcon } from '../../../../components/OfficialLaneIcon';
 import { getChampIcon } from '../../../../lib/ddragonClient';
 import {
   REGIONS,
@@ -106,12 +107,12 @@ export default function CapturePreviewModal({
     setTimeout(() => setCopiedPool(false), 2000);
   };
 
-  const roleLabelMap: Record<ChampionRole, { label: string; icon: string }> = {
-    TOP: { label: 'TOP', icon: '🛡️' },
-    JG: { label: 'JG', icon: '🌲' },
-    MID: { label: 'MID', icon: '⚡' },
-    ADC: { label: 'ADC', icon: '🏹' },
-    SUP: { label: 'SUP', icon: '✨' },
+  const roleLabelMap: Record<ChampionRole, { label: string }> = {
+    TOP: { label: 'TOP' },
+    JG: { label: 'JG' },
+    MID: { label: 'MID' },
+    ADC: { label: 'ADC' },
+    SUP: { label: 'SUP' },
   };
 
   // 候補数に応じた自動スケール判定
@@ -277,7 +278,7 @@ export default function CapturePreviewModal({
                     >
                       <div className="flex items-center justify-between border-b border-stone-800/80 pb-1">
                         <span className="text-xs font-black text-amber-300 flex items-center gap-1">
-                          <span>{roleLabelMap[roleKey]?.icon || '⚔️'}</span>
+                          <OfficialLaneIcon role={roleKey} className="w-3.5 h-3.5" />
                           <span>{roleLabelMap[roleKey]?.label || roleKey}</span>
                         </span>
                         <span className="text-[10px] text-stone-400 font-bold">

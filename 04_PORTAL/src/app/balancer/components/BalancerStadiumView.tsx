@@ -7,12 +7,14 @@ import { Swords, Trophy, Users, Coins, Sparkles, Shield, Zap, Star, Crosshair, A
 import { getChampIcon } from '../../../lib/ddragonClient';
 import { generatePreMatchBriefing, TacticalBriefing } from '../../../lib/tacticalBriefingRAG';
 
+import { OfficialLaneIcon } from '../../../components/OfficialLaneIcon';
+
 const ROLE_ICONS: Record<string, any> = {
-  TOP: <Shield className="w-3.5 h-3.5 text-primary-600" />,
-  JG: <Zap className="w-3.5 h-3.5 text-success-600" />,
-  MID: <Star className="w-3.5 h-3.5 text-danger-600" />,
-  ADC: <Crosshair className="w-3.5 h-3.5 text-secondary-600" />,
-  SUP: <Award className="w-3.5 h-3.5 text-primary-600" />,
+  TOP: <OfficialLaneIcon role="TOP" className="w-3.5 h-3.5 text-primary-600" />,
+  JG: <OfficialLaneIcon role="JG" className="w-3.5 h-3.5 text-success-600" />,
+  MID: <OfficialLaneIcon role="MID" className="w-3.5 h-3.5 text-danger-600" />,
+  ADC: <OfficialLaneIcon role="ADC" className="w-3.5 h-3.5 text-secondary-600" />,
+  SUP: <OfficialLaneIcon role="SUP" className="w-3.5 h-3.5 text-primary-600" />,
 };
 
 interface BalancerStadiumViewProps {

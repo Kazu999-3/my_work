@@ -3,6 +3,7 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Eye, EyeOff, Flame, Dices, Sparkles } from 'lucide-react';
 import ChampionCard from './ChampionCard';
+import { OfficialLaneIcon } from '../../../../components/OfficialLaneIcon';
 import {
   REGIONS,
   ROLES_LIST,
@@ -174,12 +175,12 @@ export default function ChampionPoolView({
               const offmetaIds = offmetaChamps.map((c: ChampionMeta) => c.id);
               const excludedCount = allIds.filter((id: string) => excludedIds.has(id)).length;
 
-              const roleLabelMap: Record<ChampionRole, { label: string; icon: string }> = {
-                TOP: { label: "トップ (TOP)", icon: "🛡️" },
-                JG: { label: "ジャングル (JG)", icon: "🌲" },
-                MID: { label: "ミッド (MID)", icon: "⚡" },
-                ADC: { label: "ボット / ADC", icon: "🏹" },
-                SUP: { label: "サポート (SUP)", icon: "✨" },
+              const roleLabelMap: Record<ChampionRole, { label: string }> = {
+                TOP: { label: "トップ (TOP)" },
+                JG: { label: "ジャングル (JG)" },
+                MID: { label: "ミッド (MID)" },
+                ADC: { label: "ボット / ADC" },
+                SUP: { label: "サポート (SUP)" },
               };
 
               return (
@@ -190,7 +191,7 @@ export default function ChampionPoolView({
                   {/* ロール見出し ＆ 一括操作バー */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xl">{roleLabelMap[role].icon}</span>
+                      <OfficialLaneIcon role={role} className="w-5 h-5 text-primary-600" />
                       <h2 className="text-base font-black text-foreground">
                         {roleLabelMap[role].label}
                       </h2>

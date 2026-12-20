@@ -44,15 +44,16 @@ const WinRateChart = dynamic(() => import('./charts/PlayerCharts').then(m => m.W
 import { KTM_TIERS, getKtmRank } from "../../../lib/mmr";
 import { OfficialRankEmblemIcon } from "../../../components/OfficialRankEmblemIcon";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
+import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 import { LaneBadge } from "../../balancer/_parts/helpers";
 import { motion, AnimatePresence } from "framer-motion";
 
 const roleIcons: Record<string, any> = {
-  TOP: <Shield className="w-4 h-4 text-primary-600" />,
-  JG: <Zap className="w-4 h-4 text-success-600" />,
-  MID: <Star className="w-4 h-4 text-danger-600" />,
-  ADC: <Crosshair className="w-4 h-4 text-primary-700" />,
-  SUP: <Award className="w-4 h-4 text-primary-600" />
+  TOP: <OfficialLaneIcon role="TOP" className="w-4 h-4 text-primary-600" />,
+  JG: <OfficialLaneIcon role="JG" className="w-4 h-4 text-success-600" />,
+  MID: <OfficialLaneIcon role="MID" className="w-4 h-4 text-danger-600" />,
+  ADC: <OfficialLaneIcon role="ADC" className="w-4 h-4 text-primary-700" />,
+  SUP: <OfficialLaneIcon role="SUP" className="w-4 h-4 text-primary-600" />
 };
 
 const roleColors: Record<string, string> = {
