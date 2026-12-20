@@ -1,5 +1,29 @@
 ## 📅 2026-12-20（日）
 
+### 🔧 【04_PORTAL/ktm-admin】weekly-stats の TypeScript 型エラー修正（09:55 JST）
+
+**概要**:
+`04_PORTAL` で `npx tsc --noEmit` 実行時に発生していた `weekly-stats` 関連の型エラー（implicit any、型の不一致、`RankMedalIcon` の props 不一致）を修正した。
+
+**修正内容**:
+1. [`04_PORTAL/src/app/api/admin/weekly-stats/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/weekly-stats/route.ts):
+   - `playersRes.data` / `matchesRes.data` を `WeeklyPlayerInput[]` / `WeeklyMatchInput[]` として型付けし、`matches.map((m) => m.id)` の implicit any を解消。
+   - `fetchAllRows<WeeklyParticipantInput>(...)` の戻り値 `{ data, error }` を正しく展開し、`error` チェック後に `participants` 配列を取り出すよう修正（`buildWeeklyMemberStats` との型不一致を解消）。
+2. [`04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx):
+   - `getKtmRank(m.currentMmr)` の戻り値プロパティを存在しない `tier` から正しい `name`（`rankInfo?.name ?? "UNRANKED"`）へ修正。
+   - `RankMedalIcon` に渡す prop 名を `tier={tier}` から正しい `rank={tier}` へ修正。
+
+**検証結果**:
+- 許可コマンド制約により `npx tsc --noEmit` は未実行（コード上の型定義・呼び出し元の静的確認のみ実施）。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. `fetchAllRows` の戻り値は `{ data, error }` オブジェクトであり、配列そのものではないため必ず展開してエラーチェックする。
+2. `getKtmRank` の戻り値は `{ name, color, bg }`、`RankMedalIcon` の prop は `rank` であり、`tier` ではない。
+3. `[要検証]` `04_PORTAL` で `npx tsc --noEmit` を実行し、型エラーが 0 件になったことを確認する。
+
+---
+
 ### 📊 【04_PORTAL/ktm-admin】直近7日間のメンバー成績・MMR増減ページ追加（09:50 JST）
 
 **概要**:

@@ -4,7 +4,7 @@ import {
   buildWeeklyMemberStats,
   normalizeMainLane,
   sortWeeklyMemberStats,
-} from '../weeklyMemberStats.ts';
+} from '../weeklyMemberStats';
 
 test('normalizeMainLane normalizes Riot/alias lane names', () => {
   assert.equal(normalizeMainLane('JUNGLE'), 'JG');
