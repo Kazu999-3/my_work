@@ -599,7 +599,8 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                               仮
                             </span>
                           )}
-                          <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${badgeStyle.bg} ${badgeStyle.color} ${badgeStyle.border}`}>
+                          <span className={`inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.2 rounded border ${badgeStyle.bg} ${badgeStyle.color} ${badgeStyle.border}`}>
+                            <RankMedalIcon rank={ktmTier.name} size={13} title={`KTM内部MMRランク: ${ktmTier.name}`} />
                             {ktmTier.name.split(' ')[0]}
                           </span>
                         </div>

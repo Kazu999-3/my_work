@@ -1394,7 +1394,8 @@ export default function PlayerMyPage() {
                             {player.mmr || 1200}
                           </span>
                         </div>
-                        <span className="text-[10px] font-bold text-primary-800 bg-primary-100 px-2 py-0.5 rounded border border-primary-edge-soft inline-block self-start">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-800 bg-primary-100 px-2 py-0.5 rounded border border-primary-edge-soft self-start">
+                          <RankMedalIcon rank={getKtmRank(player.mmr || 1200).name} size={13} title={`KTM内部MMRランク: ${getKtmRank(player.mmr || 1200).name}`} />
                           Tier: {getKtmRank(player.mmr || 1200).name}
                         </span>
                       </div>

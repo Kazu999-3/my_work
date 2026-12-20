@@ -398,7 +398,7 @@ export function MentorshipProfileModal({
                   <h3 className="text-base font-black text-foreground flex items-center gap-2">
                     {initialProfile?.player_name || user?.displayName || user?.username || 'あなたのプレイヤー名'}
                     <span className="text-xs font-mono font-bold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-lg border border-primary-edge">
-                      🏆 {currentRank}
+                      {currentRank}
                     </span>
                   </h3>
                 </div>

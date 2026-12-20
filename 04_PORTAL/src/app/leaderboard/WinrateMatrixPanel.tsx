@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { Trophy, TrendingUp, TrendingDown, Minus, Swords, Activity } from 'lucide-react';
 import { Spinner, ErrorState } from '../../components/Feedback';
 import { getKtmRank, getRankBadgeStyle } from '../../lib/mmr';
+import { RankMedalIcon } from '../../components/RankMedalIcon';
 
 interface LaneStats {
   games: number;
@@ -298,9 +299,10 @@ export default function WinrateMatrixPanel() {
                         {player.overallMmr.toLocaleString()} <span className="text-[10px] text-muted-strong font-normal">MMR</span>
                       </div>
                       <div
-                        className={`mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${tierStyle.bg} ${tierStyle.color} ${tierStyle.border}`}
+                        className={`mt-1 inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${tierStyle.bg} ${tierStyle.color} ${tierStyle.border}`}
                         title={`KTMランク（最高レーンMMR ${highestLaneMmr} 基準。募集カードの部屋分けと同じ）`}
                       >
+                        <RankMedalIcon rank={ktmTier.name} size={13} title={`KTM内部MMRランク: ${ktmTier.name}`} />
                         {ktmTier.name}
                       </div>
                     </div>
