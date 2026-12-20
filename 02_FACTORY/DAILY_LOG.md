@@ -1,5 +1,42 @@
 ## 📅 2026-12-20（日）
 
+### 🌐 【03_SYSTEMS/live_subtitle_translator & 05_PILOT/overlay】翻訳精度向上5項目＆オーバーレイ改良5項目の実装（09:22 JST）
+
+**概要**:
+ライブ字幕翻訳システム（`03_SYSTEMS/live_subtitle_translator`）の精度向上5項目と、Pilot オーバーレイ（`05_PILOT`）の改良5項目を実装し、単体テストで検証した。
+
+**実装内容**:
+1. **翻訳（`03_SYSTEMS/live_subtitle_translator`）**:
+   - [`dictionary.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/dictionary.mjs):
+     - 辞書の人間確認導線（`listUnverifiedEntries` / `markEntryVerified`、`verified` フラグ）。
+     - チャンピオン名・スキル名の表記ゆれ統一（`DEFAULT_ALIAS_MAP` と1パス正規表現置換 `normalizeRecognitionText`）。
+     - LoL用語辞書を一般辞書より先に引く優先順位検索（`lookupTermWithPriority`）。
+   - [`translator.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/translator.mjs):
+     - 直前2文の文脈を保持して翻訳へ渡す `createSubtitleTranslator`。
+   - [`unknownLogAnalyzer.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/unknownLogAnalyzer.mjs):
+     - 誤訳・未知語ログの頻出集計（`aggregateUnknownTerms`）と既存辞書除外済みの追加候補提示（`suggestDictionaryCandidates`）。
+   - [`translator.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/translator.test.mjs): 5件の単体テストを追加。
+2. **オーバーレイ（`05_PILOT`）**:
+   - [`hudOverlayMetrics.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/hudOverlayMetrics.ts):
+     - 敵JG最終目撃の経過時間トーン判定（`getEnemyJgSightingTone`: 30秒未満=赤、30〜89秒=黄、90秒以上=灰色）。
+     - ドラゴン・バロン湧きカウントダウン（`computeObjectiveCountdown`）、自分フラッシュ残り時間（`formatFlashRemaining`）、ワード残り時間最小値（`formatMinWardRemaining`）、ミッション達成率（`computeMissionProgress`）を実装。取得不可項目は推測せず「データなし」を返す。
+   - [`EnemyJgTrackerCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/_overlay/EnemyJgTrackerCard.tsx): 目撃ログの経過時間に応じた色変化を適用。
+   - [`page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx): 4項目＋ミッション達成率バーのHUDカードを追加。
+   - [`hudOverlayMetrics.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/hudOverlayMetrics.test.ts): 5件の単体テストを追加。
+
+**検証結果**:
+- `node --check`（翻訳4ファイル）: エラーなし。
+- `node --test 03_SYSTEMS/live_subtitle_translator/translator.test.mjs`: 5/5件パス。
+- `node --test 05_PILOT/src/lib/__tests__/hudOverlayMetrics.test.ts`: 5/5件パス。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 音声認識の表記ゆれ置換は `split().join()` で順次適用すると置換後の文字列に短いキーが再マッチするため、長いキー優先の1パス正規表現置換にする必要がある。
+2. Live Client API で取得できない項目（フラッシュ残りCD・ワード残り時間・イベント欠損時のオブジェクト湧き）は推測値で埋めず、「データなし」表示に統一する。
+3. 純粋ロジックを `hudOverlayMetrics.ts` に分離することで、Next.js UI コンポーネントの仕様を `node --test` で直接検証できる。
+
+---
+
 ### 🛠️ 【03_SYSTEMS/ktm_bot】定期カスタム20:00判定後のカード見出し・チャンネルトピック不一致修正（07:55 JST）
 
 **概要**:

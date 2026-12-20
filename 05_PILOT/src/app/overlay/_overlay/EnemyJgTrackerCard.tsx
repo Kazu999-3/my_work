@@ -15,6 +15,7 @@ import {
   type SightingZone,
   type SightingEntry,
 } from '@/lib/hudEnemyJgTracker';
+import { getEnemyJgSightingTone } from '@/lib/hudOverlayMetrics';
 
 interface EnemyJgTrackerCardProps {
   inGame: boolean;
@@ -271,19 +272,35 @@ export default function EnemyJgTrackerCard({
           </div>
         </div>
 
-        {latestSighting ? (
-          <div className="rounded-lg bg-slate-900/80 border border-emerald-800/50 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px]">
-            <span className="font-bold text-emerald-300">
-              直近: {SIGHTING_ZONE_LABEL[latestSighting.zone]}
-              <span className="font-mono text-slate-300 ml-1.5">
-                ({formatGameClock(latestSighting.gameTimeSec)})
+        {latestSighting ? (() => {
+          const tone = getEnemyJgSightingTone(latestSighting.gameTimeSec, gameTimeSec);
+          const boxToneClass =
+            tone === 'recent'
+              ? 'bg-rose-950/75 border-rose-500/70 text-rose-200'
+              : tone === 'mid'
+              ? 'bg-amber-950/60 border-amber-500/60 text-amber-200'
+              : 'bg-slate-900/80 border-slate-700/60 text-slate-400';
+          const elapsedToneClass =
+            tone === 'recent'
+              ? 'text-rose-300'
+              : tone === 'mid'
+              ? 'text-amber-300'
+              : 'text-slate-400';
+
+          return (
+            <div className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] transition-colors ${boxToneClass}`}>
+              <span className="font-bold">
+                直近: {SIGHTING_ZONE_LABEL[latestSighting.zone]}
+                <span className="font-mono opacity-80 ml-1.5">
+                  ({formatGameClock(latestSighting.gameTimeSec)})
+                </span>
               </span>
-            </span>
-            <span className="font-mono font-black text-amber-300">
-              {formatElapsedSinceSighting(latestSighting.gameTimeSec, gameTimeSec)}
-            </span>
-          </div>
-        ) : (
+              <span className={`font-mono font-black ${elapsedToneClass}`}>
+                {formatElapsedSinceSighting(latestSighting.gameTimeSec, gameTimeSec)}
+              </span>
+            </div>
+          );
+        })() : (
           <div className="text-[10px] text-slate-500 px-1">
             未記録（敵JGを見かけたらボタンで記録）
           </div>
