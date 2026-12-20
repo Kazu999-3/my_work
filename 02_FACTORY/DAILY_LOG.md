@@ -1,5 +1,27 @@
 ## 📅 2026-12-20（日）
 
+### 🎨 【04_PORTAL】OfficialLaneIcon を Riot公式レーンアイコン画像へ置換（13:45 JST）
+
+**概要**:
+Portal のレーンアイコン [`04_PORTAL/src/components/OfficialLaneIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialLaneIcon.tsx) を、公式風SVGから CommunityDragon の Riot公式レーンアイコン画像表示へ置き換えた（呼び出し側の変更なし）。
+
+**変更内容**:
+1. [`04_PORTAL/src/components/OfficialLaneIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/OfficialLaneIcon.tsx):
+   - CommunityDragon（`raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-*.png`）の公式レーンアイコン画像（`top` / `jungle` / `middle` / `bottom` / `utility`）を `<img>` で直接参照するように変更。
+   - 画像読み込み失敗時（`onError`）のフォールバックとして、従来のSVGアイコン（`FallbackLaneSvg`）を表示する仕組みを実装。
+   - `role` が切り替わった際に再試行できるよう `failedRole` をロール単位で管理。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/ktmRulesCopyConsistency.test.mjs` を実行し、1件パスを確認。
+- `git diff 04_PORTAL/src/components/OfficialLaneIcon.tsx` で差分を確認。`git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. CommunityDragon の公式レーンアイコンは `position-selector/positions/icon-position-{top,jungle,middle,bottom,utility}.png` で取得できる。
+2. `<img>` の `onError` フォールバックは `failedRole === normalized` のようにロール単位で状態を持つと、`useEffect` なしでロール切り替え時の再試行が安全に動く。
+3. `[要検証]` ブラウザ上で実画像（CommunityDragon）の読み込みおよび `onError` 時のSVGフォールバック表示を目視確認する。
+
+---
+
 ### 🎨 【04_PORTAL】ProfileModal.tsx のランク・MMRアイコン統一（12:52 JST）
 
 **概要**:

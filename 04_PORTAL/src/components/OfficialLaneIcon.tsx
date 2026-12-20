@@ -1,24 +1,47 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 
 export type LaneIconRole = "TOP" | "JG" | "MID" | "ADC" | "SUP";
 
-/**
- * LoL 公式レーンアイコン風の SVG コンポーネント。
- * currentColor を使用するため、呼び出し側の text-* クラスで着色できる。
- */
-export const OfficialLaneIcon = ({
-  role,
-  className = "w-3.5 h-3.5",
-}: {
-  role: string;
-  className?: string;
-}) => {
-  const r = (role || "").toUpperCase().trim();
-  const normalized = r === "BOT" ? "ADC" : r === "JUNGLE" ? "JG" : r === "SUPPORT" ? "SUP" : r;
+const CDRAGON_POSITION_BASE =
+  "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions";
 
-  switch (normalized) {
+const OFFICIAL_LANE_ICON_URLS: Record<LaneIconRole, string> = {
+  TOP: `${CDRAGON_POSITION_BASE}/icon-position-top.png`,
+  JG: `${CDRAGON_POSITION_BASE}/icon-position-jungle.png`,
+  MID: `${CDRAGON_POSITION_BASE}/icon-position-middle.png`,
+  ADC: `${CDRAGON_POSITION_BASE}/icon-position-bottom.png`,
+  SUP: `${CDRAGON_POSITION_BASE}/icon-position-utility.png`,
+};
+
+function normalizeLaneRole(role: string): LaneIconRole | null {
+  const r = (role || "").toUpperCase().trim();
+  const normalized =
+    r === "BOT" ? "ADC" : r === "JUNGLE" ? "JG" : r === "SUPPORT" ? "SUP" : r;
+  if (
+    normalized === "TOP" ||
+    normalized === "JG" ||
+    normalized === "MID" ||
+    normalized === "ADC" ||
+    normalized === "SUP"
+  ) {
+    return normalized;
+  }
+  return null;
+}
+
+/**
+ * 画像読み込み失敗時のフォールバック用 SVG アイコン。
+ */
+const FallbackLaneSvg = ({
+  role,
+  className,
+}: {
+  role: LaneIconRole;
+  className: string;
+}) => {
+  switch (role) {
     case "TOP":
       // 左上のL字（トップレーン）を強調し、右下に控えめな角を配置
       return (
@@ -174,4 +197,40 @@ export const OfficialLaneIcon = ({
     default:
       return null;
   }
+};
+
+/**
+ * LoL 公式レーンアイコン（CommunityDragon 公式アセット）を表示するコンポーネント。
+ * 画像が読み込めない場合はフォールバック用の SVG アイコンを表示する。
+ */
+export const OfficialLaneIcon = ({
+  role,
+  className = "w-3.5 h-3.5",
+}: {
+  role: string;
+  className?: string;
+}) => {
+  const [failedRole, setFailedRole] = useState<string | null>(null);
+  const normalized = normalizeLaneRole(role);
+
+  if (!normalized) {
+    return null;
+  }
+
+  if (failedRole === normalized) {
+    return <FallbackLaneSvg role={normalized} className={className} />;
+  }
+
+  return (
+    <img
+      key={normalized}
+      src={OFFICIAL_LANE_ICON_URLS[normalized]}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedRole(normalized)}
+      className={`inline-block object-contain shrink-0 ${className}`}
+    />
+  );
 };
