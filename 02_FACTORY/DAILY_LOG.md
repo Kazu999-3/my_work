@@ -1,3 +1,43 @@
+## 📅 2026-12-21（月）
+
+### 🤝 【04_PORTAL/mentorship】メンター機能の現状確認 ＆ 未マッチ希望者への声かけ機能実装（01:16 JST）
+
+**現状ソース確認結果**:
+1. **おすすめペア提示**: 既に実装済み。
+   - [`04_PORTAL/src/lib/mentorshipMatchmaker.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/mentorshipMatchmaker.ts) の `generateSecretMatchmakerPairs` / `generateSecretMatchmakerBatches` で相性スコア・理由を算出。
+   - [`04_PORTAL/src/app/api/mentorship/matchmaker/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/mentorship/matchmaker/route.ts)（`SEND_OFFER` / `SEND_BATCH_OFFER`）および [`04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx) から後輩の個別案内チャンネルへお見合い便を送信可能。
+2. **未マッチ希望者への声かけ**: 未実装だったため今回実装。
+   - `status === 'OPEN'` かつ `ACTIVE` なマッチがない希望者を抽出し、個別案内チャンネルへ声かけを送る導線が存在しなかった。
+
+**実装内容**:
+1. [`04_PORTAL/src/app/api/mentorship/matchmaker/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/mentorship/matchmaker/route.ts):
+   - `GET`: `mentorship_profiles`（`status = 'OPEN'`）と `mentorship_matches`（`status = 'ACTIVE'`）を突き合わせ、`unmatchedProfiles` を返却するよう追加。
+   - `POST`: 管理者専用の `action: 'NUDGE_UNMATCHED'` を追加し、`sendToMemberChannel` 経由で先輩・後輩それぞれのロールに応じた声かけEmbed（＋師弟掲示板リンク）を送信できるようにした。
+2. [`04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx):
+   - 「未マッチ声かけ」タブ（`UNMATCHED` モード）を追加し、未マッチ希望者の一覧表示・個別声かけボタン・全員一括声かけボタンを実装。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`tsc` / `npm test` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. `mentorship_profiles` の `status = 'OPEN'` かつ `mentorship_matches` に `status = 'ACTIVE'` が存在しないメンバーを抽出することで、未マッチ希望者を正確に特定できる。
+2. `[要検証]` `04_PORTAL` で `npx tsc --noEmit` を実行し、今回の変更で型エラーがないことを確認する。
+
+---
+
+### 🌐 【03_SYSTEMS/live_subtitle_translator】辞書確認結果（上位7チャンピオン未確認エントリ）（01:16 JST）
+
+**確認結果**:
+- [`03_SYSTEMS/live_subtitle_translator/dictionary.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/dictionary.mjs) には `listUnverifiedEntries` / `markEntryVerified` の関数と `DEFAULT_ALIAS_MAP`（表記ゆれ置換マップ）のみが定義されており、実際の辞書エントリ配列（JSON等のデータファイル）はまだ `03_SYSTEMS/live_subtitle_translator/` に存在しないことを確認した。
+- そのため、上位7チャンピオン（ザイラ、ウーコン、ジャーヴァンIV、リリア、シヴァーナ、ヴァイ、ノクターン）分の未確認エントリの `verified` 更新対象データが存在せず、更新は未実施（`DEFAULT_ALIAS_MAP` には `'ウーコン': 'ウーコン'`, `'ジャーバン': 'ジャーヴァンⅣ'`, `'ジャーヴァン': 'ジャーヴァンⅣ'` のみ登録済み）。
+
+**再利用可能な3行ナレッジ**:
+1. `03_SYSTEMS/live_subtitle_translator/` には現在、辞書操作ロジック（`dictionary.mjs`）と単体テスト（`translator.test.mjs`）のみがあり、永続化された辞書データファイルは未配置。
+2. `[要検証]` 辞書データファイル（JSON等）を追加・配置した上で、上位7チャンピオン分のエントリを登録し `verified` 確認を行う。
+
+---
+
 ## 📅 2026-12-20（日）
 
 ### 🔧 【05_PILOT】`deep-intel/route.ts` の `matchMetaById` スコープ外参照による型エラー修正（23:23 JST）

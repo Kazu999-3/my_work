@@ -478,7 +478,49 @@ export async function GET(req: Request) {
     const proposals = await generateSecretMatchmakerPairs();
     const batches = await generateSecretMatchmakerBatches();
 
-    return NextResponse.json({ ok: true, proposals, batches, myProposal, myProposals });
+    // 未マッチ希望者（OPENかつACTIVEなマッチが存在しないメンバー）を抽出
+    const [{ data: openProfiles }, { data: activeMatches }] = await Promise.all([
+      supabase
+        .from('mentorship_profiles')
+        .select('id, discord_id, role_type, lanes, current_rank, updated_at, created_at')
+        .eq('status', 'OPEN'),
+      supabase
+        .from('mentorship_matches')
+        .select('mentor_discord_id, pupil_discord_id')
+        .eq('status', 'ACTIVE'),
+    ]);
+
+    const activeMentorIds = new Set((activeMatches || []).map((m: any) => m.mentor_discord_id).filter(Boolean));
+    const activePupilIds = new Set((activeMatches || []).map((m: any) => m.pupil_discord_id).filter(Boolean));
+
+    const openDiscordIds = Array.from(
+      new Set((openProfiles || []).map((p: any) => p.discord_id).filter(Boolean))
+    );
+    let nameByDiscordId = new Map<string, string>();
+    if (openDiscordIds.length > 0) {
+      const { data: players } = await supabase
+        .from('ktm_players')
+        .select('discord_id, name')
+        .in('discord_id', openDiscordIds);
+      nameByDiscordId = new Map((players || []).map((pl: any) => [pl.discord_id, pl.name]));
+    }
+
+    const unmatchedProfiles = (openProfiles || [])
+      .filter((p: any) => {
+        if (!p.discord_id) return false;
+        return p.role_type === 'MENTOR' ? !activeMentorIds.has(p.discord_id) : !activePupilIds.has(p.discord_id);
+      })
+      .map((p: any) => ({
+        profileId: p.id,
+        discordId: p.discord_id,
+        name: nameByDiscordId.get(p.discord_id) || p.discord_id,
+        roleType: p.role_type as 'MENTOR' | 'PUPIL',
+        lanes: Array.isArray(p.lanes) ? p.lanes : [],
+        rank: p.current_rank || 'UNRANKED',
+        updatedAt: p.updated_at || p.created_at || null,
+      }));
+
+    return NextResponse.json({ ok: true, proposals, batches, unmatchedProfiles, myProposal, myProposals });
   } catch (err: any) {
     console.error('[matchmaker GET] error:', err);
     return NextResponse.json({ error: err.message || '内部エラー' }, { status: 500 });
@@ -499,7 +541,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { action } = body;
 
-    if ((action === 'SEND_OFFER' || action === 'SEND_BATCH_OFFER') && !isMatchmakerAdmin(session)) {
+    if ((action === 'SEND_OFFER' || action === 'SEND_BATCH_OFFER' || action === 'NUDGE_UNMATCHED') && !isMatchmakerAdmin(session)) {
       return NextResponse.json({ error: 'この操作は管理者のみ実行できます。' }, { status: 403 });
     }
 
@@ -825,6 +867,71 @@ export async function POST(req: Request) {
         ok: true,
         pupilDmSent,
         matchCount: createdMatches.length,
+      });
+    }
+
+    // 1-c. 未マッチ希望者への声かけ送信（個別案内チャンネルへ通知）
+    if (action === 'NUDGE_UNMATCHED') {
+      const { targets } = body as {
+        targets?: Array<{ discordId: string; name: string; roleType: 'MENTOR' | 'PUPIL' }>;
+      };
+      if (!Array.isArray(targets) || targets.length === 0) {
+        return NextResponse.json({ error: '声かけ対象が指定されていません' }, { status: 400 });
+      }
+
+      let sentCount = 0;
+      const failedNames: string[] = [];
+
+      for (const target of targets) {
+        if (!target?.discordId) continue;
+        const isMentor = target.roleType === 'MENTOR';
+        const embed = {
+          title: isMentor
+            ? '🎓 【師弟マッチング】後輩が先輩のサポートを待っています！'
+            : '🎒 【教えて先輩！】師弟マッチングのご案内',
+          description: isMentor
+            ? `いつもありがとうございます、**${target.name}** さん！\n` +
+              `現在、指導を受けたい後輩がマッチングを待っています。\n` +
+              `お時間のある時にポータルで後輩一覧を覗いてみてください！✨`
+            : `こんにちは、**${target.name}** さん！\n` +
+              `現在、師弟マッチングで先輩とのマッチングをお待ちいただいています。\n` +
+              `希望レーンや自己紹介を更新すると、より相性の良い先輩と出会いやすくなります！✨`,
+          color: isMentor ? 0x6366f1 : 0x10b981,
+          footer: {
+            text: 'KTM 師弟マッチング • 未マッチ希望者への定期ご案内',
+          },
+        };
+
+        const components = [
+          {
+            type: 1,
+            components: [
+              {
+                type: 2,
+                style: 5,
+                label: '🌐 師弟掲示板を開く',
+                url: `${PORTAL_BASE_URL}/mentorship`,
+              },
+            ],
+          },
+        ];
+
+        const ok = await sendToMemberChannel(target.discordId, {
+          embeds: [embed],
+          components,
+        });
+        if (ok) {
+          sentCount += 1;
+        } else {
+          failedNames.push(target.name || target.discordId);
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        sentCount,
+        totalCount: targets.length,
+        failedNames,
       });
     }
 

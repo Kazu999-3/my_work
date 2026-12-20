@@ -139,13 +139,25 @@ export function getPendingProgressInfo(mentorStatus?: string, pupilStatus?: stri
   };
 }
 
+interface UnmatchedProfileItem {
+  profileId: string;
+  discordId: string;
+  name: string;
+  roleType: 'MENTOR' | 'PUPIL';
+  lanes: string[];
+  rank: string;
+  updatedAt: string | null;
+}
+
 export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModalProps) {
-  const [viewMode, setViewMode] = useState<'BATCH' | 'PAIR'>('BATCH');
+  const [viewMode, setViewMode] = useState<'BATCH' | 'PAIR' | 'UNMATCHED'>('BATCH');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'DECLINED' | 'UNSENT'>('ALL');
   const [proposals, setProposals] = useState<SecretMatchProposal[]>([]);
   const [batches, setBatches] = useState<SecretMatchBatchProposal[]>([]);
+  const [unmatchedProfiles, setUnmatchedProfiles] = useState<UnmatchedProfileItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [isNudging, setIsNudging] = useState(false);
 
   const fetchProposals = async () => {
     setIsLoading(true);
@@ -155,6 +167,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
       if (data.ok) {
         setProposals(data.proposals || []);
         setBatches(data.batches || []);
+        setUnmatchedProfiles(data.unmatchedProfiles || []);
       } else {
         toast.error(data.error || 'お見合い候補の取得に失敗しました');
       }
@@ -170,6 +183,39 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
       fetchProposals();
     }
   }, [isOpen]);
+
+  // 未マッチ希望者への声かけ送信
+  const handleNudgeUnmatched = async (targets: UnmatchedProfileItem[]) => {
+    if (targets.length === 0) return;
+    const label = targets.length === 1 ? `${targets[0].name} さん` : `未マッチ希望者 ${targets.length}名`;
+    if (!confirm(`${label} の個別案内チャンネルへ声かけメッセージを送信しますか？`)) return;
+
+    setIsNudging(true);
+    try {
+      const res = await fetch('/api/mentorship/matchmaker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'NUDGE_UNMATCHED',
+          targets: targets.map((t) => ({
+            discordId: t.discordId,
+            name: t.name,
+            roleType: t.roleType,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        toast.success(`💬 ${data.sentCount}/${data.totalCount}名へ声かけを送信しました`);
+      } else {
+        toast.error(data.error || '声かけ送信に失敗しました');
+      }
+    } catch {
+      toast.error('通信エラーが発生しました');
+    } finally {
+      setIsNudging(false);
+    }
+  };
 
   // 単一ペア送信
   const handleSendSingleOffer = async (proposal: SecretMatchProposal) => {
@@ -401,6 +447,18 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
               <Users size={11} />
               <span>個別ペア一覧</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('UNMATCHED')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-black transition flex items-center gap-1 ${
+                viewMode === 'UNMATCHED'
+                  ? 'bg-emerald-600 text-white shadow-2xs'
+                  : 'text-foreground-subtle hover:text-foreground'
+              }`}
+            >
+              <HeartHandshake size={11} />
+              <span>未マッチ声かけ ({unmatchedProfiles.length})</span>
+            </button>
           </div>
         </div>
 
@@ -477,6 +535,71 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
             <div className="py-16 text-center text-foreground-subtle text-sm">
               <div className="inline-block animate-spin mb-3">🔄</div>
               <div>最新のロール・名簿データから相性を計算中...</div>
+            </div>
+          ) : viewMode === 'UNMATCHED' ? (
+            /* 未マッチ希望者への声かけ一覧 */
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground-subtle px-1">
+                <span>
+                  未マッチ希望者（OPEN・成立ペアなし）: <strong>{unmatchedProfiles.length}名</strong>
+                </span>
+                {unmatchedProfiles.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isNudging}
+                    onClick={() => handleNudgeUnmatched(unmatchedProfiles)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Send size={12} />
+                    <span>{isNudging ? '送信中...' : `全員に一括声かけ (${unmatchedProfiles.length}名)`}</span>
+                  </button>
+                )}
+              </div>
+
+              {unmatchedProfiles.length === 0 ? (
+                <div className="py-12 text-center text-foreground-subtle text-xs bg-surface-subtle/40 rounded-2xl border border-dashed border-border">
+                  現在、未マッチの希望者はいません
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {unmatchedProfiles.map((profile) => (
+                    <div
+                      key={profile.profileId}
+                      className="p-3.5 rounded-xl bg-surface border border-border flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                              profile.roleType === 'MENTOR'
+                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {profile.roleType === 'MENTOR' ? '🎓 先輩' : '🎒 後輩'}
+                          </span>
+                          <span className="text-sm font-black text-foreground truncate">{profile.name}</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface-subtle text-foreground-subtle">
+                            {profile.rank}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-foreground-subtle flex items-center gap-1.5 flex-wrap">
+                          <span>レーン: {profile.lanes.length > 0 ? profile.lanes.join('/') : '未設定'}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isNudging}
+                        onClick={() => handleNudgeUnmatched([profile])}
+                        className="shrink-0 px-2.5 py-1.5 rounded-lg bg-surface-subtle hover:bg-emerald-600 hover:text-white border border-border text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Send size={11} />
+                        <span>声かけ</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : viewMode === 'BATCH' ? (
             /* パターンA: 後輩ごとのまとめ便一覧 */
