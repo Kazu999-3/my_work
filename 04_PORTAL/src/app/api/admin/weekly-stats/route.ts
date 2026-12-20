@@ -46,7 +46,7 @@ export async function GET(req: Request) {
       const participantsRes = await fetchAllRows<WeeklyParticipantInput>((from, to) =>
         supabase
           .from('ktm_match_participants')
-          .select('match_id, player_name, player_discord_id, team, mmr_delta')
+          .select('match_id, player_name, team, mmr_delta')
           .in('match_id', matchIds)
           .order('id')
           .range(from, to)
@@ -71,7 +71,15 @@ export async function GET(req: Request) {
       members: stats,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    const message =
+      err instanceof Error
+        ? err.message
+        : typeof err === 'object' &&
+            err !== null &&
+            'message' in err &&
+            typeof (err as { message?: unknown }).message === 'string'
+          ? (err as { message: string }).message
+          : String(err || 'Unknown error');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

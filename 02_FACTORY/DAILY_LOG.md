@@ -1,5 +1,30 @@
 ## 📅 2026-12-20（日）
 
+### 🔧 【04_PORTAL/ktm-admin】weekly-stats API の実在しないカラム select 削除とエラーメッセージ改善（11:27 JST）
+
+**概要**:
+週間成績ページ（`/ktm-admin/weekly-stats`）が本番で「Unknown error」となりデータ取得できない問題について、APIルート（[`04_PORTAL/src/app/api/admin/weekly-stats/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/weekly-stats/route.ts)）を調査・修正した。
+
+**原因**:
+1. `ktm_match_participants` の `select` に実在しない `player_discord_id` カラムが含まれていた（既存コード [`04_PORTAL/src/app/api/admin/ops-summary/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/ops-summary/route.ts) では `player_name, match_id` のみ使用）。
+2. `catch (err: unknown)` ブロックが `err instanceof Error` のみを判定しており、Supabase のプレーンオブジェクト型エラー（`{ message: string, ... }`）を `'Unknown error'` に握りつぶしていた。
+
+**修正内容**:
+- [`04_PORTAL/src/app/api/admin/weekly-stats/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/weekly-stats/route.ts):
+  - `ktm_match_participants` の `select` から `player_discord_id` を削除し、`'match_id, player_name, team, mmr_delta'` に変更。
+  - `catch` ブロックで `Error` インスタンスに加え、`message` プロパティを持つオブジェクトや文字列からもエラー原因を取得して返すよう修正。
+
+**検証結果**:
+- `node --test 04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts` を実行したが、許可コマンド制約により `tsx` が使えず、拡張子なし TS インポートが `ERR_MODULE_NOT_FOUND` となるため未通過。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. `ktm_match_participants` テーブルには `player_discord_id` カラムが存在しないため、`player_name` 等のみを select する。
+2. Supabase クライアントのエラーは `Error` インスタンスではなく `{ message: string }` 形式のプレーンオブジェクトで返るため、`err instanceof Error` だけの判定は `'Unknown error'` 化の原因になる。
+3. `[要検証]` 本番または `04_PORTAL` 環境（`npm test` / `npx tsc --noEmit`）で、`/api/admin/weekly-stats` の正常応答と型チェックを確認する。
+
+---
+
 ### 🔧 【04_PORTAL/ktm-admin】weekly-stats 集計定義・UI・ダッシュボード導線の修正（10:00 JST）
 
 **概要**:
