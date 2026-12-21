@@ -1,5 +1,25 @@
 ## 📅 2026-12-21（月）
 
+### 📝 【03_SYSTEMS/live_subtitle_translator】翻訳後文章のタイムスタンプ付きログ保存・重要情報選別・テキスト書き出し機能追加（13:45 JST）
+
+**実装内容**:
+1. **重要情報選別モジュール新設**:
+   - [`03_SYSTEMS/live_subtitle_translator/importantSubtitleFilter.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/importantSubtitleFilter.mjs): オブジェクト（ドラゴン/バロン/ヘラルド等）、キル/デス、ULT・スマイト使用、ゴールド差、視界（ワード等）のキーワード群で重要文を判定・抽出する `classifyImportantSubtitle`、`filterImportantSubtitles`、`formatSubtitlesAsText` を実装。
+2. **タイムスタンプ付きログ保存 ＆ API拡張**:
+   - [`03_SYSTEMS/live_subtitle_translator/server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs): `/api/translate` 実行時に `data/subtitle_logs.json` へタイムスタンプ・重要度・一致キーワード付きで自動保存するよう拡張。あわせて `GET /api/subtitles`（`importantOnly` フィルタ対応）、`GET /api/subtitles/export`（テキストファイル書き出し）、`DELETE /api/subtitles`（ログクリア）を追加。
+3. **画面UI（切り替え・一覧表示・テキスト書き出し）**:
+   - [`03_SYSTEMS/live_subtitle_translator/public/index.html`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/public/index.html): 「翻訳ログ & 重要情報選別」セクションを追加し、「重要情報だけ表示」トグル、時系列一覧表示（時刻・重要度・翻訳後テキスト・検出キーワード）、「選別結果をテキスト書き出し」ボタン、ログクリアボタンを実装。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`npm test` / `npm start` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 字幕翻訳の補助機能として「全ログ保存＋キーワードベースでの重要度タグ付け」を翻訳パイプライン末尾に挟むことで、元の翻訳処理に負荷をかけず後から重要情報だけを切り出せる。
+2. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `npm start` を起動し、字幕変換→「重要情報だけ表示」切り替え→テキスト書き出しの一連の動作を確認する。
+
+---
+
 ### 🔧 【03_SYSTEMS/live_subtitle_translator】`learnAliasesFromLogs` のシヴァーナ誤認識マッチ修正（13:41 JST）
 
 **原因と対応**:

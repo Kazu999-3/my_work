@@ -21,10 +21,16 @@ import {
 } from './dictionary.mjs';
 import { createSubtitleTranslator } from './translator.mjs';
 import { suggestDictionaryCandidates } from './unknownLogAnalyzer.mjs';
+import {
+  classifyImportantSubtitle,
+  filterImportantSubtitles,
+  formatSubtitlesAsText,
+} from './importantSubtitleFilter.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DICT_PATH = path.resolve(__dirname, 'data/lol_dictionary.json');
 const LOGS_PATH = path.resolve(__dirname, 'data/unknown_logs.json');
+const SUBTITLE_LOGS_PATH = path.resolve(__dirname, 'data/subtitle_logs.json');
 const INDEX_HTML_PATH = path.resolve(__dirname, 'public/index.html');
 const PORT = Number(process.env.PORT || 3456);
 
@@ -40,6 +46,24 @@ async function loadUnknownLogs() {
 
 async function saveUnknownLogs(logs) {
   await writeFile(LOGS_PATH, `${JSON.stringify(logs, null, 2)}\n`, 'utf-8');
+}
+
+async function loadSubtitleLogs() {
+  try {
+    const raw = await readFile(SUBTITLE_LOGS_PATH, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveSubtitleLogs(logs) {
+  await writeFile(SUBTITLE_LOGS_PATH, `${JSON.stringify(logs, null, 2)}\n`, 'utf-8');
+}
+
+function formatTimeLabel(date) {
+  return date.toTimeString().slice(0, 8);
 }
 
 function sendJson(res, status, data) {
@@ -177,7 +201,61 @@ export function createAppServer() {
           aliasMap: data.aliases,
         });
         const result = await translator.translateLine(text);
-        sendJson(res, 200, result);
+
+        let logEntry = null;
+        if (result.translatedText && result.translatedText.trim()) {
+          const now = new Date();
+          const classification = classifyImportantSubtitle(result.translatedText);
+          logEntry = {
+            id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+            timestamp: now.toISOString(),
+            timeLabel: formatTimeLabel(now),
+            originalText: text,
+            normalizedText: result.normalizedText,
+            translatedText: result.translatedText,
+            isImportant: classification.isImportant,
+            matchedKeywords: classification.matchedKeywords,
+            matchedCategories: classification.matchedCategories,
+          };
+          const logs = await loadSubtitleLogs();
+          logs.push(logEntry);
+          await saveSubtitleLogs(logs);
+        }
+
+        sendJson(res, 200, { ...result, logEntry });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/subtitles') {
+        const importantOnly = url.searchParams.get('importantOnly') === 'true';
+        const logs = await loadSubtitleLogs();
+        const items = importantOnly ? filterImportantSubtitles(logs) : logs;
+        const importantCount = filterImportantSubtitles(logs).length;
+        sendJson(res, 200, {
+          items,
+          totalCount: logs.length,
+          importantCount,
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/subtitles/export') {
+        const importantOnly = url.searchParams.get('importantOnly') !== 'false';
+        const logs = await loadSubtitleLogs();
+        const targetLogs = importantOnly ? filterImportantSubtitles(logs) : logs;
+        const textBody = formatSubtitlesAsText(targetLogs);
+        const filename = importantOnly ? 'important_subtitles.txt' : 'all_subtitles.txt';
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+        });
+        res.end(textBody);
+        return;
+      }
+
+      if (req.method === 'DELETE' && pathname === '/api/subtitles') {
+        await saveSubtitleLogs([]);
+        sendJson(res, 200, { cleared: true });
         return;
       }
 
