@@ -1,0 +1,7621 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-21T04:58:47.999Z",
+  "aliases": {
+    "リシン": "リー・シン",
+    "リーシン": "リー・シン",
+    "アリ": "アーリ",
+    "アーリー": "アーリ",
+    "ヤスオ": "ヤスオ",
+    "ヤスヲ": "ヤスオ",
+    "ジンクス": "ジンクス",
+    "ジンクスゥ": "ジンクス",
+    "カイサ": "カイ＝サ",
+    "カイ・サ": "カイ＝サ",
+    "カ＝ジックス": "カジックス",
+    "カ・ジックス": "カジックス",
+    "ウーコン": "ウーコン",
+    "モンキーキング": "ウーコン",
+    "ジャーバン": "ジャーヴァンⅣ",
+    "ジャーヴァン": "ジャーヴァンⅣ",
+    "エズ": "エズリアル",
+    "ケイト": "ケイトリン",
+    "フラシュ": "フラッシュ",
+    "フラ": "フラッシュ",
+    "イグナ": "イグナイト",
+    "テレポート": "TP",
+    "テレポ": "TP",
+    "スマイト": "スマイト",
+    "ウルト": "アルティメット",
+    "ガンク": "ガンク",
+    "ギャンク": "ガンク",
+    "バロン": "バロン",
+    "ドレイク": "ドラゴン",
+    "ザイラ": "ザイラ",
+    "ざいら": "ザイラ",
+    "うーこん": "ウーコン",
+    "J4": "ジャーヴァンⅣ",
+    "リリア": "リリア",
+    "りりあ": "リリア",
+    "シバナ": "シヴァーナ",
+    "シヴァーナ": "シヴァーナ",
+    "しばな": "シヴァーナ",
+    "バイ": "ヴァイ",
+    "ヴァイ": "ヴァイ",
+    "ノクターン": "ノクターン",
+    "ノク": "ノクターン",
+    "のくたーん": "ノクターン",
+    "エイトロックス": "エイトロックス",
+    "アーリ": "アーリ",
+    "アカリ": "アカリ",
+    "アクシャン": "アクシャン",
+    "アリスター": "アリスター",
+    "アンベッサ": "アンベッサ",
+    "アムム": "アムム",
+    "アニビア": "アニビア",
+    "アニー": "アニー",
+    "アフェリオス": "アフェリオス",
+    "アッシュ": "アッシュ",
+    "オレリオン・ソル": "オレリオン・ソル",
+    "オーロラ": "オーロラ",
+    "アジール": "アジール",
+    "バード": "バード",
+    "ベル＝ヴェス": "ベル＝ヴェス",
+    "ブリッツクランク": "ブリッツクランク",
+    "ブランド": "ブランド",
+    "ブラウム": "ブラウム",
+    "ブライアー": "ブライアー",
+    "ケイトリン": "ケイトリン",
+    "カミール": "カミール",
+    "カシオペア": "カシオペア",
+    "チョ＝ガス": "チョ＝ガス",
+    "コーキ": "コーキ",
+    "ダリウス": "ダリウス",
+    "ダイアナ": "ダイアナ",
+    "ドレイヴン": "ドレイヴン",
+    "ドクター・ムンド": "ドクター・ムンド",
+    "エコー": "エコー",
+    "エリス": "エリス",
+    "イブリン": "イブリン",
+    "エズリアル": "エズリアル",
+    "フィドルスティックス": "フィドルスティックス",
+    "フィオラ": "フィオラ",
+    "フィズ": "フィズ",
+    "ガリオ": "ガリオ",
+    "ガングプランク": "ガングプランク",
+    "ガレン": "ガレン",
+    "ナー": "ナー",
+    "グラガス": "グラガス",
+    "グレイブス": "グレイブス",
+    "グウェン": "グウェン",
+    "ヘカリム": "ヘカリム",
+    "ハイマーディンガー": "ハイマーディンガー",
+    "フェイ": "フェイ",
+    "イラオイ": "イラオイ",
+    "イレリア": "イレリア",
+    "アイバーン": "アイバーン",
+    "ジャンナ": "ジャンナ",
+    "ジャーヴァンⅣ": "ジャーヴァンⅣ",
+    "ジャックス": "ジャックス",
+    "ジェイス": "ジェイス",
+    "ジン": "ジン",
+    "カイ＝サ": "カイ＝サ",
+    "カリスタ": "カリスタ",
+    "カルマ": "カルマ",
+    "カーサス": "カーサス",
+    "カサディン": "カサディン",
+    "カタリナ": "カタリナ",
+    "ケイル": "ケイル",
+    "ケイン": "ケイン",
+    "ケネン": "ケネン",
+    "キンドレッド": "キンドレッド",
+    "クレッド": "クレッド",
+    "コグ＝マウ": "コグ＝マウ",
+    "カ・サンテ": "カ・サンテ",
+    "ルブラン": "ルブラン",
+    "リー・シン": "リー・シン",
+    "レオナ": "レオナ",
+    "リサンドラ": "リサンドラ",
+    "ロック": "ロック",
+    "ルシアン": "ルシアン",
+    "ルル": "ルル",
+    "ラックス": "ラックス",
+    "マルファイト": "マルファイト",
+    "マルザハール": "マルザハール",
+    "マオカイ": "マオカイ",
+    "マスター・イー": "マスター・イー",
+    "メル": "メル",
+    "ミリオ": "ミリオ",
+    "ミス・フォーチュン": "ミス・フォーチュン",
+    "モルデカイザー": "モルデカイザー",
+    "モルガナ": "モルガナ",
+    "ナフィーリ": "ナフィーリ",
+    "ナミ": "ナミ",
+    "ナサス": "ナサス",
+    "ノーチラス": "ノーチラス",
+    "ニーコ": "ニーコ",
+    "ニダリー": "ニダリー",
+    "ニーラ": "ニーラ",
+    "ヌヌ＆ウィルンプ": "ヌヌ＆ウィルンプ",
+    "オラフ": "オラフ",
+    "オリアナ": "オリアナ",
+    "オーン": "オーン",
+    "パンテオン": "パンテオン",
+    "ポッピー": "ポッピー",
+    "パイク": "パイク",
+    "キヤナ": "キヤナ",
+    "クイン": "クイン",
+    "ラカン": "ラカン",
+    "ラムス": "ラムス",
+    "レク＝サイ": "レク＝サイ",
+    "レル": "レル",
+    "レナータ・グラスク": "レナータ・グラスク",
+    "レネクトン": "レネクトン",
+    "レンガー": "レンガー",
+    "リヴェン": "リヴェン",
+    "ランブル": "ランブル",
+    "ライズ": "ライズ",
+    "サミーラ": "サミーラ",
+    "セジュアニ": "セジュアニ",
+    "セナ": "セナ",
+    "セラフィーン": "セラフィーン",
+    "セト": "セト",
+    "シャコ": "シャコ",
+    "シェン": "シェン",
+    "シンジド": "シンジド",
+    "サイオン": "サイオン",
+    "シヴィア": "シヴィア",
+    "スカーナー": "スカーナー",
+    "スモルダー": "スモルダー",
+    "ソナ": "ソナ",
+    "ソラカ": "ソラカ",
+    "スウェイン": "スウェイン",
+    "サイラス": "サイラス",
+    "シンドラ": "シンドラ",
+    "タム・ケンチ": "タム・ケンチ",
+    "タリヤ": "タリヤ",
+    "タロン": "タロン",
+    "タリック": "タリック",
+    "ティーモ": "ティーモ",
+    "スレッシュ": "スレッシュ",
+    "トリスターナ": "トリスターナ",
+    "トランドル": "トランドル",
+    "トリンダメア": "トリンダメア",
+    "ツイステッド・フェイト": "ツイステッド・フェイト",
+    "トゥイッチ": "トゥイッチ",
+    "ウディア": "ウディア",
+    "アーゴット": "アーゴット",
+    "ヴァルス": "ヴァルス",
+    "ヴェイン": "ヴェイン",
+    "ベイガー": "ベイガー",
+    "ヴェル＝コズ": "ヴェル＝コズ",
+    "ヴェックス": "ヴェックス",
+    "ヴィエゴ": "ヴィエゴ",
+    "ビクター": "ビクター",
+    "ブラッドミア": "ブラッドミア",
+    "ボリベア": "ボリベア",
+    "ワーウィック": "ワーウィック",
+    "ザヤ": "ザヤ",
+    "ゼラス": "ゼラス",
+    "シン・ジャオ": "シン・ジャオ",
+    "ヨネ": "ヨネ",
+    "ヨリック": "ヨリック",
+    "ユナラ": "ユナラ",
+    "ユーミ": "ユーミ",
+    "ザーヘン": "ザーヘン",
+    "ザック": "ザック",
+    "ゼド": "ゼド",
+    "ゼリ": "ゼリ",
+    "ジグス": "ジグス",
+    "ジリアン": "ジリアン",
+    "ゾーイ": "ゾーイ"
+  },
+  "entries": [
+    {
+      "term": "Zyra",
+      "translation": "ザイラ",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: JG/SUP"
+    },
+    {
+      "term": "Grasping Roots",
+      "translation": "捕縛の根 (ザイラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "ザイラE スネア"
+    },
+    {
+      "term": "Stranglethorns",
+      "translation": "茨の絞首台 (ザイラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "ザイラR ノックアップ"
+    },
+    {
+      "term": "MonkeyKing",
+      "translation": "ウーコン",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: DDragon公式ID"
+    },
+    {
+      "term": "Wukong",
+      "translation": "ウーコン",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: 一般呼称"
+    },
+    {
+      "term": "Cyclone",
+      "translation": "旋風猿撃 (ウーコンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "ウーコンR 2回発動"
+    },
+    {
+      "term": "JarvanIV",
+      "translation": "ジャーヴァンⅣ",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: DDragon公式ID"
+    },
+    {
+      "term": "Demacian Standard",
+      "translation": "デマーシアの旗印 (J4 E)",
+      "verified": false,
+      "category": "skill",
+      "note": "J4 EQコンボ起点"
+    },
+    {
+      "term": "Cataclysm",
+      "translation": "決戦場 (J4 R)",
+      "verified": false,
+      "category": "skill",
+      "note": "J4 R 地形生成"
+    },
+    {
+      "term": "Lillia",
+      "translation": "リリア",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: JG"
+    },
+    {
+      "term": "Blooming Blows",
+      "translation": "花開く輪舞 (リリアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "リリアQ MS増加"
+    },
+    {
+      "term": "Lilting Lullaby",
+      "translation": "夢見の子守唄 (リリアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "リリアR 睡眠"
+    },
+    {
+      "term": "Shyvana",
+      "translation": "シヴァーナ",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: JG"
+    },
+    {
+      "term": "Dragon's Descent",
+      "translation": "龍の降臨 (シヴァーナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "シヴァーナR 変身"
+    },
+    {
+      "term": "Vi",
+      "translation": "ヴァイ",
+      "verified": true,
+      "category": "champion",
+      "note": "メイン6: JG"
+    },
+    {
+      "term": "Vault Breaker",
+      "translation": "真っすぐ突き進め！ (ヴァイQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "ヴァイQ チャージ"
+    },
+    {
+      "term": "Cease and Desist",
+      "translation": "突撃！ (ヴァイR)",
+      "verified": false,
+      "category": "skill",
+      "note": "ヴァイR 対象指定アンストッパブル"
+    },
+    {
+      "term": "Nocturne",
+      "translation": "ノクターン",
+      "verified": true,
+      "category": "champion",
+      "note": "追加枠: JG"
+    },
+    {
+      "term": "Paranoia",
+      "translation": "パラノイア (ノクターンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "ノクターンR 視界遮断＋突進"
+    },
+    {
+      "term": "Aatrox",
+      "translation": "エイトロックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Deathbringer Stance",
+      "translation": "死兆の構え (エイトロックスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "The Darkin Blade",
+      "translation": "ダーキンブレード (エイトロックスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Infernal Chains",
+      "translation": "炎獄の鎖 (エイトロックスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Umbral Dash",
+      "translation": "影進撃 (エイトロックスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "World Ender",
+      "translation": "ワールドエンダー (エイトロックスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ahri",
+      "translation": "アーリ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Essence Theft",
+      "translation": "生気吸引 (アーリP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Orb of Deception",
+      "translation": "幻惑のオーブ (アーリQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Fox-Fire",
+      "translation": "フォックスファイア (アーリW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Charm",
+      "translation": "チャーム (アーリE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Spirit Rush",
+      "translation": "スピリットラッシュ (アーリR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Akali",
+      "translation": "アカリ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Assassin's Mark",
+      "translation": "刺客の刻印 (アカリP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Five Point Strike",
+      "translation": "五連苦無 (アカリQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Twilight Shroud",
+      "translation": "黄昏の帳 (アカリW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shuriken Flip",
+      "translation": "翻身手裏剣 (アカリE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Perfect Execution",
+      "translation": "完遂 (アカリR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Akshan",
+      "translation": "アクシャン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Dirty Fighting",
+      "translation": "ダーティーファイト (アクシャンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Avengerang",
+      "translation": "報復のブーメラン (アクシャンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Going Rogue",
+      "translation": "義賊の流儀 (アクシャンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Heroic Swing",
+      "translation": "ヒーロースイング (アクシャンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Comeuppance",
+      "translation": "当然の報い (アクシャンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Alistar",
+      "translation": "アリスター",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Triumphant Roar",
+      "translation": "戦士の咆哮 (アリスターP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Pulverize",
+      "translation": "圧砕 (アリスターQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Headbutt",
+      "translation": "頭突き (アリスターW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Trample",
+      "translation": "踏破 (アリスターE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Unbreakable Will",
+      "translation": "不屈の意志 (アリスターR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ambessa",
+      "translation": "アンベッサ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Drakehound's Step",
+      "translation": "ドレイクハウンドの猛攻 (アンベッサP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Cunning Sweep / Sundering Slam",
+      "translation": "カニングスイープ/サンダリングスラム (アンベッサQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Repudiation",
+      "translation": "断交 (アンベッサW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Lacerate",
+      "translation": "ラセレイト (アンベッサE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Public Execution",
+      "translation": "公開処刑 (アンベッサR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Amumu",
+      "translation": "アムム",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Cursed Touch",
+      "translation": "呪いの手 (アムムP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bandage Toss",
+      "translation": "絡みつく包帯 (アムムQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Despair",
+      "translation": "めそめそ (アムムW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Tantrum",
+      "translation": "だだっこ (アムムE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Curse of the Sad Mummy",
+      "translation": "めそめそミイラの呪い (アムムR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Anivia",
+      "translation": "アニビア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Rebirth",
+      "translation": "再誕 (アニビアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Flash Frost",
+      "translation": "フラッシュフロスト (アニビアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Crystallize",
+      "translation": "アイスウォール (アニビアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Frostbite",
+      "translation": "フロストバイト (アニビアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Glacial Storm",
+      "translation": "ブリザード (アニビアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Annie",
+      "translation": "アニー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Pyromania",
+      "translation": "火遊びだいすき (アニーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Disintegrate",
+      "translation": "ファイアボール (アニーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Incinerate",
+      "translation": "バーニングファイア (アニーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Molten Shield",
+      "translation": "モルテンシールド (アニーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Summon: Tibbers",
+      "translation": "やっちゃえ！ティバーズ！ (アニーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Aphelios",
+      "translation": "アフェリオス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "The Hitman and the Seer",
+      "translation": "殺す者と導く者 (アフェリオスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Weapon Abilites",
+      "translation": "武器ごとのスキル (アフェリオスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Phase",
+      "translation": "フェーズ (アフェリオスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Weapon Queue System",
+      "translation": "武器キューシステム (アフェリオスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Moonlight Vigil",
+      "translation": "月光の祈り (アフェリオスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ashe",
+      "translation": "アッシュ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Frost Shot",
+      "translation": "フロストショット (アッシュP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Ranger's Focus",
+      "translation": "レンジャーフォーカス (アッシュQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Volley",
+      "translation": "ボレー (アッシュW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Hawkshot",
+      "translation": "スカウトホーク (アッシュE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Enchanted Crystal Arrow",
+      "translation": "クリスタルアロー (アッシュR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "AurelionSol",
+      "translation": "オレリオン・ソル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Aurelion Sol",
+      "translation": "オレリオン・ソル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Cosmic Creator",
+      "translation": "宇宙の創造者 (オレリオン・ソルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Breath of Light",
+      "translation": "星炎の息吹 (オレリオン・ソルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Astral Flight",
+      "translation": "天空への飛翔 (オレリオン・ソルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Singularity",
+      "translation": "特異点 (オレリオン・ソルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Falling Star / The Skies Descend",
+      "translation": "星の邂逅/崩れ落つ天穹 (オレリオン・ソルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Aurora",
+      "translation": "オーロラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Spirit Abjuration",
+      "translation": "精霊の解放 (オーロラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Twofold Hex",
+      "translation": "折れ重なる魔法 (オーロラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Across the Veil",
+      "translation": "ベールを越えて (オーロラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "The Weirding",
+      "translation": "ウィアーディング (オーロラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Between Worlds",
+      "translation": "世界の狭間 (オーロラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Azir",
+      "translation": "アジール",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Shurima's Legacy",
+      "translation": "シュリーマの遺産 (アジールP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Conquering Sands",
+      "translation": "征服の勅命 (アジールQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Arise!",
+      "translation": "目覚めよ！ (アジールW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shifting Sands",
+      "translation": "流砂の衝撃 (アジールE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Emperor's Divide",
+      "translation": "皇帝の分砂嶺 (アジールR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Bard",
+      "translation": "バード",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Traveler's Call",
+      "translation": "旅人の呼び声 (バードP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Cosmic Binding",
+      "translation": "宇宙の法則 (バードQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Caretaker's Shrine",
+      "translation": "回復の遺物 (バードW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Magical Journey",
+      "translation": "精霊の旅路 (バードE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Tempered Fate",
+      "translation": "運命の調律 (バードR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Belveth",
+      "translation": "ベル＝ヴェス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Bel'Veth",
+      "translation": "ベル＝ヴェス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Death in Lavender ",
+      "translation": "死のラベンダー (ベル＝ヴェスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Void Surge",
+      "translation": "ヴォイドサージ (ベル＝ヴェスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Above and Below",
+      "translation": "天と地 (ベル＝ヴェスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Royal Maelstrom",
+      "translation": "ロイヤルストーム (ベル＝ヴェスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Endless Banquet",
+      "translation": "終わりなき晩餐 (ベル＝ヴェスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Blitzcrank",
+      "translation": "ブリッツクランク",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Mana Barrier",
+      "translation": "マナバリア (ブリッツクランクP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Rocket Grab",
+      "translation": "ロケットグラブ (ブリッツクランクQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Overdrive",
+      "translation": "オーバードライブ (ブリッツクランクW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Power Fist",
+      "translation": "パワーフィスト (ブリッツクランクE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Static Field",
+      "translation": "イナズマフィールド (ブリッツクランクR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Brand",
+      "translation": "ブランド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Blaze",
+      "translation": "炎上 (ブランドP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Sear",
+      "translation": "焦炎 (ブランドQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Pillar of Flame",
+      "translation": "烈火の柱 (ブランドW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Conflagration",
+      "translation": "焼灼 (ブランドE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Pyroclasm",
+      "translation": "業火 (ブランドR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Braum",
+      "translation": "ブラウム",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Concussive Blows",
+      "translation": "漢の拳 (ブラウムP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Winter's Bite",
+      "translation": "冬の凍瘡 (ブラウムQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Stand Behind Me",
+      "translation": "ワシに任せとけ！ (ブラウムW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Unbreakable",
+      "translation": "不破の盾 (ブラウムE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Glacial Fissure",
+      "translation": "氷河の裂溝 (ブラウムR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Briar",
+      "translation": "ブライアー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Crimson Curse",
+      "translation": "真紅の呪い (ブライアーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Head Rush",
+      "translation": "ヘッドラッシュ (ブライアーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Blood Frenzy / Snack Attack",
+      "translation": "血の狂乱/衝動噛み (ブライアーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Chilling Scream",
+      "translation": "呪福の叫び (ブライアーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Certain Death",
+      "translation": "迫りくる死 (ブライアーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Caitlyn",
+      "translation": "ケイトリン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Headshot",
+      "translation": "ヘッドショット (ケイトリンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Piltover Peacemaker",
+      "translation": "ピースメーカー (ケイトリンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Yordle Snap Trap",
+      "translation": "ヨードルトラップ (ケイトリンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "90 Caliber Net",
+      "translation": "L-90 カリバーネット (ケイトリンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Ace in the Hole",
+      "translation": "ブルズアイ (ケイトリンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Camille",
+      "translation": "カミール",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Adaptive Defenses",
+      "translation": "アダプティブディフェンス (カミールP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Precision Protocol",
+      "translation": "プレシジョンプロトコル (カミールQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Tactical Sweep",
+      "translation": "タクティカルスイープ (カミールW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Hookshot",
+      "translation": "フックショット (カミールE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "The Hextech Ultimatum",
+      "translation": "ヘクステック・アルティメイタム (カミールR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Cassiopeia",
+      "translation": "カシオペア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Serpentine Grace",
+      "translation": "妖艶な蛇行 (カシオペアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Noxious Blast",
+      "translation": "ノクサスブラスト (カシオペアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Miasma",
+      "translation": "ミアズマ (カシオペアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Twin Fang",
+      "translation": "ツインファング (カシオペアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Petrifying Gaze",
+      "translation": "石化の魔眼 (カシオペアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Chogath",
+      "translation": "チョ＝ガス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Cho'Gath",
+      "translation": "チョ＝ガス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Carnivore",
+      "translation": "暴食 (チョ＝ガスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Rupture",
+      "translation": "ラプチャー (チョ＝ガスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Feral Scream",
+      "translation": "スクリーム (チョ＝ガスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Vorpal Spikes",
+      "translation": "ヴォーパルスパイク (チョ＝ガスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Feast",
+      "translation": "捕食 (チョ＝ガスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Corki",
+      "translation": "コーキ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Hextech Munitions",
+      "translation": "ヘクステック榴散弾 (コーキP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Phosphorus Bomb",
+      "translation": "閃光弾 (コーキQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Valkyrie",
+      "translation": "ワルキューレ機行 (コーキW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Gatling Gun",
+      "translation": "ガトリングガン (コーキE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Missile Barrage",
+      "translation": "連発ミサイル (コーキR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Darius",
+      "translation": "ダリウス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Hemorrhage",
+      "translation": "大出血 (ダリウスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Decimate",
+      "translation": "皆殺しの斧 (ダリウスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Crippling Strike",
+      "translation": "脚削ぎ (ダリウスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Apprehend",
+      "translation": "捕縛 (ダリウスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Noxian Guillotine",
+      "translation": "ノクサスギロチン (ダリウスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Diana",
+      "translation": "ダイアナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Moonsilver Blade",
+      "translation": "繊月の刃 (ダイアナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Crescent Strike",
+      "translation": "月影 (ダイアナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Pale Cascade",
+      "translation": "朧月の羽衣 (ダイアナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Lunar Rush",
+      "translation": "月下美刃 (ダイアナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Moonfall",
+      "translation": "崩月 (ダイアナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Draven",
+      "translation": "ドレイヴン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "League of Draven",
+      "translation": "リーグ・オブ・ドレイヴン (ドレイヴンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Spinning Axe",
+      "translation": "回転斬斧 (ドレイヴンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Blood Rush",
+      "translation": "血の疼き (ドレイヴンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Stand Aside",
+      "translation": "薙ぎ払い (ドレイヴンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Whirling Death",
+      "translation": "死の車輪 (ドレイヴンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "DrMundo",
+      "translation": "ドクター・ムンド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Dr. Mundo",
+      "translation": "ドクター・ムンド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Goes Where He Pleases",
+      "translation": "気ままな往診 (ドクター・ムンドP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Infected Bonesaw",
+      "translation": "骨切りノコギリ (ドクター・ムンドQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Heart Zapper",
+      "translation": "心臓ビリビリ (ドクター・ムンドW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Blunt Force Trauma",
+      "translation": "野蛮な痛み (ドクター・ムンドE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Maximum Dosage",
+      "translation": "マキシマム投与 (ドクター・ムンドR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ekko",
+      "translation": "エコー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Z-Drive Resonance",
+      "translation": "ゼロ・ドライブ (エコーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Timewinder",
+      "translation": "タイムワインダー (エコーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Parallel Convergence",
+      "translation": "パラレルトラップ (エコーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Phase Dive",
+      "translation": "フェイズダイブ (エコーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Chronobreak",
+      "translation": "クロノブレイク (エコーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Elise",
+      "translation": "エリス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Spider Queen",
+      "translation": "蜘蛛の女帝 (エリスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Neurotoxin / Venomous Bite",
+      "translation": "神経毒/毒牙 (エリスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Volatile Spiderling / Skittering Frenzy",
+      "translation": "子蜘蛛爆弾/猛食 (エリスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Cocoon / Rappel",
+      "translation": "繭化/蜘蛛の糸 (エリスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Spider Form",
+      "translation": "蜘蛛形態 (エリスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Evelynn",
+      "translation": "イブリン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Demon Shade",
+      "translation": "妖魔の影 (イブリンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Hate Spike",
+      "translation": "ヘイトスパイク (イブリンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Allure",
+      "translation": "アリュール (イブリンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Whiplash",
+      "translation": "ウィップラッシュ (イブリンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Last Caress",
+      "translation": "ラストカレス (イブリンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ezreal",
+      "translation": "エズリアル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Rising Spell Force",
+      "translation": "ライジングスペルフォース (エズリアルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Mystic Shot",
+      "translation": "ミスティックショット (エズリアルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Essence Flux",
+      "translation": "エッセンスフラックス (エズリアルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Arcane Shift",
+      "translation": "アーケインシフト (エズリアルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Trueshot Barrage",
+      "translation": "トゥルーショットバラージ (エズリアルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Fiddlesticks",
+      "translation": "フィドルスティックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "A Harmless Scarecrow",
+      "translation": "無害なカカシ (フィドルスティックスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Terrify",
+      "translation": "テラー (フィドルスティックスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Bountiful Harvest",
+      "translation": "豊かな収穫 (フィドルスティックスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Reap",
+      "translation": "刈り取り (フィドルスティックスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Crowstorm",
+      "translation": "クロウストーム (フィドルスティックスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Fiora",
+      "translation": "フィオラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Duelist's Dance",
+      "translation": "デュエリスト・ダンス (フィオラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Lunge",
+      "translation": "ファント (フィオラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Riposte",
+      "translation": "リポスト (フィオラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Bladework",
+      "translation": "ブレードワーク (フィオラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Grand Challenge",
+      "translation": "グランドチャレンジ (フィオラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Fizz",
+      "translation": "フィズ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Nimble Fighter",
+      "translation": "シーファイター (フィズP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Urchin Strike",
+      "translation": "ウニトゲストライク (フィズQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Seastone Trident",
+      "translation": "シートライデント (フィズW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Playful / Trickster",
+      "translation": "プレイ/トリックスター (フィズE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Chum the Waters",
+      "translation": "フィッシング (フィズR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Galio",
+      "translation": "ガリオ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Colossal Smash",
+      "translation": "巨像の一撃 (ガリオP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Winds of War",
+      "translation": "戦の旋風 (ガリオQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Shield of Durand",
+      "translation": "デュランドの守り (ガリオW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Justice Punch",
+      "translation": "正義の鉄拳 (ガリオE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Hero's Entrance",
+      "translation": "英雄降臨 (ガリオR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Gangplank",
+      "translation": "ガングプランク",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Trial by Fire",
+      "translation": "背水の銃剣 (ガングプランクP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Parrrley",
+      "translation": "偽りの発砲 (ガングプランクQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Remove Scurvy",
+      "translation": "壊血病治癒 (ガングプランクW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Powder Keg",
+      "translation": "火薬樽 (ガングプランクE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Cannon Barrage",
+      "translation": "一斉砲撃 (ガングプランクR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Garen",
+      "translation": "ガレン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Perseverance",
+      "translation": "タフガイ (ガレンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Decisive Strike",
+      "translation": "断固たる一撃 (ガレンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Courage",
+      "translation": "勇気の護り (ガレンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Judgment",
+      "translation": "ジャッジメント (ガレンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Demacian Justice",
+      "translation": "デマーシアの正義 (ガレンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Gnar",
+      "translation": "ナー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Rage Gene",
+      "translation": "ぷんすこ (ナーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Boomerang Throw / Boulder Toss",
+      "translation": "ブーメラン/ぽいっ (ナーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Hyper / Wallop",
+      "translation": "ごきげん/こてんぱん (ナーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Hop / Crunch",
+      "translation": "ぴょんぴょん/ドーン！ (ナーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "GNAR!",
+      "translation": "ナー！ (ナーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Gragas",
+      "translation": "グラガス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Happy Hour",
+      "translation": "ハッピーアワー (グラガスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Barrel Roll",
+      "translation": "タル転がし (グラガスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Drunken Rage",
+      "translation": "飲みすぎ注意 (グラガスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Body Slam",
+      "translation": "ボディスラム (グラガスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Explosive Cask",
+      "translation": "ワシの奢りじゃ！ (グラガスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Graves",
+      "translation": "グレイブス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "New Destiny",
+      "translation": "ニュー・デスティニー (グレイブスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "End of the Line",
+      "translation": "エンドライン (グレイブスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Smoke Screen",
+      "translation": "スモークスクリーン (グレイブスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Quickdraw",
+      "translation": "クイックドロー (グレイブスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Collateral Damage",
+      "translation": "コラテラルダメージ (グレイブスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Gwen",
+      "translation": "グウェン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "A Thousand Cuts",
+      "translation": "裁断 (グウェンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Snip Snip!",
+      "translation": "チョキチョキッ！ (グウェンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Hallowed Mist",
+      "translation": "聖なる霧 (グウェンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Skip 'n Slash",
+      "translation": "スキップスラッシュ (グウェンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Needlework",
+      "translation": "針仕事 (グウェンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Hecarim",
+      "translation": "ヘカリム",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Warpath",
+      "translation": "ウォーパス (ヘカリムP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Rampage",
+      "translation": "ランページ (ヘカリムQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Spirit of Dread",
+      "translation": "ソウルドレイン (ヘカリムW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Devastating Charge",
+      "translation": "チャージ (ヘカリムE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Onslaught of Shadows",
+      "translation": "スペクターズ・オンスロート (ヘカリムR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Heimerdinger",
+      "translation": "ハイマーディンガー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Hextech Affinity",
+      "translation": "ヘクステックの親和性 (ハイマーディンガーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "H-28 G Evolution Turret",
+      "translation": "H-28G革新砲 (ハイマーディンガーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Hextech Micro-Rockets",
+      "translation": "ヘクステック小型ロケット (ハイマーディンガーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "CH-2 Electron Storm Grenade",
+      "translation": "CH-2超電磁グレネード (ハイマーディンガーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "UPGRADE!!!",
+      "translation": "アップグレード！！！ (ハイマーディンガーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Hwei",
+      "translation": "フェイ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Signature of the Visionary",
+      "translation": "夢想家の銘 (フェイP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Subject: Disaster",
+      "translation": "題材: 厄災 (フェイQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Subject: Serenity",
+      "translation": "題材: 静謐 (フェイW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Subject: Torment",
+      "translation": "題材: 苦悩 (フェイE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Spiraling Despair",
+      "translation": "絶望の渦 (フェイR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Illaoi",
+      "translation": "イラオイ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Prophet of an Elder God",
+      "translation": "旧神の預言者 (イラオイP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Tentacle Smash",
+      "translation": "触手の鉄槌 (イラオイQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Harsh Lesson",
+      "translation": "過酷なる教訓 (イラオイW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Test of Spirit",
+      "translation": "魂の試練 (イラオイE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Leap of Faith",
+      "translation": "信仰震 (イラオイR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Irelia",
+      "translation": "イレリア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Ionian Fervor",
+      "translation": "アイオニアの熱情 (イレリアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bladesurge",
+      "translation": "瞬刃 (イレリアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Defiant Dance",
+      "translation": "不屈の舞 (イレリアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Flawless Duet",
+      "translation": "無欠の連舞 (イレリアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Vanguard's Edge",
+      "translation": "先陣の刃 (イレリアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ivern",
+      "translation": "アイバーン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Friend of the Forest",
+      "translation": "モリノトモダチ (アイバーンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Rootcaller",
+      "translation": "ネッコナゲ (アイバーンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Brushmaker",
+      "translation": "シゲミヅクリ (アイバーンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Triggerseed",
+      "translation": "タネバクダン (アイバーンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Daisy!",
+      "translation": "デイジー！ (アイバーンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Janna",
+      "translation": "ジャンナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Tailwind",
+      "translation": "テイルウィンド (ジャンナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Howling Gale",
+      "translation": "ハウリングゲイル (ジャンナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Zephyr",
+      "translation": "ゼファー (ジャンナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Eye Of The Storm",
+      "translation": "ストームブレス (ジャンナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Monsoon",
+      "translation": "モンスーン (ジャンナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Jarvan IV",
+      "translation": "ジャーヴァンⅣ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Martial Cadence",
+      "translation": "武魂の律動 (ジャーヴァンⅣP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Dragon Strike",
+      "translation": "ドラゴンストライク (ジャーヴァンⅣQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Golden Aegis",
+      "translation": "ゴールデンイージス (ジャーヴァンⅣW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Jax",
+      "translation": "ジャックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Relentless Assault",
+      "translation": "アサルトアタック (ジャックスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Leap Strike",
+      "translation": "リープストライク (ジャックスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Empower",
+      "translation": "パワーバッシュ (ジャックスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Counter Strike",
+      "translation": "カウンターストライク (ジャックスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Grandmaster-at-Arms",
+      "translation": "ウェポングランドマスター (ジャックスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Jayce",
+      "translation": "ジェイス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Hextech Capacitor",
+      "translation": "ヘクステック・コンデンサー (ジェイスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "To the Skies! / Shock Blast",
+      "translation": "スカイバスター/ショックブラスト (ジェイスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Lightning Field / Hyper Charge",
+      "translation": "ライトニング/ハイパーチャージ (ジェイスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Thundering Blow / Acceleration Gate",
+      "translation": "サンダーブロー/アクセルゲート (ジェイスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Mercury Cannon / Mercury Hammer",
+      "translation": "マーキュリーキャノン/マーキュリーハンマー (ジェイスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Jhin",
+      "translation": "ジン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Whisper",
+      "translation": "この銃の名は｢囁き｣ (ジンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Dancing Grenade",
+      "translation": "｢爆ぜ狂う果実｣ (ジンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Deadly Flourish",
+      "translation": "｢死者への狂奏曲｣ (ジンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Captive Audience",
+      "translation": "｢女神の抱擁｣ (ジンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Curtain Call",
+      "translation": "｢終演 -フィナーレ-｣ (ジンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Jinx",
+      "translation": "ジンクス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Get Excited!",
+      "translation": "超エキサイティン！ (ジンクスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Switcheroo!",
+      "translation": "スイッチング！ (ジンクスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Zap!",
+      "translation": "シビレーザー！ (ジンクスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Flame Chompers!",
+      "translation": "パックンチョッパー！ (ジンクスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Super Mega Death Rocket!",
+      "translation": "スーパーメガデスロケット！ (ジンクスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kaisa",
+      "translation": "カイ＝サ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Kai'Sa",
+      "translation": "カイ＝サ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Second Skin",
+      "translation": "ヴォイドスキン (カイ＝サP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Icathian Rain",
+      "translation": "イカシアの雨 (カイ＝サQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Void Seeker",
+      "translation": "ヴォイドシーカー (カイ＝サW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Supercharge",
+      "translation": "スーパーチャージ (カイ＝サE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Killer Instinct",
+      "translation": "キラーヴォイド (カイ＝サR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kalista",
+      "translation": "カリスタ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Martial Poise",
+      "translation": "戦の所作 (カリスタP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Pierce",
+      "translation": "貫魂の一投 (カリスタQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Sentinel",
+      "translation": "執念の霊魂 (カリスタW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Rend",
+      "translation": "引き裂く遺恨 (カリスタE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Fate's Call",
+      "translation": "宿命の呼び声 (カリスタR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Karma",
+      "translation": "カルマ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Gathering Fire",
+      "translation": "寄せ火 (カルマP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Inner Flame",
+      "translation": "心炎 (カルマQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Focused Resolve",
+      "translation": "魂縛 (カルマW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Inspire",
+      "translation": "激励 (カルマE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Mantra",
+      "translation": "マントラ (カルマR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Karthus",
+      "translation": "カーサス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Death Defied",
+      "translation": "怨嗟の叫び (カーサスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Lay Waste",
+      "translation": "根絶やし (カーサスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Wall of Pain",
+      "translation": "嘆きの壁 (カーサスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Defile",
+      "translation": "冒涜 (カーサスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Requiem",
+      "translation": "鎮魂歌 (カーサスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kassadin",
+      "translation": "カサディン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Void Stone",
+      "translation": "ヴォイドストーン (カサディンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Null Sphere",
+      "translation": "ヴォイドスフィア (カサディンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Nether Blade",
+      "translation": "ネザーブレード (カサディンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Force Pulse",
+      "translation": "ヴォイドパルス (カサディンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Riftwalk",
+      "translation": "リフトウォーク (カサディンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Katarina",
+      "translation": "カタリナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Voracity",
+      "translation": "貪欲なる暗殺者 (カタリナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bouncing Blade",
+      "translation": "バウンドナイフ (カタリナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Preparation",
+      "translation": "プリペレーション (カタリナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shunpo",
+      "translation": "瞬歩 (カタリナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Death Lotus",
+      "translation": "デスロータス (カタリナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kayle",
+      "translation": "ケイル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Divine Ascent",
+      "translation": "聖なる上昇 (ケイルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Radiant Blast",
+      "translation": "裁きの射光 (ケイルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Celestial Blessing",
+      "translation": "天の祝福 (ケイルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Starfire Spellblade",
+      "translation": "星炎の刃 (ケイルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Divine Judgment",
+      "translation": "聖なる審判 (ケイルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kayn",
+      "translation": "ケイン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "The Darkin Scythe",
+      "translation": "緋眼の大鎌 (ケインP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Reaping Slash",
+      "translation": "飛影斬 (ケインQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Blade's Reach",
+      "translation": "刃影襲 (ケインW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shadow Step",
+      "translation": "影抜き (ケインE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Umbral Trespass",
+      "translation": "真影侵壊 (ケインR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kennen",
+      "translation": "ケネン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Mark of the Storm",
+      "translation": "嵐の刻印 (ケネンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Thundering Shuriken",
+      "translation": "雷遁手裏剣 (ケネンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Electrical Surge",
+      "translation": "稲妻の奔流 (ケネンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Lightning Rush",
+      "translation": "疾風迅雷 (ケネンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Slicing Maelstrom",
+      "translation": "雷撃の大嵐 (ケネンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Khazix",
+      "translation": "カ＝ジックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Kha'Zix",
+      "translation": "カ＝ジックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Unseen Threat",
+      "translation": "見えざる脅威 (カ＝ジックスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Taste Their Fear",
+      "translation": "甘美なる恐怖 (カ＝ジックスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Void Spike",
+      "translation": "ヴォイドの刺棘 (カ＝ジックスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Leap",
+      "translation": "リープ (カ＝ジックスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Void Assault",
+      "translation": "捕食の本能 (カ＝ジックスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kindred",
+      "translation": "キンドレッド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Mark of the Kindred",
+      "translation": "キンドレッドの刻印 (キンドレッドP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Dance of Arrows",
+      "translation": "矢の輪舞 (キンドレッドQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Wolf's Frenzy",
+      "translation": "狼の激昂 (キンドレッドW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Mounting Dread",
+      "translation": "忍び寄る恐怖 (キンドレッドE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Lamb's Respite",
+      "translation": "羊の執行猶予 (キンドレッドR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Kled",
+      "translation": "クレッド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Skaarl, the Cowardly Lizard",
+      "translation": "弱虫トカゲ「スカール」 (クレッドP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bear Trap on a Rope",
+      "translation": "トラバサミロープ (クレッドQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Violent Tendencies",
+      "translation": "狂暴の宴 (クレッドW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Jousting",
+      "translation": "ジャウスト (クレッドE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Chaaaaaaaarge!!!",
+      "translation": "チャァァァァァァァジ！！！ (クレッドR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "KogMaw",
+      "translation": "コグ＝マウ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Kog'Maw",
+      "translation": "コグ＝マウ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Icathian Surprise",
+      "translation": "イカシアの自爆 (コグ＝マウP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Caustic Spittle",
+      "translation": "腐食粘液 (コグ＝マウQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Bio-Arcane Barrage",
+      "translation": "有機性魔力砲 (コグ＝マウW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Void Ooze",
+      "translation": "ヴォイド分泌液 (コグ＝マウE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Living Artillery",
+      "translation": "生体空撃砲 (コグ＝マウR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "KSante",
+      "translation": "カ・サンテ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "K'Sante",
+      "translation": "カ・サンテ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Dauntless Instinct",
+      "translation": "不屈の本能 (カ・サンテP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Ntofo Strikes",
+      "translation": "破撃のエントーフォ (カ・サンテQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Path Maker",
+      "translation": "切り開く猛進 (カ・サンテW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Footwork",
+      "translation": "辰砂の足取り (カ・サンテE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "All Out",
+      "translation": "オールアウト (カ・サンテR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Leblanc",
+      "translation": "ルブラン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Mirror Image",
+      "translation": "鏡像 (ルブランP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Sigil of Malice",
+      "translation": "シジルマリス (ルブランQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Distortion",
+      "translation": "ディストーション (ルブランW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Ethereal Chains",
+      "translation": "エーテルチェイン (ルブランE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Mimic",
+      "translation": "再演 (ルブランR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "LeeSin",
+      "translation": "リー・シン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Lee Sin",
+      "translation": "リー・シン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Flurry",
+      "translation": "練気 (リー・シンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Sonic Wave / Resonating Strike",
+      "translation": "響掌/共鳴撃 (リー・シンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Safeguard / Iron Will",
+      "translation": "守りの型/鉄の意志 (リー・シンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Tempest / Cripple",
+      "translation": "破風/縛脚 (リー・シンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Dragon's Rage",
+      "translation": "龍の怒り (リー・シンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Leona",
+      "translation": "レオナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Sunlight",
+      "translation": "サンライト (レオナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Shield of Daybreak",
+      "translation": "シールド・オブ・デイブレイク (レオナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Eclipse",
+      "translation": "エクリプス (レオナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Zenith Blade",
+      "translation": "ゼニスブレード (レオナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Solar Flare",
+      "translation": "ソーラーフレア (レオナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Dream-Laden Bough",
+      "translation": "夢を集める大枝 (リリアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Watch Out! Eep!",
+      "translation": "ひゃっ、あぶない！ (リリアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Swirlseed",
+      "translation": "コロコロの種 (リリアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Lissandra",
+      "translation": "リサンドラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Iceborn Subjugation",
+      "translation": "アイスボーンへの服従 (リサンドラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Ice Shard",
+      "translation": "アイスシャード (リサンドラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ring of Frost",
+      "translation": "リング・オブ・フロスト (リサンドラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Glacial Path",
+      "translation": "グラシアルパス (リサンドラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Frozen Tomb",
+      "translation": "フローズングレイブ (リサンドラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Locke",
+      "translation": "ロック",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Silver Stake",
+      "translation": "シルバー・ステイク (ロックP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Ritual Nails",
+      "translation": "リチュアル・ネイル (ロックQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Soul Ignition",
+      "translation": "ソウル・イグニッション (ロックW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Ashen Pursuit",
+      "translation": "灰塵の追撃 (ロックE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Purgatory",
+      "translation": "煉獄 (ロックR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Lucian",
+      "translation": "ルシアン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Lightslinger",
+      "translation": "二挺拳銃 (ルシアンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Piercing Light",
+      "translation": "ピアシングライト (ルシアンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ardent Blaze",
+      "translation": "アーデントブレイズ (ルシアンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Relentless Pursuit",
+      "translation": "スライド (ルシアンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "The Culling",
+      "translation": "二挺掃射 (ルシアンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Lulu",
+      "translation": "ルル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Pix, Faerie Companion",
+      "translation": "仲良し妖精ピックス (ルルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Glitterlance",
+      "translation": "ぴかぴかビーム (ルルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Whimsy",
+      "translation": "イタズラ (ルルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Help, Pix!",
+      "translation": "ピックス、おねがい！ (ルルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Wild Growth",
+      "translation": "おおきくなぁれ！ (ルルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Lux",
+      "translation": "ラックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Illumination",
+      "translation": "イルミネーション (ラックスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Light Binding",
+      "translation": "ライトバインド (ラックスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Prismatic Barrier",
+      "translation": "プリズムバリア (ラックスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Lucent Singularity",
+      "translation": "シンギュラリティー (ラックスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Final Spark",
+      "translation": "ファイナルスパーク (ラックスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Malphite",
+      "translation": "マルファイト",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Granite Shield",
+      "translation": "グラナイトシールド (マルファイトP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Seismic Shard",
+      "translation": "サイズミックシャード (マルファイトQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Thunderclap",
+      "translation": "サンダークラップ (マルファイトW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Ground Slam",
+      "translation": "グラウンドスラム (マルファイトE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Unstoppable Force",
+      "translation": "アンストッパブル・フォース (マルファイトR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Malzahar",
+      "translation": "マルザハール",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Void Shift",
+      "translation": "ヴォイドシフト (マルザハールP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Call of the Void",
+      "translation": "ヴォイドコール (マルザハールQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Void Swarm",
+      "translation": "ヴォイドスワーム (マルザハールW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Malefic Visions",
+      "translation": "虚性侵蝕 (マルザハールE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Nether Grasp",
+      "translation": "ネザーグラスプ (マルザハールR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Maokai",
+      "translation": "マオカイ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Sap Magic",
+      "translation": "魔樹液 (マオカイP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bramble Smash",
+      "translation": "茨打ち (マオカイQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Twisted Advance",
+      "translation": "樹人の進撃 (マオカイW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Sapling Toss",
+      "translation": "苗木投げ (マオカイE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Nature's Grasp",
+      "translation": "大地の捕縛 (マオカイR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "MasterYi",
+      "translation": "マスター・イー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Master Yi",
+      "translation": "マスター・イー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Double Strike",
+      "translation": "ダブルストライク (マスター・イーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Alpha Strike",
+      "translation": "アルファストライク (マスター・イーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Meditate",
+      "translation": "明鏡止水 (マスター・イーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Wuju Style",
+      "translation": "ウージュースタイル (マスター・イーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Highlander",
+      "translation": "ハイランダー (マスター・イーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Mel",
+      "translation": "メル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Searing Brilliance",
+      "translation": "灼熱の輝き (メルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Radiant Barrage",
+      "translation": "輝きの斉射 (メルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Rebuttal",
+      "translation": "反駁 (メルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Solar Snare",
+      "translation": "陽光の枷 (メルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Golden Eclipse",
+      "translation": "黄金蝕 (メルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Milio",
+      "translation": "ミリオ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Fired Up!",
+      "translation": "ファイヤーアップ！ (ミリオP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Ultra Mega Fire Kick",
+      "translation": "ウルトラメガファイヤーキック (ミリオQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Cozy Campfire",
+      "translation": "癒しの焚き火 (ミリオW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Warm Hugs",
+      "translation": "抱擁のぬくもり (ミリオE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Breath of Life",
+      "translation": "生命の息吹 (ミリオR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "MissFortune",
+      "translation": "ミス・フォーチュン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Miss Fortune",
+      "translation": "ミス・フォーチュン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Love Tap",
+      "translation": "ラブタップ (ミス・フォーチュンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Double Up",
+      "translation": "ダブルアップ (ミス・フォーチュンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Strut",
+      "translation": "ストラット (ミス・フォーチュンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Make It Rain",
+      "translation": "レイニングバレット (ミス・フォーチュンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Bullet Time",
+      "translation": "バレットタイム (ミス・フォーチュンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Stone Skin",
+      "translation": "岩の皮膚 (ウーコンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Crushing Blow",
+      "translation": "強棒打 (ウーコンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Warrior Trickster",
+      "translation": "戦士の幻惑 (ウーコンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Nimbus Strike",
+      "translation": "乱像猿技 (ウーコンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Mordekaiser",
+      "translation": "モルデカイザー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Darkness Rise",
+      "translation": "無窮の闇 (モルデカイザーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Obliterate",
+      "translation": "滅魂の一撃 (モルデカイザーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Indestructible",
+      "translation": "不滅の鎧 (モルデカイザーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Death's Grasp",
+      "translation": "死の呪縛 (モルデカイザーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Realm of Death",
+      "translation": "死の国 (モルデカイザーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Morgana",
+      "translation": "モルガナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Soul Siphon",
+      "translation": "ソウルサイフォン (モルガナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Dark Binding",
+      "translation": "ダークバインド (モルガナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Tormented Shadow",
+      "translation": "苦悶の影 (モルガナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Black Shield",
+      "translation": "ブラックシールド (モルガナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Soul Shackles",
+      "translation": "魂の足枷 (モルガナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Naafiri",
+      "translation": "ナフィーリ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "We Are More",
+      "translation": "我らは一つ (ナフィーリP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Darkin Daggers",
+      "translation": "ダーキンダガー (ナフィーリQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "The Call of the Pack",
+      "translation": "群れの呼び声 (ナフィーリW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Eviscerate",
+      "translation": "獰猛なる刃 (ナフィーリE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Hounds' Pursuit",
+      "translation": "猟犬の追跡 (ナフィーリR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Nami",
+      "translation": "ナミ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Surging Tides",
+      "translation": "さざなみの後押し (ナミP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Aqua Prison",
+      "translation": "水の牢獄 (ナミQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ebb and Flow",
+      "translation": "潮の流れ (ナミW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Tidecaller's Blessing",
+      "translation": "潮使いの祝福 (ナミE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Tidal Wave",
+      "translation": "海神の舞 (ナミR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Nasus",
+      "translation": "ナサス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Soul Eater",
+      "translation": "ソウルイーター (ナサスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Siphoning Strike",
+      "translation": "サイフォンストライク (ナサスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Wither",
+      "translation": "ウィザー (ナサスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Spirit Fire",
+      "translation": "スピリットファイア (ナサスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Fury of the Sands",
+      "translation": "アヌビスの怒り (ナサスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Nautilus",
+      "translation": "ノーチラス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Staggering Blow",
+      "translation": "鉄の錨 (ノーチラスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Dredge Line",
+      "translation": "錨投げ (ノーチラスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Titan's Wrath",
+      "translation": "大海の激憤 (ノーチラスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Riptide",
+      "translation": "粉砕水 (ノーチラスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Depth Charge",
+      "translation": "爆雷発射 (ノーチラスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Neeko",
+      "translation": "ニーコ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Inherent Glamour",
+      "translation": "駆け巡る色彩 (ニーコP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Blooming Burst",
+      "translation": "弾ける花弁 (ニーコQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Shapesplitter",
+      "translation": "シェイプスプリッター (ニーコW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Tangle-Barbs",
+      "translation": "からまれ！ (ニーコE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Pop Blossom",
+      "translation": "ポップブロッサム (ニーコR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Nidalee",
+      "translation": "ニダリー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Prowl",
+      "translation": "品定め (ニダリーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Javelin Toss / Takedown",
+      "translation": "槍投げ/テイクダウン (ニダリーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Bushwhack / Pounce",
+      "translation": "虎挟み/ジャンプ (ニダリーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Primal Surge / Swipe",
+      "translation": "高揚/クロウ (ニダリーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Aspect Of The Cougar",
+      "translation": "クーガーの心 (ニダリーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Nilah",
+      "translation": "ニーラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Joy Unending",
+      "translation": "終わりなき喜び (ニーラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Formless Blade",
+      "translation": "形なき刃 (ニーラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Jubilant Veil",
+      "translation": "歓喜のヴェール (ニーラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Slipstream",
+      "translation": "流撃 (ニーラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Apotheosis",
+      "translation": "アポテオシス (ニーラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Umbra Blades",
+      "translation": "夢幻斬 (ノクターンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Duskbringer",
+      "translation": "闇の手 (ノクターンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Shroud of Darkness",
+      "translation": "漆黒の帳 (ノクターンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Unspeakable Horror",
+      "translation": "底知れぬ恐怖 (ノクターンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Nunu",
+      "translation": "ヌヌ＆ウィルンプ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Nunu & Willump",
+      "translation": "ヌヌ＆ウィルンプ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Call of the Freljord",
+      "translation": "フレヨルドの呼び声 (ヌヌ＆ウィルンプP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Consume",
+      "translation": "丸かじり (ヌヌ＆ウィルンプQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Biggest Snowball Ever!",
+      "translation": "超特大の雪玉！ (ヌヌ＆ウィルンプW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Snowball Barrage",
+      "translation": "雪玉連射 (ヌヌ＆ウィルンプE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Absolute Zero",
+      "translation": "アブソリュート・ゼロ (ヌヌ＆ウィルンプR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Olaf",
+      "translation": "オラフ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Berserker Rage",
+      "translation": "狂戦士の怒り (オラフP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Undertow",
+      "translation": "斧投げ (オラフQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Tough It Out",
+      "translation": "根性比べ (オラフW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Reckless Swing",
+      "translation": "捨て身切り (オラフE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Ragnarok",
+      "translation": "ラグナロク (オラフR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Orianna",
+      "translation": "オリアナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Clockwork Windup",
+      "translation": "ぜんまい仕掛け (オリアナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Command: Attack",
+      "translation": "オーダー: 攻撃 (オリアナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Command: Dissonance",
+      "translation": "オーダー: 乱磁場 (オリアナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Command: Protect",
+      "translation": "オーダー: 防御 (オリアナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Command: Shockwave",
+      "translation": "オーダー: ショックウェーブ (オリアナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ornn",
+      "translation": "オーン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Living Forge",
+      "translation": "歩く鍛冶場 (オーンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Volcanic Rupture",
+      "translation": "溶岩隆起 (オーンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Bellows Breath",
+      "translation": "ふいごの息 (オーンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Searing Charge",
+      "translation": "灼熱の突撃 (オーンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Call of the Forge God",
+      "translation": "鍛冶神の呼び声 (オーンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Pantheon",
+      "translation": "パンテオン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Mortal Will",
+      "translation": "定命の意志 (パンテオンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Comet Spear",
+      "translation": "彗星の槍 (パンテオンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Shield Vault",
+      "translation": "跳撃の盾 (パンテオンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Aegis Assault",
+      "translation": "イージスの猛攻 (パンテオンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Grand Starfall",
+      "translation": "偉大なる星路 (パンテオンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Poppy",
+      "translation": "ポッピー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Iron Ambassador",
+      "translation": "鋼鉄の大使 (ポッピーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Hammer Shock",
+      "translation": "ハンマーショック (ポッピーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Steadfast Presence",
+      "translation": "ステッドファスト (ポッピーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Heroic Charge",
+      "translation": "ヒロイックチャージ (ポッピーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Keeper's Verdict",
+      "translation": "守護者の鉄鎚 (ポッピーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Pyke",
+      "translation": "パイク",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Gift of the Drowned Ones",
+      "translation": "沈みし者の力 (パイクP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bone Skewer",
+      "translation": "ボーンスキューア (パイクQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ghostwater Dive",
+      "translation": "ゴーストウォーター (パイクW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Phantom Undertow",
+      "translation": "亡者の引き波 (パイクE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Death From Below",
+      "translation": "水底の急襲 (パイクR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Qiyana",
+      "translation": "キヤナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Royal Privilege",
+      "translation": "女帝の威風 (キヤナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Elemental Wrath / Edge of Ixtal",
+      "translation": "エレメントの怒り/イシュタルの切先 (キヤナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Terrashape",
+      "translation": "大地の力 (キヤナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Audacity",
+      "translation": "俊烈 (キヤナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Supreme Display of Talent",
+      "translation": "天賦絢爛 (キヤナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Quinn",
+      "translation": "クイン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Harrier",
+      "translation": "鷲匠 (クインP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Blinding Assault",
+      "translation": "暗闇の強襲 (クインQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Heightened Senses",
+      "translation": "鷲の眼 (クインW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Vault",
+      "translation": "飛翔撃 (クインE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Behind Enemy Lines",
+      "translation": "相棒 (クインR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Rakan",
+      "translation": "ラカン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Fey Feathers",
+      "translation": "神秘の翼 (ラカンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Gleaming Quill",
+      "translation": "キラリ羽根 (ラカンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Grand Entrance",
+      "translation": "華麗なる登場 (ラカンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Battle Dance",
+      "translation": "バトルダンス (ラカンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "The Quickness",
+      "translation": "みんなオレに夢中 (ラカンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Rammus",
+      "translation": "ラムス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Spiked Shell",
+      "translation": "トゲトゲ (ラムスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Powerball",
+      "translation": "ころころ (ラムスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Defensive Ball Curl",
+      "translation": "かたくなる (ラムスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Frenzying Taunt",
+      "translation": "ぴりぴり (ラムスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Soaring Slam",
+      "translation": "どーんどーん (ラムスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "RekSai",
+      "translation": "レク＝サイ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Rek'Sai",
+      "translation": "レク＝サイ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Fury of the Xer'Sai",
+      "translation": "ゼル＝サイの怒り (レク＝サイP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Queen's Wrath / Prey Seeker",
+      "translation": "女王の怒り/獲物定め (レク＝サイQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Burrow / Un-burrow",
+      "translation": "潜伏/襲撃 (レク＝サイW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Furious Bite / Tunnel",
+      "translation": "激情の牙/掘削 (レク＝サイE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Void Rush",
+      "translation": "ヴォイドラッシュ (レク＝サイR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Rell",
+      "translation": "レル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Break the Mold",
+      "translation": "革新の鬨 (レルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Shattering Strike",
+      "translation": "破鋼撃 (レルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ferromancy: Crash Down",
+      "translation": "フェロマンシー: 装着 (レルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Full Tilt",
+      "translation": "重槍突貫 (レルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Magnet Storm",
+      "translation": "磁気嵐流 (レルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Renata",
+      "translation": "レナータ・グラスク",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Renata Glasc",
+      "translation": "レナータ・グラスク",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Leverage",
+      "translation": "レバレッジ (レナータ・グラスクP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Handshake",
+      "translation": "手荒い挨拶 (レナータ・グラスクQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Bailout",
+      "translation": "緊急支援 (レナータ・グラスクW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Loyalty Program",
+      "translation": "ロイヤリティープログラム (レナータ・グラスクE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Hostile Takeover",
+      "translation": "敵対的買収 (レナータ・グラスクR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Renekton",
+      "translation": "レネクトン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Reign of Anger",
+      "translation": "激情の支配 (レネクトンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Cull the Meek",
+      "translation": "ミートカット (レネクトンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ruthless Predator",
+      "translation": "メッタ斬り (レネクトンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Slice and Dice",
+      "translation": "スライス・アンド・ダイス (レネクトンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Dominus",
+      "translation": "セベクの怒り (レネクトンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Rengar",
+      "translation": "レンガー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Unseen Predator",
+      "translation": "見えざる襲撃者 (レンガーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Savagery",
+      "translation": "逆上 (レンガーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Battle Roar",
+      "translation": "狩りの雄叫び (レンガーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Bola Strike",
+      "translation": "鉄球の投げ縄 (レンガーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Thrill of the Hunt",
+      "translation": "狩猟本能 (レンガーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Riven",
+      "translation": "リヴェン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Runic Blade",
+      "translation": "ルーンブレード (リヴェンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Broken Wings",
+      "translation": "折れた翼 (リヴェンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ki Burst",
+      "translation": "気功破 (リヴェンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Valor",
+      "translation": "勇躍 (リヴェンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Blade of the Exile",
+      "translation": "追放者の剣 (リヴェンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Rumble",
+      "translation": "ランブル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Junkyard Titan",
+      "translation": "ポンコツタイタン (ランブルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Flamespitter",
+      "translation": "スピットファイア (ランブルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Scrap Shield",
+      "translation": "ジャンクシールド (ランブルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Electro Harpoon",
+      "translation": "エレクトロハープーン (ランブルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "The Equalizer",
+      "translation": "イコライザー (ランブルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ryze",
+      "translation": "ライズ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Arcane Mastery",
+      "translation": "古代の呪術 (ライズP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Overload",
+      "translation": "オーバーロード (ライズQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Rune Prison",
+      "translation": "ルーンプリズン (ライズW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Spell Flux",
+      "translation": "スペルフラックス (ライズE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Realm Warp",
+      "translation": "ポータルワープ (ライズR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Samira",
+      "translation": "サミーラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Daredevil Impulse",
+      "translation": "デアデビルインパルス (サミーラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Flair",
+      "translation": "フレア (サミーラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Blade Whirl",
+      "translation": "ブレードワール (サミーラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Wild Rush",
+      "translation": "ワイルドラッシュ (サミーラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Inferno Trigger",
+      "translation": "インフェルノトリガー (サミーラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Sejuani",
+      "translation": "セジュアニ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Fury of the North",
+      "translation": "極北の激憤 (セジュアニP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Arctic Assault",
+      "translation": "猪突凍進 (セジュアニQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Winter's Wrath",
+      "translation": "氷河の怒り (セジュアニW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Permafrost",
+      "translation": "永久凍土 (セジュアニE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Glacial Prison",
+      "translation": "グレイシャルプリズン (セジュアニR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Senna",
+      "translation": "セナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Absolution",
+      "translation": "魂の赦し (セナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Piercing Darkness",
+      "translation": "ピアシングダークネス (セナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Last Embrace",
+      "translation": "最期の抱擁 (セナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Curse of the Black Mist",
+      "translation": "黒き霧の呪い (セナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Dawning Shadow",
+      "translation": "ドーニングシャドウ (セナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Seraphine",
+      "translation": "セラフィーン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Stage Presence",
+      "translation": "ステージプレゼンス (セラフィーンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "High Note",
+      "translation": "ハイノート (セラフィーンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Surround Sound",
+      "translation": "サラウンドサウンド (セラフィーンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Beat Drop",
+      "translation": "ビートドロップ (セラフィーンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Encore",
+      "translation": "アンコール (セラフィーンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Sett",
+      "translation": "セト",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Pit Grit",
+      "translation": "ファイティングスピリット (セトP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Knuckle Down",
+      "translation": "ナックルダウン (セトQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Haymaker",
+      "translation": "ヘイメイカー (セトW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Facebreaker",
+      "translation": "フェイスブレイカー (セトE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "The Show Stopper",
+      "translation": "ショーストッパー (セトR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Shaco",
+      "translation": "シャコ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Backstab",
+      "translation": "バックスタブ (シャコP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Deceive",
+      "translation": "幻惑 (シャコQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Jack In The Box",
+      "translation": "びっくり箱 (シャコW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Two-Shiv Poison",
+      "translation": "ポイズンダガー (シャコE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Hallucinate",
+      "translation": "ハルシネイト (シャコR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Shen",
+      "translation": "シェン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Ki Barrier",
+      "translation": "内気功 (シェンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Twilight Assault",
+      "translation": "護刃招来 (シェンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Spirit's Refuge",
+      "translation": "防人の帳 (シェンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shadow Dash",
+      "translation": "殺気駆け (シェンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Stand United",
+      "translation": "瞬身護法 (シェンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Scalemail",
+      "translation": "スケールメイル (シヴァーナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Emberstrike",
+      "translation": "エンバーストライク (シヴァーナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Inferno Aegis",
+      "translation": "インフェルノイージス (シヴァーナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Molten Burst",
+      "translation": "モルテンバースト (シヴァーナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Singed",
+      "translation": "シンジド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Noxious Slipstream",
+      "translation": "スリップストリーム (シンジドP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Poison Trail",
+      "translation": "毒の軌跡 (シンジドQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Mega Adhesive",
+      "translation": "強力粘着剤 (シンジドW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Fling",
+      "translation": "すくい投げ (シンジドE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Insanity Potion",
+      "translation": "狂人のポーション (シンジドR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Sion",
+      "translation": "サイオン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Glory in Death",
+      "translation": "名誉ある死 (サイオンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Decimating Smash",
+      "translation": "破滅の斧 (サイオンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Soul Furnace",
+      "translation": "魂の炉心 (サイオンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Roar of the Slayer",
+      "translation": "殺意の雄叫び (サイオンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Unstoppable Onslaught",
+      "translation": "猪突猛進 (サイオンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Sivir",
+      "translation": "シヴィア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Fleet of Foot",
+      "translation": "戦駆け (シヴィアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Boomerang Blade",
+      "translation": "ブーメランブレード (シヴィアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ricochet",
+      "translation": "跳刃 (シヴィアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Spell Shield",
+      "translation": "スペルシールド (シヴィアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "On The Hunt",
+      "translation": "戦姫の号令 (シヴィアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Skarner",
+      "translation": "スカーナー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Threads of Vibration",
+      "translation": "響振動 (スカーナーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Shattered Earth / Upheaval",
+      "translation": "砕けし大地/大地の怒り (スカーナーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Seismic Bastion",
+      "translation": "激震の砦 (スカーナーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Ixtal's Impact",
+      "translation": "イシュタルの衝動 (スカーナーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Impale",
+      "translation": "インペイル (スカーナーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Smolder",
+      "translation": "スモルダー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Dragon Practice",
+      "translation": "駆けだしドラゴン (スモルダーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Super Scorcher Breath",
+      "translation": "スーパーこげこげブレス (スモルダーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Achooo!",
+      "translation": "くしゅん！ (スモルダーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Flap, Flap, Flap",
+      "translation": "パタパタパタ (スモルダーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "MMOOOMMMM!",
+      "translation": "ママーッ！！ (スモルダーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Sona",
+      "translation": "ソナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Power Chord",
+      "translation": "パワーコード (ソナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Hymn of Valor",
+      "translation": "ヒム・オブ・ヴァロー (ソナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Aria of Perseverance",
+      "translation": "パーセヴァランス (ソナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Song of Celerity",
+      "translation": "セレリティ (ソナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Crescendo",
+      "translation": "クレッシェンド (ソナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Soraka",
+      "translation": "ソラカ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Salvation",
+      "translation": "救済の足音 (ソラカP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Starcall",
+      "translation": "星のささやき (ソラカQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Astral Infusion",
+      "translation": "星霊の癒し (ソラカW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Equinox",
+      "translation": "星の静寂 (ソラカE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Wish",
+      "translation": "星に願いを (ソラカR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Swain",
+      "translation": "スウェイン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Ravenous Flock",
+      "translation": "恐襲の魔鴉 (スウェインP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Death's Hand",
+      "translation": "死の手 (スウェインQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Vision of Empire",
+      "translation": "帝国の眼 (スウェインW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Nevermove",
+      "translation": "束縛の爪 (スウェインE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Demonic Ascension",
+      "translation": "魔帝戴冠 (スウェインR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Sylas",
+      "translation": "サイラス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Petricite Burst",
+      "translation": "ペトリサイトバースト (サイラスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Chain Lash",
+      "translation": "鎖の鞭 (サイラスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Kingslayer",
+      "translation": "王殺し (サイラスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Abscond / Abduct",
+      "translation": "逃亡/拉致 (サイラスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Hijack",
+      "translation": "乗っ取り (サイラスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Syndra",
+      "translation": "シンドラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Transcendent",
+      "translation": "絶大なる魔力 (シンドラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Dark Sphere",
+      "translation": "ダークスフィア (シンドラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Force of Will",
+      "translation": "ダークフォース (シンドラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Scatter the Weak",
+      "translation": "闇の波導 (シンドラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Unleashed Power",
+      "translation": "魔力の奔流 (シンドラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "TahmKench",
+      "translation": "タム・ケンチ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Tahm Kench",
+      "translation": "タム・ケンチ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "An Acquired Taste",
+      "translation": "舌慣らし (タム・ケンチP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Tongue Lash",
+      "translation": "味見 (タム・ケンチQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Abyssal Dive",
+      "translation": "川潜り (タム・ケンチW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Thick Skin",
+      "translation": "ゆるゆる皮膜 (タム・ケンチE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Devour",
+      "translation": "丸呑み (タム・ケンチR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Taliyah",
+      "translation": "タリヤ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Rock Surfing",
+      "translation": "ロックサーフィン (タリヤP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Threaded Volley",
+      "translation": "スレッドボレー (タリヤQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Seismic Shove",
+      "translation": "サイズミックシャーブ (タリヤW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Unraveled Earth",
+      "translation": "アンレイベルアース (タリヤE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Weaver's Wall",
+      "translation": "ウィーバーウォール (タリヤR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Talon",
+      "translation": "タロン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Blade's End",
+      "translation": "血塗られし慈悲 (タロンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Noxian Diplomacy",
+      "translation": "ノクサスの刃 (タロンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Rake",
+      "translation": "飛燕手裏剣 (タロンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Assassin's Path",
+      "translation": "暗殺者の跳躍 (タロンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Shadow Assault",
+      "translation": "シャドウアサルト (タロンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Taric",
+      "translation": "タリック",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Bravado",
+      "translation": "ブラバド (タリックP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Starlight's Touch",
+      "translation": "スターライトタッチ (タリックQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Bastion",
+      "translation": "バスティオン (タリックW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Dazzle",
+      "translation": "ダズル (タリックE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Cosmic Radiance",
+      "translation": "コズミックレディアンス (タリックR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Teemo",
+      "translation": "ティーモ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Guerrilla Warfare",
+      "translation": "やぶからヨードル (ティーモP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Blinding Dart",
+      "translation": "目つぶしダーツ (ティーモQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Move Quick",
+      "translation": "駆け足！ (ティーモW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Toxic Shot",
+      "translation": "毒たっぷり吹き矢 (ティーモE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Noxious Trap",
+      "translation": "毒キノコ (ティーモR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Thresh",
+      "translation": "スレッシュ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Damnation",
+      "translation": "魂の束縛 (スレッシュP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Death Sentence",
+      "translation": "死の宣告 (スレッシュQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Dark Passage",
+      "translation": "嘆きの魂灯 (スレッシュW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Flay",
+      "translation": "絶望の鎖 (スレッシュE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "The Box",
+      "translation": "魂の牢獄 (スレッシュR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Tristana",
+      "translation": "トリスターナ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Draw a Bead",
+      "translation": "ドロー＆グロー (トリスターナP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Rapid Fire",
+      "translation": "ラピッドファイア (トリスターナQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Rocket Jump",
+      "translation": "ロケットジャンプ (トリスターナW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Explosive Charge",
+      "translation": "ヨードルグレネード (トリスターナE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Buster Shot",
+      "translation": "バスターショット (トリスターナR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Trundle",
+      "translation": "トランドル",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "King's Tribute",
+      "translation": "王への貢物 (トランドルP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Chomp",
+      "translation": "咬み付き (トランドルQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Frozen Domain",
+      "translation": "凍てつく大地 (トランドルW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Pillar of Ice",
+      "translation": "氷冷の柱 (トランドルE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Subjugate",
+      "translation": "暴虐なる搾取 (トランドルR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Tryndamere",
+      "translation": "トリンダメア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Battle Fury",
+      "translation": "戦場の咆哮 (トリンダメアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bloodlust",
+      "translation": "血の欲望 (トリンダメアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Mocking Shout",
+      "translation": "嘲りの叫び (トリンダメアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Spinning Slash",
+      "translation": "スピンスラッシュ (トリンダメアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Undying Rage",
+      "translation": "不死の憤激 (トリンダメアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "TwistedFate",
+      "translation": "ツイステッド・フェイト",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Twisted Fate",
+      "translation": "ツイステッド・フェイト",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Loaded Dice",
+      "translation": "イカサマダイス (ツイステッド・フェイトP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Wild Cards",
+      "translation": "ワイルドカード (ツイステッド・フェイトQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Pick a Card",
+      "translation": "ドロー (ツイステッド・フェイトW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Stacked Deck",
+      "translation": "スタックデッキ (ツイステッド・フェイトE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Destiny",
+      "translation": "デスティニー (ツイステッド・フェイトR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Twitch",
+      "translation": "トゥイッチ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Deadly Venom",
+      "translation": "スゴイ毒ダ！ (トゥイッチP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Ambush",
+      "translation": "オイラだヨ！ (トゥイッチQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Venom Cask",
+      "translation": "コイツを食らエ！ (トゥイッチW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Contaminate",
+      "translation": "ボーン！ (トゥイッチE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Spray and Pray",
+      "translation": "ヒャッハー！ (トゥイッチR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Udyr",
+      "translation": "ウディア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Bridge Between",
+      "translation": "精霊の繋ぎ手 (ウディアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Wilding Claw",
+      "translation": "野性の爪 (ウディアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Iron Mantle",
+      "translation": "鉄の外皮 (ウディアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Blazing Stampede",
+      "translation": "焔の猛進 (ウディアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Wingborne Storm",
+      "translation": "氷翼の嵐 (ウディアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Urgot",
+      "translation": "アーゴット",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Echoing Flames",
+      "translation": "エコーフレイム (アーゴットP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Corrosive Charge",
+      "translation": "コラプトシェル (アーゴットQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Purge",
+      "translation": "パージ (アーゴットW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Disdain",
+      "translation": "ディスデイン (アーゴットE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Fear Beyond Death",
+      "translation": "デスグラインダー (アーゴットR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Varus",
+      "translation": "ヴァルス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Living Vengeance",
+      "translation": "復讐の化身 (ヴァルスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Piercing Arrow",
+      "translation": "乾坤一擲 (ヴァルスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Blighted Quiver",
+      "translation": "枯死の矢筒 (ヴァルスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Hail of Arrows",
+      "translation": "滅びの矢雨 (ヴァルスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Chain of Corruption",
+      "translation": "穢れの連鎖 (ヴァルスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Vayne",
+      "translation": "ヴェイン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Night Hunter",
+      "translation": "ナイトハンター (ヴェインP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Tumble",
+      "translation": "タンブル (ヴェインQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Silver Bolts",
+      "translation": "シルバーボルト (ヴェインW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Condemn",
+      "translation": "パニッシュメント (ヴェインE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Final Hour",
+      "translation": "ファイナルアワー (ヴェインR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Veigar",
+      "translation": "ベイガー",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Phenomenal Evil Power",
+      "translation": "偉大なる悪の力 (ベイガーP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Baleful Strike",
+      "translation": "イーヴィルストライク (ベイガーQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Dark Matter",
+      "translation": "ダークマター (ベイガーW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Event Horizon",
+      "translation": "イベントホライズン (ベイガーE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Primordial Burst",
+      "translation": "メテオバースト (ベイガーR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Velkoz",
+      "translation": "ヴェル＝コズ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Vel'Koz",
+      "translation": "ヴェル＝コズ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Organic Deconstruction",
+      "translation": "有機分解 (ヴェル＝コズP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Plasma Fission",
+      "translation": "電離炸裂弾 (ヴェル＝コズQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Void Rift",
+      "translation": "ヴォイドの裂谷 (ヴェル＝コズW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Tectonic Disruption",
+      "translation": "地殻砕裂 (ヴェル＝コズE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Life Form Disintegration Ray",
+      "translation": "生体破壊光線 (ヴェル＝コズR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Vex",
+      "translation": "ヴェックス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Doom 'n Gloom",
+      "translation": "フコウとユーウツ (ヴェックスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Mistral Bolt",
+      "translation": "無気力ショット (ヴェックスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Personal Space",
+      "translation": "パーソナルスペース (ヴェックスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Looming Darkness",
+      "translation": "ヤミとばし (ヴェックスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Shadow Surge",
+      "translation": "影法師 (ヴェックスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Blast Shield",
+      "translation": "ケンカの作法 (ヴァイP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Denting Blows",
+      "translation": "メッタ打ち (ヴァイW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Relentless Force",
+      "translation": "無慈悲な連撃 (ヴァイE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Viego",
+      "translation": "ヴィエゴ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Sovereign's Domination",
+      "translation": "王の支配 (ヴィエゴP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Blade of the Ruined King",
+      "translation": "滅びの王剣 (ヴィエゴQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Spectral Maw",
+      "translation": "亡霊の嘆き (ヴィエゴW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Harrowed Path",
+      "translation": "彷徨える苦悶 (ヴィエゴE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Heartbreaker",
+      "translation": "ハートブレイカー (ヴィエゴR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Viktor",
+      "translation": "ビクター",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Glorious Evolution",
+      "translation": "グロリアス・エヴォリューション (ビクターP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Siphon Power",
+      "translation": "パワーブラスト (ビクターQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Gravity Field",
+      "translation": "グラビティフィールド (ビクターW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Hextech Ray",
+      "translation": "ヘクステック レイ (ビクターE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Arcane Storm",
+      "translation": "アーケインストーム (ビクターR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Vladimir",
+      "translation": "ブラッドミア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Crimson Pact",
+      "translation": "真紅の盟約 (ブラッドミアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Transfusion",
+      "translation": "吸血 (ブラッドミアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Sanguine Pool",
+      "translation": "紅血の沼 (ブラッドミアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Tides of Blood",
+      "translation": "血液奔流 (ブラッドミアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Hemoplague",
+      "translation": "呪血の渦 (ブラッドミアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Volibear",
+      "translation": "ボリベア",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "The Relentless Storm",
+      "translation": "無慈悲の嵐 (ボリベアP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Thundering Smash",
+      "translation": "稲妻の猛攻 (ボリベアQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Frenzied Maul",
+      "translation": "激昂の斬撃 (ボリベアW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Sky Splitter",
+      "translation": "天破の一撃 (ボリベアE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Stormbringer",
+      "translation": "嵐を起こす者 (ボリベアR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Warwick",
+      "translation": "ワーウィック",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Eternal Hunger",
+      "translation": "永遠の渇き (ワーウィックP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Jaws of the Beast",
+      "translation": "野獣の牙 (ワーウィックQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Blood Hunt",
+      "translation": "血の追跡 (ワーウィックW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Primal Howl",
+      "translation": "怒りの咆哮 (ワーウィックE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Infinite Duress",
+      "translation": "絶狼牙連撃 (ワーウィックR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Xayah",
+      "translation": "ザヤ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Clean Cuts",
+      "translation": "クリーンカット (ザヤP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Double Daggers",
+      "translation": "ダブルダガー (ザヤQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Deadly Plumage",
+      "translation": "デッドリープルーム (ザヤW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Bladecaller",
+      "translation": "ブレードコーラー (ザヤE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Featherstorm",
+      "translation": "フェザーストーム (ザヤR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Xerath",
+      "translation": "ゼラス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Mana Surge",
+      "translation": "マナサージ (ゼラスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Arcanopulse",
+      "translation": "アルカノパルス (ゼラスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Eye of Destruction",
+      "translation": "デストラクションアイ (ゼラスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shocking Orb",
+      "translation": "ショックオーブ (ゼラスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Rite of the Arcane",
+      "translation": "アーケーンライト (ゼラスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "XinZhao",
+      "translation": "シン・ジャオ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Xin Zhao",
+      "translation": "シン・ジャオ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Determination",
+      "translation": "不退転 (シン・ジャオP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Three Talon Strike",
+      "translation": "三槍撃 (シン・ジャオQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Wind Becomes Lightning",
+      "translation": "風成雷鳴 (シン・ジャオW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Audacious Charge",
+      "translation": "兵貴神速 (シン・ジャオE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Crescent Guard",
+      "translation": "三日月槍守 (シン・ジャオR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Yasuo",
+      "translation": "ヤスオ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Way of the Wanderer",
+      "translation": "浪人道 (ヤスオP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Steel Tempest",
+      "translation": "抜刀 (ヤスオQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Wind Wall",
+      "translation": "風殺の壁 (ヤスオW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Sweeping Blade",
+      "translation": "風薙ぎ (ヤスオE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Last Breath",
+      "translation": "鬼哭啾々 (ヤスオR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Yone",
+      "translation": "ヨネ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Way of the Hunter",
+      "translation": "狩鬼道 (ヨネP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Mortal Steel",
+      "translation": "斬命刀 (ヨネQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Spirit Cleave",
+      "translation": "霊断刀 (ヨネW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Soul Unbound",
+      "translation": "縛魂の解放 (ヨネE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Fate Sealed",
+      "translation": "冥封一閃 (ヨネR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Yorick",
+      "translation": "ヨリック",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Shepherd of Souls",
+      "translation": "魂の導き手 (ヨリックP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Last Rites",
+      "translation": "葬送 (ヨリックQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Dark Procession",
+      "translation": "屍の列 (ヨリックW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Mourning Mist",
+      "translation": "悲嘆の霧 (ヨリックE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Eulogy of the Isles",
+      "translation": "嘆きの墓標 (ヨリックR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Yunara",
+      "translation": "ユナラ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Vow of the First Lands",
+      "translation": "始まりの地への誓い (ユナラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Cultivation of Spirit",
+      "translation": "精神修養 (ユナラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Arc of Judgment | Arc of Ruin",
+      "translation": "裁きの弧/滅びの弧 (ユナラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Kanmei's Steps | Untouchable Shadow",
+      "translation": "カンメイの歩み/触れ得ぬ影 (ユナラE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Transcend One's Self",
+      "translation": "自己超越 (ユナラR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Yuumi",
+      "translation": "ユーミ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Feline Friendship",
+      "translation": "ネコはトモダチ (ユーミP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Prowling Projectile",
+      "translation": "きまぐれミサイル (ユーミQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "You and Me!",
+      "translation": "ユー＆ミー！ (ユーミW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Zoomies",
+      "translation": "バビューン！ (ユーミE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Final Chapter",
+      "translation": "ファイナルチャプター (ユーミR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Zaahen",
+      "translation": "ザーヘン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Cultivation of War",
+      "translation": "戦威修養 (ザーヘンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "The Darkin Glaive",
+      "translation": "ダーキングレイヴ (ザーヘンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Dreaded Return",
+      "translation": "戦慄の再臨 (ザーヘンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Aureate Rush",
+      "translation": "絢爛たる進撃 (ザーヘンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Grim Deliverance",
+      "translation": "無慈悲なる裁き (ザーヘンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Zac",
+      "translation": "ザック",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Cell Division",
+      "translation": "はぐれスライム (ザックP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Stretching Strikes",
+      "translation": "スライムパンチ (ザックQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Unstable Matter",
+      "translation": "スライムクラッシュ (ザックW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Elastic Slingshot",
+      "translation": "ブッ飛びスライム (ザックE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Let's Bounce!",
+      "translation": "レッツバウンス！ (ザックR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Zed",
+      "translation": "ゼド",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Contempt for the Weak",
+      "translation": "弱者必衰 (ゼドP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Razor Shuriken",
+      "translation": "風魔手裏剣 (ゼドQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Living Shadow",
+      "translation": "影分身 (ゼドW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Shadow Slash",
+      "translation": "影薙ぎ (ゼドE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Death Mark",
+      "translation": "死の刻印 (ゼドR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Zeri",
+      "translation": "ゼリ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Living Battery",
+      "translation": "生体バッテリー (ゼリP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Burst Fire",
+      "translation": "バーストファイア (ゼリQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Ultrashock Laser",
+      "translation": "ウルトラショックレーザー (ゼリW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Spark Surge",
+      "translation": "スパークサージ (ゼリE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Lightning Crash",
+      "translation": "ライトニングクラッシュ (ゼリR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Ziggs",
+      "translation": "ジグス",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Short Fuse",
+      "translation": "ショートヒューズ (ジグスP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Bouncing Bomb",
+      "translation": "バウンドボム (ジグスQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Satchel Charge",
+      "translation": "エンジニアボム (ジグスW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Hexplosive Minefield",
+      "translation": "ヘクステックマイン (ジグスE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Mega Inferno Bomb",
+      "translation": "メガインフェルノボム (ジグスR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Zilean",
+      "translation": "ジリアン",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "Time In A Bottle",
+      "translation": "タイムインボトル (ジリアンP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Time Bomb",
+      "translation": "タイムボム (ジリアンQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Rewind",
+      "translation": "リワインド (ジリアンW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Time Warp",
+      "translation": "タイムワープ (ジリアンE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Chronoshift",
+      "translation": "クロノシフト (ジリアンR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Zoe",
+      "translation": "ゾーイ",
+      "verified": false,
+      "category": "champion",
+      "note": "DDragon 16.24.1"
+    },
+    {
+      "term": "More Sparkles!",
+      "translation": "スパークル！ (ゾーイP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Paddle Star!",
+      "translation": "パドルスター (ゾーイQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Spell Thief",
+      "translation": "スペルシーフ (ゾーイW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Sleepy Trouble Bubble",
+      "translation": "スリープバブル (ゾーイE)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 E"
+    },
+    {
+      "term": "Portal Jump",
+      "translation": "ポータルジャンプ (ゾーイR)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 R"
+    },
+    {
+      "term": "Garden of Thorns",
+      "translation": "茨の楽園 (ザイラP)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Passive"
+    },
+    {
+      "term": "Deadly Spines",
+      "translation": "死華の棘 (ザイラQ)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 Q"
+    },
+    {
+      "term": "Rampant Growth",
+      "translation": "狂い咲き (ザイラW)",
+      "verified": false,
+      "category": "skill",
+      "note": "DDragon 16.24.1 W"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "term": "proxy",
+    "context": "シンジドがtopでproxyしてる",
+    "reason": "unknown"
+  },
+  {
+    "term": "proxy",
+    "context": "proxy farm注意して",
+    "reason": "unknown"
+  },
+  {
+    "term": "leash",
+    "context": "赤バフleashお願いします",
+    "reason": "unknown"
+  },
+  {
+    "term": "leash",
+    "context": "今シーズンleash不要だよ",
+    "reason": "unknown"
+  },
+  {
+    "term": "シバナ",
+    "context": "敵のシバナがドラゴン触ってる",
+    "reason": "asr_misrecognition"
+  },
+  {
+    "term": "シバナ",
+    "context": "シバナのウルト上がった",
+    "reason": "asr_misrecognition"
+  }
+]

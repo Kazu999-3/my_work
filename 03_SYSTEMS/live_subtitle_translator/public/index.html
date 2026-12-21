@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoL 字幕の自動整え & 単語メモ</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .stats-badge {
+      background: #0c4a6e;
+      border: 1px solid var(--accent);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.1rem; color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+    }
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #0f172a;
+      background: var(--accent);
+    }
+    button.ok { background: var(--ok); }
+    button.warn { background: var(--warn); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.secondary { background: #475569; color: #fff; }
+    .subtitle-box {
+      margin-top: 12px;
+      padding: 16px;
+      background: #020617;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      min-height: 76px;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    th { color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .pill.verified { background: #14532d; color: #86efac; }
+    .pill.unverified { background: #78350f; color: #fde68a; }
+    .steps-guide {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .step-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .step-num {
+      display: inline-block;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .btn-wrap {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+    .btn-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    details.advanced-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    details.advanced-panel > summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.advanced-panel > summary::-webkit-details-marker {
+      display: none;
+    }
+    .advanced-body {
+      margin-top: 16px;
+      display: grid;
+      gap: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>LoL 字幕の自動整え & 単語メモ</h1>
+      <div class="stats-badge" id="statsBadge">チェック済みの単語: --% (0 / 0件)</div>
+    </header>
+
+    <div class="grid">
+      <!-- 0. はじめての方へ（3ステップ案内） -->
+      <section class="card">
+        <h2>はじめての方へ：かんたん3ステップ</h2>
+        <div class="steps-guide">
+          <div class="step-item">
+            <span class="step-num">ステップ 1：起動</span>
+            <div><strong>この画面を開く</strong></div>
+            <div class="muted">いま開いているので準備OKです。</div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">ステップ 2：音声入力</span>
+            <div><strong>話し言葉を入れる</strong></div>
+            <div class="muted">下の入力欄に、音声認識された文字を入れます。</div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">ステップ 3：字幕表示</span>
+            <div><strong>「字幕にする」を押す</strong></div>
+            <div class="muted">LoLの用語が正しい表記に直って表示されます。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1. 字幕をつくる -->
+      <section class="card">
+        <h2>1. 字幕をつくる（音声の文字を整える）</h2>
+        <div class="row" style="align-items:flex-start;">
+          <input type="text" id="subtitleInput" style="flex:1; min-width:260px;"
+            placeholder="音声で入った文字を入力（例: シバナ が フラシュ を使って ザイラ に ガンク した）" />
+          <div class="btn-wrap">
+            <button id="translateBtn" title="入力した文字を正しいLoL用語に直して下に表示します">字幕にする</button>
+            <span class="btn-hint">正しい用語に直して下に表示します</span>
+          </div>
+        </div>
+        <div class="subtitle-box" id="subtitleOutput">ここに整えられた字幕が表示されます</div>
+        <div class="muted" id="subtitleMeta" style="margin-top:6px;"></div>
+        <div class="muted" style="margin-top:6px;">OBSに字幕だけ出す場合は <a href="/obs" target="_blank" rel="noopener" style="color:var(--accent);">字幕だけ表示（/obs）</a> をブラウザソースに指定してください。</div>
+      </section>
+
+      <!-- 2. これまでの字幕と大事な場面のまとめ -->
+      <section class="card">
+        <div class="row" style="justify-content:space-between; align-items:flex-start;">
+          <div>
+            <h2 style="margin:0;">2. これまでの字幕と大事な場面のまとめ</h2>
+            <div class="muted" id="subtitleLogStats" style="margin-top:4px;">記録: 0件 / 大事な場面: 0件</div>
+          </div>
+          <div class="row" style="align-items:flex-start;">
+            <label class="muted" style="padding-top:8px;">
+              <input type="checkbox" id="onlyImportant" checked /> 大事な場面だけ表示
+            </label>
+            <div class="btn-wrap">
+              <button class="ok" id="exportSubtitlesBtn" title="表示中の字幕をテキストファイルとして保存します">テキストで保存</button>
+              <span class="btn-hint">メモ帳ファイルで保存します</span>
+            </div>
+            <div class="btn-wrap">
+              <button class="secondary" id="clearSubtitlesBtn" title="たまった字幕の履歴をすべて消します">履歴をすべて消す</button>
+              <span class="btn-hint">記録をリセットします</span>
+            </div>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:90px;">時刻</th>
+              <th style="width:90px;">大事さ</th>
+              <th>整えた字幕</th>
+              <th style="width:220px;">反応した言葉</th>
+            </tr>
+          </thead>
+          <tbody id="subtitleLogsBody"></tbody>
+        </table>
+      </section>
+
+      <!-- 3. 普段使わない設定（単語の確認・新しい単語の登録） -->
+      <details class="advanced-panel">
+        <summary>
+          <span>⚙️ 単語の確認・管理をひらく（普段は閉じておけます）</span>
+          <span class="muted" style="font-weight:400; font-size:0.85rem;">クリックで開閉</span>
+        </summary>
+        <div class="advanced-body">
+          <!-- 単語の確認（3択：合ってる／直す／消す） -->
+          <section>
+            <div class="row" style="justify-content:space-between;">
+              <h2 style="margin:0; font-size:1.05rem; color:var(--accent);">単語の確認（合ってる / 直す / 消す）</h2>
+              <label class="muted">
+                <input type="checkbox" id="onlyUnverified" checked /> まだ確認していない単語だけ表示
+              </label>
+            </div>
+            <div class="muted" style="margin-top:4px;">変換された言葉が合っているか確認できます。</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>状態</th>
+                  <th>元の言葉</th>
+                  <th>表示する言葉（書き換え可）</th>
+                  <th>種類</th>
+                  <th>どうする？</th>
+                </tr>
+              </thead>
+              <tbody id="reviewTableBody"></tbody>
+            </table>
+          </section>
+
+          <!-- 新しく見つかった単語の登録 & 言い間違いの自動おぼえ -->
+          <section>
+            <div class="row" style="justify-content:space-between; align-items:flex-start;">
+              <div>
+                <h2 style="margin:0; font-size:1.05rem; color:var(--accent);">新しく見つかった単語の登録 & 言い間違いの自動おぼえ</h2>
+                <div class="muted" style="margin-top:4px;">登録されていない言葉や、音声認識のズレをまとめて登録できます。</div>
+              </div>
+              <div class="row" style="align-items:flex-start;">
+                <div class="btn-wrap">
+                  <button class="secondary" id="learnAliasBtn" title="過去の入力から音声認識のズレを自動で見つけて登録します">言い間違いを自動でおぼえる</button>
+                  <span class="btn-hint">過去のズレを自動で見つけます</span>
+                </div>
+                <div class="btn-wrap">
+                  <button class="ok" id="approveSelectedBtn" title="チェックを入れた新しい単語を一気に登録します">チェックした単語をまとめて登録</button>
+                  <span class="btn-hint">選んだ単語を一気に登録します</span>
+                </div>
+              </div>
+            </div>
+            <div class="muted" id="aliasLearnResult" style="margin-top:6px;"></div>
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" id="checkAllCandidates" checked /></th>
+                  <th>まだ登録されていない言葉</th>
+                  <th>出た回数</th>
+                  <th>使われた文</th>
+                  <th>表示する言葉</th>
+                </tr>
+              </thead>
+              <tbody id="candidatesTableBody"></tbody>
+            </table>
+          </section>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const statsBadge = document.getElementById('statsBadge');
+    const reviewTableBody = document.getElementById('reviewTableBody');
+    const candidatesTableBody = document.getElementById('candidatesTableBody');
+    const onlyUnverified = document.getElementById('onlyUnverified');
+    const aliasLearnResult = document.getElementById('aliasLearnResult');
+    const onlyImportant = document.getElementById('onlyImportant');
+    const subtitleLogsBody = document.getElementById('subtitleLogsBody');
+    const subtitleLogStats = document.getElementById('subtitleLogStats');
+
+    function updateStats(stats) {
+      if (!stats) return;
+      statsBadge.textContent = `チェック済みの単語: ${stats.verifiedRate}% (${stats.verified} / ${stats.total}件)`;
+    }
+
+    async function loadDictionary() {
+      const res = await fetch('/api/dictionary');
+      const data = await res.json();
+      updateStats(data.stats);
+      const list = onlyUnverified.checked
+        ? data.entries.filter((e) => !e.verified)
+        : data.entries;
+
+      reviewTableBody.innerHTML = '';
+      if (list.length === 0) {
+        reviewTableBody.innerHTML = '<tr><td colspan="5" class="muted">確認が必要な単語はありません</td></tr>';
+        return;
+      }
+
+      for (const entry of list) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="pill ${entry.verified ? 'verified' : 'unverified'}">${entry.verified ? 'チェック済' : 'まだ'}</span></td>
+          <td><strong>${entry.term}</strong></td>
+          <td><input type="text" class="edit-translation" value="${entry.translation.replace(/"/g, '&quot;')}" style="width:100%;" /></td>
+          <td class="muted">${entry.category || 'lol'}</td>
+          <td class="row">
+            <button class="ok btn-verify" title="この単語を正しいものとして確定します">合ってる</button>
+            <button class="warn btn-update" title="左の枠で書き換えた内容に保存し直します">直す</button>
+            <button class="danger btn-delete" title="この単語をリストから削除します">消す</button>
+          </td>
+        `;
+        const inputEl = tr.querySelector('.edit-translation');
+        tr.querySelector('.btn-verify').onclick = () => reviewEntry('verify', entry.term);
+        tr.querySelector('.btn-update').onclick = () => reviewEntry('update', entry.term, inputEl.value);
+        tr.querySelector('.btn-delete').onclick = () => reviewEntry('delete', entry.term);
+        reviewTableBody.appendChild(tr);
+      }
+    }
+
+    async function reviewEntry(action, term, translation) {
+      const res = await fetch('/api/dictionary/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, term, translation }),
+      });
+      if (res.ok) {
+        await loadDictionary();
+      }
+    }
+
+    async function loadCandidates() {
+      const res = await fetch('/api/candidates');
+      const data = await res.json();
+      candidatesTableBody.innerHTML = '';
+      if (!data.candidates || data.candidates.length === 0) {
+        candidatesTableBody.innerHTML = '<tr><td colspan="5" class="muted">新しく見つかった単語はありません</td></tr>';
+        return;
+      }
+      for (const c of data.candidates) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><input type="checkbox" class="cand-check" data-term="${c.term}" checked /></td>
+          <td><strong>${c.term}</strong></td>
+          <td>${c.count}回</td>
+          <td class="muted">${(c.sampleContexts || []).join(' / ')}</td>
+          <td><input type="text" class="cand-translation" data-term="${c.term}" placeholder="訳語を入力" value="${c.term}" /></td>
+        `;
+        candidatesTableBody.appendChild(tr);
+      }
+    }
+
+    document.getElementById('translateBtn').onclick = async () => {
+      const text = document.getElementById('subtitleInput').value;
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json();
+      document.getElementById('subtitleOutput').textContent = data.translatedText || '';
+      document.getElementById('subtitleMeta').textContent =
+        `整えた文: ${data.normalizedText} / 使った単語: ${(data.matchedTerms || []).map((m) => m.term).join(', ') || 'なし'}`;
+      await loadSubtitleLogs();
+    };
+
+    async function loadSubtitleLogs() {
+      const importantOnly = onlyImportant.checked;
+      const res = await fetch(`/api/subtitles?importantOnly=${importantOnly}`);
+      const data = await res.json();
+      subtitleLogStats.textContent = `記録: ${data.totalCount || 0}件 / 大事な場面: ${data.importantCount || 0}件`;
+      subtitleLogsBody.innerHTML = '';
+
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (items.length === 0) {
+        subtitleLogsBody.innerHTML = '<tr><td colspan="4" class="muted">まだ字幕の記録はありません</td></tr>';
+        return;
+      }
+
+      for (const item of items) {
+        const tr = document.createElement('tr');
+        const pillClass = item.isImportant ? 'verified' : 'unverified';
+        const pillLabel = item.isImportant ? '大事' : '通常';
+        const keywords = (item.matchedKeywords || []).join(', ') || '-';
+        tr.innerHTML = `
+          <td class="muted">${item.timeLabel || '--:--:--'}</td>
+          <td><span class="pill ${pillClass}">${pillLabel}</span></td>
+          <td>${item.translatedText || ''}</td>
+          <td class="muted">${keywords}</td>
+        `;
+        subtitleLogsBody.appendChild(tr);
+      }
+    }
+
+    document.getElementById('exportSubtitlesBtn').onclick = () => {
+      const importantOnly = onlyImportant.checked;
+      window.location.href = `/api/subtitles/export?importantOnly=${importantOnly}`;
+    };
+
+    document.getElementById('clearSubtitlesBtn').onclick = async () => {
+      const res = await fetch('/api/subtitles', { method: 'DELETE' });
+      if (res.ok) {
+        await loadSubtitleLogs();
+      }
+    };
+
+    onlyImportant.onchange = loadSubtitleLogs;
+
+    document.getElementById('approveSelectedBtn').onclick = async () => {
+      const checks = Array.from(document.querySelectorAll('.cand-check:checked'));
+      const items = checks.map((cb) => {
+        const term = cb.dataset.term;
+        const input = document.querySelector(`.cand-translation[data-term="${CSS.escape(term)}"]`);
+        return { term, translation: input ? input.value.trim() : term };
+      }).filter((item) => item.translation);
+
+      if (items.length === 0) return;
+      const res = await fetch('/api/candidates/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      if (res.ok) {
+        await Promise.all([loadDictionary(), loadCandidates()]);
+      }
+    };
+
+    document.getElementById('learnAliasBtn').onclick = async () => {
+      const res = await fetch('/api/aliases/learn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      aliasLearnResult.textContent = data.added && data.added.length > 0
+        ? `自動でおぼえた言葉: ${data.added.map((a) => `${a.alias}→${a.canonical}`).join(', ')} (合計: ${data.totalAliases}件)`
+        : `新しく見つかった言い間違いはありません (合計: ${data.totalAliases}件)`;
+    };
+
+    document.getElementById('checkAllCandidates').onchange = (e) => {
+      document.querySelectorAll('.cand-check').forEach((cb) => {
+        cb.checked = e.target.checked;
+      });
+    };
+
+    onlyUnverified.onchange = loadDictionary;
+
+    loadDictionary();
+    loadCandidates();
+    loadSubtitleLogs();
+  </script>
+</body>
+</html>
