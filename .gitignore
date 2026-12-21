@@ -115,3 +115,6 @@ scripts/matches/
 # 一時ファイル
 *.tmp
 *.bak
+
+# 字幕翻訳ツールの初期辞書（*.jsonに巻き込まれると辞書データがリポジトリに入らない）
+!03_SYSTEMS/live_subtitle_translator/data/lol_dictionary.json
