@@ -32,6 +32,7 @@ const DICT_PATH = path.resolve(__dirname, 'data/lol_dictionary.json');
 const LOGS_PATH = path.resolve(__dirname, 'data/unknown_logs.json');
 const SUBTITLE_LOGS_PATH = path.resolve(__dirname, 'data/subtitle_logs.json');
 const INDEX_HTML_PATH = path.resolve(__dirname, 'public/index.html');
+const OBS_HTML_PATH = path.resolve(__dirname, 'public/obs.html');
 const PORT = Number(process.env.PORT || 3456);
 
 async function loadUnknownLogs() {
@@ -97,6 +98,13 @@ export function createAppServer() {
     try {
       if (req.method === 'GET' && pathname === '/') {
         const html = await readFile(INDEX_HTML_PATH, 'utf-8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(html);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/obs') {
+        const html = await readFile(OBS_HTML_PATH, 'utf-8');
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(html);
         return;
