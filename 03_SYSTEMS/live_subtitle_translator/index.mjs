@@ -4,6 +4,12 @@ export {
   createDictionaryEntry,
   listUnverifiedEntries,
   markEntryVerified,
+  updateDictionaryEntry,
+  deleteDictionaryEntry,
+  getVerificationStats,
+  loadDictionaryData,
+  saveDictionaryData,
+  learnAliasesFromLogs,
   lookupTermWithPriority,
 } from './dictionary.mjs';
 

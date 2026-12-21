@@ -6,6 +6,10 @@ import {
   listUnverifiedEntries,
   markEntryVerified,
   lookupTermWithPriority,
+  updateDictionaryEntry,
+  deleteDictionaryEntry,
+  getVerificationStats,
+  learnAliasesFromLogs,
   createSubtitleTranslator,
   aggregateUnknownTerms,
   suggestDictionaryCandidates,
@@ -93,4 +97,36 @@ test('5. 誤訳・未知語ログの頻出集計と辞書追加候補の提示',
   assert.equal(candidates.length, 1);
   assert.equal(candidates[0].term, 'proxy');
   assert.equal(candidates[0].suggestedStatus, 'unverified');
+});
+
+test('6. 人間確認の3択（正しい／直す／削除）と確認済み率の算出', () => {
+  const dict = [
+    createDictionaryEntry('Zyra', 'ザイラ', { verified: true }),
+    createDictionaryEntry('Shyvana', 'シバナ', { verified: false }),
+    createDictionaryEntry('Temp', '削除対象', { verified: false }),
+  ];
+
+  const statsBefore = getVerificationStats(dict);
+  assert.equal(statsBefore.total, 3);
+  assert.equal(statsBefore.verified, 1);
+  assert.equal(statsBefore.verifiedRate, 33.3);
+
+  const updated = updateDictionaryEntry(dict, 'Shyvana', { translation: 'シヴァーナ' });
+  const afterDelete = deleteDictionaryEntry(updated, 'Temp');
+  const statsAfter = getVerificationStats(afterDelete);
+  assert.equal(statsAfter.total, 2);
+  assert.equal(statsAfter.verified, 2);
+  assert.equal(statsAfter.verifiedRate, 100);
+});
+
+test('7. 実ログからの誤認識エイリアス自動学習', () => {
+  const entries = [createDictionaryEntry('Shyvana', 'シヴァーナ', { verified: true })];
+  const logs = [
+    { term: 'シバナ', context: '敵のシバナがドラゴン触ってる', reason: 'asr_misrecognition' },
+    { term: 'ざいら', canonical: 'ザイラ', reason: 'asr_misrecognition' },
+  ];
+  const { aliasMap, added } = learnAliasesFromLogs(logs, entries, {});
+  assert.equal(aliasMap['シバナ'], 'シヴァーナ');
+  assert.equal(aliasMap['ざいら'], 'ザイラ');
+  assert.equal(added.length, 2);
 });

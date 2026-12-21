@@ -1,0 +1,10 @@
+{
+  "name": "lol-live-subtitle-translator",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test translator.test.mjs",
+    "init-dict": "node scripts/fetch_ddragon_dictionary.mjs"
+  }
+}

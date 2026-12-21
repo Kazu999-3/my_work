@@ -1,5 +1,45 @@
 ## 📅 2026-12-21（月）
 
+### 🔧 【03_SYSTEMS/live_subtitle_translator】`learnAliasesFromLogs` のシヴァーナ誤認識マッチ修正（13:41 JST）
+
+**原因と対応**:
+- **原因**: [`03_SYSTEMS/live_subtitle_translator/dictionary.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/dictionary.mjs) の `learnAliasesFromLogs` がひらがな→カタカナ変換（`toKatakana`）のみを行っていたため、`'シバナ'` と `'シヴァーナ'` の編集距離が 3 となり、デフォルトの `maxDistance = 2` を超えて `aliasMap['シバナ']` が `undefined` になっていた（[`03_SYSTEMS/live_subtitle_translator/translator.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/translator.test.mjs) テスト7）。
+- **対応**: `normalizeKanaForMatch` を追加し、カタカナ化に加えて `ヴァ/ヴィ/ヴ/ヴェ/ヴォ` → `バ/ビ/ブ/ベ/ボ` の正規化および長音記号（`ー`）・中黒（`・`）・`＝`・空白の除去を行ってから比較するよう修正した。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`npm test` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 音声認識の誤変換では「ヴァ行↔バ行」と「長音記号の脱落」が同時に起きやすく、文字単位の編集距離だけでは距離が3以上に膨らむため、比較前の音韻・記号正規化が有効。
+2. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `npm test` を実行し、全7テストがパスすることを確認する。
+
+---
+
+### 🌐 【03_SYSTEMS/live_subtitle_translator】字幕翻訳ツール・辞書登録・ワンコマンド起動サーバー実装（13:39 JST）
+
+**実装内容**:
+1. **辞書JSON化 & メイン6＋Nocturne登録**:
+   - [`03_SYSTEMS/live_subtitle_translator/data/lol_dictionary.json`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/data/lol_dictionary.json): ザイラ、ウーコン、ジャーヴァンⅣ、リリア、シヴァーナ、ヴァイ、ノクターンの7体＋代表スキル・誤認識エイリアスを初期登録。
+   - [`03_SYSTEMS/live_subtitle_translator/data/unknown_logs.json`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/data/unknown_logs.json): 未知語・誤認識ログの初期ファイルを配置。
+2. **誤認識エイリアス自動学習・3択レビュー・確認済み率**:
+   - [`03_SYSTEMS/live_subtitle_translator/dictionary.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/dictionary.mjs): `loadDictionaryData` / `saveDictionaryData`、`updateDictionaryEntry`（直す）、`deleteDictionaryEntry`（削除）、`getVerificationStats`（確認済み率）、`learnAliasesFromLogs`（カタカナ正規化＋編集距離・明示訂正による実ログからのエイリアス自動追加）を実装。
+3. **DDragon 初期辞書生成スクリプト**:
+   - [`03_SYSTEMS/live_subtitle_translator/scripts/fetch_ddragon_dictionary.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/scripts/fetch_ddragon_dictionary.mjs): DDragon最新バージョンの `ja_JP` / `en_US` `championFull.json` から全チャンピオン・P/Q/W/E/Rスキル名を取り込み、既存の確認済みエントリを保持しつつ `lol_dictionary.json` へマージするスクリプトを作成。
+4. **未知語候補一括承認UI & 1コマンド起動サーバー**:
+   - [`03_SYSTEMS/live_subtitle_translator/server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs) & [`03_SYSTEMS/live_subtitle_translator/public/index.html`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/public/index.html) & [`03_SYSTEMS/live_subtitle_translator/package.json`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/package.json): `npm start`（または `node server.mjs`）1つでサーバー起動＋ブラウザ自動オープンし、字幕表示・確認済み率表示・3択レビュー（正しい／直す／削除）・未知語候補一括承認・エイリアス自動学習を行える画面を実装。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`npm test` / `npm start` / `fetch_ddragon_dictionary.mjs` は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. Node.js 標準の `node:http` と `fetch` のみで構築することで、外部パッケージ依存ゼロ・`npm install` 不要でワンコマンド起動が実現できる。
+2. DDragon 取り込み時は既存の `term`（小文字正規化キー）をスキップすることで、人間が確認・修正した `verified: true` エントリを上書きせず安全に拡張できる。
+3. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `npm test` と `npm run init-dict`、`npm start` を実行し、動作を確認する。
+
+---
+
 ### 🎮 【05_PILOT】comaneci LoLOverlay ＆ Vallheim Jaxガイド参考の機能取り込み（01:28 JST）
 
 **実装内容**:
