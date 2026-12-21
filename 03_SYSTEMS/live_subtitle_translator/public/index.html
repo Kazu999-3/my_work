@@ -227,6 +227,10 @@
               <span class="btn-hint">メモ帳ファイルで保存します</span>
             </div>
             <div class="btn-wrap">
+              <button class="ok" id="exportPilotJsonBtn" title="Pilot取り込み用のJSONファイルとして保存します">Pilot用JSONを書き出す</button>
+              <span class="btn-hint">Pilot連携用データを保存します</span>
+            </div>
+            <div class="btn-wrap">
               <button class="secondary" id="clearSubtitlesBtn" title="たまった字幕の履歴をすべて消します">履歴をすべて消す</button>
               <span class="btn-hint">記録をリセットします</span>
             </div>
@@ -430,13 +434,16 @@
       for (const item of items) {
         const tr = document.createElement('tr');
         const pillClass = item.isImportant ? 'verified' : 'unverified';
-        const pillLabel = item.isImportant ? '大事' : '通常';
-        const keywords = (item.matchedKeywords || []).join(', ') || '-';
+        const scoreText = Number.isFinite(item.score) ? ` (${item.score}点)` : '';
+        const pillLabel = (item.isImportant ? '大事' : '通常') + scoreText;
+        const reasons = Array.isArray(item.reasons) && item.reasons.length > 0
+          ? item.reasons.join(' / ')
+          : ((item.matchedKeywords || []).join(', ') || '-');
         tr.innerHTML = `
           <td class="muted">${item.timeLabel || '--:--:--'}</td>
           <td><span class="pill ${pillClass}">${pillLabel}</span></td>
           <td>${item.translatedText || ''}</td>
-          <td class="muted">${keywords}</td>
+          <td class="muted">${reasons}</td>
         `;
         subtitleLogsBody.appendChild(tr);
       }
@@ -445,6 +452,10 @@
     document.getElementById('exportSubtitlesBtn').onclick = () => {
       const importantOnly = onlyImportant.checked;
       window.location.href = `/api/subtitles/export?importantOnly=${importantOnly}`;
+    };
+
+    document.getElementById('exportPilotJsonBtn').onclick = () => {
+      window.location.href = '/api/subtitles/pilot-export';
     };
 
     document.getElementById('clearSubtitlesBtn').onclick = async () => {

@@ -23,14 +23,21 @@ import { createSubtitleTranslator } from './translator.mjs';
 import { suggestDictionaryCandidates } from './unknownLogAnalyzer.mjs';
 import {
   classifyImportantSubtitle,
-  filterImportantSubtitles,
-  formatSubtitlesAsText,
 } from './importantSubtitleFilter.mjs';
+import {
+  buildDictionaryIndex,
+  scoreSubtitle,
+  annotateLogs,
+  segmentMatches,
+  buildPilotKnowledgeExport,
+  formatMatchesAsText,
+} from './knowledgeCollector.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DICT_PATH = path.resolve(__dirname, 'data/lol_dictionary.json');
 const LOGS_PATH = path.resolve(__dirname, 'data/unknown_logs.json');
 const SUBTITLE_LOGS_PATH = path.resolve(__dirname, 'data/subtitle_logs.json');
+const PILOT_FOCUS_PATH = path.resolve(__dirname, 'data/pilot_focus.json');
 const INDEX_HTML_PATH = path.resolve(__dirname, 'public/index.html');
 const OBS_HTML_PATH = path.resolve(__dirname, 'public/obs.html');
 const PORT = Number(process.env.PORT || 3456);
@@ -56,6 +63,18 @@ async function loadSubtitleLogs() {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+async function loadPilotFocus() {
+  try {
+    const raw = await readFile(PILOT_FOCUS_PATH, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return {
+      focusChampions: Array.isArray(parsed?.focusChampions) ? parsed.focusChampions : [],
+    };
+  } catch {
+    return { focusChampions: [] };
   }
 }
 
@@ -214,6 +233,17 @@ export function createAppServer() {
         if (result.translatedText && result.translatedText.trim()) {
           const now = new Date();
           const classification = classifyImportantSubtitle(result.translatedText);
+          const dictIndex = buildDictionaryIndex(data.entries);
+          const pilot = await loadPilotFocus();
+          const scored = scoreSubtitle(
+            {
+              translatedText: result.translatedText,
+              originalText: text,
+              matchedCategories: classification.matchedCategories,
+            },
+            dictIndex,
+            pilot,
+          );
           logEntry = {
             id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
             timestamp: now.toISOString(),
@@ -221,7 +251,12 @@ export function createAppServer() {
             originalText: text,
             normalizedText: result.normalizedText,
             translatedText: result.translatedText,
-            isImportant: classification.isImportant,
+            isImportant: scored.isImportant,
+            score: scored.score,
+            reasons: scored.reasons,
+            champions: scored.champions,
+            skills: scored.skills,
+            focusHits: scored.focusHits,
             matchedKeywords: classification.matchedKeywords,
             matchedCategories: classification.matchedCategories,
           };
@@ -236,28 +271,68 @@ export function createAppServer() {
 
       if (req.method === 'GET' && pathname === '/api/subtitles') {
         const importantOnly = url.searchParams.get('importantOnly') === 'true';
-        const logs = await loadSubtitleLogs();
-        const items = importantOnly ? filterImportantSubtitles(logs) : logs;
-        const importantCount = filterImportantSubtitles(logs).length;
+        const [logs, data, pilot] = await Promise.all([
+          loadSubtitleLogs(),
+          loadDictionaryData(DICT_PATH),
+          loadPilotFocus(),
+        ]);
+        const dictIndex = buildDictionaryIndex(data.entries);
+        const annotated = annotateLogs(logs, {
+          dictIndex,
+          pilot,
+          classifyFn: classifyImportantSubtitle,
+        });
+        const importantList = annotated.filter((e) => e.isImportant);
+        const items = importantOnly ? importantList : annotated;
         sendJson(res, 200, {
           items,
-          totalCount: logs.length,
-          importantCount,
+          totalCount: annotated.length,
+          importantCount: importantList.length,
         });
         return;
       }
 
       if (req.method === 'GET' && pathname === '/api/subtitles/export') {
-        const importantOnly = url.searchParams.get('importantOnly') !== 'false';
-        const logs = await loadSubtitleLogs();
-        const targetLogs = importantOnly ? filterImportantSubtitles(logs) : logs;
-        const textBody = formatSubtitlesAsText(targetLogs);
-        const filename = importantOnly ? 'important_subtitles.txt' : 'all_subtitles.txt';
+        const [logs, data, pilot] = await Promise.all([
+          loadSubtitleLogs(),
+          loadDictionaryData(DICT_PATH),
+          loadPilotFocus(),
+        ]);
+        const dictIndex = buildDictionaryIndex(data.entries);
+        const annotated = annotateLogs(logs, {
+          dictIndex,
+          pilot,
+          classifyFn: classifyImportantSubtitle,
+        });
+        const matches = segmentMatches(annotated);
+        const textBody = formatMatchesAsText(matches);
         res.writeHead(200, {
           'Content-Type': 'text/plain; charset=utf-8',
-          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Content-Disposition': 'attachment; filename="important_subtitles.txt"',
         });
         res.end(textBody);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/subtitles/pilot-export') {
+        const [logs, data, pilot] = await Promise.all([
+          loadSubtitleLogs(),
+          loadDictionaryData(DICT_PATH),
+          loadPilotFocus(),
+        ]);
+        const dictIndex = buildDictionaryIndex(data.entries);
+        const annotated = annotateLogs(logs, {
+          dictIndex,
+          pilot,
+          classifyFn: classifyImportantSubtitle,
+        });
+        const matches = segmentMatches(annotated);
+        const payload = buildPilotKnowledgeExport(matches);
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="pilot_knowledge.json"',
+        });
+        res.end(`${JSON.stringify(payload, null, 2)}\n`);
         return;
       }
 

@@ -10,6 +10,59 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action = 'parse', type = 'memo', url = '', memo = '', parsedData } = body;
 
+    // 0. 字幕翻訳ツール (pilot-knowledge/v1) からの一括取り込み
+    if (body?.schema === 'pilot-knowledge/v1' || action === 'import_subtitle') {
+      if (!supabase) {
+        return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
+      }
+      const byChampion = body?.byChampion && typeof body.byChampion === 'object' ? body.byChampion : {};
+      const entries = Object.entries(byChampion);
+      if (entries.length === 0) {
+        return NextResponse.json({ success: true, importedCount: 0, saved: [] });
+      }
+
+      const rowsToInsert = entries.map(([champ, items]) => {
+        const champId = formatChampId(champ);
+        const list = Array.isArray(items) ? items : [];
+        const strategy = list
+          .map((item: any) => {
+            const ctx = Array.isArray(item.context) && item.context.length > 0
+              ? `\n  文脈: ${item.context.join(' / ')}`
+              : '';
+            return `[${item.timeLabel || '--:--:--'}] (${item.score ?? 0}点) ${item.translatedText || ''}${ctx}`;
+          })
+          .join('\n');
+        return {
+          champion: champId,
+          enemy: 'GLOBAL',
+          title: `字幕ログ知見 (${champId})`,
+          strategy,
+          raw_data: {
+            source: 'live_subtitle_translator',
+            schema: 'pilot-knowledge/v1',
+            generatedAt: body.generatedAt || new Date().toISOString(),
+            items: list,
+          },
+        };
+      });
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from('matchup_sentinel')
+        .insert(rowsToInsert)
+        .select();
+
+      if (insertErr) {
+        console.error('pilot-knowledge/v1 保存エラー:', insertErr);
+        return NextResponse.json({ error: `保存に失敗しました: ${insertErr.message}` }, { status: 500 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        importedCount: inserted?.length || rowsToInsert.length,
+        saved: inserted || [],
+      });
+    }
+
     // 1. 保存アクション (action === 'save')
     if (action === 'save') {
       if (!supabase) {
