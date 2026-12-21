@@ -173,24 +173,24 @@
     </header>
 
     <div class="grid">
-      <!-- 0. はじめての方へ（3ステップ案内） -->
+      <!-- 0. はじめての方へ（1画面の流れ案内） -->
       <section class="card">
-        <h2>はじめての方へ：かんたん3ステップ</h2>
+        <h2>はじめての方へ：字幕づくりから辞書登録までの流れ</h2>
         <div class="steps-guide">
           <div class="step-item">
-            <span class="step-num">ステップ 1：起動</span>
-            <div><strong>この画面を開く</strong></div>
-            <div class="muted">いま開いているので準備OKです。</div>
+            <span class="step-num">ステップ 1：字幕をつくる</span>
+            <div><strong>文字を入れて「字幕にする」</strong></div>
+            <div class="muted">音声認識の文字を入れると、下の「翻訳ログ」に自動でたまります。</div>
           </div>
           <div class="step-item">
-            <span class="step-num">ステップ 2：音声入力</span>
-            <div><strong>話し言葉を入れる</strong></div>
-            <div class="muted">下の入力欄に、音声認識された文字を入れます。</div>
+            <span class="step-num">ステップ 2：未知語を登録</span>
+            <div><strong>見つかった単語をその場で登録</strong></div>
+            <div class="muted">知らない単語があれば「3. 未知語候補」に出るので、そのまま「登録」を押します。</div>
           </div>
           <div class="step-item">
-            <span class="step-num">ステップ 3：字幕表示</span>
-            <div><strong>「字幕にする」を押す</strong></div>
-            <div class="muted">LoLの用語が正しい表記に直って表示されます。</div>
+            <span class="step-num">ステップ 3：単語の確認</span>
+            <div><strong>合ってる／直す／消す</strong></div>
+            <div class="muted">登録した単語は「4. 単語の確認」でいつでも見直せます。</div>
           </div>
         </div>
       </section>
@@ -245,70 +245,62 @@
         </table>
       </section>
 
-      <!-- 3. 普段使わない設定（単語の確認・新しい単語の登録） -->
-      <details class="advanced-panel">
-        <summary>
-          <span>⚙️ 単語の確認・管理をひらく（普段は閉じておけます）</span>
-          <span class="muted" style="font-weight:400; font-size:0.85rem;">クリックで開閉</span>
-        </summary>
-        <div class="advanced-body">
-          <!-- 単語の確認（3択：合ってる／直す／消す） -->
-          <section>
-            <div class="row" style="justify-content:space-between;">
-              <h2 style="margin:0; font-size:1.05rem; color:var(--accent);">単語の確認（合ってる / 直す / 消す）</h2>
-              <label class="muted">
-                <input type="checkbox" id="onlyUnverified" checked /> まだ確認していない単語だけ表示
-              </label>
+      <!-- 3. 新しく見つかった単語の登録 & 言い間違いの自動おぼえ -->
+      <section class="card">
+        <div class="row" style="justify-content:space-between; align-items:flex-start;">
+          <div>
+            <h2 style="margin:0;">3. 新しく見つかった単語の登録 & 言い間違いの自動おぼえ</h2>
+            <div class="muted" style="margin-top:4px;">翻訳すると未知語がここに自動で並びます。訳語を確認して「登録」を押すとすぐ辞書に入ります。</div>
+          </div>
+          <div class="row" style="align-items:flex-start;">
+            <div class="btn-wrap">
+              <button class="secondary" id="learnAliasBtn" title="過去の入力から音声認識のズレを自動で見つけて登録します">言い間違いを自動でおぼえる</button>
+              <span class="btn-hint">過去のズレを自動で見つけます</span>
             </div>
-            <div class="muted" style="margin-top:4px;">変換された言葉が合っているか確認できます。</div>
-            <table>
-              <thead>
-                <tr>
-                  <th>状態</th>
-                  <th>元の言葉</th>
-                  <th>表示する言葉（書き換え可）</th>
-                  <th>種類</th>
-                  <th>どうする？</th>
-                </tr>
-              </thead>
-              <tbody id="reviewTableBody"></tbody>
-            </table>
-          </section>
-
-          <!-- 新しく見つかった単語の登録 & 言い間違いの自動おぼえ -->
-          <section>
-            <div class="row" style="justify-content:space-between; align-items:flex-start;">
-              <div>
-                <h2 style="margin:0; font-size:1.05rem; color:var(--accent);">新しく見つかった単語の登録 & 言い間違いの自動おぼえ</h2>
-                <div class="muted" style="margin-top:4px;">登録されていない言葉や、音声認識のズレをまとめて登録できます。</div>
-              </div>
-              <div class="row" style="align-items:flex-start;">
-                <div class="btn-wrap">
-                  <button class="secondary" id="learnAliasBtn" title="過去の入力から音声認識のズレを自動で見つけて登録します">言い間違いを自動でおぼえる</button>
-                  <span class="btn-hint">過去のズレを自動で見つけます</span>
-                </div>
-                <div class="btn-wrap">
-                  <button class="ok" id="approveSelectedBtn" title="チェックを入れた新しい単語を一気に登録します">チェックした単語をまとめて登録</button>
-                  <span class="btn-hint">選んだ単語を一気に登録します</span>
-                </div>
-              </div>
+            <div class="btn-wrap">
+              <button class="ok" id="approveSelectedBtn" title="チェックを入れた新しい単語を一気に登録します">チェックした単語をまとめて登録</button>
+              <span class="btn-hint">選んだ単語を一気に登録します</span>
             </div>
-            <div class="muted" id="aliasLearnResult" style="margin-top:6px;"></div>
-            <table>
-              <thead>
-                <tr>
-                  <th><input type="checkbox" id="checkAllCandidates" checked /></th>
-                  <th>まだ登録されていない言葉</th>
-                  <th>出た回数</th>
-                  <th>使われた文</th>
-                  <th>表示する言葉</th>
-                </tr>
-              </thead>
-              <tbody id="candidatesTableBody"></tbody>
-            </table>
-          </section>
+          </div>
         </div>
-      </details>
+        <div class="muted" id="aliasLearnResult" style="margin-top:6px;"></div>
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="checkAllCandidates" checked /></th>
+              <th>まだ登録されていない言葉</th>
+              <th>出た回数</th>
+              <th>使われた文</th>
+              <th>表示する言葉</th>
+              <th>その場で登録</th>
+            </tr>
+          </thead>
+          <tbody id="candidatesTableBody"></tbody>
+        </table>
+      </section>
+
+      <!-- 4. 単語の確認（3択：合ってる／直す／消す） -->
+      <section class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2 style="margin:0;">4. 単語の確認（合ってる / 直す / 消す）</h2>
+          <label class="muted">
+            <input type="checkbox" id="onlyUnverified" checked /> まだ確認していない単語だけ表示
+          </label>
+        </div>
+        <div class="muted" style="margin-top:4px;">辞書に入っている言葉が合っているか、この画面でそのまま確認・修正・削除できます。</div>
+        <table>
+          <thead>
+            <tr>
+              <th>状態</th>
+              <th>元の言葉</th>
+              <th>表示する言葉（書き換え可）</th>
+              <th>種類</th>
+              <th>どうする？</th>
+            </tr>
+          </thead>
+          <tbody id="reviewTableBody"></tbody>
+        </table>
+      </section>
     </div>
   </div>
 
@@ -378,7 +370,7 @@
       const data = await res.json();
       candidatesTableBody.innerHTML = '';
       if (!data.candidates || data.candidates.length === 0) {
-        candidatesTableBody.innerHTML = '<tr><td colspan="5" class="muted">新しく見つかった単語はありません</td></tr>';
+        candidatesTableBody.innerHTML = '<tr><td colspan="6" class="muted">新しく見つかった単語はありません（翻訳するとここに自動で表示されます）</td></tr>';
         return;
       }
       for (const c of data.candidates) {
@@ -389,7 +381,21 @@
           <td>${c.count}回</td>
           <td class="muted">${(c.sampleContexts || []).join(' / ')}</td>
           <td><input type="text" class="cand-translation" data-term="${c.term}" placeholder="訳語を入力" value="${c.term}" /></td>
+          <td><button class="ok btn-approve-one" title="この単語をその場で辞書に登録します">登録</button></td>
         `;
+        const transInput = tr.querySelector('.cand-translation');
+        tr.querySelector('.btn-approve-one').onclick = async () => {
+          const translation = transInput ? transInput.value.trim() : c.term;
+          if (!translation) return;
+          const res = await fetch('/api/candidates/approve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: [{ term: c.term, translation }] }),
+          });
+          if (res.ok) {
+            await Promise.all([loadDictionary(), loadCandidates()]);
+          }
+        };
         candidatesTableBody.appendChild(tr);
       }
     }
@@ -405,7 +411,7 @@
       document.getElementById('subtitleOutput').textContent = data.translatedText || '';
       document.getElementById('subtitleMeta').textContent =
         `整えた文: ${data.normalizedText} / 使った単語: ${(data.matchedTerms || []).map((m) => m.term).join(', ') || 'なし'}`;
-      await loadSubtitleLogs();
+      await Promise.all([loadSubtitleLogs(), loadCandidates()]);
     };
 
     async function loadSubtitleLogs() {
@@ -444,7 +450,7 @@
     document.getElementById('clearSubtitlesBtn').onclick = async () => {
       const res = await fetch('/api/subtitles', { method: 'DELETE' });
       if (res.ok) {
-        await loadSubtitleLogs();
+        await Promise.all([loadSubtitleLogs(), loadCandidates()]);
       }
     };
 
