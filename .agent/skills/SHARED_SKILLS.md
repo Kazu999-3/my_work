@@ -42,6 +42,8 @@ Muse（みゅーさん）と Antigravity（あんちゃん）が、互いの学�
 | session-wrap-up | セッションの締め・記録（判断経緯と没理由を残す） | `.claude/skills/session-handover-update` の考え方を Muse のメモリ運用向けに再構成 | 元スキル（Claude Code側）にあり | カスタムスキル `session_wrap_up` | 2026-11-24 |
 | ghost-writer | **廃止**（2026-11-24、ユーザーの承認により ai-smell-removal へ統合） | Claude Code側 | `.claude/skills/ghost-writer/SKILL.md` は廃止通知に差し替え済み | ai-smell-removal に統合 | 2026-11-24 |
 | muse-dash | 棚卸しダッシュボードの構築・更新 | Muse（2026-11-24、X投稿の構築プロンプトを参考） | 未移行（Muse環境前提が多く、考え方のみ共有） | カスタムスキル `muse_dash` | 2026-11-24 |
+| imozuru | 原文を芋づる式に掘る調査スキル（6つの問い・2階層掘り・一次出典記録） | MaryCache/imozuru（MIT、2026-12-22導入、ユーザー指示） | `.agent/skills/imozuru/` | カスタムスキル `imozuru` | 2026-12-22 |
+| imogui | 掘った原文を検証済み洞察・知識の地図へ統合する相棒スキル | MaryCache/imozuru（MIT、2026-12-22導入、ユーザー指示） | `.agent/skills/imogui/` | カスタムスキル `imogui` | 2026-12-22 |
 
 ## スキル化しなかったものの扱い（2026-11-24 棚卸しの結論）
 

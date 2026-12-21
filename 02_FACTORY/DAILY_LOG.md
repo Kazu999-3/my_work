@@ -1,3 +1,22 @@
+## 📅 2026-12-22（火）
+
+### 🔧 【.agent/skills】調査スキル `imozuru` / `imogui` の共有スキル取り込み（01:53 JST）
+
+**実施内容**:
+- [`MaryCache/imozuru`](https://github.com/MaryCache/imozuru)（MITライセンス）をクローンし、`skills/imozuru` と `skills/imogui` を [`.agent/skills/imozuru/`](file:///d:/my_work/.agent/skills/imozuru/) および [`.agent/skills/imogui/`](file:///d:/my_work/.agent/skills/imogui/) へコピー。
+- [`SHARED_SKILLS.md`](file:///d:/my_work/.agent/skills/SHARED_SKILLS.md) の台帳に `imozuru` と `imogui` の2行を追加し、Muse側カスタムスキルと同期。
+
+**検証結果**:
+- コピー対象ファイル一式（`SKILL.md`・`references/`・`scripts/`・`assets/`・`LICENSE`）の配置および台帳更新を確認。
+- 対象ファイルのみをステージングして `git commit` & `git push` を実施。
+
+**再利用可能な3行ナレッジ**:
+1. 外部リポジトリからスキルを取り込む際は、ワークスペース直下ではなく一時領域（scratch）へ `--depth 1` クローンしてから必要ディレクトリのみコピーすると、作業ツリーを汚さず安全に導入できる。
+2. `[要検証]` 次のディープリサーチや一次情報調査タスクで `imozuru` / `imogui` を実戦投入し、既存調査フローとの相性を確認する。
+3. `[発信候補]` 一次出典を芋づる式に掘る調査手法（`imozuru`）と知見統合（`imogui`）の運用事例。
+
+---
+
 ## 📅 2026-12-21（月）
 
 ### 🎨 【03_SYSTEMS/live_subtitle_translator】字幕翻訳ツール画面の初心者向けUI/UX改善（14:24 JST）
