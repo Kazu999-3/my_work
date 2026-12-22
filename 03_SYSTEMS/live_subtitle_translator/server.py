@@ -509,7 +509,8 @@ _COMMON_WORDS = {
     "He's", "She's", "We're", "They're", "That's", "There's", "Here's",
     "Don't", "Doesn't", "Didn't", "Can't", "Won't", "Isn't", "Aren't",
     "Let's", "Gonna", "Wanna", "Got", "Get", "Go", "Going", "One", "Two",
-    "All", "No", "Yes", "Not", "For", "With", "From", "Into", "Out",
+    "All", "No", "Yes", "Not", "For", "With", "From", "Into", "Out", "Bye", "Because",
+    "Thank", "Thanks", "Please", "Sorry", "Wait", "Look", "See", "Actually", "Really",
     "Up", "Down", "Over", "Back", "Again", "Still", "Even", "Also",
 }
 
@@ -518,7 +519,7 @@ def extract_unknown_terms(english_text: str, known: set) -> list:
     """大文字始まりの連続を熟語として優先し、単独の固有名詞・略語も拾う。"""
     words = re.findall(r"[A-Za-z][A-Za-z'\u2019\-]{1,}", english_text)
     def is_candidate(i, w):
-        if w in _COMMON_WORDS or w.lower() in known:
+        if w.replace("\u2019", "'") in _COMMON_WORDS or w.lower() in known or w.endswith("-"):
             return False
         return (w.isupper() and len(w) >= 2) or (w[0].isupper() and i > 0)
     unknown = []

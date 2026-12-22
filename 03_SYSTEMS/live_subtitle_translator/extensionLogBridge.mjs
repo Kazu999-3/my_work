@@ -4,7 +4,8 @@
  * - unknown_terms.jsonl: {ts, en, ja, unknown:[語...]}
  * - subtitle_logs.jsonl: {ts, en, ja}
  */
-const STOPWORDS = new Set(["i'm","i'll","it's","i've","i'd","my","me","his","her","their","our","your","you're","you'll","he's","she's","we're","they're","that's","there's","don't","can't","won't","let's","the","this","that","it","he","she","we","they","you","and","but","so","if","when","what","why","how","now","just","like","yeah","okay","well","oh","right","good"]);
+const STOPWORDS = new Set(["i'm","i'll","it's","i've","i'd","my","me","his","her","their","our","your","you're","you'll","you've","he's","she's","we're","they're","that's","there's","here's","don't","doesn't","didn't","can't","won't","isn't","aren't","let's","the","this","that","it","he","she","we","they","you","and","but","so","if","when","what","why","how","now","just","like","yeah","okay","well","oh","right","good","no","yes","not","bye","because","for","with","from","into","out","up","down","over","back","again","still","even","also","all","one","two","got","get","go","going","gonna","wanna","thank","thanks","please","sorry","wait","look","see","actually","really","very","much","more","most","then","than","there","here","where","who","which","while","after","before","about","would","could","should","will","can","do","does","did","have","has","had","is","are","was","were","be","been","am"]);
+const norm = (t) => String(t).replace(/[\u2019\u2018]/g, "'").toLowerCase();
 
 export function parseUnknownTermsJsonl(raw) {
   const logs = [];
@@ -13,18 +14,18 @@ export function parseUnknownTermsJsonl(raw) {
     try {
       const rec = JSON.parse(line);
       const unknownSet = new Set((Array.isArray(rec.unknown) ? rec.unknown : [])
-        .map((t) => String(t).toLowerCase())
-        .filter((t) => !STOPWORDS.has(t)));
+        .map((t) => norm(t))
+        .filter((t) => !STOPWORDS.has(t) && !t.endsWith('-') && t.length >= 2));
       // 旧ログは単語単位なので、原文で隣り合う未知語を熟語に組み直す
       const words = String(rec.en || '').match(/[A-Za-z][A-Za-z'\u2019-]{1,}/g) || [];
       const emitted = new Set();
       for (let i = 0; i < words.length; i++) {
-        if (!unknownSet.has(words[i].toLowerCase())) continue;
+        if (!unknownSet.has(norm(words[i]))) continue;
         let j = i;
-        while (j + 1 < words.length && unknownSet.has(words[j + 1].toLowerCase()) && j - i < 2) j++;
+        while (j + 1 < words.length && unknownSet.has(norm(words[j + 1])) && j - i < 2) j++;
         const phrase = words.slice(i, j + 1).join(' ');
-        if (!emitted.has(phrase.toLowerCase())) {
-          emitted.add(phrase.toLowerCase());
+        if (!emitted.has(norm(phrase))) {
+          emitted.add(norm(phrase));
           logs.push({ term: phrase, context: rec.en || '', reason: 'extension', ts: rec.ts });
         }
         i = j;

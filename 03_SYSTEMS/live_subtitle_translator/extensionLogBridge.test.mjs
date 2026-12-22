@@ -22,3 +22,9 @@ test('旧ログの単語を原文の並びから熟語に組み直す', () => {
   const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
   assert.deepEqual(terms, ['Rift Herald', 'Dragon Soul']);
 });
+
+test('丸いアポストロフィと文頭一般語を除外する', () => {
+  const raw = JSON.stringify({ts:1,en:'I’m fine. No problem. Bye now. Because Rift Herald',ja:'',unknown:['I’m','No','Bye','Because','Rift','Herald']});
+  const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
+  assert.deepEqual(terms, ['Rift Herald']);
+});
