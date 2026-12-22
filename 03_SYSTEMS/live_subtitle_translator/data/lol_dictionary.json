@@ -7616,6 +7616,209 @@
       "verified": false,
       "category": "skill",
       "note": "DDragon 16.24.1 W"
+    },
+    {
+      "term": "Wolves",
+      "translation": "ウルフ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Raptors",
+      "translation": "ラプター",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Krugs",
+      "translation": "クルーグ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Gromp",
+      "translation": "グロンプ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Scuttle Crab",
+      "translation": "スカトルクラブ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Crab",
+      "translation": "クラブ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Rift Herald",
+      "translation": "リフトヘラルド",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Voidgrubs",
+      "translation": "ヴォイドグラブ",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Dragon",
+      "translation": "ドラゴン",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Elder Dragon",
+      "translation": "エルダードラゴン",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Baron Nashor",
+      "translation": "バロン・ナッシャー",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Baron",
+      "translation": "バロン",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Atakhan",
+      "translation": "アタカン",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Dragon Soul",
+      "translation": "ドラゴンソウル",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Infernal Dragon",
+      "translation": "インファーナルドレイク",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Ocean Dragon",
+      "translation": "オーシャンドレイク",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Mountain Dragon",
+      "translation": "マウンテンドレイク",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Cloud Dragon",
+      "translation": "クラウドドレイク",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Hextech Dragon",
+      "translation": "ヘクステックドレイク",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Chemtech Dragon",
+      "translation": "ケムテックドレイク",
+      "verified": true,
+      "category": "objective",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Red Buff",
+      "translation": "レッドバフ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Blue Buff",
+      "translation": "ブルーバフ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "GP",
+      "translation": "ガングプランク",
+      "verified": true,
+      "category": "abbreviation",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "MF",
+      "translation": "ミス・フォーチュン",
+      "verified": true,
+      "category": "abbreviation",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "TF",
+      "translation": "ツイステッド・フェイト",
+      "verified": true,
+      "category": "abbreviation",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "LB",
+      "translation": "ルブラン",
+      "verified": true,
+      "category": "abbreviation",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "ASol",
+      "translation": "オレリオン・ソル",
+      "verified": true,
+      "category": "abbreviation",
+      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+    },
+    {
+      "term": "Top Crab",
+      "translation": "トップ側スカトルクラブ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル定番語 (2026-12-22追加)"
+    },
+    {
+      "term": "Bot Crab",
+      "translation": "ボット側スカトルクラブ",
+      "verified": true,
+      "category": "camp",
+      "note": "ジャングル定番語 (2026-12-22追加)"
     }
   ]
 }

@@ -381,10 +381,10 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><input type="checkbox" class="cand-check" data-term="${c.term}" checked /></td>
-          <td><strong>${c.term}</strong></td>
+          <td><strong>${c.term}</strong>${c.similarTo ? `<div class="muted">もしかして: ${c.similarTo.term}（${c.similarTo.translation}）？</div>` : ''}</td>
           <td>${c.count}回</td>
           <td class="muted">${(c.sampleContexts || []).join(' / ')}</td>
-          <td><input type="text" class="cand-translation" data-term="${c.term}" placeholder="訳語を入力" value="${c.term}" /></td>
+          <td><input type="text" class="cand-translation" data-term="${c.term}" placeholder="訳語を入力" value="${c.similarTo ? c.similarTo.translation : c.term}" /></td>
           <td><button class="ok btn-approve-one" title="この単語をその場で辞書に登録します">登録</button></td>
         `;
         const transInput = tr.querySelector('.cand-translation');
