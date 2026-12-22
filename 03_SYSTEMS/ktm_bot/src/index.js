@@ -111,28 +111,6 @@ export default {
       }
     }
 
-    // 誤って自動クローズされた都度募集カードを復元するワンショットエンドポイント
-    if (url.pathname === '/reopen-adhoc-recruit') {
-      const expectedSecret = env.BOT_TRIGGER_KEY;
-      const providedSecret = extractTriggerSecret(request, url);
-      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
-        return new Response('Unauthorized', { status: 401 });
-      }
-      try {
-        const messageId = url.searchParams.get('message_id') || null;
-        const result = await reopenAdhocRecruitment({ ...env, DISCORD_TOKEN }, { messageId });
-        return new Response(JSON.stringify(result, null, 2), {
-          status: result.ok ? 200 : 404,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (e) {
-        return new Response(JSON.stringify({ ok: false, error: e.message }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
     // Bot の説明文（About Me）を Discord API (PATCH /applications/@me) で更新するワンショットエンドポイント
     if (url.pathname === '/sync-bot-description') {
       const expectedSecret = env.BOT_TRIGGER_KEY;
@@ -156,28 +134,6 @@ export default {
         const bodyText = await res.text();
         return new Response(JSON.stringify({ ok: res.ok, status: res.status, description, detail: bodyText.slice(0, 300) }, null, 2), {
           status: res.ok ? 200 : 502,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (e) {
-        return new Response(JSON.stringify({ ok: false, error: e.message }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-    }
-
-    // 誤って自動クローズされた都度募集カードを復元するワンショットエンドポイント
-    if (url.pathname === '/reopen-adhoc-recruit') {
-      const expectedSecret = env.BOT_TRIGGER_KEY;
-      const providedSecret = extractTriggerSecret(request, url);
-      if (!expectedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
-        return new Response('Unauthorized', { status: 401 });
-      }
-      try {
-        const messageId = url.searchParams.get('message_id') || null;
-        const result = await reopenAdhocRecruitment({ ...env, DISCORD_TOKEN }, { messageId });
-        return new Response(JSON.stringify(result, null, 2), {
-          status: result.ok ? 200 : 404,
           headers: { 'Content-Type': 'application/json' },
         });
       } catch (e) {

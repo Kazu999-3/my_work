@@ -1,5 +1,419 @@
 ## 📅 2026-12-23（水）
 
+### 🧪 Pilot 新規テスト2件の `node:test` + `node:assert/strict` 形式への書き換え（03:06 JST）
+
+- **実施内容**:
+  - `05_PILOT` のテストランナー（`npx tsx --test src/lib/__tests__/*.test.ts`）に合わせ、`vitest` を import していた新規テスト2件を `node:test` + `node:assert/strict` 形式へ書き換えた。
+  - [`vodPhase2.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/vodPhase2.test.ts)
+  - [`knowledgeCard.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/knowledgeCard.test.ts)
+- **再利用可能な3行ナレッジ**:
+  - `05_PILOT` の単体テストは `vitest` ではなく `npx tsx --test`（`node:test` + `node:assert/strict`）で実行されるため、新規テスト追加時は `vitest` を使わない。
+  - `expect(x).toHaveLength(n)` / `toBe` / `toEqual` / `toContain` / `toBeGreaterThan` はそれぞれ `assert.equal(x.length, n)` / `assert.equal` / `assert.deepEqual` / `assert.ok(x.includes(...))` / `assert.ok(x > y)` に置き換える。
+- `[要検証]`: シェルコマンド禁止制約によりテスト未実行のため、ローカルで `cd 05_PILOT && npm test` の実行確認が必要。
+
+### 🛠️ 【5分野再設計】優先実装4件 ＋ 単体テスト追加（02:57 JST）
+
+- **実施内容**:
+  1. **Bot `/reopen-adhoc-recruit` 重複定義の削除**: [`index.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/index.js) に3箇所存在していた重複定義のうち2箇所を削除し単一定義へ整理。
+  2. **Pilot VOD Phase 2 基盤**: [`vodPhase2.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodPhase2.ts) を新規作成（原文字幕＋翻訳字幕の誤訳補正プロンプト、3カテゴリ、`situation_tag` 固定10語彙、境界重複統合、承認・却下ログ集計）。
+  3. **Pilot Phase 3a-1 基盤**: [`knowledgeCard.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/knowledgeCard.ts) を新規作成（`KnowledgeCard` スキーマ、ベイズ平滑化 `effectiveScore`、自動降格、試合後/試合前厳格AND検索）。
+  4. **Discord導線短縮の基盤**: [`onboardingModal.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/services/onboardingModal.js) を新規作成（ボタン＋Modalペイロード、入力検証、`introWatcher` フォールバック判定）。
+  5. **テスト追加**: [`vodPhase2.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/vodPhase2.test.ts)、[`knowledgeCard.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/knowledgeCard.test.ts)、[`onboardingModal.test.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/test/onboardingModal.test.js) を作成（※シェルコマンド禁止制約のため未実行）。
+- **再利用可能な3行ナレッジ**:
+  - 境界重複統合は `situation_tag` 一致＋`target_entities` 重複（空時は時刻差60秒以内）で追加APIコスト0で決定論的に統合できる。
+  - `effectiveScore` はベイズ平滑化＋`miss >= 3` かつ `helpful < 20%` の自動降格を組み合わせることでコールドスタート暴走と外れ提示を同時に防げる。
+  - Discord導線短縮は `onboardingModal.js` の純粋関数基盤を先に切り出すことで、既存 `introWatcher.js` を壊さず安全に段階移行できる。
+- `[要検証]`: シェルコマンド禁止制約によりテスト未実行のため、ローカルで `vitest` および `node test/onboardingModal.test.js` の実行確認が必要。
+
+### 🔬 【Pilot】5分野再設計ラリー7巡目（Phase 3a Knowledge Card 5接続先・実ソース接続・数値化・Phase分割）（02:58 JST）
+
+6巡目で定義した **Pilot Phase 3a Knowledge Card 5接続先アーキテクチャ** について、`05_PILOT` の実ソースを確認した上で、データ構造・表示制御・評価逆流の数値化・実ソース接続・実装Phase分割を確定した。
+
+#### 1. Knowledge Card の具体的なデータ構造（TypeScript型定義）
+
+```typescript
+export type KnowledgeCategory = 'build' | 'matchup' | 'decision_reason';
+
+export type SituationTag =
+  | 'early_death' | 'rapid_death' | 'gank_response' | 'wave_management'
+  | 'object_setup' | 'tempo_conversion' | 'teamfight_positioning'
+  | 'build_choice' | 'matchup_trade' | 'macro_rotation';
+
+export type TimePhase = 'early' | 'mid' | 'late' | 'all'; // 0-14m / 14-25m / 25m+
+
+export interface KnowledgeCard {
+  id: string;
+  category: KnowledgeCategory;
+  championId: string;              // DataDragon ID (例: "JarvanIV")
+  enemyChampionId: string | null;  // 対面指定なし(汎用)の場合は null
+  role: 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUP';
+  situationTag: SituationTag;
+  targetEntities: string[];        // 正規化キー (例: ["Sunfire_Aegis", "Grubs"])
+  timePhase: TimePhase;
+
+  // 思考・判断の構造化コア
+  ruleSummary: string;             // 1行結論
+  condition: string;               // 前提条件（いつ・誰に・どんな状況で）
+  exception: string | null;        // 例外条件（〜の場合は除く）
+  actionTrigger: string;           // 試合前/中用の思考トリガー1行
+
+  // 出典・トレーサビリティ
+  source: {
+    videoId: string;
+    timestampSec: number;
+    timestampLabel: string;        // "MM:SS"
+    originalQuote?: string;        // 原文字幕抜粋
+    translatedQuote?: string;      // 補正後日本語抜粋
+  };
+
+  // 評価・逆流メトリクス
+  metrics: {
+    confidenceScore: number;       // Stage 2 抽出時の初期確信度 (0.0 - 1.0)
+    helpfulCount: number;          // 「刺さった」数
+    missCount: number;             // 「ズレた」数
+    knownCount: number;            // 「既知」数
+    recurrenceBeforeRate: number | null; // ピン留め前5〜10試合の再発率
+    recurrenceAfterRate: number | null;  // ピン留め後5〜10試合の再発率
+    effectiveScore: number;        // 逆流統合スコア (0.0 - 1.0)
+  };
+
+  status: 'active' | 'demoted' | 'archived';
+  updatedAt: string;
+}
+```
+
+#### 2. 5接続先それぞれの表示条件・優先順位・重複時の扱い
+
+| 接続先 | 表示条件（厳格AND条件） | 優先順位（ソート式） | 重複時の扱い・最大件数 |
+|---|---|---|---|
+| **① 試合後（Post-Game）** | `championId` 一致（または同ロール） **AND** `situationTag` 一致 **AND** `timePhase` 一致（曖昧時は0件＝非表示） | `effectiveScore` 降順 → `helpfulCount - missCount` 降順 → `timestampSec` 昇順 | 最大 **2件**（同一 `situationTag` は1件に制限し、より `effectiveScore` が高い方を採用） |
+| **② ミッション（次戦1件）** | ①で「刺さった」直近知見、または直近5試合で再発率上位の `situationTag` に一致する `active` カード | 「直近で刺さった」最優先 → `recurrenceBeforeRate` 降順 → `effectiveScore` 降順 | **常に1件のみ**（ピン留め中ミッションがある場合は上書き確認なしに自動差し替えしない） |
+| **③ 試合前（30秒チェック）** | `championId` 一致 **AND** (`enemyChampionId` 一致 **OR** `null`) **AND** `status === 'active'` | `enemyChampionId` 完全一致を最優先 → `category` (`matchup` > `build` > `decision_reason`) → `effectiveScore` 降順 | 最大 **3件**（`build` 1件 + `matchup` 1件 + `decision_reason` 1件の3軸1枠ずつ） |
+| **④ チャンピオン辞典** | `championId` 一致（全 `active` カードを表示、`demoted` は折りたたみ格納） | `category` 別グループ化 → `effectiveScore` 降順 | 同一 `situationTag` × `targetEntities` 重複時は **新規行を作らず「根拠MM:SS追記」として1カードに集約** |
+| **⑤ 自作オーバーレイ（P2）** | ②でピン留め中のミッションに紐づく `actionTrigger`（1行）が存在すること | ピン留め中の1件のみ固定（複数候補の競合なし） | **1行のみ**（`ruleSummary` ではなく `actionTrigger` のみ表示し視界占有を防ぐ） |
+
+#### 3. 1クリック評価と再発率の逆流をどう数値化するか
+
+1. **1クリック評価スコア（`feedbackScore`）**:
+   - `helpful`（刺さった）= `+1.0`、`known`（既知・実用済）= `+0.3`、`miss`（ズレた）= `-1.5`（外れ提示のペナルティを重く設定）。
+   - ベイズ平滑化によりコールドスタート時の暴走を防ぐ：
+     `feedbackScore = (helpful*1.0 + known*0.3 - miss*1.5 + 2.0) / (helpful + known + miss + 4.0)`（初期値 `0.50`）
+2. **再発率改善デルタ（`recurrenceDelta`）**:
+   - ピン留め前5〜10試合の同 `situationTag` 発生率 `R_before` と、ピン留め後5〜10試合の発生率 `R_after` を比較。
+   - `improvement = clamp((R_before - R_after) / max(R_before, 0.1), -1.0, 1.0)`
+   - データ不足（ピン留め後3試合未満）の場合は `0.5`（中立）として扱う。
+3. **逆流統合スコア（`effectiveScore`）と自動降格**:
+   - `effectiveScore = 0.25 * confidenceScore + 0.50 * feedbackScore + 0.25 * normalizedImprovement`
+   - **自動降格ルール**: `missCount >= 3` かつ `helpfulCount / (helpfulCount + missCount) < 0.2` のカードは `status = 'demoted'` へ自動降格し、①②③⑤への提示を停止する。
+   - **Stage 2 品質ゲートへの逆流**: 評価ログが累計 **30〜50件** に達した段階で、`demoted` 率が高い `situationTag` や低 `confidenceScore` 帯の足切り閾値を引き上げる。
+
+#### 4. 既存の実ソースとの接続設計（ファイル名・関数名レベル）
+
+| 接続レイヤー | 対象実ソース（確認済み） | 接続ポイント・変更内容 |
+|---|---|---|
+| **VODチャンク基盤** | [`vodChunker.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodChunker.ts) | `VodChunk` / `ChunkProgressRecord` の後段（Stage 2）で `KnowledgeCard` 配列を生成し、既存教本との重複照合・統合を実行。 |
+| **試合後・ミッション** | [`PostGameTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTab.tsx)<br>[`MissionCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MissionCard.tsx)<br>[`missionLoop.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/missionLoop.ts) | `PostGameTab` 内の振り返り領域に厳格AND検索結果＋1クリック評価UIを追加。`MissionCard` の既存フィールド（`source_type`, `evidence_summary`, `action_rule`, `effect_delta`）へ `KnowledgeCard` の `ruleSummary` / `timestampLabel` / `actionTrigger` を流し込み、`evaluateMissionBeforeAfter` で前後再発率を算出。 |
+| **試合前コーチ** | [`coach/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/page.tsx)<br>[`MatchupBlueprintCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx) | `CoachPageContent` の `myChamp` / `enemyChamp` / `lane` をキーに、`MatchupBlueprintCard` 内で既存の `suggestPregameMissionFromWeaknesses` と並列で「30秒チェック（3軸最大3件）」を表示。 |
+| **チャンピオン辞典** | [`page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/page.tsx)<br>[`useChampionDetailData.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/_champions/useChampionDetailData.ts)<br>[`BibleTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/_champions/BibleTab.tsx)<br>[`activeMatchup.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/activeMatchup.ts) | `useChampionDetailData` で `selectedDetail` に `KnowledgeCard[]` を結合し、`BibleTab`（`openKnowledgeModal`）で `MM:SS` 付き根拠履歴を表示。`saveActiveMatchup` / `loadActiveMatchup` 経由で選択中対面を試合前・オーバーレイへ共有。 |
+
+#### 5. 実装 Phase 分割と各 Phase の完了条件（DoD）
+
+- **Phase 3a-1（Knowledge Card スキーマ ＆ ログ基盤）**
+  - *完了条件*: `KnowledgeCard` 型定義・厳格AND検索純粋関数・`effectiveScore` 算出関数が実装され、単体テスト（境界値・0件フォールバック・自動降格）が全パスすること。
+- **Phase 3a-2（試合後コーチ ＆ ミッション接続）**
+  - *完了条件*: `PostGameTab` に厳格AND提示＋`MM:SS`リンク＋1クリック評価が実装され、`MissionCard` に「刺さった」知見のピン留めと `evaluateMissionBeforeAfter` による再発率記録が動作すること。
+- **Phase 3a-3（試合前30秒チェック ＆ チャンピオン辞典接続）**
+  - *完了条件*: `MatchupBlueprintCard` に3軸最大3件の30秒チェックが表示され、`BibleTab` で重複集約された知見の根拠タイムスタンプ履歴が閲覧できること。
+- **Phase 3a-4（逆流自動化 ＆ P2オーバーレイ接続準備）**
+  - *完了条件*: 評価30〜50件蓄積後の品質ゲート閾値調整ロジックが有効化され、ピン留め中の `actionTrigger` 1行を返す軽量エンドポイント/キャッシュ仕様が確定していること。
+
+---
+
+### 🧹 【KTM全体】5分野再設計ラリー6巡目（実ソース再確認・重複/停止済み提案の取り下げ ＆ Pilot Phase 3a 5接続先統合設計）（02:55 JST）
+
+5巡目までの設計について、実ソースを再確認した結果、**既存実装と重複する提案**および**本人が配信停止判断を下したものを復活させる提案**が含まれていたため、これらを全て洗い出して取り下げた。
+
+#### 1. 取り下げた提案（実ソース確認結果）
+| 取り下げ対象 | 実ソースの根拠 | 取り下げ理由 |
+|---|---|---|
+| **P1-b: 週間レポートの復活提案**（既存枠相乗り / 最小集約での復活） | [`wrangler.toml`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/wrangler.toml#L22) | 本人判断で配信停止済み（`Workers Free 5本上限の枠節約で除外` と明記）であり、復活は不要。 |
+| **P0: 対面MMR差ペナルティの過剰強化**（`laneMmrDiff >= 300` の1.5乗追加案） | [`balancer.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/balancer.ts#L666-L687) | 既に `laneMmrDiff >= 300`（`120,000`）に加えて **2ティア差以上対面禁止ガード（`penalty += 500,000`）** が実装済み。ここにさらに重い連続ペナルティを足すと既存ガードと重複し、他レーンや合計MMR差のバランスを崩す。 |
+
+#### 2. 根拠付きで残した提案（P0 / P1 / P2）
+- **P1-b（残存）: `src/index.js` の `/reopen-adhoc-recruit` 重複定義削除**
+  - *根拠*: [`index.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/index.js#L69-L176) にて `/reopen-adhoc-recruit` が3箇所（69行・109行・160行）に重複定義されている。単純なコピペ重複であり、単一定義に整理する。
+- **P1-a（残存）: Discord `#はじめに` 導線短縮 ＋ `/welcome` 統合**
+  - *根拠*: `introWatcher.js` の手打ち監視フォールバックを維持しつつ、新規参加者の導線をボタン＋Modalに短縮する案は既存実装と競合せず有効。
+- **P0（残存・縮小）: Portal バランサーの「緩和モードUI分離」のみ**
+  - *根拠*: 対面差・2ティア差ガード自体は既存実装で十分機能しているため、ペナルティ式の大改修は取り下げ。ランク偏り発生時に「運営向け詳細（数値・理由）」と「参加者向け公開レポート（ネガティブ文言非表示）」を分離するUI/データ構造整理のみ残す。
+- **P1-c（残存・強化）: Pilot VOD Phase 1〜3a**
+  - *根拠*: [`VOD_ANALYSIS_REDESIGN_SPEC.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/VOD_ANALYSIS_REDESIGN_SPEC.md) に基づく長時間チャンク分割・原文字幕突合・Phase 3a 活用導線。
+
+---
+
+#### 3. 【最高レベル設計】Pilot Phase 3a 活用：5つの接続先（試合前・試合後・辞典・オーバーレイ・ミッション）統合アーキテクチャ
+
+大本の需要（**ビルド・マッチアップ・プレイヤーの考え/判断を吸収し、今後のプレイや解析・分析に役立てる**）を最大限に満たすため、Phase 3a の出力（`build` / `matchup` / `decision_reason` ＋ `situation_tag` ＋ `target_entities` ＋ `MM:SS`）を **単一の共通スキーマ（Knowledge Card）** として構造化し、5つの接続先へ一気通貫で供給する。
+
+```text
+[Stage 2 抽出結果: Knowledge Card]
+  ├─ champion / enemy_champion / role / situation_tag (10語彙)
+  ├─ category: build | matchup | decision_reason
+  ├─ rule_summary (1行結論) + condition (前提条件) + exception (例外)
+  └─ source: video_id + MM:SS + confidence_score
+         │
+         ├──▶ ① 試合後（Post-Game コーチ / VODタブ）
+         │      ・試合イベントの situation_tag × チャンプ × 時間帯で厳格AND検索
+         │      ・一致理由1行 ＋ MM:SSリンク ＋ 1クリック評価（刺さった/ズレた/既知）
+         │
+         ├──▶ ② ミッション（次戦おすすめミッション1件）
+         │      ・①で「刺さった」知見、または直近試合で再発した situation_tag から
+         │        次戦の重点テーマを1件だけ自動選定しピン留め
+         │
+         ├──▶ ③ 試合前（Pre-Game 30秒チェック）
+         │      ・自チャンプ × 対面確定時に、build（採用条件）＋ matchup（Lv帯別）
+         │        ＋「思考トリガー1行」を30秒で読めるカードとして即時表示
+         │
+         ├──▶ ④ チャンピオン辞典（Champion Guide）
+         │      ・全知見をチャンプ×対面×3軸（build/matchup/decision_reason）で整理
+         │      ・新規乱立を防ぎ「更新・補強履歴（MM:SS付き）」として知識を蓄積
+         │
+         └──▶ ⑤ 自作オーバーレイ（P2連携）
+                ・試合開始時に②の「次戦ピン留めミッション（1行）」を自動取得して表示
+                ・手動操作なしでも邪魔にならず、試合中の判断軸を1行だけ視界に固定
+```
+
+- **閉じた学習ループ（評価の逆流）**:
+  - ①（試合後）の1クリック評価と、②（ミッション）ピン留め前後5〜10試合の `situation_tag` 再発率を自動集計し、Stage 2 の品質ゲート閾値および③④⑤での表示優先度へ逆流させる。
+  - これにより「解析して終わり」を完全に根絶し、**解析 → 試合後振り返り → ミッション設定 → 試合前確認 → オーバーレイ実践 → 再発率測定** の全工程が1本のデータパイプラインで繋がる。
+
+---
+
+### 🧠 【Pilot】VOD解析 Phase 3a（解析後の活用）最高レベル検討・比較＆推奨案（02:46 JST）
+
+`05_PILOT/docs/VOD_ANALYSIS_REDESIGN_SPEC.md` を踏まえ、大本の需要（**ビルド・マッチアップ・プレイヤーの考え/判断を吸収し、今後のプレイや解析・分析に役立てる**）を満たす Phase 3a の活用法を6案出し、効果・工数・リスクで比較して推奨案を確定した。
+
+#### 1. 活用法 6案の比較（効果・工数・リスク）
+
+| 提案 | 概要 | 効果（プレイ / 解析） | 工数 | リスク |
+|---|---|---|---|---|
+| **A. Post-Game 厳格AND提示＋1クリック評価** | 試合後のミス/イベント（`situation_tag`×チャンプ×時間帯）に厳格AND条件でプロ知見を1件提示＋`MM:SS`リンク＋1クリック評価（刺さった/ズレた/既知） | **高**（外れ提示を防ぎ、効果測定の起点になる） | **低〜中** | 試合後にしか効かず、試合前のビルド・マッチアップ判断には間に合わない |
+| **B. 試合前30秒「ビルド＆マッチアップ判断カード」** | 自チャンプ×対面で `build`（採用条件）と `matchup`（Lv帯別立ち回り）＋「思考トリガー1行」を即座に引き出し、次戦ミッション1件へ連携 | **極高**（ビルド・マッチアップ吸収が次の試合に直結） | **中** | 手動確認を忘れると使われない（P2オーバーレイ連携で解消可能） |
+| **C. 「なぜそうしたか」思考トレース対比ビュー** | `decision_reason` を「前提条件→選択肢→判断理由→例外」で構造化し、Post-Gameの自分の判断と並べて対比表示 | **極高**（プレイヤーの考え・判断の吸収に最も深く刺さる） | **中** | Stage 2 の構造化精度に依存（前提条件が抜けると汎用的になる） |
+| **D. 実践チェック（ピン留め）＆ 再発率トラッカー** | 「刺さった」知見を1クリックで次戦テーマにピン留め。前後5〜10試合で同 `situation_tag` の再発率低下を自動集計 | **高**（読んで終わりを防ぎ、行動変容を数値で証明） | **中〜高** | 毎試合後のYes/No入力が面倒だと離脱リスク（自動判定寄りにする必要あり） |
+| **E. 解析・分析への逆流フィードバック** | 1クリック評価と再発率データを Stage 2 品質ゲート閾値と AIコーチ優先度に逆流（ズレた知見は降格、効果あり知見は昇格） | **高**（使うほどPilotの解析・分析が賢くなる） | **低**（ログ基盤）〜**中**（自動調整） | 評価30〜50件蓄積まで効果が出にくい（コールドスタート） |
+| **F. 解析完了「3行ダイジェスト＋更新差分ハイライト」** | 動画解析完了時に「新規吸収3軸」と「既存教本の更新・補強差分」を強調表示し、そのまま次戦ピン留めへ誘導 | **中**（吸収の実感と知識の鮮度管理に有効） | **低** | 解析直後の閲覧に限定される |
+
+#### 2. 推奨案（Phase 3a 最適構成）
+- **Phase 3a-Core（最優先・即効性）**: **提案A ＋ 提案C（軽量版）＋ 提案E（ログ基盤）**
+  1. **外さない提示**: Post-Game コーチ/VODタブで厳格AND条件＋一致理由1行＋`MM:SS` リンクで提示。
+  2. **思考の吸収**: `decision_reason` を「前提条件 → 判断理由 → 例外」の型で表示し、自分のプレイと対比できるようにする。
+  3. **評価の蓄積**: 1クリック評価（刺さった / ズレていた / 既知）と `situation_tag` 再発率の記録基盤を先行実装し、30〜50件蓄積後に品質ゲート・AIコーチへ逆流させる。
+- **Phase 3a-Plus（次戦直結・P2オーバーレイ接続準備）**: **提案B ＋ 提案D（自動判定寄り）**
+  1. 試合前（チャンピオン辞典 / 次戦ミッション1件）へ `build`（採用条件）と `matchup`（Lv帯別立ち回り）＋思考トリガー1行を接続し、P2のオーバーレイがそのまま読み取れる形に整える。
+  2. 実践チェックは毎試合の手動Yes/Noを強制せず、ピン留め前後5〜10試合の `situation_tag` 再発率を自動集計する方式を主軸にする。
+
+---
+
+### ✅ 【KTM全体】5分野再設計ラリー5巡目（最終確認・完了条件＆未決事項チェック）（02:45 JST）
+
+みゅーさんの最終確認3点について、1〜4巡目の設計を点検し、不足していた **P1-c（Pilot VOD Phase 2以降）・P2（オーバーレイ等）の同水準化** と **全項目の完了条件（DoD）** を補完した。
+
+#### 1. P0/P1/P2 各項目の完了条件（DoD）具体化
+- **P0（最優先）: Portal バランサー「対面MMR差・最大最小差ソフト制約」追加**
+  - *完了条件*:
+    1. `balancer.ts` に連続的ソフト制約（`laneMmrDiff >= 300` / `spread >= 500` の1.5乗ペナルティ）が実装されていること。
+    2. 過去カスタム履歴（20〜50回分）を用いたオフライン・リプレイベンチマークを実行し、合格基準（通常回での緩和モード誤発動率5%未満、かつ偏り回での最大対面MMR差改善）を満たす係数が確定していること。
+    3. `BalanceResult` の運営向け詳細（`isRelaxedMode` / `relaxedReasons`）と参加者向け公開レポート（数値・ネガティブ文言非表示）が分離されていること。
+    4. 単体テスト3種（通常・ランク偏り・10人未満ガード）および型チェック・ビルドが全パスすること。
+- **P1-a（高）: Discord `#はじめに` 導線短縮 ＋ `/welcome` 統合**
+  - *完了条件*:
+    1. `#はじめに` が「3行案内＋ボタン」に短縮され、ボタン押下時のModal入力（`/welcome` 統合）から `/api/onboarding/process-intro` が動作すること。
+    2. 登録完了時に本人のみに Ephemeral で1行JIT案内が返ること。
+    3. `#` なし入力時のEphemeralエラー案内、既登録ユーザーの二重登録防止テストがパスし、`introWatcher.js` の手打ちフォールバックが維持されていること。
+- **P1-b（高）: Bot `src/index.js` 重複削除 ＋ Cron 5本棚卸しゲート**
+  - *完了条件*:
+    1. `src/index.js` の `/reopen-adhoc-recruit` 重複定義が削除され、募集再開フローが1回のみ正常動作すること。
+    2. 現行Cron 5本（トリガー・所要時間・`bot_cron_runs` 実績・`pg_cron` 重複）の棚卸し表が完成し、停止中の週間レポートを「既存枠相乗り」か「最小集約」で復活させる方針が決定していること。
+- **P1-c（高）: Pilot VOD Phase 1 テスト → Phase 2 → Phase 3a**
+  - *完了条件*:
+    1. **Phase 1**: `vodChunker.test.ts` が実行環境で全パスし、1時間未満動画の後方互換性が確認されていること。
+    2. **Phase 2**: 原文字幕突合・境界±2分決定論的統合（`target_entities` 重複判定）・10語彙 `situation_tag` 分類・承認/却下ログが実装され、単体テストがパスすること。
+    3. **Phase 3a**: AND条件マッチングにより既存ミッション機能の「おすすめ次戦ミッション（1件）」へ `MM:SS` 付きで自動提示され、1クリック評価が動作すること。
+- **P2（中）: 自作オーバーレイ（Pilot連携＋ワンタップUI）＆ Portal `balancer.ts` 分割・師弟30分1テーマ化**
+  - *完了条件*:
+    1. **オーバーレイ**: 試合開始時にPilotの「おすすめ次戦ミッション」が1行ピン留め表示され、`findEnemyJungler` のスマイト所持者フォールバックが単体テストで保証されていること。手動タップ領域は未操作でもエラー・表示崩れが起きないこと。
+    2. **Portal**: `balancer.ts` のモジュール分割後もP0を含む全単体テストがパスすること。師弟掲示板に「初回30分・1テーマ」テンプレートが適用されていること。
+
+#### 2. Pilot VOD Phase 2以降とオーバーレイの設計水準チェック
+- **Pilot VOD Phase 2以降（P1-c）**: `VOD_ANALYSIS_REDESIGN_SPEC.md` にて未決事項3点（Budget Cap=4チャンク、`situation_tag`=10語彙、境界重複=決定論的ルール）が確定済みであり、上記完了条件の明記により P0/P1-a/P1-b と同水準に到達。
+- **自作オーバーレイ（P2）**: 自動化可能領域（Pilot連携・自チーム・時間）と手動必須領域（敵CD・目撃位置）の切り分け、および `findEnemyJungler` のスマイト所持者フォールバック方針は確定済み。ただし「Pilotの次戦ミッションをどのエンドポイント/キャッシュから取得するか」の接続仕様のみ、P1-c（Phase 3a）完了後に確定させる前提でP2に配置しており、現時点の設計水準として十分。
+
+#### 3. 未決事項の有無
+- **未決事項はゼロ**（P0の係数確定は「オフライン・リプレイベンチマークによる検証タスク」、P1-bのCron復活方式は「棚卸しゲート後の判断」、P2のオーバーレイ接続先は「P1-c完了後の接続」として、いずれも **決定プロセスと合格基準が確定済み**）。
+- **結論**: 5分野再設計の設計ラリーは **十分（実装着手可能）** と判定する。
+
+---
+
+### 🎯 【KTM全体】5分野再設計ラリー4巡目（みゅーさん指摘への反論・深掘り・P1詳細化）（02:41 JST）
+
+みゅーさんからの3点の指摘に対し、反論・深掘りを行い設計を更新した。
+
+#### 1. ペナルティ式の係数（200, 150, 1.5乗）の根拠と実データ検証方法
+- **指摘の受け止めと反論**:
+  - 現状の `200`, `150`, `1.5乗` は「階段関数の頭打ちを防ぐための仮置き」であり、既存コスト関数（`eff` の2乗ペナルティ等）とのバランスが実データで未検証である点は指摘の通り。
+  - **なぜ1.5乗か（反論・設計意図）**: 2乗にすると、1レーンの極端な格差が他の全レーンやチーム合計MMR差（`eff`）を完全に吹き飛ばし、「1レーンだけ350差を防ぐために他4レーンが全部250差になる」本末転倒が起きやすい。1.5乗は緩やかな凸関数として「300→400→500」の悪化に比例以上の重みを付けつつ、他制約とバランスを取る意図がある。
+- **実データでの検証方法（オフライン・リプレイベンチマーク）**:
+  1. **過去ログのリプレイ**: 過去のカスタム確定履歴（直近20〜50回分）から参加者10人のMMR・希望ロール・ランク分布を抽出。
+  2. **感度分析（グリッドサーチ）**: `k_lane ∈ {100, 150, 200, 300}`、指数 `p ∈ {1.2, 1.5, 2.0}`、`k_spread ∈ {100, 150, 200}` を変えたベンチマークを実行し、以下を比較する：
+     - 最大対面MMR差の平均値・最大値
+     - チーム合計MMR差（`eff`）の悪化幅（何ポイント犠牲になったか）
+     - 緩和モード発動率（通常回での誤発動率 vs 偏り回での捕捉率）
+  3. **合格基準**: 通常分布の過去ログで誤発動せず（5%未満）、かつ偏り回で最大対面MMR差が現行より改善し、合計MMR差の悪化が許容範囲内に収まる係数を採用値として確定する。
+
+#### 2. 緩和モードの警告表示：誰に見せるか設計
+- **指摘の受け止め**:
+  - 参加者全員に「⚠️ 緩和モード: 格差超過」とそのまま見せると、試合前から萎え（ティルト・離脱）を誘発するため、**運営向け**と**参加者向け**で表示を明確に分離する。
+- **表示先の分離設計**:
+  - **運営・ホスト（バランサー実行画面 / 管理用レポート）**:
+    - `isRelaxedMode === true`、`relaxedReasons`（最大対面差・最大チーム内差の数値）、推奨アクション（「上位者のサブロール変更やハンデ適用を推奨」）を**運営向けUIにのみ**詳細表示し、調整判断の材料にする。
+  - **参加者（Discord発表メッセージ / 公開用レポート）**:
+    - 数値や「格差超過」「緩和モード」というネガティブな文言は**一切出さない**。
+    - 必要時でも「本日はランク分布の都合上、一部レーンで調整（またはハンデ）を入れています。楽しく遊びましょう！」程度の中立・ポジティブな1行に留める。
+  - **データ構造**: `BalanceResult` の `isRelaxedMode` / `relaxedReasons` は運営向け詳細とし、公開用 `balanceReport` とは明確に分離する。
+
+#### 3. P1（Discord導線短縮 ＋ Bot重複削除・Cron棚卸し）の同水準設計
+- **P1-a: Discord `#はじめに` 導線短縮 ＆ `/welcome` 統合**
+  - **現状の課題**: `introWatcher.js` が `#自己紹介` 直近15件を5分おき監視（手打ちフォーマット依存・`limit=15` 取りこぼしリスク）。
+  - **具体的仕様**:
+    1. `#はじめに` の固定メッセージを「3行の案内＋`[参加登録・自己紹介する]` ボタン」に短縮。
+    2. ボタン押下時に Discord Modal を開き、`Riot ID (名前#TAG)`・`メインロール`・`一言（任意）` を入力させる（`/welcome` コマンドと同一ハンドラに統合）。
+    3. 送信後、既存の `/api/onboarding/process-intro` を呼び出し、本人にのみ **Ephemeral（自分だけ見える）メッセージ** で「登録完了！次は `#カスタム募集` で参加ボタンを押してください」と1行JIT案内を返す。
+    4. `introWatcher.js` は即削除せず、手打ち投稿のフォールバックとして残す。
+  - **テスト仕様**: `#` なし入力時のEphemeralエラー案内、既登録ユーザーの二重登録防止。
+- **P1-b: Bot `src/index.js` 重複削除 ＋ Cron 5本棚卸しゲート**
+  - **現状の課題**: `src/index.js` に `/reopen-adhoc-recruit` のルート重複定義。`wrangler.toml` のCron 5本上限が埋まり、週間レポートが停止中。
+  - **具体的仕様**:
+    1. `03_SYSTEMS/ktm_bot/src/index.js` の `/reopen-adhoc-recruit` 重複定義を削除し単一定義にする。
+    2. 全面集約（3本化）による稼働中ジョブの共倒れを防ぐため、まず現行5本の実行頻度・`bot_cron_runs` ログ・`pg_cron` 保険との重複を棚卸しする。
+    3. `5分おき` に `SoloQ Coach Daily` が相乗り稼働中である実績を踏まえ、停止中の週間レポートは「既存枠への相乗り拡張」か「低頻度枠1本の最小集約」かを棚卸し結果で判断する。
+  - **テスト仕様**: 重複削除後に `/reopen-adhoc-recruit` が1回だけ登録され、募集再開フローが正常動作すること。
+
+---
+
+### 🎯 【P0設計】Portal バランサー 対面MMR差・最大最小差ソフト制約（ラリー3巡目）（02:58 JST）
+
+**実ソース確認（[`balancer.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/balancer.ts)）で判明した現状と課題**:
+- 既存の `laneMmrDiff`（666-678行）は生MMR差 `>=300` で `120,000 * gapScale * roleGapMultiplier` の階段関数で頭打ちになっており、300差と500差の区別が `eff` の2乗ペナルティのみに依存している。
+- 既存の `teamSpreadPenalty`（495-501行）も生MMRの最大最小差 `spread >= 500` で `300,000` 頭打ち。
+- 閾値超過時に「緩和モード」としてUI/レポートへ警告を出す仕組みが未整備。
+
+#### 1. ペナルティの具体的な計算式と閾値（ソフト制約）
+ハード制約（除外）にせず、**連続的なソフト制約**としてコスト関数に加算し、必ず1案成立させる。
+- **A. 対面MMR差ペナルティ（`laneMmrDiff` 強化・666-678行の拡張）**:
+  - 対象: 各レーン `rIdx` の生MMR差 `laneMmrDiff = Math.abs(mmrA - mmrB)`
+  - 閾値と計算式:
+    - `laneMmrDiff < 150`: `0`（許容範囲）
+    - `150 <= laneMmrDiff < 200`: `20,000 * gapScale * roleGapMultiplier`
+    - `200 <= laneMmrDiff < 300`: `60,000 * gapScale * roleGapMultiplier`
+    - `laneMmrDiff >= 300`: `(120,000 + Math.pow(laneMmrDiff - 300, 1.5) * 200) * gapScale * roleGapMultiplier`
+    - （例: 300差=120,000、400差=320,000、500差=565,685 と連続的に増加させ、極端な格差を抑制）
+- **B. チーム内最大最小差ペナルティ（`teamSpreadPenalty` 強化・495-501行の拡張）**:
+  - 対象: チーム内の生MMR最大最小差 `spread = max(roleMmrs) - min(roleMmrs)`
+  - 閾値と計算式:
+    - `spread < 400`: `0`（許容範囲）
+    - `400 <= spread < 500`: `80,000`
+    - `spread >= 500`: `300,000 + Math.pow(spread - 500, 1.5) * 150`
+    - （例: 500差=300,000、600差=450,000、700差=624,264）
+
+#### 2. 既存ロジックとの相互作用
+- **レーン重み（`roleGapMultiplier` / `ROLE_IMPACT_WEIGHTS`）**:
+  - 対面MMR差には既存の `roleGapMultiplier`（JG/MID: `1.4`, ADC: `1.15`, TOP/SUP: `1.0`）をそのまま乗算し、キャリーレーンの対面格差を最優先で回避する。
+- **ハンデMMR（`handicapMmrPenalty`: 150/300/500）**:
+  - ハンデは `effectiveRates` にのみ減算され、生MMR（`rates[role]`）には反映されない設計を維持する。理由: ハンデ発動は「チーム合計MMRの帳尻合わせ」用であり、対面生MMR差ペナルティまで下げてしまうと「ハンデ持ち高ランク vs 初心者」の対面事故を誘発するため。
+- **禁止ペア（`forbiddenPairs`）・固定ペア（`requiredPairs`）**:
+  - ペア制約はフェーズ1/2のチーム分割フィルタ（または最優先ペナルティ）で処理されるため、対面差・最大最小差ソフト制約より常に上位に立つ。競合時は既存仕様通り `forbiddenPairs` を優先し、残った有効分割の中でソフト制約が最小になる案を選ぶ。
+
+#### 3. 人数不足・ランク偏り時の緩和モード条件と表示
+- **緩和モード発動条件（最良案でも以下を満たす場合）**:
+  1. いずれかのレーンで `laneMmrDiff >= 300` が発生している
+  2. いずれかのチームで `spread >= 500` が発生している
+  3. 参加者が10人未満（人数不足・補充待ち）または、特定ランク帯に極端な偏りがあり上記1/2を回避できない場合
+- **表示・出力仕様（`BalanceResult` 拡張）**:
+  - `BalanceResult` に `isRelaxedMode?: boolean` と `relaxedReasons?: string[]` を追加。
+  - 発動時は `balanceReport` に `⚠️ 緩和モード: ランク偏り/人数条件により対面MMR差(最大〇〇)またはチーム内格差(最大〇〇)が閾値を超過しています。上位者のサブロール変更やハンデ適用を推奨します。` を自動追記し、UI側で警告バッジを表示する。
+
+#### 4. テストケース設計（単体テスト仕様）
+1. **通常ケース（10人・適正ランク分布）**:
+   - 対面MMR差が全レーン `< 300`、チーム内最大最小差 `< 500` に収まり、`isRelaxedMode === false` となること。
+2. **ランク偏りケース（例: ダイヤ1名＋ゴールド以下9名、または高ランク3名偏在）**:
+   - ハード制約でクラッシュ・解なしにならず、1案が必ず返ること。
+   - `laneMmrDiff >= 300` または `spread >= 500` となり、`isRelaxedMode === true` と `balanceReport` への警告文言が出力されること。
+   - `roleGapMultiplier` により、ダイヤがJG/MIDよりもTOP/SUP等の影響力低いレーン、または対面MMR差が最小になる配置が優先されること。
+3. **人数不足ケース（10人未満、例: 8人・9人）**:
+   - `runBalanceSearch` が `players.length !== 10` でエラーを投げる既存仕様を踏まえ、呼び出し元（またはダミー補充後のバランス実行）で緩和モード扱い・警告表示が正しく機能すること（10人未満入力時のガード挙動をテストで明文化）。
+
+---
+
+### 📊 【KTM全体】5分野棚卸しラリー2巡目（みゅーさん指摘への反論・深掘り・優先順位再編）（02:55 JST）
+
+**みゅーさん指摘4点への反論・深掘り**:
+1. **Bot Cron集約（相乗り稼働中 vs 集約メリット・リスク）**:
+   - *現状*: 5分おき `intro_watch` に `SoloQ Coach Daily` が相乗り稼働中で、`bot_cron_runs` と `pg_cron` 保険もある。
+   - *メリット*: 停止中の週間レポート・師弟リマインド復活、予備枠2本確保、`wrangler.toml` 整理。
+   - *リスク*: 稼働中5本（水12時募集、金19時/土日17時リマインド、土日20時開催判定、5分おき監視）を触ることによる送信漏れ・時刻ズレ、1本集約時のWorkers実行時間超過・共倒れ。
+   - *結論*: いきなり3本へ全面集約せず、まず **「`src/index.js` 重複ルート削除＋既存Cron 5本の棚卸しゲート」** を先行し、週間レポート枠だけ空ける最小集約か相乗り拡張かを比較判断する。
+2. **`balancer.ts`（1220行）分割 vs 対面差ペナルティ先行**:
+   - *結論*: 指摘通り **「分割は後回し（P2）」**、**「対面MMR差・最大最小差ペナルティ（ソフト制約）の追加だけ先行（P0）」** が安全。1220行の分割は動いているものを壊すリスクが高い一方、中初級者離脱の直接原因（対面格差）は純粋関数としてペナルティを足すだけで小工数・低リスクで解決できる。
+3. **自作オーバーレイの手動タップ依存（自動化可能/不可の切り分け）**:
+   - *自動化可能（Live Client Data API等）*: ドラゴン/バロン湧き、自フラッシュCD、キルイベント連動リマインド、試合開始時の **Pilot「おすすめ次戦ミッション」1行ピン留め表示**。
+   - *手動必須（API取得不可・Riot規約上も不可）*: 敵JGの目撃位置、敵ウルト/フラッシュ使用タイミング。
+   - *結論*: 敵CDの自動化は追わず、手動領域は「ワンタップUIの視認性向上・押し忘れても壊れない設計」に割り切り、自動化領域（Pilot連携）を伸ばす。
+4. **P0が3つある問題の解消（効果 × 工数での順位付け）**:
+   - P0を1つに絞り、着手順を明確化：
+     1. **P0（最優先）**: **Portal バランサー「対面MMR差・最大最小差ソフト制約」追加**（効果最大・小工数・低リスク）
+     2. **P1-a（高）**: **Discord `#はじめに` 導線短縮（3行＋ボタン＋Ephemeral JIT）**（新規離脱防止・Bot統合が必要）
+     3. **P1-b（高）**: **Bot `src/index.js` 重複削除 ＋ Cron 5本棚卸しゲート**（全面集約は棚卸し後に判断）
+     4. **P1-c（高）**: **Pilot VOD Phase 1 テスト → Phase 2 → Phase 3a（既存ミッション連携）**
+     5. **P2（中）**: **自作オーバーレイ（Pilot連携＋ワンタップUI）** ＆ **Portal `balancer.ts` 分割・師弟30分1テーマ化**
+
+**更新版 5分野棚卸し表**:
+
+| 分野 | 現状（ソース確認済み） | 弱点 | 改善案（2巡目更新） | バグ・不具合修正案 | 優先順位 |
+|---|---|---|---|---|---|
+| **Portal**<br>(`04_PORTAL/src/lib`) | `balancer.ts`（1220行）にレーン重み・初参加優先・禁止/固定ペア・ハンデMMR減算を実装済み。 | 対面MMR差・最大最小差の抑制が弱く中初級者がボコられやすい。1220行単一ファイル。 | **分割は後回し**にし、**対面MMR差・最大最小差ペナルティ（ソフト制約：閾値超過時は緩和＋警告）だけ先行追加**。師弟30分1テーマ化・`balancer/` 分割はP2へ。 | `forbiddenPairs` と `requiredPairs` 競合時や `searchDepth=40` 時のフォールバック挙動を単体テストで保証。 | **P0**（対面差制約）<br>**P2**（分割・師弟） |
+| **Discord**<br>（Bot/Portal運用） | `introWatcher.js` で `#自己紹介` 直近15件を5分おき監視。98名中55名がゴールド以下、土日21時定期カスタム。 | 手打ちフォーマット依存で無言離脱リスク。20:50点呼・試合後振り返りの受け皿が弱い。 | `#はじめに` を「3行＋ボタン」に短縮し、参加ボタン押下時に Ephemeral で1行JIT案内。試合後10分振り返り枠・平日ライト接点を定例化。 | `introWatcher.js` の `limit=15` 取りこぼし対策 → ボタン/モーダル入力（`/welcome` 統合）へ一本化。 | **P1-a**<br>（高・P0の次） |
+| **Bot**<br>(`03_SYSTEMS/ktm_bot`) | `wrangler.toml` でCron 5本上限（`5分おき` に `SoloQ Coach Daily` 相乗り稼働中）。週間レポートはコメントアウト停止中。`bot_cron_runs` ＆ `pg_cron` 保険あり。 | Cron 5本上限で新規追加不可。`src/index.js` にルート重複あり。 | 全面集約のリスク（送信漏れ・共倒れ）を避けるため、まず **既存5本の棚卸しゲート** を実施し、最小集約か相乗り拡張かを比較判断する。 | `src/index.js` の `/reopen-adhoc-recruit` 重複定義を削除。集約時は `idempotency_key` で二重実行防止。 | **P1-b**<br>（高・並行可） |
+| **Pilot**<br>(`05_PILOT/src/lib` ＋ VOD Phase 2以降) | `postgameJgMetrics.ts`（634行）実装済み。VOD Phase 1（`vodChunker.ts` 等）実装済み、Phase 2・3未実装。 | 試合解析とVOD解析が分断。Phase 1 テスト（`vodChunker.test.ts`）未実行。 | **VOD Phase 2**（原文字幕突合・境界±2分統合・10語彙タグ）→ **Phase 3a**（AND条件でAIコーチへ `MM:SS` 付き自動提示＋既存ミッション連携）を実装。 | `vodChunker.test.ts` を実行し、1時間未満動画の後方互換性を検証する。 | **P1-c**<br>（高） |
+| **自作オーバーレイ**<br>(`hudOverlayMetrics.ts`, `hudEnemyJgTracker.ts`) | `hudOverlayMetrics.ts`（172行）・`hudEnemyJgTracker.ts`（160行）で敵JG特定・ウルトCD・手動タイマー・湧き表示を実装済み。 | 敵スキルCDはAPI取得不可のため手動必須で押し忘れやすい。Pilotと未連携。 | **自動化可能領域**（試合開始時にPilotの「おすすめ次戦ミッション」1行ピン留め）と **手動領域**（ワンタップUI視認性向上・押し忘れても壊れない設計）を切り分けて改善。 | `findEnemyJungler` が `position === 'JUNGLE'` 依存でロールスワップ時に `null` になるケースでスマイト所持者フォールバックを検討。 | **P2**<br>（中） |
+
+**再利用可能な3行ナレッジ**:
+1. 動いている基盤（Bot Cron相乗り・`balancer.ts` 1220行）への全面改修はリスクが高いため、「最小変更（対面差ソフト制約だけ先行・重複ルート削除＋棚卸しゲート）」をP0/P1に置く方が安全かつ効果が高い。
+2. オーバーレイは「APIで自動化できる領域（自チーム・時間・Pilot連携）」と「仕様上・規約上、手動必須の領域（敵CD・目撃位置）」を切り分けることで無駄な実装を防げる。
+3. `[要検証]` P0（Portal `balancer.ts` への対面MMR差・最大最小差ソフト制約の追加）の実装仕様を確定し、テスト付きで着手する。
+
+---
+
+### 📊 【KTM全体】5分野（Discord・Bot・Portal・Pilot・自作オーバーレイ）実ソース確認済み棚卸し（02:50 JST）
+
+**背景**:
+- 前回提案（`KTM_4AREAS_REDESIGN_PROPOSAL.md`）は前提情報ベースで実ソース未確認だったため、制約（サブエージェント禁止・シェルコマンド禁止・git commit/push禁止）のもと `read_file` で実ソースを確認した上で、5分野の棚卸し表を作成した。
+
+| 分野 | 現状（ソース確認済み） | 弱点 | 改善案 | バグ・不具合修正案 | 優先順位 |
+|---|---|---|---|---|---|
+| **Bot**<br>(`03_SYSTEMS/ktm_bot`) | `wrangler.toml` でCron 5本上限（水12時募集、金19時/土日17時リマインド、土日20時開催判定、5分おき `intro_watch`＋JST 05:20〜05:29に `SoloQ Coach Daily` 相乗り）。週間レポートは枠不足でコメントアウト停止中。`scheduled.js` に `bot_cron_runs` 記録＆`pg_cron` 保険あり。 | Cron 5本上限が完全に埋まり新規ジョブ追加不可（相乗り実装が増加）。`src/index.js` が肥大化。 | 既存Cron 5本を役割別（高頻度ディスパッチャ＋日次＋週次）の3本に集約し、週間レポートや師弟リマインドを復活・予備枠2本を確保。 | `src/index.js` の `/reopen-adhoc-recruit` 重複定義を削除。ディスパッチャ集約時に `idempotency_key` で二重実行を防止。 | **P0**<br>（最優先） |
+| **Discord**<br>（Bot/Portal運用） | `introWatcher.js` で `#自己紹介` 直近15件を5分おきに監視し、`名前#タグ` 形式＆`✅` 未付与を検知して `/api/onboarding/process-intro` を実行。98名中55名がゴールド以下、土日21時定期カスタム。 | 自己紹介の手打ちフォーマット依存で漏れ・無言離脱リスク。20:50点呼や試合後振り返りの受け皿が弱い。 | `#はじめに` を「3行＋ボタン」に短縮し、参加ボタン押下時に Ephemeral で1行JIT案内。試合後10分振り返り枠・平日ライト接点を定例化。 | `introWatcher.js` が `limit=15` 固定のため大量投稿時に取りこぼす恐れ → ボタン/モーダル入力（`/welcome` 統合）へ一本化。 | **P0**<br>（最優先） |
+| **Portal**<br>(`04_PORTAL/src/lib`) | `balancer.ts`（1220行）にレーン重み（JG/MID 1.15等）、初参加/ライト層優先、禁止/固定ペア、指定メンター、イマイチ対面回避、ハンデMMR減算を実装済み。`balancer/` 分割や `mentorship.ts` は未分離。 | `balancer.ts` が1220行の単一ファイルで密結合。対面MMR差・チーム内最大最小差の抑制が弱いと中初級者がボコられやすい。 | 対面MMR差・最大最小差ペナルティ（ソフト制約：閾値超過時は緩和モード＋警告表示）を導入。`balancer/` へ分割。師弟掲示板の30分1テーマ化。 | `forbiddenPairs` と `requiredPairs` 競合時や `searchDepth=40` 時のフォールバック挙動を単体テストで保証。 | **P0**（バランサー）<br>**P1**（師弟・分割） |
+| **Pilot**<br>(`05_PILOT/src/lib` ＋ VOD Phase 2以降) | `postgameJgMetrics.ts`（634行）で10/15分JG相対トラッカー＆`VodReviewPoint` 5種を実装済み。VOD解析はPhase 1（`vodChunker.ts` 等）実装済み、Phase 2（誤訳補正・3カテゴリ・重複統合・10語彙タグ）とPhase 3（コーチ連携）が未実装。 | 試合解析とVOD解析が分断され「投げっぱなし」。Phase 1 テスト（`vodChunker.test.ts`）が未実行。 | **VOD Phase 2**（原文字幕突合・境界±2分統合・更新補強・承認却下ログ）→ **Phase 3a**（AND条件でAIコーチへ `MM:SS` 付き自動提示＋1クリック評価＋既存ミッション連携）を実装。 | 実行環境で `vodChunker.test.ts` をパスさせ、1時間未満動画の後方互換性を検証する。 | **P1**<br>（高） |
+| **自作オーバーレイ**<br>(`hudOverlayMetrics.ts`, `hudEnemyJgTracker.ts`) | `hudOverlayMetrics.ts`（172行）で敵JG目撃経過トーン・竜/バロン湧き・自フラッシュ表示（取得不可時は「データなし」）。`hudEnemyJgTracker.ts`（160行）で敵JG特定・ウルトCD計算・手動タイマー＆目撃ゾーン記録を実装済み。 | 敵スキルCDが完全手動タップ依存で中初級者が実戦中に押し忘れやすい。スキルヘイスト未反映。Pilotの次戦ミッションと未連携。 | ワンタップUIの視認性向上＋目撃ゾーンに応じた簡易1行リマインド。試合開始時にPilotの「おすすめ次戦ミッション」を1行ピン留め表示。 | `findEnemyJungler` が `position === 'JUNGLE'` 依存のため、ロールスワップ時等に `null` になるケースでスマイト所持者フォールバックを検討。 | **P2**<br>（中） |
+
+**再利用可能な3行ナレッジ**:
+1. 実ソース確認により、`src/index.js` のルート重複や `balancer.ts` の1220行単一ファイル化、`introWatcher.js` の `limit=15` 制約など、推測では見えない具体的負債が特定できた。
+2. オーバーレイ（`hudOverlayMetrics.ts` / `hudEnemyJgTracker.ts`）は「データなし」フォールバックを含め純粋ロジックの完成度が高く、P2でPilot連携を足すだけで価値が伸びる。
+3. `[要検証]` 次回セッション以降、P0（Bot Cron 3本集約・`src/index.js` 重複削除、Portalバランサー対面差ソフト制約、Discord導線短縮）の実装仕様を確定して着手する。
+
+---
+
 ### 🧭 【KTM全体】4分野再設計提案 ラリー2巡目（みゅーさん指摘4点への反論・深掘り・更新）（02:40 JST）
 
 **背景・指摘事項**:
