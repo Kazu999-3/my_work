@@ -1,5 +1,52 @@
 ## 📅 2026-12-23（水）
 
+### 🛠️ 【05_PILOT】VOD解析再設計 SPEC Phase 1 実装（02:30 JST）
+
+**実装内容**:
+1. **長時間チャンク分割・原文字幕+翻訳字幕基盤・複合シグナル足切り・Budget Cap**:
+   - [`vodChunker.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodChunker.ts) を新規作成。
+   - 1時間未満動画は `chunk-1` 単一チャンクとして扱い既存フローとの互換性を維持。
+   - 1時間以上動画は30分（1,800秒）ごとに分割し、前後2分（120秒）のオーバーラップウィンドウを付与。
+   - `normalizeSubtitleSegments` により `originalText` + `translatedText` の併記基盤を整備。
+   - `evaluateChunkSignal` により因果・条件構文（原文＋翻訳文）、発話密度、時間帯ベースラインの複合シグナルでローカル足切りを実施し、スキップ時は理由コード（`LOW_CAUSAL_SIGNAL` / `SHORT_UTTERANCE_ONLY` / `SILENCE_OR_QUEUE`）・スコア内訳・代表時刻・冒頭スニペットの監査ログを生成。
+   - `selectChunksForProcessing` により Budget Cap（最大4チャンク）を適用し、超過時は `budgetPaused: true` で残りを `pending` 保持。
+2. **途中再開（`chunk_progress` 永続化）＆ 1クリック救済導線**:
+   - [`vodProgressStore.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodProgressStore.ts) を新規作成。
+   - `VodProgressStore` インターフェース・`InMemoryVodProgressStore`・`recordChunkStatus`・`rescueSkippedChunk` を実装。
+3. **ユニットテスト**:
+   - [`vodChunker.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/vodChunker.test.ts) を新規作成（1時間未満互換、30分+2分オーバーラップ、足切り監査ログ、途中再開＆救済、Budget Cap 4チャンク）。
+
+**検証結果**:
+- 制約（サブエージェント禁止・シェルコマンド禁止・git commit/push禁止）に基づき、テスト実行（`npm test`）は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 1時間未満動画を `chunk-1` 単一チャンクとして扱うことで、既存フローを壊さずに長時間チャンクパイプラインへ統合できる。
+2. ローカル足切りは監査ログ（理由コード＋スニペット）と `rescueSkippedChunk`（`skipped` → `pending`）をセットにすることで偽陰性の救済が可能になる。
+3. `[要検証]` シェル実行可能な環境で `05_PILOT` の `npm test`（`vodChunker.test.ts`）を実行し、全テストパスを確認する。
+
+---
+
+### 📝 【05_PILOT】VOD解析再設計 SPEC ラリー5巡目（未決事項3点の確定・SPEC反映）（02:25 JST）
+
+**確定内容と根拠・反論想定**:
+1. **Budget Cap 具体値**: **1動画1実行あたり最大4チャンク（2時間分相当）** に確定。
+   - *根拠*: 1チャンク5,000〜12,000字程度のため、4チャンクなら既存1時間未満フローの2〜4倍以内に収まりGemini枠を圧迫しない。`chunk_progress` 管理・UI表示とも1対1で噛み合う（反論想定：トークン数ベースの方が正確では？→安全弁として1チャンク入力上限を併用することで実装複雑化を避けつつ実務上カバー）。
+2. **`situation_tag` 初期固定語彙**: [`postgameJgMetrics.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameJgMetrics.ts) の `VodReviewPoint` 5種と教本頻出課題を統合した **10語彙** に確定（`early_death`, `rapid_death`, `gank_response`, `wave_management`, `object_setup`, `tempo_conversion`, `teamfight_positioning`, `build_choice`, `matchup_trade`, `macro_rotation`）。
+   - *根拠*: VODポイント5種と明確に対応するため Phase 3a のAND条件マッチングが即機能する。10個前後はGeminiの分類精度が最も安定する（反論想定：細かな課題が漏れないか？→初期は精度優先で10個に絞り、漏れは `proposed_tag` キューから昇格）。
+3. **境界重複判定方式**: **追加APIコスト0の決定論的ルール** に確定（`category` 一致 ＋ 時刻差120秒以内 ＋ `situation_tag` 一致 ＋ `target_entities` 重複、空時は60秒以内フォールバック）。
+   - *根拠*: 重複判定にGeminiを再度呼ぶと枠節約が崩れるため、Stage 2 の構造化出力に `target_entities` を1フィールド足すだけで決定論的に処理する。
+
+**検証結果**:
+- [`05_PILOT/docs/VOD_ANALYSIS_REDESIGN_SPEC.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/VOD_ANALYSIS_REDESIGN_SPEC.md) の 4.1・4.2・8節を更新し、未決事項ゼロで Phase 1 実装着手可能な状態とした。
+- 制約（サブエージェント禁止・シェルコマンド禁止・git commit/push禁止）に基づき、SPEC更新と `DAILY_LOG.md` 記録のみ実施。
+
+**再利用可能な3行ナレッジ**:
+1. Budget Cap はトークン数単体より「チャンク数上限＋1チャンク入力上限」の2段構えにする方が、途中再開（`chunk_progress`）とUI進捗表示がシンプルになる。
+2. 固定タクソノミーは既存の計測指標（`VodReviewPoint`）と1対1で対応する10語彙前後から始め、`proposed_tag` で拡張する方が初期精度が高い。
+3. `[要検証]` [`VOD_ANALYSIS_REDESIGN_SPEC.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/VOD_ANALYSIS_REDESIGN_SPEC.md) の全未決事項が確定したため、Phase 1 の実装へ進む。
+
+---
+
 ### 📝 【05_PILOT】VOD解析再設計 SPEC ラリー4巡目（最終確認・完了条件/互換性/未決事項の補完）（02:23 JST）
 
 **確認観点と対応**:
