@@ -12,9 +12,27 @@ export function parseUnknownTermsJsonl(raw) {
     if (!line.trim()) continue;
     try {
       const rec = JSON.parse(line);
-      for (const term of Array.isArray(rec.unknown) ? rec.unknown : []) {
-        if (STOPWORDS.has(String(term).toLowerCase())) continue;
-        logs.push({ term, context: rec.en || '', reason: 'extension', ts: rec.ts });
+      const unknownSet = new Set((Array.isArray(rec.unknown) ? rec.unknown : [])
+        .map((t) => String(t).toLowerCase())
+        .filter((t) => !STOPWORDS.has(t)));
+      // 旧ログは単語単位なので、原文で隣り合う未知語を熟語に組み直す
+      const words = String(rec.en || '').match(/[A-Za-z][A-Za-z'\u2019-]{1,}/g) || [];
+      const emitted = new Set();
+      for (let i = 0; i < words.length; i++) {
+        if (!unknownSet.has(words[i].toLowerCase())) continue;
+        let j = i;
+        while (j + 1 < words.length && unknownSet.has(words[j + 1].toLowerCase()) && j - i < 2) j++;
+        const phrase = words.slice(i, j + 1).join(' ');
+        if (!emitted.has(phrase.toLowerCase())) {
+          emitted.add(phrase.toLowerCase());
+          logs.push({ term: phrase, context: rec.en || '', reason: 'extension', ts: rec.ts });
+        }
+        i = j;
+      }
+      for (const term of unknownSet) {
+        if (![...emitted].some((p) => p.split(' ').includes(term))) {
+          logs.push({ term, context: rec.en || '', reason: 'extension', ts: rec.ts });
+        }
       }
     } catch { /* 壊れた行は飛ばす */ }
   }

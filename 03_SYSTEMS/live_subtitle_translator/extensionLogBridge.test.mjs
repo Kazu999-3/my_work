@@ -16,3 +16,9 @@ test('subtitle_logs.jsonl を字幕ログ形式へ変換する', () => {
   assert.equal(logs[0].originalText, 'dragon in 30');
   assert.equal(logs[0].translatedText, 'ドラゴン30秒');
 });
+
+test('旧ログの単語を原文の並びから熟語に組み直す', () => {
+  const raw = JSON.stringify({ts:1,en:'take Rift Herald and Dragon Soul',ja:'',unknown:['Rift','Herald','Dragon','Soul','My']});
+  const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
+  assert.deepEqual(terms, ['Rift Herald', 'Dragon Soul']);
+});
