@@ -45,6 +45,12 @@ export function parseUnknownTermsJsonl(raw) {
   return logs;
 }
 
+export function mergeUnknownLogs(savedLogs, extRaw) {
+  const saved = (Array.isArray(savedLogs) ? savedLogs : [])
+    .filter((l) => l && l.reason !== 'extension');
+  return saved.concat(parseUnknownTermsJsonl(extRaw)).filter((l) => !isStopword(l.term || ''));
+}
+
 export function parseSubtitleJsonl(raw) {
   const logs = [];
   for (const line of String(raw || '').split('\n')) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUnknownTermsJsonl, parseSubtitleJsonl } from './extensionLogBridge.mjs';
+import { parseUnknownTermsJsonl, parseSubtitleJsonl, mergeUnknownLogs } from './extensionLogBridge.mjs';
 
 test('unknown_terms.jsonl を未知語ログ形式へ変換する', () => {
   const raw = '{"ts":1,"en":"Zyra uses Stranglethorns","ja":"ザイラ","unknown":["Stranglethorns"]}\n壊れた行\n{"ts":2,"en":"GG","ja":"GG","unknown":[]}';
@@ -37,4 +37,15 @@ test('既知語を含む熟語に組み直す', () => {
   ].join('\n');
   const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
   assert.deepEqual(terms, ['Rift Herald', 'League of Legends', "Liandry's Torment", 'Rift Maker']);
+});
+
+test('保存済みunknown_logsの旧extension単語ログを除外してjsonlの熟語と合流する', () => {
+  const savedLogs = [
+    { term: 'Rift', reason: 'extension', ts: 1 },
+    { term: 'Herald', reason: 'extension', ts: 1 },
+    { term: 'Barons', reason: 'manual', ts: 2 },
+  ];
+  const extRaw = JSON.stringify({ ts: 1, en: 'take Rift Herald', ja: '', unknown: ['Rift', 'Herald'] });
+  const terms = mergeUnknownLogs(savedLogs, extRaw).map((l) => l.term);
+  assert.deepEqual(terms, ['Barons', 'Rift Herald']);
 });

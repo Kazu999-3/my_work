@@ -24,7 +24,7 @@ import { suggestDictionaryCandidates } from './unknownLogAnalyzer.mjs';
 import {
   classifyImportantSubtitle,
 } from './importantSubtitleFilter.mjs';
-import { parseUnknownTermsJsonl, parseSubtitleJsonl, isStopword } from './extensionLogBridge.mjs';
+import { parseSubtitleJsonl, mergeUnknownLogs } from './extensionLogBridge.mjs';
 import {
   buildDictionaryIndex,
   scoreSubtitle,
@@ -47,15 +47,16 @@ const OBS_HTML_PATH = path.resolve(__dirname, 'public/obs.html');
 const PORT = Number(process.env.PORT || 3456);
 
 async function loadUnknownLogs() {
-  let logs = [];
+  let savedLogs = [];
+  let extRaw = '';
   try {
     const parsed = JSON.parse(await readFile(LOGS_PATH, 'utf-8'));
-    if (Array.isArray(parsed)) logs = parsed;
+    if (Array.isArray(parsed)) savedLogs = parsed;
   } catch { /* なし */ }
   try {
-    logs = logs.concat(parseUnknownTermsJsonl(await readFile(EXT_UNKNOWN_PATH, 'utf-8')));
+    extRaw = await readFile(EXT_UNKNOWN_PATH, 'utf-8');
   } catch { /* 拡張ログなし */ }
-  return logs.filter((l) => !isStopword(l.term || ''));
+  return mergeUnknownLogs(savedLogs, extRaw);
 }
 
 async function saveUnknownLogs(logs) {
