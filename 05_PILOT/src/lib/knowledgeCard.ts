@@ -236,3 +236,65 @@ export function queryPreGameCards(
 
   return result;
 }
+
+/**
+ * ④ チャンピオン辞典向け検索:
+ * championId 一致のカードを active と demoted に分けて返す。
+ */
+export function queryBibleCards(
+  cards: KnowledgeCard[],
+  championId: string
+): { active: KnowledgeCard[]; demoted: KnowledgeCard[] } {
+  if (!championId) return { active: [], demoted: [] };
+  const matched = cards
+    .filter((c) => c.championId === championId && c.status !== 'archived')
+    .sort((a, b) => b.metrics.effectiveScore - a.metrics.effectiveScore);
+  return {
+    active: matched.filter((c) => c.status === 'active'),
+    demoted: matched.filter((c) => c.status === 'demoted'),
+  };
+}
+
+/**
+ * ② ミッション（次戦1件）向け選定:
+ * active なカードから最も有効スコアが高い1件を返す。対象がなければ null（出さない勇気）。
+ */
+export function selectMissionKnowledgeCard(
+  cards: KnowledgeCard[],
+  params: { championId?: string | null; situationTag?: SituationTag | null } = {}
+): KnowledgeCard | null {
+  const active = cards.filter((c) => c.status === 'active');
+  if (active.length === 0) return null;
+
+  const filtered = active.filter((c) => {
+    if (params.championId && c.championId !== params.championId) return false;
+    if (params.situationTag && c.situationTag !== params.situationTag) return false;
+    return true;
+  });
+
+  const pool = filtered.length > 0 ? filtered : [];
+  if (pool.length === 0) return null;
+
+  return [...pool].sort((a, b) => b.metrics.effectiveScore - a.metrics.effectiveScore)[0] ?? null;
+}
+
+const KNOWLEDGE_CARDS_STORAGE_KEY = 'pilot_knowledge_cards_v1';
+
+export function loadKnowledgeCardsFromStorage(): KnowledgeCard[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(KNOWLEDGE_CARDS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as KnowledgeCard[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveKnowledgeCardsToStorage(cards: KnowledgeCard[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(KNOWLEDGE_CARDS_STORAGE_KEY, JSON.stringify(cards));
+  } catch {}
+}

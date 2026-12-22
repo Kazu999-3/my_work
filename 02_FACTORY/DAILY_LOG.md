@@ -1,5 +1,39 @@
 ## 📅 2026-12-23（水）
 
+### 🔧 `vodPipeline.test.ts` 失敗原因の調査・修正（03:15 JST）
+
+- **原因**:
+  1. [`vodPipeline.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodPipeline.ts) にて `splitVodIntoChunks(segments)` および `selectChunksForProcessing(chunks)` を必須引数不足のまま呼び出していた（[`vodChunker.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodChunker.ts) 側の定義は `splitVodIntoChunks(segments, totalDurationSec)` と `selectChunksForProcessing(chunks, progressMap, totalDurationSec, budgetCap?)`）。`progressMap` が `undefined` となり `progressMap[chunk.chunkId]` で例外が発生していた。
+  2. [`vodPipeline.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/vodPipeline.test.ts) の1件目のテストデータ `rawSegments` が2件しかなく、`evaluateChunkSignal` の足切り条件（`segs.length < 3` → `SILENCE_OR_QUEUE`）でスキップされる状態だった。
+- **修正内容**:
+  - [`vodPipeline.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodPipeline.ts): `runVodAnalysisPipeline` にオプショナル引数 `totalDurationSec` / `progressMap` / `budgetCap` を追加し、`splitVodIntoChunks(segments, totalDurationSec)` と `selectChunksForProcessing(chunks, params.progressMap ?? {}, totalDurationSec, params.budgetCap)` を正しい引数で呼び出すよう修正。
+  - [`vodPipeline.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/vodPipeline.test.ts): `rawSegments` に3件目のセグメントを追加。
+- **再利用可能な3行ナレッジ**:
+  - `vodChunker.ts` の `selectChunksForProcessing` は `progressMap` と `totalDurationSec` が必須のため、呼び出し側でデフォルト値（`{}` と末尾セグメント基準の秒数）を補う必要がある。
+  - `evaluateChunkSignal` は `segs.length < 3` を `SILENCE_OR_QUEUE` として足切りするため、チャンク通過を期待するテストは3セグメント以上を用意する。
+  - 引数不一致はテスト実行前に定義元（`vodChunker.ts`）のシグネチャと突き合わせるだけで即座に特定できる。
+- `[要検証]`: シェルコマンド禁止制約により未実行のため、ローカルで `cd 05_PILOT && npm test` の実行確認が必要。
+
+### 🛠️ 【5分野再設計 次段階】Knowledge Card画面配線・VOD Phase 2接続・オーバーレイ1行連携（03:13 JST）
+
+- **実施内容**:
+  1. **Knowledge Card 画面配線（4画面＋共通UI）**:
+     - [`knowledgeCard.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/knowledgeCard.ts) に辞典向け `queryBibleCards`、ミッション向け `selectMissionKnowledgeCard`、および `localStorage` 読み書きヘルパーを追加。
+     - 共通コンポーネント [`KnowledgeCardStrip.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/components/KnowledgeCardStrip.tsx) を新規作成（0件時は `null` を返し「出さない勇気」を徹底、1クリック評価ボタン付き）。
+     - [`PostGameTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTab.tsx)、[`MatchupBlueprintCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx)、[`BibleTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/_champions/BibleTab.tsx)、[`MissionCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MissionCard.tsx) の4画面へ配線完了。
+  2. **VOD解析実行経路への Phase 2 接続**:
+     - [`vodPipeline.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/vodPipeline.ts) を新規作成し、`vodChunker.ts`（Phase 1）→ `vodPhase2.ts`（誤訳補正プロンプト＋境界重複統合）→ `KnowledgeCard` 変換（`toKnowledgeCard`）を一気通貫で接続。
+  3. **オーバーレイ ミッション1行連携基盤**:
+     - [`overlayMission.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/overlayMission.ts) を新規作成（優先順位: `KnowledgeCard.actionTrigger` > `coach_missions.action_rule` > `nextMatchRule.actionRule`、無ければ `null`、60文字トリミング）。
+     - [`overlay/page.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/overlay/page.tsx) へ1行表示を接続。
+  4. **単体テスト追加（`node:test` + `node:assert/strict` 形式）**:
+     - [`vodPipeline.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/vodPipeline.test.ts)、[`overlayMission.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/overlayMission.test.ts) を作成（※シェルコマンド禁止制約のため未実行）。
+- **再利用可能な3行ナレッジ**:
+  - 複数画面への Knowledge Card 配線は `KnowledgeCardStrip` 1コンポーネントに集約し「0件時は `null`」を内包することで、各画面の肥大化と出し過ぎを同時に防げる。
+  - VOD解析は `vodPipeline.ts` に純粋なオーケストレーション層を切ることで、LLM呼び出し部分を差し替え可能なまま Phase 1〜3a を単体テストできる。
+  - オーバーレイ連携は `buildOverlayMissionLine` で優先順位と1行文字数上限（60字）を純粋関数化しておくと、UI側の分岐を最小限に保てる。
+- `[要検証]`: シェルコマンド禁止制約によりテスト・型チェック未実行のため、ローカルで `cd 05_PILOT && npm test && npm run typecheck` の実行確認が必要。
+
 ### 🧪 Pilot 新規テスト2件の `node:test` + `node:assert/strict` 形式への書き換え（03:06 JST）
 
 - **実施内容**:

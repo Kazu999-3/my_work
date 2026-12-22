@@ -7,6 +7,15 @@ import { getStageTactics } from "@/lib/tempoMetrics";
 import type { ChampionDetail } from "./types";
 import ChampionOptimizeModal from "./ChampionOptimizeModal";
 import LiteMarkdown from "@/components/LiteMarkdown";
+import KnowledgeCardStrip from "@/components/KnowledgeCardStrip";
+import {
+  applyKnowledgeCardFeedback,
+  loadKnowledgeCardsFromStorage,
+  queryBibleCards,
+  saveKnowledgeCardsToStorage,
+  type KnowledgeCard,
+  type KnowledgeFeedbackType,
+} from "@/lib/knowledgeCard";
 
 // タブ3: 実戦バイブル ＆ 統合マスター戦術書
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -22,6 +31,24 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
   const [isOptimizeOpen, setIsOptimizeOpen] = useState(false);
   const [strategyText, setStrategyText] = useState(selectedDetail.globalGuide?.strategy || '');
   const [selectedSectionIdx, setSelectedSectionIdx] = useState<number | null>(null);
+  const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
+
+  useEffect(() => {
+    setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+  }, [selectedDetail.id]);
+
+  const bibleKnowledge = useMemo(
+    () => queryBibleCards(allKnowledgeCards, selectedDetail.id),
+    [allKnowledgeCards, selectedDetail.id]
+  );
+
+  const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
+    const next = allKnowledgeCards.map((c) =>
+      c.id === cardId ? applyKnowledgeCardFeedback(c, feedbackType) : c
+    );
+    setAllKnowledgeCards(next);
+    saveKnowledgeCardsToStorage(next);
+  };
 
   useEffect(() => {
     setStrategyText(selectedDetail.globalGuide?.strategy || '');
@@ -510,6 +537,13 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                     </div>
                   </div>
                 )}
+
+                {/* Knowledge Card（activeのみ表示・0件時は非表示） */}
+                <KnowledgeCardStrip
+                  title="📚 抽出済み Knowledge Card"
+                  cards={bibleKnowledge.active}
+                  onFeedback={handleKnowledgeFeedback}
+                />
 
                 {/* Markdown戦術バイブル全文 */}
                 {selectedDetail.bible?.rawMarkdown && (

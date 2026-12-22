@@ -12,6 +12,15 @@ import {
 import { formatRankJa } from '@/lib/rankDisplay';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import InsightTipBanner from './InsightTipBanner';
+import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
+import {
+  applyKnowledgeCardFeedback,
+  loadKnowledgeCardsFromStorage,
+  saveKnowledgeCardsToStorage,
+  selectMissionKnowledgeCard,
+  type KnowledgeCard,
+  type KnowledgeFeedbackType,
+} from '@/lib/knowledgeCard';
 
 // 🎯 今日の1課題（1試合1課題ループ、2026-10-19）。試合前タブと試合後タブに出す。
 // 課題は次のランク戦（同じロール）の実測で自動判定され、結果から次の課題が決まる（/api/coach/mission）。
@@ -67,6 +76,21 @@ export default function MissionCard({ riotId }: { riotId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
+
+  useEffect(() => {
+    setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+  }, [riotId]);
+
+  const missionKnowledgeCard = selectMissionKnowledgeCard(allKnowledgeCards);
+
+  const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
+    const next = allKnowledgeCards.map((c) =>
+      c.id === cardId ? applyKnowledgeCardFeedback(c, feedbackType) : c
+    );
+    setAllKnowledgeCards(next);
+    saveKnowledgeCardsToStorage(next);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -250,6 +274,15 @@ export default function MissionCard({ riotId }: { riotId: string }) {
             <Shuffle className="w-3.5 h-3.5" /> 別の課題にする
           </button>
         </div>
+      )}
+
+      {/* Knowledge Card 次戦1件（データがない場合は非表示） */}
+      {missionKnowledgeCard && (
+        <KnowledgeCardStrip
+          title="📚 次戦に効く Knowledge Card"
+          cards={[missionKnowledgeCard]}
+          onFeedback={handleKnowledgeFeedback}
+        />
       )}
 
       {/* SPEC 55: 気づきプール（既存6指標のfocusと重複しないワンポイント） */}

@@ -14,6 +14,15 @@ import ChampSelect from './ChampSelect';
 import ChampionSkillsStrip from './ChampionSkillsStrip';
 import { buildPregameLaneObjectiveBriefing } from '@/lib/lanePriorityCalculator';
 import { suggestPregameMissionFromWeaknesses } from '@/lib/missionLoop';
+import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
+import {
+  applyKnowledgeCardFeedback,
+  loadKnowledgeCardsFromStorage,
+  queryPreGameCards,
+  saveKnowledgeCardsToStorage,
+  type KnowledgeCard,
+  type KnowledgeFeedbackType,
+} from '@/lib/knowledgeCard';
 
 // SPEC 54: Phase英語ラベルを日本語化
 function formatPhaseLabel(raw: string): string {
@@ -225,6 +234,15 @@ export default function MatchupBlueprintCard({
         </div>
       </div>
       
+      {/* Knowledge Card 試合前30秒チェック（0件時は非表示） */}
+      <KnowledgeCardStrip
+        title="⚡ 試合前30秒チェック（Knowledge Card）"
+        cards={queryPreGameCards(loadKnowledgeCardsFromStorage(), {
+          championId: myChamp,
+          enemyChampionId: enemyChamp || null,
+        })}
+      />
+
       {/* 1. 対面セレクター ＆ キルライン判定バナー */}
       <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-3">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">

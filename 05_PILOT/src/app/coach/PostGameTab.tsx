@@ -9,6 +9,14 @@ import MissionCard from './MissionCard';
 import LaneDiffCard from './LaneDiffCard';
 import TacticScoreCard from './TacticScoreCard';
 import { useCoachRiotId } from './riotIdContext';
+import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
+import {
+  applyKnowledgeCardFeedback,
+  loadKnowledgeCardsFromStorage,
+  saveKnowledgeCardsToStorage,
+  type KnowledgeCard,
+  type KnowledgeFeedbackType,
+} from '@/lib/knowledgeCard';
 
 // 試合後タブ（旧ポータル /coach「3. 試合後」の移植）。2026-10-04
 // 詳細分析（対面との実測比較）＋試合メモ・集団戦分析・自動振り返りの履歴と傾向・過去のソロQ記録をまとめる。
@@ -42,6 +50,24 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
   const inlineInputRef = useRef<HTMLInputElement | null>(null);
+  const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
+
+  useEffect(() => {
+    setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+  }, [riotId]);
+
+  const postGameKnowledgeCards = allKnowledgeCards
+    .filter((c) => c.status === 'active')
+    .sort((a, b) => b.metrics.effectiveScore - a.metrics.effectiveScore)
+    .slice(0, 2);
+
+  const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
+    const next = allKnowledgeCards.map((c) =>
+      c.id === cardId ? applyKnowledgeCardFeedback(c, feedbackType) : c
+    );
+    setAllKnowledgeCards(next);
+    saveKnowledgeCardsToStorage(next);
+  };
 
   useEffect(() => {
     if (initialMatchId) setMatchId(initialMatchId);
@@ -204,6 +230,12 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               ④ 詳細スコア
             </a>
           </nav>
+
+          <KnowledgeCardStrip
+            title="📚 試合後の振り返り Knowledge Card"
+            cards={postGameKnowledgeCards}
+            onFeedback={handleKnowledgeFeedback}
+          />
 
           {/* SPEC 55: 30/30/40ルールの心構え表示（個別試合の断定分類はしない） */}
           <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed">

@@ -3,6 +3,8 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { loadNextMatchRule, syncNextMatchRuleFromCloud, type NextMatchRule } from "@/lib/nextMatchRule";
+import { loadKnowledgeCardsFromStorage, selectMissionKnowledgeCard, type KnowledgeCard } from "@/lib/knowledgeCard";
+import { buildOverlayMissionLine } from "@/lib/overlayMission";
 import Image from "next/image";
 import { getChampIcon } from "@/lib/ddragonClient";
 import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles } from "lucide-react";
@@ -75,9 +77,10 @@ export default function OverlayPage() {
   const [hudPosition, setHudPosition] = useState<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'>('top-right');
   const [hudScale, setHudScale] = useState<0.85 | 1 | 1.15>(1);
   const [missionLedger, setMissionLedger] = useState<{
-    mission?: { metric: string; target: number } | null;
+    mission?: { metric: string; target: number; action_rule?: string | null } | null;
     stats?: { total: number; achieved: number } | null;
   } | null>(null);
+  const [pinnedMissionCard, setPinnedMissionCard] = useState<KnowledgeCard | null>(null);
   const missionFetchedForRef = useRef<string | null>(null);
   const [flashEndGameTimeSec, setFlashEndGameTimeSec] = useState<number | null>(null);
   const [wardEndGameTimeSec, setWardEndGameTimeSec] = useState<number | null>(null);
@@ -85,6 +88,7 @@ export default function OverlayPage() {
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
     setNextRule(loadNextMatchRule());
+    setPinnedMissionCard(selectMissionKnowledgeCard(loadKnowledgeCardsFromStorage()));
     syncNextMatchRuleFromCloud().then((r) => {
       if (r) setNextRule(r);
     });
@@ -397,6 +401,25 @@ export default function OverlayPage() {
               </span>
             </div>
           )}
+
+          {/* 今日の1行ミッション（データがない場合は非表示） */}
+          {(() => {
+            const line = buildOverlayMissionLine({
+              pinnedCard: pinnedMissionCard,
+              missionActionRule: missionLedger?.mission?.action_rule ?? null,
+              nextRule,
+            });
+            if (!line) return null;
+            return (
+              <div
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px] font-bold max-w-xs truncate"
+                title={line}
+              >
+                <Target className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{line}</span>
+              </div>
+            );
+          })()}
 
           {/* 位置・サイズ調整 */}
           <div className="flex items-center gap-1 pl-2 border-l border-cyan-500/20 text-[10px] font-bold">
