@@ -49,3 +49,9 @@ test('保存済みunknown_logsの旧extension単語ログを除外してjsonlの
   const terms = mergeUnknownLogs(savedLogs, extRaw).map((l) => l.term);
   assert.deepEqual(terms, ['Barons', 'Rift Herald']);
 });
+
+test('カンマを越えて熟語化しない', () => {
+  const raw = JSON.stringify({ts:1,en:"Viego, Liandry's Torment",ja:'',unknown:['Torment']});
+  const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
+  assert.deepEqual(terms, ["Liandry's Torment"]);
+});
