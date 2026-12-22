@@ -1,5 +1,6 @@
 import { supabaseAdmin as supabase } from './supabaseAdmin';
 import { syncMentorshipDashboard } from './discordMentorship';
+import { sendToMemberChannel } from './onboardingChannels';
 
 export const PUPIL_LISTING_EXPIRY_DAYS = 30;
 export const PUPIL_LISTING_REMINDER_DAYS = 23; // 30日 - 7日前
@@ -156,7 +157,7 @@ export async function processExpiredPupilListings(force = false): Promise<{
   try {
     const { data: openPupils, error } = await supabase
       .from('mentorship_profiles')
-      .select('id, role_type, status, created_at, updated_at')
+      .select('id, discord_id, player_name, tags, role_type, status, created_at, updated_at')
       .eq('role_type', 'PUPIL')
       .eq('status', 'OPEN');
 
@@ -165,6 +166,23 @@ export async function processExpiredPupilListings(force = false): Promise<{
     }
 
     const nowDate = new Date(nowMs);
+    // 期限7日前（移行猶予中は猶予終了7日前）に個別案内チャンネルへ確認通知
+    for (const p of openPupils as any[]) {
+      const st = getPupilListingExpiryStatus(p, nowDate);
+      const graceEnd = PUPIL_LISTING_MIGRATION_START.getTime() + PUPIL_LISTING_MIGRATION_GRACE_DAYS * DAY_MS;
+      const inGrace = st.confirmedAt && new Date(st.confirmedAt).getTime() < PUPIL_LISTING_MIGRATION_START.getTime() && nowMs <= graceEnd;
+      const remind = !st.isExpired && (st.needsReminder || (inGrace && graceEnd - nowMs <= 7 * DAY_MS));
+      const tag = `expiry_reminded:${(st.confirmedAt || '').slice(0, 10)}`;
+      if (!remind || (p.tags || []).includes(tag)) continue;
+      const sent = await sendToMemberChannel(p.discord_id, {
+        content: '師弟掲示板の弟子カードの掲載期限が近づいています。まだ師匠を探している場合は、ポータルの師弟掲示板でカードを更新してください。期限を過ぎると休止中になります（削除はされません）。',
+      });
+      if (sent) {
+        await supabase.from('mentorship_profiles')
+          .update({ tags: [...(p.tags || []).filter((t: string) => !t.startsWith('expiry_reminded:')), tag] })
+          .eq('id', p.id);
+      }
+    }
     const expiredIds = openPupils
       .filter((p: PupilExpiryTarget) => getPupilListingExpiryStatus(p, nowDate).isExpired)
       .map((p: PupilExpiryTarget) => p.id);
