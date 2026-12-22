@@ -26,40 +26,57 @@ test('辞書だけ（チャンピオン+スキル=25点）では大事な場面�
   assert.deepEqual(r.skills, ['Stranglethorns']);
 });
 
-test('オブジェクト40点は単独で大事な場面になる（既存挙動を維持）', () => {
-  const r = scoreSubtitle(
-    { translatedText: 'ドラゴンを取った', matchedCategories: ['オブジェクト'] },
+test('単一キーワード短文や疑問文は大事な場面にならない', () => {
+  const shortObj = scoreSubtitle(
+    { translatedText: 'ドラゴン', matchedCategories: ['オブジェクト'] },
     dictIndex,
   );
-  assert.equal(r.score, 40);
+  assert.equal(shortObj.score, 20); // オブジェクト40 - 短文20
+  assert.equal(shortObj.isImportant, false);
+
+  const shortQuestion = scoreSubtitle(
+    { translatedText: 'ドラゴン？', matchedCategories: ['オブジェクト'] },
+    dictIndex,
+  );
+  assert.equal(shortQuestion.score, 0); // オブジェクト40 - 疑問文20 - 短文20
+  assert.equal(shortQuestion.isImportant, false);
+});
+
+test('オブジェクト40+チャンピオン10+スキル15（12字以上）=65点で大事な場面になる', () => {
+  const r = scoreSubtitle(
+    { translatedText: 'ザイラが茨の絞首台でドラゴンを取った', matchedCategories: ['オブジェクト'] },
+    dictIndex,
+  );
+  assert.equal(r.score, 65);
   assert.equal(r.isImportant, true);
 });
 
-test('Pilot注目チャンピオンは+20で閾値を越える', () => {
+test('Pilot注目チャンピオンは+20でカテゴリと合わせて閾値55を越える', () => {
   const base = scoreSubtitle(
-    { translatedText: 'ウーコンが川にいる', matchedCategories: [] },
+    { translatedText: 'ウーコンがドラゴン前の川にいる', matchedCategories: ['オブジェクト'] },
     dictIndex,
   );
-  assert.equal(base.score, 10);
+  assert.equal(base.score, 50); // オブジェクト40 + チャンピオン10
   assert.equal(base.isImportant, false);
   const boosted = scoreSubtitle(
-    { translatedText: 'ウーコンが川にいる', matchedCategories: [] },
+    { translatedText: 'ウーコンがドラゴン前の川にいる', matchedCategories: ['オブジェクト'] },
     dictIndex,
     { focusChampions: ['Wukong'] },
   );
-  assert.equal(boosted.score, 30);
+  assert.equal(boosted.score, 70); // + Pilot注目20
   assert.equal(boosted.isImportant, true);
 });
 
 const logs = [
   { timestamp: '2026-12-22T01:00:00Z', timeLabel: '01:00:00', translatedText: '試合開始', matchedCategories: [] },
-  { timestamp: '2026-12-22T01:01:00Z', timeLabel: '01:01:00', translatedText: 'ザイラがドラゴンを取った', matchedCategories: ['オブジェクト'] },
+  { timestamp: '2026-12-22T01:01:00Z', timeLabel: '01:01:00', translatedText: 'ザイラが茨の絞首台でドラゴンを取った', matchedCategories: ['オブジェクト'] },
   { timestamp: '2026-12-22T01:02:00Z', timeLabel: '01:02:00', translatedText: '次の集団戦に備える', matchedCategories: [] },
-  { timestamp: '2026-12-22T01:30:00Z', timeLabel: '01:30:00', translatedText: 'ウーコンがバロンを触った', matchedCategories: ['オブジェクト'] },
+  { timestamp: '2026-12-22T01:30:00Z', timeLabel: '01:30:00', translatedText: 'ウーコンがバロンを触って倒した', matchedCategories: ['オブジェクト'] },
 ];
+const pilotFocus = { focusChampions: ['Wukong'] };
 
 test('前後文脈が付き、10分以上の空白で試合が分かれる', () => {
-  const annotated = annotateLogs(logs, { dictIndex });
+  const annotated = annotateLogs(logs, { dictIndex, pilot: pilotFocus });
   assert.equal(annotated[1].contextBefore.length, 1);
   assert.equal(annotated[1].contextAfter[0].translatedText, '次の集団戦に備える');
   const matches = segmentMatches(annotated);
@@ -72,22 +89,22 @@ test('前後文脈が付き、10分以上の空白で試合が分かれる', () 
 });
 
 test('Pilot用JSONはチャンピオン別にも束ねられる', () => {
-  const matches = segmentMatches(annotateLogs(logs, { dictIndex }));
+  const matches = segmentMatches(annotateLogs(logs, { dictIndex, pilot: pilotFocus }));
   const exp = buildPilotKnowledgeExport(matches, { generatedAt: '2026-12-22T02:00:00Z' });
   assert.equal(exp.schema, 'pilot-knowledge/v1');
   assert.equal(exp.matches.length, 2);
   assert.equal(exp.byChampion.Zyra.length, 1);
-  assert.equal(exp.byChampion.Zyra[0].score, 50); // オブジェクト40+チャンピオン10
+  assert.equal(exp.byChampion.Zyra[0].score, 65); // オブジェクト40+チャンピオン10+スキル15
   assert.ok(exp.byChampion.Zyra[0].context.includes('試合開始'));
 });
 
 test('テキスト書き出しに試合まとめと文脈が入る', () => {
-  const matches = segmentMatches(annotateLogs(logs, { dictIndex }));
+  const matches = segmentMatches(annotateLogs(logs, { dictIndex, pilot: pilotFocus }));
   const text = formatMatchesAsText(matches);
   assert.ok(text.includes('=== 試合1'));
   assert.ok(text.includes('=== 試合2'));
   assert.ok(text.includes('> [01:00:00] 試合開始'));
-  assert.ok(text.includes('[50点:'));
+  assert.ok(text.includes('[65点:'));
 });
 
 test('同名重複（MonkeyKing/Wukong）は1件に束ね、どちらの注目表記でも当たる', () => {
@@ -96,13 +113,28 @@ test('同名重複（MonkeyKing/Wukong）は1件に束ね、どちらの注目�
     { term: 'Wukong', translation: 'ウーコン', category: 'champion' },
   ]);
   assert.equal(idx.champions.length, 1);
-  const r = scoreSubtitle({ translatedText: 'ウーコンが来た', matchedCategories: [] }, idx, { focusChampions: ['Wukong'] });
+  const r = scoreSubtitle({ translatedText: 'ウーコンがジャングルから来たので注意してほしい', matchedCategories: [] }, idx, { focusChampions: ['Wukong'] });
   assert.equal(r.champions.length, 1);
   assert.equal(r.score, 30);
 });
 
 test('2文字チャンピオン名はカタカナ語の一部では当たらない', () => {
   const idx = buildDictionaryIndex([{ term: 'Gnar', translation: 'ナー', category: 'champion' }]);
-  assert.equal(scoreSubtitle({ translatedText: 'コーナーを曲がる', matchedCategories: [] }, idx).score, 0);
-  assert.equal(scoreSubtitle({ translatedText: 'ナーが怒っている', matchedCategories: [] }, idx).score, 10);
+  assert.equal(scoreSubtitle({ translatedText: 'コーナーを曲がるための準備をしっかりしておく', matchedCategories: [] }, idx).score, 0);
+  assert.equal(scoreSubtitle({ translatedText: 'ナーが怒っている状態だから距離を取ってほしい', matchedCategories: [] }, idx).score, 10);
+});
+
+test('同じ試合内の近似重複は大事な場面に1件だけ残る', () => {
+  const dupLogs = [
+    { timestamp: '2026-12-22T01:01:00Z', timeLabel: '01:01:00', translatedText: 'ザイラが茨の絞首台でドラゴンを取った', matchedCategories: ['オブジェクト'] },
+    { timestamp: '2026-12-22T01:01:05Z', timeLabel: '01:01:05', translatedText: 'ザイラが茨の絞首台でドラゴンを取った！', matchedCategories: ['オブジェクト'] },
+    { timestamp: '2026-12-22T01:01:10Z', timeLabel: '01:01:10', translatedText: 'ザイラが茨の絞首台でドラゴンを取ったよ', matchedCategories: ['オブジェクト'] },
+    { timestamp: '2026-12-22T01:20:00Z', timeLabel: '01:20:00', translatedText: 'ザイラが茨の絞首台でドラゴンを取った', matchedCategories: ['オブジェクト'] },
+  ];
+  const annotated = annotateLogs(dupLogs, { dictIndex });
+  assert.equal(annotated[0].isImportant, true);
+  assert.equal(annotated[1].isImportant, false);
+  assert.equal(annotated[2].isImportant, false);
+  assert.ok(annotated[1].reasons.includes('重複除外'));
+  assert.equal(annotated[3].isImportant, true); // 10分以上後の別試合は残る
 });

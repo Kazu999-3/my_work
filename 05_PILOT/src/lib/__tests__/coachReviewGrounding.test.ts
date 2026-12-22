@@ -8,6 +8,7 @@ import {
   summarizeDeathQuality,
   buildGroundingPromptSection,
   validateAndCleanPostGameReview,
+  evaluateConsecutiveDeathChains,
 } from '../coachReviewGrounding';
 import { BARON_PIT_CENTER, DRAGON_PIT_CENTER } from '../mapCoordinates';
 
@@ -483,11 +484,14 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.equal(quality.totalDeaths, 10);
     assert.equal(quality.isolatedDeaths, 1);
     assert.equal(quality.inFightDeaths, 9);
-    assert.equal(quality.consecutiveDeaths150s, 2);
+    assert.equal(quality.consecutiveDeaths150s, 1);
+    assert.equal(quality.consecutiveDeathSeverityCounts.severe, 0);
+    assert.equal(quality.consecutiveDeathSeverityCounts.moderate, 1);
+    assert.equal(quality.consecutiveDeathSeverityCounts.reference, 0);
     assert.equal(quality.objectiveLossesAfterDeath90s, 1);
     assert.equal(quality.soloKillDeaths, 0);
     assert.ok(quality.summaryLine.includes('孤立デス1回'));
-    assert.ok(quality.summaryLine.includes('150秒以内連続デス2回'));
+    assert.ok(quality.summaryLine.includes('150秒以内連続デス1回(深刻0組・中1組)'));
     assert.ok(quality.summaryLine.includes('直後90秒以内オブジェクト喪失1件'));
 
     const promptSection = buildGroundingPromptSection({
@@ -609,5 +613,53 @@ describe('Pilot SPEC 57: coachReviewGrounding 回帰テスト', () => {
     assert.equal(quality.isolatedDeaths, 1, '15:02のデスのみ孤立1回になること');
     assert.deepEqual(quality.isolatedDeathDetails, ['15:02(最寄り味方4200)']);
     assert.ok(quality.summaryLine.includes('孤立デス1回(15:02(最寄り味方4200))'));
+  });
+
+  it('連続デス深刻度分類: 21:23(交換あり・交戦圏内)→23:25(交換なし・交戦圏内・直後喪失なし)は深刻0回(中1組)になり、参考のみは減点対象外になること', () => {
+    const res = evaluateConsecutiveDeathChains({
+      deaths: [
+        {
+          timestamp: 21 * 60_000 + 23_000,
+          timeLabel: '21:23',
+          isIsolated: false,
+          hasTradeKill: true,
+          hasObjectiveLossAfter90s: false,
+        },
+        {
+          timestamp: 23 * 60_000 + 25_000,
+          timeLabel: '23:25',
+          isIsolated: false,
+          hasTradeKill: false,
+          hasObjectiveLossAfter90s: false,
+        },
+      ],
+    });
+    assert.equal(res.counts.severe, 0);
+    assert.equal(res.counts.moderate, 1);
+    assert.equal(res.counts.reference, 0);
+    assert.equal(res.counts.total, 1);
+
+    const refOnly = evaluateConsecutiveDeathChains({
+      deaths: [
+        {
+          timestamp: 10 * 60_000,
+          timeLabel: '10:00',
+          isIsolated: false,
+          hasTradeKill: true,
+          hasObjectiveLossAfter90s: false,
+        },
+        {
+          timestamp: 11 * 60_000 + 30_000,
+          timeLabel: '11:30',
+          isIsolated: false,
+          hasTradeKill: true,
+          hasObjectiveLossAfter90s: false,
+        },
+      ],
+    });
+    assert.equal(refOnly.counts.severe, 0);
+    assert.equal(refOnly.counts.moderate, 0);
+    assert.equal(refOnly.counts.reference, 1);
+    assert.equal(refOnly.actionableCount, 0);
   });
 });

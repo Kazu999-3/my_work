@@ -1,5 +1,51 @@
 ## 📅 2026-12-23（水）
 
+### 🔧 【03_SYSTEMS/live_subtitle_translator】字幕翻訳ナレッジ収集の重複除外 ＆ テスト新仕様対応（01:50 JST）
+
+**背景**:
+- 画面2の「大事な場面」が538件と過多になり、単一キーワード（ドラゴン等）だけの短文・疑問文や同じ内容の繰り返しが多数残っていた問題への仕上げ対応（閾値30→55、疑問文-20、短文12字未満-20は `knowledgeCollector.mjs` に反映済み）。
+
+**実装内容**:
+- [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs):
+  - `annotateLogs()` に同一試合内（`MATCH_GAP_MS` = 10分以内）での近似重複除外を追加（`normalizeForDedupe` / `isNearDuplicate`：記号・空白除去後の一致、6文字以上の包含関係、文字バイグラムDice係数 >= 0.75 で判定し、2件目以降の `isImportant` を `false` にして `reasons` に `重複除外` を付与）。10分以上離れた別試合ではリセットして残す。
+- [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs):
+  - 既存テストの期待値を新仕様（閾値55、短文-20、疑問文-20）に合わせて修正。
+  - 単一キーワード短文・疑問文（「ドラゴン」「ドラゴン？」）が大事な場面にならないテスト、および同一試合内の近似重複が1件に寄り10分以上後の別試合は残るテストを追加。
+
+**検証結果**:
+- シェルコマンド禁止制約のため、`node --test` / `git commit` / `push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 字幕の重複除外は `segmentMatches` ではなく `annotateLogs` 側で行うことで、画面2一覧（`GET /api/subtitles`）と試合分割エクスポート（`segmentMatches`）の両方で一貫して1件に寄せられる。
+2. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `node --test knowledgeCollector.test.mjs` を実行し、全テスト通過と画面2での「大事な場面」件数減少を確認する。
+
+---
+
+### 🔧 【05_PILOT】Tactical Pilot 連続デス判定ロジックの統一・深刻度分類を実装
+
+**実装内容**:
+- [`05_PILOT/src/lib/coachReviewGrounding.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachReviewGrounding.ts):
+  - `evaluateConsecutiveDeathChains()` を新設し、150秒以内の短間隔デスをチェーン（3連続以上は1組として二重計上しない）にまとめ、既存の孤立判定・交換有無（前後15秒以内味方キル）・直後90秒以内オブジェクト/タワー喪失を再利用して `severe`（深刻: 孤立or交換なし かつ 直後喪失）/ `moderate`（中: 片方のみ）/ `reference`（参考表示のみ）に分類。
+  - `summarizeDeathQuality()` で `consecutiveDeaths150s` を `severe + moderate` の組数とし、`consecutiveDeathSeverityCounts` / `consecutiveDeathChains` を追加。
+- [`05_PILOT/src/lib/tacticVerifier.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/tacticVerifier.ts):
+  - 詳細スコア（`DEATH_SPIKE`）で `evaluateConsecutiveDeathChains()` を使用し、深刻・中のみを減点対象（参考表示のみは減点対象外）に統一。
+- [`05_PILOT/src/lib/postgameJgMetrics.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameJgMetrics.ts):
+  - VODタブの `RAPID_DEATH` 判定で120秒ハードコードを廃止し、`evaluateConsecutiveDeathChains()` を使用して深刻（`HIGH`）・中（`MEDIUM`）を抽出するように統一。
+- [`05_PILOT/src/lib/coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts):
+  - `summarizeDeathQuality()` へ `allyParticipantIds` を渡し、交換有無判定を連携。
+- [`05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/coachReviewGrounding.test.ts):
+  - 12/18ザイラ戦（17:19→18:35→19:57）のチェーン1組・深刻1組の回帰アサーション更新、および 21:23→23:25（深刻0・中1）と参考のみケースのテストを追加。
+
+**検証結果**:
+- シェルコマンド禁止制約のため、`npm test` / 型チェック / `git commit` / `push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 詳細スコア・VODタブ・AIレビューで別々の閾値（120秒/150秒）や単体カウントを持つと矛盾が生じるため、共通の純粋関数（`evaluateConsecutiveDeathChains`）を単一の真実の源にする。
+2. 3連続以上の短間隔デスはペア数ではなくチェーン（組）として数えることで二重計上を防げる。
+3. `[要検証]` `05_PILOT` で `npm test`（`npx tsx --test src/lib/__tests__/coachReviewGrounding.test.ts`）と型チェックを実行し、全テスト通過を確認する。
+
+---
+
 ### ⏳ 【04_PORTAL】師弟掲示板 弟子カードの掲載期限を実装（01:22 JST）
 
 **実装内容**:

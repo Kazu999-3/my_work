@@ -13,6 +13,8 @@
  */
 
 import { fetchMatchDetails } from './riot';
+import { evaluateConsecutiveDeathChains } from './coachReviewGrounding';
+import { evaluateDeathIsolationFromFrame } from './fightPositionVerifier';
 
 type MatchResult = Awaited<ReturnType<typeof fetchMatchDetails>>;
 
@@ -393,25 +395,69 @@ export function analyzePostgameJgMetrics(
     }
   }
 
-  // (3) 短時間（120秒以内）での連続デス（テンポ崩壊区間）
-  let prevDeathTs = 0;
-  for (const kEv of championKillEvents) {
-    if (kEv.victimId === myPIdx) {
-      if (prevDeathTs > 0 && kEv.timestamp - prevDeathTs <= 120_000) {
-        const intervalSec = Math.floor((kEv.timestamp - prevDeathTs) / 1000);
-        vodReviewPoints.push({
-          id: `rapid-death-${kEv.timestamp}`,
-          timestampMs: kEv.timestamp,
-          timeStr: fmtMs(kEv.timestamp),
-          type: 'RAPID_DEATH',
-          importance: 'HIGH',
-          title: `わずか${intervalSec}秒での連続デス（テンポ崩壊）`,
-          description: `リスポーン直後に再度デスしています。ダウンテンポでリソースを再整列せず、感情的なリエンゲージや視界外への不用意な侵入が疑われます。`,
-          vodTip: `復活後の画面で「直前の死因を受け止めてファームや逆サイドへ動線を引けていたか」をVODで要確認。`,
-        });
-      }
-      prevDeathTs = kEv.timestamp;
-    }
+  // (3) 150秒以内の連続デス（coachReviewGrounding と共通の深刻度判定を使用）
+  const myTeamIdForDeath = myJg.teamId;
+  const allyPidsForDeath = new Set<number>(
+    matchDetails.participants
+      .map((p, idx) => ({ teamId: p.teamId, pid: idx + 1 }))
+      .filter((x) => x.teamId === myTeamIdForDeath)
+      .map((x) => x.pid),
+  );
+  const allyKillTsForDeath = allEvents
+    .filter((ev) => ev.type === 'CHAMPION_KILL' && allyPidsForDeath.has(ev.killerId))
+    .map((ev) => ev.timestamp as number);
+  const enemyObjTsForDeath = allEvents
+    .filter(
+      (ev) =>
+        (ev.type === 'ELITE_MONSTER_KILL' && Number(ev.killerTeamId) && Number(ev.killerTeamId) !== myTeamIdForDeath) ||
+        (ev.type === 'BUILDING_KILL' && Number(ev.teamId) === myTeamIdForDeath),
+    )
+    .map((ev) => ev.timestamp as number);
+
+  const myDeathInputs = championKillEvents
+    .filter((kEv) => kEv.victimId === myPIdx)
+    .map((kEv) => {
+      const isIsolated = kEv.position
+        ? evaluateDeathIsolationFromFrame({
+            frames,
+            timestampMs: kEv.timestamp,
+            deathPos: kEv.position,
+            myParticipantId: myPIdx,
+            myTeamId: myTeamIdForDeath,
+          }).isIsolated
+        : false;
+      const hasTradeKill = allyKillTsForDeath.some((kt) => Math.abs(kt - kEv.timestamp) <= 15_000);
+      const hasObjectiveLossAfter90s = enemyObjTsForDeath.some(
+        (ot) => ot > kEv.timestamp && ot - kEv.timestamp <= 90_000,
+      );
+      return {
+        timestamp: kEv.timestamp,
+        timeLabel: fmtMs(kEv.timestamp),
+        isIsolated,
+        hasTradeKill,
+        hasObjectiveLossAfter90s,
+      };
+    });
+
+  const { chains: deathChains } = evaluateConsecutiveDeathChains({ deaths: myDeathInputs });
+  for (const chain of deathChains) {
+    if (chain.severity === 'reference') continue;
+    const lastDeath = chain.deaths[chain.deaths.length - 1];
+    const isSevere = chain.severity === 'severe';
+    vodReviewPoints.push({
+      id: `rapid-death-${lastDeath.timestamp}`,
+      timestampMs: lastDeath.timestamp,
+      timeStr: lastDeath.timeLabel,
+      type: 'RAPID_DEATH',
+      importance: isSevere ? 'HIGH' : 'MEDIUM',
+      title: isSevere
+        ? `連続デス（深刻）: ${chain.label}`
+        : `連続デス（中）: ${chain.label}`,
+      description: isSevere
+        ? `孤立または交換なしの短間隔デスに続き、直後90秒以内にオブジェクト/タワーを喪失しています。`
+        : `150秒以内の連続デスで、孤立・交換なし・直後喪失のいずれかに該当しています。`,
+      vodTip: `復活後の画面で「直前の死因を受け止めてファームや逆サイドへ動線を引けていたか」をVODで要確認。`,
+    });
   }
 
   // 3. プロ・OTP直接比較 ＆ 10分ベンチマーク算出

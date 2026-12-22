@@ -96,13 +96,32 @@ export interface DeathGroundingInfo {
   summaryLine: string;
 }
 
+export type ConsecutiveDeathSeverity = 'severe' | 'moderate' | 'reference';
+
+export interface ConsecutiveDeathChain {
+  severity: ConsecutiveDeathSeverity;
+  deaths: { timeLabel: string; timestamp: number }[];
+  label: string;
+  hasIsolatedOrNoTrade: boolean;
+  hasObjectiveLoss: boolean;
+}
+
 export interface DeathQualitySummary {
   totalDeaths: number;
   isolatedDeaths: number;
   isolatedDeathDetails: string[];
   inFightDeaths: number;
+  /** 弱点・スコア減点対象となる連続デス組数（深刻 + 中） */
   consecutiveDeaths150s: number;
   consecutiveDeathPairs: string[];
+  /** 深刻・中・参考の内訳（3連続以上のチェーンは1組として数える） */
+  consecutiveDeathSeverityCounts: {
+    severe: number;
+    moderate: number;
+    reference: number;
+    total: number;
+  };
+  consecutiveDeathChains: ConsecutiveDeathChain[];
   objectiveLossesAfterDeath90s: number;
   objectiveLossDetails: string[];
   soloKillDeaths: number;
@@ -659,6 +678,99 @@ export function analyzeDeathGroundings(params: {
 }
 
 /**
+ * 150秒以内の短間隔デスをチェーン（組）にまとめ、深刻度を決定的に判定する共通関数。
+ * 詳細スコア（tacticVerifier）・VODタブ（postgameJgMetrics）・AIレビュー（coachReviewGrounding）で共有する。
+ */
+export function evaluateConsecutiveDeathChains(params: {
+  deaths: {
+    timestamp: number;
+    timeLabel?: string;
+    isIsolated: boolean;
+    hasTradeKill: boolean;
+    hasObjectiveLossAfter90s: boolean;
+  }[];
+  windowMs?: number;
+}): {
+  chains: ConsecutiveDeathChain[];
+  counts: { severe: number; moderate: number; reference: number; total: number };
+  actionableCount: number;
+} {
+  const windowMs = params.windowMs ?? REVIEW_GROUNDING_THRESHOLDS.CONSECUTIVE_DEATH_WINDOW_MS;
+  const sorted = [...params.deaths].sort((a, b) => a.timestamp - b.timestamp);
+  const chains: ConsecutiveDeathChain[] = [];
+
+  let currentGroup: typeof sorted = [];
+  for (const d of sorted) {
+    if (currentGroup.length === 0) {
+      currentGroup.push(d);
+    } else {
+      const prev = currentGroup[currentGroup.length - 1];
+      if (d.timestamp - prev.timestamp <= windowMs) {
+        currentGroup.push(d);
+      } else {
+        if (currentGroup.length >= 2) {
+          chains.push(buildChain(currentGroup));
+        }
+        currentGroup = [d];
+      }
+    }
+  }
+  if (currentGroup.length >= 2) {
+    chains.push(buildChain(currentGroup));
+  }
+
+  const counts = {
+    severe: chains.filter((c) => c.severity === 'severe').length,
+    moderate: chains.filter((c) => c.severity === 'moderate').length,
+    reference: chains.filter((c) => c.severity === 'reference').length,
+    total: chains.length,
+  };
+
+  return {
+    chains,
+    counts,
+    actionableCount: counts.severe + counts.moderate,
+  };
+}
+
+function buildChain(
+  group: {
+    timestamp: number;
+    timeLabel?: string;
+    isIsolated: boolean;
+    hasTradeKill: boolean;
+    hasObjectiveLossAfter90s: boolean;
+  }[],
+): ConsecutiveDeathChain {
+  const hasIsolatedOrNoTrade = group.some((d) => d.isIsolated || !d.hasTradeKill);
+  const hasObjectiveLoss = group.some((d) => d.hasObjectiveLossAfter90s);
+
+  let severity: ConsecutiveDeathSeverity = 'reference';
+  if (hasIsolatedOrNoTrade && hasObjectiveLoss) {
+    severity = 'severe';
+  } else if (hasIsolatedOrNoTrade || hasObjectiveLoss) {
+    severity = 'moderate';
+  }
+
+  const deaths = group.map((d) => ({
+    timestamp: d.timestamp,
+    timeLabel: d.timeLabel || fmtTime(d.timestamp),
+  }));
+  const firstTs = deaths[0].timestamp;
+  const lastTs = deaths[deaths.length - 1].timestamp;
+  const spanSec = Math.round((lastTs - firstTs) / 1000);
+  const label = `${deaths.map((d) => d.timeLabel).join('→')}(${spanSec}秒)`;
+
+  return {
+    severity,
+    deaths,
+    label,
+    hasIsolatedOrNoTrade,
+    hasObjectiveLoss,
+  };
+}
+
+/**
  * デスの質（孤立・連続デス・直後オブジェクト喪失・ソロキル・交戦圏内）を決定的に集計する。
  */
 export function summarizeDeathQuality(params: {
@@ -666,8 +778,9 @@ export function summarizeDeathQuality(params: {
   myParticipantId: number;
   myTeamId: number;
   deathGroundings: DeathGroundingInfo[];
+  allyParticipantIds?: Set<number>;
 }): DeathQualitySummary {
-  const { frames, myParticipantId, myTeamId, deathGroundings } = params;
+  const { frames, myParticipantId, myTeamId, deathGroundings, allyParticipantIds } = params;
   const totalDeaths = deathGroundings.length;
   if (totalDeaths === 0 || !Array.isArray(frames) || frames.length === 0) {
     return {
@@ -677,22 +790,28 @@ export function summarizeDeathQuality(params: {
       inFightDeaths: 0,
       consecutiveDeaths150s: 0,
       consecutiveDeathPairs: [],
+      consecutiveDeathSeverityCounts: { severe: 0, moderate: 0, reference: 0, total: 0 },
+      consecutiveDeathChains: [],
       objectiveLossesAfterDeath90s: 0,
       objectiveLossDetails: [],
       soloKillDeaths: 0,
-      summaryLine: 'デスなし（孤立0回・連続デス0回・直後オブジェクト喪失0件・ソロキル0回・交戦圏内0回）',
+      summaryLine: 'デスなし（孤立0回・連続デス0回・短間隔デス0組・直後オブジェクト喪失0件・ソロキル0回・交戦圏内0回）',
     };
   }
 
-  // 全イベントを時系列で収集（デス位置、敵オブジェクト獲得・味方建造物破壊）
+  // 全イベントを時系列で収集（デス位置、敵オブジェクト獲得・味方建造物破壊、味方キル）
   const myDeathPositions = new Map<number, MapPosition>();
   const enemyObjectiveEvents: { timestamp: number; label: string }[] = [];
+  const allyKillTimestamps: number[] = [];
 
   for (const frame of frames) {
     for (const ev of frame?.events || []) {
       if (ev.type === 'CHAMPION_KILL') {
         if (ev.victimId === myParticipantId && ev.position) {
           myDeathPositions.set(ev.timestamp, ev.position);
+        }
+        if (allyParticipantIds && typeof ev.killerId === 'number' && allyParticipantIds.has(ev.killerId)) {
+          allyKillTimestamps.push(ev.timestamp);
         }
       } else if (ev.type === 'ELITE_MONSTER_KILL') {
         const killerTeamId = Number(ev.killerTeamId);
@@ -719,36 +838,32 @@ export function summarizeDeathQuality(params: {
   let isolatedDeaths = 0;
   const isolatedDeathDetails: string[] = [];
   let inFightDeaths = 0;
-  let consecutiveDeaths150s = 0;
-  const consecutiveDeathPairs: string[] = [];
   let objectiveLossesAfterDeath90s = 0;
   const objectiveLossDetails: string[] = [];
   const usedObjectiveIndices = new Set<number>();
   const soloKillDeaths = deathGroundings.filter((d) => d.isSoloKill).length;
 
   const sortedDeaths = [...deathGroundings].sort((a, b) => a.timestamp - b.timestamp);
+  const chainInputs: {
+    timestamp: number;
+    timeLabel: string;
+    isIsolated: boolean;
+    hasTradeKill: boolean;
+    hasObjectiveLossAfter90s: boolean;
+  }[] = [];
 
   for (let i = 0; i < sortedDeaths.length; i++) {
     const d = sortedDeaths[i];
 
-    // 1. 150秒以内の連続デス
-    if (i > 0) {
-      const prev = sortedDeaths[i - 1];
-      const diffMs = d.timestamp - prev.timestamp;
-      if (diffMs <= REVIEW_GROUNDING_THRESHOLDS.CONSECUTIVE_DEATH_WINDOW_MS) {
-        consecutiveDeaths150s++;
-        consecutiveDeathPairs.push(`${prev.timeLabel}→${d.timeLabel}(${Math.round(diffMs / 1000)}秒)`);
-      }
-    }
-
-    // 2. デス直後90秒以内のオブジェクト喪失（同一オブジェクト喪失イベントが複数デスに重複紐づけされないよう管理）
+    // 1. デス直後90秒以内のオブジェクト喪失（同一オブジェクト喪失イベントが複数デスに重複紐づけされないよう管理）
     const lostObjs = enemyObjectiveEvents.filter(
       (o, idx) =>
         !usedObjectiveIndices.has(idx) &&
         o.timestamp > d.timestamp &&
         o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS,
     );
-    if (lostObjs.length > 0) {
+    const hasObjectiveLossAfter90s = lostObjs.length > 0;
+    if (hasObjectiveLossAfter90s) {
       enemyObjectiveEvents.forEach((o, idx) => {
         if (o.timestamp > d.timestamp && o.timestamp - d.timestamp <= REVIEW_GROUNDING_THRESHOLDS.DEATH_OBJECTIVE_LOSS_WINDOW_MS) {
           usedObjectiveIndices.add(idx);
@@ -765,31 +880,56 @@ export function summarizeDeathQuality(params: {
       objectiveLossDetails.push(`${d.timeLabel}→${desc}`);
     }
 
-    // 3. 孤立デス vs 交戦圏内デス（深層分析の fightPositionVerifier と同じくデス時刻に最も近い分のスナップショットで最寄り味方距離 >= 3000 を孤立判定）
+    // 2. 孤立デス vs 交戦圏内デス（深層分析の fightPositionVerifier と同じくデス時刻に最も近い分のスナップショットで最寄り味方距離 >= 3000 を孤立判定）
+    let isIsolated = false;
     const pos = myDeathPositions.get(d.timestamp);
     if (pos) {
-      const { isIsolated, nearestAllyDistance } = evaluateDeathIsolationFromFrame({
+      const iso = evaluateDeathIsolationFromFrame({
         frames,
         timestampMs: d.timestamp,
         deathPos: pos,
         myParticipantId,
         myTeamId,
       });
-      if (isIsolated) {
+      isIsolated = iso.isIsolated;
+      if (iso.isIsolated) {
         isolatedDeaths++;
-        const distLabel = nearestAllyDistance != null ? `最寄り味方${nearestAllyDistance}` : '最寄り味方不明';
+        const distLabel = iso.nearestAllyDistance != null ? `最寄り味方${iso.nearestAllyDistance}` : '最寄り味方不明';
         isolatedDeathDetails.push(`${d.timeLabel}(${distLabel})`);
       } else {
         inFightDeaths++;
       }
     }
+
+    // 3. 交換有無（前後15秒以内の味方キル）
+    const hasTradeKill = allyKillTimestamps.some((kt) => Math.abs(kt - d.timestamp) <= 15_000);
+
+    chainInputs.push({
+      timestamp: d.timestamp,
+      timeLabel: d.timeLabel,
+      isIsolated,
+      hasTradeKill,
+      hasObjectiveLossAfter90s,
+    });
   }
+
+  const { chains, counts: severityCounts, actionableCount } = evaluateConsecutiveDeathChains({
+    deaths: chainInputs,
+  });
+  const consecutiveDeaths150s = actionableCount;
+  const consecutiveDeathPairs = chains
+    .filter((c) => c.severity !== 'reference')
+    .map((c) => c.label);
+  const referencePairs = chains
+    .filter((c) => c.severity === 'reference')
+    .map((c) => c.label);
 
   const parts = [
     `総デス${totalDeaths}回`,
     `孤立デス${isolatedDeaths}回${isolatedDeathDetails.length > 0 ? `(${isolatedDeathDetails.join(', ')})` : ''}`,
     `交戦圏内デス${inFightDeaths}回`,
-    `150秒以内連続デス${consecutiveDeaths150s}回${consecutiveDeathPairs.length > 0 ? `(${consecutiveDeathPairs.join(', ')})` : ''}`,
+    `150秒以内連続デス${consecutiveDeaths150s}回(深刻${severityCounts.severe}組・中${severityCounts.moderate}組)${consecutiveDeathPairs.length > 0 ? `(${consecutiveDeathPairs.join(', ')})` : ''}`,
+    `短間隔デス${severityCounts.reference}組(参考)${referencePairs.length > 0 ? `(${referencePairs.join(', ')})` : ''}`,
     `デス直後90秒以内オブジェクト喪失${objectiveLossesAfterDeath90s}件${objectiveLossDetails.length > 0 ? `(${objectiveLossDetails.join(', ')})` : ''}`,
     `ソロキル${soloKillDeaths}回`,
   ];
@@ -801,6 +941,8 @@ export function summarizeDeathQuality(params: {
     inFightDeaths,
     consecutiveDeaths150s,
     consecutiveDeathPairs,
+    consecutiveDeathSeverityCounts: severityCounts,
+    consecutiveDeathChains: chains,
     objectiveLossesAfterDeath90s,
     objectiveLossDetails,
     soloKillDeaths,

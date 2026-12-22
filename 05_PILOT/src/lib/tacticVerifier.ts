@@ -7,6 +7,8 @@
  */
 
 import { getVisionPerMinTarget } from './visionTarget';
+import { evaluateConsecutiveDeathChains } from './coachReviewGrounding';
+import { evaluateDeathIsolationFromFrame } from './fightPositionVerifier';
 
 export interface TacticRuleCheck {
   id: string;
@@ -152,24 +154,69 @@ export function verifyMatchTactics(
   // ============================================================
   // ルール4: 【集団戦・デス連鎖回避】連続デス（ティルトInting）の抑制
   // ============================================================
-  const deathTimestamps: number[] = [];
+  const myTeamId = participant.teamId;
+  const allyParticipantIds = new Set<number>(
+    participants
+      .map((p: any, idx: number) => ({
+        teamId: p.teamId,
+        pid:
+          typeof p.participantId === 'number'
+            ? p.participantId
+            : (timelineParticipants.find((tp: any) => tp.puuid === p.puuid)?.participantId ?? idx + 1),
+      }))
+      .filter((x) => x.teamId === myTeamId)
+      .map((x) => x.pid),
+  );
+  const allEventsForDeathCheck = frames.flatMap((f: any) => f.events || []);
+  const allyKillTs = allEventsForDeathCheck
+    .filter((ev: any) => ev.type === 'CHAMPION_KILL' && allyParticipantIds.has(ev.killerId))
+    .map((ev: any) => ev.timestamp as number);
+  const enemyObjTs = allEventsForDeathCheck
+    .filter(
+      (ev: any) =>
+        (ev.type === 'ELITE_MONSTER_KILL' && Number(ev.killerTeamId) && Number(ev.killerTeamId) !== myTeamId) ||
+        (ev.type === 'BUILDING_KILL' && Number(ev.teamId) === myTeamId),
+    )
+    .map((ev: any) => ev.timestamp as number);
+
+  const deathInputs: {
+    timestamp: number;
+    isIsolated: boolean;
+    hasTradeKill: boolean;
+    hasObjectiveLossAfter90s: boolean;
+  }[] = [];
   for (const f of frames) {
     for (const ev of f.events || []) {
       if (ev.type === 'CHAMPION_KILL' && ev.victimId === participantId) {
-        deathTimestamps.push(ev.timestamp);
+        const isIsolated = ev.position
+          ? evaluateDeathIsolationFromFrame({
+              frames,
+              timestampMs: ev.timestamp,
+              deathPos: ev.position,
+              myParticipantId: participantId,
+              myTeamId,
+            }).isIsolated
+          : false;
+        const hasTradeKill = allyKillTs.some((kt: number) => Math.abs(kt - ev.timestamp) <= 15_000);
+        const hasObjectiveLossAfter90s = enemyObjTs.some(
+          (ot: number) => ot > ev.timestamp && ot - ev.timestamp <= 90_000,
+        );
+        deathInputs.push({
+          timestamp: ev.timestamp,
+          isIsolated,
+          hasTradeKill,
+          hasObjectiveLossAfter90s,
+        });
       }
     }
   }
 
-  let rapidSuccessiveDeaths = 0;
-  for (let i = 1; i < deathTimestamps.length; i++) {
-    // 2分半（150秒）以内に連続デスした場合はティルトIntingと判定
-    if (deathTimestamps[i] - deathTimestamps[i - 1] < 150000) {
-      rapidSuccessiveDeaths++;
-    }
-  }
+  const { counts: deathChainCounts, actionableCount: rapidSuccessiveDeaths } =
+    evaluateConsecutiveDeathChains({ deaths: deathInputs });
 
   const noTiltComplied = rapidSuccessiveDeaths === 0;
+  const refNote =
+    deathChainCounts.reference > 0 ? `（参考: 短間隔デス${deathChainCounts.reference}組）` : '';
   rules.push({
     id: 'mental_discipline',
     category: 'DEATH_SPIKE',
@@ -178,8 +225,8 @@ export function verifyMatchTactics(
     complied: noTiltComplied,
     scoreImpact: noTiltComplied ? 25 : (rapidSuccessiveDeaths === 1 ? 10 : 0),
     evidence: noTiltComplied
-      ? '短期連続デス 0回。冷静にリセットできています。'
-      : `150秒以内の連続デスが ${rapidSuccessiveDeaths} 回発生。リスポーン後の焦りに注意。`,
+      ? `連続デス(深刻・中) 0回。冷静にリセットできています。${refNote}`
+      : `150秒以内の連続デス(深刻${deathChainCounts.severe}組・中${deathChainCounts.moderate}組)が ${rapidSuccessiveDeaths} 組発生。${refNote}`,
   });
 
   // ============================================================

@@ -21,7 +21,7 @@ export const SCORE = {
   championMention: 10, // チャンピオン名が出たら +10（何体でも上限はこの値）
   skillMention: 15, // スキル名が出たら +15（何個でも上限はこの値）
   pilotFocusChampion: 20, // Pilot側の注目チャンピオン（自プール/対面JG等）が出たら +20
-  importantThreshold: 30, // 合計30点以上で「大事な場面」
+  importantThreshold: 55, // 単一キーワード(最大40)だけでは大事にしない
 };
 
 export const MATCH_GAP_MS = 10 * 60 * 1000; // 10分以上の空白で次の試合
@@ -112,6 +112,10 @@ export function scoreSubtitle(entry, dictIndex, pilot = {}) {
     reasons.push(`Pilot注目(${focusHits.join(',')})+${SCORE.pilotFocusChampion}`);
   }
 
+  const jaLen = String(entry?.translatedText || '').length;
+  const isQuestion = /[?？]\s*$/.test(String(entry?.translatedText || '')) || /\?\s*$/.test(String(entry?.originalText || ''));
+  if (isQuestion) { score -= 20; reasons.push('疑問文-20'); }
+  if (jaLen < 12) { score -= 20; reasons.push('短文-20'); }
   return {
     score,
     isImportant: score >= SCORE.importantThreshold,
@@ -122,12 +126,43 @@ export function scoreSubtitle(entry, dictIndex, pilot = {}) {
   };
 }
 
+function normalizeForDedupe(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\s、。,.!?！？「」『』()（）]/g, '');
+}
+
+function toBigrams(str) {
+  const set = new Set();
+  for (let i = 0; i < str.length - 1; i++) {
+    set.add(str.slice(i, i + 2));
+  }
+  return set;
+}
+
+function isNearDuplicate(a, b) {
+  if (!a.norm || !b.norm) return false;
+  if (a.norm === b.norm) return true;
+  if (a.norm.length >= 6 && b.norm.length >= 6 && (a.norm.includes(b.norm) || b.norm.includes(a.norm))) {
+    return true;
+  }
+  if (a.bigrams.size === 0 || b.bigrams.size === 0) return false;
+  let intersection = 0;
+  for (const bg of a.bigrams) {
+    if (b.bigrams.has(bg)) intersection++;
+  }
+  const dice = (2 * intersection) / (a.bigrams.size + b.bigrams.size);
+  return dice >= 0.75;
+}
+
 /**
  * ログ全体にスコアと前後文脈を付ける（改善1+2）。
  * classifyFn は既存 classifyImportantSubtitle を渡す想定。
+ * 同じ試合内（MATCH_GAP_MS以内）で近似重複する大事な場面は1件に寄せる。
  */
 export function annotateLogs(logs, { dictIndex, pilot = {}, classifyFn } = {}) {
   const list = Array.isArray(logs) ? logs : [];
+  const keptImportant = [];
   return list.map((entry, i) => {
     const classification = entry.matchedCategories
       ? { matchedCategories: entry.matchedCategories, matchedKeywords: entry.matchedKeywords || [] }
@@ -135,6 +170,22 @@ export function annotateLogs(logs, { dictIndex, pilot = {}, classifyFn } = {}) {
         ? classifyFn(entry.translatedText || '')
         : { matchedCategories: [], matchedKeywords: [] };
     const scored = scoreSubtitle({ ...entry, ...classification }, dictIndex, pilot);
+    if (scored.isImportant) {
+      const t = Date.parse(entry.timestamp || '');
+      const validTime = Number.isFinite(t);
+      const norm = normalizeForDedupe(entry.translatedText);
+      const candidate = { timeMs: validTime ? t : null, norm, bigrams: toBigrams(norm) };
+      const dup = keptImportant.some((prev) => {
+        if (validTime && prev.timeMs !== null && t - prev.timeMs > MATCH_GAP_MS) return false;
+        return isNearDuplicate(prev, candidate);
+      });
+      if (dup) {
+        scored.isImportant = false;
+        scored.reasons = [...scored.reasons, '重複除外'];
+      } else {
+        keptImportant.push(candidate);
+      }
+    }
     const contextBefore = list.slice(Math.max(0, i - CONTEXT_WINDOW), i)
       .map((e) => ({ timeLabel: e.timeLabel || e.timestamp || '', translatedText: e.translatedText || '' }));
     const contextAfter = list.slice(i + 1, i + 1 + CONTEXT_WINDOW)

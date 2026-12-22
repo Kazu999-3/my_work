@@ -734,11 +734,17 @@ export async function runPostGameReview(opts: {
         timelineItemEvents,
         itemNames: resolvedItemNames,
       });
+      const allyParticipantIds = new Set<number>(
+        Array.from(participantIdToTeam.entries())
+          .filter(([, tid]) => tid === me.teamId)
+          .map(([pid]) => pid),
+      );
       deathQualitySummary = summarizeDeathQuality({
         frames,
         myParticipantId,
         myTeamId: me.teamId,
         deathGroundings,
+        allyParticipantIds,
       });
 
       if (me.deaths >= 7 && deathQualitySummary) {
