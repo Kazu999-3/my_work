@@ -24,7 +24,7 @@ import { suggestDictionaryCandidates } from './unknownLogAnalyzer.mjs';
 import {
   classifyImportantSubtitle,
 } from './importantSubtitleFilter.mjs';
-import { parseUnknownTermsJsonl, parseSubtitleJsonl } from './extensionLogBridge.mjs';
+import { parseUnknownTermsJsonl, parseSubtitleJsonl, isStopword } from './extensionLogBridge.mjs';
 import {
   buildDictionaryIndex,
   scoreSubtitle,
@@ -55,7 +55,7 @@ async function loadUnknownLogs() {
   try {
     logs = logs.concat(parseUnknownTermsJsonl(await readFile(EXT_UNKNOWN_PATH, 'utf-8')));
   } catch { /* 拡張ログなし */ }
-  return logs;
+  return logs.filter((l) => !isStopword(l.term || ''));
 }
 
 async function saveUnknownLogs(logs) {
@@ -205,7 +205,7 @@ export function createAppServer() {
         const saved = await saveDictionaryData(DICT_PATH, { ...data, entries: nextEntries });
         const approvedSet = new Set(added.map((e) => e.term.toLowerCase()));
         const logs = await loadUnknownLogs();
-        const remainingLogs = logs.filter((l) => !approvedSet.has(String(l.term || '').trim().toLowerCase()));
+        const remainingLogs = logs.filter((l) => l.reason !== 'extension' && !approvedSet.has(String(l.term || '').trim().toLowerCase()));
         await saveUnknownLogs(remainingLogs);
 
         sendJson(res, 200, {
@@ -218,7 +218,7 @@ export function createAppServer() {
       if (req.method === 'POST' && pathname === '/api/aliases/learn') {
         const body = await readJsonBody(req);
         const data = await loadDictionaryData(DICT_PATH);
-        const logs = Array.isArray(body.logs) ? body.logs : await loadUnknownLogs();
+        const logs = (Array.isArray(body.logs) ? body.logs : await loadUnknownLogs()).filter((l) => !isStopword(l.term || ''));
         const result = learnAliasesFromLogs(logs, data.entries, data.aliases);
         if (result.added.length > 0) {
           await saveDictionaryData(DICT_PATH, { ...data, aliases: result.aliasMap });
