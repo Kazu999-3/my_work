@@ -28,3 +28,13 @@ test('丸いアポストロフィと文頭一般語を除外する', () => {
   const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
   assert.deepEqual(terms, ['Rift Herald']);
 });
+
+test('既知語を含む熟語に組み直す', () => {
+  const raw = [
+    JSON.stringify({ts:1,en:'take Rift Herald now',ja:'',unknown:['Rift']}),
+    JSON.stringify({ts:2,en:'League of Legends jungle',ja:'',unknown:['League','Legends']}),
+    JSON.stringify({ts:3,en:"Liandry's Torment and Rift Maker",ja:'',unknown:['Torment','Maker']}),
+  ].join('\n');
+  const terms = parseUnknownTermsJsonl(raw).map((l) => l.term);
+  assert.deepEqual(terms, ['Rift Herald', 'League of Legends', "Liandry's Torment", 'Rift Maker']);
+});
