@@ -72,6 +72,13 @@ async function loadSubtitleLogs() {
   try {
     logs = logs.concat(parseSubtitleJsonl(await readFile(EXT_SUBTITLE_PATH, 'utf-8')));
   } catch { /* 拡張ログなし */ }
+  // 過去分: unknown_terms.jsonl にも字幕(en/ja)が残っているのでナレッジ源に使う
+  try {
+    const past = parseSubtitleJsonl(await readFile(EXT_UNKNOWN_PATH, 'utf-8'));
+    const seen = new Set(logs.map((l) => `${l.timestamp}|${l.originalText}`));
+    logs = logs.concat(past.filter((l) => !seen.has(`${l.timestamp}|${l.originalText}`)));
+    logs.sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+  } catch { /* なし */ }
   return logs;
 }
 
