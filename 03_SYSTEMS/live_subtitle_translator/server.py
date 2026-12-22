@@ -504,26 +504,44 @@ _COMMON_WORDS = {
     "I", "The", "This", "That", "It", "He", "She", "We", "They", "You",
     "And", "But", "So", "If", "When", "What", "Why", "How", "Now",
     "Just", "Like", "Yeah", "Okay", "Well", "Oh", "Right", "Good",
+    "My", "Me", "His", "Her", "Their", "Our", "Your", "Mine", "Him", "Them", "Us",
+    "I'm", "I'll", "It's", "I've", "I'd", "You're", "You'll", "You've",
+    "He's", "She's", "We're", "They're", "That's", "There's", "Here's",
+    "Don't", "Doesn't", "Didn't", "Can't", "Won't", "Isn't", "Aren't",
+    "Let's", "Gonna", "Wanna", "Got", "Get", "Go", "Going", "One", "Two",
+    "All", "No", "Yes", "Not", "For", "With", "From", "Into", "Out",
+    "Up", "Down", "Over", "Back", "Again", "Still", "Even", "Also",
 }
 
 
-def log_unknown_terms(english_text: str, japanese_text: str, glossary: "GlossaryProcessor") -> None:
-    """用語集にない固有名詞らしい語（大文字始まり・略語）を未知語ログへ記録する。
+def extract_unknown_terms(english_text: str, known: set) -> list:
+    """大文字始まりの連続を熟語として優先し、単独の固有名詞・略語も拾う。"""
+    words = re.findall(r"[A-Za-z][A-Za-z'\u2019\-]{1,}", english_text)
+    def is_candidate(i, w):
+        if w in _COMMON_WORDS or w.lower() in known:
+            return False
+        return (w.isupper() and len(w) >= 2) or (w[0].isupper() and i > 0)
+    unknown = []
+    i = 0
+    while i < len(words):
+        if is_candidate(i, words[i]):
+            j = i
+            while j + 1 < len(words) and is_candidate(j + 1, words[j + 1]) and j - i < 2:
+                j += 1
+            phrase = " ".join(words[i:j + 1])
+            if phrase.lower() not in known and phrase not in unknown:
+                unknown.append(phrase)
+            i = j + 1
+        else:
+            i += 1
+    return unknown
 
-    後で report_unknown_terms.py が頻出順に集計し、用語集へ追加すべき候補を出す。
-    ログ失敗で字幕を止めないよう例外は握りつぶす。
-    """
+
+def log_unknown_terms(english_text: str, japanese_text: str, glossary: "GlossaryProcessor") -> None:
+    """用語集にない固有名詞らしい語・熟語を未知語ログへ記録する。"""
     try:
         known = {k.lower() for k in glossary.en_to_ja} | {k.lower() for k in glossary.pre_aliases}
-        words = re.findall(r"[A-Za-z][A-Za-z'’\-]{1,}", english_text)
-        unknown = []
-        for i, w in enumerate(words):
-            if w in _COMMON_WORDS or w.lower() in known:
-                continue
-            is_acronym = w.isupper() and len(w) >= 2
-            is_proper = w[0].isupper() and i > 0
-            if (is_acronym or is_proper) and w not in unknown:
-                unknown.append(w)
+        unknown = extract_unknown_terms(english_text, known)
         if not unknown:
             return
         record = {
