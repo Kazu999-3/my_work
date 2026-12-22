@@ -1,23 +1,138 @@
-## 📅 2026-12-22（火）
+## 📅 2026-12-23（水）
 
-### 🔧 【.agent/skills】調査スキル `imozuru` / `imogui` の共有スキル取り込み（01:53 JST）
+### ⏳ 【04_PORTAL】師弟掲示板 弟子カードの掲載期限を実装（01:22 JST）
 
-**実施内容**:
-- [`MaryCache/imozuru`](https://github.com/MaryCache/imozuru)（MITライセンス）をクローンし、`skills/imozuru` と `skills/imogui` を [`.agent/skills/imozuru/`](file:///d:/my_work/.agent/skills/imozuru/) および [`.agent/skills/imogui/`](file:///d:/my_work/.agent/skills/imogui/) へコピー。
-- [`SHARED_SKILLS.md`](file:///d:/my_work/.agent/skills/SHARED_SKILLS.md) の台帳に `imozuru` と `imogui` の2行を追加し、Muse側カスタムスキルと同期。
+**実装内容**:
+- [`04_PORTAL/src/lib/mentorshipListingExpiry.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/mentorshipListingExpiry.ts):
+  - 弟子カード（`role_type === 'PUPIL'`, `status === 'OPEN'`）の掲載期限（最終確認から30日、7日前＝23日経過でリマインダー対象、移行猶予14日）を判定する `getPupilListingExpiryStatus()`、鮮度表示 `formatPupilFreshnessLabel()`、延長・再掲載・OPEN復帰用ペイロード生成関数、および期限切れカードを `PAUSED` へ移行する `processExpiredPupilListings()` を新設。師匠側（`MENTOR`）は対象外。
+- [`04_PORTAL/src/lib/mentorshipAutoClose.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/mentorshipAutoClose.ts):
+  - ペア解散による `OPEN` 復帰時に `buildReopenFromMatchPayload(nowDate)` で `updated_at` を明示更新するように修正（復帰直後の即期限切れを防止）。
+- [`04_PORTAL/src/app/api/mentorship/profiles/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/mentorship/profiles/route.ts):
+  - `GET` で `processExpiredPupilListings()` を実行し、各プロフィールに `freshness_label` / `expiry_remaining_days` / `is_expiring_soon` を付与。
+  - `PATCH` を追加し、本人による「まだ探してます（`confirm`）」および `PAUSED` からの「再掲載（`republish`）」を1操作で実行可能にした。
+- [`04_PORTAL/src/lib/__tests__/mentorshipListingExpiry.test.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/__tests__/mentorshipListingExpiry.test.ts):
+  - 29/30/31日境界、延長、PAUSED化、再掲載、OPEN復帰直後に即期限切れにならないこと、師匠側対象外、鮮度表示、移行猶予のテストを追加。
+
+**設計判断（期限の起点）**:
+- `last_confirmed_at` カラム追加（DBマイグレーション）は本番DDL適用が必要で重いため、既存の `updated_at` を「新規作成・本人編集・延長・再掲載・OPEN復帰」の全経路で明示更新する方式を採用（`last_confirmed_at` が将来追加された場合も `last_confirmed_at || updated_at` で後方互換に参照可能）。
 
 **検証結果**:
-- コピー対象ファイル一式（`SKILL.md`・`references/`・`scripts/`・`assets/`・`LICENSE`）の配置および台帳更新を確認。
-- 対象ファイルのみをステージングして `git commit` & `git push` を実施。
+- シェルコマンド禁止制約のため、`npm test` / 型チェック / `git commit` / `push` は未実施。
 
 **再利用可能な3行ナレッジ**:
-1. 外部リポジトリからスキルを取り込む際は、ワークスペース直下ではなく一時領域（scratch）へ `--depth 1` クローンしてから必要ディレクトリのみコピーすると、作業ツリーを汚さず安全に導入できる。
-2. `[要検証]` 次のディープリサーチや一次情報調査タスクで `imozuru` / `imogui` を実戦投入し、既存調査フローとの相性を確認する。
-3. `[発信候補]` 一次出典を芋づる式に掘る調査手法（`imozuru`）と知見統合（`imogui`）の運用事例。
+1. 期限判定の起点を `updated_at` で運用する場合は、自動OPEN復帰（ペア解散・卒業）など本人の操作を伴わないステータス変更経路でも `updated_at` を明示更新しないと、復帰直後に即期限切れになる。
+2. `[要検証]` `04_PORTAL` で `npm test`（`tsx --test src/lib/__tests__/mentorshipListingExpiry.test.ts`）と型チェックを実行し、全テスト通過を確認する。
+3. `[要検証]` 本番適用時は、既存OPEN弟子6名への移行確認通知（14日猶予）の送信と、カードUI側への `freshness_label` 表示・延長/再掲載ボタン接続を行う。
+
+---
+
+## 📅 2026-12-22（火）
+
+### 🔧 【03_SYSTEMS/live_subtitle_translator】画面3の未知語単語表示バグを修正（13:42 JST）
+
+**原因確認**:
+- [`server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs) の `loadUnknownLogs()` が `data/unknown_logs.json` をそのまま読み込み、`unknown_terms.jsonl` を `parseUnknownTermsJsonl()` で熟語化した結果と `concat` していたため、過去に `unknown_logs.json` へ保存された単語単位ログ（`reason: 'extension'`）が合流していた。
+
+**修正内容**:
+- [`extensionLogBridge.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/extensionLogBridge.mjs): `mergeUnknownLogs(savedLogs, extRaw)` を追加し、`savedLogs` から `reason === 'extension'` を除外した上で `parseUnknownTermsJsonl(extRaw)` と合流し、`isStopword` フィルタを適用するようにした。
+- [`server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs): `loadUnknownLogs()` で `mergeUnknownLogs(savedLogs, extRaw)` を呼ぶように修正。
+- [`extensionLogBridge.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/extensionLogBridge.test.mjs): `savedLogs` の旧 `extension` 単語ログが除外され、`unknown_terms.jsonl` の熟語ログと通常ログのみが残るテストを追加。
+
+**検証結果**:
+- シェルコマンド禁止制約のため、`node --test` は未実行（`git commit` / `push` も未実施）。
+
+**再利用可能な3行ナレッジ**:
+1. 拡張ログの変換ロジック（単語→熟語）を後から改善しても、旧形式の集計結果を保存したJSON（`unknown_logs.json`）を無条件に結合すると旧データが画面に残り続ける。
+2. ソース側（`unknown_terms.jsonl`）から毎回再構築できるデータ（`reason === 'extension'`）は、永続化JSON側の合流時に除外して単一の真実の源を保つのが安全。
+3. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `node --test extensionLogBridge.test.mjs` を実行し、テスト通過と画面3での熟語表示を確認する。
+
+---
+
+### 🔗 【03_SYSTEMS/live_subtitle_translator ＆ 05_PILOT】ナレッジ収集改善1〜4 ＆ Pilot双方向連携を配線（03:03 JST）
+
+**実装内容**:
+1. **ナレッジ収集コアモジュール配置**:
+   - [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs) と [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs) を配置。
+2. **翻訳サーバー (`server.mjs`) の配線**:
+   - [`03_SYSTEMS/live_subtitle_translator/server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs):
+     - `POST /api/translate`: 辞書インデックス（チャンピオン+10 / スキル+15）と `data/pilot_focus.json`（注目チャンピオン+20）を用いたスコアリング結果を保存（`score` / `reasons` / `champions` / `skills` / `focusHits`）。`pilot_focus.json` が無い場合は注目なしで安全に動作。
+     - `GET /api/subtitles`: `annotateLogs` による前後2件の文脈付きで返却。
+     - `GET /api/subtitles/export`: `segmentMatches` ＋ `formatMatchesAsText` による10分空白での試合分割まとめ＆文脈付きテキスト書き出しに差し替え。
+     - `GET /api/subtitles/pilot-export`: `buildPilotKnowledgeExport` による `pilot-knowledge/v1` JSON 書き出しエンドポイントを新設。
+3. **画面UI (`public/index.html`) の接続**:
+   - [`03_SYSTEMS/live_subtitle_translator/public/index.html`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/public/index.html): 大事な場面に点数（例: `大事 (40点)`）と理由（`reasons`）を表示し、「Pilot用JSONを書き出す」ボタンを追加。
+4. **Pilot側 (`05_PILOT`) の双方向連携**:
+   - [`05_PILOT/src/app/api/knowledge/ingest/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/knowledge/ingest/route.ts): `schema === 'pilot-knowledge/v1'`（または `action === 'import_subtitle'`）を受け取り、`byChampion` を `matchup_sentinel` テーブルへ一括保存する取り込み口を追加。
+   - [`05_PILOT/src/app/api/knowledge/focus-champions/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/knowledge/focus-champions/route.ts): `03_SYSTEMS/live_subtitle_translator/data/pilot_focus.json` の読み書きAPI（`GET` / `POST`）を新設。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`node --test`、型チェック、ブラウザ実機確認は未実行。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 辞書連動スコアリングは「辞書ヒット最大25点（チャンピオン10+スキル15）＜重要閾値30点」とすることで、チャンピオン名が出るたびに重要扱いになるノイズを防ぎつつ、カテゴリ一致やPilot注目（+20）との合算で確実に拾える。
+2. `pilot_focus.json` のような連携ファイルは、存在しない場合に空配列へフォールバックさせることで、片方のツール単体起動時でもエラーなく動作する。
+3. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `node --test` と `npm start` を実行し、点数・理由表示と「Pilot用JSONを書き出す」の動作、および `05_PILOT` 側の型チェック・取り込み動作を確認する。
 
 ---
 
 ## 📅 2026-12-21（月）
+
+### 🎨 【03_SYSTEMS/live_subtitle_translator】翻訳ログから辞書登録まで1画面で完結するUIへ刷新（15:52 JST）
+
+**実装内容**:
+- [`03_SYSTEMS/live_subtitle_translator/public/index.html`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/public/index.html):
+  1. **折りたたみを廃止し1画面の流れに統合**: これまで `<details class="advanced-panel">` 内に隠していた「新しく見つかった単語の登録 & 言い間違いの自動おぼえ」と「単語の確認（合ってる / 直す / 消す）」をメイン画面へ展開し、「1. 字幕をつくる → 2. これまでの字幕と大事な場面のまとめ → 3. 新しく見つかった単語の登録 → 4. 単語の確認」の順で1画面完結にした。
+  2. **翻訳直後の即時更新＆その場登録**: `translateBtn` 実行時に `loadSubtitleLogs()` とあわせて `loadCandidates()` も呼ぶようにし、翻訳直後に未知語候補が即座に並ぶよう改善。さらに候補テーブル各行に「登録」ボタン（`.btn-approve-one`）を追加し、1クリックでその場承認・登録できるようにした。
+  3. **初見向けステップ案内をワークフロー準拠へ更新**: 最上部の「はじめての方へ」を「字幕をつくる → 未知語を登録 → 単語の確認」の3ステップ案内に更新し、次に何をすればよいか画面内で迷わないようにした。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、`npm start` / ブラウザ実機確認は未実施。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 翻訳→未知語抽出→辞書登録のサイクルを回すツールでは、登録UIを折りたたみに隠さず、翻訳実行時のコールバックで候補一覧を即時再取得（`loadCandidates()`）させることで体験が途切れない。
+2. 一括承認だけでなく行単位の「登録」ボタンを併設すると、翻訳直後に1語だけサッと登録したい場面の手間が減る。
+3. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `npm start` を起動し、字幕変換直後に未知語候補が表示され、行の「登録」ボタンから即辞書登録・確認一覧への反映まで通るか確認する。
+
+---
+
+### 📝 【03_SYSTEMS/live_subtitle_translator】READMEへ翻訳ログからの辞書登録手順を追記（15:50 JST）
+
+**実装内容**:
+- [`03_SYSTEMS/live_subtitle_translator/README.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/README.md): 実際のUI表記（`public/index.html`）に合わせて、翻訳ログを元にした辞書登録の方法を初見向けの平易な日本語で追記。
+  1. **翻訳ログの保存先**: `data/subtitle_logs.json`（字幕履歴）、`data/unknown_logs.json`（未知語・誤認識ログ）、`data/lol_dictionary.json`（辞書本体）。
+  2. **候補が出る流れ**: 「字幕にする」実行時に未知語・誤認識が `unknown_logs.json` へ自動記録され、画面の「新しく見つかった単語の登録 & 言い間違いの自動おぼえ」一覧に回数・例文付きで並ぶ流れを説明。
+  3. **画面での承認・登録手順**: 「⚙️ 単語の確認・管理をひらく」を開き、チェックを入れて「チェックした単語をまとめて登録」を押す手順、および「言い間違いを自動でおぼえる」の使い方を記載。
+  4. **単語の確認（合ってる／直す／消す）の使い方**: 3択の操作内容と「まだ確認していない単語だけ表示」フィルタの活用法を記載。
+
+**検証結果**:
+- シェルコマンド未使用制約のため、コマンド実行は未実施。
+- `git commit` / `git push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. READMEの操作手順は、実際のUIラベル（「⚙️ 単語の確認・管理をひらく」「チェックした単語をまとめて登録」等）と完全一致させることで、初見ユーザーが画面上で迷わず操作できる。
+2. `[要検証]` 実際に `起動する.bat` または `npm start` で画面を開き、READMEの手順通りに未知語候補の登録と単語の確認が行えるか確認する。
+
+---
+
+### 🔄 【03_SYSTEMS/live_subtitle_translator】翻訳ツール起動bat文字化け修正のプッシュ済み・PC側pull待ち＆stash対応（15:37 JST）
+
+**状況**:
+- 翻訳ツールの起動 `.bat` 文字化け修正（コミット `88831db`）をリモートへプッシュ済み。
+- 本人のPC側では未反映のため、`git pull` が必要な状態。
+- 本人のPC側で `git stash` している変更分が残っているため、以下の扱いを確認・実施する必要がある。
+
+**PC側での対応手順**:
+1. `git pull` を実行して `88831db` を取り込む。
+2. `git stash` した分の扱い：
+   - 必要な変更が残っている場合は `git stash pop`（または `git stash apply`）で復元し、競合があれば解消する。
+   - 不要・破棄してよい変更であれば `git stash drop` で整理する。
+
+**備考**:
+- `[要検証]` 本人PC側で `git pull` 実施後、起動 `.bat` の文字化けが解消されているか、および `stash` 分の扱いに漏れがないか確認する。
+
+---
 
 ### 🎨 【03_SYSTEMS/live_subtitle_translator】字幕翻訳ツール画面の初心者向けUI/UX改善（14:24 JST）
 

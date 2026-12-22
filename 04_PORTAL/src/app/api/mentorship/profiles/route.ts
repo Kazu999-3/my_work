@@ -6,6 +6,13 @@ import { findOrCreatePlayer } from '../../../../lib/playerCoins';
 import { sendErrorNotification } from '../../../../lib/discordNotify';
 import { notifyNewMentorshipProfile, syncMentorshipDashboard } from '../../../../lib/discordMentorship';
 import { autoCloseExpiredMentorshipMatches } from '../../../../lib/mentorshipAutoClose';
+import {
+  processExpiredPupilListings,
+  getPupilListingExpiryStatus,
+  formatPupilFreshnessLabel,
+  buildConfirmExtensionPayload,
+  buildRepublishPayload,
+} from '../../../../lib/mentorshipListingExpiry';
 
 import { getPlayerTier, ExperienceTier } from '../../../../lib/playerTier';
 import { MENTORSHIP_FIRST_PROFILE_BONUS_COINS } from '../../../../lib/constants/rewards';
@@ -18,6 +25,9 @@ export interface MentorshipProfile {
   discord_id: string;
   player_name: string;
   role_type: 'PUPIL' | 'MENTOR';
+  freshness_label?: string | null;
+  expiry_remaining_days?: number | null;
+  is_expiring_soon?: boolean;
   lanes: string[];
   champions: string[];
   current_rank: string;
@@ -129,6 +139,11 @@ export async function GET(request: Request) {
       console.warn('[mentorship/profiles] autoClose warning:', err);
     });
 
+    // 掲載期限（最終確認から30日超）を過ぎた弟子カードを PAUSED へ移行
+    await processExpiredPupilListings().catch((err) => {
+      console.warn('[mentorship/profiles] pupilExpiry warning:', err);
+    });
+
     const { searchParams } = new URL(request.url);
     const roleType = searchParams.get('roleType'); // 'PUPIL' | 'MENTOR' | null
     const lane = searchParams.get('lane'); // 'TOP' | 'JUNGLE' | 'MID' | 'BOT' | 'SUPPORT' | null
@@ -202,6 +217,8 @@ export async function GET(request: Request) {
         if (p.discord_id) {
           pTierInfo = await resolvePlayerTier(p.discord_id, p.player_name);
         }
+        const expiryStatus = getPupilListingExpiryStatus(p);
+        const freshnessLabel = formatPupilFreshnessLabel(p);
         return {
           ...p,
           tags: sanitizeMentorshipTags(p.tags),
@@ -214,6 +231,9 @@ export async function GET(request: Request) {
           days_since_last_match: pTierInfo?.daysAgo ?? null,
           latest_rank: pTierInfo?.highestRank || p.current_rank,
           is_inactive: p.status === 'PAUSED' || (pTierInfo?.daysAgo !== null && pTierInfo?.daysAgo !== undefined && pTierInfo.daysAgo > 60) || pTierInfo?.isActive === false,
+          freshness_label: freshnessLabel,
+          expiry_remaining_days: expiryStatus.isTarget ? expiryStatus.remainingDays : null,
+          is_expiring_soon: expiryStatus.isTarget ? expiryStatus.needsReminder : false,
         };
       })
     );
@@ -525,6 +545,55 @@ export async function POST(request: Request) {
       userId: session?.discordId,
       userName: session?.displayName,
     }).catch(() => {});
+    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH: 弟子カードの掲載延長（「まだ探してます」）または PAUSED からの再掲載（OPEN復帰＋期限リセット）
+ */
+export async function PATCH(request: Request) {
+  let session: any = null;
+  try {
+    session = await getAuthSession();
+    const effectiveDiscordId = session?.discordId;
+    const isAdmin = Boolean(session?.isAdmin || effectiveDiscordId === '697220229964759130');
+
+    if (!effectiveDiscordId && !isAdmin) {
+      return NextResponse.json({ ok: false, error: '認証が必要です。' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { id, action } = body as { id?: string; action?: 'confirm' | 'republish' };
+    if (!id || (action !== 'confirm' && action !== 'republish')) {
+      return NextResponse.json({ ok: false, error: 'id と action (confirm | republish) が必要です。' }, { status: 400 });
+    }
+
+    const payload = action === 'republish' ? buildRepublishPayload() : buildConfirmExtensionPayload();
+
+    let updateQuery = supabase
+      .from('mentorship_profiles')
+      .update(payload)
+      .eq('id', id);
+
+    if (!isAdmin && effectiveDiscordId) {
+      updateQuery = updateQuery.eq('discord_id', effectiveDiscordId);
+    }
+
+    const { data, error } = await updateQuery.select().single();
+    if (error) throw error;
+
+    syncMentorshipDashboard().catch((e) =>
+      console.warn('[mentorship/profiles] Discord dashboard sync on patch failed:', e)
+    );
+
+    return NextResponse.json({
+      ok: true,
+      profile: data,
+      freshness_label: formatPupilFreshnessLabel(data),
+    });
+  } catch (err: any) {
+    console.error('[mentorship/profiles] PATCH error:', err);
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
   }
 }

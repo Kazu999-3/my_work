@@ -117,6 +117,11 @@ export function MentorshipCard({
                 <span>募集中</span>
               </span>
             )}
+            {!isMentor && profile.freshness_label && (
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-subtle text-muted border border-border">
+                {profile.freshness_label}
+              </span>
+            )}
           </div>
 
           {/* 編集・削除ボタン（本人または管理者の場合） */}

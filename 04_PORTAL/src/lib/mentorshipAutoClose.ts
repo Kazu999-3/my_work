@@ -1,5 +1,6 @@
 import { supabaseAdmin as supabase } from './supabaseAdmin';
 import { syncMentorshipDashboard, notifyMentorshipThreadDisband } from './discordMentorship';
+import { buildReopenFromMatchPayload } from './mentorshipListingExpiry';
 
 const GRACE_PERIOD_DAYS = 7;
 let lastCheckTime = 0;
@@ -143,11 +144,11 @@ export async function autoCloseExpiredMentorshipMatches(force = false): Promise<
       }
     }
 
-    // 解散された参加者のプロフィールステータスを OPEN に復帰
+    // 解散された参加者のプロフィールステータスを OPEN に復帰（復帰直後の即期限切れ防止のため updated_at も明示更新）
     if (allProfileIdsToOpen.size > 0) {
       await supabase
         .from('mentorship_profiles')
-        .update({ status: 'OPEN' })
+        .update(buildReopenFromMatchPayload(nowDate))
         .in('id', Array.from(allProfileIdsToOpen));
     }
 
