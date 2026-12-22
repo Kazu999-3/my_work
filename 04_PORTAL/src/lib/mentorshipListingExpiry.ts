@@ -96,6 +96,10 @@ export function formatPupilFreshnessLabel(
   const status = getPupilListingExpiryStatus(profile, now);
   if (!status.isTarget) return null;
 
+  const graceEnd = PUPIL_LISTING_MIGRATION_START.getTime() + PUPIL_LISTING_MIGRATION_GRACE_DAYS * DAY_MS;
+  if (status.confirmedAt && new Date(status.confirmedAt).getTime() < PUPIL_LISTING_MIGRATION_START.getTime() && now.getTime() <= graceEnd) {
+    return `あと${Math.ceil((graceEnd - now.getTime()) / DAY_MS)}日で掲載終了`;
+  }
   if (status.remainingDays <= 7) {
     return `あと${status.remainingDays}日で掲載終了`;
   }
