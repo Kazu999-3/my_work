@@ -1,5 +1,54 @@
 ## 📅 2026-12-23（水）
 
+### 🔧 【03_SYSTEMS/live_subtitle_translator】長時間動画の時間チャンク分割収集＆途中再開対応（02:01 JST）
+
+**背景・課題**:
+- 数時間の配信アーカイブ等の長時間動画では1セッションの字幕が膨大になり、一括でのAIダイジェスト処理や途中中断からの再開が困難だった。
+
+**実装内容**:
+- [`03_SYSTEMS/live_subtitle_translator/KNOWLEDGE_EXTRACTION_SPEC.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/KNOWLEDGE_EXTRACTION_SPEC.md):
+  - 時間チャンク分割収集（デフォルト30分単位）と処理済みチャンク記録・途中再開仕様を追記。
+- [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs):
+  - `segmentTimeChunks()`（30分等の時間チャンク分割＋`processedChunkIds`による処理済み判定）と `buildChunkedAiDigestPayload()`（`knowledge-digest-chunked/v1` 出力、未処理チャンクのみ抽出）を追加。
+- [`03_SYSTEMS/live_subtitle_translator/server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs):
+  - `GET /api/subtitles/ai-digest?mode=chunked&chunkMinutes=30` 対応、`POST /api/subtitles/chunks/mark-processed`（`data/chunk_progress.json` へ記録）、`DELETE /api/subtitles/chunks/progress` を追加。
+- [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs):
+  - `segmentTimeChunks` / `buildChunkedAiDigestPayload` のユニットテスト2件を追加。
+
+**検証結果**:
+- シェルコマンド禁止制約のため、`node --test` / `git commit` / `push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 長時間動画の字幕は開始時刻基準の固定時間チャンク（30分単位）に分割し、チャンクID（`chunk-1`, `chunk-2`, ...）をキーに処理済み状態を永続化することで、中断しても未処理チャンクから安全に再開できる。
+2. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `node --test knowledgeCollector.test.mjs` を実行し、全テスト通過と `?mode=chunked` の出力を確認する。
+
+---
+
+### 🔧 【03_SYSTEMS/live_subtitle_translator】ナレッジ抽出の再設計（文脈ブロック化＋ビルド/マッチアップ/判断理由分類＋AIダイジェスト）（02:00 JST）
+
+**背景・課題**:
+- キーワード点数選別だけでは「なぜその選択をしたか（判断理由）」が抽出できず、翻訳誤りも混ざる問題があった。
+- 外部の有料APIや新規無料キーを使わず、既存の `agy/Gemini枠` や `05_PILOT` AIレビュー枠で無理なく回る構成が求められた。
+
+**実装内容**:
+- [`03_SYSTEMS/live_subtitle_translator/KNOWLEDGE_EXTRACTION_SPEC.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/KNOWLEDGE_EXTRACTION_SPEC.md):
+  - Stage 1（ローカル決定論的処理：トピック分類・文脈ブロック化・原文/翻訳文併記）と Stage 2（`agy/Gemini枠` 等での翻訳誤り補正・3カテゴリ分類・要約）の2段階ハイブリッド設計を策定。
+- [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.mjs):
+  - `classifyKnowledgeTopic()`（`build` / `matchup` / `decision_reason` 判定）、`buildContextBlocks()`（近接文脈の統合＋原文/翻訳文保持）、`buildAiDigestPayload()`（`knowledge-digest/v1` 出力）を追加。
+- [`03_SYSTEMS/live_subtitle_translator/server.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/server.mjs):
+  - `GET /api/subtitles/ai-digest` エンドポイントを追加。
+- [`03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/live_subtitle_translator/knowledgeCollector.test.mjs):
+  - `classifyKnowledgeTopic` / `buildContextBlocks` / `buildAiDigestPayload` のユニットテスト3件を追加。
+
+**検証結果**:
+- シェルコマンド禁止制約のため、`node --test` / `git commit` / `push` は未実施。
+
+**再利用可能な3行ナレッジ**:
+1. 単発字幕のキーワード採点ではなく、前後文脈を統合した「文脈ブロック」に原文（`originalText`）を併記して渡すことで、AI側が翻訳誤りを補正しつつ判断理由を要約できる。
+2. `[要検証]` `03_SYSTEMS/live_subtitle_translator` で `node --test knowledgeCollector.test.mjs` を実行し、全テスト通過と `GET /api/subtitles/ai-digest` の出力を確認する。
+
+---
+
 ### 🔧 【03_SYSTEMS/live_subtitle_translator】字幕翻訳ナレッジ収集の重複除外 ＆ テスト新仕様対応（01:50 JST）
 
 **背景**:

@@ -32,6 +32,9 @@ import {
   segmentMatches,
   buildPilotKnowledgeExport,
   formatMatchesAsText,
+  buildAiDigestPayload,
+  segmentTimeChunks,
+  buildChunkedAiDigestPayload,
 } from './knowledgeCollector.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +42,7 @@ const DICT_PATH = path.resolve(__dirname, 'data/lol_dictionary.json');
 const LOGS_PATH = path.resolve(__dirname, 'data/unknown_logs.json');
 const SUBTITLE_LOGS_PATH = path.resolve(__dirname, 'data/subtitle_logs.json');
 const PILOT_FOCUS_PATH = path.resolve(__dirname, 'data/pilot_focus.json');
+const CHUNK_PROGRESS_PATH = path.resolve(__dirname, 'data/chunk_progress.json');
 // Chrome拡張+Pythonサーバー(server.py)が同じフォルダに書く実ログ
 const EXT_UNKNOWN_PATH = path.resolve(__dirname, 'unknown_terms.jsonl');
 const EXT_SUBTITLE_PATH = path.resolve(__dirname, 'subtitle_logs.jsonl');
@@ -96,6 +100,22 @@ async function loadPilotFocus() {
 
 async function saveSubtitleLogs(logs) {
   await writeFile(SUBTITLE_LOGS_PATH, `${JSON.stringify(logs, null, 2)}\n`, 'utf-8');
+}
+
+async function loadChunkProgress() {
+  try {
+    const parsed = JSON.parse(await readFile(CHUNK_PROGRESS_PATH, 'utf-8'));
+    return {
+      processedChunkIds: Array.isArray(parsed?.processedChunkIds) ? parsed.processedChunkIds : [],
+      updatedAt: parsed?.updatedAt || null,
+    };
+  } catch {
+    return { processedChunkIds: [], updatedAt: null };
+  }
+}
+
+async function saveChunkProgress(state) {
+  await writeFile(CHUNK_PROGRESS_PATH, `${JSON.stringify(state, null, 2)}\n`, 'utf-8');
 }
 
 function formatTimeLabel(date) {
@@ -349,6 +369,62 @@ export function createAppServer() {
           'Content-Disposition': 'attachment; filename="pilot_knowledge.json"',
         });
         res.end(`${JSON.stringify(payload, null, 2)}\n`);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/subtitles/ai-digest') {
+        const mode = url.searchParams.get('mode') || 'match';
+        const chunkMinutes = Number(url.searchParams.get('chunkMinutes') || 30);
+        const includeProcessed = url.searchParams.get('includeProcessed') === '1';
+
+        const [logs, data, pilot, progress] = await Promise.all([
+          loadSubtitleLogs(),
+          loadDictionaryData(DICT_PATH),
+          loadPilotFocus(),
+          loadChunkProgress(),
+        ]);
+        const dictIndex = buildDictionaryIndex(data.entries);
+        const annotated = annotateLogs(logs, {
+          dictIndex,
+          pilot,
+          classifyFn: classifyImportantSubtitle,
+        });
+
+        if (mode === 'chunked' || url.searchParams.has('chunkMinutes')) {
+          const chunks = segmentTimeChunks(annotated, {
+            chunkMinutes,
+            processedChunkIds: progress.processedChunkIds,
+          });
+          const payload = buildChunkedAiDigestPayload(chunks, { includeProcessed });
+          sendJson(res, 200, payload);
+          return;
+        }
+
+        const matches = segmentMatches(annotated);
+        const payload = buildAiDigestPayload(matches);
+        sendJson(res, 200, payload);
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/subtitles/chunks/mark-processed') {
+        const body = await readJsonBody(req);
+        const incoming = Array.isArray(body?.chunkIds)
+          ? body.chunkIds
+          : body?.chunkId
+            ? [body.chunkId]
+            : [];
+        const progress = await loadChunkProgress();
+        const merged = [...new Set([...progress.processedChunkIds, ...incoming.map(String)])];
+        const nextState = { processedChunkIds: merged, updatedAt: new Date().toISOString() };
+        await saveChunkProgress(nextState);
+        sendJson(res, 200, nextState);
+        return;
+      }
+
+      if (req.method === 'DELETE' && pathname === '/api/subtitles/chunks/progress') {
+        const nextState = { processedChunkIds: [], updatedAt: new Date().toISOString() };
+        await saveChunkProgress(nextState);
+        sendJson(res, 200, nextState);
         return;
       }
 

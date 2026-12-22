@@ -335,3 +335,195 @@ export function formatMatchesAsText(matches) {
   }
   return blocks.join('\n\n');
 }
+
+const TOPIC_PATTERNS = {
+  build: /(ビルド|アイテム|ルーン|ブーツ|靴|積む|買う|購入|完成|コア|パワースパイク|素材|スキル上げ|オーダー|build|item|rune|boots|buy|spike|core)/i,
+  matchup: /(マッチアップ|対面|相性|有利|不利|カウンター|レーン戦|トレード|ハラス|キルライン|レベル先行|matchup|lane|counter|trade|harass|winning|losing)/i,
+  decision_reason: /(から|ので|ため|理由|判断|なぜ|だから|べき|優先|狙う|避ける|我慢|待|because|since|so that|reason|decide|instead|should|avoid|if )/i,
+};
+
+/**
+ * 字幕テキスト（翻訳文＋原文）からトピック（build / matchup / decision_reason）を判定する。
+ * @param {string} translatedText
+ * @param {string} [originalText]
+ * @returns {{ topics: string[], hasReasonSignal: boolean }}
+ */
+export function classifyKnowledgeTopic(translatedText, originalText = '') {
+  const combined = `${translatedText || ''} ${originalText || ''}`.trim();
+  const topics = [];
+  if (TOPIC_PATTERNS.build.test(combined)) topics.push('build');
+  if (TOPIC_PATTERNS.matchup.test(combined)) topics.push('matchup');
+  const hasReasonSignal = TOPIC_PATTERNS.decision_reason.test(combined);
+  if (hasReasonSignal) topics.push('decision_reason');
+  return { topics, hasReasonSignal };
+}
+
+/**
+ * 重要項目またはトピック該当項目の前後文脈を統合し、重複のない文脈ブロックを生成する。
+ * 原文(originalText)と翻訳文(translatedText)を両方保持し、AIによる誤訳補正を可能にする。
+ */
+export function buildContextBlocks(annotatedLogs, { window = CONTEXT_WINDOW } = {}) {
+  const list = Array.isArray(annotatedLogs) ? annotatedLogs : [];
+  const ranges = [];
+  for (let i = 0; i < list.length; i++) {
+    const entry = list[i];
+    const topicInfo = classifyKnowledgeTopic(entry.translatedText, entry.originalText);
+    const isTarget = Boolean(entry.isImportant) || topicInfo.topics.length > 0;
+    if (!isTarget) continue;
+    const start = Math.max(0, i - window);
+    const end = Math.min(list.length - 1, i + window);
+    if (ranges.length > 0 && start <= ranges[ranges.length - 1].end + 1) {
+      const prev = ranges[ranges.length - 1];
+      prev.end = Math.max(prev.end, end);
+      prev.anchorIndices.push(i);
+    } else {
+      ranges.push({ start, end, anchorIndices: [i] });
+    }
+  }
+
+  return ranges.map((r, idx) => {
+    const slice = list.slice(r.start, r.end + 1);
+    const topicSet = new Set();
+    const champSet = new Set();
+    let maxScore = 0;
+    for (const e of slice) {
+      const t = classifyKnowledgeTopic(e.translatedText, e.originalText);
+      for (const topic of t.topics) topicSet.add(topic);
+      for (const c of e.champions || []) champSet.add(c);
+      if (typeof e.score === 'number' && e.score > maxScore) maxScore = e.score;
+    }
+    return {
+      blockId: `block-${idx + 1}`,
+      startedAt: slice[0]?.timestamp || null,
+      endedAt: slice[slice.length - 1]?.timestamp || null,
+      topics: [...topicSet],
+      champions: [...champSet],
+      maxScore,
+      lines: slice.map((e) => ({
+        timeLabel: e.timeLabel || e.timestamp || '',
+        translatedText: e.translatedText || '',
+        originalText: e.originalText || '',
+      })),
+    };
+  });
+}
+
+const AI_DIGEST_PROMPT_INSTRUCTION = [
+  '以下の字幕文脈ブロックを読み、各ブロックについて:',
+  '1) 原文(originalText)と前後文脈を踏まえて翻訳誤りがあれば自然なLoL日本語に補正する',
+  '2) 「ビルド」「マッチアップ」「判断理由」に分類する（雑談や無関係な発話は除外）',
+  '3) 「【状況】→【判断/行動】→【理由/根拠】」の形式で1〜2文に要約する',
+].join('\n');
+
+/**
+ * agy/Gemini枠やPilot側AIレビューにそのまま渡せる知識ダイジェスト(knowledge-digest/v1)を生成する。
+ */
+export function buildAiDigestPayload(matches, { generatedAt = new Date().toISOString(), window = CONTEXT_WINDOW } = {}) {
+  const digestMatches = (matches || []).map((m) => {
+    const blocks = buildContextBlocks(m.entries || [], { window });
+    return {
+      index: m.index,
+      startedAt: m.startedAt,
+      endedAt: m.endedAt,
+      blockCount: blocks.length,
+      blocks,
+    };
+  });
+
+  return {
+    schema: 'knowledge-digest/v1',
+    source: 'live_subtitle_translator',
+    generatedAt,
+    promptInstruction: AI_DIGEST_PROMPT_INSTRUCTION,
+    matches: digestMatches,
+  };
+}
+
+export const DEFAULT_CHUNK_MINUTES = 30;
+
+/**
+ * 長時間動画の字幕ログを時間チャンク（デフォルト30分単位）に分割する。
+ * 処理済みチャンクID一覧を渡すことで、各チャンクに processed フラグを付与する。
+ */
+export function segmentTimeChunks(
+  annotatedLogs,
+  { chunkMinutes = DEFAULT_CHUNK_MINUTES, processedChunkIds = [] } = {},
+) {
+  const list = Array.isArray(annotatedLogs) ? annotatedLogs : [];
+  if (list.length === 0) return [];
+
+  const chunkMs = Math.max(1, Number(chunkMinutes) || DEFAULT_CHUNK_MINUTES) * 60 * 1000;
+  const processedSet = new Set(Array.isArray(processedChunkIds) ? processedChunkIds : []);
+  const chunksMap = new Map();
+  let baseTime = null;
+  let lastChunkIndex = 1;
+
+  for (const entry of list) {
+    const t = Date.parse(entry.timestamp || '');
+    const valid = Number.isFinite(t);
+    if (valid && baseTime === null) baseTime = t;
+
+    const chunkIndex =
+      valid && baseTime !== null ? Math.floor(Math.max(0, t - baseTime) / chunkMs) + 1 : lastChunkIndex;
+    lastChunkIndex = chunkIndex;
+
+    if (!chunksMap.has(chunkIndex)) {
+      chunksMap.set(chunkIndex, []);
+    }
+    chunksMap.get(chunkIndex).push(entry);
+  }
+
+  return [...chunksMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([chunkIndex, entries]) => {
+      const chunkId = `chunk-${chunkIndex}`;
+      const importantCount = entries.filter((e) => e.isImportant).length;
+      return {
+        chunkIndex,
+        chunkId,
+        startedAt: entries[0]?.timestamp || null,
+        endedAt: entries[entries.length - 1]?.timestamp || null,
+        totalCount: entries.length,
+        importantCount,
+        processed: processedSet.has(chunkId),
+        entries,
+      };
+    });
+}
+
+/**
+ * 時間チャンク単位で文脈ブロックとAIダイジェスト(knowledge-digest-chunked/v1)を生成する。
+ * デフォルトでは未処理チャンクのみを対象とし、途中再開に対応する。
+ */
+export function buildChunkedAiDigestPayload(
+  chunks,
+  { generatedAt = new Date().toISOString(), window = CONTEXT_WINDOW, includeProcessed = false } = {},
+) {
+  const allChunks = Array.isArray(chunks) ? chunks : [];
+  const processedCount = allChunks.filter((c) => c.processed).length;
+  const targetChunks = includeProcessed ? allChunks : allChunks.filter((c) => !c.processed);
+
+  const digestChunks = targetChunks.map((c) => {
+    const blocks = buildContextBlocks(c.entries || [], { window });
+    return {
+      chunkId: c.chunkId,
+      chunkIndex: c.chunkIndex,
+      startedAt: c.startedAt,
+      endedAt: c.endedAt,
+      processed: Boolean(c.processed),
+      blockCount: blocks.length,
+      blocks,
+    };
+  });
+
+  return {
+    schema: 'knowledge-digest-chunked/v1',
+    source: 'live_subtitle_translator',
+    generatedAt,
+    promptInstruction: AI_DIGEST_PROMPT_INSTRUCTION,
+    totalChunks: allChunks.length,
+    processedCount,
+    pendingCount: allChunks.length - processedCount,
+    chunks: digestChunks,
+  };
+}
