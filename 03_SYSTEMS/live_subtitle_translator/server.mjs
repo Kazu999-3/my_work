@@ -24,6 +24,7 @@ import { suggestDictionaryCandidates } from './unknownLogAnalyzer.mjs';
 import {
   classifyImportantSubtitle,
 } from './importantSubtitleFilter.mjs';
+import { parseUnknownTermsJsonl, parseSubtitleJsonl } from './extensionLogBridge.mjs';
 import {
   buildDictionaryIndex,
   scoreSubtitle,
@@ -38,18 +39,23 @@ const DICT_PATH = path.resolve(__dirname, 'data/lol_dictionary.json');
 const LOGS_PATH = path.resolve(__dirname, 'data/unknown_logs.json');
 const SUBTITLE_LOGS_PATH = path.resolve(__dirname, 'data/subtitle_logs.json');
 const PILOT_FOCUS_PATH = path.resolve(__dirname, 'data/pilot_focus.json');
+// Chrome拡張+Pythonサーバー(server.py)が同じフォルダに書く実ログ
+const EXT_UNKNOWN_PATH = path.resolve(__dirname, 'unknown_terms.jsonl');
+const EXT_SUBTITLE_PATH = path.resolve(__dirname, 'subtitle_logs.jsonl');
 const INDEX_HTML_PATH = path.resolve(__dirname, 'public/index.html');
 const OBS_HTML_PATH = path.resolve(__dirname, 'public/obs.html');
 const PORT = Number(process.env.PORT || 3456);
 
 async function loadUnknownLogs() {
+  let logs = [];
   try {
-    const raw = await readFile(LOGS_PATH, 'utf-8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+    const parsed = JSON.parse(await readFile(LOGS_PATH, 'utf-8'));
+    if (Array.isArray(parsed)) logs = parsed;
+  } catch { /* なし */ }
+  try {
+    logs = logs.concat(parseUnknownTermsJsonl(await readFile(EXT_UNKNOWN_PATH, 'utf-8')));
+  } catch { /* 拡張ログなし */ }
+  return logs;
 }
 
 async function saveUnknownLogs(logs) {
@@ -57,13 +63,15 @@ async function saveUnknownLogs(logs) {
 }
 
 async function loadSubtitleLogs() {
+  let logs = [];
   try {
-    const raw = await readFile(SUBTITLE_LOGS_PATH, 'utf-8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+    const parsed = JSON.parse(await readFile(SUBTITLE_LOGS_PATH, 'utf-8'));
+    if (Array.isArray(parsed)) logs = parsed;
+  } catch { /* なし */ }
+  try {
+    logs = logs.concat(parseSubtitleJsonl(await readFile(EXT_SUBTITLE_PATH, 'utf-8')));
+  } catch { /* 拡張ログなし */ }
+  return logs;
 }
 
 async function loadPilotFocus() {

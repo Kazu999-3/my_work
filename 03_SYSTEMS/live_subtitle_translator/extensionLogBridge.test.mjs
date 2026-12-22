@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseUnknownTermsJsonl, parseSubtitleJsonl } from './extensionLogBridge.mjs';
+
+test('unknown_terms.jsonl を未知語ログ形式へ変換する', () => {
+  const raw = '{"ts":1,"en":"Zyra uses Stranglethorns","ja":"ザイラ","unknown":["Stranglethorns"]}\n壊れた行\n{"ts":2,"en":"GG","ja":"GG","unknown":[]}';
+  const logs = parseUnknownTermsJsonl(raw);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].term, 'Stranglethorns');
+  assert.equal(logs[0].context, 'Zyra uses Stranglethorns');
+});
+
+test('subtitle_logs.jsonl を字幕ログ形式へ変換する', () => {
+  const logs = parseSubtitleJsonl('{"ts":1700000000,"en":"dragon in 30","ja":"ドラゴン30秒"}');
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].originalText, 'dragon in 30');
+  assert.equal(logs[0].translatedText, 'ドラゴン30秒');
+});

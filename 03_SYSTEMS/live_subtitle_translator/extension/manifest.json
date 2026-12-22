@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "LoL Live Subtitle Translator (Local)",
+  "version": "1.0.0",
+  "description": "YouTube・Twitchの海外LoL配信音声をローカルサーバー(faster-whisper + Argos Translate)へ送信し、リアルタイム日本語字幕を動画上にオーバーレイ表示します。",
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.twitch.tv/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LoL Live Subtitle Translator"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.twitch.tv/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "overlay.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

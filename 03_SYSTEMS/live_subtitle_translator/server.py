@@ -1,0 +1,933 @@
+#!/usr/bin/env python3
+"""
+LoL海外配信リアルタイム日本語字幕サーバー (完全ローカル・APIトークン不要)
+
+概要:
+- Chrome拡張 (tabCapture + Offscreen Web Audio) から WebSocket 経由で 16kHz モノラル PCM 音声を受信
+- faster-whisper (既定: small / CPU int8) で英語音声をリアルタイム文字起こし
+- glossary.json (LoL用語集) で翻訳前の用語正規化・プレースホルダ保護を実施
+- Argos Translate でローカル英→日翻訳を実行し、翻訳後に用語復元・誤訳補正を適用
+- 原文 (original) と訳文 (translated) を JSON でクライアントへ返却
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import math
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import numpy as np
+
+# PyTorch 2.6+ では torch.load の既定値が weights_only=True に変更されており、
+# Argos Translate が内部で使用する stanza の旧形式チェックポイント (combined.pt) が
+# UnpicklingError で落ちるため、未指定時は weights_only=False を補完する。
+try:
+    import torch
+
+    _orig_torch_load = torch.load
+
+    def _patched_torch_load(*args: Any, **kwargs: Any) -> Any:
+        # stanza が weights_only=True を明示指定してくるため、常に False に上書きする
+        kwargs["weights_only"] = False
+        return _orig_torch_load(*args, **kwargs)
+
+    torch.load = _patched_torch_load
+except ImportError:
+    pass
+
+BASE_DIR = Path(__file__).resolve().parent
+DEFAULT_CONFIG_PATH = BASE_DIR / "config.json"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger("live_subtitle_server")
+
+# BGM・効果音のみの区間で Whisper が出力しやすい定型ハルシネーション（完全一致で除外）
+WHISPER_HALLUCINATION_PHRASES = {
+    "thank you for watching",
+    "thank you for watching.",
+    "thank you for watching!",
+    "thanks for watching",
+    "thanks for watching.",
+    "thanks for watching!",
+    "please subscribe",
+    "like and subscribe",
+    "subtitles by the amara.org community",
+    "amara.org",
+    "you",
+    "bye.",
+}
+
+
+def deep_merge_dict(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    """デフォルト設定辞書にユーザー設定を再帰マージする。"""
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge_dict(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def load_config(config_path: Path) -> Dict[str, Any]:
+    """設定ファイル (config.json) を読み込む。未指定項目は既定値で補完する。"""
+    default_config: Dict[str, Any] = {
+        "server": {
+            "host": "127.0.0.1",
+            "port": 8765,
+        },
+        "whisper": {
+            "model_size": "small",
+            "device": "cpu",
+            "compute_type": "int8",
+            "cpu_threads": 4,
+            "language": "en",
+            "beam_size": 2,
+            "vad_filter": True,
+            "min_silence_duration_ms": 350,
+            "no_speech_threshold": 0.6,
+            "log_prob_threshold": -1.0,
+            "compression_ratio_threshold": 2.4,
+            "initial_prompt": (
+                "League of Legends live stream commentary. "
+                "Baron, Elder Dragon, Rift Herald, Voidgrubs, Scuttle, Gank, "
+                "Invade, Dive, Split Push, Slow Push, Freeze, Priority, Roam."
+            ),
+        },
+        "audio": {
+            "sample_rate": 16000,
+            "min_chunk_duration_sec": 1.6,
+            "chunk_duration_sec": 3.2,
+            "overlap_duration_sec": 0.3,
+            "trailing_silence_sec": 0.35,
+            "silence_rms_threshold": 0.007,
+            "max_pending_chunks": 3,
+        },
+        "translation": {
+            "source_lang": "en",
+            "target_lang": "ja",
+            "glossary_path": "glossary.json",
+            "auto_install_argos_model": False,
+        },
+    }
+
+    if not config_path.exists():
+        logger.warning("設定ファイルが見つからないため既定値を使用します: %s", config_path)
+        return default_config
+
+    with config_path.open("r", encoding="utf-8") as f:
+        user_config = json.load(f)
+    return deep_merge_dict(default_config, user_config)
+
+
+class GlossaryProcessor:
+    """
+    LoL用語集 (glossary.json) を読み込み、翻訳前後の置換を担うクラス。
+
+    1. 翻訳前 (preprocess):
+       - 略称・口語 (pre_aliases) および正式英語名を長い語句から優先マッチ
+       - Argos Translate が固有名詞を直訳（例: Baron -> 男爵）しないようプレースホルダ <<G001>> に置換
+    2. 翻訳後 (postprocess):
+       - プレースホルダ <<G001>>（空白や全角括弧の揺れも吸収）を日本語正式名へ復元
+       - 未置換のまま残った英語用語の日本語置換を実行
+       - post_replacements による表記揺れ・誤訳補正（例: ライアンドリーの苦悶 -> ライアンドリーの仮面）を適用
+    """
+
+    def __init__(self, glossary_path: Path) -> None:
+        self.glossary_path = glossary_path
+        self.en_to_ja: Dict[str, str] = {}
+        self.pre_aliases: Dict[str, str] = {}
+        self.post_replacements: Dict[str, str] = {}
+        self._compiled_pre_patterns: List[Tuple[re.Pattern[str], str]] = []
+        self._compiled_post_en_patterns: List[Tuple[re.Pattern[str], str]] = []
+        self._sorted_post_ja_pairs: List[Tuple[str, str]] = []
+        self._load()
+
+    @staticmethod
+    def _build_word_pattern(term: str) -> re.Pattern[str]:
+        escaped = re.escape(term)
+        return re.compile(rf"(?<![A-Za-z0-9_]){escaped}(?![A-Za-z0-9_])", re.IGNORECASE)
+
+    def _load(self) -> None:
+        if not self.glossary_path.exists():
+            logger.warning("用語集ファイルが見つかりません: %s", self.glossary_path)
+            return
+
+        with self.glossary_path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        for section in ("champions", "items", "terms"):
+            entries = data.get(section, {})
+            if isinstance(entries, dict):
+                for en_term, ja_term in entries.items():
+                    self.en_to_ja[str(en_term).strip()] = str(ja_term).strip()
+
+        raw_aliases = data.get("pre_aliases", {})
+        if isinstance(raw_aliases, dict):
+            for alias, canonical in raw_aliases.items():
+                self.pre_aliases[str(alias).strip()] = str(canonical).strip()
+
+        raw_post = data.get("post_replacements", {})
+        if isinstance(raw_post, dict):
+            for wrong_ja, correct_ja in raw_post.items():
+                self.post_replacements[str(wrong_ja)] = str(correct_ja)
+
+        # 正式用語＋エイリアスを統合し、文字数の長い順にソート（部分一致の二重置換を防止）
+        combined_en_to_ja: Dict[str, str] = dict(self.en_to_ja)
+        case_lookup = {k.lower(): v for k, v in self.en_to_ja.items()}
+        for alias, canonical in self.pre_aliases.items():
+            ja_target = case_lookup.get(canonical.lower())
+            if ja_target:
+                combined_en_to_ja[alias] = ja_target
+
+        sorted_en_items = sorted(
+            combined_en_to_ja.items(),
+            key=lambda kv: len(kv[0]),
+            reverse=True,
+        )
+        self._compiled_pre_patterns = [
+            (self._build_word_pattern(en_term), ja_term)
+            for en_term, ja_term in sorted_en_items
+            if en_term
+        ]
+        self._compiled_post_en_patterns = list(self._compiled_pre_patterns)
+        self._sorted_post_ja_pairs = sorted(
+            self.post_replacements.items(),
+            key=lambda kv: len(kv[0]),
+            reverse=True,
+        )
+
+        logger.info(
+            "LoL用語集をロードしました: 基本用語 %d件 / エイリアス %d件 / 翻訳後補正 %d件",
+            len(self.en_to_ja),
+            len(self.pre_aliases),
+            len(self.post_replacements),
+        )
+
+    def preprocess(self, text: str) -> Tuple[str, Dict[str, str]]:
+        """翻訳前に英語固有名詞・LoL用語をプレースホルダへ退避する。"""
+        if not text or not self._compiled_pre_patterns:
+            return text, {}
+
+        token_map: Dict[str, str] = {}
+        counter = 0
+        working = text
+
+        for pattern, ja_term in self._compiled_pre_patterns:
+            if not pattern.search(working):
+                continue
+
+            def _replacer(_match: re.Match[str], target_ja: str = ja_term) -> str:
+                nonlocal counter
+                counter += 1
+                key = f"G{counter:03d}"
+                token_map[key] = target_ja
+                return f"<<{key}>>"
+
+            working = pattern.sub(_replacer, working)
+
+        return working, token_map
+
+    def postprocess(self, translated_text: str, token_map: Dict[str, str]) -> str:
+        """翻訳後にプレースホルダ復元・残存英語置換・誤訳補正を適用する。"""
+        if not translated_text:
+            return translated_text
+
+        result = translated_text
+
+        # 1. プレースホルダ復元（翻訳器による全角括弧化や空白挿入も吸収）
+        if token_map:
+            placeholder_re = re.compile(
+                r"[<＜\[\(【\{]{0,2}\s*G(\d{3})\s*[>＞\]\)】\}]{0,2}",
+                re.IGNORECASE,
+            )
+
+            def _restore(match: re.Match[str]) -> str:
+                key = f"G{match.group(1)}"
+                return token_map.get(key, match.group(0))
+
+            result = placeholder_re.sub(_restore, result)
+
+        # 2. 英語のまま残った用語があれば日本語へ置換
+        for pattern, ja_term in self._compiled_post_en_patterns:
+            if pattern.search(result):
+                result = pattern.sub(ja_term, result)
+
+        # 3. 日本語の誤訳・旧名称・表記揺れを正式名称へ補正
+        for wrong_ja, correct_ja in self._sorted_post_ja_pairs:
+            if wrong_ja in result:
+                result = result.replace(wrong_ja, correct_ja)
+
+        # プレースホルダ周囲に不自然な半角スペースが残った場合のみ軽く整形
+        result = re.sub(r"\s+([、。！？])", r"\1", result)
+        return result.strip()
+
+
+class LocalTranslatorEngine:
+    """faster-whisper と Argos Translate を保持し、音声→英文字起こし→日訳を実行するエンジン。"""
+
+    def __init__(self, config: Dict[str, Any], glossary: GlossaryProcessor) -> None:
+        self.config = config
+        self.glossary = glossary
+        self.whisper_model: Any = None
+        self.argos_translation: Any = None
+        self.nllb_model: Any = None
+        self.nllb_tokenizer: Any = None
+        self.engine_name = str(config["translation"].get("engine", "argos")).lower()
+        self._pending_text = ""
+
+    def initialize(self, force_install_argos: bool = False) -> None:
+        """モデルを初期化する（起動時に1回実行）。"""
+        if self.engine_name == "nllb":
+            self._init_nllb()
+        else:
+            self._init_argos(
+                auto_install=force_install_argos
+                or bool(self.config["translation"].get("auto_install_argos_model", False))
+            )
+        self._init_whisper()
+
+    def _init_nllb(self) -> None:
+        """NLLB-200 distilled 600M をロードする（初回はモデルをダウンロード）。"""
+        try:
+            from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+        except ImportError as exc:
+            raise RuntimeError(
+                "transformers がインストールされていません。`pip install -r requirements.txt` を実行してください。"
+            ) from exc
+        model_name = str(
+            self.config["translation"].get("nllb_model", "facebook/nllb-200-distilled-600M")
+        )
+        logger.info("NLLB モデルをロード中... (%s) 初回はダウンロードに時間がかかります", model_name)
+        self.nllb_tokenizer = AutoTokenizer.from_pretrained(model_name, src_lang="eng_Latn")
+        self.nllb_model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+        self.nllb_model.eval()
+        logger.info("NLLB モデルのロードが完了しました。")
+
+    def _translate_nllb(self, text: str) -> str:
+        import torch
+
+        tokenizer = self.nllb_tokenizer
+        inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
+        with torch.no_grad():
+            generated = self.nllb_model.generate(
+                **inputs,
+                forced_bos_token_id=tokenizer.convert_tokens_to_ids("jpn_Jpan"),
+                max_new_tokens=128,
+                num_beams=2,
+            )
+        return tokenizer.batch_decode(generated, skip_special_tokens=True)[0].strip()
+
+    def _init_argos(self, auto_install: bool = False) -> None:
+        try:
+            import argostranslate.package
+            import argostranslate.translate
+        except ImportError as exc:
+            raise RuntimeError(
+                "argostranslate がインストールされていません。`pip install -r requirements.txt` を実行してください。"
+            ) from exc
+
+        src_code = self.config["translation"].get("source_lang", "en")
+        tgt_code = self.config["translation"].get("target_lang", "ja")
+
+        def _find_translation() -> Any:
+            installed_langs = argostranslate.translate.get_installed_languages()
+            from_lang = next((lang for lang in installed_langs if lang.code == src_code), None)
+            to_lang = next((lang for lang in installed_langs if lang.code == tgt_code), None)
+            if from_lang and to_lang:
+                return from_lang.get_translation(to_lang)
+            return None
+
+        translation = _find_translation()
+        if translation is None and auto_install:
+            logger.info("Argos Translate (%s -> %s) モデルをダウンロード・導入しています...", src_code, tgt_code)
+            argostranslate.package.update_package_index()
+            available_packages = argostranslate.package.get_available_packages()
+            pkg = next(
+                (
+                    p
+                    for p in available_packages
+                    if p.from_code == src_code and p.to_code == tgt_code
+                ),
+                None,
+            )
+            if pkg is None:
+                raise RuntimeError(f"Argos Translate のパッケージ ({src_code} -> {tgt_code}) が見つかりません。")
+            download_path = pkg.download()
+            argostranslate.package.install_from_path(download_path)
+            translation = _find_translation()
+
+        if translation is None:
+            raise RuntimeError(
+                f"Argos Translate の英日モデル ({src_code} -> {tgt_code}) が未導入です。\n"
+                "初回のみ `python server.py --install-models` を実行してモデルを導入してください。"
+            )
+
+        self.argos_translation = translation
+        logger.info("Argos Translate (%s -> %s) の準備が完了しました。", src_code, tgt_code)
+
+    def _init_whisper(self) -> None:
+        try:
+            from faster_whisper import WhisperModel
+        except ImportError as exc:
+            raise RuntimeError(
+                "faster-whisper がインストールされていません。`pip install -r requirements.txt` を実行してください。"
+            ) from exc
+
+        w_cfg = self.config["whisper"]
+        model_size = str(w_cfg.get("model_size", "small"))
+        device = str(w_cfg.get("device", "cpu"))
+        compute_type = str(w_cfg.get("compute_type", "int8"))
+        cpu_threads = int(w_cfg.get("cpu_threads", 4))
+
+        logger.info(
+            "faster-whisper モデルをロード中... (model=%s, device=%s, compute_type=%s)",
+            model_size,
+            device,
+            compute_type,
+        )
+        self.whisper_model = WhisperModel(
+            model_size,
+            device=device,
+            compute_type=compute_type,
+            cpu_threads=cpu_threads,
+        )
+        logger.info("faster-whisper モデルのロードが完了しました。")
+
+    def transcribe_and_translate(self, audio_16k_f32: np.ndarray) -> Optional[Dict[str, Any]]:
+        """
+        16kHz float32 モノラル音声チャンクを文字起こしし、用語置換＋英日翻訳して返す。
+        有意な発話がない場合は None を返す。
+        """
+        if self.whisper_model is None or (
+            self.argos_translation is None and self.nllb_model is None
+        ):
+            raise RuntimeError("推論エンジンが初期化されていません。")
+
+        started_at = time.perf_counter()
+        w_cfg = self.config["whisper"]
+
+        segments, _info = self.whisper_model.transcribe(
+            audio_16k_f32,
+            language=w_cfg.get("language", "en"),
+            beam_size=int(w_cfg.get("beam_size", 2)),
+            vad_filter=bool(w_cfg.get("vad_filter", True)),
+            vad_parameters={
+                "min_silence_duration_ms": int(w_cfg.get("min_silence_duration_ms", 350)),
+            },
+            no_speech_threshold=float(w_cfg.get("no_speech_threshold", 0.6)),
+            log_prob_threshold=float(w_cfg.get("log_prob_threshold", -1.0)),
+            compression_ratio_threshold=float(w_cfg.get("compression_ratio_threshold", 2.4)),
+            condition_on_previous_text=False,
+            initial_prompt=w_cfg.get("initial_prompt") or None,
+        )
+
+        no_speech_limit = float(w_cfg.get("no_speech_threshold", 0.6))
+        collected_texts: List[str] = []
+        for seg in segments:
+            seg_text = seg.text.strip()
+            if not seg_text:
+                continue
+            if getattr(seg, "no_speech_prob", 0.0) > no_speech_limit:
+                continue
+            if seg_text.lower() in WHISPER_HALLUCINATION_PHRASES:
+                continue
+            collected_texts.append(seg_text)
+
+        original_text = " ".join(collected_texts).strip()
+        if not original_text or original_text.lower() in WHISPER_HALLUCINATION_PHRASES:
+            return None
+
+        # アルファベットや数字が1文字も含まれない記号ノイズを除外
+        if not re.search(r"[A-Za-z0-9]", original_text):
+            return None
+
+        # 文単位バッファ: 文の途中で切れた断片は次チャンクと結合してから訳す。
+        # 結合中も毎回訳して字幕を更新するので、遅延は増やさず文脈だけ補う。
+        combined = (self._pending_text + " " + original_text).strip()
+        sentence_done = bool(re.search(r"[.!?][\"')\]]?$", original_text))
+        if sentence_done or len(combined) > 140:
+            self._pending_text = ""
+        else:
+            self._pending_text = combined
+        original_text = combined
+
+        translated_text = self.translate_text(original_text)
+        elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+
+        return {
+            "type": "subtitle",
+            "original": original_text,
+            "translated": translated_text,
+            "timestamp": round(time.time(), 3),
+            "latency_ms": elapsed_ms,
+        }
+
+    def translate_text(self, english_text: str) -> str:
+        """英語テキストへ翻訳前用語集置換 → Argos英日翻訳 → 翻訳後用語集置換を適用する。"""
+        pre_text, token_map = self.glossary.preprocess(english_text)
+        if self.engine_name == "nllb":
+            raw_ja = self._translate_nllb(pre_text)
+        else:
+            raw_ja = self.argos_translation.translate(pre_text)
+        final_ja = self.glossary.postprocess(raw_ja, token_map)
+        log_unknown_terms(english_text, final_ja, self.glossary)
+        log_subtitle(english_text, final_ja)
+        return final_ja
+
+
+_UNKNOWN_LOG_PATH = BASE_DIR / "unknown_terms.jsonl"
+_SUBTITLE_LOG_PATH = BASE_DIR / "subtitle_logs.jsonl"
+
+
+def log_subtitle(english_text: str, japanese_text: str) -> None:
+    """全字幕を subtitle_logs.jsonl へ記録する(画面サーバーのナレッジ収集用)。"""
+    try:
+        record = {"ts": round(time.time(), 3), "en": english_text, "ja": japanese_text}
+        with _SUBTITLE_LOG_PATH.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+_COMMON_WORDS = {
+    "I", "The", "This", "That", "It", "He", "She", "We", "They", "You",
+    "And", "But", "So", "If", "When", "What", "Why", "How", "Now",
+    "Just", "Like", "Yeah", "Okay", "Well", "Oh", "Right", "Good",
+}
+
+
+def log_unknown_terms(english_text: str, japanese_text: str, glossary: "GlossaryProcessor") -> None:
+    """用語集にない固有名詞らしい語（大文字始まり・略語）を未知語ログへ記録する。
+
+    後で report_unknown_terms.py が頻出順に集計し、用語集へ追加すべき候補を出す。
+    ログ失敗で字幕を止めないよう例外は握りつぶす。
+    """
+    try:
+        known = {k.lower() for k in glossary.en_to_ja} | {k.lower() for k in glossary.pre_aliases}
+        words = re.findall(r"[A-Za-z][A-Za-z'’\-]{1,}", english_text)
+        unknown = []
+        for i, w in enumerate(words):
+            if w in _COMMON_WORDS or w.lower() in known:
+                continue
+            is_acronym = w.isupper() and len(w) >= 2
+            is_proper = w[0].isupper() and i > 0
+            if (is_acronym or is_proper) and w not in unknown:
+                unknown.append(w)
+        if not unknown:
+            return
+        record = {
+            "ts": round(time.time(), 3),
+            "en": english_text,
+            "ja": japanese_text,
+            "unknown": unknown,
+        }
+        with _UNKNOWN_LOG_PATH.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def decode_pcm_chunk(
+    raw_bytes: bytes,
+    sample_format: str = "pcm_s16le",
+    input_sample_rate: int = 16000,
+    target_sample_rate: int = 16000,
+) -> np.ndarray:
+    """WebSocketで受信したバイナリPCMデータを 16kHz float32 (-1.0〜1.0) に変換する。"""
+    if not raw_bytes:
+        return np.zeros(0, dtype=np.float32)
+
+    if sample_format == "pcm_f32le":
+        usable = (len(raw_bytes) // 4) * 4
+        samples = np.frombuffer(raw_bytes[:usable], dtype="<f4").astype(np.float32, copy=True)
+    else:
+        # 既定: pcm_s16le (16-bit signed integer little-endian)
+        usable = (len(raw_bytes) // 2) * 2
+        int_samples = np.frombuffer(raw_bytes[:usable], dtype="<i2")
+        samples = int_samples.astype(np.float32) / 32768.0
+
+    samples = np.clip(samples, -1.0, 1.0)
+
+    if input_sample_rate != target_sample_rate and samples.size > 1:
+        duration = samples.size / float(input_sample_rate)
+        target_len = max(1, int(round(duration * target_sample_rate)))
+        x_old = np.linspace(0.0, 1.0, num=samples.size, endpoint=False)
+        x_new = np.linspace(0.0, 1.0, num=target_len, endpoint=False)
+        samples = np.interp(x_new, x_old, samples).astype(np.float32)
+
+    return samples
+
+
+def compute_rms(samples: np.ndarray) -> float:
+    """音声配列のRMS音量を算出する。"""
+    if samples.size == 0:
+        return 0.0
+    return float(math.sqrt(float(np.mean(np.square(samples, dtype=np.float64)))))
+
+
+@dataclass
+class ClientAudioBuffer:
+    """
+    クライアント接続ごとの音声ストリーム蓄積バッファ。
+    発話の切れ目（無音区間）または最大チャンク長に達した時点で推論キューへ切り出す。
+    """
+
+    sample_rate: int = 16000
+    sample_format: str = "pcm_s16le"
+    min_chunk_sec: float = 1.6
+    max_chunk_sec: float = 3.2
+    overlap_sec: float = 0.3
+    trailing_silence_sec: float = 0.35
+    silence_rms_threshold: float = 0.007
+
+    _chunks: List[np.ndarray] = field(default_factory=list)
+    _total_samples: int = 0
+    _has_speech: bool = False
+    _silent_samples_tail: int = 0
+
+    def append_bytes(self, raw_bytes: bytes) -> Optional[np.ndarray]:
+        """PCMバイト列を追加し、推論すべきチャンクが溜まれば切り出して返す。"""
+        samples = decode_pcm_chunk(
+            raw_bytes,
+            sample_format=self.sample_format,
+            input_sample_rate=self.sample_rate,
+            target_sample_rate=16000,
+        )
+        if samples.size == 0:
+            return None
+
+        rms = compute_rms(samples)
+        if rms >= self.silence_rms_threshold:
+            self._has_speech = True
+            self._silent_samples_tail = 0
+        else:
+            self._silent_samples_tail += int(samples.size)
+
+        self._chunks.append(samples)
+        self._total_samples += int(samples.size)
+
+        total_sec = self._total_samples / 16000.0
+        silent_tail_sec = self._silent_samples_tail / 16000.0
+
+        # 条件A: 発話後に自然な間（無音）が空いた場合はオーバーラップなしで即フラッシュ
+        if (
+            self._has_speech
+            and total_sec >= self.min_chunk_sec
+            and silent_tail_sec >= self.trailing_silence_sec
+        ):
+            return self._pop_all(keep_overlap=False)
+
+        # 条件B: 最大チャンク秒数に達した場合
+        if total_sec >= self.max_chunk_sec:
+            if not self._has_speech:
+                # 無音のみの場合は推論をスキップしてバッファ破棄
+                self.reset()
+                return None
+            return self._pop_all(keep_overlap=True)
+
+        return None
+
+    def flush_remaining(self) -> Optional[np.ndarray]:
+        """停止要求時に残っている発話バッファを取り出す。"""
+        if not self._has_speech or self._total_samples < int(16000 * 0.5):
+            self.reset()
+            return None
+        return self._pop_all(keep_overlap=False)
+
+    def _pop_all(self, keep_overlap: bool) -> np.ndarray:
+        combined = np.concatenate(self._chunks) if len(self._chunks) > 1 else self._chunks[0]
+        overlap_samples = int(16000 * self.overlap_sec) if keep_overlap else 0
+
+        if overlap_samples > 0 and combined.size > overlap_samples:
+            tail = combined[-overlap_samples:].copy()
+            self._chunks = [tail]
+            self._total_samples = int(tail.size)
+            self._has_speech = compute_rms(tail) >= self.silence_rms_threshold
+            self._silent_samples_tail = 0 if self._has_speech else int(tail.size)
+        else:
+            self.reset()
+
+        return combined
+
+    def reset(self) -> None:
+        self._chunks.clear()
+        self._total_samples = 0
+        self._has_speech = False
+        self._silent_samples_tail = 0
+
+
+class SubtitleWebSocketServer:
+    """WebSocket接続を受け付け、音声チャンクの受信と翻訳結果JSON送信を管理する。"""
+
+    def __init__(self, config: Dict[str, Any], engine: LocalTranslatorEngine) -> None:
+        self.config = config
+        self.engine = engine
+        # CPU推論の同時多重実行によるメモリ飽和を防ぐ直列化ロック
+        self._inference_lock = asyncio.Lock()
+
+    async def handle_client(self, websocket: Any) -> None:
+        peer = getattr(websocket, "remote_address", ("unknown", 0))
+        logger.info("クライアント接続: %s", peer)
+
+        audio_cfg = self.config["audio"]
+        max_pending = max(1, int(audio_cfg.get("max_pending_chunks", 3)))
+        buffer = ClientAudioBuffer(
+            sample_rate=int(audio_cfg.get("sample_rate", 16000)),
+            sample_format="pcm_s16le",
+            min_chunk_sec=float(audio_cfg.get("min_chunk_duration_sec", 1.6)),
+            max_chunk_sec=float(audio_cfg.get("chunk_duration_sec", 3.2)),
+            overlap_sec=float(audio_cfg.get("overlap_duration_sec", 0.3)),
+            trailing_silence_sec=float(audio_cfg.get("trailing_silence_sec", 0.35)),
+            silence_rms_threshold=float(audio_cfg.get("silence_rms_threshold", 0.007)),
+        )
+
+        queue: asyncio.Queue[Optional[np.ndarray]] = asyncio.Queue()
+        last_original: str = ""
+
+        async def _send_json(payload: Dict[str, Any]) -> None:
+            try:
+                await websocket.send(json.dumps(payload, ensure_ascii=False))
+            except Exception:
+                pass
+
+        def _enqueue_chunk(chunk: np.ndarray) -> None:
+            # 推論が追いつかず滞留した場合は古いチャンクを破棄し、ライブ遅延の蓄積を防止
+            while queue.qsize() >= max_pending:
+                try:
+                    dropped = queue.get_nowait()
+                    queue.task_done()
+                    if dropped is not None:
+                        logger.warning("CPU負荷保護のため古い未処理音声チャンクを1件スキップしました。")
+                except asyncio.QueueEmpty:
+                    break
+            queue.put_nowait(chunk)
+
+        async def _worker() -> None:
+            nonlocal last_original
+            while True:
+                chunk = await queue.get()
+                try:
+                    if chunk is None:
+                        break
+                    async with self._inference_lock:
+                        result = await asyncio.to_thread(
+                            self.engine.transcribe_and_translate,
+                            chunk,
+                        )
+                    if result is None:
+                        continue
+                    # オーバーラップ境界で直前と全く同じ短文が重複した場合は抑制
+                    if result["original"] == last_original:
+                        continue
+                    last_original = result["original"]
+                    logger.info(
+                        "[%dms] EN: %s | JA: %s",
+                        result["latency_ms"],
+                        result["original"],
+                        result["translated"],
+                    )
+                    await _send_json(result)
+                except Exception as exc:
+                    logger.exception("音声推論中にエラーが発生しました: %s", exc)
+                    await _send_json({"type": "error", "message": f"推論エラー: {exc}"})
+                finally:
+                    queue.task_done()
+
+        worker_task = asyncio.create_task(_worker())
+
+        await _send_json(
+            {
+                "type": "status",
+                "status": "ready",
+                "model_size": self.config["whisper"].get("model_size", "small"),
+                "compute_type": self.config["whisper"].get("compute_type", "int8"),
+                "message": "ローカル字幕サーバーに接続しました",
+            }
+        )
+
+        try:
+            async for message in websocket:
+                if isinstance(message, bytes):
+                    ready_chunk = buffer.append_bytes(message)
+                    if ready_chunk is not None:
+                        _enqueue_chunk(ready_chunk)
+                elif isinstance(message, str):
+                    await self._handle_control_message(
+                        message,
+                        buffer=buffer,
+                        enqueue_fn=_enqueue_chunk,
+                        send_json_fn=_send_json,
+                    )
+        except Exception as exc:
+            logger.info("クライアント切断 (%s): %s", peer, exc)
+        finally:
+            await queue.put(None)
+            await worker_task
+            logger.info("セッション終了: %s", peer)
+
+    async def _handle_control_message(
+        self,
+        raw_text: str,
+        buffer: ClientAudioBuffer,
+        enqueue_fn: Callable[[np.ndarray], None],
+        send_json_fn: Callable[[Dict[str, Any]], Any],
+    ) -> None:
+        try:
+            data = json.loads(raw_text)
+        except json.JSONDecodeError:
+            return
+
+        msg_type = data.get("type")
+        if msg_type == "config":
+            if "sample_rate" in data:
+                buffer.sample_rate = max(8000, min(96000, int(data["sample_rate"])))
+            if data.get("format") in ("pcm_s16le", "pcm_f32le"):
+                buffer.sample_format = data["format"]
+            if "chunk_duration_sec" in data:
+                val = float(data["chunk_duration_sec"])
+                buffer.max_chunk_sec = max(1.2, min(10.0, val))
+                buffer.min_chunk_sec = min(buffer.min_chunk_sec, buffer.max_chunk_sec * 0.7)
+            await send_json_fn(
+                {
+                    "type": "status",
+                    "status": "configured",
+                    "sample_rate": buffer.sample_rate,
+                    "format": buffer.sample_format,
+                    "chunk_duration_sec": buffer.max_chunk_sec,
+                }
+            )
+        elif msg_type == "flush":
+            rem = buffer.flush_remaining()
+            if rem is not None:
+                enqueue_fn(rem)
+        elif msg_type == "ping":
+            await send_json_fn({"type": "pong", "timestamp": round(time.time(), 3)})
+        elif msg_type == "translate_text":
+            # テキスト単体の動作確認・デバッグ用
+            text = str(data.get("text", "")).strip()
+            if text:
+                started = time.perf_counter()
+                translated = await asyncio.to_thread(self.engine.translate_text, text)
+                await send_json_fn(
+                    {
+                        "type": "subtitle",
+                        "original": text,
+                        "translated": translated,
+                        "timestamp": round(time.time(), 3),
+                        "latency_ms": int((time.perf_counter() - started) * 1000),
+                    }
+                )
+
+
+async def run_server(config: Dict[str, Any], engine: LocalTranslatorEngine) -> None:
+    try:
+        import websockets
+    except ImportError as exc:
+        raise RuntimeError(
+            "websockets がインストールされていません。`pip install -r requirements.txt` を実行してください。"
+        ) from exc
+
+    host = str(config["server"].get("host", "127.0.0.1"))
+    port = int(config["server"].get("port", 8765))
+    ws_server = SubtitleWebSocketServer(config, engine)
+
+    logger.info("WebSocket サーバーを起動しました: ws://%s:%d", host, port)
+    logger.info("終了するには Ctrl+C を押してください。")
+
+    async with websockets.serve(
+        ws_server.handle_client,
+        host,
+        port,
+        max_size=8 * 1024 * 1024,
+        ping_interval=20,
+        ping_timeout=20,
+    ):
+        await asyncio.Future()
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="LoL海外配信リアルタイム日本語字幕サーバー (faster-whisper + Argos Translate)"
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG_PATH,
+        help="設定ファイルのパス (既定: config.json)",
+    )
+    parser.add_argument(
+        "--model-size",
+        type=str,
+        default=None,
+        help="Whisperモデルサイズを一時上書き (例: tiny, base, small, medium)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="待受ポート番号を一時上書き (既定: 8765)",
+    )
+    parser.add_argument(
+        "--install-models",
+        action="store_true",
+        help="Argos Translate 英日モデルと Whisper モデルをダウンロード・初期化して終了する",
+    )
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    config_path = args.config if args.config.is_absolute() else (Path.cwd() / args.config).resolve()
+    if not config_path.exists() and (BASE_DIR / args.config).exists():
+        config_path = (BASE_DIR / args.config).resolve()
+
+    config = load_config(config_path)
+
+    if args.model_size:
+        config["whisper"]["model_size"] = args.model_size
+    if args.port:
+        config["server"]["port"] = args.port
+
+    glossary_rel = Path(config["translation"].get("glossary_path", "glossary.json"))
+    glossary_path = (
+        glossary_rel if glossary_rel.is_absolute() else (config_path.parent / glossary_rel).resolve()
+    )
+
+    glossary = GlossaryProcessor(glossary_path)
+    engine = LocalTranslatorEngine(config, glossary)
+
+    try:
+        engine.initialize(force_install_argos=args.install_models)
+    except RuntimeError as exc:
+        logger.error("%s", exc)
+        return 1
+
+    if args.install_models:
+        # サンプル文で翻訳パイプラインの疎通確認を実行
+        sample_en = "Viego finished Liandry's Torment and is heading to Baron with bot prio."
+        sample_ja = engine.translate_text(sample_en)
+        logger.info("モデル導入・動作確認が完了しました。")
+        logger.info("テスト原文: %s", sample_en)
+        logger.info("テスト訳文: %s", sample_ja)
+        return 0
+
+    try:
+        asyncio.run(run_server(config, engine))
+    except KeyboardInterrupt:
+        logger.info("サーバーを停止しました。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

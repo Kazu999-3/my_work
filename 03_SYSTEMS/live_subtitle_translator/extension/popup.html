@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>LoL Live Subtitle Translator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1 class="title">LoL リアルタイム字幕</h1>
+      <span id="statusBadge" class="badge badge-idle">停止中</span>
+    </header>
+
+    <div class="controls">
+      <button id="startBtn" class="btn btn-primary" type="button">▶ 字幕を開始</button>
+      <button id="stopBtn" class="btn btn-danger" type="button" disabled>■ 停止</button>
+    </div>
+
+    <div id="statusBox" class="status-box">
+      配信タブを開いて「字幕を開始」を押してください。
+    </div>
+
+    <section class="settings">
+      <label class="field">
+        <span class="field-label">ローカルサーバーURL</span>
+        <input id="wsUrlInput" type="text" value="ws://127.0.0.1:8765" spellcheck="false">
+      </label>
+
+      <label class="field-row">
+        <input id="showOriginalCheck" type="checkbox" checked>
+        <span>英語の原文も上段に併記する</span>
+      </label>
+
+      <label class="field">
+        <span class="field-label">原音の音量 <span id="volumeValue">100%</span>（0%でも字幕は出ます）</span>
+        <input id="volumeRange" type="range" min="0" max="100" step="5" value="100">
+      </label>
+
+      <label class="field">
+        <span class="field-label">字幕サイズ</span>
+        <select id="fontSizeSelect">
+          <option value="small">小 (コンパクト)</option>
+          <option value="medium" selected>標準 (おすすめ)</option>
+          <option value="large">大 (フルスクリーン向け)</option>
+        </select>
+      </label>
+    </section>
+
+    <footer class="footer">
+      <span>完全ローカル動作 / API課金ゼロ</span>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

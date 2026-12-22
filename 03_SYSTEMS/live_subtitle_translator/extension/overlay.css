@@ -1,0 +1,81 @@
+/* YouTube / Twitch 動画プレイヤー上のリアルタイム日本語字幕スタイル */
+
+#lol-live-subtitle-overlay-root {
+  position: absolute;
+  left: 50%;
+  bottom: 11%;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: min(82%, 920px);
+  z-index: 2147483647;
+  pointer-events: none;
+  text-align: center;
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
+#lol-live-subtitle-overlay-root.lol-sub-viewport-fixed {
+  position: fixed;
+  bottom: 9%;
+}
+
+#lol-live-subtitle-overlay-root.lol-sub-hidden {
+  opacity: 0;
+}
+
+#lol-live-subtitle-overlay-root .lol-sub-box {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(10, 15, 28, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+#lol-live-subtitle-overlay-root .lol-sub-box.lol-sub-is-error {
+  background: rgba(127, 29, 29, 0.88);
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+#lol-live-subtitle-overlay-root .lol-sub-original {
+  color: #cbd5e1;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-weight: 500;
+  line-height: 1.35;
+  margin-bottom: 3px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+#lol-live-subtitle-overlay-root .lol-sub-translated {
+  color: #ffffff;
+  font-family: "Yu Gothic UI", "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.95),
+    0 0 2px rgba(0, 0, 0, 0.95);
+}
+
+/* サイズ切り替え */
+#lol-live-subtitle-overlay-root.lol-sub-size-small .lol-sub-original {
+  font-size: 12px;
+}
+#lol-live-subtitle-overlay-root.lol-sub-size-small .lol-sub-translated {
+  font-size: 16px;
+}
+
+#lol-live-subtitle-overlay-root.lol-sub-size-medium .lol-sub-original {
+  font-size: 14px;
+}
+#lol-live-subtitle-overlay-root.lol-sub-size-medium .lol-sub-translated {
+  font-size: 21px;
+}
+
+#lol-live-subtitle-overlay-root.lol-sub-size-large .lol-sub-original {
+  font-size: 17px;
+}
+#lol-live-subtitle-overlay-root.lol-sub-size-large .lol-sub-translated {
+  font-size: 27px;
+}

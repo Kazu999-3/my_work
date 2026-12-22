@@ -1,0 +1,6 @@
+faster-whisper>=1.0.3
+argostranslate>=1.9.6
+websockets>=12.0
+numpy>=1.24.0,<3.0.0
+transformers
+sentencepiece
