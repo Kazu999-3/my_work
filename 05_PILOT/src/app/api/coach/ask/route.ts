@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
             .maybeSingle(),
           supabase
             .from('coach_analyses')
-            .select('win, weaknesses, champion')
+            .select('win, weaknesses, champion, death_timeline')
             .ilike('champion', normMyChampion)
             .order('created_at', { ascending: false })
             .limit(5),
