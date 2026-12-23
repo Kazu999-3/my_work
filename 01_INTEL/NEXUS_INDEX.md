@@ -173,3 +173,45 @@ Antigravity（AIアシスタント）の行動規範、スキル、ワークフ�
 
 
 - **[実戦バイブル：ダリウス（TOP/Fighter主力・3段階勝ちパターン）](file:///D:/my_work/01_INTEL/tactics/darius_tactics_bible.md)**
+
+---
+
+## 📁 7. ディレクトリ配置ルール ＆ 棚卸し台帳（2026-12-23策定）
+
+> [!IMPORTANT]
+> 本セクションは既存ファイルの物理移動・削除を伴わない**運用ルールと現状棚卸しの明文化**です。`.gitignore` の例外設定や GitHub Actions / Vercel / Bot ビルドのパス参照を壊さないため、既存ファイルは現状のまま維持します。
+
+### 1. ドキュメント置き場所ルール（新規作成時の基準）
+- **設計書・仕様書・アーキテクチャ資料** ➔ `docs/`（システム固有のシークレット台帳等は `03_SYSTEMS/docs/` も可）
+- **LoL 戦術知識・チャンピオン辞典・概念ライブラリ** ➔ `01_INTEL/`
+- **運用ログ・TODO・制作物（記事下書き・販促）** ➔ `02_FACTORY/`
+- ※ 既存ファイルは移動しない（リンク切れ・ビルド破壊防止）。
+
+### 2. `scripts/` 未登録スクリプト一覧 ＆ 要否判断材料
+GitHub Actions やルート `package.json` から参照されている定期スクリプト以外の、未登録・単発・補助スクリプトの棚卸しです（※削除は行いません）。
+
+| スクリプトパス | 推定用途 | 要否判断材料（参照状況・方針） |
+| :--- | :--- | :--- |
+| `scripts/ops_health_check.py` | 運用ヘルスチェック補助 | 定期実行（Actions/Cron）未登録。手動点検用として残置、または不要なら削除候補。 |
+| `scripts/analyze_mmr_health.mjs` | MMR・チーム分け健全性スキャン | `NEXUS_INDEX.md`（6章）に登録済み。手動分析用として維持。 |
+| `scripts/check_youtube_queue.mjs` | YouTube動画解析キュー点検 | `NEXUS_INDEX.md`（6章）に登録済み。手動点検用として維持。 |
+
+※ `03_SYSTEMS/ktm_bot/scripts/` 配下は Bot の `package.json` から参照されるため、`scripts/` とは役割を分離して維持します。
+
+### 3. `03_SYSTEMS/v2_CORE/` 稼働中・廃止済み一覧
+※ 移動・削除は行いません。
+
+| パス | 状態 | 概要・備考 |
+| :--- | :--- | :--- |
+| `03_SYSTEMS/v2_CORE/edge_worker_daemon.py` | **稼働中** | Webhook 割り込み駆動の自動処理デーモン。 |
+| `03_SYSTEMS/v2_CORE/overlay/` | **稼働中** | 自作オーバーレイ関連資産。 |
+| `03_SYSTEMS/v2_CORE/sovereign_sync.py` | **廃止済み** | 旧同期スクリプト（現行パイプラインへ移行済みのため削除候補）。 |
+
+### 4. `02_FACTORY/` の運用ログと制作物の区別
+`02_FACTORY/` 配下は役割が混在しているため、以下の通り論理的に区別して運用します（物理移動はしない）。
+- **運用ログ・管理台帳**: `DAILY_LOG.md`、`TODO.md`、`FEEDBACK_INBOX.md`、`AUTOMATION_MAP.md`、`CLEANUP_CANDIDATES.md`、各種監査レポート（`DICT_FACT_AUDIT_*.md` 等）
+- **制作物・収益化アセット**: `01_DRAFTS/`（下書き）、`PROMO/`（Xスレッド・販促）、`03_ASSETS/`（アフィリエイト・テンプレート）、`_LOL/note_stocks/`（note記事ネタストック）、`note_drafts/`（`.gitignore`対象）
+
+### 5. `shared/` の取り扱い（現状維持）
+- ルート `shared/` および各アプリ内 `src/shared/`（`04_PORTAL/src/shared/*.json` 等）は、Vercel ビルドや Bot 実行時の `Module not found` を防ぐため**現状維持（統合・移動しない）**とします。
+- `.gitignore` にも `!**/src/shared/*.json` の例外設定が存在するため、配置変更は禁止とします。
