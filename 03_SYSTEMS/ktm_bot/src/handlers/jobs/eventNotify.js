@@ -16,6 +16,37 @@ import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
 export const INVITE_ME_NOTIFY_KEY = 'invite_me_weekly_notify';
 
 /**
+ * 20:00 観戦枠合流ボタンの custom_id を生成する。
+ * 別メッセージ（返信通知）からでも定期募集カード本体を確実に特定できるようカードIDを末尾へ埋め込む。
+ */
+export function buildSpectatorAcceptCustomId(dayKey, lobbyKey, cardMessageId = null) {
+  const base = `spectator_accept:${dayKey}:${lobbyKey}`;
+  return cardMessageId ? `${base}:${cardMessageId}` : base;
+}
+
+/**
+ * 20:00 助っ人急募ボタンの custom_id を生成する。
+ * 別メッセージ（返信通知）からでも定期募集カード本体を確実に特定できるようカードIDを末尾へ埋め込む。
+ */
+export function buildHelpRecruitCustomId(joinPrefix, cardMessageId = null) {
+  const base = `${joinPrefix}:single`;
+  return cardMessageId ? `${base}:${cardMessageId}` : base;
+}
+
+/**
+ * 20:00 判定結果の配列から、定期募集カード本体へ適用すべきアクションを決定する純粋関数。
+ * - 'close': 全決定が中止（type === 'CANCEL'）のときのみカードを締め切る
+ * - 'redraw_confirmed': 1つでも開催確定（isReady === true）があれば LoL ID 表示付きで再描画する
+ * - 'keep_open': 観戦枠依頼・助っ人募集等で継続募集中の場合は閉じず開いたまま維持する
+ */
+export function resolveCheck2000CardAction(decisions) {
+  if (!Array.isArray(decisions) || decisions.length === 0) return 'keep_open';
+  if (decisions.every((d) => d?.type === 'CANCEL')) return 'close';
+  if (decisions.some((d) => Boolean(d?.isReady))) return 'redraw_confirmed';
+  return 'keep_open';
+}
+
+/**
  * 土曜17:00リマインド時、中初級帯が不足していれば「🎯 誘ってほしい」ロールへのメンション行を返す（週1回まで）。
  * 日曜・金曜・確定済み・今週すでに送信済みの場合は空文字を返す。
  */
@@ -673,7 +704,7 @@ export async function checkCustomStatusAt2000(env) {
     const idsIn = (lines) => [...new Set((lines || []).flatMap((l) => [...l.matchAll(/<@!?(\d+)>/g)].map((m) => m[1])))].slice(0, 100);
 
     // 土曜はロビー（上位帯／中初級帯）ごとに独立判定し、日曜は全体判定
-    function evaluateLobbyDecision({ lobbyKey, lobbyName, lobbyStatus, spectatorLines, def }) {
+    function evaluateLobbyDecision({ lobbyKey, lobbyName, lobbyStatus, spectatorLines, def, cardMessageId }) {
       const firstMatchCount = lobbyStatus.match1Count;
       const lateCount = lobbyStatus.match2LateLines?.length ?? 0;
       const shortfall = Math.max(0, DAY_CAPACITY - firstMatchCount);
@@ -730,7 +761,7 @@ export async function checkCustomStatusAt2000(env) {
                   type: 2,
                   label: `🙋${namePrefix}の第1戦に参加する！ (あと${shortfall}名)`,
                   style: 3,
-                  custom_id: `spectator_accept:${def.key}:${lobbyKey}`
+                  custom_id: buildSpectatorAcceptCustomId(def.key, lobbyKey, cardMessageId)
                 }
               ]
             }
@@ -757,7 +788,7 @@ export async function checkCustomStatusAt2000(env) {
                   type: 2,
                   label: `⏱️ 【助っ人急募】1戦だけ参加する！ (あと${shortfall}名)`,
                   style: 1,
-                  custom_id: `${def.joinPrefix}:single`
+                  custom_id: buildHelpRecruitCustomId(def.joinPrefix, cardMessageId)
                 }
               ]
             }
@@ -807,6 +838,7 @@ export async function checkCustomStatusAt2000(env) {
             lobbyStatus: summary.status.high,
             spectatorLines: summary.status.spectator?.lines,
             def,
+            cardMessageId: summary.messageId,
           }),
           evaluateLobbyDecision({
             lobbyKey: 'low',
@@ -814,6 +846,7 @@ export async function checkCustomStatusAt2000(env) {
             lobbyStatus: summary.status.low,
             spectatorLines: summary.status.spectator?.lines,
             def,
+            cardMessageId: summary.messageId,
           }),
         ];
       } else if (combined?.mode === 'HIGH_ONLY' || combined?.mode === 'LOW_ONLY') {
@@ -824,6 +857,7 @@ export async function checkCustomStatusAt2000(env) {
             lobbyStatus: summary.status.high,
             spectatorLines: summary.status.spectator?.lines,
             def,
+            cardMessageId: summary.messageId,
           }),
           evaluateLobbyDecision({
             lobbyKey: 'low',
@@ -831,6 +865,7 @@ export async function checkCustomStatusAt2000(env) {
             lobbyStatus: summary.status.low,
             spectatorLines: summary.status.spectator?.lines,
             def,
+            cardMessageId: summary.messageId,
           }),
         ];
       } else if (combined?.mode === 'COMBINED_LOWER' || combined?.mode === 'COMBINED_UPPER') {
@@ -928,7 +963,7 @@ export async function checkCustomStatusAt2000(env) {
                 type: 2,
                 label: `🙋 ${baseLabel}の第1戦に参加する！ (あと${sf}名)`,
                 style: 3,
-                custom_id: `spectator_accept:${def.key}:${acceptKey}`,
+                custom_id: buildSpectatorAcceptCustomId(def.key, acceptKey, summary.messageId),
               }]
             }],
             allowed_mentions: { users: specIds },
@@ -953,7 +988,7 @@ export async function checkCustomStatusAt2000(env) {
                   type: 2,
                   label: `⏱️ 【助っ人急募】1戦だけ参加する！ (あと${bestSf}名)`,
                   style: 1,
-                  custom_id: `${def.joinPrefix}:single`,
+                  custom_id: buildHelpRecruitCustomId(def.joinPrefix, summary.messageId),
                 }]
               }],
               allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] },
@@ -1002,6 +1037,7 @@ export async function checkCustomStatusAt2000(env) {
         },
         spectatorLines: summary.status.spectator?.lines,
         def,
+        cardMessageId: summary.messageId,
       });
       decisions = [sunDecision];
     }
@@ -1059,12 +1095,13 @@ export async function checkCustomStatusAt2000(env) {
     }
 
     // 中止告知の後のカード締め切り / 開催確定時のカード再描画（20:00判定後の LoL ID 表示反映）:
-    // 全ての決定が中止になった場合のみカード全体を締め切る
-    const isAllCancelled = decisions.every((d) => !d.isReady);
-    if (isAllCancelled && !skipCancel && summary.messageId) {
+    // 全ての決定が中止（type === 'CANCEL'）になった場合のみカード全体を締め切る。
+    // SPECTATOR_REQUEST / HELP_RECRUIT 等の継続募集状態では誤クローズせず開いたまま維持する。
+    const cardAction = resolveCheck2000CardAction(decisions);
+    if (cardAction === 'close' && !skipCancel && summary.messageId) {
       await closePeriodicCard(env, postChannelId, summary.messageId)
         .catch((e) => console.warn('[Check2000] 中止したカードの締め切りに失敗:', e));
-    } else if (!isAllCancelled && summary.messageId && summary.message?.embeds?.[0]) {
+    } else if (cardAction === 'redraw_confirmed' && summary.messageId && summary.message?.embeds?.[0]) {
       try {
         const updatedEmbed = structuredClone(summary.message.embeds[0]);
         const interestedUsers = summary.recruitId
@@ -1090,7 +1127,7 @@ export async function checkCustomStatusAt2000(env) {
       }
     }
 
-    await syncPeriodicChannelTopic(env, { summaries: [summary], force: true, now })
+    await syncPeriodicChannelTopic(env, { summaries: [summary], force: true, now: new Date() })
       .catch((e) => console.warn('[Check2000] チャンネルトピック更新エラー:', e));
 
     const hasError = outcomes.some((o) => o.action === 'error');

@@ -1,15 +1,16 @@
-import { KTM_RULE_CONSTANTS } from '../../../../../shared/ktm_rules_copy.mjs';
 import { CONFIG, getPortalUrl } from '../../config.js';
-import { sendDiscordMessage, sendDirectMessage, sendInteractionFollowup } from '../../utils/api.js';
+import { sendDiscordMessage, sendDirectMessage, sendInteractionFollowup, fetchPortalAPI } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed, applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { parseMessageData } from '../../utils/helpers.js';
 import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge } from '../../utils/ktmRank.js';
 import { detectDayKey, getDayDef, extractEntryLines, resolveWeekendTargets, buildRecruitmentContent, computeDayStatus, DAY_CAPACITY, RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
-import { cleanupOldReminderMessages } from '../scheduled.js';
+import { cleanupOldReminderMessages, isClosedCard } from '../jobs/periodicCards.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
+import { markRecruitmentStatus } from '../../utils/recruitPermission.js';
+import { refreshRecruitEntryPanel } from '../../utils/recruitEntryPanel.js';
 import { fetchGuildEmojiMap, formatRankBadge, formatLaneBadges } from '../../utils/guildEmojis.js';
 import {
   getRecruitmentByMessageId,
@@ -19,6 +20,7 @@ import {
   buildDisplayLinesFromDb,
   fetchPlayerRowsMap,
   fetchPlayerRow,
+  rebuildAdhocMetadataFromDb,
   fetchInterestedUsers,
   toggleInterestedUser,
   removeInterestedUser,
@@ -49,11 +51,9 @@ export function getInterestedNotifyRemaining(dayKey, status) {
 
 /**
  * 「⭐ 気になる」登録者へ開催確定間近の通知を送る。
- * 各登録者の個別案内チャンネル（onboarding_channel_state）へ優先送信し、
- * 個別案内チャンネルが無い・送信失敗時は DM → 募集チャンネルメンションへフォールバックする。
+ * 各登録者へまず DM を送信し、DM 送信に失敗した人だけをチャンネルメンションへフォールバックする。
  */
 export async function notifyInterestedUsers({
-  env = null,
   botToken,
   channelId,
   msgId,
@@ -62,61 +62,20 @@ export async function notifyInterestedUsers({
   interestedUsers,
 }) {
   const userIds = [...new Set((interestedUsers || []).map((u) => u?.discord_id).filter(Boolean))];
-  if (userIds.length === 0) return { onboardingSentIds: [], dmSentIds: [], fallbackIds: [] };
+  if (userIds.length === 0) return { dmSentIds: [], fallbackIds: [] };
 
   const prefix = shortName ? `**【${shortName}】** ` : '';
-  const bodyText = `${prefix}⭐あと${notifyRemaining}名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐`;
+  const dmContent = `${prefix}⭐あと${notifyRemaining}名で開催確定です！参加できそうなら募集カードからボタンを押してください⭐`;
 
-  // 個別案内チャンネルのマップを取得（owner_user_id -> channel_id）
-  const onboardingMap = new Map();
-  if (env) {
-    try {
-      const encodedIds = userIds.map((id) => encodeURIComponent(String(id))).join(',');
-      const rows = await fetchSupabase(
-        env,
-        'onboarding_channel_state',
-        `owner_user_id=in.(${encodedIds})&select=owner_user_id,channel_id`
-      );
-      if (Array.isArray(rows)) {
-        for (const r of rows) {
-          if (r?.owner_user_id && r?.channel_id) {
-            onboardingMap.set(String(r.owner_user_id), String(r.channel_id));
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('個別案内チャンネル取得失敗（フォールバックへ）:', e);
-    }
-  }
-
-  const onboardingSentIds = [];
-  const dmSentIds = [];
-  const fallbackIds = [];
-
-  await Promise.all(
+  const dmResults = await Promise.all(
     userIds.map(async (id) => {
-      const onboardingChId = onboardingMap.get(String(id));
-      if (onboardingChId) {
-        try {
-          await sendDiscordMessage(`channels/${onboardingChId}/messages`, botToken, 'POST', {
-            content: `<@${id}> ${bodyText}`,
-            allowed_mentions: { users: [id] },
-          });
-          onboardingSentIds.push(id);
-          return;
-        } catch (e) {
-          console.warn(`個別案内チャンネル送信失敗 (${id}):`, e);
-        }
-      }
-
-      const dmOk = await sendDirectMessage(botToken, id, bodyText).catch(() => false);
-      if (dmOk) {
-        dmSentIds.push(id);
-      } else {
-        fallbackIds.push(id);
-      }
+      const ok = await sendDirectMessage(botToken, id, dmContent).catch(() => false);
+      return { id, ok };
     })
   );
+
+  const dmSentIds = dmResults.filter((r) => r.ok).map((r) => r.id);
+  const fallbackIds = dmResults.filter((r) => !r.ok).map((r) => r.id);
 
   if (fallbackIds.length > 0) {
     const mentions = fallbackIds.map((id) => `<@${id}>`).join(' ');
@@ -127,7 +86,7 @@ export async function notifyInterestedUsers({
     }).catch((e) => console.warn('気になる通知の送信失敗:', e));
   }
 
-  return { onboardingSentIds, dmSentIds, fallbackIds };
+  return { dmSentIds, fallbackIds };
 }
 
 // 定期募集（土日カード）への参加・代理追加
@@ -252,7 +211,7 @@ async function refreshEntryLines(env, lines, def, emojiMap = null) {
 
 export const TIER_PREF_LABELS = {
   mix_ok: '混ざるの歓迎',
-  fill_only: KTM_RULE_CONSTANTS.DEFAULT_UPGRADE_LABEL,
+  fill_only: '繰り上げのみ可',
   never: '上の帯NG',
 };
 
@@ -336,6 +295,41 @@ export const COMBINED_FEEDBACK_LABELS = {
   hard: '少しキツかった',
   fun: '楽しかった',
 };
+
+/**
+ * 定期募集カード操作ボタン（spectator_accept / HELP_RECRUIT / カード本体ボタン）から
+ * 更新対象の「定期募集カード本体」のメッセージIDを解決する純粋関数。
+ * 1. custom_id に明示的に埋め込まれたカードIDを最優先
+ * 2. 押されたメッセージ自身が Embed 付き（カード本体）ならその ID
+ * 3. 押されたメッセージが Embed なしの返信通知なら message_reference.message_id（旧ボタン後方互換）
+ */
+export function resolveTargetCardMessageId({ customIdCardId, message }) {
+  if (customIdCardId) return String(customIdCardId);
+  if (message?.embeds && message.embeds.length > 0 && message.id) {
+    return String(message.id);
+  }
+  const refId = message?.message_reference?.message_id;
+  if (refId) return String(refId);
+  return null;
+}
+
+/**
+ * 代理追加（proxy_add_submit）で選択されたユーザー一覧から、
+ * 既存参加者を除外しつつ定員以内の追加対象IDだけを抽出する純粋関数。
+ */
+export function selectProxyAddTargets(targetUserIds, existingJoinedIds, maxCount) {
+  const joinedSet = new Set((existingJoinedIds || []).map(String));
+  const safeMax = Number(maxCount) || 5;
+  const selected = [];
+  for (const rawId of targetUserIds || []) {
+    const tId = String(rawId || '');
+    if (!tId || joinedSet.has(tId)) continue;
+    if (joinedSet.size >= safeMax) break;
+    joinedSet.add(tId);
+    selected.push(tId);
+  }
+  return selected;
+}
 
 /** 該当するボタンなら応答を返し、該当しなければ undefined（次の処理へ）を返す */
 export async function handlePeriodicRecruitButtons(interaction, env, ctx, { customId, userId, appId, token, botToken }) {
@@ -445,6 +439,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
     const parts = customId.split(':');
     const dayKey = parts[1] || 'sat';
     const lobbyKey = parts[2] || 'high';
+    const embeddedCardMsgId = parts[3] || null;
     const def = getDayDef(dayKey);
     const lobbyName = lobbyKey === 'combined_upper'
       ? '合同1卓（上位ベース）'
@@ -466,8 +461,18 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
     ctx.waitUntil((async () => {
       try {
-        const msgId = interaction.message.id;
+        const msgId = resolveTargetCardMessageId({
+          customIdCardId: embeddedCardMsgId,
+          message: interaction.message,
+        });
         const channelId = interaction.channel_id;
+        if (!msgId) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ 対象の定期募集カードを特定できませんでした。募集カード本体から参加ボタンを押してください。",
+            flags: 64,
+          });
+          return;
+        }
 
         const [msgRes, playerRow, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
@@ -478,8 +483,28 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           fetchGuildEmojiMap(env),
         ]);
 
-        if (!msgRes.ok) return;
+        if (!msgRes.ok) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ 対象の定期募集カードの取得に失敗しました。募集カード本体から操作をお願いします。",
+            flags: 64,
+          });
+          return;
+        }
         const msg = await msgRes.json();
+        if (!msg.embeds || msg.embeds.length === 0) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ 対象の定期募集カードが見つかりませんでした。募集カード本体から操作をお願いします。",
+            flags: 64,
+          });
+          return;
+        }
+        if (isClosedCard(msg)) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ この募集はすでに受付終了しています。",
+            flags: 64,
+          });
+          return;
+        }
         const targetEmbed = { ...msg.embeds[0] };
         let nextStatus;
 
@@ -494,6 +519,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
               style: 'full',
               dayKey,
             });
+            await removeInterestedUser(env, { recruitmentId: recruitment.id, discordId: userId }).catch(() => {});
           } catch (dbErr) {
             await notifyAdminError(env, dbErr, { action: 'spectator_accept:recordParticipant', msgId, userId });
             throw dbErr;
@@ -543,6 +569,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           components: buildDayRecruitComponents(dayKey),
           allowed_mentions: { roles: [] }
         });
+        await syncPeriodicChannelTopic(env).catch(() => {});
 
         const isCombinedLobby = lobbyKey === 'combined_upper' || lobbyKey === 'combined_lower';
         const isAllLobby = lobbyKey === 'all' || dayKey === 'sun';
@@ -580,6 +607,11 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
         });
       } catch (err) {
         console.error('spectator_accept error:', err);
+        await notifyAdminError(env, err, { action: 'spectator_accept(観戦枠合流)', customId, userId }).catch(() => {});
+        await sendInteractionFollowup(appId, token, {
+          content: `❌ 参加切り替えに失敗しました。募集カード本体から操作をお願いします。`,
+          flags: 64,
+        }).catch(() => {});
       }
     })());
 
@@ -587,9 +619,9 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
   }
 
   if (customId.startsWith('join_periodic')) {
-    // join_periodic_auto:style   : 土曜・本戦カスタム
-    // join_periodic_sunday:style : 日曜・お祭りカスタム
-    // style: 'full' | 'single' | 'late'
+    // join_periodic_auto:style[:cardMsgId]   : 土曜・本戦カスタム
+    // join_periodic_sunday:style[:cardMsgId] : 日曜・お祭りカスタム
+    // style: 'full' | 'single' | 'late' | 'spectator' | 'leave' | 'interested'
     //
     // ★ 2026-09-23: 募集カードを土日の2枚に分離したため、この処理は
     //   「押されたカード1枚だけ」を更新する。
@@ -597,7 +629,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
     //   「タイトルに定期カスタムを含むBot投稿」を最大100件走査して fields を丸ごと
     //   コピーして回る同期処理を持っていた。カードが2枚になるとこの同期は
     //   土曜カードの内容で日曜カードを上書きしてしまうため、完全に廃止した。
-    const [prefix, rawStyle] = customId.split(':');
+    const [prefix, rawStyle, embeddedCardMsgId] = customId.split(':');
     const dayKey = detectDayKey(prefix) || 'sat';
     const def = getDayDef(dayKey);
     const participationStyle = rawStyle || 'full';
@@ -621,8 +653,19 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
     ctx.waitUntil((async () => {
       try {
-        const msgId = interaction.message.id;
+        const msgId = resolveTargetCardMessageId({
+          customIdCardId: embeddedCardMsgId,
+          message: interaction.message,
+        });
         const channelId = interaction.channel_id;
+        if (!msgId) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ 対象の定期募集カードを特定できませんでした。募集カード本体からエントリーをお願いします。",
+            flags: 64,
+          });
+          return;
+        }
+        const isFromExternalNotice = msgId !== interaction.message.id;
 
         const [msgRes, playerRow, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
@@ -639,6 +682,20 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
         if (!msgRes.ok) throw new Error("メッセージ取得失敗");
         const msg = await msgRes.json();
         if (!msg.embeds || msg.embeds.length === 0) throw new Error("Embedが見つかりません");
+        if (isLegacyPeriodicCard(msg)) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ この募集カードは旧形式のため、こちらからは参加を受け付けられません。\n同じチャンネルに投稿されている **土曜／日曜それぞれの募集カード** からエントリーをお願いします🙏",
+            flags: 64,
+          });
+          return;
+        }
+        if (isClosedCard(msg)) {
+          await sendInteractionFollowup(appId, token, {
+            content: "⚠️ この募集はすでに受付終了しています。",
+            flags: 64,
+          });
+          return;
+        }
 
         let currentLines, activityAction = null, rankStr = '', lanePrefStr = '', nextLines, nextStatus, existingLine, prevPlayerMap = new Map();
 
@@ -772,7 +829,6 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
               const acquired = await markInterestedNotified(env, recruitment.id).catch(() => false);
               if (acquired) {
                 await notifyInterestedUsers({
-                  env,
                   botToken,
                   channelId,
                   msgId,
@@ -990,6 +1046,15 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             message_reference: { message_id: msgId, fail_if_not_exists: false }
           }).catch((e) => console.warn("あと1名リマインドの送信失敗:", e));
         }
+
+        // 20:00 助っ人急募など別メッセージのボタンから押された場合は、更新先の本体カードが
+        // 画面上部に離れているため、完了したことが分かるよう本人にのみフィードバックを返す
+        if (isFromExternalNotice && participationStyle !== 'leave') {
+          await sendInteractionFollowup(appId, token, {
+            content: `✅ **${def.shortName}** に **${styleBadge.trim()}** でエントリーしました！募集カードに反映されています✨`,
+            flags: 64,
+          }).catch((e) => console.warn("助っ人エントリー完了通知の送信失敗:", e));
+        }
       } catch (err) {
         console.error("join_periodic error:", err);
         // ⚠️ このcatchが2026-09-26〜09-29の間、computeDayStatus の ReferenceError を
@@ -1023,43 +1088,131 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
     // タイムアウト回避のため、重い処理は ctx.waitUntil に逃がす
     ctx.waitUntil((async () => {
       try {
-        const msgRes = await fetch(`https://discord.com/api/v10/channels/${interaction.channel_id}/messages/${origMsgId}`, { headers: { "Authorization": `Bot ${botToken}` } });
+        const [msgRes, recruitment, emojiMap] = await Promise.all([
+          fetch(`https://discord.com/api/v10/channels/${interaction.channel_id}/messages/${origMsgId}`, {
+            headers: { "Authorization": `Bot ${botToken}` }
+          }),
+          getRecruitmentByMessageId(env, origMsgId).catch(() => null),
+          fetchGuildEmojiMap(env),
+        ]);
         if (!msgRes.ok) throw new Error("元メッセージの取得に失敗しました。");
         
         const origMsg = await msgRes.json();
         const metadata = parseMessageData(origMsg);
-        
-        let addedCount = 0;
-        targetUserIds.forEach(tId => {
-          if (metadata.joined.length < metadata.maxCount && !metadata.joined.includes(tId)) {
+        let prevJoinedCount = (metadata.joined || []).length;
+        let addedIds = [];
+
+        if (recruitment) {
+          // ── DB駆動モード (SSoT: recruitment_participants) ──
+          // 次回の参加/辞退ボタン押下時に DB から再構築されて代理追加者が消えないよう台帳へ同期する
+          const activeBefore = await fetchActiveParticipants(env, recruitment.id);
+          const existingJoinedIds = activeBefore
+            .filter((p) => p.style !== 'spectator')
+            .map((p) => p.discord_id);
+          prevJoinedCount = existingJoinedIds.length;
+          addedIds = selectProxyAddTargets(targetUserIds, existingJoinedIds, metadata.maxCount);
+
+          if (addedIds.length > 0) {
+            const targetPlayerMap = await fetchPlayerRowsMap(env, addedIds).catch(() => new Map());
+            for (const tId of addedIds) {
+              const tName = resolvedUsers[tId]?.global_name || resolvedUsers[tId]?.username || "Unknown";
+              const playerRow = targetPlayerMap.get(tId) || null;
+              try {
+                await recordParticipant(env, {
+                  recruitmentId: recruitment.id,
+                  discordId: tId,
+                  userName: tName,
+                  playerRow,
+                  style: 'full',
+                  dayKey: 'all',
+                  lobby: 'all',
+                  primaryLane: null,
+                });
+              } catch (dbErr) {
+                await notifyAdminError(env, dbErr, { action: 'proxy_add_submit:recordParticipant', origMsgId, userId, targetUserId: tId });
+                throw dbErr;
+              }
+            }
+
+            const activeAfter = await fetchActiveParticipants(env, recruitment.id);
+            const playerMap = await fetchPlayerRowsMap(env, activeAfter.map((p) => p.discord_id));
+            Object.assign(metadata, rebuildAdhocMetadataFromDb(metadata, activeAfter, playerMap));
+          }
+        } else {
+          // フォールバック（DB未移行カード）
+          addedIds = selectProxyAddTargets(targetUserIds, metadata.joined, metadata.maxCount);
+          for (const tId of addedIds) {
             metadata.joined.push(tId);
             metadata.names[tId] = resolvedUsers[tId]?.global_name || resolvedUsers[tId]?.username || "Unknown";
-            metadata.spectating = metadata.spectating.filter(id => id !== tId);
-            addedCount++;
+            metadata.spectating = (metadata.spectating || []).filter((id) => id !== tId);
           }
+        }
+
+        if (addedIds.length === 0) {
+          await sendInteractionFollowup(appId, token, {
+            content: "ℹ️ 選択されたメンバーはすでに参加済み、または定員に達しているため追加できませんでした。",
+            flags: 64,
+          });
+          return;
+        }
+
+        const isJustReachedFull =
+          prevJoinedCount < metadata.maxCount &&
+          metadata.joined.length >= metadata.maxCount;
+        const closingMessage = isJustReachedFull
+          ? ((metadata.mode === 'ノーマル' || metadata.mode === 'ARAM')
+            ? "\n🚨 **定員に達しました。対戦準備を開始してください！**"
+            : "\n🚨 **定員に達したため締め切りました。ポータル画面からチーム分けを行ってください。**")
+          : "";
+
+        await sendDiscordMessage(`channels/${interaction.channel_id}/messages/${origMsgId}`, botToken, "PATCH", {
+          content: createMessageContent(metadata) + closingMessage,
+          embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
+          components: createRecruitButtons(metadata),
         });
 
-        if (addedCount > 0) {
-          await sendDiscordMessage(`channels/${interaction.channel_id}/messages/${origMsgId}`, botToken, "PATCH", {
-            content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata)
-          });
-
-          // 代理追加ログの記録
-          for (const tId of targetUserIds) {
-            const tName = resolvedUsers[tId]?.global_name || resolvedUsers[tId]?.username || "Unknown";
-            recordRecruitmentActivity(env, {
-              messageId: origMsgId,
-              recruitmentType: 'spontaneous',
-              channelId: interaction.channel_id,
-              userId: tId,
-              userName: tName,
-              action: 'PROXY_ADD',
-              metadata: { addedBy: userId }
-            }).catch(() => {});
-          }
-          // 完了通知（フォローアップ）
-          await sendInteractionFollowup(appId, token, { content: `✅ <@${userId}> がメンバーを ${addedCount} 名追加しました。`, flags: 0 });
+        // 代理追加ログの記録（実際に追加されたメンバーのみ）
+        for (const tId of addedIds) {
+          const tName = resolvedUsers[tId]?.global_name || resolvedUsers[tId]?.username || "Unknown";
+          recordRecruitmentActivity(env, {
+            messageId: origMsgId,
+            recruitmentType: 'spontaneous',
+            channelId: interaction.channel_id,
+            userId: tId,
+            userName: tName,
+            action: 'PROXY_ADD',
+            metadata: { addedBy: userId }
+          }).catch(() => {});
         }
+
+        // 代理追加で満員成立した際の後処理（報酬・DB終了・確定メンション・入口パネル再投稿）
+        if (isJustReachedFull) {
+          await fetchPortalAPI(env, '/api/bet/recruit-reward', {
+            recruitmentMessageId: origMsgId,
+            mode: metadata.mode,
+            ownerDiscordId: metadata.owner,
+            ownerName: metadata.names[metadata.owner],
+            joinedDiscordIds: metadata.joined,
+            joinedNames: metadata.joined.map((id) => metadata.names[id]).filter(Boolean),
+          }).catch((rewardErr) => console.warn('ProxyAdd recruit reward API error:', rewardErr));
+
+          if (metadata.mode === 'ノーマル' || metadata.mode === 'ARAM') {
+            await markRecruitmentStatus(env, origMsgId, 'closed').catch(() => {});
+          }
+
+          const notifyIds = [...new Set([metadata.owner, ...metadata.joined])].filter(Boolean).slice(0, 100);
+          const mentions = notifyIds.map((id) => `<@${id}>`).join(" ");
+          await sendDiscordMessage(`channels/${interaction.channel_id}/messages`, botToken, "POST", {
+            content: `⚔️ **メンバー確定！** 対戦準備を開始してください。\n通知: ${mentions}`,
+            allowed_mentions: { users: notifyIds },
+            message_reference: { message_id: origMsgId, fail_if_not_exists: false },
+          }).catch((e) => console.error("ProxyAdd メンバー確定通知の送信に失敗:", e));
+
+          await refreshRecruitEntryPanel(env).catch(() => {});
+        }
+
+        // 完了通知（フォローアップ）
+        await sendInteractionFollowup(appId, token, { content: `✅ <@${userId}> がメンバーを ${addedIds.length} 名追加しました。`, flags: 0 });
       } catch (err) {
         console.error("ProxyAdd Error:", err);
         await sendInteractionFollowup(appId, token, { content: `❌ **エラー**: ${err.message}`, flags: 64 });

@@ -141,14 +141,74 @@ function findLegacyCards(messages) {
 
 const CLOSED_PREFIX = '🔒 [受付終了]';
 
+const PERIODIC_CARD_TITLE_KEYWORDS = [
+  ...Object.values(DAY_DEFS).map((d) => d.name),
+  '土曜・本戦カスタム',
+  '日曜・お祭りカスタム',
+];
+
+/** 週末定期カスタム募集カード（新形式・旧形式）の Embed かどうかを判定する */
+export function isPeriodicCardEmbed(embed) {
+  if (!embed) return false;
+  const dayFieldCount = (embed.fields || []).filter((f) => detectDayKey(f.name) !== null).length;
+  if (dayFieldCount >= 2) return true;
+  const title = embed.title || '';
+  return PERIODIC_CARD_TITLE_KEYWORDS.some((kw) => title.includes(kw));
+}
+
+/**
+ * 月曜自動締切の対象となる「未クローズの定期カスタムカード」を抽出する純粋関数。
+ */
+export function filterOpenPeriodicCards(messages) {
+  return (messages || []).filter((m) => {
+    const embed = m?.embeds?.[0];
+    if (!embed || isClosedCard(m)) return false;
+    return isPeriodicCardEmbed(embed);
+  });
+}
+
+/**
+ * 水曜12:00の前回カード削除の対象となる「今週分以外の定期カスタムカード」を抽出する純粋関数。
+ * 月曜締切や土日20:00中止により既に `🔒 [受付終了]` が付いた過去週カードも削除・DBクローズ対象に含める。
+ */
+export function filterStalePeriodicCards(messages, targets) {
+  const keepLabels = new Set((targets || []).map((t) => t.label).filter(Boolean));
+  return (messages || []).filter((m) => {
+    const embed = m?.embeds?.[0];
+    if (!embed) return false;
+
+    // 旧形式（1枚に土日同居）のカードはクローズ有無にかかわらず対象
+    const dayFieldCount = (embed.fields || []).filter((f) => detectDayKey(f.name) !== null).length;
+    if (dayFieldCount >= 2) return true;
+
+    const title = embed.title || '';
+    if (!PERIODIC_CARD_TITLE_KEYWORDS.some((kw) => title.includes(kw))) return false;
+
+    // 今週分の日付ラベルを持つカードは保持する
+    return ![...keepLabels].some((label) => title.includes(label));
+  });
+}
+
 /** 定期カスタムのカード1枚を受付終了にする（タイトルに印・灰色・ボタン無効化・DBもclosed） */
-export async function closePeriodicCard(env, channelId, messageId) {
+export async function closePeriodicCard(env, channelId, messageId, existingMessage = null) {
   const url = `https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`;
-  const res = await fetchWithRetry(url, { headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}` } });
-  if (!res.ok) throw new Error(`カードの取得に失敗 (HTTP ${res.status})`);
-  const m = await res.json();
-  if (isClosedCard(m)) return;
-  const closedEmbed = { ...m.embeds[0], title: markTitleClosed(m.embeds?.[0]?.title || ''), color: 0x7f8c8d };
+  let m = existingMessage;
+  if (!m) {
+    const res = await fetchWithRetry(url, { headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}` } });
+    if (!res.ok) throw new Error(`カードの取得に失敗 (HTTP ${res.status})`);
+    m = await res.json();
+  }
+  if (isClosedCard(m)) {
+    // Discord側が既に受付終了でも DB 側が open のまま残っているケースを冪等に同期する
+    await markRecruitmentStatus(env, messageId, 'closed').catch(() => {});
+    return;
+  }
+  const baseEmbed = m?.embeds?.[0];
+  if (!baseEmbed) {
+    await markRecruitmentStatus(env, messageId, 'closed').catch(() => {});
+    return;
+  }
+  const closedEmbed = { ...baseEmbed, title: markTitleClosed(baseEmbed.title || ''), color: 0x7f8c8d };
   const disabledComponents = (m.components || []).map((row) => ({
     ...row,
     components: row.components.map((btn) => ({ ...btn, disabled: true }))
@@ -160,6 +220,32 @@ export async function closePeriodicCard(env, channelId, messageId) {
   });
   if (!patch.ok) throw new Error(`カードの更新に失敗 (HTTP ${patch.status})`);
   await markRecruitmentStatus(env, messageId, 'closed').catch(() => {});
+}
+
+/**
+ * チャンネル上の未クローズ定期カスタムカードを最大 MAX_CARDS_PER_RUN 件まで受付終了にする。
+ * 月曜 09:00 相乗り締切および weekly_report 手動実行の双方から closePeriodicCard() 経路で統一実行する。
+ */
+export async function closeOpenPeriodicCards(env, {
+  channelId = null,
+  messages = null,
+  maxCards = MAX_CARDS_PER_RUN,
+  closeCardFn = closePeriodicCard,
+} = {}) {
+  const targetChannelId = channelId || CONFIG.PERIODIC_RECRUIT_CHANNEL_ID || CONFIG.RECRUIT_CHANNEL_ID;
+  if (!targetChannelId) return 0;
+  const recent = messages || await fetchRecentBotMessages(env, targetChannelId);
+  const openCards = filterOpenPeriodicCards(recent);
+  let closedCount = 0;
+  for (const m of openCards.slice(0, maxCards)) {
+    try {
+      await closeCardFn(env, m.channel_id || targetChannelId, m.id, m);
+      closedCount += 1;
+    } catch (e) {
+      console.warn(`[PeriodicClose] ${m.id} の受付終了処理に失敗:`, e);
+    }
+  }
+  return closedCount;
 }
 
 /** 受付終了の見出しを付ける。既に付いていれば二重に付けない（移行の再実行対策） */
@@ -198,22 +284,7 @@ async function updateRecruitment(env, id, patch) {
 async function closePreviousPeriodicRecruitments(env, channelId, targets, messages) {
   try {
     const recent = messages || await fetchRecentBotMessages(env, channelId);
-    const keepLabels = new Set(targets.map((t) => t.label));
-    const dayNames = Object.values(DAY_DEFS).map((d) => d.name);
-
-    const stale = recent.filter((m) => {
-      const embed = m.embeds?.[0];
-      if (!embed || isClosedCard(m)) return false;
-      const title = embed.title || '';
-
-      // 旧形式（1枚に土日同居）のカードは無条件に対象
-      const dayFieldCount = (embed.fields || []).filter((f) => detectDayKey(f.name) !== null).length;
-      if (dayFieldCount >= 2) return true;
-
-      // 新形式のカードは、今週分の日付ラベルを持たないものだけ対象
-      if (!dayNames.some((n) => title.includes(n))) return false;
-      return ![...keepLabels].some((label) => title.includes(label));
-    });
+    const stale = filterStalePeriodicCards(recent, targets);
 
     if (stale.length === 0) {
       console.log('[WeeklyRecruit] 締め切るべき前回のカードはありません');

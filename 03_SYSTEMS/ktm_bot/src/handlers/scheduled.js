@@ -1,10 +1,9 @@
 import { CONFIG, getPortalUrl } from '../config.js';
 import { notifyAdminError } from '../utils/alert.js';
 import { fetchSupabase } from '../utils/supabase.js';
-import { fetchWithRetry } from '../utils/api.js';
 import { sendEventUsersNotification, checkCustomStatusAt2000, runCombinedFollowupDmJob } from './jobs/eventNotify.js';
 import { cleanupStaleAdhocRecruitments } from './jobs/maintenance.js';
-import { postWeeklyRecruitment, MAX_CARDS_PER_RUN, fetchRecentBotMessages, isClosedCard, markTitleClosed, migrateLegacyPeriodicCards, resetPeriodicCards } from './jobs/periodicCards.js';
+import { postWeeklyRecruitment, closeOpenPeriodicCards, migrateLegacyPeriodicCards, resetPeriodicCards } from './jobs/periodicCards.js';
 import { sendWeeklyReports } from './jobs/weeklyReports.js';
 import { watchPendingIntros } from './jobs/introWatcher.js';
 import { runPilotDigestDmJob } from './jobs/pilotDigestDm.js';
@@ -600,23 +599,7 @@ async function runScheduledJob(event, env, ctx) {
     // ⚠️ 2026-10-26: 個人週間レポート配信はユーザー判断により停止（通知不要のため）
     // await sendWeeklyReports(env);
     try {
-      const channelId = CONFIG.PERIODIC_RECRUIT_CHANNEL_ID || CONFIG.RECRUIT_CHANNEL_ID;
-      const recent = await fetchRecentBotMessages(env, channelId);
-      for (const m of recent.slice(0, MAX_CARDS_PER_RUN)) {
-        const title = m.embeds?.[0]?.title || '';
-        if ((title.includes('土曜・実力均等カスタム') || title.includes('土曜・本戦カスタム') || title.includes('日曜・お祭りカスタム')) && !isClosedCard(m)) {
-          const closedEmbed = { ...m.embeds[0], title: markTitleClosed(title), color: 0x7f8c8d };
-          const disabledComponents = (m.components || []).map((row) => ({
-            ...row,
-            components: row.components.map((btn) => ({ ...btn, disabled: true }))
-          }));
-          await fetchWithRetry(`https://discord.com/api/v10/channels/${m.channel_id || channelId}/messages/${m.id}`, {
-            method: 'PATCH',
-            headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ embeds: [closedEmbed], components: disabledComponents })
-          }).catch(() => {});
-        }
-      }
+      await closeOpenPeriodicCards(env);
     } catch (e) {
       console.warn('[WeeklyReport] 月曜の定期カスタム締め切りに失敗:', e);
     }
@@ -675,23 +658,7 @@ async function runScheduledJob(event, env, ctx) {
       try {
         const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
         if (jstNow.getUTCDay() === 1 && jstNow.getUTCHours() === 9 && jstNow.getUTCMinutes() < 10) {
-          const chId = CONFIG.PERIODIC_RECRUIT_CHANNEL_ID || CONFIG.RECRUIT_CHANNEL_ID;
-          const recent = await fetchRecentBotMessages(env, chId);
-          for (const m of recent.slice(0, MAX_CARDS_PER_RUN)) {
-            const title = m.embeds?.[0]?.title || '';
-            if ((title.includes('土曜・実力均等カスタム') || title.includes('土曜・本戦カスタム') || title.includes('日曜・お祭りカスタム')) && !isClosedCard(m)) {
-              const closedEmbed = { ...m.embeds[0], title: markTitleClosed(title), color: 0x7f8c8d };
-              const disabledComponents = (m.components || []).map((row) => ({
-                ...row,
-                components: row.components.map((btn) => ({ ...btn, disabled: true }))
-              }));
-              await fetchWithRetry(`https://discord.com/api/v10/channels/${m.channel_id || chId}/messages/${m.id}`, {
-                method: 'PATCH',
-                headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ embeds: [closedEmbed], components: disabledComponents })
-              }).catch(() => {});
-            }
-          }
+          await closeOpenPeriodicCards(env);
         }
       } catch (monErr) {
         console.warn('[Scheduled] 月曜相乗りクローズ失敗:', monErr);

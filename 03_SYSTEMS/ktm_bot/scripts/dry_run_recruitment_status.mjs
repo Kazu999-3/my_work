@@ -24,6 +24,19 @@ import {
   buildDisplayLinesFromDb,
   rebuildAdhocMetadataFromDb,
 } from '../src/utils/recruitmentLedger.js';
+import {
+  resolveCheck2000CardAction,
+  buildSpectatorAcceptCustomId,
+  buildHelpRecruitCustomId,
+} from '../src/handlers/jobs/eventNotify.js';
+import {
+  filterOpenPeriodicCards,
+  filterStalePeriodicCards,
+} from '../src/handlers/jobs/periodicCards.js';
+import {
+  resolveTargetCardMessageId,
+  selectProxyAddTargets,
+} from '../src/handlers/buttons/periodicRecruit.js';
 
 const COLOR_NAMES = Object.fromEntries(
   Object.entries(RECRUITMENT_COLORS).map(([name, hex]) => [hex, name])
@@ -753,6 +766,91 @@ if (!banner8_2.includes(expectedSnippet8_2)) {
 } else {
   console.log(`  ✓ 確定時（NGなし）従来どおりバナー確認: ${expectedSnippet8_2}`);
 }
+
+console.log(`${'='.repeat(70)}\n`);
+
+// ---------------------------------------------------------------------------
+// 8. 確定バグ6件（2026-12-24 修正）の回帰防止検証
+// ---------------------------------------------------------------------------
+console.log('8. 確定バグ6件の回帰防止検証:');
+
+// (1) resolveCheck2000CardAction: SPECTATOR_REQUEST / HELP_RECRUIT を誤クローズしないこと
+const actionCases = [
+  ['全CANCEL -> close', [{ type: 'CANCEL', isReady: false }], 'close'],
+  ['2ロビーともCANCEL -> close', [{ type: 'CANCEL', isReady: false }, { type: 'CANCEL', isReady: false }], 'close'],
+  ['SPECTATOR_REQUESTのみ -> keep_open', [{ type: 'SPECTATOR_REQUEST', isReady: false }], 'keep_open'],
+  ['HELP_RECRUITのみ -> keep_open', [{ type: 'HELP_RECRUIT', isReady: false }], 'keep_open'],
+  ['CANCEL+SPECTATOR_REQUEST -> keep_open', [{ type: 'CANCEL', isReady: false }, { type: 'SPECTATOR_REQUEST', isReady: false }], 'keep_open'],
+  ['CONFIRMED+CANCEL -> redraw_confirmed', [{ type: 'CONFIRMED', isReady: true }, { type: 'CANCEL', isReady: false }], 'redraw_confirmed'],
+  ['MATCH2_CONFIRMED -> redraw_confirmed', [{ type: 'MATCH2_CONFIRMED', isReady: true }], 'redraw_confirmed'],
+  ['空配列 -> keep_open', [], 'keep_open'],
+];
+for (const [label, decisions, expected] of actionCases) {
+  const actual = resolveCheck2000CardAction(decisions);
+  if (actual !== expected) {
+    fail(`[Check2000CardAction: ${label}] 期待=${expected}, 実際=${actual}`);
+  }
+}
+console.log('  ✓ resolveCheck2000CardAction 全8ケース一致（観戦依頼・助っ人募集の誤クローズ防止）');
+
+// (2) 月曜締切・水曜前回削除の対象抽出（isClosedCard除外見直し）
+const sampleWeekTargets = [
+  { dayKey: 'sat', label: '12/26(土)' },
+  { dayKey: 'sun', label: '12/27(日)' },
+];
+const sampleChannelMsgs = [
+  { id: 'prev_sat_closed', embeds: [{ title: '🔒 [受付終了] ⚔️ KTM 土曜・実力均等カスタム　12/19(土) 21:00〜', fields: [] }] },
+  { id: 'prev_sun_open', embeds: [{ title: '🎪 KTM 日曜・お祭りカスタム（ランク不問）　12/20(日) 21:00〜', fields: [] }] },
+  { id: 'cur_sat_open', embeds: [{ title: '⚔️ KTM 土曜・実力均等カスタム　12/26(土) 21:00〜', fields: [] }] },
+  { id: 'cur_sun_closed', embeds: [{ title: '🔒 [受付終了] 🎪 KTM 日曜・お祭りカスタム（ランク不問）　12/27(日) 21:00〜', fields: [] }] },
+  { id: 'reminder_msg', embeds: [{ title: '📣 週末定期カスタム 残り枠のお知らせ', fields: [] }] },
+];
+const openIds = filterOpenPeriodicCards(sampleChannelMsgs).map((m) => m.id);
+if (openIds.join(',') !== 'prev_sun_open,cur_sat_open') {
+  fail(`[filterOpenPeriodicCards] 抽出不一致: 実際=${openIds.join(',')}`);
+}
+const staleIds = filterStalePeriodicCards(sampleChannelMsgs, sampleWeekTargets).map((m) => m.id);
+if (staleIds.join(',') !== 'prev_sat_closed,prev_sun_open') {
+  fail(`[filterStalePeriodicCards] 抽出不一致（月曜締切済み先週カード含む必要あり）: 実際=${staleIds.join(',')}`);
+}
+console.log('  ✓ filterOpenPeriodicCards / filterStalePeriodicCards 整合（月曜締切済み先週カードも水曜削除対象）');
+
+// (3) spectator_accept / HELP_RECRUIT のカードID埋め込み＆解決
+const specId = buildSpectatorAcceptCustomId('sat', 'combined_lower', '1528646515533287497');
+if (specId !== 'spectator_accept:sat:combined_lower:1528646515533287497' || specId.length > 100) {
+  fail(`[buildSpectatorAcceptCustomId] custom_id 不正: ${specId}`);
+}
+const helpId = buildHelpRecruitCustomId('join_periodic_sunday', '1528646515533287497');
+if (helpId !== 'join_periodic_sunday:single:1528646515533287497' || helpId.length > 100) {
+  fail(`[buildHelpRecruitCustomId] custom_id 不正: ${helpId}`);
+}
+const resolvedEmbedded = resolveTargetCardMessageId({
+  customIdCardId: 'card_123',
+  message: { id: 'notice_999', embeds: [], message_reference: { message_id: 'ref_456' } },
+});
+const resolvedRefFallback = resolveTargetCardMessageId({
+  customIdCardId: null,
+  message: { id: 'notice_999', embeds: [], message_reference: { message_id: 'ref_456' } },
+});
+const resolvedSelfCard = resolveTargetCardMessageId({
+  customIdCardId: null,
+  message: { id: 'card_self', embeds: [{ title: 'カード本体' }] },
+});
+const resolvedNone = resolveTargetCardMessageId({
+  customIdCardId: null,
+  message: { id: 'notice_only', embeds: [] },
+});
+if (resolvedEmbedded !== 'card_123' || resolvedRefFallback !== 'ref_456' || resolvedSelfCard !== 'card_self' || resolvedNone !== null) {
+  fail(`[resolveTargetCardMessageId] 解決結果不正: ${JSON.stringify({ resolvedEmbedded, resolvedRefFallback, resolvedSelfCard, resolvedNone })}`);
+}
+console.log('  ✓ spectator_accept / HELP_RECRUIT カードID埋め込み＆フォールバック解決一致');
+
+// (4) proxy_add_submit 対象抽出（既存除外・重複除外・定員上限）
+const proxyTargets = selectProxyAddTargets(['u1', 'u2', 'u2', 'u3', 'u4'], ['u1', 'u0', 'u9'], 5);
+if (proxyTargets.join(',') !== 'u2,u3') {
+  fail(`[selectProxyAddTargets] 抽出不一致: 期待=u2,u3, 実際=${proxyTargets.join(',')}`);
+}
+console.log('  ✓ selectProxyAddTargets 既存・重複・定員上限ガード一致');
 
 console.log(`${'='.repeat(70)}\n`);
 
