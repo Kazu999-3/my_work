@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useCoachRiotId } from './riotIdContext';
+import type { LossStreakStatsResult, ConditionWinRate } from '@/lib/lossStreakStats';
 
 interface SoloQReflection {
   id: string;
@@ -29,6 +30,7 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
   // 実試合履歴から別途正しく集計し直す。取得できない間は手動記録側の値を暫定表示する。
   const [realRecord, setRealRecord] = useState<{ totalMatches: number; wins: number; lossStreak: number } | null>(null);
   const [realRecordError, setRealRecordError] = useState(false);
+  const [lossStreakStats, setLossStreakStats] = useState<LossStreakStatsResult | null>(null);
 
   const fetchAllReflections = async () => {
     setLoading(true);
@@ -67,9 +69,29 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
     }
   };
 
+  const fetchLossStreakStats = async () => {
+    if (!ownRiotId) {
+      setLossStreakStats(null);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/soloq/loss-streak?riotId=${encodeURIComponent(ownRiotId)}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data.totalGames === 'number' && data.after2Losses) {
+        setLossStreakStats(data as LossStreakStatsResult);
+      }
+    } catch {
+      // 取得失敗時は非表示のままにする
+    }
+  };
+
   useEffect(() => {
     fetchAllReflections();
     fetchRealRecord();
+    fetchLossStreakStats();
     // refreshSignalは振り返り保存完了時にインクリメントされる。このダッシュボードは
     // 常時マウントのため、保存後も再fetchせず「保存したのに一覧が更新されない」状態に
     // なっていた(2026-08-05発覚)。自分のRiot IDの読み込み・変更時も取り直す。
@@ -212,6 +234,49 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
           <span className="text-xl font-extrabold text-amber-300">{avgMental} <span className="text-xs font-normal text-zinc-400">/ 5</span></span>
         </div>
       </div>
+
+      {/* 📊 同一セッション内の連敗別勝率（95%信頼区間・Wilson区間） */}
+      {lossStreakStats && lossStreakStats.totalGames > 0 && (() => {
+        const formatConditionWinRate = (stat: ConditionWinRate) => {
+          if (stat.winRate === null || stat.games === 0) {
+            return 'データなし（0試合）';
+          }
+          if (stat.ciLow !== null && stat.ciHigh !== null) {
+            return `勝率${stat.winRate}%（${stat.games}試合、幅${Math.round(stat.ciLow)}〜${Math.round(stat.ciHigh)}%）`;
+          }
+          return `勝率${stat.winRate}%（${stat.games}試合）`;
+        };
+        const rows: { label: string; stat: ConditionWinRate; highlight?: boolean }[] = [
+          { label: '1敗直後', stat: lossStreakStats.after1Loss },
+          { label: '2連敗直後', stat: lossStreakStats.after2Losses, highlight: true },
+          { label: '3連敗以上直後', stat: lossStreakStats.after3PlusLosses, highlight: true },
+          { label: '2連敗直後以外', stat: lossStreakStats.notAfter2Losses },
+          { label: '負け→勝ち→負け直後', stat: lossStreakStats.afterLWL },
+        ];
+        return (
+          <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 shadow-sm">
+            <div className="text-xs font-black text-zinc-200 mb-2.5 flex items-center justify-between">
+              <span>📉 同一セッション内の連敗別勝率（95%信頼区間）</span>
+              <span className="text-[10px] text-zinc-400 font-normal">全{lossStreakStats.totalGames}戦の履歴より</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              {rows.map(({ label, stat, highlight }) => (
+                <div
+                  key={label}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
+                    highlight
+                      ? 'bg-rose-950/20 border-rose-800/50 text-rose-200'
+                      : 'bg-zinc-950/50 border-zinc-800/80 text-zinc-300'
+                  }`}
+                >
+                  <span className="font-bold shrink-0">{label}</span>
+                  <span className="font-mono text-[11px] text-right">{formatConditionWinRate(stat)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 検索バー */}
       <div className="flex justify-between items-center bg-black/5 p-3 rounded-xl border border-black/10">

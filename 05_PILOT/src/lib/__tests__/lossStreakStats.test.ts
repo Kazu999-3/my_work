@@ -17,11 +17,11 @@ describe('calculateLossStreakStats', () => {
 
     const res = calculateLossStreakStats(matches);
     assert.equal(res.totalGames, 4);
-    assert.deepEqual(res.after1Loss, { games: 1, wins: 0, winRate: 0 });
-    assert.deepEqual(res.after2Losses, { games: 1, wins: 0, winRate: 0 });
-    assert.deepEqual(res.after3PlusLosses, { games: 1, wins: 1, winRate: 100 });
+    assert.deepEqual(res.after1Loss, { games: 1, wins: 0, winRate: 0, ciLow: 0, ciHigh: 79.3 });
+    assert.deepEqual(res.after2Losses, { games: 1, wins: 0, winRate: 0, ciLow: 0, ciHigh: 79.3 });
+    assert.deepEqual(res.after3PlusLosses, { games: 1, wins: 1, winRate: 100, ciLow: 20.7, ciHigh: 100 });
     // 2連敗直後でない試合: 1戦目(敗), 2戦目(敗), 4戦目(勝) -> 3戦1勝
-    assert.deepEqual(res.notAfter2Losses, { games: 3, wins: 1, winRate: 33.3 });
+    assert.deepEqual(res.notAfter2Losses, { games: 3, wins: 1, winRate: 33.3, ciLow: 6.1, ciHigh: 79.2 });
   });
 
   it('前試合終了から3時間を超えるとセッションがリセットされる', () => {
@@ -33,8 +33,8 @@ describe('calculateLossStreakStats', () => {
     ];
 
     const res = calculateLossStreakStats(matches);
-    assert.deepEqual(res.after2Losses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.notAfter2Losses, { games: 3, wins: 1, winRate: 33.3 });
+    assert.deepEqual(res.after2Losses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.notAfter2Losses, { games: 3, wins: 1, winRate: 33.3, ciLow: 6.1, ciHigh: 79.2 });
   });
 
   it('maxGapHours 引数でセッション閾値を変更できる', () => {
@@ -45,7 +45,7 @@ describe('calculateLossStreakStats', () => {
     ];
 
     const res = calculateLossStreakStats(matches, { maxGapHours: 5 });
-    assert.deepEqual(res.after2Losses, { games: 1, wins: 1, winRate: 100 });
+    assert.deepEqual(res.after2Losses, { games: 1, wins: 1, winRate: 100, ciLow: 20.7, ciHigh: 100 });
   });
 
   it('queueType 指定で対象キューのみ集計し、未ソート入力も時系列順に処理する', () => {
@@ -58,20 +58,20 @@ describe('calculateLossStreakStats', () => {
 
     const res = calculateLossStreakStats(matches, { queueType: 'RANKED_SOLO_5x5' });
     assert.equal(res.totalGames, 3);
-    assert.deepEqual(res.after2Losses, { games: 1, wins: 1, winRate: 100 });
+    assert.deepEqual(res.after2Losses, { games: 1, wins: 1, winRate: 100, ciLow: 20.7, ciHigh: 100 });
   });
 
   it('空配列の場合はすべて0件・winRate nullを返す', () => {
     const res = calculateLossStreakStats([]);
     assert.equal(res.totalGames, 0);
-    assert.deepEqual(res.after2Losses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.notAfter2Losses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.after1Loss, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.after3PlusLosses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.sessionAfter1Loss, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.sessionAfter2Losses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.sessionAfter3Losses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.afterLWL, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.after2Losses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.notAfter2Losses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.after1Loss, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.after3PlusLosses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.sessionAfter1Loss, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.sessionAfter2Losses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.sessionAfter3Losses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.afterLWL, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
   });
 
   it('セッション内通算1敗・2敗・3敗直後（勝ちを挟む場合を含む）とLWL直後を集計する', () => {
@@ -91,10 +91,10 @@ describe('calculateLossStreakStats', () => {
     ];
 
     const res = calculateLossStreakStats(matches);
-    assert.deepEqual(res.sessionAfter1Loss, { games: 2, wins: 1, winRate: 50 });
-    assert.deepEqual(res.sessionAfter2Losses, { games: 2, wins: 1, winRate: 50 });
-    assert.deepEqual(res.sessionAfter3Losses, { games: 1, wins: 0, winRate: 0 });
-    assert.deepEqual(res.afterLWL, { games: 2, wins: 1, winRate: 50 });
+    assert.deepEqual(res.sessionAfter1Loss, { games: 2, wins: 1, winRate: 50, ciLow: 9.5, ciHigh: 90.5 });
+    assert.deepEqual(res.sessionAfter2Losses, { games: 2, wins: 1, winRate: 50, ciLow: 9.5, ciHigh: 90.5 });
+    assert.deepEqual(res.sessionAfter3Losses, { games: 1, wins: 0, winRate: 0, ciLow: 0, ciHigh: 79.3 });
+    assert.deepEqual(res.afterLWL, { games: 2, wins: 1, winRate: 50, ciLow: 9.5, ciHigh: 90.5 });
   });
 
   it('セッション切れで通算敗数とLWL履歴がリセットされる', () => {
@@ -107,7 +107,29 @@ describe('calculateLossStreakStats', () => {
     ];
 
     const res = calculateLossStreakStats(matches);
-    assert.deepEqual(res.sessionAfter2Losses, { games: 0, wins: 0, winRate: null });
-    assert.deepEqual(res.afterLWL, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.sessionAfter2Losses, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+    assert.deepEqual(res.afterLWL, { games: 0, wins: 0, winRate: null, ciLow: null, ciHigh: null });
+  });
+
+  it('76試合・33勝（勝率43.4%）のとき95%Wilson信頼区間が32.9〜54.6%になる', () => {
+    const matches: LossStreakMatchRow[] = [];
+    const baseMs = new Date('2026-12-01T00:00:00Z').getTime();
+    let idx = 0;
+    // 2連敗直後の試合を76回作る（各セット: L, L, 対象試合, W で連敗をリセット）
+    for (let i = 0; i < 76; i++) {
+      const targetWin = i < 33;
+      matches.push({ game_start_timestamp: new Date(baseMs + idx++ * 1800_000).toISOString(), win: false, game_duration: 600 });
+      matches.push({ game_start_timestamp: new Date(baseMs + idx++ * 1800_000).toISOString(), win: false, game_duration: 600 });
+      matches.push({ game_start_timestamp: new Date(baseMs + idx++ * 1800_000).toISOString(), win: targetWin, game_duration: 600 });
+      // 次のセットのために勝ちで連敗を切る（セッションも切る）
+      idx += 10;
+    }
+
+    const res = calculateLossStreakStats(matches);
+    assert.equal(res.after2Losses.games, 76);
+    assert.equal(res.after2Losses.wins, 33);
+    assert.equal(res.after2Losses.winRate, 43.4);
+    assert.equal(res.after2Losses.ciLow, 32.9);
+    assert.equal(res.after2Losses.ciHigh, 54.6);
   });
 });
