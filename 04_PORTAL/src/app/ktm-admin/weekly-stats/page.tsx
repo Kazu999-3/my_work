@@ -20,6 +20,15 @@ interface WeeklyStatsResponse {
   members: WeeklyMemberStat[];
 }
 
+const PERIOD_OPTIONS = [
+  { days: 7, label: "1週間" },
+  { days: 14, label: "2週間" },
+  { days: 30, label: "1ヶ月" },
+  { days: 90, label: "3ヶ月" },
+] as const;
+
+type PeriodDays = (typeof PERIOD_OPTIONS)[number]["days"];
+
 export default function WeeklyStatsAdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -28,6 +37,7 @@ export default function WeeklyStatsAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<WeeklyStatsResponse | null>(null);
   const [sortBy, setSortBy] = useState<WeeklySortKey>("mmr_delta_desc");
+  const [periodDays, setPeriodDays] = useState<PeriodDays>(7);
 
   useEffect(() => {
     fetch("/api/auth/verify", { method: "POST", credentials: "include" })
@@ -36,11 +46,13 @@ export default function WeeklyStatsAdminPage() {
       .finally(() => setAuthLoading(false));
   }, []);
 
-  const fetchWeeklyStats = async () => {
+  const fetchWeeklyStats = async (targetDays: PeriodDays = periodDays) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/weekly-stats", { credentials: "include" });
+      const res = await fetch(`/api/admin/weekly-stats?days=${targetDays}`, {
+        credentials: "include",
+      });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || `HTTP ${res.status}`);
@@ -56,9 +68,9 @@ export default function WeeklyStatsAdminPage() {
 
   useEffect(() => {
     if (!authLoading && isAdmin) {
-      fetchWeeklyStats();
+      fetchWeeklyStats(periodDays);
     }
-  }, [authLoading, isAdmin]);
+  }, [authLoading, isAdmin, periodDays]);
 
   const sortedMembers = useMemo(() => {
     if (!data?.members) return [];
@@ -104,16 +116,33 @@ export default function WeeklyStatsAdminPage() {
           </Link>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <TrendingUp className="w-6 h-6 text-primary-500" />
-            直近7日間のメンバー成績・MMR増減
+            直近{data?.periodDays ?? periodDays}日間のメンバー成績・MMR増減
           </h1>
           {data && (
             <p className="text-xs text-foreground-muted">
-              対象メンバー: {data.totalMembers}名（直近7日間の出場あり: {data.activeMembers}名）
+              対象メンバー: {data.totalMembers}名（直近{data.periodDays}日間の出場あり: {data.activeMembers}名）
             </p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+            {PERIOD_OPTIONS.map((opt) => (
+              <button
+                key={opt.days}
+                type="button"
+                onClick={() => setPeriodDays(opt.days)}
+                disabled={loading}
+                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors disabled:opacity-50 ${
+                  periodDays === opt.days
+                    ? "bg-primary-600 text-white"
+                    : "text-foreground-muted hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
             <button
               type="button"
@@ -143,7 +172,7 @@ export default function WeeklyStatsAdminPage() {
 
           <button
             type="button"
-            onClick={fetchWeeklyStats}
+            onClick={() => fetchWeeklyStats(periodDays)}
             disabled={loading}
             className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium hover:bg-surface-hover flex items-center gap-1.5 disabled:opacity-50"
           >

@@ -12,6 +12,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const ALLOWED_DAYS = new Set([7, 14, 30, 90]);
 
 export async function GET(req: Request) {
   const auth = await verifyAdminSession(req);
@@ -20,8 +21,12 @@ export async function GET(req: Request) {
   }
 
   try {
+    const { searchParams } = new URL(req.url);
+    const rawDays = Number(searchParams.get('days'));
+    const days = ALLOWED_DAYS.has(rawDays) ? rawDays : 7;
+
     const nowMs = Date.now();
-    const sevenDaysAgoIso = new Date(nowMs - 7 * DAY_MS).toISOString();
+    const sinceIso = new Date(nowMs - days * DAY_MS).toISOString();
 
     const [playersRes, matchesRes] = await Promise.all([
       supabase
@@ -30,7 +35,7 @@ export async function GET(req: Request) {
       supabase
         .from('ktm_matches')
         .select('id, created_at, winning_team, match_type')
-        .gte('created_at', sevenDaysAgoIso)
+        .gte('created_at', sinceIso)
         .order('created_at', { ascending: false }),
     ]);
 
@@ -60,11 +65,11 @@ export async function GET(req: Request) {
       matches,
       participants,
       nowMs,
-      days: 7,
+      days,
     });
 
     return NextResponse.json({
-      periodDays: 7,
+      periodDays: days,
       generatedAt: new Date(nowMs).toISOString(),
       totalMembers: stats.length,
       activeMembers: stats.filter((s) => s.hasData).length,
