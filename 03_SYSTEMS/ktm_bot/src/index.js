@@ -9,6 +9,7 @@ import { refreshRecruitEntryPanel } from './utils/recruitEntryPanel.js';
 import { reopenAdhocRecruitment } from './handlers/jobs/maintenance.js';
 import { notifyAdminError } from './utils/alert.js';
 import { checkPendingIntros } from './handlers/jobs/introWatcher.js';
+import { handleSetupOnboardingCommand, handleOnboardingButton, handleOnboardingModalSubmit } from './handlers/onboarding.js';
 
 
 // シークレット命名統一（指示文45）: 新名優先で正規化（DISCORD_TOKEN は次回更新までフォールバック維持）
@@ -292,11 +293,16 @@ export default {
         if (name === 'welcome') {
           return await handleWelcomeCommand(interaction, context, ctx);
         }
+        if (name === 'setup-onboarding') {
+          return await handleSetupOnboardingCommand(interaction, context);
+        }
       }
 
       // Message Component (Buttons/Select Menus)
       if (interaction.type === 3) {
         const customId = interaction.data?.custom_id || '';
+        const onboardingBtnRes = handleOnboardingButton(interaction);
+        if (onboardingBtnRes) return onboardingBtnRes;
         if (customId.startsWith('bet_team:')) {
           const { handleBetButton } = await import('./handlers/bet.js');
           return handleBetButton(interaction, { ...env, DISCORD_TOKEN }, ctx);
@@ -307,6 +313,8 @@ export default {
       // Modal Submit
       if (interaction.type === 5) {
         const customId = interaction.data?.custom_id || '';
+        const onboardingModalRes = await handleOnboardingModalSubmit(interaction, { ...env, DISCORD_TOKEN }, ctx);
+        if (onboardingModalRes) return onboardingModalRes;
         if (customId.startsWith('bet_modal:')) {
           const { handleBetModalSubmit } = await import('./handlers/bet.js');
           return await handleBetModalSubmit(interaction, { ...env, DISCORD_TOKEN }, ctx);
