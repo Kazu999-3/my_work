@@ -20,6 +20,10 @@ export interface ConditionWinRate {
   wins: number;
   /** 勝率（%、小数点第1位まで）。試合数0の場合は null */
   winRate: number | null;
+  /** 95%信頼区間（Wilson区間）の下限（%、小数点第1位まで）。試合数0の場合は null */
+  ciLow: number | null;
+  /** 95%信頼区間（Wilson区間）の上限（%、小数点第1位まで）。試合数0の場合は null */
+  ciHigh: number | null;
 }
 
 export interface LossStreakStatsResult {
@@ -52,12 +56,33 @@ export interface LossStreakStatsOptions {
 
 const DEFAULT_MAX_GAP_HOURS = 3;
 const HOUR_MS = 60 * 60 * 1000;
+const Z_95 = 1.96;
+
+function wilsonConfidenceInterval(games: number, wins: number): { ciLow: number | null; ciHigh: number | null } {
+  if (games <= 0) {
+    return { ciLow: null, ciHigh: null };
+  }
+  const p = wins / games;
+  const z2 = Z_95 * Z_95;
+  const denom = 1 + z2 / games;
+  const center = (p + z2 / (2 * games)) / denom;
+  const margin = (Z_95 * Math.sqrt((p * (1 - p)) / games + z2 / (4 * games * games))) / denom;
+  const low = Math.max(0, center - margin);
+  const high = Math.min(1, center + margin);
+  return {
+    ciLow: Math.round(low * 1000) / 10,
+    ciHigh: Math.round(high * 1000) / 10,
+  };
+}
 
 function toConditionWinRate(games: number, wins: number): ConditionWinRate {
+  const { ciLow, ciHigh } = wilsonConfidenceInterval(games, wins);
   return {
     games,
     wins,
     winRate: games > 0 ? Math.round((wins / games) * 1000) / 10 : null,
+    ciLow,
+    ciHigh,
   };
 }
 
