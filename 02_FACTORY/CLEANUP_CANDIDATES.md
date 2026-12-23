@@ -251,3 +251,96 @@
 - **`03_SYSTEMS/`（`v2_CORE` 98件、`ktm_bot` 85件、`TOOLS` 11件、`APPS` 6件、`live_subtitle_translator` 5件、`INFRA` 2件、bat類）**:
   - **残す**: `sovereign_supervisor.py` / `edge_worker_daemon.py` / `ktm_bot` 現役モジュール / `Sovereign_Launcher.bat` から `call` される bat 類。
   - **削除候補**: `rg` で他ファイルからの `import`・ワークフロー・bat 参照がゼロと確認された旧残骸・未使用モジュール・重複 start/stop 系 bat。
+
+---
+
+## 7. 要確認フォルダの判定結果（2026-12-23 主担当実施・範囲限定）
+
+機械抽出済みの内訳およびサンプルファイルの直接閲覧に基づき、4領域の判定結果を確定する（移動・削除は未実施）。
+
+| 対象領域 | 判定 | 判定根拠・確認事実 |
+| :--- | :--- | :--- |
+| **`02_FACTORY/01_DRAFTS/note/`**（29件） | **残す（公開済み正本＋下書き）** | `profile_intro.md` や `zyra_jg_guide.md` 等は `status: published` かつ実績メタデータ付きで保存されており、公開済み記事のローカル正本アーカイブおよび執筆中下書きとして価値がある。 |
+| **`02_FACTORY/01_DRAFTS/sns/`**（192件） | **削除候補（エラー生成物・旧パッチ自動生成物）** | `INDEX.md`（187件記載）およびサンプル（`ai_promo_sovereign_draft_26.9.1_Anivia_Top.md`、`26.10.1_Bel'Veth_Jungle.md`）を直接確認した結果、「プロモーション案の生成に失敗いたしました。」「分析中に一時的なエラーが発生した。」といったエラー文言のみの失敗ファイルが混在し、かつ旧パッチ（26.9〜26.10等）の自動生成SNS下書きが大半を占めるため。 |
+| **`02_FACTORY/PROMO/THREADS/`**（`ai_promo_sovereign_draft_*` 大半） | **削除候補（エラー生成物・旧パッチ生成物）** | `ai_promo_sovereign_draft_26.8.1_Aatrox_Jungle.md` はエラー1行のみ。`26.9.1_Ahri_Mid.md` 等も旧パッチ（26.8〜26.9）の自動生成プロモであり、現行運用では役目を終えている。 |
+| **`02_FACTORY/PROMO/SOCIAL/`（3件）・`FUNNELS/`（1件）** | **残す（設計・型資産）** | `OLE_PRO_BETA_PROMO.md` や `Lillia_Q2_Funnel.md` はファネル設計・フックの型として再利用価値が高いため維持。 |
+| **`02_FACTORY/INFRA/sns_assets/`**（`recycled_sovereign_draft_*` 12件） | **削除候補（旧SNSドラフト残骸）** | `01_DRAFTS/sns/` と同系統のリサイクルSNS下書きであり、インフラ資産ではない旧生成物のため削除候補。 |
+| **`02_FACTORY/INFRA/`**（SQLスキーマ4件・`imperial_assets` 画像2件・`assets` 2件） | **要確認（重複・参照確認待ち）** | SQLスキーマは `supabase/` 等との重複・現行DBとの差分確認が必要。画像・`assets` はシェル解禁後に `rg` でポータル・記事からの参照有無を確認し、未参照なら削除候補とする。 |
+| **`03_SYSTEMS/`**（`v2_CORE` 98件、`ktm_bot` 85件） | **残す（現役コア）** | 現行のコアシステム（`sovereign_sync.py`, `edge_worker_daemon.py` 等）および Discord Bot 本体のため維持。 |
+| **`03_SYSTEMS/`**（`TOOLS` 11件、`APPS` 6件、`live_subtitle_translator` 5件、`INFRA` 2件、bat類） | **要確認（旧残骸切り分け待ち）** | シェル禁止制約下のため全件の `import`・ワークフロー・`Sovereign_Launcher.bat` からの `call` 突合が未実施。シェル解禁後に `rg` で参照元ゼロと確認されたものを削除候補へ確定する。 |
+
+---
+
+## 8. 棚卸し要確認の最終判定（2026-12-23 主担当実施・範囲限定）
+
+### 8-1. `02_FACTORY/INFRA/`（SQL4件・画像2件・assets 2件）
+| ファイルパス | 判定 | 判定根拠・理由 |
+| :--- | :--- | :--- |
+| `02_FACTORY/INFRA/agent_prompts_schema.sql`<br>`02_FACTORY/INFRA/edge_tasks_schema.sql`<br>`02_FACTORY/INFRA/genetic_ab_test_schema.sql`<br>`02_FACTORY/INFRA/prompts_migration_v6.sql` | **要確認** | 初期DB構築時のスキーマ・マイグレーションSQL。シェル禁止下で `supabase/` 配下との重複突合が未実施のため、重複確認後に削除候補化または残す判定を確定する。 |
+| `02_FACTORY/INFRA/imperial_assets/`（画像2件）<br>`02_FACTORY/INFRA/assets/Ahri.md` | **要確認** | `Ahri.md` はバイナリ形式（2177 bytes）。記事・ポータルからの参照有無をシェル解禁後に確認し、未参照なら削除候補とする。 |
+| `02_FACTORY/INFRA/assets/NOTE_DRAFTS/26.07.md` | **削除候補** | パッチ26.07（2026-04-02）の旧メタサマリー下書きであり、現行運用では役割終了のため。 |
+
+### 8-2. `03_SYSTEMS/TOOLS/`（11件：冒頭直接閲覧により判定）
+| ファイルパス | 判定 | 判定根拠 |
+| :--- | :--- | :--- |
+| `03_SYSTEMS/TOOLS/check_discord_commands.py` | **残す** | Guild/Global の Discord スラッシュコマンド確認CLI（手動運用）。 |
+| `03_SYSTEMS/TOOLS/list_channels.js` | **残す** | ギルドチャンネル一覧取得CLI（手動運用）。 |
+| `03_SYSTEMS/TOOLS/list_discord_commands.js` | **残す** | Discord コマンド一覧確認CLI（手動運用）。 |
+| `03_SYSTEMS/TOOLS/register_portal_commands.js` | **残す** | KTM Bot スラッシュコマンド登録CLI（手動運用・2026-10-19更新）。 |
+| `03_SYSTEMS/TOOLS/unregister_discord_commands.mjs` | **残す** | Discord 幽霊コマンド登録解除CLI（手動運用・2026-09-29新設）。 |
+| `03_SYSTEMS/TOOLS/post_ktm_announcement.py` | **残す** | 水曜日21時 KTM イベント告知 Webhook 投稿スクリプト（定期イベント用）。 |
+| `03_SYSTEMS/TOOLS/fix_yt_titles.py` | **削除候補** | 既存 `kirei_bible` 内「# YouTube Video」タイトル一括修正の単発修復スクリプト。 |
+| `03_SYSTEMS/TOOLS/post_welcome_panel.js` | **削除候補** | 固定メッセージID・旧URL（`my-work-8jbd.vercel.app`）への単発ウェルカムパネル投稿用。 |
+| `03_SYSTEMS/TOOLS/retrofit_multi_champions.py` | **削除候補** | 既存 `kirei_bible` の `[Champion: X]` タグ一括変換用単発マイグレーション。 |
+| `03_SYSTEMS/TOOLS/rewrite_articles.py` | **削除候補** | `02_FACTORY/PRODUCTS/ARTICLES` の文体一括書き換え用単発スクリプト。 |
+| `03_SYSTEMS/TOOLS/test_herald.py` | **削除候補** | `herald.announce_article` の模擬データ（旧パッチ `16.8.1`）単発接続テスト。 |
+
+### 8-3. `03_SYSTEMS/APPS/`（6件）
+| ファイルパス | 判定 | 判定根拠 |
+| :--- | :--- | :--- |
+| `03_SYSTEMS/APPS/AssetBundles/dlc_development_assets.manifest`<br>`03_SYSTEMS/APPS/preview.html`<br>`03_SYSTEMS/APPS/src/App.jsx`<br>`03_SYSTEMS/APPS/src/index.css`<br>`03_SYSTEMS/APPS/src/main.jsx`<br>`03_SYSTEMS/APPS/src/main_1.jsx` | **削除候補** | `04_PORTAL`（Next.js）移行前の初期ダッシュボードモックおよび AssetBundle 残骸であり、現行システムでは未使用のため。 |
+
+### 8-4. `03_SYSTEMS/INFRA/`（2件）
+| ファイルパス | 判定 | 判定根拠 |
+| :--- | :--- | :--- |
+| `03_SYSTEMS/INFRA/__init__.py` | **残す** | Python パッケージ初期化ファイル（`sentinel.py` 同階層）。 |
+| `03_SYSTEMS/INFRA/sentinel.py` | **残す** | セキュリティ・ディレクトリ構造・構文監査を行う監視哨モジュール（`SovereignSentinel`）。 |
+
+### 8-5. ルート `.bat` / `.ps1`（13件）および ルート PDF（1件）
+| ファイルパス | 判定 | 判定根拠 |
+| :--- | :--- | :--- |
+| `Sovereign_Launcher.bat` | **残す** | 統合コントロールランチャー本体。 |
+| `deploy.bat` | **残す** | `04_PORTAL` 手動デプロイスクリプト。 |
+| `stop_supervisor.bat`<br>`stop_edge_worker.bat` | **残す** | `Sovereign_Launcher.bat`（`[2]`・`[9]`）から直接 `call` されている必須依存スクリプト。 |
+| `start_all.bat` / `start_all.ps1`<br>`start_edge_worker.bat` / `start_edge_worker.ps1`<br>`start_match_watcher.bat`<br>`start_supervisor.bat`<br>`status.bat`<br>`stop_edge_worker.ps1`<br>`stop_match_watcher.bat` | **削除候補** | `Sovereign_Launcher.bat` から `call` されておらず（ランチャーは直接 `wscript.exe` / `check_daemons.py` 等を実行）、機能が重複する個別起動・停止・確認用ラッパーのため。 |
+| `コピー～ LOLの教科書 圧縮済み.pdf` | **要確認** | LoL知識資料と推測されるがルート直下に未整理のまま配置されているため、内容を確認のうえ `01_INTEL/` へ移動するか、テキスト抽出済みなら削除候補とする。 |
+
+---
+
+## 9. 最終AIレビュー（2026-12-23 主担当実施・範囲限定）
+
+`bat/ps1` 9件（`start_all`, `start_edge_worker`, `start_match_watcher`, `start_supervisor` 等）を「ランチャー未参照」のみで削除候補とし、本人が手動起動していた運用を見落とした事象を踏まえ、①棚卸し全体の最終レビューを実施した。
+
+### 観点1: 削除完了済み（33件＋219件）に手動運用が混ざっていないか
+- **結論: 手動運用の混入リスクは極めて低い（妥当）**
+  - **`scripts/` 31件（＋ルート `.md` 2件＝33件）**: `scripts/` 31件はすべて「特定試合ID・特定メッセージID・特定ユーザー宛・特定日付の障害復旧/補填・1回限りの一括修復/移行」であり、繰り返し手動起動する運用CLIは含まれていない（手動運用33件＋要確認から確定した6件＝39件は「残す」で保護済み）。ルート2件（`AI_HANDOFF.md`, `SYSTEM_DESIGN_BY_FUNCTION.md`）も役割重複・旧GAS仕様のため手動運用資産ではない。
+  - **219件（`01_DRAFTS/sns/` 192件＋`PROMO/THREADS/`＋`INFRA/sns_assets/` 12件＋`26.07.md` 等）**: エラー文言のみの失敗ファイルおよび旧パッチ（26.7〜26.10等）の自動生成SNS下書き・残骸であり、手動起動や参照の前提がない（公開済み正本アーカイブである `01_DRAFTS/note/` 29件は「残す」に分離済み）。
+
+### 観点2: 判定基準の見直し（「参照なし」だけで削除候補にする基準の是非）
+- **結論: 「参照なし」単独での削除候補判定は不十分（基準を改定する）**
+  - `start_*` / `stop_*` / `status*` 等の起動・操作系ラッパーは、他スクリプトやランチャーから `call` されていなくても**本人がターミナル等から直接手動起動するエントリポイント**になり得る。
+  - **今後の改定基準（3段階チェック）**:
+    1. **機械的参照チェック**: `import` / ワークフロー / `package.json` / `Sovereign_Launcher.bat` からの `call` の有無。
+    2. **手動エントリポイント確認ゲート**: 起動ラッパーや汎用CLIは、参照がゼロでも即「削除候補」にせず、**本人が手動起動・手動実行していないか確認するまで「要確認」に留める**。
+    3. **再実行価値の物理的消滅**: 「特定ID・特定日付・1回限りの修復・旧パッチ自動生成物・エラー残骸」のように再実行価値が明確にないもののみを「削除候補」とする。
+
+### 観点3: 残りの要確認（SQL4件・画像2件・`Ahri.md`・PDF）の扱い
+- **結論: 現状の「要確認（削除保留）」のまま、シェル解禁後・本人確認後に確定する**
+  - **`02_FACTORY/INFRA/` SQL4件**: シェル解禁後に `supabase/` 配下と `diff` / `rg` で突合し、完全重複・適用済みなら削除候補、未反映なら `03_SYSTEMS/docs/` 等へ整理。
+  - **`02_FACTORY/INFRA/imperial_assets/` 画像2件 ＆ `assets/Ahri.md`**: シェル解禁後に `rg` でポータル・記事からの参照有無を確認し、未参照なら削除候補。
+  - **ルート直下 PDF（`コピー～ LOLの教科書 圧縮済み.pdf`）**: 本人に参照継続の有無を確認し、`01_INTEL/` へ移動またはテキスト抽出済みなら削除。
+
+### 観点4: ①棚卸し全体の完了可否
+- **結論: 条件付きで「①棚卸しフェーズ（リスト化・分類・基準見直し）は完了可」**
+  - `scripts/` 未参照88件、ルート直下、`02_FACTORY/` 要確認領域、`03_SYSTEMS/`（`TOOLS`, `APPS`, `INFRA`）の精査と分類は完了し、`bat/ps1` 9件の教訓も判定基準へ反映済み。
+  - 上記観点3の要確認残件、`knowledge_linter.py` への統合、および未スキャン領域（`01_INTEL/` の `00_INBOX`・`[旧]` 整理、`03_SYSTEMS/v2_CORE`・`ktm_bot`・`live_subtitle_translator` の機械突合）は**シェル解禁後の次フェーズタスク**として切り出して完了とする。
