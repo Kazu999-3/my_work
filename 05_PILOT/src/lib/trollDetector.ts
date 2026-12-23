@@ -78,53 +78,41 @@ export interface RawParticipant {
   gameEndedInSurrender?: boolean;
 }
 
+interface WorstTrollCandidate {
+  player: RawParticipant;
+  severity: 'severe' | 'moderate';
+  reasons: string[];
+  damageShare: number;
+  kp: number;
+}
+
 /**
- * 1試合内の味方チームを検査し、トロール・事故要因を検出する
+ * 指定チーム内の対象プレイヤー群からトロール・事故要因の最重ケースを抽出する共通ヘルパー。
+ * detectAlliesTroll（味方4人）と detectEnemyTroll（敵5人）の双方で同一基準を再利用する。
  */
-export function detectAlliesTroll(
-  participants: RawParticipant[],
-  myPuuid: string,
+function findWorstTrollCandidate(
+  targetPlayers: RawParticipant[],
+  sameTeamPlayers: RawParticipant[],
   gameDurationSec: number,
-): TrollAnalysisResult {
-  const me = participants.find((p) => p.puuid === myPuuid);
-  if (!me) {
-    return {
-      detected: false,
-      severity: 'none',
-      trollPlayer: null,
-      reasons: [],
-      verdictTitle: '判定対象外',
-      verdictDescription: '自身のアカウント情報が見つかりませんでした。',
-      cheerMessage: '',
-    };
-  }
-
+): WorstTrollCandidate | null {
   const durationMin = Math.max(1, gameDurationSec / 60);
-  const myTeam = participants.filter((p) => p.teamId === me.teamId);
-  const allies = myTeam.filter((p) => p.puuid !== me.puuid);
-
-  // チーム全体の合計値（ダメージ、キル数）
-  const teamTotalDamage = myTeam.reduce(
+  const teamTotalDamage = sameTeamPlayers.reduce(
     (sum, p) => sum + (p.damageDealtToChampions || p.totalDamageDealtToChampions || 0),
     0,
   );
-  const teamTotalKills = myTeam.reduce((sum, p) => sum + p.kills, 0);
+  const teamTotalKills = sameTeamPlayers.reduce((sum, p) => sum + p.kills, 0);
 
-  let worstResult: {
-    player: RawParticipant;
-    severity: 'severe' | 'moderate';
-    reasons: string[];
-    damageShare: number;
-    kp: number;
-  } | null = null;
+  let worstResult: WorstTrollCandidate | null = null;
 
-  for (const p of allies) {
+  for (const p of targetPlayers) {
     const reasons: string[] = [];
     const dmg = p.damageDealtToChampions || p.totalDamageDealtToChampions || 0;
     const damageShare = teamTotalDamage > 0 ? Math.round((dmg / teamTotalDamage) * 100) : 0;
     const kp = teamTotalKills > 0 ? Math.round(((p.kills + p.assists) / teamTotalKills) * 100) : 0;
     const deathsPerMin = p.deaths / durationMin;
-    const isSupport = (p.teamPosition || p.lane || '').toUpperCase().includes('UTILITY') || (p.teamPosition || p.lane || '').toUpperCase().includes('SUP');
+    const isSupport =
+      (p.teamPosition || p.lane || '').toUpperCase().includes('UTILITY') ||
+      (p.teamPosition || p.lane || '').toUpperCase().includes('SUP');
     const isEarlySurrender = Boolean(p.gameEndedInEarlySurrender);
 
     const items = [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(
@@ -182,10 +170,20 @@ export function detectAlliesTroll(
     if (reasons.length > 0) {
       const isSevere =
         bootsCount >= 2 ||
-        reasons.some((r) => r.includes('利敵ビルド') || r.includes('AFK') || r.includes('異常なデス頻度') || r.includes('極端な大量デス'));
+        reasons.some(
+          (r) =>
+            r.includes('利敵ビルド') ||
+            r.includes('AFK') ||
+            r.includes('異常なデス頻度') ||
+            r.includes('極端な大量デス'),
+        );
       const severity: 'severe' | 'moderate' = isSevere ? 'severe' : 'moderate';
 
-      if (!worstResult || (severity === 'severe' && worstResult.severity !== 'severe') || reasons.length > worstResult.reasons.length) {
+      if (
+        !worstResult ||
+        (severity === 'severe' && worstResult.severity !== 'severe') ||
+        reasons.length > worstResult.reasons.length
+      ) {
         worstResult = {
           player: p,
           severity,
@@ -196,6 +194,52 @@ export function detectAlliesTroll(
       }
     }
   }
+
+  return worstResult;
+}
+
+function toTrollDetectedPlayer(worst: WorstTrollCandidate): TrollDetectedPlayer {
+  const tp = worst.player;
+  const laneDisplay = tp.teamPosition || tp.lane || 'UNKNOWN';
+  return {
+    championName: tp.championName,
+    lane: laneDisplay,
+    kills: tp.kills,
+    deaths: tp.deaths,
+    assists: tp.assists,
+    kdaStr: `${tp.kills}/${tp.deaths}/${tp.assists}`,
+    damageDealt: tp.damageDealtToChampions || tp.totalDamageDealtToChampions || 0,
+    damageShare: worst.damageShare,
+    killParticipation: worst.kp,
+    cs: tp.totalMinionsKilled + tp.neutralMinionsKilled,
+    champLevel: tp.champLevel || 1,
+  };
+}
+
+/**
+ * 1試合内の味方チームを検査し、トロール・事故要因を検出する
+ */
+export function detectAlliesTroll(
+  participants: RawParticipant[],
+  myPuuid: string,
+  gameDurationSec: number,
+): TrollAnalysisResult {
+  const me = participants.find((p) => p.puuid === myPuuid);
+  if (!me) {
+    return {
+      detected: false,
+      severity: 'none',
+      trollPlayer: null,
+      reasons: [],
+      verdictTitle: '判定対象外',
+      verdictDescription: '自身のアカウント情報が見つかりませんでした。',
+      cheerMessage: '',
+    };
+  }
+
+  const myTeam = participants.filter((p) => p.teamId === me.teamId);
+  const allies = myTeam.filter((p) => p.puuid !== me.puuid);
+  const worstResult = findWorstTrollCandidate(allies, myTeam, gameDurationSec);
 
   if (!worstResult) {
     return {
@@ -209,15 +253,14 @@ export function detectAlliesTroll(
     };
   }
 
-  const tp = worstResult.player;
-  const laneDisplay = tp.teamPosition || tp.lane || 'UNKNOWN';
+  const trollPlayer = toTrollDetectedPlayer(worstResult);
 
   const verdictTitle =
     worstResult.severity === 'severe'
       ? '⚠️ 味方トロール・事故マッチ検知'
       : '⚠️ 味方の大崩壊・事故マッチ検知';
 
-  const verdictDescription = `味方の ${tp.championName} (${laneDisplay}) に明らかな事故・トロール要因が検知されました: ${worstResult.reasons.join('、')}。`;
+  const verdictDescription = `味方の ${trollPlayer.championName} (${trollPlayer.lane}) に明らかな事故・トロール要因が検知されました: ${worstResult.reasons.join('、')}。`;
 
   const cheerMessage =
     worstResult.severity === 'severe'
@@ -227,22 +270,67 @@ export function detectAlliesTroll(
   return {
     detected: true,
     severity: worstResult.severity,
-    trollPlayer: {
-      championName: tp.championName,
-      lane: laneDisplay,
-      kills: tp.kills,
-      deaths: tp.deaths,
-      assists: tp.assists,
-      kdaStr: `${tp.kills}/${tp.deaths}/${tp.assists}`,
-      damageDealt: tp.damageDealtToChampions || tp.totalDamageDealtToChampions || 0,
-      damageShare: worstResult.damageShare,
-      killParticipation: worstResult.kp,
-      cs: tp.totalMinionsKilled + tp.neutralMinionsKilled,
-      champLevel: tp.champLevel || 1,
-    },
+    trollPlayer,
     reasons: worstResult.reasons,
     verdictTitle,
     verdictDescription,
     cheerMessage,
+  };
+}
+
+/**
+ * 1試合内の敵チーム（5人全員）を味方と同一基準で検査し、敵側トロール・AFK要因を検出する。
+ * 試合分類（拾い勝ち判定）の入力として使用する。
+ */
+export function detectEnemyTroll(
+  participants: RawParticipant[],
+  myPuuid: string,
+  gameDurationSec: number,
+): TrollAnalysisResult {
+  const me = participants.find((p) => p.puuid === myPuuid);
+  if (!me) {
+    return {
+      detected: false,
+      severity: 'none',
+      trollPlayer: null,
+      reasons: [],
+      verdictTitle: '判定対象外',
+      verdictDescription: '自身のアカウント情報が見つかりませんでした。',
+      cheerMessage: '',
+    };
+  }
+
+  const enemyTeam = participants.filter((p) => p.teamId !== me.teamId);
+  const worstResult = findWorstTrollCandidate(enemyTeam, enemyTeam, gameDurationSec);
+
+  if (!worstResult) {
+    return {
+      detected: false,
+      severity: 'none',
+      trollPlayer: null,
+      reasons: [],
+      verdictTitle: '通常試合',
+      verdictDescription: '敵チームに明らかな意図的利敵やAFK等のシグナルは検出されませんでした。',
+      cheerMessage: '',
+    };
+  }
+
+  const trollPlayer = toTrollDetectedPlayer(worstResult);
+
+  const verdictTitle =
+    worstResult.severity === 'severe'
+      ? '敵側トロール・AFK検知'
+      : '敵側の大崩壊検知';
+
+  const verdictDescription = `敵チームの ${trollPlayer.championName} (${trollPlayer.lane}) に事故・トロール要因が検知されました: ${worstResult.reasons.join('、')}。`;
+
+  return {
+    detected: true,
+    severity: worstResult.severity,
+    trollPlayer,
+    reasons: worstResult.reasons,
+    verdictTitle,
+    verdictDescription,
+    cheerMessage: '',
   };
 }

@@ -25,15 +25,19 @@ export interface DeathEvent {
   phase?: string;
   killer?: string;
   teamGoldDiffAtDeath?: number | null;
+  /** 試合分類に基づく弱点集計重み（既定 1.0、不可抗力負けは 0.35） */
+  weight?: number;
 }
 
 export interface HabitAuditResult {
   totalDeaths: number;
+  objectiveThrowWeightedScore: number;
   objectiveThrowDeaths: Array<{
     deathSec: number;
     deathFormatted: string;
     objective: string;
     secondsBeforeSpawn: number;
+    weight: number;
   }>;
   primaryHabitTrap: {
     code: string;
@@ -50,9 +54,16 @@ export function auditPlayerHabits(
 ): HabitAuditResult {
   const isJg = role.toUpperCase().includes('JUNGLE') || role.toUpperCase().includes('JG');
   const objectiveThrows: HabitAuditResult['objectiveThrowDeaths'] = [];
+  let objectiveThrowWeightedScore = 0;
+  let earlyPathWeightedScore = 0;
 
   for (const d of deathTimeline) {
     const sec = d.timestampSec;
+    const weight =
+      typeof d.weight === 'number' && Number.isFinite(d.weight) && d.weight >= 0 ? d.weight : 1.0;
+    if (isJg && sec < 175) {
+      earlyPathWeightedScore += weight;
+    }
     for (const obj of OBJECTIVES_2026) {
       if (sec >= obj.dangerWindowStart && sec <= obj.spawnSec) {
         const min = Math.floor(sec / 60);
@@ -62,13 +73,17 @@ export function auditPlayerHabits(
           deathFormatted: `${min}:${s.toString().padStart(2, '0')}`,
           objective: obj.name,
           secondsBeforeSpawn: obj.spawnSec - sec,
+          weight,
         });
+        objectiveThrowWeightedScore += weight;
         break;
       }
     }
   }
 
-  // 悪癖の判定（優先度順）
+  objectiveThrowWeightedScore = Math.round(objectiveThrowWeightedScore * 100) / 100;
+
+  // 悪癖の判定（優先度順・不可抗力負けの重み軽減を反映）
   let primaryTrap: HabitAuditResult['primaryHabitTrap'] = {
     code: 'CLEAN_PLAY',
     title: '致命的悪癖なし（安定運用）',
@@ -77,15 +92,15 @@ export function auditPlayerHabits(
     nextGameActionRule: '現状のルーティンを維持し、先手の仕掛け精度を磨く',
   };
 
-  if (objectiveThrows.length >= 2) {
+  if (objectiveThrows.length >= 2 && objectiveThrowWeightedScore >= 1.5) {
     primaryTrap = {
       code: 'OBJECTIVE_PRE_THROW',
       title: '【最悪癖】オブジェクト直前デッド（試合崩壊トリガー）',
       severity: 'CRITICAL',
-      description: `2026年重要オブジェクト（カニ2:55・ドラ5:00・幼虫8:00・ヘラルド15:00・バロン20:00）の直前に ${objectiveThrows.length} 回デスしています。JGがオブジェクト直前に死ぬと、相手に完全無償で重要バフやリソースを献上します。`,
+      description: `2026年重要オブジェクト（カニ2:55・ドラ5:00・幼虫8:00・ヘラルド15:00・バロン20:00）の直前に ${objectiveThrows.length} 回（重み計 ${objectiveThrowWeightedScore}）デスしています。JGがオブジェクト直前に死ぬと、相手に完全無償で重要バフやリソースを献上します。`,
       nextGameActionRule: '『オブジェクト湧き45秒前になったら戦闘を即中断してリコール・視界確保』を絶対厳守',
     };
-  } else if (objectiveThrows.length === 1) {
+  } else if (objectiveThrows.length >= 1 && objectiveThrowWeightedScore >= 0.8) {
     const throwItem = objectiveThrows[0];
     primaryTrap = {
       code: 'CRITICAL_TIMING_DEATH',
@@ -94,7 +109,7 @@ export function auditPlayerHabits(
       description: `${throwItem.deathFormatted} にデスしたことで、直後の ${throwItem.objective} の主導権を失いました。`,
       nextGameActionRule: `${throwItem.objective} が湧く30秒前は視界なしエリアに絶対に入らない`,
     };
-  } else if (isJg && deathTimeline.some((d) => d.timestampSec < 175)) {
+  } else if (isJg && earlyPathWeightedScore >= 0.8) {
     // 02:55カニ以前のデス
     primaryTrap = {
       code: 'EARLY_PATH_COLLAPSE',
@@ -107,6 +122,7 @@ export function auditPlayerHabits(
 
   return {
     totalDeaths: deathTimeline.length,
+    objectiveThrowWeightedScore,
     objectiveThrowDeaths: objectiveThrows,
     primaryHabitTrap: primaryTrap,
   };
