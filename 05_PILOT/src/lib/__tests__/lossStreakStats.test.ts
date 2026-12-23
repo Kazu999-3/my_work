@@ -68,5 +68,46 @@ describe('calculateLossStreakStats', () => {
     assert.deepEqual(res.notAfter2Losses, { games: 0, wins: 0, winRate: null });
     assert.deepEqual(res.after1Loss, { games: 0, wins: 0, winRate: null });
     assert.deepEqual(res.after3PlusLosses, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.sessionAfter1Loss, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.sessionAfter2Losses, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.sessionAfter3Losses, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.afterLWL, { games: 0, wins: 0, winRate: null });
+  });
+
+  it('セッション内通算1敗・2敗・3敗直後（勝ちを挟む場合を含む）とLWL直後を集計する', () => {
+    const matches: LossStreakMatchRow[] = [
+      // 1戦目(敗): sessionLosses=0 -> 1, recent=[L]
+      { game_start_timestamp: '2026-12-01T10:00:00Z', win: false, game_duration: 1800 },
+      // 2戦目(勝): sessionAfter1Loss(勝) -> sessionLosses=1, recent=[L,W]
+      { game_start_timestamp: '2026-12-01T11:00:00Z', win: true, game_duration: 1800 },
+      // 3戦目(敗): sessionAfter1Loss(敗) -> sessionLosses=2, recent=[L,W,L]
+      { game_start_timestamp: '2026-12-01T12:00:00Z', win: false, game_duration: 1800 },
+      // 4戦目(勝): sessionAfter2Losses(勝) & afterLWL(勝) -> sessionLosses=2, recent=[W,L,W]
+      { game_start_timestamp: '2026-12-01T13:00:00Z', win: true, game_duration: 1800 },
+      // 5戦目(敗): sessionAfter2Losses(敗) -> sessionLosses=3, recent=[L,W,L]
+      { game_start_timestamp: '2026-12-01T14:00:00Z', win: false, game_duration: 1800 },
+      // 6戦目(敗): sessionAfter3Losses(敗) & afterLWL(敗) -> sessionLosses=4, recent=[W,L,L]
+      { game_start_timestamp: '2026-12-01T15:00:00Z', win: false, game_duration: 1800 },
+    ];
+
+    const res = calculateLossStreakStats(matches);
+    assert.deepEqual(res.sessionAfter1Loss, { games: 2, wins: 1, winRate: 50 });
+    assert.deepEqual(res.sessionAfter2Losses, { games: 2, wins: 1, winRate: 50 });
+    assert.deepEqual(res.sessionAfter3Losses, { games: 1, wins: 0, winRate: 0 });
+    assert.deepEqual(res.afterLWL, { games: 2, wins: 1, winRate: 50 });
+  });
+
+  it('セッション切れで通算敗数とLWL履歴がリセットされる', () => {
+    const matches: LossStreakMatchRow[] = [
+      { game_start_timestamp: '2026-12-01T10:00:00Z', win: false, game_duration: 1800 }, // L
+      { game_start_timestamp: '2026-12-01T11:00:00Z', win: true, game_duration: 1800 },  // W
+      { game_start_timestamp: '2026-12-01T12:00:00Z', win: false, game_duration: 1800 }, // L (終了12:30, 通算2敗)
+      // 12:30 から 3時間01分後 -> セッション切れ
+      { game_start_timestamp: '2026-12-01T15:31:00Z', win: true, game_duration: 1800 },
+    ];
+
+    const res = calculateLossStreakStats(matches);
+    assert.deepEqual(res.sessionAfter2Losses, { games: 0, wins: 0, winRate: null });
+    assert.deepEqual(res.afterLWL, { games: 0, wins: 0, winRate: null });
   });
 });

@@ -33,6 +33,14 @@ export interface LossStreakStatsResult {
   after1Loss: ConditionWinRate;
   /** 同一セッション内で3連敗以上した直後の次試合 */
   after3PlusLosses: ConditionWinRate;
+  /** 同一セッション内で通算1敗した直後の次試合（連敗不問） */
+  sessionAfter1Loss: ConditionWinRate;
+  /** 同一セッション内で通算2敗した直後の次試合（連敗不問） */
+  sessionAfter2Losses: ConditionWinRate;
+  /** 同一セッション内で通算3敗した直後の次試合（連敗不問） */
+  sessionAfter3Losses: ConditionWinRate;
+  /** 同一セッション内で直近3試合が負け→勝ち→負け（LWL）の直後の次試合 */
+  afterLWL: ConditionWinRate;
 }
 
 export interface LossStreakStatsOptions {
@@ -96,14 +104,26 @@ export function calculateLossStreakStats(
   let after1Wins = 0;
   let after3PlusGames = 0;
   let after3PlusWins = 0;
+  let sessionAfter1Games = 0;
+  let sessionAfter1Wins = 0;
+  let sessionAfter2Games = 0;
+  let sessionAfter2Wins = 0;
+  let sessionAfter3Games = 0;
+  let sessionAfter3Wins = 0;
+  let afterLWLGames = 0;
+  let afterLWLWins = 0;
 
   let prevEndMs: number | null = null;
   let lossStreak = 0;
+  let sessionLosses = 0;
+  let recentResults: boolean[] = [];
 
   for (const { row, startMs } of sorted) {
     const isSameSession = prevEndMs !== null && startMs - prevEndMs <= maxGapMs;
     if (!isSameSession) {
       lossStreak = 0;
+      sessionLosses = 0;
+      recentResults = [];
     }
 
     const won = Boolean(row.win);
@@ -124,7 +144,35 @@ export function calculateLossStreakStats(
       if (won) after3PlusWins++;
     }
 
+    if (sessionLosses === 1) {
+      sessionAfter1Games++;
+      if (won) sessionAfter1Wins++;
+    } else if (sessionLosses === 2) {
+      sessionAfter2Games++;
+      if (won) sessionAfter2Wins++;
+    } else if (sessionLosses === 3) {
+      sessionAfter3Games++;
+      if (won) sessionAfter3Wins++;
+    }
+
+    if (
+      recentResults.length === 3 &&
+      recentResults[0] === false &&
+      recentResults[1] === true &&
+      recentResults[2] === false
+    ) {
+      afterLWLGames++;
+      if (won) afterLWLWins++;
+    }
+
     lossStreak = won ? 0 : lossStreak + 1;
+    if (!won) {
+      sessionLosses++;
+    }
+    recentResults.push(won);
+    if (recentResults.length > 3) {
+      recentResults.shift();
+    }
     prevEndMs = resolveEndMs(row, startMs);
   }
 
@@ -135,5 +183,9 @@ export function calculateLossStreakStats(
     notAfter2Losses: toConditionWinRate(notAfter2Games, notAfter2Wins),
     after1Loss: toConditionWinRate(after1Games, after1Wins),
     after3PlusLosses: toConditionWinRate(after3PlusGames, after3PlusWins),
+    sessionAfter1Loss: toConditionWinRate(sessionAfter1Games, sessionAfter1Wins),
+    sessionAfter2Losses: toConditionWinRate(sessionAfter2Games, sessionAfter2Wins),
+    sessionAfter3Losses: toConditionWinRate(sessionAfter3Games, sessionAfter3Wins),
+    afterLWL: toConditionWinRate(afterLWLGames, afterLWLWins),
   };
 }
