@@ -11,20 +11,27 @@ import {
   classifyMatch,
   classifyMatchFromMatchData,
   extractTeamGoldDiffsAtMinute,
+  getClassificationReviewGuidance,
+  getClassificationVodGuidance,
   resolveClassificationForAnalysisRow,
   summarizeClassificationDistribution,
 } from '../matchClassification';
 import { computeTrendAggregates, formatMatchClassificationBlock } from '../coachTrends';
 import { summarizeRecurringHabits } from '../coachTimelineAudit';
+import { auditPlayerHabits } from '../coachHabitBreaker';
+import { analyzeLaneBreakdown } from '../laneDiffAnalyzer';
+import { verifyMatchTactics } from '../tacticVerifier';
+import { analyzePostgameJgMetrics } from '../postgameJgMetrics';
+import { formatRegeneratedAnalysis } from '../coachReviewRegenerate';
 
 function makeParticipant(overrides: Partial<RawParticipant & { win?: boolean; participantId?: number }> = {}) {
+  const lane = overrides.lane ?? overrides.teamPosition ?? 'JUNGLE';
+  const teamPosition = 'teamPosition' in overrides ? overrides.teamPosition : lane;
   return {
     participantId: 1,
     puuid: 'puuid-default',
     teamId: 100,
     championName: 'JarvanIV',
-    lane: 'JUNGLE',
-    teamPosition: 'JUNGLE',
     win: true,
     kills: 4,
     deaths: 3,
@@ -40,6 +47,8 @@ function makeParticipant(overrides: Partial<RawParticipant & { win?: boolean; pa
     item4: 0,
     item5: 0,
     ...overrides,
+    lane,
+    teamPosition,
   };
 }
 
@@ -376,5 +385,133 @@ describe('弱点集計の重み付け（coachTrends & coachTimelineAudit）', ()
     const res = resolveClassificationForAnalysisRow({ win: false, death_timeline: [] });
     assert.equal(res.category, 'contested');
     assert.equal(res.weaknessWeight, 1.0);
+  });
+
+  it('resolveClassificationForAnalysisRow: death_timeline に記録された matchClassification タグを復元する', () => {
+    // 15分チームG差は-2000Gだが味方トロール等で不可抗力負け確定済みの行
+    const res = resolveClassificationForAnalysisRow({
+      win: false,
+      death_timeline: [
+        { min: 18, teamGoldDiffAtDeath: -2000, matchClassification: 'unavoidable_loss' },
+      ],
+    });
+    assert.equal(res.category, 'unavoidable_loss');
+    assert.equal(res.weaknessWeight, MATCH_CLASSIFICATION_WEIGHTS.unavoidable_loss);
+  });
+
+  it('auditPlayerHabits: 不可抗力負け2戦のオブジェクト前デス(重み0.7)ではCRITICALにならず、勝負試合2戦(重み2.0)でCRITICALになる', () => {
+    const unavoidableOnly = auditPlayerHabits([
+      { timestampSec: 280, weight: MATCH_CLASSIFICATION_WEIGHTS.unavoidable_loss }, // ドラゴン湧き20秒前
+      { timestampSec: 460, weight: MATCH_CLASSIFICATION_WEIGHTS.unavoidable_loss }, // グラブ湧き20秒前
+    ]);
+    assert.equal(unavoidableOnly.objectiveThrowDeaths.length, 2);
+    assert.equal(unavoidableOnly.objectiveThrowWeightedScore, 0.7);
+    assert.equal(unavoidableOnly.primaryHabitTrap.severity, 'CLEAN');
+
+    const contestedTwo = auditPlayerHabits([
+      { timestampSec: 280, weight: 1.0 },
+      { timestampSec: 460, weight: 1.0 },
+    ]);
+    assert.equal(contestedTwo.objectiveThrowWeightedScore, 2.0);
+    assert.equal(contestedTwo.primaryHabitTrap.severity, 'CRITICAL');
+  });
+});
+
+describe('詳細スコア・VODタブ・AIレビュー生成側での分類判定共有', () => {
+  it('laneDiffAnalyzer / tacticVerifier / postgameJgMetrics / classifyMatchFromMatchData が同一試合で完全一致する分類を返す', () => {
+    const participants = [
+      makeParticipant({ participantId: 1, puuid: 'a-top', teamId: 100, lane: 'TOP', teamPosition: 'TOP', win: false, championName: 'Aatrox' }),
+      makeParticipant({ participantId: 2, puuid: 'me', teamId: 100, lane: 'JUNGLE', teamPosition: 'JUNGLE', win: false, championName: 'JarvanIV' }),
+      makeParticipant({ participantId: 3, puuid: 'a-mid', teamId: 100, lane: 'MIDDLE', teamPosition: 'MIDDLE', win: false, championName: 'Orianna' }),
+      makeParticipant({ participantId: 4, puuid: 'a-adc', teamId: 100, lane: 'BOTTOM', teamPosition: 'BOTTOM', win: false, championName: 'Jinx' }),
+      makeParticipant({ participantId: 5, puuid: 'a-sup', teamId: 100, lane: 'UTILITY', teamPosition: 'UTILITY', win: false, championName: 'Thresh' }),
+      makeParticipant({ participantId: 6, puuid: 'e-top', teamId: 200, lane: 'TOP', teamPosition: 'TOP', win: true, championName: 'Darius' }),
+      makeParticipant({ participantId: 7, puuid: 'e-jg', teamId: 200, lane: 'JUNGLE', teamPosition: 'JUNGLE', win: true, championName: 'LeeSin' }),
+      makeParticipant({ participantId: 8, puuid: 'e-mid', teamId: 200, lane: 'MIDDLE', teamPosition: 'MIDDLE', win: true, championName: 'Syndra' }),
+      makeParticipant({ participantId: 9, puuid: 'e-adc', teamId: 200, lane: 'BOTTOM', teamPosition: 'BOTTOM', win: true, championName: 'Caitlyn' }),
+      makeParticipant({ participantId: 10, puuid: 'e-sup', teamId: 200, lane: 'UTILITY', teamPosition: 'UTILITY', win: true, championName: 'Lux' }),
+    ];
+
+    const frames = Array.from({ length: 16 }, (_, m) => ({
+      timestamp: m * 60_000,
+      participantFrames: {
+        1: { totalGold: 500 + m * 200, minionsKilled: m * 5, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.6) },
+        2: { totalGold: 500 + m * 240, minionsKilled: 0, jungleMinionsKilled: m * 7, level: 1 + Math.floor(m * 0.7) },
+        3: { totalGold: 500 + m * 200, minionsKilled: m * 5, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.6) },
+        4: { totalGold: 500 + m * 210, minionsKilled: m * 6, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.6) },
+        5: { totalGold: 500 + m * 150, minionsKilled: m, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.5) },
+        6: { totalGold: 500 + m * 320, minionsKilled: m * 8, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.75) },
+        7: { totalGold: 500 + m * 250, minionsKilled: 0, jungleMinionsKilled: m * 7, level: 1 + Math.floor(m * 0.7) },
+        8: { totalGold: 500 + m * 300, minionsKilled: m * 8, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.75) },
+        9: { totalGold: 500 + m * 260, minionsKilled: m * 7, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.65) },
+        10: { totalGold: 500 + m * 170, minionsKilled: m, jungleMinionsKilled: 0, level: 1 + Math.floor(m * 0.55) },
+      },
+      events: [],
+    }));
+
+    const timeline = {
+      info: {
+        participants: participants.map((p) => ({ participantId: p.participantId, puuid: p.puuid })),
+        frames,
+      },
+    };
+    const flatMatch: any = { matchId: 'JP1_SHARED_TEST', gameDuration: 1500, participants };
+    const rawMatch: any = { metadata: { matchId: 'JP1_SHARED_TEST' }, info: { gameDuration: 1500, participants } };
+
+    const directFlat = classifyMatchFromMatchData({ match: flatMatch, timeline, myPuuid: 'me' });
+    const directRaw = classifyMatchFromMatchData({ match: rawMatch, timeline, myPuuid: 'me' });
+    const laneReport = analyzeLaneBreakdown(rawMatch, timeline, 'me');
+    const tacticReport = verifyMatchTactics(flatMatch, timeline, 'me');
+    const jgReport = analyzePostgameJgMetrics(flatMatch, timeline, 'me');
+
+    assert.equal(directFlat.category, 'unavoidable_loss');
+    assert.equal(directRaw.category, directFlat.category);
+    assert.equal(directRaw.evidence.teamGoldDiff15m, directFlat.evidence.teamGoldDiff15m);
+    assert.equal(laneReport?.matchClassification?.category, directFlat.category);
+    assert.equal(laneReport?.matchClassification?.weaknessWeight, directFlat.weaknessWeight);
+    assert.equal(tacticReport?.matchClassification?.category, directFlat.category);
+    assert.equal(tacticReport?.matchClassification?.evidence.teamGoldDiff15m, directFlat.evidence.teamGoldDiff15m);
+    assert.equal(jgReport.matchClassification?.category, directFlat.category);
+    assert.equal(jgReport.matchClassification?.weaknessWeight, directFlat.weaknessWeight);
+  });
+
+  it('formatRegeneratedAnalysis と分類別ガイダンスが3分類を正しく引き継ぐ', () => {
+    const cls = classifyMatch({
+      win: false,
+      snapshotMinute: 15,
+      teamGoldDiff15m: -3800,
+      otherLanesGoldDiff15m: -3500,
+      selfGoldDiff15m: -300,
+    });
+    const formatted = formatRegeneratedAnalysis({
+      result: {
+        win: false,
+        champion: 'JarvanIV',
+        enemyChampion: 'LeeSin',
+        role: 'JUNGLE',
+        queueId: 420,
+        kda: '3/2/5',
+        kdaRatio: '4.00',
+        csPerMin: '6.2',
+        visionPerMin: '0.90',
+        damage: 14000,
+        gameDuration: '25分',
+      },
+      weaknesses: [],
+      deathTimeline: [],
+      advice: 'テスト振り返り',
+      focus: null,
+      focusAchieved: null,
+      matchId: 'JP1_REGEN_1',
+      champion: 'JarvanIV',
+      matchClassification: cls,
+    });
+
+    assert.equal(formatted.matchClassification?.category, 'unavoidable_loss');
+    assert.equal(formatted.matchClassification?.label, '不可抗力負け');
+    assert.equal(formatted.matchClassification?.weaknessWeight, 0.35);
+    assert.ok((formatted.matchClassification?.evidenceBadges?.length ?? 0) > 0);
+    assert.match(getClassificationReviewGuidance(cls), /不可抗力負け/);
+    assert.match(getClassificationVodGuidance(cls), /不可抗力負け/);
   });
 });

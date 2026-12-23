@@ -10,6 +10,7 @@ import {
 } from '@/lib/fightPositionVerifier';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import type { MatchClassificationResult } from '@/lib/matchClassification';
 
 const MAP_W = 14870;
 const MAP_H = 14980;
@@ -58,10 +59,12 @@ export default function FightVerificationCard({
   report,
   patch,
   focusItemId,
+  classification,
 }: {
   report: FightVerificationReport;
   patch?: string | null;
   focusItemId?: string | null;
+  classification?: MatchClassificationResult | null;
 }) {
   const [filter, setFilter] = useState<'all' | FightEventKind>('all');
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -130,7 +133,23 @@ export default function FightVerificationCard({
     <div className="rounded-2xl border border-stone-800 bg-stone-950/60 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-sm font-black text-stone-100">📍 ファイト位置・流れ検証</h4>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-black text-stone-100">📍 ファイト位置・流れ検証</h4>
+            {classification && (
+              <span
+                className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${
+                  classification.category === 'unavoidable_loss'
+                    ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                    : classification.category === 'free_win'
+                    ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                    : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+                }`}
+                title={classification.summaryLine}
+              >
+                {classification.label}（重み×{classification.weaknessWeight}）
+              </span>
+            )}
+          </div>
           <p className="text-[11px] text-stone-400 mt-0.5">
             Riotタイムラインの1分ごとの位置スナップショットとイベント地点に基づく近似検証です（秒単位の移動追跡ではありません）。
           </p>

@@ -14,6 +14,11 @@
  *    プレート1枚（約550G差）を失ったことが最初の分岐点」と具体的に言語化する。
  */
 
+import {
+  classifyMatchFromMatchData,
+  type MatchClassificationResult,
+} from './matchClassification';
+
 export interface LaneMinuteSnapshot {
   minute: number;
   selfGold: number;
@@ -60,6 +65,7 @@ export interface LaneDiffReport {
   diffAt14: { goldDiff: number; csDiff: number };
   verdict: 'LANE_WON' | 'LANE_LOST' | 'EVEN';
   turningPoint: LaneTurningPoint | null;
+  matchClassification?: MatchClassificationResult;
 }
 
 /** ミリ秒を "分:秒" 表記にフォーマット */
@@ -319,6 +325,12 @@ export function analyzeLaneBreakdown(
     }
   }
 
+  const matchClassification = classifyMatchFromMatchData({
+    match: matchDetails,
+    timeline: timelineData,
+    myPuuid: targetPuuid,
+  });
+
   return {
     matchId: matchDetails.metadata?.matchId || matchDetails.matchId || matchDetails.info?.gameId || 'unknown',
     selfParticipantId: selfId,
@@ -331,5 +343,6 @@ export function analyzeLaneBreakdown(
     diffAt14,
     verdict,
     turningPoint,
+    matchClassification,
   };
 }

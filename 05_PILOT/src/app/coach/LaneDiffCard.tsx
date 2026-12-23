@@ -3,14 +3,16 @@
 import React, { useState, useEffect } from 'react';
 import { Swords, AlertTriangle, TrendingUp, TrendingDown, Target, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
 import type { LaneDiffReport } from '@/lib/laneDiffAnalyzer';
+import type { MatchClassificationResult } from '@/lib/matchClassification';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 interface LaneDiffCardProps {
   riotId: string;
   matchId?: string;
+  sharedClassification?: MatchClassificationResult | null;
 }
 
-export default function LaneDiffCard({ riotId, matchId }: LaneDiffCardProps) {
+export default function LaneDiffCard({ riotId, matchId, sharedClassification }: LaneDiffCardProps) {
   const [report, setReport] = useState<LaneDiffReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export default function LaneDiffCard({ riotId, matchId }: LaneDiffCardProps) {
   }
 
   const { verdict, diffAt10, diffAt14, selfChampion, enemyChampion, selfRole, turningPoint, timelineMinutes } = report;
+  const classification = sharedClassification ?? report.matchClassification ?? null;
 
   const isWon = verdict === 'LANE_WON';
   const isLost = verdict === 'LANE_LOST';
@@ -107,13 +110,47 @@ export default function LaneDiffCard({ riotId, matchId }: LaneDiffCardProps) {
           </div>
         </div>
 
-        <div className={`px-2.5 py-1 rounded-full border text-xs font-black flex items-center gap-1.5 ${badgeBg}`}>
-          {isWon && <TrendingUp className="w-3.5 h-3.5" />}
-          {isLost && <TrendingDown className="w-3.5 h-3.5" />}
-          {!isWon && !isLost && <Target className="w-3.5 h-3.5" />}
-          <span>{badgeText}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {classification && (
+            <span
+              className={`px-2 py-0.5 rounded-full border text-[11px] font-black ${
+                classification.category === 'unavoidable_loss'
+                  ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                  : classification.category === 'free_win'
+                  ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                  : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+              }`}
+              title={classification.summaryLine}
+            >
+              {classification.label}
+            </span>
+          )}
+          <div className={`px-2.5 py-1 rounded-full border text-xs font-black flex items-center gap-1.5 ${badgeBg}`}>
+            {isWon && <TrendingUp className="w-3.5 h-3.5" />}
+            {isLost && <TrendingDown className="w-3.5 h-3.5" />}
+            {!isWon && !isLost && <Target className="w-3.5 h-3.5" />}
+            <span>{badgeText}</span>
+          </div>
         </div>
       </div>
+
+      {/* 試合分類の数値根拠（深層分析・AIレビューと共通判定） */}
+      {classification && (
+        <div className="px-3 py-2 rounded-xl bg-stone-950/70 border border-stone-800/80 space-y-1 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-bold text-stone-300">試合分類: {classification.label}</span>
+            <span className="font-mono text-[10px] text-stone-400">
+              （弱点集計重み ×{classification.weaknessWeight}
+              {classification.category === 'unavoidable_loss' ? '・他レーン要因により軽減' : ''}）
+            </span>
+            {classification.evidenceBadges.slice(0, 3).map((b, i) => (
+              <span key={i} className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300">
+                {b}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 10分・14分スタッツ比較ピル */}
       <div className="grid grid-cols-2 gap-2 text-xs">

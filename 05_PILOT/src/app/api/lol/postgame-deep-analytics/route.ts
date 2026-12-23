@@ -8,7 +8,11 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import { analyzePostgameTempo, loadItemMeta, type PostgameTempoReport } from '@/lib/postgameTempo';
 import { analyzePostgameJgMetrics, type PostgameJgAnalysisReport } from '@/lib/postgameJgMetrics';
-import { detectAlliesTroll } from '@/lib/trollDetector';
+import { detectAlliesTroll, detectEnemyTroll } from '@/lib/trollDetector';
+import {
+  classifyMatchFromMatchData,
+  type MatchClassificationCategory,
+} from '@/lib/matchClassification';
 import { analyzeWhatIfTimeline } from '@/lib/whatIfAnalyzer';
 import { buildPathMap } from '@/lib/pathMap';
 import { getLatestPatch } from '@/lib/ddragonClient';
@@ -81,6 +85,17 @@ export async function GET(request: NextRequest) {
         const me = d?.participants.find((p) => p.puuid === puuid);
         if (!d || !me) return null;
         const trollAnalysis = detectAlliesTroll(d.participants, puuid, d.gameDuration);
+        const enemyTrollAnalysis = detectEnemyTroll(d.participants, puuid, d.gameDuration);
+        const quickClassification: {
+          category: MatchClassificationCategory;
+          label: '拾い勝ち' | '不可抗力負け' | '勝負試合';
+          shortLabel: '拾い勝ち' | '不可抗力' | '勝負試合';
+        } | null =
+          !me.win && trollAnalysis.detected
+            ? { category: 'unavoidable_loss', label: '不可抗力負け', shortLabel: '不可抗力' }
+            : me.win && enemyTrollAnalysis.detected
+              ? { category: 'free_win', label: '拾い勝ち', shortLabel: '拾い勝ち' }
+              : null;
         return {
           matchId: mId,
           championName: me.championName,
@@ -100,6 +115,7 @@ export async function GET(request: NextRequest) {
             trollChampion: trollAnalysis.trollPlayer?.championName || null,
             reason: trollAnalysis.reasons[0] || null,
           } : null,
+          classification: quickClassification,
         };
       })
       .filter((m): m is NonNullable<typeof m> => m !== null);
@@ -288,6 +304,49 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const allies_troll_analysis = detectAlliesTroll(match.participants, puuid, match.gameDuration);
+
+    let objective_contests: ObjectiveContestEvaluation[] = [];
+    let early_lane_deaths_15m: EarlyLaneDeaths15m | null = null;
+    if (timeline) {
+      try {
+        const tFrames = timeline?.info?.frames || [];
+        const tParticipants = timeline?.info?.participants || [];
+        objective_contests = evaluateObjectiveContests({
+          frames: tFrames,
+          matchParticipants: match.participants,
+          timelineParticipants: tParticipants,
+          myTeamId: me.teamId,
+        });
+        early_lane_deaths_15m = computeEarlyLaneDeathsBy15m(
+          tFrames,
+          match.participants,
+          tParticipants,
+          me.teamId,
+        );
+      } catch (e: any) {
+        console.warn('[postgame-deep-analytics] objective contests error:', e);
+      }
+    }
+
+    const match_classification = classifyMatchFromMatchData({
+      match,
+      timeline,
+      myPuuid: puuid,
+      alliesTroll: allies_troll_analysis,
+      earlyLaneDeaths15m: early_lane_deaths_15m,
+    });
+
+    // 選択中試合の直近一覧チップもタイムライン込みの確定分類と同期する
+    const selectedRecentItem = recentMatches.find((m) => m.matchId === targetMatchId);
+    if (selectedRecentItem) {
+      selectedRecentItem.classification = {
+        category: match_classification.category,
+        label: match_classification.label,
+        shortLabel: match_classification.shortLabel,
+      };
+    }
+
     // テンポ解析はタイムラインが必須。失敗しても詳細分析の残りは返す
     let tempo: PostgameTempoReport | null = null;
     let tempo_error: string | null = null;
@@ -304,7 +363,7 @@ export async function GET(request: NextRequest) {
 
     if (timeline) {
       try {
-        jg_analysis = analyzePostgameJgMetrics(match, timeline, puuid);
+        jg_analysis = analyzePostgameJgMetrics(match, timeline, puuid, match_classification);
       } catch (e: any) {
         console.warn('[postgame-deep-analytics] jg metrics error:', e);
       }
@@ -327,8 +386,6 @@ export async function GET(request: NextRequest) {
       timestampMs: b.timestampMs,
       timeStr: fmtTs(b.timestampMs),
     }));
-
-    const allies_troll_analysis = detectAlliesTroll(match.participants, puuid, match.gameDuration);
 
     const what_if_analysis = timeline ? analyzeWhatIfTimeline({
       timelineData: timeline,
@@ -376,29 +433,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    let objective_contests: ObjectiveContestEvaluation[] = [];
-    let early_lane_deaths_15m: EarlyLaneDeaths15m | null = null;
-    if (timeline) {
-      try {
-        const tFrames = timeline?.info?.frames || [];
-        const tParticipants = timeline?.info?.participants || [];
-        objective_contests = evaluateObjectiveContests({
-          frames: tFrames,
-          matchParticipants: match.participants,
-          timelineParticipants: tParticipants,
-          myTeamId: me.teamId,
-        });
-        early_lane_deaths_15m = computeEarlyLaneDeathsBy15m(
-          tFrames,
-          match.participants,
-          tParticipants,
-          me.teamId,
-        );
-      } catch (e: any) {
-        console.warn('[postgame-deep-analytics] objective contests error:', e);
-      }
-    }
-
     return NextResponse.json({
       success: true,
       selected_match_id: targetMatchId,
@@ -423,6 +457,7 @@ export async function GET(request: NextRequest) {
       tempo_error,
       jg_analysis,
       allies_troll_analysis,
+      match_classification,
       what_if_analysis,
       tactical_bible_audit,
       fight_verification,

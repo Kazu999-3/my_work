@@ -17,6 +17,10 @@ import type { PostgameJgAnalysisReport } from '@/lib/postgameJgMetrics';
 import type { PathMapReport } from '@/lib/pathMap';
 import PathMapCard from './PathMapCard';
 import type { TrollAnalysisResult } from '@/lib/trollDetector';
+import {
+  getClassificationReviewGuidance,
+  type MatchClassificationResult,
+} from '@/lib/matchClassification';
 import type { WhatIfAnalysisReport } from '@/lib/whatIfAnalyzer';
 import type { PostgameBibleAuditReport } from '@/lib/postgameBibleAudit';
 import type { FightVerificationReport } from '@/lib/fightPositionVerifier';
@@ -50,6 +54,11 @@ interface RecentMatchMeta {
     severity: 'severe' | 'moderate';
     trollChampion: string | null;
     reason: string | null;
+  } | null;
+  classification?: {
+    category: 'free_win' | 'unavoidable_loss' | 'contested';
+    label: '拾い勝ち' | '不可抗力負け' | '勝負試合';
+    shortLabel: '拾い勝ち' | '不可抗力' | '勝負試合';
   } | null;
 }
 
@@ -114,6 +123,7 @@ interface PostGameData {
   path_map?: PathMapReport | null;
   ddragon_patch?: string | null;
   allies_troll_analysis?: TrollAnalysisResult | null;
+  match_classification?: MatchClassificationResult | null;
   what_if_analysis?: WhatIfAnalysisReport | null;
   tactical_bible_audit?: PostgameBibleAuditReport | null;
   fight_verification?: FightVerificationReport | null;
@@ -127,6 +137,7 @@ interface PostGameData {
 interface PostGameDashboardProps {
   controlledMatchId?: string;
   onSelectMatchId?: (mId: string) => void;
+  onMatchClassificationChange?: (classification: MatchClassificationResult | null, matchId: string) => void;
   summonerName?: string;
   puuid?: string;
   focusVodToken?: number;
@@ -157,6 +168,7 @@ const diffColor = (v: number | null) => (v == null || v === 0 ? 'text-stone-300'
 export default function PostGameDeepAnalyticsDashboard({
   controlledMatchId,
   onSelectMatchId,
+  onMatchClassificationChange,
   summonerName,
   puuid,
   focusVodToken,
@@ -194,6 +206,7 @@ export default function PostGameDeepAnalyticsDashboard({
       if (!res.ok || json.error || !json.success) throw new Error(json.error || '解析データの取得に失敗しました');
       setData(json);
       setReviewExpanded(false);
+      onMatchClassificationChange?.(json.match_classification ?? null, json.selected_match_id || '');
       if (!internalMatchId && json.selected_match_id) setInternalMatchId(json.selected_match_id);
     } catch (err: any) {
       console.error(err);
@@ -323,11 +336,33 @@ export default function PostGameDeepAnalyticsDashboard({
                       <span className={`text-[9px] font-black px-1.5 rounded font-mono text-white ${m.isWin ? 'bg-emerald-600' : 'bg-rose-600'}`}>
                         {m.isWin ? '勝' : '負'}
                       </span>
-                      {m.trollSignal?.detected && (
-                        <span className="text-[9px] font-bold px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40" title={m.trollSignal.reason || '事故マッチ'}>
-                          ⚠️ 事故
-                        </span>
-                      )}
+                      {(() => {
+                        const rowCls = isSelected && data.match_classification
+                          ? data.match_classification
+                          : m.classification;
+                        if (m.trollSignal?.detected) {
+                          return (
+                            <span className="text-[9px] font-bold px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40" title={m.trollSignal.reason || '事故マッチ'}>
+                              ⚠️ 事故
+                            </span>
+                          );
+                        }
+                        if (rowCls?.category === 'unavoidable_loss') {
+                          return (
+                            <span className="text-[9px] font-bold px-1 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40" title="数値根拠による不可抗力負け">
+                              不可抗力
+                            </span>
+                          );
+                        }
+                        if (rowCls?.category === 'free_win') {
+                          return (
+                            <span className="text-[9px] font-bold px-1 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40" title="数値根拠による拾い勝ち">
+                              拾い勝ち
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
                     <span className="text-[9px] font-mono text-stone-500">{timeStr}</span>
                   </div>
@@ -360,6 +395,20 @@ export default function PostGameDeepAnalyticsDashboard({
           <span className={`px-2 py-0.5 rounded text-[10px] font-black text-white ${data.is_win ? 'bg-emerald-600' : 'bg-rose-600'}`}>
             {data.is_win ? '勝利' : '敗北'}
           </span>
+          {data.match_classification && (
+            <span
+              className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                data.match_classification.category === 'unavoidable_loss'
+                  ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                  : data.match_classification.category === 'free_win'
+                  ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                  : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+              }`}
+              title={data.match_classification.summaryLine}
+            >
+              {data.match_classification.label}
+            </span>
+          )}
           <span className="bg-stone-900 px-2 py-0.5 rounded border border-stone-800 text-stone-200 text-xs font-bold flex items-center gap-1.5">
             <Image
               src={getChampIcon(data.my_champion)}
@@ -392,6 +441,56 @@ export default function PostGameDeepAnalyticsDashboard({
           <RefreshCw size={13} />
         </button>
       </div>
+
+      {/* 試合分類（数値根拠に基づく決定的判定） */}
+      {data.match_classification && (
+        <div className={`px-3.5 py-2.5 rounded-xl border space-y-2 ${
+          data.match_classification.category === 'unavoidable_loss'
+            ? 'bg-rose-950/25 border-rose-800/60'
+            : data.match_classification.category === 'free_win'
+            ? 'bg-sky-950/25 border-sky-800/60'
+            : 'bg-stone-950/80 border-stone-800'
+        }`}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-bold text-stone-400">試合分類（数値根拠）:</span>
+              <span className={`px-2 py-0.5 rounded text-[11px] font-black border ${
+                data.match_classification.category === 'unavoidable_loss'
+                  ? 'bg-rose-600/20 text-rose-300 border-rose-600/50'
+                  : data.match_classification.category === 'free_win'
+                  ? 'bg-sky-600/20 text-sky-300 border-sky-600/50'
+                  : 'bg-indigo-600/20 text-indigo-300 border-indigo-600/50'
+              }`}>
+                {data.match_classification.label}
+              </span>
+              <span className="text-[10px] font-mono text-stone-400">
+                弱点集計重み ×{data.match_classification.weaknessWeight}
+                {data.match_classification.category === 'unavoidable_loss' ? '（軽減）' : ''}
+              </span>
+            </div>
+            {data.match_classification.evidenceBadges.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {data.match_classification.evidenceBadges.map((badge, i) => (
+                  <span
+                    key={i}
+                    className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300"
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {data.match_classification.reasons.length > 0 && (
+            <p className="text-[11px] text-stone-300 leading-relaxed">
+              {data.match_classification.reasons.join(' ／ ')}
+            </p>
+          )}
+          <p className="text-[10px] text-stone-400 leading-relaxed border-t border-stone-800/70 pt-1.5">
+            {getClassificationReviewGuidance(data.match_classification)}
+          </p>
+        </div>
+      )}
 
       {/* 味方トロール・事故マッチ検知カード */}
       {data.allies_troll_analysis?.detected && (
@@ -732,6 +831,7 @@ export default function PostGameDeepAnalyticsDashboard({
               report={data.fight_verification}
               patch={data.ddragon_patch}
               focusItemId={focusedFightId}
+              classification={data.match_classification ?? null}
             />
           )}
           {data.path_map && (
@@ -745,13 +845,20 @@ export default function PostGameDeepAnalyticsDashboard({
           {data.jg_analysis ? (
             <>
               {/* 対面JG相対トラッカー（FORESTER 10,000試合モデル） */}
-              <JgRelativeTrackerCard report={data.jg_analysis} />
+              <JgRelativeTrackerCard
+                report={data.jg_analysis}
+                classification={data.match_classification ?? null}
+              />
               {/* VODピンポイント検証リスト（raaaaaq × small_turnsモデル） */}
-              <VodReviewPointsCard points={data.jg_analysis.vodReviewPoints || []} />
+              <VodReviewPointsCard
+                points={data.jg_analysis.vodReviewPoints || []}
+                classification={data.match_classification ?? null}
+              />
             </>
           ) : (
             <VodReviewPointsCard
               points={[]}
+              classification={data.match_classification ?? null}
               unavailableReason={
                 data.timeline_error
                   ? `タイムラインデータ取得エラーのため、この試合のVODピンポイント検証リストを生成できませんでした（${data.timeline_error}）。`

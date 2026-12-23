@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import { saveNextMatchRule } from '@/lib/nextMatchRule';
+import type { MatchClassificationBadgeInfo } from '@/lib/matchClassification';
 
 // ============================================================
 // 自動振り返りの履歴 ＆ 傾向分析（2026-09-30新設）
@@ -36,6 +37,7 @@ interface Analysis {
   advice: string;
   focus: string | null;
   focusAchieved: boolean | null;
+  matchClassification?: MatchClassificationBadgeInfo | null;
   playedAt?: string | null;
   createdAt: string;
 }
@@ -55,6 +57,12 @@ export default function CoachReviewPanel({
 
   const [trendSummary, setTrendSummary] = useState<string>('');
   const [trendQueueScope, setTrendQueueScope] = useState<'solo' | 'normal' | null>(null);
+  const [trendBreakdown, setTrendBreakdown] = useState<{
+    freeWin: number;
+    unavoidableLoss: number;
+    contested: number;
+    unavoidableLossWeight: number;
+  } | null>(null);
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendError, setTrendError] = useState('');
 
@@ -167,6 +175,7 @@ export default function CoachReviewPanel({
       if (!data.summary) throw new Error(data.message || '集計できるデータが足りません');
       setTrendSummary(data.summary);
       setTrendQueueScope(data.queueScope === 'normal' ? 'normal' : 'solo');
+      setTrendBreakdown(data.classificationBreakdown || null);
     } catch (e: any) {
       setTrendError(e.message);
     } finally {
@@ -243,11 +252,18 @@ export default function CoachReviewPanel({
         {trendError && <p className="text-xs text-rose-400 dark:text-rose-400">❌ {trendError}</p>}
         {trendSummary && (
           <div className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 whitespace-pre-wrap leading-relaxed space-y-1">
-            {trendQueueScope === 'normal' && (
-              <div className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/70 mb-1">
-                対象: ノーマル戦の蓄積
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5 mb-1">
+              {trendQueueScope === 'normal' && (
+                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/70">
+                  対象: ノーマル戦の蓄積
+                </span>
+              )}
+              {trendBreakdown && (
+                <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-950/80 text-zinc-300 border border-zinc-700/70">
+                  試合分類: 勝負{trendBreakdown.contested} / 拾い勝ち{trendBreakdown.freeWin} / 不可抗力負け{trendBreakdown.unavoidableLoss}（弱点重み×{trendBreakdown.unavoidableLossWeight}）
+                </span>
+              )}
+            </div>
             <div>{localizeCoachText(trendSummary)}</div>
           </div>
         )}
@@ -328,6 +344,23 @@ export default function CoachReviewPanel({
                       </span>
                     );
                   })()}
+                  {a.matchClassification && (
+                    <span
+                      className={`text-[10px] font-black px-1.5 py-0.5 rounded border shrink-0 ${
+                        a.matchClassification.category === 'unavoidable_loss'
+                          ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                          : a.matchClassification.category === 'free_win'
+                          ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                          : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+                      }`}
+                      title={
+                        a.matchClassification.summaryLine ||
+                        `${a.matchClassification.label}（弱点集計重み×${a.matchClassification.weaknessWeight}）`
+                      }
+                    >
+                      {a.matchClassification.shortLabel}
+                    </span>
+                  )}
                   <span className="text-xs font-black text-zinc-100 dark:text-stone-100 truncate">
                     {getChampionJaName(a.champion)}
                     {a.enemyChampion ? ` vs ${getChampionJaName(a.enemyChampion)}` : ''}
@@ -359,6 +392,28 @@ export default function CoachReviewPanel({
                         </button>
                       )}
                     </div>
+                    {a.matchClassification && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="font-bold text-zinc-400">試合分類:</span>
+                        <span className={`px-1.5 py-0.5 rounded font-black border ${
+                          a.matchClassification.category === 'unavoidable_loss'
+                            ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                            : a.matchClassification.category === 'free_win'
+                            ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                            : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+                        }`}>
+                          {a.matchClassification.label}
+                        </span>
+                        <span className="font-mono text-zinc-400">
+                          弱点集計重み ×{a.matchClassification.weaknessWeight}
+                        </span>
+                        {a.matchClassification.evidenceBadges?.slice(0, 3).map((b, i) => (
+                          <span key={i} className="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-zinc-300">
+                            {b}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {a.weaknesses.length > 0 && (
                       <div className="text-xs">
                         <span className="font-bold text-zinc-300 dark:text-stone-200">弱点: </span>

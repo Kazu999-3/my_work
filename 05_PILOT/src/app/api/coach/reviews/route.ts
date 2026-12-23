@@ -2,10 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchPuuidByRiotId, fetchMatchDetails } from '@/lib/riot';
 import { callGemini } from '@/lib/geminiClient';
-import { computeTrendAggregates, formatMainRoleLine, formatDeathContextBlock } from '@/lib/coachTrends';
+import {
+  computeTrendAggregates,
+  formatMainRoleLine,
+  formatDeathContextBlock,
+  formatMatchClassificationBlock,
+} from '@/lib/coachTrends';
 import { auditPlayerHabits, DeathEvent } from '@/lib/coachHabitBreaker';
 import { runPostGameReview } from '@/lib/coachPostGame';
 import { parseRegenerateMatchId, formatRegeneratedAnalysis } from '@/lib/coachReviewRegenerate';
+import {
+  MATCH_CLASSIFICATION_LABELS,
+  resolveClassificationForAnalysisRow,
+} from '@/lib/matchClassification';
+import { detectAlliesTroll, detectEnemyTroll } from '@/lib/trollDetector';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -59,6 +69,7 @@ export async function POST(req: NextRequest) {
 
       // SPEC 56 (△2): soloq_match_history 外の試合（フレックス／ノーマル）も最新最大15件まで Riot API から試合日時・キューを安全補完
       const resolvedQueueByMatchId = new Map<string, number>();
+      const matchDetailsByMatchId = new Map<string, Awaited<ReturnType<typeof fetchMatchDetails>>>();
       const missingTimeIds = matchIds.filter((id: string) => !playedAtByMatchId.has(String(id))).slice(0, 15);
       if (missingTimeIds.length > 0) {
         const fetched = await Promise.all(
@@ -67,6 +78,7 @@ export async function POST(req: NextRequest) {
         for (const d of fetched) {
           if (!d?.matchId) continue;
           const mid = String(d.matchId);
+          matchDetailsByMatchId.set(mid, d);
           if (typeof d.gameStartTimestamp === 'number' && d.gameStartTimestamp > 0) {
             playedAtByMatchId.set(mid, new Date(d.gameStartTimestamp).toISOString());
           }
@@ -86,6 +98,15 @@ export async function POST(req: NextRequest) {
             : typeof row.queue_id === 'number'
               ? row.queue_id
               : null;
+        const detail = matchDetailsByMatchId.get(mid);
+        const resolvedCls = resolveClassificationForAnalysisRow({
+          win: row.win,
+          death_timeline: row.death_timeline,
+          matchClassification: row.match_classification ?? null,
+          alliesTroll: detail ? detectAlliesTroll(detail.participants, puuid, detail.gameDuration) : null,
+          enemyTroll: detail ? detectEnemyTroll(detail.participants, puuid, detail.gameDuration) : null,
+        });
+        const clsLabels = MATCH_CLASSIFICATION_LABELS[resolvedCls.category];
         return {
           matchId: row.match_id,
           queueId: resolvedQueueId,
@@ -101,6 +122,12 @@ export async function POST(req: NextRequest) {
           advice: row.advice || '',
           focus: row.focus,
           focusAchieved: row.focus_achieved,
+          matchClassification: {
+            category: resolvedCls.category,
+            label: clsLabels.label,
+            shortLabel: clsLabels.shortLabel,
+            weaknessWeight: resolvedCls.weaknessWeight,
+          },
           notes: row.notes || '',
           playedAt: playedAtByMatchId.get(mid) || null,
           createdAt: row.created_at,
@@ -155,9 +182,10 @@ export async function POST(req: NextRequest) {
       const agg = computeTrendAggregates(analyses);
       const { deathPhases: phaseCount, topKillers, topWeaknesses, csTrend, visionTrend, winRate, totalDeaths } = agg;
 
-      // 2026年オブジェクト直前スローデス等の悪癖診断を実行
+      // 2026年オブジェクト直前スローデス等の悪癖診断を実行（不可抗力負けは重み 0.35 で軽減）
       const allDeaths: DeathEvent[] = [];
       for (const a of analyses) {
+        const { weaknessWeight } = resolveClassificationForAnalysisRow(a);
         for (const ev of (a.death_timeline || []) as any[]) {
           const sec = typeof ev.timestampSec === 'number'
             ? ev.timestampSec
@@ -169,6 +197,7 @@ export async function POST(req: NextRequest) {
             phase: ev.phase,
             killer: ev.killer,
             teamGoldDiffAtDeath: ev.teamGoldDiffAtDeath,
+            weight: weaknessWeight,
           });
         }
       }
@@ -179,13 +208,14 @@ export async function POST(req: NextRequest) {
 
 【プレイヤー情報】
 ${formatMainRoleLine(agg)}
+${formatMatchClassificationBlock(agg)}
 ・勝率: ${winRate}% (総デス数: ${totalDeaths})
 ・デス時間帯: 序盤${phaseCount.序盤} / 中盤${phaseCount.中盤} / 終盤${phaseCount.終盤}
 ${formatDeathContextBlock(agg)}
 ・CS/min推移: 直近${csTrend.recent} ← 以前${csTrend.older}
 ・Vision/min推移: 直近${visionTrend.recent} ← 以前${visionTrend.older}
 ・狩られた敵: ${topKillers.map((k) => `${k.champion}(${k.count})`).join(', ') || 'なし'}
-・頻出課題: ${topWeaknesses.map((w) => `${w.label}(${w.count})`).join(', ') || 'なし'}
+・頻出課題（不可抗力負けは重み×${agg.classificationBreakdown.unavoidableLossWeight}で軽減済み）: ${topWeaknesses.map((w) => `${w.label}(重み${w.weightedScore}/${w.rawCount}回)`).join(', ') || 'なし'}
 
 【2026年悪癖診断エンジン判定結果】
 ・主要悪癖コード: ${habitAudit.primaryHabitTrap.code} (${habitAudit.primaryHabitTrap.severity})
@@ -219,6 +249,7 @@ ${habitAudit.objectiveThrowDeaths.slice(0, 3).map((d) => `  - ${d.deathFormatted
         deathPhases: phaseCount,
         topKillers,
         topWeaknesses,
+        classificationBreakdown: agg.classificationBreakdown,
         csTrend,
         visionTrend,
         habitAudit,

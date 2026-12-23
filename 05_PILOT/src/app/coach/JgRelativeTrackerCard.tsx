@@ -5,9 +5,11 @@ import Image from 'next/image';
 import { getChampIcon } from '@/lib/ddragonClient';
 import { Swords, Trophy, AlertTriangle, ShieldCheck, Flame, ChevronRight, Activity, Timer, Target, Sparkles, TrendingUp } from 'lucide-react';
 import type { PostgameJgAnalysisReport } from '@/lib/postgameJgMetrics';
+import type { MatchClassificationResult } from '@/lib/matchClassification';
 
 interface JgRelativeTrackerCardProps {
   report: PostgameJgAnalysisReport;
+  classification?: MatchClassificationResult | null;
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
@@ -17,20 +19,21 @@ const diffColor = (n: number, reverse = false) => {
   return isPositive ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
 };
 
-export default function JgRelativeTrackerCard({ report }: JgRelativeTrackerCardProps) {
+export default function JgRelativeTrackerCard({ report, classification }: JgRelativeTrackerCardProps) {
   const [selectedMinute, setSelectedMinute] = useState<10 | 15>(15);
 
   const snapshot = selectedMinute === 15 ? report.fifteenMinSnapshot : report.tenMinSnapshot;
   if (!snapshot) return null;
 
   const { me, enemy, diff, foresterBorder } = snapshot;
+  const effectiveClassification = classification ?? report.matchClassification ?? null;
 
   return (
     <section className="p-5 rounded-2xl bg-stone-900/90 border border-stone-800 space-y-4">
       {/* ヘッダー */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800/80 pb-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Swords className="w-4 h-4 text-amber-400" />
             <h4 className="text-xs font-black text-stone-100 uppercase tracking-wider">
               対面JG相対トラッカー（FORESTER 10,000試合モデル）
@@ -38,10 +41,29 @@ export default function JgRelativeTrackerCard({ report }: JgRelativeTrackerCardP
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
               実測検証済み
             </span>
+            {effectiveClassification && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                  effectiveClassification.category === 'unavoidable_loss'
+                    ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                    : effectiveClassification.category === 'free_win'
+                    ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                    : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+                }`}
+                title={effectiveClassification.summaryLine}
+              >
+                {effectiveClassification.label}
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-stone-400">
             味方JG vs 敵JGの直接比較。15分時点で敵JGより「KP多く＋Death少ない」側の勝率は <strong className="text-amber-300 font-bold">74.39%</strong> です。
           </p>
+          {effectiveClassification?.category === 'unavoidable_loss' && (
+            <p className="text-[10px] text-rose-300/90">
+              ※ 不可抗力負け（弱点集計重み×{effectiveClassification.weaknessWeight}）：チーム崩壊後の影響を除き、10〜15分の対面JG相対指標単体で序盤テンポを評価してください。
+            </p>
+          )}
         </div>
 
         {/* 10分 / 15分 切替タブ */}

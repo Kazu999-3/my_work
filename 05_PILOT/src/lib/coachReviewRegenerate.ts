@@ -1,4 +1,5 @@
 import type { PostGameReviewResult } from './coachPostGame';
+import { toClassificationBadgeInfo } from './matchClassification';
 
 /**
  * 再生成APIのリクエストボディから matchId を抽出し、妥当性を検証する。
@@ -44,6 +45,9 @@ export function formatRegeneratedAnalysis(
     advice: review.advice,
     focus: review.focus,
     focusAchieved: review.focusAchieved,
+    matchClassification: review.matchClassification
+      ? toClassificationBadgeInfo(review.matchClassification)
+      : null,
     notes: '',
     createdAt,
   };

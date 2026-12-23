@@ -226,12 +226,13 @@ export async function GET() {
             : `/coach?tab=postgame&matchId=${encodeURIComponent(targetMatchId)}${riotIdParam}`;
 
           try {
+            const clsTag = review.matchClassification ? `【${review.matchClassification.label}】` : '';
             const weaknessLine = weaknesses.length > 0 ? `⚠️ ${weaknesses.join(' / ')}\n\n` : '';
             const accountSuffix = q.isSubAccount ? ` [${q.riotId}]` : '';
             await supabase.from('admin_notifications').insert({
               type: 'coach_review',
               title: `${result.win ? '🏆' : '💀'} ${q.label}振り返り${accountSuffix} (${result.champion})`,
-              body: `KDA ${result.kda} (${result.kdaRatio}) / CS ${result.csPerMin}\n${weaknessLine}${advice}`.slice(0, 500),
+              body: `${clsTag}KDA ${result.kda} (${result.kdaRatio}) / CS ${result.csPerMin}\n${weaknessLine}${advice}`.slice(0, 500),
               url: matchupMemoPath,
               read: false,
             });

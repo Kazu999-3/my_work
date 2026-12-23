@@ -17,6 +17,7 @@ import {
   type KnowledgeCard,
   type KnowledgeFeedbackType,
 } from '@/lib/knowledgeCard';
+import type { MatchClassificationResult } from '@/lib/matchClassification';
 
 // 試合後タブ（旧ポータル /coach「3. 試合後」の移植）。2026-10-04
 // 詳細分析（対面との実測比較）＋試合メモ・集団戦分析・自動振り返りの履歴と傾向・過去のソロQ記録をまとめる。
@@ -25,7 +26,17 @@ import {
 // 「📂 履歴」1つにまとめて最下部で閉じておく（ユーザー判断。10-08の「最初から開く」を上書き）。
 // 閉じている間は中身を描画しないので、開くまで取得も走らない。
 
-function Collapsible({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
+function Collapsible({
+  title,
+  badge,
+  children,
+  defaultOpen = false,
+}: {
+  title: string;
+  badge?: React.ReactNode;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section className="rounded-2xl border border-stone-800 bg-stone-900/60">
@@ -34,8 +45,11 @@ function Collapsible({ title, children, defaultOpen = false }: { title: string; 
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between gap-2 px-4 py-3 text-sm font-black text-white cursor-pointer"
       >
-        <span>{title}</span>
-        {open ? <ChevronUp className="w-4 h-4 text-stone-400" /> : <ChevronDown className="w-4 h-4 text-stone-400" />}
+        <span className="flex items-center gap-2 flex-wrap text-left">
+          <span>{title}</span>
+          {badge}
+        </span>
+        {open ? <ChevronUp className="w-4 h-4 text-stone-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-stone-400 shrink-0" />}
       </button>
       {open && <div className="px-4 pb-4">{children}</div>}
     </section>
@@ -46,6 +60,10 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
   const { riotId, setRiotId, loaded } = useCoachRiotId();
   const [matchId, setMatchId] = useState<string>(initialMatchId || '');
   const [vodFocusToken, setVodFocusToken] = useState<number>(0);
+  const [selectedClassification, setSelectedClassification] = useState<{
+    matchId: string;
+    classification: MatchClassificationResult;
+  } | null>(null);
   const [inlineInput, setInlineInput] = useState('');
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
@@ -54,6 +72,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
 
   useEffect(() => {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+    setSelectedClassification(null);
   }, [riotId]);
 
   const postGameKnowledgeCards = allKnowledgeCards
@@ -99,6 +118,10 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
   };
 
   const activeRiotId = riotId || (showSample ? 'SampleSummoner#JP1' : '');
+  const sharedClassification =
+    selectedClassification && (!matchId || selectedClassification.matchId === matchId)
+      ? selectedClassification.classification
+      : null;
 
   if (!loaded) {
     return (
@@ -237,11 +260,51 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             onFeedback={handleKnowledgeFeedback}
           />
 
-          {/* SPEC 55: 30/30/40ルールの心構え表示（個別試合の断定分類はしない） */}
+          {/* SPEC 55: 30/30/40ルールの心構え表示（個別分類は数値根拠併記に限り許可・根拠なし断定は禁止） */}
           <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed">
             <strong className="text-zinc-200">心構え（30/30/40ルール）：</strong>
             ソロキューはおおよそ30%が実力関係なく勝ち、30%が実力関係なく負け、残りの40%が自分の実力と判断で決まると言われます。結果だけでなく、自分で動かせる判断の質を振り返りましょう。
           </div>
+
+          {/* 選択中試合の分類サマリーバー（PostGameDeepAnalyticsDashboard の確定判定を試合後タブ全体で共有） */}
+          {sharedClassification && (
+            <div className={`px-3.5 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+              sharedClassification.category === 'unavoidable_loss'
+                ? 'bg-rose-950/25 border-rose-800/60'
+                : sharedClassification.category === 'free_win'
+                ? 'bg-sky-950/25 border-sky-800/60'
+                : 'bg-zinc-900/70 border-zinc-800'
+            }`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-zinc-400">選択中試合の分類:</span>
+                <span className={`px-2 py-0.5 rounded text-[11px] font-black border ${
+                  sharedClassification.category === 'unavoidable_loss'
+                    ? 'bg-rose-600/20 text-rose-300 border-rose-600/50'
+                    : sharedClassification.category === 'free_win'
+                    ? 'bg-sky-600/20 text-sky-300 border-sky-600/50'
+                    : 'bg-indigo-600/20 text-indigo-300 border-indigo-600/50'
+                }`}>
+                  {sharedClassification.label}
+                </span>
+                <span className="text-[10px] font-mono text-zinc-400">
+                  弱点集計重み ×{sharedClassification.weaknessWeight}
+                  {sharedClassification.category === 'unavoidable_loss' ? '（軽減）' : ''}
+                </span>
+              </div>
+              {sharedClassification.evidenceBadges.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {sharedClassification.evidenceBadges.slice(0, 4).map((badge, i) => (
+                    <span
+                      key={i}
+                      className="px-1.5 py-0.5 rounded bg-zinc-950/90 border border-zinc-800 text-[10px] font-mono text-zinc-300"
+                    >
+                      {badge}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* ① 今の課題（今日の課題） */}
           <div id="postgame-mission" className="scroll-mt-20">
@@ -268,16 +331,45 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               summonerName={activeRiotId}
               controlledMatchId={matchId || undefined}
               onSelectMatchId={setMatchId}
+              onMatchClassificationChange={(cls, resolvedMatchId) =>
+                setSelectedClassification(cls ? { matchId: resolvedMatchId, classification: cls } : null)
+              }
               focusVodToken={vodFocusToken}
             />
           </div>
 
           {/* ④ 補助スコア（初期折りたたみ：開いた時だけ詳細を取得） */}
           <div id="postgame-detail-scores" className="scroll-mt-20">
-            <Collapsible title="詳細スコア（0〜14分レーン差・定石遵守スコア）">
+            <Collapsible
+              title="詳細スコア（0〜14分レーン差・定石遵守スコア）"
+              badge={
+                sharedClassification ? (
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                      sharedClassification.category === 'unavoidable_loss'
+                        ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                        : sharedClassification.category === 'free_win'
+                        ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                        : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+                    }`}
+                    title={sharedClassification.summaryLine}
+                  >
+                    {sharedClassification.label}（重み×{sharedClassification.weaknessWeight}）
+                  </span>
+                ) : null
+              }
+            >
               <div className="space-y-4 pt-2">
-                <LaneDiffCard riotId={activeRiotId} matchId={matchId || undefined} />
-                <TacticScoreCard riotId={activeRiotId} matchId={matchId || undefined} />
+                <LaneDiffCard
+                  riotId={activeRiotId}
+                  matchId={matchId || undefined}
+                  sharedClassification={sharedClassification}
+                />
+                <TacticScoreCard
+                  riotId={activeRiotId}
+                  matchId={matchId || undefined}
+                  sharedClassification={sharedClassification}
+                />
               </div>
             </Collapsible>
           </div>

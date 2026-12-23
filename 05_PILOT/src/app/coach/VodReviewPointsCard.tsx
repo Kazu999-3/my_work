@@ -3,22 +3,45 @@
 import React from 'react';
 import { Video, AlertCircle, CheckCircle2, Clock, Lightbulb, PlayCircle } from 'lucide-react';
 import type { VodReviewPoint } from '@/lib/postgameJgMetrics';
+import {
+  getClassificationVodGuidance,
+  type MatchClassificationResult,
+} from '@/lib/matchClassification';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 
 interface VodReviewPointsCardProps {
   points: VodReviewPoint[];
   unavailableReason?: string | null;
+  classification?: MatchClassificationResult | null;
 }
 
-export default function VodReviewPointsCard({ points, unavailableReason }: VodReviewPointsCardProps) {
+function classificationBadgeClass(category: MatchClassificationResult['category']): string {
+  if (category === 'unavoidable_loss') return 'bg-rose-950/60 text-rose-300 border-rose-700/70';
+  if (category === 'free_win') return 'bg-sky-950/60 text-sky-300 border-sky-700/70';
+  return 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70';
+}
+
+export default function VodReviewPointsCard({
+  points,
+  unavailableReason,
+  classification,
+}: VodReviewPointsCardProps) {
   if (unavailableReason) {
     return (
       <section className="p-5 rounded-2xl bg-stone-900/90 border border-amber-800/60 space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Video className="w-4 h-4 text-amber-400" />
           <h4 className="text-xs font-black text-stone-100 uppercase tracking-wider">
             VODピンポイント検証リスト（セルフコーチング）
           </h4>
+          {classification && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${classificationBadgeClass(classification.category)}`}
+              title={classification.summaryLine}
+            >
+              {classification.label}
+            </span>
+          )}
           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
             データ不足
           </span>
@@ -34,12 +57,33 @@ export default function VodReviewPointsCard({ points, unavailableReason }: VodRe
   if (points.length === 0) {
     return (
       <section className="p-5 rounded-2xl bg-stone-900/90 border border-stone-800 space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Video className="w-4 h-4 text-cyan-400" />
           <h4 className="text-xs font-black text-stone-100 uppercase tracking-wider">
             VODピンポイント検証リスト（セルフコーチング）
           </h4>
+          {classification && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${classificationBadgeClass(classification.category)}`}
+              title={classification.summaryLine}
+            >
+              {classification.label}
+            </span>
+          )}
         </div>
+        {classification && (
+          <div className="px-3 py-2 rounded-xl bg-stone-950/70 border border-stone-800 text-[11px] text-stone-300 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] text-stone-400">弱点集計重み ×{classification.weaknessWeight}</span>
+              {classification.evidenceBadges.slice(0, 3).map((b, i) => (
+                <span key={i} className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300">
+                  {b}
+                </span>
+              ))}
+            </div>
+            <p className="text-[10px] text-stone-400">{getClassificationVodGuidance(classification)}</p>
+          </div>
+        )}
         <p className="text-xs text-stone-400 p-3 rounded-xl bg-stone-950 border border-stone-800">
           オブジェクト直前デスや連続デスなどの深刻なテンポ崩壊イベントは検出されませんでした。安定した立ち回りが維持されています。
         </p>
@@ -50,12 +94,20 @@ export default function VodReviewPointsCard({ points, unavailableReason }: VodRe
   return (
     <section className="p-5 rounded-2xl bg-stone-900/90 border border-stone-800 space-y-4">
       {/* ヘッダー */}
-      <div className="space-y-1 border-b border-stone-800/80 pb-3">
-        <div className="flex items-center gap-2">
+      <div className="space-y-2 border-b border-stone-800/80 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Video className="w-4 h-4 text-cyan-400" />
           <h4 className="text-xs font-black text-stone-100 uppercase tracking-wider">
             VODピンポイント検証リスト（raaaaaq × small_turnsモデル）
           </h4>
+          {classification && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${classificationBadgeClass(classification.category)}`}
+              title={classification.summaryLine}
+            >
+              {classification.label}
+            </span>
+          )}
           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
             {points.length}件の抽出ポイント
           </span>
@@ -63,6 +115,23 @@ export default function VodReviewPointsCard({ points, unavailableReason }: VodRe
         <p className="text-[11px] text-stone-400">
           30分の動画を漫然と眺めるのではなく、タイムラインから自動検出された特定時刻（ミリ秒単位）のプレイを録画で集中的にチェックします。
         </p>
+        {classification && (
+          <div className="px-3 py-2 rounded-xl bg-stone-950/70 border border-stone-800/80 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-mono text-stone-400">
+                弱点集計重み ×{classification.weaknessWeight}
+              </span>
+              {classification.evidenceBadges.slice(0, 4).map((b, i) => (
+                <span key={i} className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300">
+                  {b}
+                </span>
+              ))}
+            </div>
+            <p className="text-[11px] text-stone-300 leading-relaxed">
+              {getClassificationVodGuidance(classification)}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* ポイント一覧 */}

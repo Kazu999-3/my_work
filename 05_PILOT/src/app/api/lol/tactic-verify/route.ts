@@ -66,6 +66,7 @@ export async function GET(request: Request) {
           success: true,
           source: 'cache',
           report: cached.data,
+          matchClassification: cached.data.matchClassification ?? null,
         },
         {
           headers: {
@@ -95,6 +96,7 @@ export async function GET(request: Request) {
         success: true,
         source: 'live',
         report,
+        matchClassification: report.matchClassification ?? null,
       },
       {
         headers: {

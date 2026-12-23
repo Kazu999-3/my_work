@@ -1,16 +1,39 @@
+import {
+  MATCH_CLASSIFICATION_WEIGHTS,
+  resolveClassificationForAnalysisRow,
+} from './matchClassification';
+
 /**
  * coach_analyses の蓄積ログから傾向を集計する共通ヘルパー。
  * 元々は api/cron/soloq-trends/route.ts と api/coach/analyze/route.ts (trends/practice_menu モード)
  * にほぼ同じロジックが別々に実装されており、片方だけ直すと食い違うバグの温床だったため、
  * ここへ一本化した(2026-08-10)。
  */
+export interface TrendWeaknessItem {
+  label: string;
+  /** 生の出現回数（後方互換のため維持） */
+  count: number;
+  /** 生の出現回数（明示エイリアス） */
+  rawCount: number;
+  /** 試合分類の重みを掛けたスコア（不可抗力負けは 0.35 で軽減） */
+  weightedScore: number;
+}
+
+export interface TrendClassificationBreakdown {
+  freeWin: number;
+  unavoidableLoss: number;
+  contested: number;
+  unavoidableLossWeight: number;
+}
+
 export interface TrendAggregates {
   count: number;
   winRate: number;
   totalDeaths: number;
   deathPhases: { 序盤: number; 中盤: number; 終盤: number };
   topKillers: { champion: string; count: number }[];
-  topWeaknesses: { label: string; count: number }[];
+  topWeaknesses: TrendWeaknessItem[];
+  classificationBreakdown: TrendClassificationBreakdown;
   csTrend: { recent: number; older: number };
   visionTrend: { recent: number; older: number };
   // デスが「試合展開の結果」なのか「原因」なのかを区別するための内訳。
@@ -54,15 +77,41 @@ export function computeTrendAggregates(analyses: any[]): TrendAggregates {
   const topKillers = Object.entries(killerCount).sort((a, b) => b[1] - a[1]).slice(0, 5)
     .map(([champion, count]) => ({ champion, count }));
 
-  const weaknessCount: Record<string, number> = {};
+  // 弱点集計: 不可抗力負けは除外せず重み 0.35 で軽減し、勝負試合の課題を優先浮上させる
+  const weaknessStats: Record<string, { rawCount: number; weightedScore: number }> = {};
+  const classificationBreakdown: TrendClassificationBreakdown = {
+    freeWin: 0,
+    unavoidableLoss: 0,
+    contested: 0,
+    unavoidableLossWeight: MATCH_CLASSIFICATION_WEIGHTS.unavoidable_loss,
+  };
   for (const a of analyses) {
+    const { category, weaknessWeight } = resolveClassificationForAnalysisRow(a);
+    if (category === 'free_win') classificationBreakdown.freeWin++;
+    else if (category === 'unavoidable_loss') classificationBreakdown.unavoidableLoss++;
+    else classificationBreakdown.contested++;
+
+    const seenInMatch = new Set<string>();
     for (const w of (a.weaknesses || []) as string[]) {
       const cat = String(w).split(' ')[0].split('(')[0].trim();
-      if (cat) weaknessCount[cat] = (weaknessCount[cat] || 0) + 1;
+      if (!cat || seenInMatch.has(cat)) continue;
+      seenInMatch.add(cat);
+      if (!weaknessStats[cat]) {
+        weaknessStats[cat] = { rawCount: 0, weightedScore: 0 };
+      }
+      weaknessStats[cat].rawCount += 1;
+      weaknessStats[cat].weightedScore += weaknessWeight;
     }
   }
-  const topWeaknesses = Object.entries(weaknessCount).sort((a, b) => b[1] - a[1]).slice(0, 5)
-    .map(([label, count]) => ({ label, count }));
+  const topWeaknesses: TrendWeaknessItem[] = Object.entries(weaknessStats)
+    .map(([label, st]) => ({
+      label,
+      count: st.rawCount,
+      rawCount: st.rawCount,
+      weightedScore: Math.round(st.weightedScore * 100) / 100,
+    }))
+    .sort((a, b) => b.weightedScore - a.weightedScore || b.rawCount - a.rawCount)
+    .slice(0, 5);
 
   const roleCounts: Record<string, number> = {};
   for (const a of analyses) {
@@ -78,7 +127,7 @@ export function computeTrendAggregates(analyses: any[]): TrendAggregates {
   const num = (a: any[], k: string) => a.map((x) => Number(x[k])).filter((v) => !isNaN(v));
   const csTrend = { recent: +avg(num(recent, 'cs_per_min')).toFixed(1), older: +avg(num(older, 'cs_per_min')).toFixed(1) };
   const visionTrend = { recent: +avg(num(recent, 'vision_per_min')).toFixed(2), older: +avg(num(older, 'vision_per_min')).toFixed(2) };
-  const winRate = Math.round((analyses.filter((a) => a.win).length / analyses.length) * 100);
+  const winRate = analyses.length > 0 ? Math.round((analyses.filter((a) => a.win).length / analyses.length) * 100) : 0;
 
   // 1stコア完成時間の集計 (秒)
   const getFirstCoreSec = (a: any): number | null => {
@@ -98,13 +147,33 @@ export function computeTrendAggregates(analyses: any[]): TrendAggregates {
     olderAvgFirstCoreSec: olderCoreSecs.length ? Math.round(avg(olderCoreSecs)) : null,
   };
 
-  return { count: analyses.length, winRate, totalDeaths, deathPhases, topKillers, topWeaknesses, csTrend, visionTrend, deathContext, mainRole, roleCounts, coreTimingTrend };
+  return {
+    count: analyses.length,
+    winRate,
+    totalDeaths,
+    deathPhases,
+    topKillers,
+    topWeaknesses,
+    classificationBreakdown,
+    csTrend,
+    visionTrend,
+    deathContext,
+    mainRole,
+    roleCounts,
+    coreTimingTrend,
+  };
 }
 
 /** プロンプトに埋め込む「主にプレイしているロール」の表示用テキスト。 */
 export function formatMainRoleLine(agg: TrendAggregates): string {
   const others = Object.entries(agg.roleCounts).filter(([r]) => r !== agg.mainRole);
   return `主にプレイしているロール: ${agg.mainRole}${others.length > 0 ? `（他: ${others.map(([r, c]) => `${r}×${c}`).join(', ')}）` : ''}`;
+}
+
+/** プロンプトに埋め込む試合分類内訳と弱点重み付けの説明テキスト。 */
+export function formatMatchClassificationBlock(agg: TrendAggregates): string {
+  const b = agg.classificationBreakdown;
+  return `試合分類の内訳（数値根拠に基づく決定的分類）: 勝負試合${b.contested}戦 / 拾い勝ち${b.freeWin}戦 / 不可抗力負け${b.unavoidableLoss}戦（不可抗力負けは弱点集計の重みを×${b.unavoidableLossWeight}へ軽減済み）`;
 }
 
 /** プロンプトに埋め込む「デスが起きた時の試合展開」の内訳テキストと、因果関係の誤読を防ぐ指示。 */

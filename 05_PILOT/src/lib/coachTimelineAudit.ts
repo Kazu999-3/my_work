@@ -1,5 +1,10 @@
 import { classifyJungleTerritory, type MapPosition } from './mapCoordinates';
 import { calcHpPercent } from './coachBuildContext';
+import {
+  MATCH_CLASSIFICATION_WEIGHTS,
+  resolveClassificationForAnalysisRow,
+  type CoachAnalysisClassificationRow,
+} from './matchClassification';
 
 export interface EarlyJungleRouteSummary {
   startSide: '自陣赤側' | '自陣青側' | '敵陣インベード' | '不明';
@@ -22,7 +27,8 @@ export interface ObjectivePrepEvent {
 export interface RecurringHabitSummary {
   sampleCount: number;
   winRatePct: number;
-  topWeaknesses: { label: string; count: number }[];
+  unavoidableLossCount: number;
+  topWeaknesses: { label: string; count: number; weightedScore: number }[];
   summaryText: string;
 }
 
@@ -149,19 +155,29 @@ export function auditObjectivePrep(
   return events.slice(0, 6);
 }
 
+const RECURRING_HABIT_MIN_WEIGHTED_SCORE = 1.5;
+
 /**
  * 過去の coach_analyses から頻出している課題（反復悪癖）を集計する。
+ * 不可抗力負けは重み 0.35 で軽減し、不可抗力負けだけで反復悪癖が誤採用されるのを防ぐ。
  */
 export function summarizeRecurringHabits(
-  pastRows: { win?: boolean | null; weaknesses?: string[] | null; champion?: string | null }[],
+  pastRows: (CoachAnalysisClassificationRow & {
+    weaknesses?: string[] | null;
+    champion?: string | null;
+  })[],
 ): RecurringHabitSummary | null {
   if (!Array.isArray(pastRows) || pastRows.length < 3) return null;
 
   const total = pastRows.length;
   const wins = pastRows.filter((r) => r.win === true).length;
-  const counter = new Map<string, number>();
+  const stats = new Map<string, { rawCount: number; weightedScore: number }>();
+  let unavoidableLossCount = 0;
 
   for (const row of pastRows) {
+    const { category, weaknessWeight } = resolveClassificationForAnalysisRow(row);
+    if (category === 'unavoidable_loss') unavoidableLossCount++;
+
     const list = Array.isArray(row.weaknesses) ? row.weaknesses : [];
     const seenInMatch = new Set<string>();
     for (const w of list) {
@@ -171,26 +187,38 @@ export function summarizeRecurringHabits(
         .trim();
       if (!normalized || seenInMatch.has(normalized)) continue;
       seenInMatch.add(normalized);
-      counter.set(normalized, (counter.get(normalized) || 0) + 1);
+      const cur = stats.get(normalized) || { rawCount: 0, weightedScore: 0 };
+      cur.rawCount += 1;
+      cur.weightedScore += weaknessWeight;
+      stats.set(normalized, cur);
     }
   }
 
-  const topWeaknesses = Array.from(counter.entries())
-    .filter(([, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([label, count]) => ({ label, count }));
+  const topWeaknesses = Array.from(stats.entries())
+    .map(([label, st]) => ({
+      label,
+      count: st.rawCount,
+      weightedScore: Math.round(st.weightedScore * 100) / 100,
+    }))
+    .filter((item) => item.count >= 2 && item.weightedScore >= RECURRING_HABIT_MIN_WEIGHTED_SCORE)
+    .sort((a, b) => b.weightedScore - a.weightedScore || b.count - a.count)
+    .slice(0, 3);
 
   if (topWeaknesses.length === 0) return null;
 
   const winRatePct = Math.round((wins / total) * 100);
+  const weightNote =
+    unavoidableLossCount > 0
+      ? `（うち不可抗力負け${unavoidableLossCount}戦は重み×${MATCH_CLASSIFICATION_WEIGHTS.unavoidable_loss}で軽減）`
+      : '';
   const summaryText =
-    `直近${total}試合（勝率${winRatePct}%）で反復している課題: ` +
-    topWeaknesses.map((w) => `${w.label} (${w.count}/${total}試合)`).join(' / ');
+    `直近${total}試合（勝率${winRatePct}%）で反復している課題${weightNote}: ` +
+    topWeaknesses.map((w) => `${w.label} (${w.count}/${total}試合・重み${w.weightedScore})`).join(' / ');
 
   return {
     sampleCount: total,
     winRatePct,
+    unavoidableLossCount,
     topWeaknesses,
     summaryText,
   };

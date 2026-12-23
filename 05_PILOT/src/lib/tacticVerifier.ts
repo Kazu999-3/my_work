@@ -9,6 +9,10 @@
 import { getVisionPerMinTarget } from './visionTarget';
 import { evaluateConsecutiveDeathChains } from './coachReviewGrounding';
 import { evaluateDeathIsolationFromFrame } from './fightPositionVerifier';
+import {
+  classifyMatchFromMatchData,
+  type MatchClassificationResult,
+} from './matchClassification';
 
 export interface TacticRuleCheck {
   id: string;
@@ -27,6 +31,7 @@ export interface TacticVerificationReport {
   rating: 'PERFECT' | 'GOOD' | 'NEEDS_WORK' | 'POOR';
   rules: TacticRuleCheck[];
   summaryMessage: string;
+  matchClassification?: MatchClassificationResult;
 }
 
 /**
@@ -361,6 +366,12 @@ export function verifyMatchTactics(
     summaryMessage = '焦りによる連続デスや序盤の被キルが目立ちます。一度セーフティの基本に立ち返りましょう。';
   }
 
+  const matchClassification = classifyMatchFromMatchData({
+    match: matchDetails,
+    timeline: timelineData,
+    myPuuid: puuid,
+  });
+
   return {
     championName,
     win,
@@ -368,5 +379,6 @@ export function verifyMatchTactics(
     rating,
     rules,
     summaryMessage,
+    matchClassification,
   };
 }

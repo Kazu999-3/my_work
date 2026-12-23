@@ -40,6 +40,12 @@ import {
   type DeathQualitySummary,
   type ReviewViolation,
 } from './coachReviewGrounding';
+import {
+  classifyMatchFromMatchData,
+  getClassificationReviewGuidance,
+  type MatchClassificationCategory,
+  type MatchClassificationResult,
+} from './matchClassification';
 
 const supabase = supabaseClient!;
 
@@ -276,7 +282,8 @@ export const POST_GAME_GROUNDING_RULES = `【事実・数値の厳格ルール�
 4. 視界に言及する場合は、必ず【視界データ（試合データの実測）】に示された実数値（視界スコア・ワード設置数・ワード破壊数・コントロールワード購入数および対面比較）を根拠として明記すること。
 5. オブジェクト（ドラゴン・グラブ・ヘラルド・バロン・タワー）に言及する場合は、試合全体の獲得数（【チーム状況】の味方-敵）と15分までの序盤イベントを混同せず、試合全体の数値を【チーム状況】の実数値と完全に一致させること。
 6. オブジェクト争奪の可否は【オブジェクト争奪可否の決定的判定】に従うこと。「争えなかった」と判定されたオブジェクトについては、本人の視界不足・位置取りミス・セットアップ不足の責任として書かないこと。
-7. デスの記述は【デス詳細ファクト】に従い、ソロキル（関与1人）を複数人表現（「囲まれた」「人数不利」等）にせず、HP高（70%以上）または帰還挟み等でHP不明のデスにHP管理助言（「HPを最大維持」等）を出さないこと。`;
+7. デスの記述は【デス詳細ファクト】に従い、ソロキル（関与1人）を複数人表現（「囲まれた」「人数不利」等）にせず、HP高（70%以上）または帰還挟み等でHP不明のデスにHP管理助言（「HPを最大維持」等）を出さないこと。
+8. 試合分類は【試合分類（数値根拠による決定的判定）】の確定結果（拾い勝ち／不可抗力負け／勝負試合）に従い、根拠数値なしに別の分類へ言い換えないこと。`;
 
 /**
  * 自分と対面（JGなら敵JG）の視界実測データ比較ブロックを組み立てる。
@@ -356,6 +363,7 @@ export interface PostGameReviewResult {
   objectiveContests?: ObjectiveContestEvaluation[];
   earlyLaneDeaths15m?: EarlyLaneDeaths15m | null;
   deathGroundings?: DeathGroundingInfo[];
+  matchClassification?: MatchClassificationResult;
   validationSummary?: {
     initialViolations: ReviewViolation[];
     retried: boolean;
@@ -451,7 +459,14 @@ export async function runPostGameReview(opts: {
   const enemyLaner = match.participants.find((p: any) => p.teamId !== me.teamId && p.lane === myPosition);
 
   const deathTimeline: string[] = [];
-  const deathEvents: { min: number; phase: string; killer: string; teamGoldDiffAtDeath: number | null; nearbyFightKills: number }[] = [];
+  const deathEvents: {
+    min: number;
+    phase: string;
+    killer: string;
+    teamGoldDiffAtDeath: number | null;
+    nearbyFightKills: number;
+    matchClassification?: MatchClassificationCategory;
+  }[] = [];
   const turningPoints: { min: number; deltaGold: number; summary: string }[] = [];
   const recallTrips: { min: number; items: string[]; goldSpent: number }[] = [];
   const mapEvents: SpatialEvent[] = [];
@@ -470,9 +485,11 @@ export async function runPostGameReview(opts: {
   // ★ 2026-10-08: チーム状況。以前は自分と対面の数字しか渡しておらず、「味方のどのレーンが負けていたか」を AI が知らなかった
   const laneGoldAt15: { role: string; ally: string; enemy: string; diff: number; isMe: boolean }[] = [];
   let laneGoldMinute: number | null = null;
+  let fetchedTimeline: any = null;
 
   try {
     const timeline = await fetchMatchTimeline(targetMatchId, apiKey);
+    fetchedTimeline = timeline;
     const participants: any[] = timeline?.info?.participants || [];
     const myParticipantId = participants.find((p) => p.puuid === puuid)?.participantId;
     const participantIdToChampion = new Map<number, string>();
@@ -1039,7 +1056,7 @@ export async function runPostGameReview(opts: {
     enemyLaner ? fetchPowerSpikeContext(enemyLaner.championName).catch(() => '') : Promise.resolve(''),
     supabase
       .from('coach_analyses')
-      .select('win, weaknesses, champion')
+      .select('win, weaknesses, champion, death_timeline')
       .eq('puuid', puuid)
       .neq('match_id', targetMatchId)
       .order('created_at', { ascending: false })
@@ -1078,6 +1095,20 @@ export async function runPostGameReview(opts: {
     `・味方の成績: ` + allies.map((a: any) => `${a.championName}${a.puuid === me.puuid ? '(自分)' : ''} ${a.kills}/${a.deaths}/${a.assists}`).join(' / '),
   ].filter(Boolean).join('\n');
 
+  const matchClassification = classifyMatchFromMatchData({
+    match,
+    timeline: fetchedTimeline,
+    myPuuid: puuid,
+    earlyLaneDeaths15m,
+  });
+
+  // DBスキーマを変更せずに後段の弱点集計・履歴表示へ確定分類を引き継ぐ
+  for (const ev of deathEvents) {
+    ev.matchClassification = matchClassification.category;
+  }
+
+  const classificationGuidance = getClassificationReviewGuidance(matchClassification);
+
   const visionBlock = buildVisionComparisonBlock(me, enemyLaner, gameMins, isJungle);
   const groundingBlock = buildGroundingPromptSection({
     earlyLaneDeaths15m: earlyLaneDeaths15m ?? {
@@ -1113,6 +1144,11 @@ ${getPlayerStylePromptContext()}
 【チーム状況（試合データの実測）】
 ${teamBlock}
 
+【試合分類（数値根拠による決定的判定）】
+・${matchClassification.summaryLine}
+${matchClassification.evidenceBadges.length > 0 ? `・根拠数値: ${matchClassification.evidenceBadges.join(' / ')}` : ''}
+・振り返り指針: ${classificationGuidance}
+
 ${groundingBlock}
 
 【視界データ（試合データの実測）】
@@ -1145,7 +1181,7 @@ ${focus ? `\n=== この試合で意識すると宣言した「今日の焦点」
 
 【コーチング指示】
 以下の構成で日本語750字程度でアドバイスし、最後に必ずJSONブロックを出力してください:
-0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【チーム状況】を見て、結果が自分の動きによるものか、他レーンの負け（対面とのゴールド差・デス数）によるものかを分けて評価すること。他レーンが大きく負けていた場合は、それを前提に「自分がどう助けられたか／どう被害を減らせたか」を述べる。
+0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【試合分類（数値根拠による決定的判定）】（${matchClassification.label}）と【チーム状況】を踏まえ、結果が自分の動きによるものか、他レーンの有利不利・事故によるものかを明確に分けて評価すること（${classificationGuidance}）。
 1. ${me.win ? '勝因' : '負けた根本要因'}と序盤〜中盤の数値分析: ${isJungle ? 'JG視点での最序盤(Lv1〜6)のルート・スカトル争奪・ガンク成否、および【チャンピオン辞典の基準タイム（フルクリアや1コア完成時間）との実測時間差】を数値で比較して評価すること' : '序盤のレーン主導権（CS・ゴールド差）とターニングポイント、アイテム完成時間の実測と基準比較'}。
 2. ${isJungle ? '対面JGとのパワースパイク比較＆デス判断の検証: 自分と相手のどちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、「仕掛け/バーストを狙ってよかった場面」と「ギブすべきだった場面」を具体的に切り分けること。なお、デス総数だけで弱点と断定することは禁止し、必ず【デスの質サマリー】の数値（孤立デス数・150秒以内連続デス回数・直後90秒以内オブジェクト喪失・ソロキル回数・交戦圏内デス数）を根拠に述べ、孤立デスおよび直後オブジェクト喪失の該当場面（時刻と最寄り味方距離・喪失オブジェクト）を本文中に一覧で明記すること。' : '対面とのレーン戦＆デス判断の検証: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、仕掛けるべきだったか引くべきだったかを具体的に述べること。なお、デス総数だけで弱点と断定することは禁止し、必ず【デスの質サマリー】の数値を根拠に述べ、孤立デスおよび直後オブジェクト喪失の該当場面（時刻と最寄り味方距離・喪失オブジェクト）を本文中に一覧で明記すること。'}
 3. ビルド選択の振り返り: 【ビルド選択と相手装備】の実測購入順・時刻と敵の耐久装備（MR靴・シールドボウ・デスダンス・ゾーニャ等の個数と所持者）を実数値で比較し、2nd/3rdコアの順序や代替アイテム案（バースト vs 貫通・継続火力・防御）の妥当性を根拠数値付きで検証すること（数値根拠なしに「最適」と断定しないこと）。
@@ -1306,6 +1342,7 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     objectiveContests,
     earlyLaneDeaths15m,
     deathGroundings,
+    matchClassification,
     validationSummary: {
       initialViolations,
       retried,

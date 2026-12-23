@@ -15,6 +15,10 @@
 import { fetchMatchDetails } from './riot';
 import { evaluateConsecutiveDeathChains } from './coachReviewGrounding';
 import { evaluateDeathIsolationFromFrame } from './fightPositionVerifier';
+import {
+  classifyMatchFromMatchData,
+  type MatchClassificationResult,
+} from './matchClassification';
 
 type MatchResult = Awaited<ReturnType<typeof fetchMatchDetails>>;
 
@@ -109,6 +113,7 @@ export interface PostgameJgAnalysisReport {
   history15m: JgMinuteSnapshot[];
   benchmark: JgBenchmark | null;
   vodReviewPoints: VodReviewPoint[];
+  matchClassification?: MatchClassificationResult | null;
 }
 
 const MONSTER_NAMES: Record<string, string> = {
@@ -128,9 +133,12 @@ export function analyzePostgameJgMetrics(
   match: MatchResult,
   timeline: any,
   myPuuid: string,
+  sharedClassification?: MatchClassificationResult | null,
 ): PostgameJgAnalysisReport {
   const me = match.participants.find((p) => p.puuid === myPuuid);
   const isMeJungle = me?.lane === 'JUNGLE';
+  const matchClassification =
+    sharedClassification ?? classifyMatchFromMatchData({ match, timeline, myPuuid });
 
   // 味方JGと敵JGを特定
   const myTeamId = me?.teamId;
@@ -149,6 +157,7 @@ export function analyzePostgameJgMetrics(
       history15m: [],
       benchmark: null,
       vodReviewPoints: [],
+      matchClassification,
     };
   }
 
@@ -630,5 +639,6 @@ export function analyzePostgameJgMetrics(
     history15m,
     benchmark,
     vodReviewPoints,
+    matchClassification,
   };
 }

@@ -3,10 +3,22 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, AlertTriangle, BookOpen, Award, CheckCircle2 } from 'lucide-react';
 import type { TacticVerificationReport } from '@/lib/tacticVerifier';
+import {
+  getClassificationReviewGuidance,
+  type MatchClassificationResult,
+} from '@/lib/matchClassification';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
-export default function TacticScoreCard({ riotId, matchId }: { riotId: string; matchId?: string }) {
+export default function TacticScoreCard({
+  riotId,
+  matchId,
+  sharedClassification,
+}: {
+  riotId: string;
+  matchId?: string;
+  sharedClassification?: MatchClassificationResult | null;
+}) {
   const [report, setReport] = useState<TacticVerificationReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,18 +88,52 @@ export default function TacticScoreCard({ riotId, matchId }: { riotId: string; m
     }
   };
 
+  const classification = sharedClassification ?? report.matchClassification ?? null;
+
   return (
     <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <BookOpen className="w-4 h-4 text-amber-400" />
           <h3 className="text-xs font-black text-zinc-100 flex items-center gap-1.5">
             <span>📘 攻略バイブル遵守スコア</span>
             <span className="text-[10px] text-zinc-400 font-normal">（{getChampionJaName(report.championName)}）</span>
           </h3>
+          {classification && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                classification.category === 'unavoidable_loss'
+                  ? 'bg-rose-950/60 text-rose-300 border-rose-700/70'
+                  : classification.category === 'free_win'
+                  ? 'bg-sky-950/60 text-sky-300 border-sky-700/70'
+                  : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
+              }`}
+              title={classification.summaryLine}
+            >
+              {classification.label}
+            </span>
+          )}
         </div>
         <div>{getRatingBadge(report.rating)}</div>
       </div>
+
+      {classification && (
+        <div className="px-3 py-2 rounded-xl bg-zinc-950/70 border border-zinc-800/80 space-y-1 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[10px] text-zinc-400">
+              弱点集計重み ×{classification.weaknessWeight}
+            </span>
+            {classification.evidenceBadges.slice(0, 3).map((b, i) => (
+              <span key={i} className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-300">
+                {b}
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] text-zinc-400 leading-relaxed">
+            {getClassificationReviewGuidance(classification)}
+          </p>
+        </div>
+      )}
 
       <p className="text-xs text-zinc-300 bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-800/80 leading-relaxed">
         {localizeCoachText(report.summaryMessage)}
