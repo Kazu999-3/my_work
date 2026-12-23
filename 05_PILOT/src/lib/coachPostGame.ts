@@ -1106,7 +1106,7 @@ ${POST_GAME_GROUNDING_RULES}
 ・使用チャンピオン: ${me.championName} vs ${isJungle ? '敵JG' : '対面'}: ${enemyLaner ? enemyLaner.championName : '特定不可'}
 ・勝敗: ${me.win ? '✅ 勝利' : '❌ 敗北'}
 ・KDA: ${me.kills}/${me.deaths}/${me.assists} (比率: ${kda}) | ダメージ: ${me.damageDealtToChampions.toLocaleString()}
-・CS/min: ${csPerMin} (JG基準: 5.5〜6.5/min) | Vision/min: ${visionPerMin} (JG目標: 0.8以上)
+・CS/min: ${csPerMin} (JG基準: 5.5〜6.5/min。実績が基準上限以上の場合、CS/分を基準値へ引き上げる目標は出さないこと。実績を下回る数値目標は禁止) | Vision/min: ${visionPerMin} (JG目標: 0.8以上)
 
 ${getPlayerStylePromptContext()}
 
