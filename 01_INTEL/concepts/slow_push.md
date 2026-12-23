@@ -44,7 +44,6 @@ tags: [Tactics, Concept, SSoT, KnowledgeLoop]
 本概念に言及している代表的な戦術バイブルおよびドキュメント：
 - [kr_challenger_textbook](file:///D:/my_work/01_INTEL/_LOL/tactics/kr_challenger_textbook.md)
 - [DAILY_LOG](file:///D:/my_work/02_FACTORY/DAILY_LOG.md)
-- [recycled_sovereign_draft_26.10.1_Xerath_ADC](file:///D:/my_work/02_FACTORY/01_DRAFTS/sns/recycled_sovereign_draft_26.10.1_Xerath_ADC.md)
 - [OLE_Report_UL3VokV5nAI](file:///D:/my_work/02_FACTORY/PRODUCTS/ARTICLES/ole_reports/OLE_Report_UL3VokV5nAI.md)
 - [0568LhDP9yU](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/0568LhDP9yU.md)
 - [BUEH-oZnOig](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/BUEH-oZnOig.md)

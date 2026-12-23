@@ -92,7 +92,6 @@
 
 - **[01_DRAFTS (作成中の下書き)](file:///d:/my_work/02_FACTORY/01_DRAFTS/)**
 - **[note記事ストック マスター目次 (全224本)](file:///d:/my_work/02_FACTORY/_LOL/note_stocks/INDEX.md)**: 62チャンピオン・224本の即時執筆可能な記事ネタストック。
-  - **[sns/](file:///d:/my_work/02_FACTORY/01_DRAFTS/sns/)**: 宣伝用 X（Twitter）スレッドの下書き（全187件の一覧は [`sns/INDEX.md`](file:///d:/my_work/02_FACTORY/01_DRAFTS/sns/INDEX.md)）。
   - ※ note 記事のドラフトは `02_FACTORY/note_drafts/` に保管（`.gitignore`対象のためリポジトリには含まれません）。公開管理・成績記録はポータルの `/admin/analytics` と `note_articles` テーブル側で行います。
 - ※ 旧 `02_PUBLISHED/`（投稿完了アーカイブ）は現存しません。公開済み記事の管理はポータルの `/admin/analytics` に一本化済みです。
 - **[STRATEGY_ASSETS (戦略アセット)](file:///d:/my_work/02_FACTORY/STRATEGY_ASSETS/INDEX.md)**: リサーチとSNS販促素材の索引。

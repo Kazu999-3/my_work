@@ -50,8 +50,6 @@ tags: [Tactics, Concept, SSoT, KnowledgeLoop]
 - [zyra_tactics_bible](file:///D:/my_work/01_INTEL/tactics/zyra_tactics_bible.md)
 - [kr_challenger_textbook](file:///D:/my_work/01_INTEL/_LOL/tactics/kr_challenger_textbook.md)
 - [DAILY_LOG](file:///D:/my_work/02_FACTORY/DAILY_LOG.md)
-- [ai_promo_sovereign_draft_26.10.1_Fizz_Mid](file:///D:/my_work/02_FACTORY/01_DRAFTS/sns/ai_promo_sovereign_draft_26.10.1_Fizz_Mid.md)
-- [ai_promo_sovereign_draft_26.10.1_Kled_Top](file:///D:/my_work/02_FACTORY/01_DRAFTS/sns/ai_promo_sovereign_draft_26.10.1_Kled_Top.md)
 
 ---
 

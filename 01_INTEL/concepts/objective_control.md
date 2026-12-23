@@ -22,7 +22,6 @@ tags: [Tactics, Concept, SSoT, KnowledgeLoop]
 
 ## 📋 2. Principles & Execution（実戦原則と成立条件）
 - **実戦知見**: オブジェクト管理と視界**: ドラゴンやバロンが湧く1分前には、関連するジャングルエリアにアグレッシブなワード（コントロールワードを含む）を設置し、敵の動きを把握します。 （出典: [monkeyking_tactics_bible](file:///D:/my_work/01_INTEL/tactics/monkeyking_tactics_bible.md)）
-- **実戦知見**: 勝率直結の立ち回り**: 視界スコアとオブジェクト管理による、圧倒的なゴールド差の作り方。 （出典: [recycled_sovereign_draft_26.10.1_Naafiri_Top](file:///D:/my_work/02_FACTORY/01_DRAFTS/sns/recycled_sovereign_draft_26.10.1_Naafiri_Top.md)）
 - **実戦知見**: Dianaでチャレンジャーを目指すための、初期ジャングルパスの選択、敵ジャングラーのトラッキング、レーナーとの連携、オブジェクト管理、状況に応じたアイテム選択といった、高度なジャングル戦略と思考プロセスを解説。 （出典: [Efy_aDtDrsU](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/Efy_aDtDrsU.md)）
 - **実戦知見**: Master帯で頻発する相手の不用意なミスを的確に突き、自身のジャングル効率を最大化しつつ、オブジェクト管理と常に相手の視点に立ったマクロ判断でゲームを支配する。 （出典: [EsKI8xKJKt0](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/EsKI8xKJKt0.md)）
 
@@ -45,7 +44,6 @@ tags: [Tactics, Concept, SSoT, KnowledgeLoop]
 - [belveth_tactics_bible](file:///D:/my_work/01_INTEL/tactics/belveth_tactics_bible.md)
 - [lillia_tactics_bible](file:///D:/my_work/01_INTEL/tactics/lillia_tactics_bible.md)
 - [monkeyking_tactics_bible](file:///D:/my_work/01_INTEL/tactics/monkeyking_tactics_bible.md)
-- [recycled_sovereign_draft_26.10.1_Naafiri_Top](file:///D:/my_work/02_FACTORY/01_DRAFTS/sns/recycled_sovereign_draft_26.10.1_Naafiri_Top.md)
 - [Efy_aDtDrsU](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/Efy_aDtDrsU.md)
 - [EsKI8xKJKt0](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/EsKI8xKJKt0.md)
 - [GiR6Twrn5w8](file:///D:/my_work/02_FACTORY/_LOL/bible/kirei_bible/GiR6Twrn5w8.md)
