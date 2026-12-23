@@ -398,7 +398,7 @@ export function analyzePostgameJgMetrics(
   // (3) 150秒以内の連続デス（coachReviewGrounding と共通の深刻度判定を使用）
   const myTeamIdForDeath = myJg.teamId;
   const allyPidsForDeath = new Set<number>(
-    matchDetails.participants
+    match.participants
       .map((p, idx) => ({ teamId: p.teamId, pid: idx + 1 }))
       .filter((x) => x.teamId === myTeamIdForDeath)
       .map((x) => x.pid),

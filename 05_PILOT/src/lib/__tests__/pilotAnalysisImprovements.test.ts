@@ -48,6 +48,8 @@ describe('Pilot 解析品質改善 1〜5', () => {
         objectiveLossDetails: [],
         soloKillDeaths: 1,
         summaryLine: '',
+        consecutiveDeathSeverityCounts: { severe: 0, moderate: 1, reference: 0, total: 1 },
+        consecutiveDeathChains: [],
       },
     }));
     const trend = buildDeathQualityTrend(records, 10);
