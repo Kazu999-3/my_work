@@ -103,6 +103,16 @@ const TIER_PALETTES: Record<RankTierKey, TierPalette> = {
   },
 };
 
+const TIER_EMOJI_URLS: Partial<Record<RankTierKey, string>> = {
+  DIAMOND: "https://cdn.discordapp.com/emojis/1583441331014078556.webp?size=48",
+  EMERALD: "https://cdn.discordapp.com/emojis/1583441281319829615.webp?size=48",
+  PLATINUM: "https://cdn.discordapp.com/emojis/1583441231780782151.webp?size=48",
+  GOLD: "https://cdn.discordapp.com/emojis/1583441181252001812.webp?size=48",
+  SILVER: "https://cdn.discordapp.com/emojis/1583441132577095826.webp?size=48",
+  BRONZE: "https://cdn.discordapp.com/emojis/1583441084611035258.webp?size=48",
+  IRON: "https://cdn.discordapp.com/emojis/1583441007821725798.webp?size=48",
+};
+
 export function normalizeRankTierKey(rank?: string | null): RankTierKey {
   const r = (rank || "").toUpperCase().trim();
   if (r.includes("CHALLENGER")) return "CHALLENGER";
@@ -119,7 +129,7 @@ export function normalizeRankTierKey(rank?: string | null): RankTierKey {
 }
 
 /**
- * Discordの ktm_* メダル絵文字を再現した内部MMRランク用メダル風SVGアイコン
+ * Discordの ktm_* メダル絵文字を優先表示し、未対応ティアはSVGメダルへフォールバックする内部MMRランクアイコン
  */
 export function RankMedalIcon({
   rank,
@@ -134,6 +144,22 @@ export function RankMedalIcon({
 }) {
   const tier = normalizeRankTierKey(rank);
   const p = TIER_PALETTES[tier];
+  const emojiUrl = TIER_EMOJI_URLS[tier];
+
+  if (emojiUrl) {
+    return (
+      <img
+        src={emojiUrl}
+        alt={title || `KTM ${p.label} メダル`}
+        title={title}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        className={`inline-block shrink-0 object-contain ${className}`}
+      />
+    );
+  }
 
   return (
     <svg

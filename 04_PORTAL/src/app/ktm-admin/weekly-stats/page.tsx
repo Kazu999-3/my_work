@@ -74,7 +74,10 @@ export default function WeeklyStatsAdminPage() {
 
   const sortedMembers = useMemo(() => {
     if (!data?.members) return [];
-    return sortWeeklyMemberStats(data.members, sortBy);
+    return sortWeeklyMemberStats(
+      data.members.filter((m) => m.hasData),
+      sortBy
+    );
   }, [data, sortBy]);
 
   if (authLoading) {
@@ -120,7 +123,7 @@ export default function WeeklyStatsAdminPage() {
           </h1>
           {data && (
             <p className="text-xs text-foreground-muted">
-              対象メンバー: {data.totalMembers}名（直近{data.periodDays}日間の出場あり: {data.activeMembers}名）
+              対象メンバー: {sortedMembers.length}名（直近{data.periodDays}日間の出場あり）
             </p>
           )}
         </div>
