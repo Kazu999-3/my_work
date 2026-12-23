@@ -63,7 +63,6 @@ IGNORE_ORPHANS = {
     "TODO.md",
     "TODO_ARCHIVE.md",
     "README.md",
-    "SYSTEM_DESIGN_BY_FUNCTION.md",
     "ANTIGRAVITY.md",
     "FEEDBACK_INBOX.md",
     "template_tactics_bible.md",
