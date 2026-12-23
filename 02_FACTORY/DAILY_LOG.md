@@ -1,4 +1,653 @@
+## 📅 2026-12-24（木）
+
+### 🧪 【05_PILOT】`matchClassification.test.ts` テスト失敗（`actual -1300 expected -200`）の修正（00:05 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`matchClassification.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/matchClassification.test.ts) のテストケース「Match-V5のmatch+timelineからextractTeamGoldDiffsAtMinuteとclassifyMatchFromMatchDataが一貫動作する」の失敗（`selfGoldDiff`: `actual -1300 expected -200`）を実コードと突合して原因特定・修正した。
+  - **実装 vs テストの判断（実装が正しく、テスト側ヘルパーのバグ）**:
+    - 実装側 [`matchClassification.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/matchClassification.ts#L498-L506) の `extractTeamGoldDiffsAtMinute` は `p.teamPosition || p.individualPosition || p.lane` の優先順位でレーンを解決している。これは Riot Match-V5 生データ（SUP でも `lane: 'BOTTOM'` になるため確定ロールの `teamPosition` 優先が必須）および [`laneDiffAnalyzer.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/laneDiffAnalyzer.ts#L102-L103)・[`riot.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/riot.ts#L334-L341) の標準仕様と完全に一致しており、実装が正しい。
+    - 一方、テスト側 [`matchClassification.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/matchClassification.test.ts#L26-L52) の `makeParticipant` ヘルパーが `lane: 'JUNGLE'` と `teamPosition: 'JUNGLE'` の両方を固定デフォルトで持っていたため、テスト内で `lane` のみ（`TOP`/`MIDDLE`/`BOTTOM`/`UTILITY`）を上書きした参加者全員に `teamPosition: 'JUNGLE'` が残留していた。その結果、敵対面の検索で先頭の敵（`participantId: 6` `e-top`, `totalGold: 4700`）が誤って `JUNGLE` として一致し、`3400 - 4700 = -1300`（本来は `e-jg` `3600` との差 `-200`）になっていた。
+  - **修正内容**:
+    - [`matchClassification.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/matchClassification.test.ts#L26-L52) の `makeParticipant` を修正し、`teamPosition` が未指定の場合は `lane`（または既定 `'JUNGLE'`）へ自動追従するように変更（`teamPosition` 明示指定・`undefined` 指定も尊重）。これにより対象テストおよび同ファイル内の他テストケース（`TOP` レーン指定のトロール検知等）のフィクスチャ矛盾も一括解消した。
+- **捨てた案**:
+  - 実装側 `extractTeamGoldDiffsAtMinute` の優先順位を `lane` 優先へ変える案 → Riot Match-V5 生データでは ADC/SUP の両方に `lane: 'BOTTOM'` が入るため本番で対面誤認バグを生むので不採用。
+- **再利用可能な3行ナレッジ**:
+  - Match-V5 のテスト用フィクスチャ生成関数で `lane` と `teamPosition` のような相関フィールドに固定デフォルトを両方置くと、片方だけ上書きしたテストで優先度の高い旧デフォルト値が残留して意図しない誤マッチを起こす。
+  - 相関フィールドを持つテストビルダーでは、明示指定がない従属フィールド（`teamPosition`）を主フィールド（`lane`）から導出する設計にすべき。
+  - Riot Match-V5 のロール解決は `teamPosition || individualPosition || lane` が全モジュール共通の正解（生データの `lane` 座標推定より確定ロール `teamPosition` を優先し、フラット形式では `lane` へフォールバック）。
+- `[要検証]`: シェル解禁後に `cd 05_PILOT && npm test` を実行し、`matchClassification.test.ts` の全テスト通過（特に `selfGoldDiff === -200` / `otherLanesGoldDiff === -3750`）を実値確認する。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし（単体テストフィクスチャ修正）。
+
 ## 📅 2026-12-23（水）
+
+### ⚖️ 【05_PILOT】試合分類の続編実装（試合後タブ配線・弱点集計重み付け拡張・詳細スコア/VOD/AIレビュー共有）（23:55 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`matchClassification.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/matchClassification.ts) の試合分類ロジック（`拾い勝ち` / `不可抗力負け` / `勝負試合`）を試合後タブ・弱点集計・詳細スコア・VODタブ・AIレビュー生成の全経路へ横断共有・配線した。
+  - 1. **共通基盤拡張（[`matchClassification.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/matchClassification.ts)）**:
+    - `extractTeamGoldDiffsAtMinute` / `classifyMatchFromMatchData` を Riot Match-V5 生形式（`match.info.participants` / `match.info.gameDuration`）とフラット形式（`match.participants` / `match.gameDuration`）の双方に対応させ、`earlyLaneDeaths15m` 未指定時もタイムラインから `computeEarlyLaneDeathsBy15m` を自動算出して全呼び出し元で100%同一判定になるよう統一。
+    - 分類別の共通ガイド関数（`getClassificationReviewGuidance` / `getClassificationVodGuidance`）と軽量バッジ整形（`toClassificationBadgeInfo`）を追加。
+    - `resolveClassificationForAnalysisRow` の解決優先順位に `death_timeline` 内 `matchClassification` タグ復元（2位）を追加し、トロール未検知（`detected: false`）の軽量オブジェクトで過去確定タグや15分デス時G差フォールバックが上書きされないよう保護。
+  - 2. **試合後タブへの分類ラベル＋根拠数値の表示配線**:
+    - [`PostGameDeepAnalyticsDashboard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx): `onMatchClassificationChange` で選択中試合の確定分類を親タブへ通知、直近6試合ボタンの選択中チップをタイムライン込み確定分類と同期、試合分類カードへ分類別振り返りガイドを追加。
+    - [`PostGameTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTab.tsx): 心構えボックス直下に選択中試合の分類サマリーバー（分類ラベル・弱点集計重み・根拠数値チップ群）を配線し（30/30/40心構え文の重複追加なし）、詳細スコア折りたたみヘッダーおよび `LaneDiffCard` / `TacticScoreCard` へ確定分類を共有。
+    - [`CoachReviewPanel.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/CoachReviewPanel.tsx): 自動振り返り履歴の各行ヘッダー・展開詳細に試合分類バッジ・弱点集計重み・根拠数値チップを表示。
+  - 3. **弱点集計での不可抗力負け重み軽減（`×0.35`）の完全反映**:
+    - 既存の [`coachTrends.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachTrends.ts)（`computeTrendAggregates`）・[`coachTimelineAudit.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachTimelineAudit.ts)（`summarizeRecurringHabits`）に加え、[`coachHabitBreaker.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachHabitBreaker.ts)（`auditPlayerHabits`）にも試合分類の重み（`DeathEvent.weight`・`objectiveThrowWeightedScore`）を導入し、不可抗力負けのオブジェクト前デスのみで `CRITICAL` 誤判定されるのを抑止。
+    - [`coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts) の `coach_analyses` 保存時、DBスキーマを変更せずに `death_timeline` 各要素へ確定分類 `matchClassification` を引き継ぎ、味方トロール検知による不可抗力負けや15分以降初デス試合でも後段の傾向分析・反復悪癖集計・履歴表示へ正確に重み `0.35` を反映できるようにした。
+  - 4. **詳細スコア・VODタブ・AIレビュー生成側での分類判定共有**:
+    - **詳細スコア**: [`laneDiffAnalyzer.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/laneDiffAnalyzer.ts)・[`api/lol/lane-diff/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/lol/lane-diff/route.ts)・[`LaneDiffCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/LaneDiffCard.tsx) および [`tacticVerifier.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/tacticVerifier.ts)・[`api/lol/tactic-verify/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/lol/tactic-verify/route.ts)・[`TacticScoreCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/TacticScoreCard.tsx) に共通 `classifyMatchFromMatchData` を組み込み、API・カード双方で分類ラベル・根拠数値・ガイドを表示（`PostGameTab` からの共有 props も優先対応）。
+    - **VODタブ**: [`postgameJgMetrics.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/postgameJgMetrics.ts) の `analyzePostgameJgMetrics` が共有分類を受け取り（未指定時は共通関数で算出）、[`api/lol/postgame-deep-analytics/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/lol/postgame-deep-analytics/route.ts) から単一計算結果を `jg_analysis`・`recent_matches` へ共有。[`FightVerificationCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/FightVerificationCard.tsx)・[`JgRelativeTrackerCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/JgRelativeTrackerCard.tsx)・[`VodReviewPointsCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/VodReviewPointsCard.tsx) に分類ラベル・根拠数値・VOD確認観点を表示配線。
+    - **AIレビュー生成側**: [`coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts) の `POST_GAME_GROUNDING_RULES` 第8項およびプロンプト指示0番へ分類別振り返り指針を組み込み、[`coachReviewRegenerate.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachReviewRegenerate.ts)・[`api/coach/reviews/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/coach/reviews/route.ts)（`history`/`trends`/`regenerate`）・[`api/cron/soloq-coach/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/cron/soloq-coach/route.ts)（ベル通知）まで同一分類を貫通させた。
+  - 5. **単体テスト追加（[`matchClassification.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/matchClassification.test.ts)）**:
+    - 生形式/フラット形式一致、`laneDiffAnalyzer` / `tacticVerifier` / `postgameJgMetrics` / `classifyMatchFromMatchData` 4者完全一致、`death_timeline` タグ復元、`auditPlayerHabits` 重み軽減、`formatRegeneratedAnalysis` ＆ ガイダンス検証の4テストケースを追加（シェル禁止のため実行確認はシェル解禁後）。
+- **捨てた案**:
+  - `tacticVerifier` の遵守スコア（100点満点）自体を不可抗力負けで自動加点・補正する案 → 実測事実スコアが歪み SPEC 57 の事実主義に反するため不採用とし、実測スコアはそのまま提示した上で試合分類ラベル・根拠数値・重み `×0.35` 注記を併記する方式を採用。
+  - `coach_analyses.death_timeline` 配列末尾にメタ専用ダミーオブジェクトを1件追加して0デス試合の分類も保存する案 → 既存の `death_timeline.length` やループ集計でデス数が+1水増しされる破壊リスクがあるため不採用とし、実デス要素へのオプショナル属性付与＋既存フォールバック併用にとどめた。
+- **再利用可能な3行ナレッジ**:
+  - `classifyMatchFromMatchData` のように複数アナライザー（詳細スコア・VOD・深層分析・AIレビュー）から共有される純粋関数は、Riot Match-V5 生形式（`match.info.*`）とフラット形式（`match.*`）の両対応および `earlyLaneDeaths15m` 自動補完を1箇所に閉じ込めると、呼び出し側ごとの判定ズレを構造的にゼロ化できる。
+  - `resolveClassificationForAnalysisRow` のようなフォールバック解決関数では、未検知オブジェクト（`{ detected: false }`）の存在だけで早期リターンすると過去ログの確定タグや別根拠フォールバックを握りつぶすため、必ず `?.detected` で判定し優先順位を「確定タグ → 検知あり/実測値 → 過去フォールバック」にすべき。
+  - 弱点集計の重み軽減は `coachTrends`（頻出弱点）だけでなく `coachHabitBreaker`（オブジェクト直前スローデス診断）にも同じ `weight` を渡すことで、傾向分析プロンプト内の「頻出課題」と「悪癖診断エンジン」の結論が矛盾するのを防げる。
+- `[要検証]`: シェル解禁後に `cd 05_PILOT && npm test && npx tsc --noEmit` を実行し、今回追加したテスト含む全テスト通過および型エラー0を実値確認する（特に `matchClassification.test.ts`・`laneDiffAnalyzer.test.ts`・`tacticVerifier.test.ts`・`coachTimelineAudit.test.ts`・`coachReviewGrounding.test.ts`）。
+- `[継続ウォッチ]`: 0デスの不可抗力負け試合をDB永続化で完全復元する必要が生じた場合は、`coach_analyses` への `match_classification` JSONB 列追加マイグレーションを検討する。
+- `[発信候補]`: なし（Pilot 試合分類の横断共有実装）。
+
+### ⚖️ 【05_PILOT】試合分類（拾い勝ち／不可抗力負け／勝負試合）＋弱点集計の重み付け実装（23:25 JST）
+
+- **実施内容**:
+  - 範囲限定（Pilot の試合分類・弱点集計まわりのみ）・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、数値根拠に基づく決定的試合分類と弱点集計の重み付けを実装した。
+  - 1. **試合分類ロジック（[`matchClassification.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/matchClassification.ts)・[`trollDetector.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/trollDetector.ts)）**:
+    - `trollDetector.ts` の判定ロジックを内部共通化し、既存の `detectAlliesTroll` を維持したまま敵チーム5人全員を同一基準で検査する `detectEnemyTroll` を追加。
+    - `matchClassification.ts` を新設し、3分類（`拾い勝ち` / `不可抗力負け` / `勝負試合`）を実数値（`trollDetector` 検知結果、15分チームG差、他4レーンG差、自分対面G差、15分他味方デス数、KP・与ダメ割合）で決定的に判定する `classifyMatch` / `extractTeamGoldDiffsAtMinute` / `classifyMatchFromMatchData` / `resolveClassificationForAnalysisRow` / `summarizeClassificationDistribution` を実装。
+    - **決定閾値（`MATCH_CLASSIFICATION_THRESHOLDS`）**: 30/30/40 の比率へ無理に合わせず、既存の確定閾値群（`REVIEW_GROUNDING_THRESHOLDS.UNCONTESTABLE_GOLD_DIFF_SUM = -2000`・`coachTrends.ts BEHIND_GOLD_THRESHOLD = -1500`・`LANE_GOLD_THRESHOLDS.big = 1000`）と整合させて定義。
+      - `不可抗力負け`: 敗北 かつ〔① `detectAlliesTroll` 検知、または ② 15分チームG差 ≤ `-3,500G` かつ 他4レーンG差 ≤ `-3,000G`、または ③ 他4レーンG差 ≤ `-3,000G` かつ 15分他味方デス ≥ `8回`〕（※ただし自分対面G差 ≤ `-1,500G` の自責崩壊時は勝負試合扱い）。
+      - `拾い勝ち`: 勝利 かつ〔① `detectEnemyTroll` 検知、または ② 15分チームG差 ≥ `+3,500G` かつ 他4レーンG差 ≥ `+3,000G` かつ（自分対面G差 ≤ `0G` または KP ≤ `40%` かつ与ダメ割合 ≤ `15%`）〕（※自己キャリー勝ちを拾い勝ち扱いしないガード付き）。
+      - `勝負試合`: 上記以外すべて。タイムライン未取得かつ事故未検知時は根拠なし断定を避け `勝負試合` とし「15分タイムライン未取得」を明記。
+  - 2. **実試合データ分布での較正状況**:
+    - シェル禁止およびネットワーク/本番DBアクセス不可の制約により、本番 Supabase（`soloq_match_history` / `coach_analyses`＋Riot Timeline）の全試合母集団に対する実測分布較正は未実施。
+    - リポジトリ内で実測数値が確認できた代表4ケース（12/16 ジャーヴァン戦相当：TOP-1668G/MID-1333G/他味方10デス → `不可抗力負け`、12/17 ザイラ戦相当：序盤ソロキル接戦敗北 → `勝負試合`、12/11 エリス戦相当：10/5/18 自己主導勝利 → `勝負試合`、他レーン大幅リード低関与勝利 → `拾い勝ち`）で `summarizeClassificationDistribution` を検証した結果、**計4戦：拾い勝ち 1戦（25.0%）／不可抗力負け 1戦（25.0%）／勝負試合 2戦（50.0%）** となった（母数4件の代表確認であり、本番全試合での本較正はシェル解禁後に `summarizeClassificationDistribution` で実施要）。
+  - 3. **弱点集計の重み付け（除外ではなく重み付け `0.35` を採用）**:
+    - **判断と理由**: 完全除外（`0.0`）ではなく **不可抗力負けの重みを `0.35`（勝負試合・拾い勝ちは `1.0`）へ軽減する重み付け方式** を採用した。理由は、① `coachTrends.ts`（`mode: 'trends'`）および `coachTimelineAudit.ts`（`summarizeRecurringHabits`）がいずれも最小3試合の蓄積を前提としており、完全除外すると連敗・事故続きの期間に母数が3件未満へ落ちて集計不能になるリスクがあるため、② 不可抗力負けの中でも「低視界」「孤立デス」等の個人癖は弱いシグナルとして残しつつ、1〜2戦の事故試合が勝負試合の課題を押し退けて上位を占有するのを防げるため（`summarizeRecurringHabits` は `weightedScore >= 1.5` かつ `count >= 2` を採用基準とし、不可抗力負け2戦のみ〔`0.7`〕での反復悪癖誤採用を遮断）。
+    - [`coachTrends.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachTrends.ts)（`computeTrendAggregates`・`formatMatchClassificationBlock`）、[`coachTimelineAudit.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachTimelineAudit.ts)（`summarizeRecurringHabits`）、[`coachPostGame.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/coachPostGame.ts)、[`api/coach/reviews/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/coach/reviews/route.ts)、[`api/coach/ask/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/coach/ask/route.ts) へ組み込み完了（DBスキーマ変更なし、既存 `death_timeline` の序盤 `teamGoldDiffAtDeath` もフォールバック活用）。
+  - 4. **試合後タブUI・API表示（心構え文の重複追加なし）**:
+    - [`api/lol/postgame-deep-analytics/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/lol/postgame-deep-analytics/route.ts) から `match_classification` を返却し、[`PostGameDeepAnalyticsDashboard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx) の試合ヘッダーおよび直下の「試合分類（数値根拠）」カードに分類ラベル・弱点集計重み・根拠数値チップ・理由を表示。
+    - [`CoachReviewPanel.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/CoachReviewPanel.tsx) の傾向分析結果にも試合分類内訳チップを追加。
+    - [`PostGameTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/PostGameTab.tsx) の既存 30/30/40 心構え文は重複追加せず維持し、コメントのみ新方針へ整合。
+  - 5. **単体テスト追加**:
+    - [`matchClassification.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/matchClassification.test.ts) を `node:test` + `node:assert/strict` 形式で新規作成（`detectEnemyTroll`・3分類＋境界ガード・タイムライン欠損フォールバック・Match-V5抽出・分布集計・`coachTrends` / `coachTimelineAudit` 重み付けの全13ケース）。
+  - 6. **SPEC 55 本体の更新状況**:
+    - シェル禁止により `05_PILOT/docs/specs/` のディレクトリ一覧取得（`ls`/`find`）ができず、リポジトリ内の参照ログにも `55-*.md` の正確なファイル名スラッグが未記載だったため、SPEC 55 本体ファイルの直接更新のみ保留（ファイル名確認またはシェル解禁後に即時反映できるよう更新文案を整理済み）。
+- **捨てた案**:
+  - 不可抗力負けを弱点集計から完全除外（重み `0.0`）する案 → 直近3〜10試合の少サンプル集計で母数不足・0件化を招きやすく、個人癖（低視界等）の弱いシグナルまで消えるため不採用とし、重み `0.35`（`summarizeRecurringHabits` は閾値 `1.5`）を採用。
+  - `coach_analyses` テーブルへ新カラムを追加して分類結果を保存する案 → 本番DBマイグレーション適用前の `upsert` 失敗を防ぐため今回は見送り、既存カラム（`death_timeline`）とランタイム計算で無停止対応する方式を採用。
+- **再利用可能な3行ナレッジ**:
+  - `trollDetector.ts` の内部評価を `findWorstTrollCandidate` へ共通化すると、味方事故（`detectAlliesTroll`）と敵事故（`detectEnemyTroll`）を二重管理なしで同一基準化できる。
+  - 試合分類では「15分チームG差」だけでなく「他4レーンG差」と「自分対面G差」を分離してガードすることで、自責の大敗を不可抗力負けに隠す事故と自己キャリー勝ちを拾い勝ちに落とす事故を両方防げる。
+  - 弱点集計の重み付けは `count`（生件数）を残しつつ `weightedScore` でソート＆下限足切り（`1.5`）を行うと、後方互換を保ったまま不可抗力負けのノイズだけを確実に抑えられる。
+- `[要検証]`: ① シェル解禁後に `cd 05_PILOT && npm test && npx tsc --noEmit` で全テスト通過・型エラー0を確認する、② 本番 Supabase（直近30〜50戦のソロQ＋Timeline）へ `classifyMatchFromMatchData` ＋ `summarizeClassificationDistribution` を掛けて実測分布を採取し `MATCH_CLASSIFICATION_THRESHOLDS` の本較正を行う、③ SPEC 55 ファイルの実パスを確認し「断定分類しない → 数値根拠併記に限り分類可（根拠なし断定は引き続き禁止）」へ更新する。
+- `[継続ウォッチ]`: 本較正後に `不可抗力負け` の割合が実戦感覚より過多/過少（例: 5%未満または40%超）になっていないか、および `coach_analyses` へ `match_classification` JSONB 列を追加永続化すべきか経過観察する。
+- `[発信候補]`: なし（Pilot 内部の分析精度改善）。
+
+### 🤖 BOT_DESIGN.md へのAIレビュー2巡目指摘反映（22:38 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md) にAIレビュー2巡目の指摘3群を `03_SYSTEMS/ktm_bot/src/**` 全38ファイルの実コードと突合の上で反映した。
+  - 1. **`/trigger-scheduled` の `mode` 一覧と相乗り発火条件を明記（第1.4節・第1.5節）**:
+    - `GET /trigger-scheduled?mode=<mode>&source=<source>` で受理する全15種（`selftest_alert`, `weekly_recruit`, `weekly_recruit_reset`, `weekly_recruit_migrate`, `weekly_report`, `check_2000`, `intro_watch`, `coach_daily`, `pilot_digest_dm`, GitHub `workflow_dispatch` 5種, `event_notify`）＋未一致時の挙動・時刻窓/重複ガード・`bot_cron_runs` 記録主体を一覧表化（`runCombinedFollowupDmJob` には専用 `mode` がない点も補足）。
+    - 相乗りジョブ群の発火条件が `src/handlers/scheduled.js` L662 の `if (cronExpression.includes("*/5 * * * *"))` であることを明記し、**Cloudflare ネイティブ Cron 発火時のみ実行**され、手動・`pg_cron` 保険の `/trigger-scheduled?mode=intro_watch`（`cron === "manual"`）では `watchPendingIntros()` のみ動き相乗り群は一切発火しない旨を重要注記として追加。
+  - 2. **URL解決混在・環境変数抜け・タイムアウト抜け・`secret_match` 例外を追記（第3.2・3.3・4.1・6.3・8章）**:
+    - **URL解決混在**: `getPortalUrl(env)` 経由（`fetchPortalAPI` 等）と `CONFIG.PORTAL_URL` 直参照（`src/handlers/components.js` L82 `executeMentorshipClaim()`・`src/handlers/ranking.js` L117・`src/handlers/bet.js` L68/L126・`src/ui/embeds.js` L176）の混在を第4.1節・第8章へ追記。
+    - **環境変数抜け**: 第6.3節に抜けていた任意2変数 **`LOCAL_API_URL`**（`src/config.js` L33 `getPortalUrl()` 第2優先）と **`ENVIRONMENT`**（`src/utils/alert.js` L45 アラートフッター表示、既定 `'production'`）を補完。
+    - **タイムアウト抜け**: 第3.2節に `runGitHubDispatchJob`（30秒）・`commands.js`（8秒）を補完しつつ、タイムアウト・リトライ未設定の生 `fetch()` 箇所（`api.js` `patchInteractionResponse`/`sendInteractionFollowup`、`discordRoles.js`、`alert.js` Webhook、`periodicChannelTopic.js`、`introWatcher.js` `checkPendingIntros`、`components.js` `executeMentorshipClaim`、`index.js` `/sync-bot-description`、およびハンドラ内単発 Discord GET/DELETE）を第3.2節・第8章へ明記。
+    - **`secret_match` 例外**: 第3.2節「成功断定の即時応答＋`waitUntil` 禁止」の現行例外として `src/handlers/buttons/registrationMentorship.js` L246〜357 の `secret_match_accept:` / `secret_match_decline_all:` / `secret_match_decline:`（API 成否前に `type: 7` で成功断定＆ボタン撤去、`catch` は `console.error` のみ）を第3.2節・第3.3節D・第8章へ追記。
+  - 3. **高指摘3件を本文（第1.5・3.3・3.4・5.2節）および第8章へ優先度「高（確定バグ）」として反映**:
+    - **水曜削除の誤前提**: 月曜 09:00 相乗り締切（`scheduled.js` L662〜674）は Discord へ `🔒 [受付終了]` を付けるのみで DB 未更新だが、翌水曜 12:00 の `closePreviousPeriodicRecruitments()`（`periodicCards.js` L195）が `if (!embed || isClosedCard(m)) return false;` で既クローズカードを除外するため、**月曜締切済み（および土日20:00中止済み）のカードは水曜に物理削除されず残留し、月曜経由のカードは DB `recruitments.status` も永遠に `'open'` のまま残る**実態へ訂正。
+    - **`spectator_accept` 導線の100%機能不全**: `eventNotify.js` L744〜765・L894〜925 は 20:00 観戦枠依頼を Embed なしの別返信メッセージで投稿するが、`periodicRecruit.js` L394〜446 が `interaction.message.id`（依頼メッセージ自身）を定期カードIDとして参照するため、DB 不一致かつ Embed 不在で毎回「観戦希望でエントリーされている方のみが対象」で弾かれる確定バグを明記。
+    - **`HELP_RECRUIT` 導線の100%例外失敗**: `eventNotify.js` L768〜783・L926〜945 も 20:00 助っ人急募を Embed なしの別返信メッセージ（`${def.joinPrefix}:single`）で投稿するが、`periodicRecruit.js` L532〜550 の `join_periodic` も `interaction.message.id`（助っ人急募メッセージ自身）を参照するため L548 で必ず `Error("Embedが見つかりません")` を投げ、ユーザー無反応のまま管理者アラートだけ発火する確定バグを明記。
+- **再利用可能な3行ナレッジ**:
+  - 別メッセージ（20:00 の返信通知等）に定期カード操作用のボタンを載せる場合、ハンドラ側が `interaction.message.id` を「カード本体ID」と仮定していると 100% 誤参照で機能不全になるため、ボタン `custom_id` に親カードIDを明示するかリンクボタンでカード本体へ誘導すべき。
+  - 2つの定期ジョブが同じカードに対して前後して動く場合（月曜の `🔒 [受付終了]` 付与 → 水曜の前回カード削除）、後段のフィルタ条件（`isClosedCard(m)` 除外）が前段の出力を丸ごとスキップしてしまい、物理削除と DB クローズの双方が永久に走らなくなる落とし穴に注意が必要。
+  - `*/5` Cron への相乗り処理を `if (cronExpression.includes("*/5 * * * *"))` で分岐すると、手動・`pg_cron` 保険の `?mode=intro_watch` では `cron === "manual"` のため相乗り群が一切走らない仕様になるため、設計書に「手動 `mode` 一覧」と「相乗り発火条件」を必ず対で明記すべき。
+- `[要検証]`: シェル解禁後の最優先修正バッチ（確定バグ7件：1巡目4件〔`eventNotify.js` L1094 `now` 未定義、`eventNotify.js` L1065 `isAllCancelled` 誤クローズ、`periodicRecruit.js` L982 `proxy_add_submit` DB未同期、`ranking.js` L20 `limit=50`〕＋今回2巡目3件〔月曜締切×水曜 `isClosedCard` 競合、`spectator_accept` カードID誤参照、`HELP_RECRUIT` カードID誤参照〕）を一括修正・ドライラン＆単体テスト検証する。
+- `[継続ウォッチ]`: 中優先度の技術負債（`secret_match_*` の Deferred 化、`getPortalUrl(env)` / `fetchPortalAPI()` 統一、生 `fetch()` への `AbortSignal.timeout()` 付与、`runCombinedFollowupDmJob` の手動 `mode` 追加要否）を次期保守バッチで整理する。
+- `[発信候補]`: なし（設計書2巡目レビュー反映のため）。
+
+### 🤖 BOT_DESIGN.md へのAIレビュー1巡目指摘反映（22:30 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md) にAIレビュー1巡目の指摘7項目を全 `src/**` 実コードおよび [`03_SYSTEMS/docs/secrets-ledger.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/docs/secrets-ledger.md) と突合の上で反映した。
+  - 1. **`src/` 配下ファイル責務マップを追加（第1.3節）**: `03_SYSTEMS/ktm_bot/src/` 配下全38ファイル（エントリ/設定2・ハンドラ直下8・ボタン分割6・定期ジョブ6・サービス/UI2・ユーティリティ14）の責務一覧表を新設（旧1.3/1.4を1.4/1.5へ繰り下げ）。
+  - 2. **Workers + Discord Interaction 実装規約を1節追加（第3.2節）**: 3秒初回応答＆Deferred（`ctx.waitUntil`・成功断定即時応答禁止）、`sendDiscordMessage`/`fetchWithRetry` 非throw仕様の `res.ok` 確認＆`catch` 外宣言、Workers Free 50サブリクエスト上限（`MAX_CARDS_PER_RUN = 4`）＆タイムアウト予算、Isolate揮発メモリ前提のDB冪等化、入口入力検証・`applyDayCardState()` 単一経路・1,024字上限保護の5規約を整理（旧3.2/3.3を3.3/3.4へ繰り下げ）。
+  - 3. **月曜カード自動締切の DB 未更新仕様を明記（第1.5節・第3.4節・第5.2節）**: `src/handlers/scheduled.js` の月曜 09:00〜09:09 相乗り枠は Discord カードの灰色化・ボタン無効化（`PATCH`）のみを行い `recruitments.status` を `'closed'` へ更新しない実態（DB クローズは当日20:00中止時または翌水曜12:00の前回カード削除時に実施）を明記。
+  - 4. **表記揺れ修正（全章）**: モジュール参照をすべて `src/...`（および `04_PORTAL/src/...`・`02_FACTORY/TODO.md`）へ統一、`Portal` / `Pilot` / `X-Bot-Secret` 表記を統一、第3.1節 Mermaid 図の「6グループ順次評価」を実態（6グループ順次評価＋末尾 `recruitCard` フォールバックの計7グループ）へ修正。
+  - 5. **`eventNotify.js` L1094 の未定義変数 `now` 参照を確定バグ・優先度「高」へ修正（第8章）**: 全1,114行を確認し関数/モジュール双方に `now` が未定義（定義済みは `nowJst` のみ）であることを確定。引数評価時の同期 `ReferenceError` が `.catch()` を素通りし外側 `catch` で毎週 `notifyAdminError` 発火と `bot_cron_runs` `error` 記録・`pg_cron` 保険誤再キックを誘発する確定バグとして優先度「高」へ引き上げ。
+  - 6. **`CRON_SECRET` 論点を絞り込み（第8章）**: `secrets-ledger.md` で 2026-12-08 の4か所統一・旧名削除・ローテーション・HTTP 200疎通確認が完了済みであることを前提に、残論点を「Portal 側の `Authorization: Bearer` vs `x-cron-secret` ヘッダ統一」と「今後の定期ローテーション運用手順」の2点へ集約（優先度：中）。
+  - 7. **未決事項を追加（第8章＋第2.2/3.3節クロスリファレンス）**: ① `isAllCancelled` 誤クローズ（高・確定バグ：`src/handlers/jobs/eventNotify.js` L1065 で `!d.isReady` 判定のため `SPECTATOR_REQUEST`/`HELP_RECRUIT` でも `closePeriodicCard()` が走りカード全無効化）、② `proxy_add_submit` DB 未同期（高・確定バグ：`src/handlers/buttons/periodicRecruit.js` L982〜1027 が埋め込み `metadata.joined` のみ更新し `recruitment_participants` 未登録のため次回ボタン押下で代理追加者が消失）、③ `/ranking` の `ktm_players` `limit=50`（中・確定バグ：`src/handlers/ranking.js` L20 が MMR 上位50名のみ取得するためメンバー98名中51位以下の中初級層が全ランキングから除外）、④ デッドコード整理（低：`src/handlers/buttons/adminQuickActions.js` L20〜24 の到達不能 `portal_*` 分岐、`src/handlers/jobs/periodicCards.js` L162 未使用 `updateRecruitment()`、`src/handlers/buttons/recruitCard.js` 未呼出 `recordRecruitmentActivity`/`auditAction`、`src/ui/embeds.js` L402 `extractPlayersFromEmbed()`、`src/utils/supabase.js` L99 `getPlayersByNames()` を計上）。
+- **再利用可能な3行ナレッジ**:
+  - `checkCustomStatusAt2000()` の `decisions.every((d) => !d.isReady)` のように「開催確定していない＝中止」と短絡判定すると、`SPECTATOR_REQUEST` や `HELP_RECRUIT` のような「開催に向けた継続募集」状態まで誤クローズしてしまうため、状態遷移の判定は必ず `d.type === 'CANCEL'` のような明示ステータス種別で行うべき。
+  - DB 台帳（`recruitment_participants`）を SSoT とする設計へ移行した際、代理追加（`proxy_add_submit`）のような補助経路が旧方式（メッセージ埋め込み `metadata` 直接 `PATCH`）のまま残ると、次回の DB 再描画で静かに巻き戻るため、すべての書き込み経路を同一の台帳関数へ揃える必要がある。
+  - `/ranking` で `ktm_players` に `order=mmr.desc&limit=50` を掛けてしまうと、98名規模のコミュニティでは最上位KPI対象である中初級者層（ゴールド以下55名）が丸ごと集計母集団から落ちるため、集計系クエリは `fetchSupabaseAll` による全件取得を標準とすべき。
+- `[要検証]`: シェル解禁後の最優先修正バッチとして、確定バグ4件（① `eventNotify.js` L1094 `now` 未定義、② `eventNotify.js` L1065 `isAllCancelled` 誤クローズ、③ `periodicRecruit.js` L982 `proxy_add_submit` DB 未同期、④ `ranking.js` L20 `limit=50`）をまとめて修正・テスト検証する。
+- `[継続ウォッチ]`: 月曜カード自動締切時の `recruitments.status` 未更新仕様を現行どおり維持するか `closePeriodicCard()` へ統一するか、および `recruitCard.js` の未呼出 `recordRecruitmentActivity`（都度募集監査ログ）を有効化するか削除するかを次期保守バッチで判断する。
+- `[発信候補]`: なし（設計書1巡目レビュー反映のため）。
+
+### 🤖 ⑤Bot & Discord詳細設計書（03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md）の新規作成（20:08 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`02_FACTORY/KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) を前提とした⑤Bot & Discord詳細設計書 [`03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md) を新規作成した。
+  - `03_SYSTEMS/ktm_bot` の設定・全ソース（`wrangler.toml`, `package.json`, `src/index.js`, `src/config.js`, `src/handlers/*`, `src/handlers/buttons/*`, `src/handlers/jobs/*`, `src/services/onboardingModal.js`, `src/ui/embeds.js`, `src/utils/*`）、共有正本（`shared/ktm_rules_copy.mjs`）、デプロイ・CIワークフロー（`ktm-bot-deploy.yml`, `ci.yml`, `ktm-bot-cron-backup.yml`, `onboarding-intro-watcher.yml`）、および連携先（`04_PORTAL` の `botAuth.ts`, `discordRoleSync.ts`, `bot-backup`, `update-puuid`, `update-lane`, `stats`, `recruit-reward`, `member-channel-message`, `notify-recruit`, `process-intro`, migration 115/116、`05_PILOT` の `/api/digest`、`03_SYSTEMS/docs/secrets-ledger.md`）を直接確認し、指定8章構成＋Mermaid図5枚（全体アーキテクチャ・Cron＆3層冗長監視・インタラクションルーティング・週末定期ライフサイクル・署名検証＆認証シーケンス）で整理した。
+  - 決定事項（週間レポート停止済み・復活させない、現行9コマンド固定・既存コマンド相乗り、募集文面・ルール定数固定、二段階管理者権限、DB台帳SSoT）と、未決事項（cron統合方針、`CRON_SECRET`実設定・ヘッダ統一、`/welcome`ボタン本番反映・本文未記載・`onboardingModal.js`の`FILL`/`ALL`差分、カジノ装飾revert理由、および実コード突合で検知した Bot管理者ボタン→Portal `/api/admin/*` の `proxy.ts` 認証矛盾・`eventNotify.js` L1094の未定義`now`参照疑い・`TODO.md`記載`/post-lowband-poll`未実装）を推測なしで分離記録した。
+- **再利用可能な3行ナレッジ**:
+  - Cloudflare Workers の Cron 5本上限を維持するため、`*/5 * * * *`（`intro_watch`）に `coach_daily`・`pilot_digest_dm`・GitHub Actions `workflow_dispatch` 5本・日曜合同卓感想DM・月曜自動締切・都度募集3時間自動消灯が相乗りしており、実運用では Supabase `bot_cron_runs` と `pg_cron`（migration 115保険 / 116見張り）の3層で発火漏れを監視している。
+  - `/welcome` の Row 3 参加登録ボタン（`onboarding_open_modal`）は実装済みだが、`getWelcomeContent()` 本文に言及がなく、`services/onboardingModal.js` の許可レーン（`FILL` 許可・`ALL`/`BOT` 非許可）が `utils/helpers.js`（`ALL`/`BOT` 許可）と食い違っているため、本番パネル再投稿前に仕様整合を確認すべき。
+  - `node --check` や `wrangler deploy --dry-run` は未定義変数参照を検知しないため、`eventNotify.js` L1094 の `{ summaries: [summary], force: true, now }` のような同期 `ReferenceError` 疑いや、Portal `proxy.ts` が `/api/admin/*` で `x-bot-secret` を通さない構造的矛盾は、設計書作成時の実コード横断突合で拾う価値が高い。
+- `[要検証]`: シェル解禁後に ①`eventNotify.js` L1094 の `now` 未定義参照の検証・修正、②Discord 本番の `/welcome` パネルが最新3行構成で再投稿済みかと `onboardingModal.js` のレーン入力仕様統一、③Cloudflare Worker 実シークレット一覧とカジノ装飾 revert 理由（`git log`）の確認を実施する。
+- `[継続ウォッチ]`: Cloudflare Free 5本上限における cron 統合方針、Bot 管理者クイック操作（`/api/admin/*`）の廃止または認証経路修正、および 2027年1月開始予定の初中級仮押さえ（`LOWBAND_CHAT_CHANNEL_ID` と `/post-lowband-poll` 未実装の整合）を追跡する。
+- `[発信候補]`: なし（⑤Bot & Discord詳細設計書の新規作成のため）。
+
+### 🖥️ PILOT_SCREENS.md へのAIレビュー2巡目指摘反映（20:00 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`05_PILOT/docs/PILOT_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_SCREENS.md) にAIレビュー2巡目の指摘3件を実コード（`src/app/admin/dashboard/page.tsx`, `src/app/admin/youtube/WorkerStatusPanel.tsx`, `src/app/pregame/_pregame/PregameBriefClient.tsx`, `src/app/library/page.tsx`）と突合の上で反映した。
+  - 1. **`WorkerStatusPanel` の常時マウント・ポーリング明記（第1.3節・第3.2節 #11）**: `/admin/dashboard` の `<details>` 配下に置かれた `WorkerStatusPanel` は React 上は折りたたみ開閉に関係なく初期表示時から常時マウントされ、初回読込＋30秒可視時ポーリング（`GET /api/youtube/worker-status`）を実行している実態に合わせ「折りたたみ展開時に〜」の誤記を修正。
+  - 2. **`/pregame` の `nextMatchRule` 読込のみ未描画 ＆ フロー図ラベル修正（第1.2節・第3.1節 #2・第4章）**: `PregameBriefClient.tsx` L157〜160 で `loadNextMatchRule()` を読込のみ行い JSX 未描画（`MissionCard` 一本化の名残、`clearNextMatchRule` も未使用）であることを確認。第1.2節 Mermaid 業務フロー図の `/coach?tab=postgame` → `/pregame` ラベルを `"次戦ルール / ひとことメモ"` → **`"今の課題 / ひとことメモ"`** へ修正し、第3.1節 #2 状態管理へ注記・第4章未決事項一覧（優先度：低）へ計上。
+  - 3. **`z-index` 表へ `z-[60]` 層を追加（第2.5節）**: `/library`（`src/app/library/page.tsx` L368）の削除・復元下部固定トースト（`fixed bottom-4 left-1/2 -translate-x-1/2 z-[60]`）が `ArticleDetailModal`・`GlobalNavbar`（`z-50`）およびスマホ下部ナビ（`z-40`）より前面に表示される階層を第2.5節の `z-index` 一覧表へ追加。
+- **再利用可能な3行ナレッジ**:
+  - HTML の `<details>` は閉じていても子 React コンポーネントをアンマウントしないため、内部に `useVisiblePolling` 等の定期取得部品（`WorkerStatusPanel`）を置くと折りたたみ状態でも初期表示からポーリングが走る。遅延読込させたい場合は React の state で条件付きマウントにする必要がある。
+  - 機能一本化リファクタリング（`/pregame` の課題表示を `MissionCard` へ統一）の後に旧 state 読込（`nextMatchRule`）や未使用 import（`clearNextMatchRule`）が残ると、コード先頭だけ見た設計図やフロー図のラベル誤認（次戦ルール引き継ぎ描画ありと誤解）を誘発するため、JSX 描画箇所まで突合することが不可欠。
+  - モーダル（`z-50`）操作直後に画面下部へ出す復元トースト（`/library` の `z-[60]`）のように、基準モーダルより1段上の中間層が画面固有で存在するケースがあるため、`z-index` 階層表は共通部品だけでなく各画面の固定通知バーまで網羅して点検する。
+- `[要検証]`: `/admin/dashboard` の `<details>` 内 `WorkerStatusPanel` を折りたたみ展開時のみマウントして無駄な30秒ポーリング（Fluid Active CPU / DBクエリ）を削減すべきか確認する。
+- `[継続ウォッチ]`: `/pregame` の未使用 `nextMatchRule` 読込・`clearNextMatchRule` import 撤去を、既存の `detectMessage` 未描画是正と合わせて次回保守バッチで実施する。
+- `[発信候補]`: なし（設計書2巡目レビュー反映のため）。
+
+### 🖥️ PILOT_SCREENS.md へのAIレビュー1巡目指摘反映（19:53 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`05_PILOT/docs/PILOT_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_SCREENS.md) にAIレビュー1巡目の指摘5件を実コード（`GlobalNavbar.tsx`, `layout.tsx`, `AdminNavHeader.tsx`, `QuickJumpPalette.tsx`, `SystemStatusBadge.tsx`, `NotificationBell.tsx`, `KnowledgeIngestModal.tsx`, `OnboardingWizardModal.tsx`, `api/pilot/settings/route.ts`, `usePilotProfile.ts`, `useKnowledgeModal.ts`, `RevisionHistoryModal.tsx`, `LaneMaintenanceModal.tsx`, `ItemDictionaryModal.tsx`, `CoachFreeQuestionCard.tsx`, `LaneDiffCard.tsx`, `TacticScoreCard.tsx`, `WeeklyReportCard.tsx`, `PlayRecommendationCard.tsx`, `TimingHeatmapCard.tsx`, `RankGoalCard.tsx`, `LaneGuideOptimizeModal.tsx`, `MyPoolCountersClient.tsx`, `PregameBriefClient.tsx`, `MatchupBlueprintCard.tsx`, `share-target/page.tsx`, `admin/dashboard/page.tsx`, `lane-guides/page.tsx`, `note/page.tsx`, `admin/dict-maintenance/page.tsx`）と突合の上で反映した。
+  - 1. **`/note` 分類の補足を冒頭へ追加**: 本書第3章（URLパス・`AdminNavHeader` 有無基準：一般・ツール系10画面＋管理系5画面）と、`GlobalNavbar` のメニュー配置（`/note` は「その他」→折りたたみ「運用・管理メニュー」配下、`AdminNavHeader` 非搭載）の違いを冒頭注記に明記。
+  - 2. **補助APIの具体パス・メソッドを記載（第2.2節・第3章）**: 曖昧だったオンデマンドAPI・補助分析API等をすべて具体化（`/`：`POST /api/library`, `GET /api/admin/revisions`, `POST /api/champions/roles`, `POST /api/items/dictionary`、`/coach`：`POST /api/coach/ask`, `GET /api/lol/lane-diff`, `GET /api/lol/tactic-verify`, `GET /api/coach/weekly-report`, `GET /api/coach/play-recommendation`, `GET /api/soloq/heatmap`, `POST /api/soloq/history-sync`, `GET / POST /api/coach/target-tier`, `POST /api/coach/goal`、および共通モーダル・`/pregame`・`/lane-guides`・`/admin/youtube` のメソッド補完）。
+  - 3. **レスポンシブ基準と sticky / z-index 階層を第2.5節へ整理**: Tailwind ブレイクポイント（`<640px`/`sm`/`md`/`lg`/`xl`）のナビ・サイドバー・グリッド切替基準と、`z-[110]`〜`z-auto` までの全モーダル・ヘッダー・`sticky` 要素の階層一覧（`/pregame`・`/note` スマホバーの `top-0` が `GlobalNavbar` `z-50` 直下に潜る構造含む）を表形式で整理。
+  - 4. **`PUT /api/pilot/settings` キー名未決を解消・削除**: `src/app/api/pilot/settings/route.ts` L207 で `profile` / `pilot_profile` を含む全6設定キーの短縮名・DBキー名双方を受理していることを実確認し、第2.4節へ仕様を明記した上で第4章未決一覧から削除。
+  - 5. **未決事項6件を第4章へ追加（本文該当箇所とも整合）**: ① `/mypool` `poolMode` 強制上書き（高・`MyPoolCountersClient.tsx` L94〜105）、② `/pregame` `detectMessage` 未描画（中・`PregameBriefClient.tsx`）、③ `/coach?tab=blueprint` `recentMetrics: []` 未接続（中・`MatchupBlueprintCard.tsx` L188〜191）、④ `/share-target` 一括登録・非popup時の `/library` 自動遷移欠落（中・`share-target/page.tsx` L88〜105/L155）、⑤ `Ctrl+K` キーハンドラ二重競合（中・`GlobalNavbar.tsx` × `QuickJumpPalette.tsx`）、⑥ `/admin/dashboard` 旧ポータル文言残存（低・`KTM Bot` / `定期カスタム・カジノ`）。
+- **再利用可能な3行ナレッジ**:
+  - `useEffect` の依存配列に切替用 state（`poolMode`）を含めたまま内部で既定値へ強制上書きするロジックを書くと、ユーザーの手動トグル操作が即座に打ち消されるバグを生むため、初期同期は初回1回ガード（`ref` 等）へ分離すべき。
+  - `QuickJumpPalette` のように常時マウントされるモーダル部品と親の `GlobalNavbar` の双方が `window` の `keydown` で同じショートカット（`Ctrl+K`）を監視すると開閉が二重発火するため、グローバルショートカットの開閉制御は親へ一本化し子モーダルは `Escape` 閉じのみに限定すべき。
+  - 画面内 `sticky` バーを `top-0`（`/pregame`, `/note` スマホ）と `top-14`/`top-16`/`top-20`（`/mypool`, `/lane-guides`, `/coach`）で混在させると `GlobalNavbar`（`sticky top-0 z-50`）との重なり挙動が画面ごとにズレるため、第2.5節のような `z-index`・`top-*` 一覧表で一元管理すると崩れを検知しやすい。
+- `[要検証]`: 優先度「高」へ追加した `/mypool` の `poolMode` 強制上書き（固定6体へ切り替え不能）を、`/overlay` 修正と並ぶ最優先バグ修正候補として確認する。
+- `[継続ウォッチ]`: 今回追加した中・低優先度5件（`/pregame` `detectMessage` 未描画、`/coach` `recentMetrics` 未接続、`/share-target` 一括非popup遷移、`Ctrl+K` 二重ハンドラ、`/admin/dashboard` 旧文言残存）を次回保守バッチでまとめて是正する。
+- `[発信候補]`: なし（設計書1巡目レビュー反映のため）。
+
+### 🖥️ パイロット画面設計書（05_PILOT/docs/PILOT_SCREENS.md）の新規作成（19:50 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PILOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_DESIGN.md) を前提としたパイロット画面設計書 [`05_PILOT/docs/PILOT_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_SCREENS.md) を新規作成した。
+  - 共通レイアウト（`layout.tsx`, `GlobalNavbar.tsx`, `AdminNavHeader.tsx`, `QuickJumpPalette.tsx`, `SystemStatusBadge.tsx`, `NotificationBell.tsx`, `KnowledgeIngestModal.tsx`, `OnboardingWizardModal.tsx`, `proxy.ts`, `error.tsx`）および全15画面（一般・ツール系10画面：`/`・`/pregame`・`/coach`〔3大タブ＋`postgame` 4小タブ＋`analyzer` 4小タブの階層をMermaid図と表で詳述〕・`/mypool`・`/lane-guides`・`/library`・`/note`・`/overlay`・`/share-target`・`/login`、管理系5画面：`/admin/dashboard`・`/admin/dict-health`・`/admin/dict-maintenance`・`/admin/review`・`/admin/youtube`）の実コードを直接確認し、Mermaid図4枚（全15画面遷移マップ・勝利サイクル＆知識循環フロー・共通レイアウト構成・`/coach` タブ階層構造）と URL クエリ契約サマリー表・各画面8観点（目的・主要要素・操作・表示データ・権限・URLクエリ契約・状態管理・エラー/空表示）で整理した。
+  - 実コード突合により検知した未実装・不整合（`/overlay` の `hudPosition`/`hudScale` 未反映＆上部バー `pointer-events-auto` 欠落疑い、`/library` の `?channel=` 初回未反映・`(+60件)` 文言と `limit=20` 乖離・`?tab=all` 未参照、`/` への `?enemy=` クエリ未参照、`PostGameTab.tsx` の Knowledge Card 試合後 `queryPostGameCards` 未接続、`NotificationBell.tsx` `PILOT_PATHS` の4画面漏れ等）は推測で埋めず第4章「未決事項・不整合一覧」へ優先度付きで分離記録した。
+- **再利用可能な3行ナレッジ**:
+  - 画面遷移元が `?enemy=`（`/pregame`・`/coach` → `/`）や `?tab=all`（`/lane-guides` → `/library`）や `?channel=`（`/library` 初回 `useEffect`）を付けていても受信側が未参照または空文字上書きしているケースがあるため、URLクエリ契約は必ず送信リンクと受信 `useEffect`/`fetch` 引数の双方を突合する。
+  - 透過オーバーレイ（`/overlay`）のようにルート要素へ `pointer-events-none` を敷く設計では、操作ボタンを含むバー単位で `pointer-events-auto` の付け忘れや、切替 state（`hudPosition`/`hudScale`）の描画反映漏れが起きやすいため、JSX のクラス適用箇所まで直接確認する必要がある。
+  - `/coach` のような多層タブ画面は、大タブ（`blueprint`/`postgame`/`analyzer`＋旧互換3種）だけでなく内部小タブ（`core`/`vod`/`bible`/`note` および `overview`/`champions`/`session`/`psychology`）と `CoachRiotIdProvider`・折りたたみ領域の包含関係を1枚の Mermaid 図にすると全体像と埋没UI（`MySoloQDashboard.tsx`）の所在が一目で把握できる。
+- `[要検証]`: `/overlay` の `hudPosition`/`hudScale` 未反映と上部バー `pointer-events-auto` 欠落、`/library` の `?channel=` 初回未反映＆`(+60件)`→`(+20件)` 文言ズレ、`/` の `?enemy=` 未参照、および `usePilotProfile.ts`（`pilot_profile`）と `/api/pilot/settings/route.ts` のキー名整合を優先確認・修正する。
+- `[継続ウォッチ]`: `NotificationBell.tsx` の `PILOT_PATHS` 4画面追加要否、`src/app/error.tsx` のエラーログ送信先の `04_PORTAL` 脱却、`not-found.tsx` 配置要否を `PILOT_DESIGN.md` 第9章の保守バッチと連動して追跡する。
+- `[発信候補]`: なし（パイロット画面設計書の新規作成のため）。
+
+### ✈️ PILOT_DESIGN.md へのAIレビュー2巡目指摘反映（19:23 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`05_PILOT/docs/PILOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_DESIGN.md) にAIレビュー2巡目の指摘4件を実コード（`src/lib/lossStreakStats.ts`, `src/app/api/soloq/loss-streak/route.ts`, `src/lib/knowledgeCard.ts`, `src/lib/overlayMission.ts`, `src/app/coach/MissionCard.tsx`, `src/app/overlay/page.tsx`, `scripts/compile_note_drafts.mjs`, `src/app/api/note/route.ts`, `src/app/admin/dict-maintenance/page.tsx`, `src/app/api/admin/dict-maintenance/route.ts`, `src/app/api/champions/roles/route.ts`）と突合の上で反映した。
+  - 1. **連敗集計のセッション判定注記（第3.9節・第4.3節・第5.2節）**: 純粋関数 `src/lib/lossStreakStats.ts` 自体は終了時刻優先（`game_end_timestamp` → `start + game_duration` → `start`）で3時間判定するが、現行 `GET /api/soloq/loss-streak` は `soloq_match_history` から `game_start_timestamp, win` のみを取得しているため、実運用上は **`start` 基準（前試合開始〜次試合開始が3時間以内）**で判定される旨を明記。
+  - 2. **Knowledge Card 5接続先表の②⑤条件を実コードと整合（第3.6節）**: ②ミッション（`selectMissionKnowledgeCard` / `src/app/coach/MissionCard.tsx`）を「`active` AND（任意 `championId`/`situationTag` 一致）から `effectiveScore` 最高値（現行UIは引数未指定、0件時は `null` で非表示・最大1件）」へ修正し、⑤オーバーレイ（`src/lib/overlayMission.ts` `buildOverlayMissionLine` / `src/app/overlay/page.tsx`）を「優先順位 `pinnedCard.actionTrigger`（現行UIは `selectMissionKnowledgeCard` 選定）`>` `missionActionRule`（`coach_missions.action_rule`）`>` `nextRule.actionRule` の最初の非空文字列（空時は `null` 非表示、空白正規化・60文字超は59文字＋`…`）」へ修正（併せて④の `status !== 'archived'` も明記）。
+  - 3. **第6.2節 Mermaid図へ `public/data/note_drafts.json` を併記（第6.2節）**: `scripts/compile_note_drafts.mjs` の入力（`02_FACTORY/01_DRAFTS/note/*.md`）と2系統出力（`src/data/note_drafts.json` および `/api/note` 参照用の `public/data/note_drafts.json`）を図と本文の双方へ併記。
+  - 4. **`dict-maintenance` のロール保存と `/api/champions/roles` の書き分け（第2.2節 #15・第5.4節・第6.1節・第6.3節・第9章）**: `/api/admin/dict-maintenance` の `POST` は教本/基本戦術保存・ロールバックのみ（ロールは `GET` 読取のみ）であり、ロール保存は **`POST /api/champions/roles`**（`champion_lane_roles`＋`src/data/custom_roles.json` 同期、`BOT → ADC` 正規化）を使用する旨を API 一覧・テーブル対応表・ロール正規化表へ反映し、第9章の未確認API例示から `/api/champions/roles` を除外。
+- **再利用可能な3行ナレッジ**:
+  - 純粋関数側が `game_end_timestamp` / `game_duration` のフォールバックを備えていても、呼び出し側APIの `.select(...)` が `game_start_timestamp, win` しか取得していなければ実行時は `start` 基準になるため、設計書では純粋関数仕様と呼び出し側クエリの双方を突合して書く必要がある。
+  - 1つの管理画面（`/admin/dict-maintenance`）内で、読込は統合API（`GET /api/admin/dict-maintenance`）で行いつつ一部タブの保存だけ別API（`POST /api/champions/roles`）へ分岐する実装は、UIコンポーネントの `fetch(...)` 呼び出し先と Route Handler の両面確認が必須。
+  - ビルド前コンパイルスクリプトが `src/data/`（静的バンドル用）と `public/data/`（API動的参照用）の2箇所へ同時出力する場合、アーキテクチャ図に両出力先を描き分けることで `/note` の静的描画と `/api/note` SWR更新の依存関係が一目で追える。
+- `[要検証]`: `GET /api/soloq/loss-streak` の `.select('game_start_timestamp, win')` に `game_duration`（または `game_end_timestamp`）を追加して終了時刻基準へ合わせるべきか、`start` 基準を現行仕様として維持するかを確認する。
+- `[継続ウォッチ]`: Knowledge Card 5接続先のうち、②ミッション・⑤オーバーレイの `selectMissionKnowledgeCard` 呼び出しは現行引数未指定のため、Phase 3a-2 で `championId` / `situationTag` の実試合フィルタや明示ピン留めへ移行した際に第3.6節を同期更新する。
+- `[発信候補]`: なし（設計書2巡目レビュー反映のため）。
+
+### ✈️ PILOT_DESIGN.md へのAIレビュー1巡目指摘反映（19:20 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`05_PILOT/docs/PILOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_DESIGN.md) にAIレビュー1巡目の指摘5件を実コード（`package.json`, `scripts/compile_champions.mjs`, `src/proxy.ts`, `src/lib/riot.ts`, `src/lib/riotIdParam.ts`, `src/lib/laneDetector.ts`, `src/lib/missionLoop.ts`, `src/components/GlobalNavbar.tsx`, `src/components/SystemStatusBadge.tsx`, `src/app/page.tsx`, `src/app/coach/page.tsx`, `src/app/coach/PostGameTab.tsx`, `src/app/coach/MySoloQDashboard.tsx`, `src/app/coach/PostGameDeepAnalyticsDashboard.tsx`, `src/app/library/page.tsx`, `src/app/admin/youtube/page.tsx`, `src/app/admin/review/page.tsx`, `src/app/admin/dashboard/page.tsx` および第5章記載の全主要API `route.ts`）と突合の上で反映した。
+  - 1. **API一覧に主要入力パラメータを1行付記（第5章 5.1〜5.4）**: 全主要エンドポイント（`/api/system/status` を新規追加し、`/api/coach/feedback-scout`・`/api/knowledge/integrate` の本体実態も補完）へ Query / JSON / Header の主要入力パラメータを1行ずつ付記。
+  - 2. **コンポーネント・モジュール参照を `src/...` 相対パスに統一（第1〜4・6・7・9章）**: 裸のコンポーネント名・相対名（`GlobalNavbar`, `MissionCard`, `PostGameTab.tsx`, `MySoloQDashboard.tsx`, `BibleTab.tsx`, `CompareModal` 等）および第2.2節「実装ファイル」列をすべて `05_PILOT` 起点の `src/...` パスへ統一。
+  - 3. **ロール識別子対応表を追加（第6.3節）**: Riot API（`TOP`/`JUNGLE`/`MIDDLE`/`BOTTOM`/`UTILITY`）、`/coach`（`TOP`/`JUNGLE`/`MID`/`ADC`/`SUP`）、レーンガイド・ライブラリ（`TOP`/`JG`/`MID`/`ADC`/`SUP`/`COMMON`）、辞典集計・`compile_champions.mjs`（`TOP`/`JG`/`MID`/`BOT`/`SUP`）のレイヤー別表記と変換ルールを一覧表化。
+  - 4. **typecheck コマンド修正（第1.2節・第9章）**: `05_PILOT/package.json` に `typecheck` スクリプトが未定義であることを確認し、`npm run typecheck` → **`npx tsc --noEmit`** へ修正。
+  - 5. **未決事項5件の追加と本文整合（第1.3・3.4・3.9・4.3・6.2・9章）**: ① `REMAKE_SEC` 仕様（`src/app/api/coach/mission/route.ts` コメント3分 vs 実装300秒＝5分）、② 連敗集計UI配置（`src/app/coach/MySoloQDashboard.tsx` が `PostGameTab.tsx` 最下部の初期折りたたみ「過去の自己記録履歴（2026-08-25以前）」内に埋没）、③ `prebuild` 時の `note_drafts.json` 未生成（`compile_champions.mjs` の Zero Egress 早期 `return` で `compileNoteDrafts()` がスキップされる）、④ `/api/system/status` の `hud.lastSeenIso` 誤参照（`src/app/api/system/status/route.ts` L49 で `hudRow?.updated_at` ではなく `workerRow?.updated_at` を参照する確定バグ）、⑤ `/tools/*`（`src/proxy.ts` の認証除外パス）の棚卸しを追加。
+- **再利用可能な3行ナレッジ**:
+  - `scripts/compile_champions.mjs` の Zero Egress ガード（キャッシュ存在時の早期 `return`）は Supabase Egress を防ぐ一方で末尾の `compileNoteDrafts()` まで道連れにスキップするため、副次生成物は早期 `return` 前に分離するか別スクリプトで明示実行すべき。
+  - `/api/system/status` のように UI 側（`SystemStatusBadge.tsx`）が使っていないフィールド（`hud.lastSeenIso`）のコピーペースト誤参照は画面テストでは露見しにくいため、API 設計書との実コード突合で拾う価値が高い。
+  - `05_PILOT` のロール識別子は特にボット（`BOTTOM` / `BOT` / `ADC`）とジャングル（`JUNGLE` / `JG`）でレイヤー間の表記ゆれが大きいため、設計書にレイヤー別対応表を固定化しておくと新規API・集計の取りこぼしを防げる。
+- `[要検証]`: シェル解禁後に `cd 05_PILOT && npm test && npx tsc --noEmit` の実行検証、`/tools/*` 実体ファイルの棚卸し、および確定バグである `/api/system/status` の `hud.lastSeenIso` 修正（`workerRow` → `hudRow`）を優先実施する。
+- `[継続ウォッチ]`: `REMAKE_SEC`（180秒 vs 300秒）、連敗集計UI（`MySoloQDashboard.tsx`）の配置見直し、`prebuild` 時の `note_drafts.json` 自動生成方針の3件を次回保守バッチでユーザー判断の上で是正する。
+- `[発信候補]`: なし（設計書レビュー反映および内部品質点検のため）。
+
+### ✈️ ④パイロット詳細設計書（05_PILOT/docs/PILOT_DESIGN.md）の新規作成（19:10 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`02_FACTORY/KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md)（全体設計書）に紐づく④パイロット詳細設計書 [`05_PILOT/docs/PILOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_DESIGN.md) を新規作成した。
+  - `05_PILOT` の設定（`package.json`, `next.config.mjs`, `vercel.json`, `manifest.ts`）、全15画面（`/`トップ・`/pregame`・`/coach`・`/mypool`・`/library`・`/lane-guides`・`/note`・`/overlay`・`/share-target`・`/login`・`/admin/dashboard`・`/admin/youtube`・`/admin/review`・`/admin/dict-health`・`/admin/dict-maintenance`）、共通ナビ（`GlobalNavbar.tsx`）、認証（`proxy.ts`, `tokenAuth.ts`, `loginRateLimit.ts`, `/api/auth/*`）、主要ロジック（`coachReviewGrounding.ts`, `fightPositionVerifier.ts`, `whatIfAnalyzer.ts`, `objectiveConversion.ts`, `trollDetector.ts`, `postgameJgMetrics.ts`, `missionLoop.ts`, `vodChunker.ts`, `vodPhase2.ts`, `vodPipeline.ts`, `knowledgeCard.ts`, `overlayMission.ts`, `lossStreakStats.ts`）、および主要API・Supabaseテーブルを実コードから直接確認し、指定9章構成＋Mermaid図5枚（全体アーキテクチャ図・ナビ＆15画面マップ・勝利サイクル＆知識循環フロー図・ローカル知識基盤との関係図・認証シーケンス図）で整理した。
+  - 最優先領域としての位置づけ、**VOD解析（管理画面YouTube解析）が知識吸収の本命・翻訳ツールは視聴補助**の役割分担、解析の判定原則（デスは総数でなく質・`REVIEW_GROUNDING_THRESHOLDS` 等の確定数値閾値・Wilson 95%信頼区間表示）、および未決事項（長尺動画実戦試行・Phase 3a-2〜4本接続・効果測定・オーバーレイ試合中実機表示未確認・シェル解禁後のテスト/RLS全量確認等）を推測なしで明記した。
+- **再利用可能な3行ナレッジ**:
+  - `05_PILOT` の認証は `src/proxy.ts` が全ページ・全APIを一括保護し、自動化向け Bearer は `BEARER_ALLOWED_PATHS` 11パスに厳格限定されている（例外は `/login`・`/tools/*`・`/api/auth/*` と独自制御の `/api/digest` のみ）。
+  - 試合後解析の品質は `coachReviewGrounding.ts` の決定論的数値閾値＋事後正規表現バリデーション（5種違反コード自動除去）で担保されており、デス総数単独断定（`DEATH_COUNT_ONLY_BLAME`）や争えなかったオブジェクトへの責任転嫁を構造的に防いでいる。
+  - Knowledge Card（Phase 3a-1）はすでに4画面＋オーバーレイへ UI 配線済みだが永続化は `localStorage['pilot_knowledge_cards_v1']` 段階のため、設計書上で「配線済み」と「DB永続化・実試合突合・逆流自動化（Phase 3a-2〜4未決）」を明確に切り分けておくことが重要。
+- `[要検証]`: シェル解禁後に `cd 05_PILOT && npm test && npm run typecheck` を実行し、長尺動画（1時間超）のVOD解析実戦試行および `/overlay` の LoL 実試合中表示確認を優先実施する。
+- `[継続ウォッチ]`: Phase 3a-2〜3a-4 の本接続（Supabase永続化・厳格AND実試合突合・品質ゲート逆流自動化）と効果測定（1クリック評価＋前後再発率）の進捗を `PILOT_DESIGN.md` 第9章と同期更新する。
+- `[発信候補]`: 「デス総数ではなく『孤立・150秒連続・直後90秒オブジェクト喪失』の質で振り返る」という設計原則は、中初級者向けの解説note・Xスレッドの核になる。
+
+### 🖥️ PORTAL_SCREENS.md へのAIレビュー2巡目指摘反映（1・3・4反映／2は内容確認待ち）（18:57 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PORTAL_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_SCREENS.md) に対し、AIレビュー2巡目指摘4件のうち内容が確定している **1・3・4の3件** を実コード（`OnboardingChannelsPanel.tsx`, `api/admin/onboarding-channels/route.ts`, `api/admin/onboarding-channels/broadcast/route.ts`, `balancer/page.tsx`, `history/page.tsx`, `festival/pick/page.tsx`, `mentorship/MentorshipHubPanel.tsx`, `guide/page.tsx`, `festival/pick/_parts/useFestivalStorage.ts`, `player/[id]/page.tsx`）と突合の上で反映した。
+  - 1. **APIパス誤記修正（第3.2節 #14 `/ktm-admin`）**: 個別案内一斉送信のエンドポイントを `POST /api/admin/onboarding-channels`（`GET` のみ実装のため 405 エラー直結）から **`POST /api/admin/onboarding-channels/broadcast`** へ修正し、既読化（`/read`）・退会整理（`/cleanup-departed`）も併記。
+  - 2. **2巡目指摘②**: 指示文に具体的な内容が未記載だったため推測で編集せず保留とし、ユーザーへ内容確認を依頼。なお実コード突合過程で「`/player/[id]` のタブ所属ズレ（Hextech 5軸レーダー・推定MMR推移グラフは `analytics` ではなく `summary` 内に実装）」を別途検知したため、確認時の参考候補として提示。
+  - 3. **`ScrollToTopButton` 重複5画面の明記（第2.1節・第4章）**: 重複配置対象を「`/balancer`・`/history`・`/festival/pick`・`/mentorship`・`/guide` の5画面」と全件明記。
+  - 4. **URLクエリ・ストレージ契約の補完（第1.3節・第2.6節・第3.1節 #10/#12）**: `/festival/pick` の共有URLクエリ（`?theme=&players=&picks=&team=&view=`）および `localStorage['ktm_festival_pick_saved_state']` を第1.3節・第2.6節へ追加し、`/player/[id]` の `?tab=` は初回読込（初期state）のみ参照（URL双方向同期なし）である旨を追記。
+- **再利用可能な3行ナレッジ**:
+  - Next.js App Router では親ルート（`/api/admin/onboarding-channels`）が `GET` のみ、子ルート（`/broadcast`, `/read`, `/cleanup-departed`）が `POST` を担う分割が多いため、設計書記載時は `fetch()` 呼び出し先と `route.ts` の両方を突合しないと 405 直結の誤記が混入する。
+  - `useSearchParams().get('tab')` を `useState` の初期値にだけ渡す実装（`/player/[id]`）は URL 同期あり（`/leaderboard`, `/guide`）と挙動が異なるため、設計書では「初回読込のみ参照」か「URL双方向同期」かを区別して明記すべき。
+  - ユーザー指示の一部が省略・未記載（例：「2巡目指摘②を反映」）の場合は、確定済みの指摘のみ正確に反映したうえで、不明項目を推測せずハッキリ確認することで誤編集を防げる。
+- `[要検証]`: AIレビュー2巡目指摘②の具体的な内容（ユーザーからの共有待ち）を確認次第、[`PORTAL_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_SCREENS.md) へ追補反映する。
+- `[継続ウォッチ]`: `/player/[id]` のタブ所属記載ズレ（`summary` vs `analytics`）および [`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md) 第4章 `/api/admin/onboarding-channels` のメソッド表記（`GET / POST` → 実体は `GET` のみ＋`/broadcast` `POST`）も、スコープ解禁時に同期修正する。
+
+### 🖥️ PORTAL_SCREENS.md へのAIレビュー1巡目指摘反映（18:52 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PORTAL_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_SCREENS.md) にAIレビュー1巡目の指摘8件を実コード（`balancer/page.tsx`, `balancer/record/page.tsx`, `analyzer/page.tsx`, `api/auth/discord/route.ts`, `api/auth/discord/callback/route.ts`, `lib/oauthState.ts`, `hooks/useCurrentUser.ts`, `api/match/record/route.ts`, `festival/pick/page.tsx`, `festival/pick/SundayThemeModal.tsx`, `api/festival/theme/route.ts`, `player/PlayerSettingsPanel.tsx`, `not-found.tsx`, `error.tsx`, `global-error.tsx`, `BackToTop.tsx`, `ScrollToTopButton.tsx`, `BackButton.tsx`, `ktm-admin/page.tsx`）と突合の上で反映した。
+  - 1. **URLクエリ契約（第1.1〜1.3節・第3章）**: 第1.3節「主要URLクエリ・画面間受け渡し契約」を新設し、`/balancer` は `?recorded=1` を読まず `sessionStorage['ktm_last_match_result']`（15分TTL）のみでハイライト表示する点、`/analyzer` は `?name=` と `?summoner=` の両方を受理（`&tag=` 既定 `JP1`）する点を明記。
+  - 2. **OAuth遷移図の起点別遷移先（第1.1節・第3章 `/mypage`）**: Mermaid図を実態に合わせ修正し、起点別遷移先一覧表を追加（`Sidebar`・`/casino`・`/mypage` 起点は `safeReturnTo` 既定の `/casino` へ、`/login`・`proxy.ts` 起点のみ `returnTo` 既定 `/ktm-admin` へ遷移）。
+  - 3. **状態管理・エラー/空表示の補完（第2.6節・第3章）**: 第2.6節を新設し、状態管理レイヤー（認証正本・ThemeContext・URL同期・`localStorage`/`sessionStorage`・Realtime/ポーリング）、共通エラー境界（`error.tsx`/`global-error.tsx`/`not-found.tsx`/`ApiErrorWatcher`/`OfflineNotifier`）、標準ローディング・空表示パターンを整備し、主要画面にも個別補完。
+  - 4. **`/balancer/record` 権限明記（第3章・第4章）**: クイック対応表・詳細・未決事項で「未ログイン含むブラウザから無認証で送信可（`x-bot-secret` 付与時のみ Bot 認証実施）」と明記。
+  - 5. **`festival/pick` 未決の書き換え（第3章・第4章）**: `POST /api/festival/theme` は `verifyAdminSession` 実装済み（非管理者403）と実確認し、未決事項を「非管理者にも `🛡️ 運営用` ボタン・編集UIが表示される点に対するUI方針（非表示化 vs 閲覧専用化）」へ書き換え。
+  - 6. **`PushOptIn` `scope` 問題（第2.5節・第4章）**: 管理者専用配置にもかかわらず `scope` 未指定で `'general'` 送信となる点を「**不具合疑い（高）**」へ引き上げ。
+  - 7. **`logout` `admin_session` 未破棄（第4章）**: 優先度を「高〜中」から「**高**」へ引き上げ。
+  - 8. **未決事項4件の追加（第4章）**: `PlayerSettingsPanel` 自動保存不整合（文言矛盾＋「おまかせ(ALL)」2ボタンの `executeSave` 呼出漏れ：高・不具合疑い）、`BackToTop` 二重表示（`layout.tsx` `BackToTop` と個別 `ScrollToTopButton` 重複：中）、404フォールバック先（`not-found.tsx` / `BackButton.tsx` が `/` でなく `/balancer`：中）、デッドUI・未使用コード撤去（`ktm-admin` `'analyzer'` タブ型・`BackButton` 旧パス・`SundayThemeModal` 未使用 `isAdmin`・`PlayerSettingsPanel` 未使用 `toggleNgRole`：低）を追加。
+- **再利用可能な3行ナレッジ**:
+  - 遷移元が `?recorded=1` 等のクエリを付けていても、受信側が `sessionStorage` のみ参照するケースや、`?name=`/`?summoner=` の別名を受理するケースがあるため、URLクエリ契約は必ず送信側・受信側の両ファイルを突合して設計書化する。
+  - OAuth の `returnTo` は呼び出し起点ごとに異なる（`/mypage` のように省略すると `safeReturnTo` の既定値 `/casino` へ飛ぶ）ため、遷移図では認証エンドポイントからの戻り矢印を起点別に分離して描く必要がある。
+  - `PlayerSettingsPanel` の「おまかせ(ALL)」ボタンのように自動保存化リファクタリング時に一部ハンドラだけ `executeSave` 呼び出しが漏れる事故や、`RootLayout` の `BackToTop` と個別画面の `ScrollToTopButton` の二重配置は、画面設計書の横串点検で早期に発見できる。
+- `[要検証]`: 優先度「高」の3件（`PushOptIn` `scope` 不具合疑い、`POST /api/auth/logout` での `admin_session` 未破棄、`PlayerSettingsPanel` の「おまかせ(ALL)」保存漏れと説明文矛盾）の修正着手順をユーザーと合意する。
+- `[継続ウォッチ]`: `/festival/pick` の `SundayThemeModal` UI方針・`BackToTop`/`ScrollToTopButton` 一本化・`not-found.tsx` の `/` 統一・デッドUI撤去を次回保守バッチでまとめて解消する。
+
+### 🖥️ ポータル画面設計書（04_PORTAL/docs/PORTAL_SCREENS.md）の新規作成
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md) を前提としたポータル画面設計書 [`PORTAL_SCREENS.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_SCREENS.md) を新規作成した。
+  - 共通レイアウト（`layout.tsx`, `Sidebar.tsx`, `CustomSubNav.tsx`, `ThemeContext.tsx`, `ThemeToggle.tsx`, `PushOptIn.tsx`, `BackButton.tsx`, `BackToTop.tsx`, `PwaRegister.tsx`, `OfflineNotifier.tsx`, `ApiErrorWatcher.tsx`, `proxy.ts`, `useCurrentUser.ts`）および全18画面（一般13・管理者3・認証1・削除候補1）の実コードを直接確認し、「1. 画面遷移図（Mermaid 2枚）」「2. 共通レイアウト（Mermaid 1枚＋サイドバー/モバイル下部ナビ4件/テーマ切替/プッシュ通知）」「3. 画面ごとの設計（目的・主要要素・操作・表示データ・権限）」「4. 未決事項・未確認事項」の4章構成で整理した。
+  - 実コード確認により、`Sidebar.tsx` のデスクトップ下部 `<PushOptIn />` が `scope` 未指定（既定 `'general'`）でモバイルドロワーには未配置であること、`BackButton.tsx` の非表示リストに旧画面パスが残存していること、`/ktm-admin` 内に未使用の `'analyzer'` タブ型が残っていること等を推測せず未決事項へ分離記録した。
+- **再利用可能な3行ナレッジ**:
+  - `Sidebar.tsx` で管理者のみ表示している `<PushOptIn />` は `scope` 未指定（既定 `'general'`）かつデスクトップ下部のみ配置であるため、管理者Push購読の仕様を確認する際はUI表示条件と送信 `scope` を両方実コードで突合すべき。
+  - `/mypage` と `/player/[id]`、`/history` と `/ktm-admin?tab=history`、`/replay-paths` と `/ktm-admin?tab=paths` のように複数ルートが同一画面・共用パネルへ収束する構成では、画面遷移図と画面別権限表を対にして明記すると保守漏れを防げる。
+  - `src/proxy.ts` の一次ゲート対象（`/ktm-admin*`）と対象外（`/analyzer`、`/replay-paths`）で未認証時の挙動（`/login` リダイレクト vs 画面内ガード vs 専用キーフォーム）が異なるため、画面設計書に認証境界を明記しておくことが重要。
+- `[要検証]`: `PushOptIn` を `scope="admin"` 指定で呼び出している箇所の有無、モバイルドロワーへの `PushOptIn` 配置要否、および `/festival/pick` の `SundayThemeModal` 保存APIの管理者権限チェック有無をシェル解禁後に確認する。
+- `[継続ウォッチ]`: `/replay-paths`（削除候補）の撤去時に、`Sidebar.tsx`・`/ktm-admin` の `paths` タブ・`ReplayPathsPanel.tsx` を一括整理し、`PORTAL_SCREENS.md` と `PORTAL_DESIGN.md` を同期更新する。
+
+### 📘 PORTAL_DESIGN.md へのAIレビュー2巡目指摘反映（18:45 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md) にAIレビュー2巡目の指摘4件を実コード（`proxy.ts`, `adminSession.ts`, `api/mmr/check-integrity/route.ts`, `api/admin/ocr-aliases/route.ts`, `api/admin/riot-sync/route.ts`, `api/cron/soloq-coach/route.ts`, `api/push/send/route.ts`, `api/onboarding/process-intro/route.ts`, `api/push/subscribe/route.ts`, `PushOptIn.tsx`）と突合の上で反映した。
+  - 1. **第4章の認証要件3箇所と `/api/admin/riot-sync` × `proxy.ts` 矛盾の解消（第4章・第6.2節・第8.2節）**:
+    - `/api/mmr/check-integrity`: `なし/管理画面参照` → `管理者`（`verifyAdminSession` 必須、proxy対象外のためルート個別検証）。
+    - `/api/admin/ocr-aliases`: `参照可 / 書込管理` → `管理者（GET/POSTとも必須）`（`proxy.ts`＋`verifyAdminSession`）。
+    - `/api/admin/riot-sync`: `管理者 / x-bot-secret` → `管理者Cookie / x-cron-secret`（実態）へ修正し、ルート内の `verifyBotSecretStrict` フォールバックは `proxy.ts` が `x-bot-secret` を許可しないため単独呼出では到達前に 401 遮断される矛盾を第4章注記・第6.2節・第8.2節へ明記。
+  - 2. **`CRON_SECRET` ヘッダの使い分け明記（第1.4節・第4章・第6.1節）**: `x-cron-secret` のみ対応（`proxy.ts`・`verifyAdminSession` 系）、`Authorization: Bearer` のみ対応（`/api/cron/*` 系）、両方対応（`/api/push/send`・`/api/onboarding/process-intro`）の3系統を表形式で明確化。
+  - 3. **図の画面数修正（第2.1節 Mermaid図）**: 第2.2節の全18画面一覧表と一致するよう、一般向け `12画面` → **`13画面`**、管理者向け `4画面` → **`3画面`**（認証・試作2画面と合わせ計18画面）へ修正。
+  - 4. **`/api/push/subscribe` の `scope: "admin"` セキュリティ注記追加（第4章・第6.2節・第8.2節）**: 無認証エンドポイントであり `scope: "admin"` 指定時もサーバー側で管理者認証を行っておらず UI 表示制御のみに依存している点、直接送信で管理者向け Web Push を購読・傍受され得るリスクを警告注記し、第8.2節の未決事項（優先度：高〜中）へ計上。
+- **再利用可能な3行ナレッジ**:
+  - `proxy.ts` の一次ゲート対象（`/api/admin/*`）に置かれたルートへ `x-bot-secret` 等の別認証フォールバックを書いても、`proxy.ts` 側で許可していなければハンドラ到達前に 401 遮断されて死にコード化する。
+  - `CRON_SECRET` の検証ヘッダは「`proxy.ts`/`verifyAdminSession` 系＝`x-cron-secret`」「`/api/cron/*` 系＝`Authorization: Bearer`」と系統が分かれているため、設計書・呼び出し元ワークフロー双方でヘッダ名を明示する必要がある。
+  - Web Push 購読API（`/api/push/subscribe`）のようにクライアント指定の `scope` で配信先を分ける設計では、UIのボタン非表示だけでは特権 `scope`（`admin`）への直接登録を防げないためサーバー側認可検証が不可欠。
+- `[要検証]`: `/api/push/subscribe` で `scope !== 'general'`（特に `'admin'`）時の `verifyAdminSession` 必須化、および `/api/admin/riot-sync` の `x-bot-secret` フォールバックの要否（Bot呼出有無）を確認・是正する。
+- `[継続ウォッチ]`: 第4章以外の残存API（`/api/bet/*`, `/api/discord/*`, `/api/cron/*` 等）についても、シェル解禁後の全量棚卸し時に認証要件とヘッダ仕様の整合チェックを横展開する。
+
+### 📘 PORTAL_DESIGN.md へのAIレビュー1巡目指摘反映（18:40 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md) にAIレビュー1巡目の指摘9件を実コード（`proxy.ts`, `adminSession.ts`, `api/auth/logout/route.ts`, `playerCoins.ts`, `api/bet/route.ts`, `api/match/record/route.ts`, `tierBand.ts`, `secrets-ledger.md`, `TODO.md`）と突合の上で反映した。
+  - 1. **認証境界（第1.3節・第6.1〜6.2節）**: `proxy.ts` の `matcher` は `/admin/*`・`/api/admin/*`・`/ktm-admin*` のみであり、`/analyzer`・`/api/analyzer/*`・`/api/mmr/*`・`/api/discord/*`・`/api/push/send` 等は対象外で各ルートが `verifyAdminSession`（画面は `/api/auth/verify`）を呼ぶ二段構えである旨と、`/api/admin/*` 外への新規管理API追加時の無認証公開リスクを明記。
+  - 2. **ログアウト時挙動（第4章・第6.3節・第8.2節）**: `/api/auth/logout` が `ktm_user_session` のみを破棄し `admin_session`（最大7日有効）を破棄していない挙動を明記し、是正要否を未決事項（優先度：高〜中）へ追加。
+  - 3. **DB更新ルール（第5.2節）**: `claim_player_once`（1回限り報酬排他受取）、`increment_ktm_spectator_pity`（待機者Pity原子的加算）、`role_preferences` の JSONB 丸ごと上書き禁止（`patchPlayerPrefs` / `patch_player_prefs` RPC 経由必須）および既存コイン・持ち物RPCルールを一覧化。
+  - 4. **必須環境変数一覧（第1.4節）**: `secrets-ledger.md` と実コードから `04_PORTAL` 必須・推奨環境変数をカテゴリ別に整理（値は一切非記載）。
+  - 5. **ER図修正（第5.3節）**: DB外部キーのない `push_subscriptions` と `admin_notifications` の関係線を削除して独立エンティティ化し、アプリ層（`notify.ts`）での並列Push配信関係を注記。
+  - 6. **テーブル棚卸しの範囲限定（第5.1節・第8.1〜8.2節）**: コア主要14テーブルに範囲限定した記載である旨と、`mines_sessions`・`replay_paths`・`coach_analyses` 等の未網羅テーブルの存在を明記し、全量棚卸しを未決事項（優先度：高）へ集約。
+  - 7. **SPEC 01 突合の優先度変更（第8.2節）**: 優先度を「中」から「**高**」へ引き上げ。
+  - 8. **裏方API移設対象の具体名明記（第8.2節）**: `TODO.md` に基づき `soloq-coach-poll.yml` → `/api/cron/soloq-coach`、`soloq-history-sync.yml`、旧 Vercel Cron 由来 `soloq-trends`・`freshness-check`、`/api/push/notify-admin` の4件を具体名で記載。
+  - 9. **格下サポート仕様統一（第3.1節・第8.2節）**: `tierBand.ts` 冒頭コメント（`allow_lower_support` ON 限定）と実装（`buildTierBandLobbies` でフラグに関係なく上位帯全員を補充候補）の食い違いを実態どおり記載し、仕様統一を未決事項（優先度：中）へ追加。
+- **再利用可能な3行ナレッジ**:
+  - `src/proxy.ts` の `matcher` を CPU 節約目的で `/admin/*`・`/api/admin/*`・`/ktm-admin*` に限定しているため、別プレフィックスへ管理APIを新設する際は `verifyAdminSession` の書き忘れが即「無認証公開」に直結する。
+  - `ktm_players.role_preferences` はユーザー設定とサーバー管理キー（`coins`/`inventory`/`lastDailyClaim` 等）が同居する JSONB であり、読取→丸ごと上書きすると並行更新が巻き戻るため `patchPlayerPrefs` 経由の部分マージを徹底する。
+  - コード冒頭の仕様コメントと本体実装は経年乖離しやすい（`tierBand.ts` の `allow_lower_support` の例）ため、設計書にはコメントではなく実装本体の挙動を基準に書き、差異は未決事項として明示する。
+- `[要検証]`: `/api/auth/logout` で `admin_session` も同時破棄すべきか（共有端末リスク vs 再ログイン頻度）、および `tierBand.ts` の `allow_lower_support` をフラグ必須へ戻すか仕様を現行実装へ寄せるかをユーザー判断する。
+- `[継続ウォッチ]`: シェル解禁後の最優先タスクとして SPEC 01 突合と Supabase 全テーブル（`mines_sessions`/`replay_paths`/`coach_analyses` 等含む）の網羅棚卸し・RLS一覧化を実施する。
+
+### 📘 ③ポータル詳細設計書（04_PORTAL/docs/PORTAL_DESIGN.md）の新規作成（18:35 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md) を新規作成した。
+  - `04_PORTAL` 配下の全18画面・主要Route Handlers・認証（`src/proxy.ts` / `adminSession.ts` / `userSession.ts` / `botAuth.ts` / `/api/auth/*`）・Riot連携（`riot.ts` / `RiotErrorPanel.tsx` / `useRosterSync.ts`）・Push通知（`notify.ts` / `push/send` / `push/notify-admin`）・Supabase主要14テーブルを実コードから直接確認し、指定8章構成＋Mermaid図5枚（アーキテクチャ構成図・画面ナビ構造図・主要機能データフロー図・ER概念図・認証シーケンス図）で整理した。
+  - 全体設計書（[`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md)）の未決事項のうち Portal 分6件（Push通知基盤・Bot間認証 `x-bot-secret`・Riot APIレート制限対策・Supabase主要14テーブル名・`vercel.json` の `crons: []`・`ops`/各画面詳細）を実コードに基づき解消・明記した。
+- **再利用可能な3行ナレッジ**:
+  - `04_PORTAL` の管理者パスワードログイン（`/api/auth/login`）は2026-10-19に廃止（HTTP 410）されており、現行は管理者Discord IDによるOAuthログイン一本化（`admin_session` 同時発行）＋緊急時トークン手元生成のみである。設計書作成時は旧資料を鵜呑みにせず `src/proxy.ts` と `api/auth/*` を必ず実確認すべき。
+  - Supabaseテーブル名は旧図面（`ktm_users` / `ktm_coin_transactions`）と実コード（`ktm_players` / `coin_transactions` / `edge_tasks` 汎用ストア流用）でズレが生じやすいため、APIハンドラと `lib/` の `.from(...)` を直接確認して正本化すると事故を防げる。
+  - `04_PORTAL` は Vercel `my-work-8jbd`（Root Directory `04_PORTAL` / `hnd1` / `crons: []`）で独立ビルドされるため、外部ディレクトリからの import 禁止と `src/shared/*.json` の自前保持を設計書の1章に明記しておくことでビルド破綻を防止できる。
+- `[要検証]`: シェル解禁後に `04_PORTAL/docs/specs/` 配下の SPEC 01 正確パスおよび `supabase/migrations/` 全テーブルのRLS一覧を確認し、第8章の残存未決事項をクローズする。
+- `[継続ウォッチ]`: 本書で解消したPortal分の未決事項6件を、次回の `KTM_DESIGN.md` 更新時に全体設計書へも同期反映する。
+
+### 📐 KTM_DESIGN.md へのAIレビュー指摘反映（18:30 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) にAIレビュー指摘5項目＋方針明記を反映した。
+  - 1. 第3章のフロー図へ **Portal ↔ Riot API**（PUUID更新・個別同期・エラー修正）を追加。
+  - 2. 第3章へ **認証フロー**（Discord OAuth / 管理者パスワード認証 `admin_session` / Bot→Portal API）を追加。
+  - 3. **プッシュ通知**（`PushOptIn` は管理者ログイン時のみ表示）について、トリガー・送信元が未確認である旨を記載し、未決事項へ集約。
+  - 4. 第1章へ **7大コアプロダクトとシステムの対応表** を追加。
+  - 5. 第6章「未決事項」へ上記（プッシュ通知、Bot→Portal API認証、Riot API連携）を追加し、全10項目に優先度（高/中/低）を付与。
+  - 冒頭および第6章に「DBスキーマ・API仕様の詳細は③④⑤の個別設計書で扱う」旨を明記。
+- **再利用可能な3行ナレッジ**:
+  - 全体設計書（正本）では、DBスキーマやAPI仕様の詳細を個別設計書（③④⑤）へ委譲する旨を明記することで、粒度の肥大化と二重管理を防げる。
+  - 認証フロー（Discord OAuth / 管理者セッション / Bot間API）と外部API連携（Riot API）を第3章に明示することで、セキュリティ境界と未確認事項が明確になる。
+  - 未決事項に優先度（高/中/低）を付けることで、次フェーズ（個別設計・コード確認）の着手順序が即決できる。
+
+### 📐 ②プロジェクト全体設計書（KTM_DESIGN.md）の拡張（18:25 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) をPortal中心の設計書からプロジェクト全体（Portal、Pilot、Bot/Discord、Supabase、知識基盤 `01_INTEL`、工場 `02_FACTORY`、システム群 `03_SYSTEMS`、自動化）の設計書へ拡張した。
+  - 構成を「1. 全体像」「2. 各システムの役割（Portal詳細含む）」「3. データの流れ」「4. 自動化」「5. 決定事項」「6. 未決事項」の6章立てに再編成し、全体関係図・データフロー図のMermaid図を追加した。
+- **再利用可能な3行ナレッジ**:
+  - 設計書をPortal単体からプロジェクト全体へ拡張する際は、既存の画面一覧や決定事項を削らずに「2.1 Portal詳細構成」として内包することで、情報の欠落を防げる。
+  - 未確認の領域（`05_PILOT` の詳細画面、`v2_CORE` の個別フロー、Vercel Cron有無など）は推測で埋めず「6. 未決事項」へ明記することで、正本としての信頼性を保てる。
+  - 全体関係図とデータフロー図を分離してMermaidで描くことで、人間にもAIにも「誰がどこに依存しているか」が一目で伝わる。
+
+### 🔍 ①棚卸しの最終AIレビュー実施（18:20 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、`bat/ps1` 9件（`start_all` 等）の手動起動見落としを踏まえた①棚卸しの最終AIレビューを実施し、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) セクション9へ追記した。
+  - **観点1（削除完了済み33件＋219件）**: `scripts/` 31件は特定ID・特定日付の単発修復系、`01_DRAFTS/sns/` 192件等はエラー残骸・旧パッチ自動生成物であり、手動運用資産の混入リスクは極めて低いと確認。
+  - **観点2（判定基準の見直し）**: 「参照なし」単独での削除候補判定は不十分と結論づけ、汎用CLI・起動ラッパーは**本人の手動起動確認ゲートを通すまで「要確認」に留める**3段階チェックへ基準を改定。
+  - **観点3（残りの要確認）**: SQL4件・画像2件・`Ahri.md` はシェル解禁後の `rg`/`diff` 突合、ルートPDFは本人確認後に移動または削除とする。
+  - **観点4（完了可否）**: ①棚卸しフェーズは**条件付きで完了可**とし、残件および未スキャン領域の機械走査はシェル解禁後の次フェーズへ切り出した。
+- **再利用可能な3行ナレッジ**:
+  - ランチャー未参照の起動/停止スクリプト（`start_*`, `stop_*`）は、機械的な参照関係がゼロでも本人が直接手動起動するエントリポイントになり得るため、参照なしだけで削除候補にしてはならない。
+  - 削除候補にできるのは「特定ID・特定日付の単発修復」「エラー生成物」「旧パッチ自動生成物」のように再実行価値が物理的に消滅したものに限定するのが安全。
+  - 棚卸し完了時は「残件（SQL・画像・PDF）の確定条件」と「シェル解禁後の次フェーズ対象」を明記して区切ることで、曖昧なまま終了するのを防げる。
+
+### 🗂️ 棚卸し要確認の最終判定（INFRA / TOOLS / APPS / ルートbat・PDF）（18:15 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、機械抽出済みの要確認対象を直接閲覧して最終判定を実施し、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) セクション8へ反映した。
+  - **02_FACTORY/INFRA**: `assets/NOTE_DRAFTS/26.07.md` は旧パッチ下書きのため**削除候補**、SQL4件は `supabase/` との重複確認待ち、画像2件・`Ahri.md` は参照有無確認待ちとして**要確認**とした。
+  - **03_SYSTEMS/TOOLS（11件）**: Discordコマンド管理5件・KTM告知1件の計6件を**残す**、単発修復・旧パッチテスト等5件（`fix_yt_titles.py`, `post_welcome_panel.js`, `retrofit_multi_champions.py`, `rewrite_articles.py`, `test_herald.py`）を**削除候補**と判定。
+  - **03_SYSTEMS/APPS（6件）**: `04_PORTAL` 移行前の初期モック・AssetBundle残骸のため全6件を**削除候補**と判定。
+  - **03_SYSTEMS/INFRA（2件）**: `sentinel.py`・`__init__.py` は監視哨モジュールのため**残す**と判定。
+  - **ルートbat/ps1（13件）・PDF（1件）**: `Sovereign_Launcher.bat`、`deploy.bat`、およびランチャーから `call` されている `stop_supervisor.bat`・`stop_edge_worker.bat` の計4件を**残す**、ランチャー未参照の個別start/stop/status系9件を**削除候補**、ルートPDFは整理/抽出済み確認待ちで**要確認**とした。
+- **再利用可能な3行ナレッジ**:
+  - `Sovereign_Launcher.bat` は内部で `wscript.exe` や `check_daemons.py` を直接呼んでおり、`call` しているのは `stop_supervisor.bat` と `stop_edge_worker.bat` の2件のみであるため、残りの個別bat/ps1は安全に整理できる。
+  - `03_SYSTEMS/TOOLS/` には現役の Discord 運用CLI（コマンド登録/解除/一覧）と単発マイグレーション（`retrofit_multi_champions.py` 等）が混在しているため、冒頭コメントで用途を切り分けるのが確実。
+  - `03_SYSTEMS/APPS/` のような旧フロントエンドモックは、`04_PORTAL` 稼働後の現行構成では不要資産として一括で削除候補にできる。
+
+### 🗂️ 棚卸し要確認フォルダ（01_DRAFTS / PROMO / INFRA / 03_SYSTEMS）の判定反映（18:10 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、要確認フォルダ4領域のサンプル直接閲覧と判定を実施し、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) セクション7へ反映した。
+  - **01_DRAFTS**: `note/`（29件）は `status: published` 付きの公開済み正本アーカイブ・下書きとして**残す**、`sns/`（192件）は生成エラー文言のみの失敗ファイル混在および旧パッチ（26.9〜26.10等）自動生成物のため**削除候補**と判定。
+  - **PROMO**: `THREADS/ai_promo_sovereign_draft_*` はエラー1行のみのファイル混在および旧パッチ（26.8〜26.9）生成物のため**削除候補**、`SOCIAL/`（3件）・`FUNNELS/`（1件）はファネル・フックの型資産として**残す**と判定。
+  - **INFRA**: `sns_assets/`（`recycled_sovereign_draft_*` 12件）は旧SNSドラフト残骸のため**削除候補**、SQLスキーマ4件・画像/assets4件は重複・参照確認のため**要確認**とした。
+  - **03_SYSTEMS**: `v2_CORE`（98件）・`ktm_bot`（85件）は**残す**、`TOOLS`/`APPS`/`live_subtitle_translator`/`INFRA`/bat類はシェル解禁後の参照突合待ちとして**要確認**とした。
+- **再利用可能な3行ナレッジ**:
+  - `01_DRAFTS/sns/` や `PROMO/THREADS/` の自動生成ドラフトには「プロモーション案の生成に失敗いたしました。」等のエラー文言だけのファイルが混在しているため、サイズや冒頭1行チェックで一括駆除できる。
+  - `01_DRAFTS/note/` は `status: published` と実績値（`impressions`/`page_views`）を持つ公開済み正本として機能しているため、SNS自動生成物と混ぜて削除してはならない。
+  - `02_FACTORY/INFRA/` の `sns_assets/` のように、名前がインフラ系フォルダでも中身が旧SNSドラフトのケースがあるため、ディレクトリ名だけで残す判定をしないこと。
+
+### 🎯 Pilot 連敗集計UI反映 ＆ 棚卸し要確認6件の判定確定（18:05 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、2件の作業を実施した。
+  - **作業1（UI反映）**: [`MySoloQDashboard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MySoloQDashboard.tsx) に `/api/soloq/loss-streak` の取得処理と「同一セッション内の連敗別勝率（95%信頼区間・Wilson区間）」表示カードを追加し、`勝率43.4%（76試合、幅33〜55%）` 形式で表示するよう実装した（シェル禁止のためビルド・型チェック未実行）。
+  - **作業2（棚卸し詰め）**: `scripts/` 要確認6件（`auto_close_terminal_errors.py`, `generate_concept_pages.py`, `generate_tactics_bible.py`, `import_reference_items.py`, `seed_reference_items.py`, `sync_reference_to_knowledge.py`）の冒頭実装を確認し、全6件を「残す（手動運用）」として確定。`02_FACTORY/01_DRAFTS`・`PROMO`・`INFRA`・`03_SYSTEMS` のシェル解禁後確定基準とあわせて [`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) セクション6へ反映した。
+- **再利用可能な3行ナレッジ**:
+  - 95%信頼区間（Wilson区間）のUI表示は、`Math.round(ciLow)`〜`Math.round(ciHigh)` で整数丸めすると視認性が高く、サンプル数不足の誤認を防げる。
+  - `reference_items` 関連3スクリプト（`import_` / `seed_` / `sync_`）はそれぞれ「JSON直接upsert」「静的マスター照会」「`personal_knowledge` 同期」と役割が分離しており、すべて手動運用CLIとして残すのが適切。
+  - シェル禁止環境では数百件規模ディレクトリの機械走査ができないため、確定できる単体ファイル群を先に締め、大規模領域は判定基準を明文化してシェル解禁後に委ねる。
+
+### 📊 Pilot 連敗集計に95%信頼区間（Wilson区間）を追加（17:55 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`lossStreakStats.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/lossStreakStats.ts) の `ConditionWinRate` に `ciLow` / `ciHigh`（95%信頼区間・Wilson区間、小数点第1位まで、0試合時は `null`）を追加した。
+  - [`route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/soloq/loss-streak/route.ts) は `...stats` をそのまま返すため、APIレスポンスにも自動的に `ciLow` / `ciHigh` が含まれることを確認した。
+  - [`lossStreakStats.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/lossStreakStats.test.ts) の既存アサーションを更新し、76試合33勝（勝率43.4%、幅32.9〜54.6%）のWilson区間検証テストを追加した（シェル禁止のためテスト未実行）。
+  - 表示側（UIコンポーネント）については、シェル禁止環境下でファイル横断検索ができず該当箇所を特定できなかったため未編集（要フォロー）。
+- **再利用可能な3行ナレッジ**:
+  - 勝率の95%信頼区間は正規近似ではなく Wilson score interval（$z=1.96$）を使うことで、サンプル数が少ない条件や勝率0%/100%でも区間が `[0, 100]` に収まり破綻しない。
+  - `toConditionWinRate` のような単一の集計変換関数に Wilson 区間を組み込むと、全条件（`after1Loss`, `after2Losses`, `afterLWL` 等）へ漏れなく統一的に付与できる。
+  - シェル禁止環境では `grep` による呼び出し元UIの網羅検索ができないため、ライブラリ・API・テストまでを先に確定させ、UI箇所はシェル解禁後に特定・反映するのが確実。
+
+### 🗂️ 棚卸し残作業の確定（復旧手順・リンター一本化・未スキャン領域判定）（17:50 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、棚卸しの残作業3点を [`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) のセクション5へ反映した。
+  - 1. 削除完了済み4件（`generate_kirei_bible_index.py`, `generate_note_stocks_index.py`, `generate_tactics_index.py`, `refresh_all_champion_facts.py`）について、git履歴からの復元コマンドを復旧方法として記録。
+  - 2. [`audit_knowledge_links.py`](file:///home/hatch/workspace/ktm-clean/scripts/audit_knowledge_links.py) と [`knowledge_linter.py`](file:///home/hatch/workspace/ktm-clean/scripts/knowledge_linter.py) の実装を比較し、上位互換である `knowledge_linter.py` への一本化（`03_SYSTEMS` 対象追加・`--full`・`--include-archives` 移植）と `audit_knowledge_links.py` の削除候補化を確定。
+  - 3. 未スキャン領域（`02_FACTORY/` 723件、`01_INTEL/` 238件、`03_SYSTEMS/` 224件）の役割と、知識資産を除外したログ・下書き・旧資産の要確認・削除候補方針を整理。
+- **再利用可能な3行ナレッジ**:
+  - `knowledge_linter.py` は WikiLink・Frontmatter・知識ギャップ・`--fix` を備えた上位互換であり、`audit_knowledge_links.py` の3機能（`03_SYSTEMS` 走査・`--full`・`--include-archives`）を移植すれば安全に一本化できる。
+  - 削除完了済みスクリプトは「git履歴から `git checkout <commit>^ -- <path>` で復元可能」と明記しておくことで、再実行の不安なく整理を進められる。
+  - 大規模ディレクトリ（`02_FACTORY/` 等）の棚卸しでは、知識資産（`_LOL/` 等）を最初から対象外に固定し、下書き（`01_DRAFTS/`）・販促生成物（`PROMO/`）・旧システム残骸（`03_SYSTEMS/`）に絞って「要確認」を切るのが安全。
+
+### 🔍 棚卸し結果のAIレビュー実施（17:45 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) の判定全体について4観点のAIレビューを実施し、同ファイル末尾に「4. AIレビュー結果」を追記した。
+  - 観点1（削除候補31件＋ルート2件）: 概ね妥当（単発・特定ID系が中心）。`generate_*_index.py` 3件と `refresh_all_champion_facts.py` のみ再実行予定の有無を念のため確認推奨。
+  - 観点2（残す判定 手動33件・常駐18件）: 妥当。`audit_knowledge_links.py` と `knowledge_linter.py` の機能重複のみ将来的な一本化候補として指摘。
+  - 観点3（要確認6件・bat9件・PDF1件）: いずれも運用方針決定やシェル解禁後のファイル名確認が必要なため「要確認」扱いで妥当。
+  - 観点4（網羅性）: `02_FACTORY/`（723件）・`01_INTEL/`（238件）・`03_SYSTEMS/`（224件）および `99_ARCHIVE/` 等が未スキャンであり、シェル解禁後の機械的突合が必要と整理。
+- **再利用可能な3行ナレッジ**:
+  - 単発スクリプト削除判定では、特定ID・特定日付のものは即削除候補で問題ないが、`generate_*_index.py` のような索引再生成系は「手動運用として残すか、別ツールへ移行済みか」を1点確認すると安全。
+  - リンター系スクリプトは複数個が並存しやすいため、残す判定の中からも機能重複（`audit_knowledge_links.py` と `knowledge_linter.py` 等）を拾い上げると保守性が上がる。
+  - シェル禁止環境での棚卸しは `scripts/` とルート直下の精査までが限界であり、数百件規模のディレクトリ（`02_FACTORY/` 等）はシェル解禁後の機械抽出に委ねるべき。
+
+### 🗂️ `scripts/` 未参照88件の全件判定・リスト化（17:38 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、機械抽出済み `scripts/` 未参照88件の全件を直接閲覧し、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) へ全件リストとして反映した。
+  - 分類結果: **削除候補 31件** / **残す（手動運用） 33件**（`ops_health_check.py`・`analyze_mmr_health.mjs`・`check_youtube_queue.mjs`・単体テスト6件含む） / **残す（常駐・自動） 18件**（常駐ワーカー・起動ラッパー・共通モジュール） / **要確認 6件**。
+- **再利用可能な3行ナレッジ**:
+  - 未参照リストには、他スクリプトから `import` される共通モジュール（`article_pipeline.py` / `resource_guard.py` / `video_filter.py` 等）や `.vbs`/`.ps1` 起動ラッパーも含まれるため、直接閲覧して依存関係を切り分ける必要がある。
+  - 特定試合ID・特定メッセージID・1回限りの補填や移行用スクリプト（31件）は再実行の機会がなく誤実行リスクが高いため、git履歴に任せて削除候補とするのが安全。
+  - `tests/` 配下や `test_resource_guard.py` 等の単体テストは未参照であっても品質担保のため「残す（手動運用）」として維持する。
+
+### 🗂️ 棚卸しの残り検討（実行経路・価値比較ベース）（17:35 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) に残り4項目の検討結果を反映した。
+  - 1. `scripts/` 未参照一回限り系（`analyze_*`, `audit_*`, `check_*`, `fix_*`, `clean_*` 等）: 再実行の機会が乏しく誤実行リスクがある一方、記録は git 履歴に残るため、手動運用ツール（`analyze_mmr_health.mjs` 等）を除外した上で**削除推奨（要全件リスト化）**と判定。
+  - 2. [`KTM_実装検討メモ.md`](file:///home/hatch/workspace/ktm-clean/KTM_実装検討メモ.md): [`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md)（Portal正本設計書）とは目的が異なり、未実装の個別改善方針（P/B/BL/M系）が多数残っているため**残す（削除不可）**と判定。
+  - 3. ルートの start/stop 系 `.bat`/`.ps1`: [`Sovereign_Launcher.bat`](file:///home/hatch/workspace/ktm-clean/Sovereign_Launcher.bat) の中身を確認し、[`stop_supervisor.bat`](file:///home/hatch/workspace/ktm-clean/stop_supervisor.bat) と `stop_edge_worker.bat` はランチャーから直接 `call` されているため**残す（削除不可）**、残り9件はファイル名取得後に重複確認（要確認）とした。
+  - 4. ルート直下 PDF 1件: シェル禁止下のため正確なファイル名・内容が未確認であり、**要確認**として記録。
+- **再利用可能な3行ナレッジ**:
+  - 一回限りの修復・調査スクリプトは、ファイルとして残すより git 履歴に任せて削除する方が、`scripts/` の見通し向上と誤実行防止のメリットが大きい。
+  - `Sovereign_Launcher.bat` のような統合ランチャーは内部でルート直下の `stop_supervisor.bat` 等を `call` しているため、統合済みとみなして個別ファイルを消すとランチャーが壊れる。
+  - 設計正本（`KTM_DESIGN.md`）と個別改善メモ（`KTM_実装検討メモ.md`）は役割が異なるため、正本が存在することだけを理由に改善メモを削除してはならない。
+
+### 🗂️ 棚卸し網羅スキャン判定（scripts/ 未参照群・ルート直下）（17:22 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・移動/削除禁止の制約下で、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) を更新した。
+  - `scripts/` 未参照84件のうち常駐系3件（`sovereign_supervisor.py`, `ktm_match_watcher.mjs`, `inbox_worker.py`）を冒頭コメント確認により「常駐・自動（残す）」へ分類し、`analyze_*`/`audit_*`/`check_*`/`fix_*`/`clean_*` 等の未参照単発系を「一回限り（削除候補）」として整理した。
+  - ルート直下 `.md` 10件を全件直接閲覧し、`AI_HANDOFF.md`（重複）・`SYSTEM_DESIGN_BY_FUNCTION.md`（旧GAS/Sheets仕様）を削除候補、`KTM_実装検討メモ.md` を要確認、残り7件を残す対象に分類。`deploy.bat` と `Sovereign_Launcher.bat` は手動運用（残す）として記録した。
+- **再利用可能な3行ナレッジ**:
+  - `scripts/` にはクラウド（GitHub Actions）用だけでなく、ローカルPC常駐の監視・自動仕分けワーカー（`sovereign_supervisor.py` 等）が混在しているため、ワークフロー未参照だけで削除候補にしないこと。
+  - ルート直下の `.md` は `AI_HANDOFF.md` や `SYSTEM_DESIGN_BY_FUNCTION.md` のように役割重複や旧アーキテクチャのまま残っているものが削除候補になりやすい。
+  - シェル禁止環境ではファイル名一覧の機械抽出ができないため、確認済みファイルと未確認群を明示的に分けて記録し、後続のシェル解禁時に全件リストで補完する。
+
+### 🗂️ my_work 棚卸し網羅スキャン（制約下の確認範囲反映）（17:20 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・ファイル移動/削除禁止の制約下で、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) を更新した。
+  - `package.json`、`04_PORTAL/package.json`、`05_PILOT/package.json`、`AUTOMATION_MAP.md`、`NEXUS_INDEX.md`、`ANTIGRAVITY.md` を直接確認し、`scripts/clean_vercel_deployments.mjs`（ルート `package.json`）や `scripts/export_note_vending_pack.mjs`（`05_PILOT/package.json`）等の実行経路を削除対象外として追記した。
+  - シェル禁止制約により `find` / `ls` / `rg` が使用できないため、ルート直下（`.bat`/`.ps1`/`.md`）・`scripts/` 100件・`99_ARCHIVE`/`docs`/`shared`/`supabase` の全件網羅一覧化は未完了である旨を明記した。
+- **再利用可能な3行ナレッジ**:
+  - ルート `package.json` だけでなく、`05_PILOT/package.json` 等から `../scripts/...` 形式でルート配下のスクリプトが参照されているケースがある。
+  - シェル禁止環境ではディレクトリ一覧の機械的取得ができないため、確認できた範囲と未確認範囲（網羅スキャン未実施）を明確に分離して記録することが重要。
+  - 網羅的な棚卸しを完了させるには、シェル実行が可能な環境で `find` / `rg` による全件リスト化と参照元突合を行う必要がある。
+
+### 🗂️ 削除候補の再判定（実行経路ベース）（17:18 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・ファイル移動/削除禁止の制約下で、[`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) の候補を実行経路ベースで再判定・更新した。
+  - `03_SYSTEMS/v2_CORE/sovereign_sync.py`: `edge_worker_daemon.py`（`schedulers.py` 15分おき起票 → `task_dispatch.py` `youtube_absorb`）および `.github/workflows/absorber.yml` → `03_SYSTEMS/v2_CORE/_LOL/youtube_absorber.py`（L816-818）から `SovereignSync().run_sync()` が実行されていることを確認し、**削除対象外（現役稼働中）**へ変更。
+  - `scripts/ops_health_check.py`: 自動実行経路は存在しないが、手動の総合ヘルスチェッカーとして設計されているため、削除候補ではなく**「要確認」**へ分類変更。
+- **再利用可能な3行ナレッジ**:
+  - `AUTOMATION_MAP.md` やワークフロー定義上で「廃止・残置」と書かれていても、別スクリプト（`youtube_absorber.py` 等）から `import` されて実行されているケースがあるため、必ず実行経路の末端まで追う必要がある。
+  - 定期実行（Actions / Cron / デーモン）に登録されていないスクリプトでも、手動運用ツールとして設計されているものは即「削除候補」にせず「要確認」として分離する方が安全。
+  - シェル禁止制約下ではリポジトリ全体の網羅スキャン（`find` / `rg`）ができないため、確認できた範囲と未確認範囲を明確に分けて記録する。
+
+### 🏅 Portal MMRランクアイコンをDiscordカスタム絵文字画像に統一（17:14 JST）
+
+- **実施内容**:
+  - [`RankMedalIcon.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/RankMedalIcon.tsx) に `TIER_EMOJI_URLS` を追加し、`IRON`〜`DIAMOND` の7ティアをDiscordカスタム絵文字画像（`https://cdn.discordapp.com/emojis/...webp?size=48`）で表示するよう変更。
+  - 絵文字のない `CHALLENGER` / `GRANDMASTER` / `MASTER` / `UNRANKED` は既存のSVGメダルへフォールバック。
+  - props（`rank`, `size`, `className`, `title`）は維持し、呼び出し側は未変更。シェル・サブエージェント・コミット/プッシュ禁止の制約下で実施。
+- **再利用可能な3行ナレッジ**:
+  - `Partial<Record<RankTierKey, string>>` で画像URLを管理すると、絵文字が存在しない上位ティアや未ランクを自然に既存SVGフォールバックへ流せる。
+  - `<img>` に `width={size}` `height={size}` と `object-contain` を指定することで、既存のSVGと同じサイズ感・インライン配置を維持できる。
+  - 共通アイコンコンポーネント内部で完結させることで、Portal全体の呼び出し側を一切触らずに見た目だけを統一できる。
+
+### 👥 Portal メンバー成績ページでデータなしユーザーを非表示に変更（17:12 JST）
+
+- **実施内容**:
+  - [`page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx) の `sortedMembers` で `m.hasData` が `true` のメンバーのみに絞り込むよう変更。
+  - ヘッダーの対象メンバー数表示を、出場ありの人数（`sortedMembers.length`）に合わせた。
+  - シェル・サブエージェント・コミット/プッシュ禁止の制約下で実施。
+- **再利用可能な3行ナレッジ**:
+  - 一覧表示をフロントエンドでフィルタする場合は、件数表示も API の総数ではなくフィルタ後の配列長（`sortedMembers.length`）に合わせることで表示と件数の不整合を防げる。
+  - `useMemo` 内で `.filter((m) => m.hasData)` してからソート関数に渡すことで、不要なソート対象を減らしつつ既存のソートロジックをそのまま再利用できる。
+  - 範囲限定のUI修正では、APIレスポンス型や共通ライブラリを変更せずにページコンポーネント側で完結させると影響範囲を最小化できる。
+
+### 🗂️ my_work 棚卸し整理案1〜5の実施 ＆ 削除候補一覧作成（17:07 JST）
+
+- **実施内容**:
+  - 範囲限定・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、整理案1〜5を [`NEXUS_INDEX.md`](file:///home/hatch/workspace/ktm-clean/01_INTEL/NEXUS_INDEX.md) に明記し、削除候補一覧を [`CLEANUP_CANDIDATES.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/CLEANUP_CANDIDATES.md) に作成した（既存ファイルの移動・削除は一切未実施）。
+  - 反映項目：
+    1. ドキュメント置き場所ルール（設計書は `docs/`、LoL知識は `01_INTEL/`、ログ・制作物は `02_FACTORY/`）を明記。
+    2. `scripts/` の未登録スクリプト（`ops_health_check.py`）と登録済み手動スクリプトの要否判断材料を一覧化。
+    3. `03_SYSTEMS/v2_CORE/` の稼働中（`edge_worker_daemon.py` / `overlay/`）と廃止済み（`sovereign_sync.py`）を一覧化。
+    4. `02_FACTORY/` の運用ログ（`DAILY_LOG.md` / `TODO.md` 等）と制作物（`01_DRAFTS/` / `PROMO/` 等）の区別を明記。
+    5. `shared/` および `**/src/shared/*.json` の現状維持を明記。
+- **再利用可能な3行ナレッジ**:
+  - 物理移動や削除を行わずに `NEXUS_INDEX.md` へ配置ルールと稼働/廃止ステータスを明記するだけでも、ビルド破壊リスクゼロで探索性と運用基準を統一できる。
+  - 削除候補は即削除せず `CLEANUP_CANDIDATES.md` に「パス・理由・参照有無」を切り出して記録することで、後から安全に精査できる。
+  - `02_FACTORY/` のようにログと制作物が混在するディレクトリは、論理的な区分表を索引に置くことで新規ファイル作成時の迷いを防げる。
+
+### 🗂️ my_work リポジトリ全体の棚卸しと整理案作成（17:00 JST）
+
+- **実施内容**:
+  - シェル・サブエージェント・コミット・ファイル移動禁止の制約下で、`NEXUS_INDEX.md` / `AUTOMATION_MAP.md` / `SYSTEM_DEPENDENCY_GRAPH.md` / `ANTIGRAVITY.md` / `.gitignore` / 各 `package.json`・`tsconfig.json`・`vercel.json` を確認し、リポジトリ全体の棚卸しと番号付き整理案（全5案）を作成した。
+  - 整理案の概要：
+    1. **設計・運用ドキュメントの配置整理**（`docs/`・`01_INTEL/`・`02_FACTORY/`・`03_SYSTEMS/docs/` に分散した設計書の役割整理）
+    2. **`scripts/` と `03_SYSTEMS/` 配下スクリプトの役割分離**（GitHub Actions/ルート用は `scripts/`、Bot専用は `03_SYSTEMS/ktm_bot/scripts/` に維持し、未登録スクリプト `ops_health_check.py` 等の棚卸し）
+    3. **`03_SYSTEMS/v2_CORE/` と `99_ARCHIVE/` のレガシー整理**（廃止済み `sovereign_sync.py` 等の整理と、`edge_worker_daemon.py` / `overlay/` 等の稼働中資産の明確化）
+    4. **`02_FACTORY/` の「運用ログ・設計」と「記事制作・販促」の論理分離**（`DAILY_LOG.md` / `TODO.md` と `01_DRAFTS/` / `PROMO/` の整理）
+    5. **`shared/` と各アプリ内 `src/shared/` の責務明確化**（Vercel/Bot ビルド時の `Module not found` 回避のため `src/shared/*.json` は移動しない）
+- **再利用可能な3行ナレッジ**:
+  - `.gitignore` の例外設定（`!01_INTEL/_LOL/current_patch.json`、`!02_FACTORY/_LOL/champion_update_queue.json`、`!**/src/shared/*.json`、`!supabase/functions/*/deno.json`）や GitHub Actions のパス指定を無視してフォルダ移動すると、ビルドや定期バッチが静かに壊れる。
+  - `scripts/` は GitHub Actions やルート `package.json` から、`03_SYSTEMS/ktm_bot/scripts/` は Bot の `package.json` からそれぞれ参照されているため、用途別に分けて維持するのが安全。
+  - 移動リスクが高いファイル群は無理に物理移動せず、`NEXUS_INDEX.md` 等のインデックス側で役割を明記するだけでも AI・人間双方の探索効率は大きく改善する。
+
+### 📘 KTM Portal 設計書（正本）のレビュー反映・Mermaid図追加（16:55 JST）
+
+- **実施内容**:
+  - [`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) に対し、`Sidebar.tsx` および `ktm-admin/page.tsx` の実コード確認に基づいたレビュー指摘8点を反映し、Mermaid図を3つ（全体構成図・Portal画面マップ・管理画面の階層図）追加した。
+  - 主な反映内容：共通機能（`ThemeToggle`・`PushOptIn`・折りたたみ・モバイルボトムバー）・メニューグループ分けと `CustomSubNav`・マイページ（本人設定）と他プレイヤー閲覧の区別・管理画面の階層整理（タブ／タブ内パネル／別ページ／外部リンク）・更新ルール追加・ファイルパス明記・捨てた案と理由の追記・未確認事項の「7. 未決事項」への集約。
+- **再利用可能な3行ナレッジ**:
+  - `Sidebar.tsx` の `MENU_GROUPS` と `desktopSections` を起点に整理すると、デスクトップ・モバイル・`CustomSubNav` のナビゲーション構造を漏れなく図示できる。
+  - 管理画面は「タブ → タブ内パネル／モーダル → 別ページ → 外部リンク」の4階層で整理すると、削除候補（`paths` タブ）や共用部品（`MatchHistoryPanel`）の位置づけが明確になる。
+  - Mermaid図のノードラベルに括弧やスラッシュを含める場合は `["..."]` でクォートすることで GitHub 上での構文エラーを防げる。
+
+### 📘 KTM Portal 設計書（正本）の新規作成（16:50 JST）
+
+- **実施内容**:
+  - [`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) を新規作成。
+  - `Sidebar.tsx`、`ktm-admin/page.tsx`、`weekly-stats/page.tsx`、`KTM_4AREAS_REDESIGN_PROPOSAL.md`、および `DAILY_LOG.md` の確定事実のみを元に、全体像・Portal画面一覧・管理画面の中身・画面外機能・データ・決定事項・未決事項の7章構成で整理した。
+  - 推測による記載を排除し、SPEC 01 の詳細や正確なSupabaseテーブル名など未確認事項は「7. 未決事項」へ分離した。
+- **再利用可能な3行ナレッジ**:
+  - 設計正本（SSoT）を作成する際は、コードから直接確認できた事実と未確認事項を明確に分けることで、後続のAI・人間双方のハルシネーションを防げる。
+  - 管理画面のタブ構成（`players` / `history` / `onboarding` / `ops` / `paths`）とサイドバー定義を突き合わせることで、削除候補や共用部品の位置づけが整理しやすい。
+  - 決定事項（やらないこと・止めたもの）を明文化しておくことで、過去の没案（`/setup-onboarding` や週間レポートなど）の再実装を防止できる。
+
+### 👥 Portal 管理者「メンバー成績・MMR増減」ページの対象を全メンバーに拡大（15:59 JST）
+
+- **実施内容**:
+  1. [`weeklyMemberStats.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/weeklyMemberStats.ts): `WeeklyMemberStat` に `isActive: boolean` を追加し、`buildWeeklyMemberStats` の `is_active !== false` フィルタを削除して全メンバーを返すように変更。
+  2. [`page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx): `!m.isActive` のメンバー名の横に「非アクティブ」バッジを表示するように変更。
+  3. [`weeklyMemberStats.test.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/__tests__/weeklyMemberStats.test.ts): 既存テストを全メンバー返却（`stats.length === 4`・`isActive` 検証）に合わせて更新し、直近90日間における非アクティブメンバーの集計を含む新規テストを追加。
+- **再利用可能な3行ナレッジ**:
+  - `buildWeeklyMemberStats` から `is_active` フィルタを外す際は、返却型 `WeeklyMemberStat` に `isActive` を持たせることでAPIレスポンスとUI表示の双方で状態を判別できる。
+  - 直近90日間の集計では過去に試合へ参加した非アクティブメンバーも成績対象になるため、除外せずバッジで区別する方が管理画面の実態に合う。
+  - シェル・サブエージェント・コミット禁止の制約下では、型変更に伴うテストオブジェクトの必須プロパティ追加漏れに注意して最小差分で更新する。
+- `[要検証]`: シェル禁止制約によりテスト・型チェック未実行のため、ローカルで `cd 04_PORTAL && npm test && npm run typecheck` の確認が必要。
+
+### 🤖 参加登録ボタンを既存 `/welcome` に相乗り（`/setup-onboarding` 撤回）（15:16 JST）
+
+- **変更内容**:
+  - [`embeds.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/ui/embeds.js): `getWelcomeComponents` に `buildOnboardingEntryComponents()` を追加し、`/welcome` の投稿（Row 3）に参加登録ボタンを相乗りさせた（既存の Row 1/Row 2 は維持）。
+  - [`commandDefinitions.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/commandDefinitions.js): `/setup-onboarding` のコマンド定義を削除（現行9コマンドに戻した）。
+  - [`index.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/index.js): `/setup-onboarding` のディスパッチと `handleSetupOnboardingCommand` のインポートを削除。ボタン押下・Modal送信のルーティングは維持。
+  - [`onboarding.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/onboarding.js): `handleSetupOnboardingCommand` と管理者判定ヘルパーを削除し、`handleOnboardingButton` / `handleOnboardingModalSubmit` のみを維持。
+  - [`onboardingModal.test.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/test/onboardingModal.test.js): `/setup-onboarding` 権限テストを削除し、`getWelcomeComponents` へのボタン相乗りと `COMMAND_DEFINITIONS` からの削除検証を追加。
+- **未確認事項**:
+  - `[要検証]`: シェル禁止制約によりテスト未実行のため、`cd 03_SYSTEMS/ktm_bot && node test/onboardingModal.test.js` の実行確認が必要。
+
+### 🤖 Bot オンボーディングボタン＋Modalの本番接続（14:49 JST）
+
+- **変更ファイル**:
+  - [`onboarding.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/onboarding.js)（新規作成: `/setup-onboarding`、ボタン押下Modal返却、Modal送信検証＋`/api/player/update-puuid` 保存）
+  - [`index.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/index.js)（`setup-onboarding` コマンド、ボタン、Modalの受け口を接続）
+  - [`onboardingModal.test.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/test/onboardingModal.test.js)（ハンドラの単体テストを追加）
+- **追加コマンド名**: `/setup-onboarding`（管理者のみ実行可、実行チャンネルに案内文＋参加登録ボタンを投稿）
+- **未確認事項**:
+  - シェル禁止制約によりテスト未実行（`cd 03_SYSTEMS/ktm_bot && node test/onboardingModal.test.js` の実行確認が必要）。
+  - Discord API 側への `/setup-onboarding` スラッシュコマンド登録（既存コマンド登録スクリプトでの反映）は未実施。
+  - `introWatcher.js`（手打ち監視）はフォールバックとしてそのまま維持。
+
+### 📊 Pilot 連敗後勝率集計の拡張（セッション内通算敗数・LWL直後）（12:47 JST）
+
+- **実施内容**:
+  - [`lossStreakStats.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/lossStreakStats.ts): 既存の連敗系（`after1Loss` / `after2Losses` / `after3PlusLosses` / `notAfter2Losses`）を維持したまま、同一セッション（前試合終了から3時間以内）における通算1敗・2敗・3敗直後（`sessionAfter1Loss` / `sessionAfter2Losses` / `sessionAfter3Losses`）および直近3試合が負け勝ち負け（`afterLWL`）の次試合勝率を追加。
+  - [`route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/soloq/loss-streak/route.ts): `calculateLossStreakStats(rows)` の返却値をスプレッドしているため、新フィールドもそのままAPIレスポンスに含まれることを確認。
+  - [`lossStreakStats.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/__tests__/lossStreakStats.test.ts): 通算1〜3敗直後（勝ち挟み含む）、`afterLWL`、セッション切れリセット、空配列のテストケースを追加（`node:test`）。
+- **再利用可能な3行ナレッジ**:
+  - `sessionLosses` と直近3試合の勝敗配列 `recentResults` は、セッション切れ（`!isSameSession`）のタイミングで `lossStreak` と同時にリセットすることで同一セッション定義を厳密に共有できる。
+  - `afterLWL` 判定は `recentResults.length === 3` かつ `[false, true, false]` を試合評価時に参照し、試合後に `push` ＋長さ3超過時 `shift()` することでO(1)で維持できる。
+  - APIルートが `...stats` で集計結果を展開している場合、純粋関数側の戻り値型拡張だけでレスポンスへ自動反映される。
+- `[要検証]`: シェル禁止制約によりテスト・型チェック未実行のため、ローカルで `cd 05_PILOT && npm test && npm run typecheck` の確認が必要。
+
+### 📉 Pilot 連敗後勝率の集計API追加（12:39 JST）
+
+- **実施内容**:
+  - [`route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/soloq/loss-streak/route.ts) を新規作成。
+  - [`heatmap/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/soloq/heatmap/route.ts) と同じ方式（`getRiotId` / `fetchPuuidByRiotId` / `soloq_match_history` から `game_start_timestamp, win` を最大5,000件ページング取得）で試合データを取得し、[`lossStreakStats.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/lossStreakStats.ts) の `calculateLossStreakStats` で集計。
+  - 集計結果（`after2Losses`, `notAfter2Losses`, `after1Loss`, `after3PlusLosses`, `maxGapMs`）に加え、`totalGames`・対象期間（`oldestMatch`〜`newestMatch`）をJSONで返却する。
+- **再利用可能な3行ナレッジ**:
+  - `lossStreakStats.ts` の集計関数名は `calculateLossStreakStats` で、入力型 `LossStreakMatchRow` は `game_start_timestamp` と `win` のみでも動作する。
+  - `heatmap/route.ts` と同じ `order('game_start_timestamp', { ascending: false })` で取得した場合、`rows[rows.length - 1]` が最古、`rows[0]` が最新となる。
+  - シェル・サブエージェント・コミット禁止の制約下では、既存APIパターンと純粋関数の入出力型を直接突き合わせて最小差分で新規作成する。
+- `[要検証]`: シェル禁止制約により型チェック・ビルド未実行のため、ローカルで `cd 05_PILOT && npm run typecheck` 等の確認が必要。
+
+### 📊 Portal 管理者「週間成績・MMR増減」ページへの期間選択追加（12:36 JST）
+
+- **実施内容**:
+  1. [`route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/weekly-stats/route.ts): クエリパラメータ `days` を追加（許可値: `7 / 14 / 30 / 90`、それ以外は `7` にフォールバック）。既存の `buildWeeklyMemberStats` 計算ロジックは変更せず、取得期間とレスポンスの `periodDays` のみ可変にした。
+  2. [`page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/weekly-stats/page.tsx): 期間選択UI（`1週間` / `2週間` / `1ヶ月` / `3ヶ月`）を追加し、選択変更時に `/api/admin/weekly-stats?days=...` を再取得するようにした。見出しおよび対象メンバー数の「直近7日間」表記も `data?.periodDays ?? periodDays` に合わせて動的に切り替わるようにした。
+- **再利用可能な3行ナレッジ**:
+  - 既存の集計関数 `buildWeeklyMemberStats` がすでに `days` 引数を持っていたため、API側はクエリ検証（`Set` によるホワイトリスト）と開始日時の算出を差し替えるだけで安全に期間可変化できた。
+  - UIの見出し・サブタイトルはレスポンスの `periodDays` を優先参照（初期表示時は `periodDays` state）することで、APIのフォールバック結果と表示のズレを防げる。
+  - シェル・サブエージェント・コミット禁止の制約下では、編集対象外のファイルや外部ディレクトリへの import を増やさず最小差分で完結させる。
+- `[要検証]`: シェル禁止制約により型チェック・ビルド未実行のため、ローカルで `cd 04_PORTAL && npm run typecheck` 等の確認が必要。
 
 ### 🔧 `vodPipeline.test.ts` 失敗原因の調査・修正（03:15 JST）
 
@@ -31937,3 +32586,41 @@ AI戦術コーチ（`05_PILOT/src/app/api/coach/ask/route.ts`）に動的RAG検�
   1. `OfficialLaneIcon` は `TOP/JG/MID/ADC/SUP` だけでなく `JUNGLE/BOT/SUPPORT` も内部で正規化するため、DB保存値（`id`）を変更せずにUIだけ統一できる。
   2. メンター画面のプロフィールモーダルでは `id` を `'JUNGLE'` 等で維持しつつ `label` のみ `'JG'` にすることで既存データとの互換性を保てる。
   3. `[要検証]` ARAMローテーション画面の該当ファイルパス特定および `npm run build` / `tsx` テストの実行確認。
+
+## 2026-12-23: Pilot AIレビュー再生成機能の実装
+
+### 変更ファイル
+- `05_PILOT/src/lib/coachReviewRegenerate.ts`（新規作成: `parseRegenerateMatchId`, `formatRegeneratedAnalysis`）
+- `05_PILOT/src/lib/coachReviewRegenerate.test.ts`（新規作成: `node:test` 単体テスト）
+- `05_PILOT/src/app/api/coach/reviews/route.ts`（`mode: 'regenerate'` 追加）
+- `05_PILOT/src/app/coach/CoachReviewPanel.tsx`（各レビューカードに「🔄 再生成」ボタン・ローディング無効化・エラー表示・完了後state更新を追加）
+
+### API仕様 (`POST /api/coach/reviews`)
+- 認証: 既存の `proxy.ts` セッションCookie認証（`credentials: 'include'`）をそのまま利用。
+- リクエストボディ: `{ mode: 'regenerate', summoner: '名前#タグ', match_id: string }`（`matchId` も可）
+- 処理: `runPostGameReview` を呼び出してレビューを再生成し、`coach_analyses` を `(puuid, match_id)` で upsert 更新。
+- レスポンス: `{ mode: 'regenerate', analysis: { matchId, queueId, win, champion, enemyChampion, role, kda, kdaRatio, csPerMin, visionPerMin, weaknesses, advice, focus, focusAchieved, notes, createdAt } }`
+
+### 未確認事項
+- シェル実行禁止制約のため、型チェック（`tsc --noEmit`）・`node:test` 実行・画面での実動作確認は未実施（Muse側で実行予定）。
+
+---
+
+### 📊 【05_PILOT】連続ランク2連敗直後の勝率計測ロジック追加 ＆ 【04_PORTAL】MMR増減期間切替の調査（2026-12-23 12:35 JST）
+
+**作業1（05_PILOT・集計ロジック）**:
+- 新規作成:
+  - [`05_PILOT/src/lib/lossStreakStats.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/lossStreakStats.ts)
+  - [`05_PILOT/src/lib/lossStreakStats.test.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/lossStreakStats.test.ts)
+- 定義:
+  - 入力: `soloq_match_history` の列名（`game_start_timestamp`, `win`, `queue_type` 等）に準拠した配列。終了時刻は `game_end_timestamp` または `game_duration`（秒）から算出し、両方無ければ `game_start_timestamp` を使用。
+  - 同一セッション: 前試合終了から次試合開始までが `maxGapHours`（既定 `3` 時間）以内なら連続とみなし、超えたら連敗数をリセット。
+  - 出力: `after2Losses`（2連敗直後）、`notAfter2Losses`（2連敗直後でない試合）、`after1Loss`（1敗直後）、`after3PlusLosses`（3連敗以上直後）の各試合数・勝数・勝率（`games > 0 ? Math.round((wins / games) * 1000) / 10 : null`）。サンプルが少ない条件でも補完・推測しない。
+
+**作業2（04_PORTAL・管理者ページ）**:
+- 状況: シェル禁止の制約下で [`04_PORTAL/src/app/ktm-admin/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/page.tsx) および主要関連ファイル（`OpsSummaryPanel.tsx`, `PlayerTableDesktop.tsx`, `ProfileModal.tsx`, `MatchHistoryPanel.tsx` 等）を確認したが、「メンバーの1週間のMMR増減」を確認できる既存表示を特定できなかったため未変更。
+
+**未確認事項**:
+- `[要検証]` シェルコマンド未使用制約のため、`05_PILOT` での `lossStreakStats.test.ts` の実行（`tsx --test` 等）および型チェックは未実施。
+- `[要検証]` `04_PORTAL/src/app/ktm-admin/` 配下で1週間のMMR増減を表示している該当ファイル（別ルートやサブコンポーネント等）の特定。
+- `git commit` / `git push` は未実施。

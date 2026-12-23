@@ -8,6 +8,7 @@ import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
 import { formatLaneBadges } from '../utils/guildEmojis.js';
 import { parseStartTime } from '../utils/helpers.js';
 import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
+import { buildOnboardingEntryComponents } from '../services/onboardingModal.js';
 
 function formatRankConditionLine(rankCondition) {
   const cond = String(rankCondition || '').trim();
@@ -298,7 +299,9 @@ export function getWelcomeComponents(portalUrl = CONFIG.PORTAL_URL) {
         { type: 2, label: "📖 初心者・機能ガイド", style: 5, url: `${portalUrl}/guide` },
         { type: 2, label: "🌐 KTMポータル", style: 5, url: portalUrl }
       ]
-    }
+    },
+    // Row 3: 参加登録（IGN・レーン設定）ボタン
+    ...buildOnboardingEntryComponents(),
   ];
 }
 
