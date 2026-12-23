@@ -35,6 +35,7 @@ export interface WeeklyMemberStat {
   losses: number | null;
   winRate: number | null;
   hasData: boolean;
+  isActive: boolean;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -115,8 +116,8 @@ export function buildWeeklyMemberStats(params: {
   }
 
   return players
-    .filter((pl) => pl.is_active !== false)
     .map((pl) => {
+      const isActive = pl.is_active !== false;
       const discordId = String(pl.discord_id || '').trim();
       const nameLower = String(pl.name || '').trim().toLowerCase();
       const byId = discordId ? aggByDiscordId.get(discordId) : undefined;
@@ -149,6 +150,7 @@ export function buildWeeklyMemberStats(params: {
           losses: null,
           winRate: null,
           hasData: false,
+          isActive,
         };
       }
 
@@ -169,6 +171,7 @@ export function buildWeeklyMemberStats(params: {
         losses: agg.losses,
         winRate,
         hasData: true,
+        isActive,
       };
     });
 }

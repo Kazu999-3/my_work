@@ -228,7 +228,16 @@ export default function WeeklyStatsAdminPage() {
 
                 return (
                   <tr key={m.discordId || m.name} className="hover:bg-black/[0.02]">
-                    <td className="py-3 px-4 font-medium">{m.name}</td>
+                    <td className="py-3 px-4 font-medium">
+                      <div className="flex items-center gap-2">
+                        <span>{m.name}</span>
+                        {!m.isActive && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/10 text-foreground-muted border border-border">
+                            非アクティブ
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
                         <RankMedalIcon rank={tier} size={20} />

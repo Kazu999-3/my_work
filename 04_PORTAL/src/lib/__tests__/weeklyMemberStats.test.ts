@@ -41,9 +41,10 @@ test('buildWeeklyMemberStats aggregates 7-day stats and marks no-data members', 
     ],
   });
 
-  assert.equal(stats.length, 3);
+  assert.equal(stats.length, 4);
 
   const alice = stats.find((s) => s.name === 'Alice')!;
+  assert.equal(alice.isActive, true);
   assert.equal(alice.hasData, true);
   assert.equal(alice.games, 2);
   assert.equal(alice.wins, 1);
@@ -71,13 +72,17 @@ test('buildWeeklyMemberStats aggregates 7-day stats and marks no-data members', 
   assert.equal(charlie.winRate, null);
   assert.equal(charlie.mmrDelta, null);
   assert.equal(charlie.startMmr, null);
+
+  const inactive = stats.find((s) => s.name === 'Inactive')!;
+  assert.equal(inactive.isActive, false);
+  assert.equal(inactive.hasData, false);
 });
 
 test('sortWeeklyMemberStats sorts by mmr_delta_desc and games_desc', () => {
   const rows = [
-    { name: 'NoData', discordId: null, currentMmr: 1000, startMmr: null, mmrDelta: null, mainLane: null, games: 0, wins: null, losses: null, winRate: null, hasData: false },
-    { name: 'Bob', discordId: null, currentMmr: 1380, startMmr: 1400, mmrDelta: -20, mainLane: 'JG', games: 3, wins: 1, losses: 2, winRate: 33, hasData: true },
-    { name: 'Alice', discordId: null, currentMmr: 1520, startMmr: 1500, mmrDelta: 20, mainLane: 'MID', games: 2, wins: 1, losses: 1, winRate: 50, hasData: true },
+    { name: 'NoData', discordId: null, currentMmr: 1000, startMmr: null, mmrDelta: null, mainLane: null, games: 0, wins: null, losses: null, winRate: null, hasData: false, isActive: true },
+    { name: 'Bob', discordId: null, currentMmr: 1380, startMmr: 1400, mmrDelta: -20, mainLane: 'JG', games: 3, wins: 1, losses: 2, winRate: 33, hasData: true, isActive: true },
+    { name: 'Alice', discordId: null, currentMmr: 1520, startMmr: 1500, mmrDelta: 20, mainLane: 'MID', games: 2, wins: 1, losses: 1, winRate: 50, hasData: true, isActive: true },
   ];
 
   const byDelta = sortWeeklyMemberStats(rows, 'mmr_delta_desc');
@@ -123,4 +128,43 @@ test('buildWeeklyMemberStats filters to NORMAL matches and matches by discord_id
   assert.equal(bob.games, 1);
   assert.equal(bob.wins, 1);
   assert.equal(bob.mmrDelta, 15);
+});
+
+test('buildWeeklyMemberStats includes inactive members and aggregates their 90-day stats', () => {
+  const now = Date.UTC(2026, 11, 20, 0, 0, 0);
+  const sixtyDaysAgo = new Date(now - 60 * 24 * 60 * 60 * 1000).toISOString();
+
+  const stats = buildWeeklyMemberStats({
+    nowMs: now,
+    days: 90,
+    players: [
+      { discord_id: 'd1', name: 'ActiveUser', mmr: 1500, is_active: true },
+      { discord_id: 'd2', name: 'InactiveWithGames', mmr: 1320, is_active: false },
+      { discord_id: 'd3', name: 'InactiveNoGames', mmr: 1100, is_active: false },
+    ],
+    matches: [
+      { id: 'm60', created_at: sixtyDaysAgo, winning_team: 'BLUE', match_type: 'NORMAL' },
+    ],
+    participants: [
+      { match_id: 'm60', player_name: 'InactiveWithGames', player_discord_id: 'd2', team: 'BLUE', mmr_delta: 20 },
+    ],
+  });
+
+  assert.equal(stats.length, 3);
+
+  const active = stats.find((s) => s.name === 'ActiveUser')!;
+  assert.equal(active.isActive, true);
+  assert.equal(active.hasData, false);
+
+  const inactiveWithGames = stats.find((s) => s.name === 'InactiveWithGames')!;
+  assert.equal(inactiveWithGames.isActive, false);
+  assert.equal(inactiveWithGames.hasData, true);
+  assert.equal(inactiveWithGames.games, 1);
+  assert.equal(inactiveWithGames.wins, 1);
+  assert.equal(inactiveWithGames.mmrDelta, 20);
+  assert.equal(inactiveWithGames.startMmr, 1300);
+
+  const inactiveNoGames = stats.find((s) => s.name === 'InactiveNoGames')!;
+  assert.equal(inactiveNoGames.isActive, false);
+  assert.equal(inactiveNoGames.hasData, false);
 });
