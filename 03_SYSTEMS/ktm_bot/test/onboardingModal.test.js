@@ -8,10 +8,11 @@ import {
   shouldFallbackToIntroWatcher,
 } from '../src/services/onboardingModal.js';
 import {
-  handleSetupOnboardingCommand,
   handleOnboardingButton,
   handleOnboardingModalSubmit,
 } from '../src/handlers/onboarding.js';
+import { getWelcomeComponents } from '../src/ui/embeds.js';
+import { COMMAND_DEFINITIONS, validateCommandDefinitions } from '../src/commandDefinitions.js';
 
 // ボタン・Modalビルダーの検証
 const components = buildOnboardingEntryComponents();
@@ -41,14 +42,19 @@ assert.equal(shouldFallbackToIntroWatcher(null), true);
 assert.equal(shouldFallbackToIntroWatcher({ onboarding_completed: true }), false);
 assert.equal(shouldFallbackToIntroWatcher({ riot_id: 'A#JP1', main_lane: 'JG' }), false);
 
-// /setup-onboarding 権限チェック（非管理者は拒否）
-const nonAdminRes = await handleSetupOnboardingCommand(
-  { member: { user: { id: 'non-admin' }, permissions: '0' }, channel_id: 'ch-1' },
-  { ADMIN_USER_IDS: 'admin-1' },
+// /welcome パネルに参加登録ボタンが相乗りしていること
+const welcomeRows = getWelcomeComponents('https://example.com');
+const hasOnboardingBtn = welcomeRows.some((row) =>
+  row.components?.some((c) => c.custom_id === ONBOARDING_BUTTON_CUSTOM_ID),
 );
-const nonAdminBody = await nonAdminRes.json();
-assert.equal(nonAdminBody.type, 4);
-assert.equal(nonAdminBody.data.flags, 64);
+assert.equal(hasOnboardingBtn, true);
+
+// /setup-onboarding がコマンド定義から削除されていること
+assert.equal(
+  COMMAND_DEFINITIONS.some((d) => d.name === 'setup-onboarding'),
+  false,
+);
+assert.deepEqual(validateCommandDefinitions(), []);
 
 // ボタン押下 -> Modal 返却
 const btnRes = handleOnboardingButton({ data: { custom_id: ONBOARDING_BUTTON_CUSTOM_ID } });

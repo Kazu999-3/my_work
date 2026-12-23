@@ -1,30 +1,10 @@
 import {
   ONBOARDING_BUTTON_CUSTOM_ID,
   ONBOARDING_MODAL_CUSTOM_ID,
-  buildOnboardingEntryComponents,
   buildOnboardingModalPayload,
   parseOnboardingModalSubmission,
 } from '../services/onboardingModal.js';
-import { fetchPortalAPI, patchInteractionResponse, sendDiscordMessage } from '../utils/api.js';
-import { getAdminDiscordIds } from '../utils/recruitPermission.js';
-
-const ADMINISTRATOR_PERMISSION = 0x8n;
-
-function isAdminMember(interaction, env) {
-  const userId = interaction.member?.user?.id || interaction.user?.id;
-  if (userId && getAdminDiscordIds(env).includes(userId)) {
-    return true;
-  }
-  const permsRaw = interaction.member?.permissions;
-  if (permsRaw) {
-    try {
-      return (BigInt(permsRaw) & ADMINISTRATOR_PERMISSION) === ADMINISTRATOR_PERMISSION;
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
+import { fetchPortalAPI, patchInteractionResponse } from '../utils/api.js';
 
 function getModalFieldValue(interaction, customId) {
   const rows = interaction.data?.components || [];
@@ -33,52 +13,6 @@ function getModalFieldValue(interaction, customId) {
     if (comp) return comp.value || '';
   }
   return '';
-}
-
-/**
- * 管理者用 /setup-onboarding コマンド:
- * 実行チャンネルに案内文＋参加登録ボタンを投稿する
- */
-export async function handleSetupOnboardingCommand(interaction, env) {
-  if (!isAdminMember(interaction, env)) {
-    return Response.json({
-      type: 4,
-      data: {
-        content: '⚠️ このコマンドは管理者のみ実行できます。',
-        flags: 64,
-      },
-    });
-  }
-
-  const channelId = interaction.channel_id;
-  const content = [
-    '🎮 **KTM LoL部 参加登録**',
-    '下のボタンから **Riot ID（例: Player#JP1）** と **希望レーン** を登録してください。',
-    '※ 従来の自己紹介チャンネルへの手打ち投稿も引き続き利用できます。',
-  ].join('\n');
-
-  const res = await sendDiscordMessage(env.DISCORD_TOKEN, channelId, {
-    content,
-    components: buildOnboardingEntryComponents(),
-  });
-
-  if (!res?.ok) {
-    return Response.json({
-      type: 4,
-      data: {
-        content: '❌ 案内パネルの投稿に失敗しました。Botのチャンネル投稿権限を確認してください。',
-        flags: 64,
-      },
-    });
-  }
-
-  return Response.json({
-    type: 4,
-    data: {
-      content: `✅ <#${channelId}> に参加登録パネルを投稿しました。`,
-      flags: 64,
-    },
-  });
 }
 
 /**

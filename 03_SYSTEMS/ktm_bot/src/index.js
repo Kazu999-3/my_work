@@ -9,7 +9,7 @@ import { refreshRecruitEntryPanel } from './utils/recruitEntryPanel.js';
 import { reopenAdhocRecruitment } from './handlers/jobs/maintenance.js';
 import { notifyAdminError } from './utils/alert.js';
 import { checkPendingIntros } from './handlers/jobs/introWatcher.js';
-import { handleSetupOnboardingCommand, handleOnboardingButton, handleOnboardingModalSubmit } from './handlers/onboarding.js';
+import { handleOnboardingButton, handleOnboardingModalSubmit } from './handlers/onboarding.js';
 
 
 // シークレット命名統一（指示文45）: 新名優先で正規化（DISCORD_TOKEN は次回更新までフォールバック維持）
@@ -292,9 +292,6 @@ export default {
         }
         if (name === 'welcome') {
           return await handleWelcomeCommand(interaction, context, ctx);
-        }
-        if (name === 'setup-onboarding') {
-          return await handleSetupOnboardingCommand(interaction, context);
         }
       }
 
