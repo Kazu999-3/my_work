@@ -1,0 +1,480 @@
+---
+title: "KTM Portal（04_PORTAL）詳細設計書"
+status: experimenting
+source_type: empirical
+published_at: 2026-12-23
+captured_at: 2026-12-23
+verified_at: 2026-12-23
+tags: [KTM, Portal, NextJS, Supabase, Architecture, Design, SSoT]
+---
+
+# KTM Portal（`04_PORTAL`）詳細設計書
+
+本書は、プロジェクト全体設計書（正本：[`KTM_DESIGN.md`](../../02_FACTORY/KTM_DESIGN.md)）の配下に位置する **KTM Portal（`04_PORTAL`）の個別設計書** である。
+実コード（`04_PORTAL/src/**`、`04_PORTAL/package.json`、`04_PORTAL/vercel.json`、`04_PORTAL/next.config.ts`）および確定運用記録（`03_SYSTEMS/docs/secrets-ledger.md`、`02_FACTORY/DAILY_LOG.md`）から確認できた仕様のみを記載し、推測による補完は行わない。
+
+> **更新ルール**: 画面・API・認証・Supabaseテーブル・決定事項を変更した場合は、必ず実コードと突合して本書を更新し、全体構成に影響する変更は [`KTM_DESIGN.md`](../../02_FACTORY/KTM_DESIGN.md) へも同期する。
+
+---
+
+## 1. 概要（役割、技術構成、デプロイ）
+
+### 1.1 位置づけと役割
+
+- **上位正本**: [`02_FACTORY/KTM_DESIGN.md`](../../02_FACTORY/KTM_DESIGN.md)（プロジェクト全体設計書）
+- **ミッション**: Discord コミュニティ「KTM」（98名・うちゴールド以下55名）の **公式Web基盤**。最上位KPIである **中初級者（ゴールド以下）の離脱防止・定着** と、週末（土日 21:00）定期カスタムの公平かつ円滑な運営を支える。
+- **担当コアプロダクト**: 7大コアプロダクトのうち、**①バランサー**・**②MMR** を主担当とし、加えて名簿・戦績・師弟マッチング（教えて先輩）・カジノ・オンボーディング個別案内・運営状況可視化を提供する。
+
+### 1.2 技術構成と境界ルール
+
+| 項目 | 仕様・実測値 | 出典ファイル |
+| :--- | :--- | :--- |
+| **フレームワーク** | Next.js `16.4.6`（App Router / Turbopack）、React `19.2.8`、TypeScript（`strict: true`） | `04_PORTAL/package.json`, `tsconfig.json` |
+| **スタイリング / UI** | Tailwind CSS `^4`、`lucide-react`、`framer-motion`、`canvas-confetti` | `04_PORTAL/package.json` |
+| **可視化 / Markdown** | `recharts`（動的読込で初回JS削減）、`react-markdown` + `remark-gfm` | `04_PORTAL/package.json`, `player/[id]/page.tsx` |
+| **データ / バリデーション** | `@supabase/supabase-js`（PostgreSQL + Realtime）、`zod` | `04_PORTAL/package.json` |
+| **通知 / PWA** | `web-push`（VAPID Web Push）、`manifest.webmanifest` + Service Worker（`PwaRegister`） | `04_PORTAL/src/app/layout.tsx`, `api/push/send/route.ts` |
+| **セキュリティヘッダ** | `X-Frame-Options: DENY`、`CSP: frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin` | `04_PORTAL/next.config.ts` |
+| **境界ルール（厳守）** | **`04_PORTAL` 外のファイルを `import` しない**。共有JSON（`ktm_tiers.json` 等）は `04_PORTAL/src/shared/` に自己完結して保持する（Vercelビルド時の `Module not found` 防止） | `04_PORTAL/next.config.ts`（`turbopack.root`）, `01_INTEL/NEXUS_INDEX.md` |
+
+### 1.3 デプロイ・実行基盤
+
+- **ホスティング**: Vercel プロジェクト **`my-work-8jbd`**（本番URL: `https://my-work-8jbd.vercel.app`）
+- **Root Directory**: `04_PORTAL`
+- **実行リージョン**: `hnd1`（東京リージョン、`04_PORTAL/vercel.json`）
+- **定期実行（Vercel Cron）**: **`crons: []`（全廃済み）**。Vercel無料枠（Fluid Active CPU 4時間/月）保護のため、定期ジョブは GitHub Actions（`.github/workflows/portal-weekly-crons.yml` 手動実行維持）や Cloudflare Workers（`ktm_bot`）、Supabase `pg_cron` へ退避済み。
+
+```mermaid
+flowchart LR
+    User["ブラウザ / PWA (一般・管理者)"] -->|"HTTPS"| Vercel["Vercel: my-work-8jbd (root: 04_PORTAL / hnd1)"]
+    Bot["ktm_bot (Cloudflare Workers)"] -->|"x-bot-secret"| Vercel
+    Cron["GitHub Actions / Supabase pg_cron"] -->|"CRON_SECRET"| Vercel
+
+    subgraph Portal["04_PORTAL (Next.js 16 App Router)"]
+        Proxy["src/proxy.ts (/admin*, /api/admin*, /ktm-admin* のみ)"]
+        UI["18画面 (App Router UI)"]
+        API["Route Handlers (/api/*)"]
+        Shared["src/shared/*.json (外部import禁止)"]
+    end
+
+    Vercel --> Portal
+    Proxy -->|"管理パスのみ通過"| UI
+    Proxy -->|"管理APIのみ通過"| API
+    Vercel -->|"matcher対象外は各ルート個別認証"| API
+    API <-->|"Service Role / RPC"| Supabase[("Supabase PostgreSQL + Realtime")]
+    API <-->|"Account/League/Match API"| Riot["Riot Games API (Asia)"]
+    API <-->|"OAuth2 / REST v10 / Webhook"| Discord["Discord API"]
+    API -->|"VAPID"| Push["Web Push 配信"]
+    API -->|"比較・深掘り分析"| Gemini["Gemini API"]
+```
+
+### 1.4 必須環境変数一覧（Vercel `my-work-8jbd` / `04_PORTAL`）
+
+環境変数の全体台帳（正本）は [`03_SYSTEMS/docs/secrets-ledger.md`](../../03_SYSTEMS/docs/secrets-ledger.md) を参照する。**本書・台帳ともにシークレットの値は一切記載しない。**
+
+| カテゴリ | 環境変数名 | 公開範囲 | 必須度 | 主な用途・参照箇所 |
+| :--- | :--- | :---: | :---: | :--- |
+| **Supabase** | `NEXT_PUBLIC_SUPABASE_URL` | ブラウザ可 | **必須** | Supabase プロジェクトURL（`supabaseClient.ts` / `supabaseAdmin.ts`） |
+| **Supabase** | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ブラウザ可 | **必須** | クライアント参照・Realtime用 anon キー |
+| **Supabase** | `SUPABASE_SERVICE_ROLE_KEY` | サーバー専用 | **必須** | サーバー側RLSバイパス書き込み用（`supabaseAdmin.ts`）。未設定時は anon にフォールバックし管理書き込みが全滅するため本番必須 |
+| **認証** | `ADMIN_SESSION_SECRET` | サーバー専用 | **必須** | `admin_session` および `ktm_user_session` の HMAC-SHA256 署名・検証鍵（`proxy.ts` / `adminSession.ts` / `userSession.ts`） |
+| **認証** | `ADMIN_PASSWORD` | サーバー専用 | フォールバック | パスワードログイン廃止後も `ADMIN_SESSION_SECRET` 未設定時のフォールバック署名鍵・緊急時手元トークン生成用として残存 |
+| **認証** | `ADMIN_DISCORD_IDS` | サーバー専用 | 推奨 | 管理者許可 Discord ID（カンマ区切り）。未設定時はオーナーID（`697220229964759130`）のみ管理者扱い |
+| **認証** | `DISCORD_CLIENT_ID` *(または `NEXT_PUBLIC_DISCORD_CLIENT_ID`)* | ブラウザ可 | 推奨 | Discord OAuth2 クライアントID（未設定時はコード内既定値を使用） |
+| **認証** | `DISCORD_CLIENT_SECRET` | サーバー専用 | **必須** | Discord OAuth2 トークン交換用（`/api/auth/discord/callback`） |
+| **内部連携** | `PORTAL_BOT_SECRET` | サーバー専用 | **必須** | `ktm_bot`・GitHub Actions からの `x-bot-secret` 認証（`botAuth.ts`）。未設定時は全拒否（fail-open廃止済み） |
+| **内部連携** | `CRON_SECRET` | サーバー専用 | **必須** | GitHub Actions・Supabase `pg_cron` からの認証。`proxy.ts`/`verifyAdminSession` 系は `x-cron-secret`、`/api/cron/*` は `Authorization: Bearer`、`/api/push/send`・`/api/onboarding/process-intro` は両方対応（詳細は第6.1節） |
+| **内部連携** | `BOT_TRIGGER_KEY` / `BOT_WORKER_URL` | サーバー専用 | 連携時必須 | Portal から `ktm_bot`（Cloudflare Worker）を呼び出すバックアップ等のトリガー認証・接続先 |
+| **内部連携** | `GITHUB_ACTIONS_TOKEN` | サーバー専用 | 連携時必須 | `src/lib/edgeTask.ts` 等からの GitHub Actions ディスパッチ用 |
+| **Discord** | `DISCORD_BOT_TOKEN` | サーバー専用 | **必須** | 個別案内チャンネル監視・一斉連絡・ロール同期・フォーラムスレッド作成 |
+| **Discord** | `DISCORD_GUILD_ID` | サーバー専用 | **必須** | KTM Discord サーバー ID |
+| **Discord** | `DISCORD_KTM_WEBHOOK_URL` | サーバー専用 | **必須** | 試合結果・カジノ高額当選・エラー等の Discord 通知 Webhook（Prod / Preview で分離管理） |
+| **外部API** | `RIOT_API_KEY` | サーバー専用 | **必須** | Riot Games API（PUUID/ランク同期、`/analyzer` 戦績取得） |
+| **外部API** | `GEMINI_API_KEY` | サーバー専用 | **必須** | `/analyzer` の深掘り・2人比較AI分析 |
+| **外部API** | `RIOT_GAME_NAME` / `RIOT_TAG_LINE` | サーバー専用 | 任意 | `/api/analyzer/deep-intel` 等でプレイヤー未指定時のオーナー Riot ID 既定値 |
+| **Web Push** | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | ブラウザ可 | **必須** | ブラウザ側 Push 購読登録用 VAPID 公開鍵 |
+| **Web Push** | `VAPID_PRIVATE_KEY` | サーバー専用 | **必須** | `web-push` 配信署名用 VAPID 秘密鍵（`/api/push/send`） |
+| **Web Push** | `VAPID_SUBJECT` | サーバー専用 | 推奨 | VAPID サブジェクト（未設定時は `mailto:admin@ktm.local`） |
+| **試作** | `REPLAY_PATHS_VIEW_KEY` | サーバー専用 | 任意 | `/replay-paths` 合言葉認証（未設定時は既定文字列。機能自体が削除候補） |
+
+---
+
+## 2. 画面一覧と役割（一般/管理者、モバイル下部ナビ4件）
+
+### 2.1 共通レイアウト・ナビゲーション構造
+
+- **ルートレイアウト（`src/app/layout.tsx`）**: `ThemeProvider`（既定ライトテーマ、FOUC防止スクリプト内蔵）、`PwaRegister`、`Toaster`、`OfflineNotifier`、`ApiErrorWatcher`、`Sidebar`、`BackButton`、`BackToTop` を全画面共通で配置。
+- **デスクトップサイドバー（`src/components/Sidebar.tsx`）**: 折りたたみ対応（`localStorage: sovereign_sidebar_collapsed`）。`main` / `play`（カスタムで遊ぶ）/ `records`（みんなの記録）/ `social`（交流）/ `help`（困ったとき）/ `admin`（管理者のみ）の6グループで構成。下部に `UserAuthWidget`（Discordログイン・コイン残高・デイリーボーナス `+100` ワンタップ受取）および管理者ログイン時のみ `PushOptIn` を表示。
+- **カスタム内サブナビ（`CustomSubNav`）**: `/balancer`・`/balancer/record`・`/history`・`/festival/pick` 上部で相互切替可能。
+- **モバイル下部ナビ（4件固定＋メニューボタン）**:
+  - 固定4項目: **①ホーム（`/`）**、**②カスタム（`/balancer`、`/history`・`/festival` 配下もアクティブ判定）**、**③教えて先輩（`/mentorship`、未マッチ後輩数バッジ付き）**、**④マイページ（`/mypage`）**
+  - 右端に **「メニュー」ボタン** を配置し、押下で全機能ボトムシートドロワーを展開。
+  - 下スクロールで自動退避・上スクロールで即時復帰するスマート退避機能を搭載。
+
+```mermaid
+flowchart TD
+    Layout["RootLayout + Sidebar.tsx"]
+    Layout --> MobileNav["モバイル下部ナビ (4件 + メニュー)"]
+    MobileNav --> M1["ホーム (/)"]
+    MobileNav --> M2["カスタム (/balancer)"]
+    MobileNav --> M3["教えて先輩 (/mentorship)"]
+    MobileNav --> M4["マイページ (/mypage)"]
+    MobileNav --> Drawer["メニュー (全機能ドロワー)"]
+
+    Layout --> Groups["画面グループ (全18画面)"]
+    Groups --> General["一般向け (13画面)"]
+    Groups --> Admin["管理者向け (3画面)"]
+    Groups --> Auth["認証・試作 (2画面)"]
+
+    General --> G1["/ , /mypage , /player , /player/[id]"]
+    General --> G2["/balancer , /balancer/record , /history , /festival/pick"]
+    General --> G3["/leaderboard , /casino , /casino/rules , /mentorship , /guide"]
+    Admin --> A1["/ktm-admin , /ktm-admin/weekly-stats , /analyzer"]
+    Auth --> Au1["/login , /replay-paths (削除候補)"]
+```
+
+### 2.2 全18画面一覧
+
+| # | URL（ディレクトリ） | 区分 | 対象 | ナビグループ | 主な役割・仕様 |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| 1 | `/`（トップ） | 一般 | 全員 | `main` / モバイル | ポータル玄関口。次回カスタム開催状況カード（土日21:00・MMR1450帯内訳案内）、4大機能カード（マイページ・教えて先輩・バランサー・カジノ）、サブ機能グリッド、下部固定参加CTA |
+| 2 | `/mypage` | 一般 | ログイン | `main` / モバイル | 本人設定・カルテの入口。`/api/player/preferences` を取得し、ログイン済みなら `/player/[name]?tab=[tab]` へ自動リダイレクト、未ログインならDiscordログイン案内を表示 |
+| 3 | `/player` | 一般 | 全員 | — | プレイヤー一覧インデックス。サーバー側で `/leaderboard?tab=roster` へ即時リダイレクト |
+| 4 | `/player/[id]` | 一般 | 全員 | `main`（`/player/*`） | プレイヤー詳細カルテ（他者閲覧・本人設定共用）。サマリー・分析（全レーン重ね合わせMMR推移グラフ・Hextech5軸レーダー）・ソロQ・相性/ライバル・履歴・設定（希望/NGレーン・格上許可・デイリー受取・師弟進捗）の6タブ構成 |
+| 5 | `/balancer` | 一般 | 全員 | `play` / モバイル | チーム分けバランサー。参加者名簿、MMR1450基準の2帯編成、格差診断、ハンデ指定、BO3管理、お祭りシャッフル、チーム分け結果モーダル、進行中試合表示、管理者向けVC管理・MMR整合性確認 |
+| 6 | `/balancer/record` | 一般 | 全員 | `play`（一体導線） | 試合結果記録画面。`/balancer` の進行中試合（`pending_id`）を引き継ぎ、スクショOCR（D&D・`Ctrl+V` 貼り付け対応＋クラウドエイリアス学習）または手動入力で10名スタッツ・勝敗・試合時間・最終戦フラグを登録 |
+| 7 | `/history` | 一般 | 全員 | `play` | 過去の試合履歴閲覧。管理画面と共用の `MatchHistoryPanel` を配置し、プレイヤー/勝敗/ロール/公式・お祭りフィルタとMMR内訳・与ダメージバーを表示 |
+| 8 | `/festival/pick` | 一般 | 全員 | `play` | お祭りピック＆少人数ドラフト。地域・ロール・クラス・縛りテーマ絞り込み、除外トグル、2〜10人ドラフト、5v5大会ドラフトモーダル、日曜お題モーダル、設定共有URL・キャプチャプレビュー |
+| 9 | `/leaderboard` | 一般 | 全員 | `records` | 順位表＆名簿。ロール別MMRランキング、メンバー名簿（`RosterPanel`）、デュオ・チーム相性（`SynergyPanel`）、メタ統計、勝率の5タブ構成 |
+| 10 | `/casino` | 一般 | ログイン（閲覧可） | `records` | カジノ総合ハブ。カスタム勝敗予想ベット、ミニゲーム4種（スロット・バカラ・ブッシュスカウト・Plinko）、ショップ（チケット購入・発動宣言・スクラッチ）、チップ送金、デイリーおみくじ・破産救済、コイン長者番付 |
+| 11 | `/casino/rules` | 一般 | 全員 | `records`（`/casino`内） | カジノ全ゲームのルール・配当・当選確率・実測RTP公開ページ（静的キャッシュ `revalidate = 86400`） |
+| 12 | `/mentorship` | 一般 | 全員 | `social` / モバイル | 教えて先輩！掲示板（`MentorshipHubPanel`）。後輩・先輩プロフィール登録/検索、引き受け・相談申請、シークレットお見合い便回答、成立ペア管理、フォーラムスレッド作成、成長カルテ |
+| 13 | `/guide` | 一般 | 全員 | `help` | 総合使い方ガイド。クイックスタート・公式ルール＆特殊マッチ・Discord Bot使い方・ポータル機能ガイドの4タブ＋ヘッダー内Riot ID戦績検索 |
+| 14 | `/login` | 認証 | 管理者 | — | 管理認証ページ。**Discord管理者アカウントログイン専用**（パスワード入力欄は2026-10-19に廃止）。認証済みなら `returnTo`（既定 `/ktm-admin`）へ遷移 |
+| 15 | `/ktm-admin` | 管理者 | 管理者 | `admin` | コミュニティ管理ダッシュボード。5タブ（`players`: 名簿編集 / `history`: 戦績履歴・編集 / `onboarding`: 個別案内 / `ops`: 運営状況 / `paths`: 道筋・試作[削除候補]）＋別ページ `/ktm-admin/weekly-stats`・外部リンク（パイロット管制塔） |
+| 16 | `/ktm-admin/weekly-stats` | 管理者 | 管理者 | `admin`（`/ktm-admin`内） | メンバー成績・MMR増減一覧。期間切替（1週間/2週間/1ヶ月/3ヶ月）、MMR増減順ソート、データなしメンバー非表示、非アクティブバッジ表示 |
+| 17 | `/analyzer` | 管理者 | 管理者 | `admin` | LoLディープアナライザー。Riot API（最大35試合）＋Gemini AIによる単体プレイヤー深掘り分析（4タブ：概要/チャンプ/セッション/心理）および2人直接比較モード（`PlayerCompareView`） |
+| 18 | `/replay-paths` | 試作 | 管理者/鍵保持者 | `admin` | リプレイ道筋マップ（専用キー認証 `ktm_replay_view_key`＋`ReplayPathsPanel`）。**不要・削除候補** |
+
+---
+
+## 3. 主要機能
+
+### 3.1 バランサー（`/balancer`・`/balancer/record`）
+
+- **2帯制ロビー編成（`src/lib/balancer/tierBand.ts`）**: 代表MMR **`1450`** を境界に上位帯（`UPPER`）・下位帯（`LOWER`）を判定。
+  - **格上繰り上げ（`tier_promotion_pref`）**: `mix_ok`（優先繰り上げ） / `fill_only`（既定・穴埋め時のみ） / `never`（上の帯NG：上位帯編成から厳格保護で除外）。
+  - **格下サポート（`allow_lower_support`）**: `src/lib/balancer/tierBand.ts` 冒頭仕様コメント（SPEC 10）では「責任者フラグ `allow_lower_support` ON の上位帯プレイヤーのみ可」と記載されている一方、実コード（`buildTierBandLobbies` の `supportCandidates`）では **`allow_lower_support` 設定に関係なく上位帯全員を中初級ベース卓の補充候補**としている。オフレーン制限（MMR `1450〜1549` は第1希望以外 `NON_PRIMARY`、MMR `1550` 以上は第1・第2希望以外の完全オフロール限定 `STRICT_OFFROLE`）は実装維持。仕様と実装の食い違いは第8.2節の未決事項として統一判断待ち。
+- **公平チーム分け＆格差診断**: 参加10名〜100名（CPU保護上限）を受け付け、レーン別MMR最適化＋希望レーン考慮で複数提案を生成（`/api/balancer`）。対面格差 `GAP_THRESHOLD = 250` を超える外れ値を警告し、ハンデ参加時は計算上 `-150`（またはカスタム値）を差し引く。
+- **進行中試合連携＆結果記録（一体運用）**: 確定したチーム分けを `edge_tasks`（`task_type: 'balancer_pending'`、有効期限3時間）へ保存し、`/balancer/record?pending_id=...` とカジノ勝敗予想の両方へ自動連携する。記録画面はスクショのOCR自動解析と学習済みエイリアス同期（`/api/admin/ocr-aliases`）を備え、確定後は `/api/match/record` がバリデーション→MMR計算→DB永続化（二重記録防止シグネチャ付き）→コイン/ベット/JP精算→Discord Webhook・VCクリア・Push通知を一括実行し、`sessionStorage`（`ktm_last_match_result`）経由で `/balancer` へ直前結果サマリーを表示する。
+
+### 3.2 MMR（実力評価・整合性・ランクアイコン）
+
+- **初期MMRテーブル（`src/lib/mmr.ts` `RANKS`）**: `IRON: 1100` / `UNRANKED: 1200` / `BRONZE: 1250` / `SILVER: 1350` / `GOLD: 1500` / `PLATINUM: 1650` / `EMERALD: 1800` / `DIAMOND: 2000` / `MASTER: 2200` / `GRANDMASTER: 2400` / `CHALLENGER: 2600`（全ティア一意）。
+- **レーン別＆総合MMR計算**: `TOP` / `JG` / `MID` / `ADC` / `SUP` の5レーン別MMRと総合MMRを管理。試合ごとの増減内訳（ベース勝敗・ELO格上/格下補正・高勝率補正・KDAボーナス・対面減衰・プレースメント `×1.5`・18分未満早期投了緩和 `-50%`）を算出し、お祭り試合（`EXHIBITION` / `EVENT`）は変動0で保護する。
+- **整合性監視＆全試合再計算**: `/api/mmr/check-integrity` で現在値と全履歴累積値のズレを検知し、`IntegrityStatus` から `/api/mmr/rebuild`（`performFullMmrRebuild`）を実行して全プレイヤーのMMRを復元する。試合編集（`PUT /api/admin/match/[id]`）やお祭りトグル切替時にも自動でリビルドが走る。
+- **ランクアイコン表示（`src/components/RankMedalIcon.tsx`）**: `IRON`〜`DIAMOND` の7ティアは Discord カスタム絵文字画像（`cdn.discordapp.com/emojis/*.webp?size=48`）を表示し、絵文字未設定の `MASTER` / `GRANDMASTER` / `CHALLENGER` / `UNRANKED` は既存SVGメダルへフォールバックする。
+
+### 3.3 カジノ（`/casino`・`/casino/rules`）
+
+- **勝敗予想（パリミュチュエル方式）**: `/balancer/pending` の進行中試合に対し、Discordチーム発表時刻（`announcedAt`）から **15分間（`BET_DEADLINE_MINUTES`）** ベットを受け付ける。オッズは改ざん防止のためサーバー側（`POST /api/bet`）で再計算し、未精算ベットは `edge_tasks`（`task_type: 'custom_bet'`）で管理、試合記録時に自動精算される。
+- **コイン配布・経済制御**:
+  - デイリーおみくじ（`PUT /api/bet` `type: 'daily'`、サイドバー・マイページからも受取可能）、月1回の破産救済保険（`type: 'rescue'`）、チップ送金（`/api/bet/tip`）。
+  - **ミニゲーム**: スロット（`/api/bet/slot`）、バカラ、ブッシュ・スカウト（Mines）、ジグスPlinko、スクラッチくじ。すべての確率・実測RTP（200万回試行・解析値）を `/casino/rules` で公開。
+  - **ショップ＆ジャックポット**: ショップ購入（`/api/bet/shop`）と次回試合でのアイテム発動Discord宣言（`/api/bet/shop/announce`）。ジャックポット金庫（`ktm_settings` キー `casino_jackpot_pool`）は積立上限 `JACKPOT_CAP = 5000`・払い出し後リセット `0` に是正済み。全増減を `coin_transactions` 台帳へ記録（`src/lib/coinLedger.ts`）。
+
+### 3.4 師弟（教えて先輩：`/mentorship`）
+
+- **プロフィール＆掲示板**: 後輩（`PUPIL`）と先輩（`MENTOR`、最大受入人数 `max_pupils` 1〜10）のカードを登録・検索・フィルタリング（`/api/mentorship/profiles`）。後輩の募集カードには鮮度ラベル・期限管理を適用し、初回プロフィール登録でコインボーナスを進呈。
+- **マッチング＆シークレットお見合い便**:
+  - 後輩からの申請・先輩からの引き受けに加え、管理者限定の相性マッチング「シークレットお見合い便」（`/api/mentorship/matchmaker`）を提供。片方が見送っても相手に通知されない非公開ルールを採用。
+  - ペア成立時に Discord フォーラム専用スレッドを作成可能。師弟・お見合い通知はDMではなく本人の **個別案内チャンネル** へ送信する。
+- **継続支援＆バッジ**: 結成から7日経過またはカスタム3戦消化で中間チェックイン（成長カルテ）を記録。サイドバーは5分おきに未マッチ後輩数（`status=OPEN&roleType=PUPIL`）をポーリングしてバッジ表示する。
+
+### 3.5 メンバー成績（`/ktm-admin/weekly-stats`）
+
+- **期間選択集計**: `/api/admin/weekly-stats?days=7|14|30|90` により、直近1週間・2週間・1ヶ月・3ヶ月の公式試合実績とMMR増減を集計（`src/lib/weeklyMemberStats.ts`）。
+- **表示仕様**: APIは `is_active` の状態に関わらず全メンバーの集計結果を返し、UI側で **`m.hasData === true`（期間内に出場あり）のメンバーのみ** に絞り込んで表示する（データなしユーザーは非表示）。ヘッダーの対象人数表示も絞り込み後の件数（`sortedMembers.length`）に統一し、`!m.isActive` のメンバーには「非アクティブ」バッジを付与する。
+
+### 3.6 個別案内（`/ktm-admin?tab=onboarding`）
+
+- **チャンネル監視（`src/lib/onboardingChannels.ts`）**: メンバーごとのプライベート案内チャンネル（`🔒・{名前}-案内`）一覧を Discord API から取得し、`onboarding_channel_state` テーブルの `last_message_id` と差分比較する。変化したチャンネルのみ最新メッセージを取得することで API 負荷を最小化しつつ、本人発言の新着を検知して管理者へ Push 通知する。
+- **一斉連絡＆絞り込み（`OnboardingChannelsPanel.tsx`）**: 未読・要返信・未出場の新しい人（`newNoPlay`）・初参加して2回目がまだ（`firstTimeOnly`）・休眠常連・次回募集未参加/対面不足ロール等で絞り込み、定型文テンプレートから個別メンション付きで一斉送信できる。直近4日以内のカスタム募集案内（`last_custom_nudge_at`）を検知し再送を防止する。
+- **自己紹介取り込み**: `/api/onboarding/process-intro` により `#📝自己紹介` から未処理メンバーの名簿登録・ロール付与・個別案内部屋開通を実行可能（Botの `/welcome` 参加登録ボタンと併用中）。
+
+### 3.7 Riotエラー修正（`/ktm-admin` 名簿タブ内 `RiotErrorPanel`）
+
+- **エラー検出と個別修正フロー（`useRosterSync.ts` / `RiotErrorPanel.tsx`）**:
+  1. Discord同期後または単体/部分Riot同期（`/api/admin/riot-sync`、5人または8人チャンク直列実行）で「Riot IDが存在しない」「PUUIDが見つからない」等のエラーが発生したプレイヤーを `RiotErrorPanel` へ一覧表示。
+  2. 管理者が正しい `Name#TAG` を入力し「保存して再同期」を押下。
+  3. `/api/admin/players/save`（サービスロール）で `ign` を保存 → `/api/admin/riot-sync`（`playerIds: [id]`）で1名のみ即時再同期 → 成功時は自動で `/api/mmr/rebuild` を実行しMMRのズレを防止。
+- **Riot API耐障害性（`src/lib/riot.ts`）**: コピペ由来の不可視文字を除去する `stripInvisibleChars`、429発生時に `Retry-After` を尊重して最大2回（上限15秒）リトライする `fetchWithRateLimitRetry`、およびレート制限を上位へ識別伝播させる `RiotRateLimitError` を実装。
+
+```mermaid
+flowchart LR
+    Intro["Discord /welcome 登録 or 自己紹介"] -->|"x-bot-secret"| UpdatePuuid["/api/player/update-puuid"]
+    UpdatePuuid --> Players[("ktm_players")]
+    RiotErr["RiotErrorPanel (管理画面)"] -->|"ign修正保存 + 単体再同期"| RiotSync["/api/admin/riot-sync"]
+    RiotSync <-->|"429リトライ付"| RiotAPI["Riot API"]
+    RiotSync --> Players
+
+    Players --> Balancer["/balancer -> /api/balancer"]
+    Balancer -->|"3h保持"| Pending[("edge_tasks: balancer_pending")]
+    Pending --> Casino["/casino (15分締切ベット)"]
+    Pending --> Record["/balancer/record -> /api/match/record"]
+    Record --> Matches[("ktm_matches / ktm_match_participants")]
+    Record --> Coins[("coin_transactions")]
+    Record --> Players
+    Matches --> Weekly["/ktm-admin/weekly-stats"]
+    Matches --> History["/history & 管理画面 (共用MatchHistoryPanel)"]
+```
+
+---
+
+## 4. API一覧（主要なもの）
+
+実コードから確認した主要 Route Handlers（`04_PORTAL/src/app/api/**`）。
+
+| カテゴリ | エンドポイント | Method | 認証要件 | 主な役割 |
+| :--- | :--- | :--- | :--- | :--- |
+| **認証** | `/api/auth/discord` | `GET` | なし | Discord OAuth2 開始（state nonce発行・Cookie保存） |
+| **認証** | `/api/auth/discord/callback` | `GET` | OAuth state | トークン交換・`ktm_players`照合/自動作成・`ktm_user_session`（管理者なら`admin_session`も）発行 |
+| **認証** | `/api/auth/me` | `GET` | `ktm_user_session` | 現在ログイン中ユーザーの最新残高・ランク・デイリー受取状況・管理者判定を返却 |
+| **認証** | `/api/auth/verify` | `POST` | 管理者Cookie / `x-cron-secret` | 管理者セッション有効性検証（`verifyAdminSession`） |
+| **認証** | `/api/auth/logout` | `POST` | なし | `ktm_user_session` Cookie破棄（※現行は `admin_session` を未破棄。第6.3節・第8.2節参照） |
+| **認証** | `/api/auth/login` | `POST` | — | **廃止済み（HTTP 410 Gone）**（パスワードログイン撤去） |
+| **バランサー** | `/api/balancer` | `POST` | なし（上限100名） | 参加者の帯別・レーン別MMR最適化チーム分け提案生成 |
+| **バランサー** | `/api/balancer/pending` | `GET` / `POST` | `POST`: ログイン/管理者 | 確定済み進行中チーム分けの保存・取得（`edge_tasks` 3時間TTL） |
+| **試合・履歴** | `/api/match/record` | `POST` | ブラウザ可 / Botは`x-bot-secret` | 試合結果登録、MMR・コイン・ベット・JP精算、Discord/Push通知（`dry_run`対応） |
+| **試合・履歴** | `/api/match/history` | `GET` | なし | 過去の試合履歴一覧取得（`limit`ページング対応） |
+| **試合・履歴** | `/api/admin/match/[id]` | `PUT` / `DELETE` | 管理者 | 試合結果・お祭りトグル編集、Discord結果メッセージ更新、MMR自動リビルド |
+| **MMR** | `/api/mmr/check-integrity` | `GET` | 管理者 | 全プレイヤーの現在MMRと全試合累積値の整合性検査（`verifyAdminSession` 必須、proxy対象外） |
+| **MMR** | `/api/mmr/rebuild` | `POST` | 管理者 | 全試合履歴からの全プレイヤーMMRフル再計算（`performFullMmrRebuild`） |
+| **順位・個人** | `/api/leaderboard` | `GET` | なし | ロール別MMRランキング集計（サーバー側集計＋キャッシュ） |
+| **順位・個人** | `/api/leaderboard/meta` | `GET` | なし | チャンピオン別ピック数・勝率・平均KDAメタ統計 |
+| **順位・個人** | `/api/player/preferences` | `GET` / `POST` | `ktm_user_session` | ログイン本人のプロフィール・希望レーン設定・実績集計の取得/更新 |
+| **順位・個人** | `/api/player/update-puuid` | `POST` | `x-bot-secret` | Bot（`/welcome`等）からのRiot ID/PUUID・ランク・希望レーン登録/更新 |
+| **カジノ** | `/api/bet` | `GET` / `POST` / `PUT` | `POST`/`PUT`: 本人・ログイン | 残高・番付・投票統計取得 / 勝敗予想ベット / デイリーおみくじ・救済保険受取 |
+| **カジノ** | `/api/bet/shop` | `GET` / `POST` | `POST`: 本人/管理者 | 所持チケット取得・ショップアイテム購入 |
+| **カジノ** | `/api/bet/shop/announce` | `POST` | 本人 | 購入アイテムの次回試合発動をDiscordへ宣言 |
+| **カジノ** | `/api/bet/tip` | `POST` | 本人 | メンバー間コインチップ送金 |
+| **カジノ** | `/api/bet/slot` 等 | `POST` | 本人 | スロット等のカジノミニゲーム抽選・精算 |
+| **師弟** | `/api/mentorship/profiles` | `GET` / `POST` 等 | 書込: 本人/Bot/管理者 | 後輩・先輩プロフィール一覧・登録・期限更新 |
+| **師弟** | `/api/mentorship/matches` | `GET` / `POST` 等 | 書込: 本人/Bot/管理者 | 申請・承諾・引き受け・チェックイン・フォーラムスレッド作成 |
+| **師弟** | `/api/mentorship/matchmaker` | `GET` / `POST` | 候補閲覧・送信: 管理者 / 回答: 本人 | シークレットお見合い便の生成・送信・承諾/見送り回答 |
+| **管理・同期** | `/api/admin/players/list` | `GET` | 管理者 | 名簿全件取得 |
+| **管理・同期** | `/api/admin/players/save` | `POST` | 管理者 | `save_ktm_players_batch` RPCによる名簿フルカラム一括更新（トランザクション） |
+| **管理・同期** | `/api/admin/riot-sync` | `POST` | 管理者Cookie / `x-cron-secret` ※1 | Riot ID改名・PUUID・SoloQランク・マスタリー・Discord高位ロール同期 |
+| **管理・同期** | `/api/admin/weekly-stats` | `GET` | 管理者 | 期間指定（7/14/30/90日）メンバー成績・MMR増減集計 |
+| **管理・同期** | `/api/admin/onboarding-channels` | `GET` / `POST` | 管理者 | 個別案内チャンネル一覧・発言状態同期・一斉連絡送信 |
+| **管理・同期** | `/api/onboarding/process-intro` | `GET` / `POST` | `CRON_SECRET`（`Bearer` / `x-cron-secret`）/ Bot / 管理者 | `#📝自己紹介` チャンネルからの新メンバー自動取り込み・案内開通 |
+| **管理・同期** | `/api/admin/ops-summary` | `GET` | 管理者 | Bot定期実行ログ・週次/月次定着推移・募集ログ・ランク/レーン分布集計 |
+| **管理・同期** | `/api/admin/ocr-aliases` | `GET` / `POST` | 管理者（`GET`/`POST`とも必須） | 試合結果スクショOCR用プレイヤー名エイリアス辞書同期（`proxy.ts`＋`verifyAdminSession`） |
+| **分析** | `/api/analyzer/deep-intel` | `POST` | 管理者 | 単体プレイヤーのRiot Match-V5＋Gemini深掘り分析 |
+| **分析** | `/api/analyzer/compare` | `POST` | 管理者 | 2人プレイヤー直接比較アナライザー |
+| **通知** | `/api/push/subscribe` | `POST` / `DELETE` | なし ※2 | Web Push購読情報の登録（scope和集合マージ）・解除 |
+| **通知** | `/api/push/send` | `POST` | 管理者 / `CRON_SECRET`（`Bearer` / `x-cron-secret`） | 全購読者または指定scopeへのWeb Push配信 |
+| **通知** | `/api/push/notify-admin` | `POST` | `x-bot-secret` | 外部ワーカー（`herald.py` 等）からの管理者通知登録＋Push配信＋エラー時Discord転送 |
+
+> **認証要件の注記**:
+> - **※1 `/api/admin/riot-sync` の `proxy.ts` との矛盾**: ルート内部（`src/app/api/admin/riot-sync/route.ts`）には `verifyAdminSession` 失敗時に `verifyBotSecretStrict`（`x-bot-secret`）へフォールバックする実装がある。しかし `/api/admin/*` は一次ゲート `src/proxy.ts` の `matcher` 対象であり、`proxy.ts` は `x-bot-secret` を許可していないため、Cookie または `x-cron-secret` を伴わない `x-bot-secret` 単独リクエストはルート到達前に **`proxy.ts` で 401 遮断**される（実態は管理者Cookie または `x-cron-secret` 必須。第6.2節・第8.2節参照）。
+> - **※2 `/api/push/subscribe` の `scope: "admin"` 登録条件**: 本APIは無認証であり、`scope` に `"admin"` を指定してもサーバー側で管理者権限を検証していない（詳細は第6.2節セキュリティ注記および第8.2節参照）。
+
+---
+
+## 5. データ（Supabase主要テーブル・DB更新ルール）
+
+### 5.1 主要14テーブル一覧（確認範囲限定）
+
+本一覧は、シェル禁止環境下で `04_PORTAL` のコア機能（バランサー・MMR・試合記録・カジノ基本・師弟・個別案内・運営状況・Push通知）から直接参照・更新を確認した **主要14テーブル** を整理したものであり、**`04_PORTAL` が参照する全テーブルの網羅棚卸しではない**。
+
+> **範囲外の既知テーブル例（本表未掲載）**: **`mines_sessions`**（カジノ「ブッシュ・スカウト」の進行・二重払い防止管理、`/api/bet/mines`）、**`replay_paths`**（試作リプレイ道筋、`/api/replay-paths`）、**`coach_analyses`**（ソロQコーチ分析履歴）等の個別・補助・旧機能テーブルが存在する。これらを含む全テーブルの網羅一覧およびRLS/DDL棚卸しは第8.2節の未決事項（優先度高）として管理する。
+
+書き込み権限は、クライアント（`anon`）直書きを RLS＋カラム単位GRANT で非センシティブ列に限定し、名簿フル更新（`save_ktm_players_batch` RPC）・MMR計算・コイン精算・管理操作はすべてサーバー側 Route Handler（`supabaseAdmin`: `SUPABASE_SERVICE_ROLE_KEY`）経由で実行する。
+
+| テーブル名 | 主な役割 | 主な参照・更新元 |
+| :--- | :--- | :--- |
+| **`ktm_players`** | メンバー名簿正本（`discord_id`, `name`, `ign`, `puuid`, `highest_rank`, `mmr`, `mmr_top`〜`mmr_sup`, `role_preferences`, `initial_prefs`, `ng_lane_1/2`, `is_active`, `allow_lower_support`, `tier_promotion_pref`, `pity`, `coins`, `metadata`） | 全機能（管理画面は Realtime 購読＋`save_ktm_players_batch` RPC） |
+| **`ktm_matches`** | カスタム試合マスタ（`id`, `created_at`, `winning_team`, `match_type`, `riot_match_id`, `result_message_id`） | `/api/match/record`, `/api/match/history`, `/api/admin/match/[id]`, `/api/admin/weekly-stats` |
+| **`ktm_match_participants`** | 試合ごとの10名参加・スタッツ・MMR増減明細（`match_id`, `player_name`, `discord_id`, `team`, `role`, `champion_name`, KDA, ダメージ, `mmr_delta`） | `/api/match/record`, `/api/leaderboard`, `/api/player/preferences`, `/api/mmr/rebuild` |
+| **`coin_transactions`** | コイン増減の監査台帳（`delta`, `balance_after`, `reason: CoinReason`, `metadata`）。23種の理由コードで発行・消費を全量追跡 | `src/lib/coinLedger.ts`（カジノ・試合精算・師弟報酬・ショップ・チップ） |
+| **`ktm_settings`** | ポータル・コミュニティ設定KV（`casino_jackpot_pool`、目標ランク、オンボーディングメンター設定 等） | `src/lib/jackpot.ts`, `src/lib/coachSettings.ts` |
+| **`edge_tasks`** | 汎用タスク＆短期永続ストア。Portalでは `task_type='balancer_pending'`（進行中試合・3時間TTL）および `task_type='custom_bet'`（未精算勝敗予想ベット）に利用 | `/api/balancer/pending`, `/api/bet`, `/api/match/record` |
+| **`balancer_predictions`** | チーム分け予測勝率および試合結果DiscordメッセージIDの記録 | `/api/balancer/pending`, `/api/admin/match/[id]` |
+| **`mentorship_profiles`** | 教えて先輩の先輩（`MENTOR`）・後輩（`PUPIL`）募集プロフィール | `/api/mentorship/profiles`, `/api/mentorship/matchmaker` |
+| **`mentorship_matches`** | 師弟申請・お見合い便オファー・成立ペア・チェックイン成長カルテ（`notes` JSON内） | `/api/mentorship/matches`, `/api/mentorship/matchmaker` |
+| **`onboarding_channel_state`** | 個別案内チャンネルごとの最終発言ID/時刻/発言者種別・既読ID・通知済みID・最終募集案内日時（`last_custom_nudge_at`） | `src/lib/onboardingChannels.ts`, `/api/admin/onboarding-channels` |
+| **`bot_cron_runs`** | `ktm_bot` 定期実行（水曜募集・リマインド・20:00判定等）の実行結果履歴 | `/api/admin/ops-summary` |
+| **`recruitment_activity_logs`** | カスタム募集の参加・辞退・スタイル変更・合同卓繰上履歴 | `/api/admin/ops-summary`（Botが書き込み、Portal管理画面が可視化） |
+| **`push_subscriptions`** | ブラウザごとのWeb Push購読情報（`endpoint`, `p256dh`, `auth`, `scopes[]`: `general` / `admin`） | `/api/push/subscribe`, `/api/push/send` |
+| **`admin_notifications`** | 管理者向け通知履歴（ベル未読バッジ件数・エラー/新着ログ） | `src/lib/notify.ts`, `/api/push/notify-admin` |
+
+### 5.2 DB更新ルール（同時実行・JSONB巻き戻り防止）
+
+並行リクエストによる二重計上・残高不整合・設定上書きを防ぐため、`ktm_players` への更新では以下を厳守する（読取→アプリ計算→丸ごと `UPDATE` は禁止）。
+
+| 対象操作 | 必須ルート / RPC | 禁止事項・設計理由 | 出典ファイル |
+| :--- | :--- | :--- | :--- |
+| **名簿一括保存** | `save_ktm_players_batch` RPC（migration 48） | 複数プレイヤーの個別連続 `UPDATE` 禁止（トランザクション整合性を確保） | `/api/admin/players/save` |
+| **コイン増減・持ち物追加** | `apply_player_coin_delta` RPC（migration 106 / `updatePlayerCoinsAndInventory` 経由） | 読取残高からの上書き禁止（連打時に負けが消える競合を防止）。同時に `coin_transactions` 台帳へ記録 | `src/lib/playerCoins.ts` |
+| **所持アイテム消費** | `consume_player_items` RPC（migration 110 / `consumeInventoryItems` 経由） | 読取配列の丸ごと書き戻し禁止（1枚のチケットで2回発動する競合・同時購入消失を防止） | `src/lib/playerCoins.ts` |
+| **1回限り報酬の排他受取** | **`claim_player_once` RPC**（migration 108） | デイリーおみくじ（`lastDailyClaim`）・月1回破産救済保険（`lastRescueMonth`）は、単一 `UPDATE` で受取印を付けられた場合のみ報酬を付与（並行リクエストによる二重受取を防止） | `/api/bet` (`PUT`) |
+| **観戦待機者Pity加算** | **`increment_ktm_spectator_pity` RPC** | 試合記録時の観戦待機者への Pity 加算（`p_amount: 10`）は読取→上書きではなく DB 上の原子的加算で行う | `/api/match/record` |
+| **`role_preferences` 設定更新** | **`patchPlayerPrefs`**（`patch_player_prefs` RPC / migration 111） | **`role_preferences` の JSONB 丸ごと上書きを禁止**。同JSONB内には希望レーン等とサーバー管理キー（`coins`, `inventory`, `lastDailyClaim`, `lastRescueMonth`, `betStreak`, `maxBetStreak`）が同居しており、丸ごと書き戻すと並行更新されたコインや受取印が古い値へ巻き戻る。必ず `patchPlayerPrefs` 経由で対象キーのみ部分マージする（サーバー所有キーは渡しても上書き不可） | `src/lib/playerCoins.ts`, `/api/player/preferences` |
+
+### 5.3 主要テーブル概念ER図
+
+```mermaid
+erDiagram
+    ktm_players ||--o{ ktm_match_participants : "participates"
+    ktm_matches ||--|{ ktm_match_participants : "contains 10"
+    ktm_matches ||--o| balancer_predictions : "tracks"
+    ktm_players ||--o{ coin_transactions : "ledger"
+    ktm_players ||--o{ mentorship_profiles : "registers"
+    mentorship_profiles ||--o{ mentorship_matches : "pairs"
+    ktm_players ||--o| onboarding_channel_state : "private channel"
+    ktm_players ||--o{ recruitment_activity_logs : "joins/leaves"
+    push_subscriptions
+    admin_notifications
+```
+
+> **注記（通知2テーブルの分離）**: `push_subscriptions` と `admin_notifications` の間に DB 上の外部キー（FK）関係は存在せず、独立したテーブルである。アプリ層（`src/lib/notify.ts` → `sendPushToScope('admin', ...)`）が `admin_notifications` へ通知履歴を保存する際に、`scopes` 配列に `'admin'` を含む `push_subscriptions` レコードへ並列で Web Push 配信を行う。
+
+---
+
+## 6. 認証（Discord OAuth、管理者パスワード）
+
+### 6.1 認証方式の全体像
+
+| 認証方式 | 対象 | Cookie / ヘッダ | 署名・有効期限・仕様 |
+| :--- | :--- | :--- | :--- |
+| **Discord OAuth2（一般ユーザー）** | 一般メンバー・管理者 | `ktm_user_session`（HttpOnly, Lax, Secure in prod） | `/api/auth/discord` でワンタイム `nonce` を `state` と Cookie に保存しログインCSRFを防止。`/api/auth/discord/callback` で `identify` 取得→`ktm_players` 照合/自動作成→HMAC-SHA256署名付き（`base64url(JSON).HMAC("user:"+base64url)`、**30日間有効**）Cookieを発行。フロントは `/api/auth/me` を唯一の正本とする |
+| **管理者セッション（Discord管理者一本化）** | 管理者 | `admin_session`（HttpOnly, Lax, Secure in prod）＋`ktm_user_session` | `callback` 時に `isAdminDiscordId(discordId)`（環境変数 `ADMIN_DISCORD_IDS` またはオーナーID `697220229964759130`）が真なら、`admin_session`（`admin:<expiresAt>.HMAC`、**7日間有効**）も同時発行する |
+| **管理者パスワード認証（廃止済み）** | — | `/api/auth/login`（**HTTP 410 Gone**） | **2026-10-19 にユーザー判断で廃止**（総当たり攻撃の入口遮断とパスワード管理撤廃のため）。`/login` 画面にもパスワード入力欄は存在しない。ただし**緊急時（Discord OAuth障害時）の非常口**として、`.env.local` の `ADMIN_SESSION_SECRET`（フォールバック `ADMIN_PASSWORD`）で `admin_session` トークンを手元生成して検証通過できる仕組みのみバックエンドに残存 |
+| **Next.js 16 認証ゲート（`src/proxy.ts`）** | `/admin/*`, `/api/admin/*`, `/ktm-admin*` **のみ** | Edge Runtime Proxy | 保護対象パスのみ `matcher` で限定（Vercel CPU節約）。Web Crypto（SubtleCrypto HMAC-SHA256＋定数時間XOR比較）で ①`x-cron-secret`（`CRON_SECRET`）、②`admin_session`、③管理者IDの `ktm_user_session` のいずれかを検証。未認証時はAPIなら `401 JSON`、画面なら `/login?returnTo=...` へリダイレクト |
+| **Bot / 外部自動化 → Portal API** | `ktm_bot`, Pythonワーカー | `x-bot-secret` ヘッダ | `src/lib/botAuth.ts`（`verifyBotSecret` / `verifyBotSecretStrict`）で `PORTAL_BOT_SECRET` と照合。2026-12-10 に fail-open を廃止し、未設定・不一致時は必ず `401` 拒否 |
+| **Cron → Portal API** | GitHub Actions / `pg_cron` | `x-cron-secret` / `Authorization: Bearer` | ルート系統ごとに受け付けるヘッダ形式が異なる（下記「`CRON_SECRET` ヘッダの使い分け」参照） |
+
+#### `CRON_SECRET` ヘッダの使い分け（実コード準拠）
+
+同じ環境変数 `CRON_SECRET` を使うが、検証箇所によって受け付けるHTTPヘッダ形式が異なるため、呼び出し元（GitHub Actions・`pg_cron` 等）は以下を厳守する。
+
+| ヘッダ形式 | 適用対象・出典 | 非対応ヘッダを送った場合 |
+| :--- | :--- | :--- |
+| **`x-cron-secret: <CRON_SECRET>` のみ** | `src/proxy.ts`（`/admin/*`, `/api/admin/*`, `/ktm-admin*`）および `verifyAdminSession`（`src/lib/adminSession.ts`）のみを使う管理API全般（`/api/auth/verify`, `/api/mmr/*`, `/api/analyzer/*` 等） | `Authorization: Bearer` のみでは **401 拒否** |
+| **`Authorization: Bearer <CRON_SECRET>` のみ** | `/api/cron/*` 系の Cron 専用ルート（例: `src/app/api/cron/soloq-coach/route.ts`） | `x-cron-secret` のみでは **401 拒否** |
+| **両方対応**（`Bearer` 直接検証＋`verifyAdminSession` 経由で `x-cron-secret` も通過） | `/api/push/send`（`src/app/api/push/send/route.ts`）、`/api/onboarding/process-intro`（`src/app/api/onboarding/process-intro/route.ts`） | いずれか一致で通過（両方不一致・未設定時は 401） |
+
+### 6.2 認証境界の二段構えと無認証公開リスク
+
+`04_PORTAL` の管理者認証は、**Edge 一次ゲート（`src/proxy.ts`）** と **各ルート個別の二次検証（`verifyAdminSession`）** の **二段構え** になっている。
+
+- **一次ゲート対象（`src/proxy.ts` の `matcher`）**: **`/admin/*`、`/api/admin/*`、`/ktm-admin*`（`/ktm-admin` および `/ktm-admin/:path*`）のみ**。Vercel 無料枠（Fluid Active CPU 4時間/月）を消費しないよう、それ以外の全パスでは `proxy.ts` 自体が起動しない。なお `proxy.ts` は `x-cron-secret`・`admin_session`・管理者 `ktm_user_session` の3系統のみを許可しており **`x-bot-secret` は対象外**である。このため、`/api/admin/riot-sync` のルートハンドラ内に `verifyBotSecretStrict`（`x-bot-secret`）フォールバックが実装されていても、`x-bot-secret` 単独での呼び出しは `proxy.ts` 一次ゲートで 401 遮断され到達しない（第8.2節の未決事項参照）。
+- **一次ゲート対象外の管理機能（個別検証ルート）**: **`/analyzer`、`/api/analyzer/*`、`/api/mmr/*`（`/api/mmr/check-integrity`・`/api/mmr/rebuild`）、`/api/discord/*`、`/api/push/send`** 等の管理者向け画面・APIは `proxy.ts` の `matcher` 対象外である。API側は各 Route Handler 冒頭で `verifyAdminSession(req)`（`src/lib/adminAuth.ts` → `adminSession.ts`）を呼び出し、画面 `/analyzer` はクライアント側で `POST /api/auth/verify` を叩いて権限を検証している。
+
+> [!WARNING]
+> **管理者API追加時の無認証公開リスク**: `/api/admin/*` 配下以外のプレフィックス（例: `/api/mmr/*`、`/api/discord/*`、`/api/analyzer/*`、新規プレフィックス等）に管理者向け Route Handler を追加する際、`verifyAdminSession(req)` の呼び出しを書き忘れると **`proxy.ts` によるフォールバック遮断が効かず、そのまま無認証で外部公開される**。新規の管理者APIは原則 `/api/admin/*` 配下に配置し、別プレフィックスへ置く場合はハンドラ先頭での `verifyAdminSession` 実装を必須チェック項目とする。
+
+#### Web Push 購読（`/api/push/subscribe`）の `scope: "admin"` 登録条件
+
+> [!WARNING]
+> **UI表示制御のみ依存による管理者Push通知の傍受リスク**: `POST /api/push/subscribe`（`src/app/api/push/subscribe/route.ts`）は誰でも自分のブラウザを購読できる**無認証エンドポイント**であり、リクエストボディの `scope` を既存 `scopes` 配列へ和集合マージして `push_subscriptions` へ保存する。現行実装では **`scope: "admin"`（または `"general"` 以外の特権scope）が指定された場合でもサーバー側で管理者セッション検証（`verifyAdminSession` 等）を行っておらず**、`PushOptIn` ボタンを管理者ログイン時のみ表示する UI 制御にのみ依存している。このため、第三者が `POST /api/push/subscribe` へ直接 `scope: "admin"` を送信すると、以降の管理者向け Web Push 通知（個別案内チャンネル新着・エラーログ・外部ワーカー通知等）を受信できてしまうリスクがある（是正を第8.2節の未決事項へ計上）。
+
+### 6.3 ログアウト時の挙動（`admin_session` 未破棄）
+
+現行の `POST /api/auth/logout`（`src/app/api/auth/logout/route.ts`）は **`ktm_user_session` Cookie のみを削除**しており、管理者ログイン時に同時発行された **`admin_session` Cookie（有効期限7日間）を破棄していない**。
+このため、管理者がポータル上でログアウト操作を行っても、`admin_session` が有効期限内である限り `/ktm-admin` や管理者APIへのアクセス権限が残存する挙動となっている。共有端末利用時のリスクを含め、ログアウト時に `admin_session` も同時破棄すべきかの是正要否を第8.2節の未決事項（優先度：高〜中）へ計上している。
+
+### 6.4 認証フロー図
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー / 管理者
+    participant Browser as ブラウザ (04_PORTAL)
+    participant Proxy as src/proxy.ts (Edge)
+    participant API as /api/auth/*
+    participant Discord as Discord OAuth2
+    participant DB as Supabase (ktm_players)
+
+    User->>Browser: Discordでログイン押下 (/login 等)
+    Browser->>API: GET /api/auth/discord?returnTo=...
+    API-->>Browser: Set-Cookie(oauth_state=nonce) + Discordへリダイレクト
+    Browser->>Discord: 認可同意 (scope=identify)
+    Discord-->>Browser: GET /api/auth/discord/callback?code=...&state=...
+    Browser->>API: callback リクエスト
+    API->>API: nonce照合 (CSRF検証)
+    API->>Discord: トークン交換 + /users/@me 取得
+    API->>DB: findOrCreatePlayer (名簿照合・自動作成)
+    API-->>Browser: Set-Cookie(ktm_user_session 30d HMAC署名)
+    opt isAdminDiscordId(discordId) === true
+        API-->>Browser: Set-Cookie(admin_session 7d HMAC署名)
+    end
+    Browser->>Proxy: GET /ktm-admin (Cookie同送)
+    Proxy->>Proxy: Web Crypto HMAC-SHA256 検証 (admin_session or 管理者ktm_user_session)
+    Proxy-->>Browser: 通過 (未認証は /login へリダイレクト)
+```
+
+---
+
+## 7. 決定事項
+
+全体設計書（`KTM_DESIGN.md`）の確定事項および Portal 固有の確定設計（覆さないルール・捨てた案と理由）。
+
+1. **モバイル下部ナビは4件維持（ホーム / カスタム / 教えて先輩 / マイページ ＋ メニューボタン）**
+   - 理由：スマホ画面下部の視認性・片手操作性を維持するため、固定項目を増やさず残余機能はボトムシートドロワーへ集約する。
+2. **過去の試合は共用コンポーネントとする**
+   - 理由：`src/app/ktm-admin/MatchHistoryPanel.tsx` を一般閲覧（`/history`）と管理者編集（`/ktm-admin?tab=history`）で共用し、UI・フィルタ・MMR内訳ロジックの二重管理を防ぐ。
+3. **バランサーと結果記録は一体運用とする**
+   - 理由：`/balancer` と `/balancer/record` を `CustomSubNav`・進行中試合データ（`balancer_pending`）・直前試合サマリー（`sessionStorage`）で連結し、カスタム進行の一連の導線を分断しない。
+4. **MMRアイコンはDiscord絵文字を採用する**
+   - 理由：`RankMedalIcon.tsx` で `IRON`〜`DIAMOND` の7ティアに Discord カスタム絵文字画像（WebP）を使用し、DiscordサーバーとPortalの視覚言語を統一する。絵文字がない `MASTER` 以上・`UNRANKED` は既存SVGへ自動フォールバックし、呼び出し側propsは変えない。
+5. **メンバー成績（`/ktm-admin/weekly-stats`）はデータなしユーザーを非表示とする**
+   - 理由：APIは全メンバー集計（非アクティブ含む）を返す一方、画面上は `m.hasData === true`（選択期間内に出場あり）のみ表示し、ヘッダーの対象人数も絞り込み後の件数へ揃えることでノイズを排除する。
+6. **管理画面ログインはDiscord OAuthに一本化し、管理者パスワードログインは廃止する**
+   - 捨てた案：`/login` のパスワード入力フォームおよび `POST /api/auth/login`（2026-10-19に `410 Gone` 化）。
+   - 理由：総当たり攻撃の入口を塞ぎパスワード運用負荷をなくすため。緊急時のみ `ADMIN_SESSION_SECRET` によるトークン手元生成で対応する。
+7. **`04_PORTAL` 外からの `import` を禁止し、`vercel.json` の `crons: []` を維持する**
+   - 理由：Vercel Root Directory `04_PORTAL` での独立ビルド破綻を防ぎ、無料枠（Fluid Active CPU 4時間/月）の枯渇を恒久防止するため。
+8. **リプレイ道筋（`/replay-paths`・管理画面 `paths` タブ）は不要・削除候補とする**
+   - 理由：試作機能であり、最上位KPI（中初級者定着）に直結しないため。
+9. **個別案内（`onboarding` タブ）と Riotエラー修正（`RiotErrorPanel`）は必須機能として維持し、一括オート同期は復活させない**
+   - 理由：新規定着支援とRiot連携保守に直結する一方、全員一括同期はAPI負荷・障害切り分け困難のため個別/チャンク同期＋エラー修正に集約した。
+10. **週間レポート自動配信は復活させず、`/ktm-admin/weekly-stats`（期間選択可能）で代替する**
+    - 理由：運用判断により自動配信を停止済みのため。
+
+---
+
+## 8. 未決事項（全体設計書Portal分の解消状況含む）
+
+### 8.1 全体設計書（`KTM_DESIGN.md`）の未決事項のうち今回解消したPortal項目
+
+実コード確認により、[`KTM_DESIGN.md`](../../02_FACTORY/KTM_DESIGN.md) 第6章の未決事項のうち以下6件を Portal 側として解消した（次回の全体設計書同期時に反映可能）。
+
+| 全体設計書の未決項目 | 解消結果（実コード確認済み） |
+| :--- | :--- |
+| **プッシュ通知のトリガー・送信元・配信基盤** | **解消**: `web-push`（VAPID鍵）＋`push_subscriptions`（`general`/`admin` scope管理）＋`admin_notifications`。送信元は `createAdminNotification`（`src/lib/notify.ts`）経由で ①個別案内チャンネル新着検知（`onboardingChannels.ts`）、②外部ワーカー通知（`/api/push/notify-admin`）、③試合記録通知（`matchRecord/notifier.ts`）および `/api/push/send` |
+| **Bot → Portal API 間の認証方式** | **解消**: `src/lib/botAuth.ts` による `x-bot-secret` ヘッダと環境変数 `PORTAL_BOT_SECRET` の照合（2026-12-10にfail-open廃止、未設定時は必ず401拒否） |
+| **Portal ↔ Riot API 連携のエンドポイント・レート制限対策** | **解消**: `src/lib/riot.ts` が Asia リージョン API を呼び出し。`fetchWithRateLimitRetry`（429時 `Retry-After` 尊重・最大2回/15秒上限リトライ）、`RiotRateLimitError`、`stripInvisibleChars`（不可視文字除去）、および `useRosterSync.ts` の5〜8名チャンク直列処理＋`RiotErrorPanel` 個別再同期で対策済み |
+| **Supabase 主要テーブル名の棚卸し（Portal分）** | **主要14テーブルを確認（範囲限定・一部未網羅）**: 本書第5.1節にコア機能から直接確認した主要14テーブルを記載。ただし `mines_sessions`・`replay_paths`・`coach_analyses` 等の個別・補助テーブルは未網羅のため、全量棚卸しは第8.2節の未決事項（優先度高）へ継続 |
+| **Portal 側の定期実行（Vercel Cron）の有無** | **解消**: `04_PORTAL/vercel.json` は `"crons": []`。Vercel Cron は全廃済み（GitHub Actions `portal-weekly-crons.yml` 手動枠・Bot・`pg_cron` へ移設済み） |
+| **管理画面 `ops` タブ、`/analyzer`、`/festival/pick`、`/` の仕様詳細** | **解消**: 本書第2章・第3章に実コードベースの仕様・役割・主要APIを記載済み |
+
+### 8.2 残存するPortal未決事項
+
+| 優先度 | 未決事項 | 確認・判断内容 |
+| :---: | :--- | :--- |
+| **高** | **Supabase 全テーブルの網羅棚卸し ＆ RLSポリシー・DDL一覧化** | 本書第5.1節はコア主要14テーブルの範囲限定記載であり、`mines_sessions`・`replay_paths`・`coach_analyses` 等の漏れがある。シェル解禁後に全 `.from(...)` と `supabase/migrations/` を機械走査し、全テーブル・RLS設定・インデックス定義を完全一覧化する |
+| **高** | **SPEC 01 の正確なファイルパス特定と記載内容の突合** | シェル禁止環境のため `04_PORTAL/docs/specs/` 配下のファイル一覧取得が未実施。数値・表記の正本である SPEC 01 への直接リンク付与と、本書記載仕様との整合突合を最優先で実施する |
+| **高〜中** | **ログアウト時（`/api/auth/logout`）の `admin_session` 未破棄の是正要否** | 現行 `/api/auth/logout` は `ktm_user_session` のみ破棄し、`admin_session`（有効期限7日間）が残存するため管理権限が継続する。ログアウト時に `admin_session` も同時破棄するよう是正するかの判断 |
+| **高〜中** | **`/api/push/subscribe` の `scope: "admin"` 登録に対するサーバー側管理者認証の追加** | 現行は UI 表示制御のみに依存し、`POST /api/push/subscribe` へ直接 `scope: "admin"` を送ると無認証で管理者向け Web Push 購読が成立する。`scope !== "general"`（特に `"admin"`）時に `verifyAdminSession` 必須化する是正判断 |
+| **中** | **`/api/admin/riot-sync` の `proxy.ts` と `x-bot-secret` フォールバックの矛盾解消** | ルート内には `verifyBotSecretStrict`（`x-bot-secret`）フォールバックがあるが、`proxy.ts` の `/api/admin/*` ゲートが `x-bot-secret` を通さず 401 遮断する。Bot から呼ぶ運用があるなら `proxy.ts` 許可またはパス移設、不要なら死にコード整理（および呼び出し元の `x-cron-secret` 統一）を判断 |
+| **中** | **格下サポート（`allow_lower_support`）の仕様と実装の統一** | `src/lib/balancer/tierBand.ts` の冒頭仕様コメント（SPEC 10）は「責任者フラグ `allow_lower_support` ON の上位帯のみ可」とする一方、実装（`buildTierBandLobbies`）はフラグに関係なく上位帯全員を中初級ベース卓の補充候補としている（オフレーン制限のみ維持）。実装をフラグ必須へ戻すか、仕様・コメント・UIフラグを現行実装へ統一するかの判断 |
+| **中** | **自己紹介取り込み（`/api/onboarding/process-intro`）の今後の扱い** | Bot の `/welcome` 参加登録ボタンへの移行後、管理画面の手動取り込みおよび定期チェックをフォールバックとして残すか廃止するかの判断 |
+| **低** | **リプレイ道筋（`/replay-paths`・`ReplayPathsPanel`・`paths`タブ）の削除時期** | 削除候補として確定済み。関連ルート・サイドバー項目・パネルの正式撤去タイミングの決定 |
+| **低** | **Portal 残存の裏方APIの `05_PILOT` 移設判断** | `TODO.md`「04の役目終了前に05へ移す裏方」記載の具体対象4件：①`soloq-coach-poll.yml` → `/api/cron/soloq-coach`、②`soloq-history-sync.yml` → `04_PORTAL` 側同期API、③旧 Vercel Cron 由来の `soloq-trends`・`freshness-check`、④外部ワーカー通知の送り先 `/api/push/notify-admin` について、移設時期と役割分担を決定 |
+| **低** | **主要APIの500エラー通知（`after()`化）の本番 `#エラーログ` 到達確認** | コード実装済みだが本番イベント発生時の到達実測待ち（`TODO.md` 連動） |
+| **低** | **カジノ・コイン供給バランス全体の見直し要否** | 総流通約7.5万枚・ジャックポット既存超過分の据え置き方針を維持するか改定するかの判断（`TODO.md` 連動） |
+
+---
+
+> 💡 **思考トリガー**: `04_PORTAL` の次期変更で `ktm_players` や `ktm_matches` に新カラムを追加するとき、RLS（`anon` 直書き制限）と `save_ktm_players_batch` RPC・`performFullMmrRebuild` の3箇所のうちどこが更新漏れしやすいか、実装前にチェックする習慣を付けられるか？
