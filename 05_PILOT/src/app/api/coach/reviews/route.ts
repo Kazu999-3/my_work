@@ -4,6 +4,8 @@ import { fetchPuuidByRiotId, fetchMatchDetails } from '@/lib/riot';
 import { callGemini } from '@/lib/geminiClient';
 import { computeTrendAggregates, formatMainRoleLine, formatDeathContextBlock } from '@/lib/coachTrends';
 import { auditPlayerHabits, DeathEvent } from '@/lib/coachHabitBreaker';
+import { runPostGameReview } from '@/lib/coachPostGame';
+import { parseRegenerateMatchId, formatRegeneratedAnalysis } from '@/lib/coachReviewRegenerate';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -224,7 +226,24 @@ ${habitAudit.objectiveThrowDeaths.slice(0, 3).map((d) => `  - ${d.deathFormatted
       });
     }
 
-    return NextResponse.json({ error: 'mode は history か trends を指定してください' }, { status: 400 });
+    if (mode === 'regenerate') {
+      const parsed = parseRegenerateMatchId(body);
+      if (!parsed.ok) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      const review = await runPostGameReview({
+        matchId: parsed.matchId,
+        puuid,
+        gameName: gameName.trim(),
+        tagLine: tagLine.trim(),
+      });
+      return NextResponse.json({
+        mode: 'regenerate',
+        analysis: formatRegeneratedAnalysis(review),
+      });
+    }
+
+    return NextResponse.json({ error: 'mode は history / trends / regenerate を指定してください' }, { status: 400 });
   } catch (e: any) {
     console.error('[coach/reviews] Error:', e);
     return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });

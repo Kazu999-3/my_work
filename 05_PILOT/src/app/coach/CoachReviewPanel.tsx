@@ -63,6 +63,8 @@ export default function CoachReviewPanel({
   const [memoSaving, setMemoSaving] = useState<Record<string, boolean>>({});
   const [memoFeedback, setMemoFeedback] = useState<Record<string, { ok: boolean; message: string; savedText?: string }>>({});
   const [pinnedMatchId, setPinnedMatchId] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState<Record<string, boolean>>({});
+  const [regenError, setRegenError] = useState<Record<string, string>>({});
 
   const pinNextMatchRuleFromReview = (a: Analysis) => {
     const actionMatch = (a.advice || '').match(/次戦のアクション[\s\S]*?(?:\n1\.\s*|・)([^\n]+)/);
@@ -169,6 +171,46 @@ export default function CoachReviewPanel({
       setTrendError(e.message);
     } finally {
       setTrendLoading(false);
+    }
+  };
+
+  const regenerateReview = async (a: Analysis) => {
+    if (!summonerName || regenerating[a.matchId]) return;
+    setRegenerating((prev) => ({ ...prev, [a.matchId]: true }));
+    setRegenError((prev) => {
+      const next = { ...prev };
+      delete next[a.matchId];
+      return next;
+    });
+    try {
+      const res = await fetch('/api/coach/reviews', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'regenerate',
+          summoner: summonerName,
+          match_id: a.matchId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '再生成に失敗しました');
+      if (data.analysis) {
+        setAnalyses((prev) =>
+          prev.map((item) =>
+            item.matchId === a.matchId
+              ? { ...data.analysis, playedAt: item.playedAt ?? null }
+              : item,
+          ),
+        );
+      }
+    } catch (e: any) {
+      setRegenError((prev) => ({
+        ...prev,
+        [a.matchId]: e.message || '再生成に失敗しました',
+      }));
+    } finally {
+      setRegenerating((prev) => ({ ...prev, [a.matchId]: false }));
     }
   };
 
@@ -360,7 +402,18 @@ export default function CoachReviewPanel({
                       >
                         🎬 {getChampionJaName(a.enemyChampion || a.champion)} の動画・記事で復習 ▶
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => regenerateReview(a)}
+                        disabled={!!regenerating[a.matchId] || isSampleSummoner || !summonerName}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-[11px] font-bold transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {regenerating[a.matchId] ? '再生成中…' : '🔄 再生成'}
+                      </button>
                     </div>
+                    {regenError[a.matchId] && (
+                      <p className="text-[11px] text-rose-400">❌ {regenError[a.matchId]}</p>
+                    )}
 
                     {/* SPEC 27: この対面のひとことメモ（matchup_sentinel へ「本人のメモ」として追記 → /pregame で表示） */}
                     <div className="pt-2 border-t border-zinc-800/80 space-y-1.5">
