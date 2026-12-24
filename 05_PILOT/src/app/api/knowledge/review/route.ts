@@ -740,6 +740,10 @@ export async function POST(req: NextRequest) {
         savedIds: saveRes.savedIds,
         integratedChamps: saveRes.integratedChamps,
         integratedMatchups: saveRes.integratedMatchups,
+        // SPEC 58 §3.7: 分解された子知見の中身と除外分を返す
+        children: saveRes.children,
+        skippedChildren: saveRes.skippedChildren,
+        skippedLowQuality: saveRes.skippedLowQuality,
       });
     }
 
@@ -798,12 +802,15 @@ export async function POST(req: NextRequest) {
             savedIds: saveRes.savedIds,
             integratedChamps: saveRes.integratedChamps,
             integratedMatchups: saveRes.integratedMatchups,
+            children: saveRes.children,
+            skippedChildren: saveRes.skippedChildren,
           });
         }
         return NextResponse.json({
           success: false,
           decomposed: false,
           skippedLowQuality: saveRes.skippedLowQuality,
+          skippedChildren: saveRes.skippedChildren,
           message: `分解された知見がすべて品質基準未満（薄口 ${saveRes.skippedLowQuality}件）のため、自動統合を見送りました`,
         });
       }
@@ -1071,6 +1078,15 @@ export async function POST(req: NextRequest) {
             pass: r.pass,
             championWriteBack: r.championWriteBack,
           })),
+          // SPEC 58 §3.7: 実行するとどの記事がどのチャンプへ承認されるか全件確認できるようにする
+          eligible: eligibleRows.map((r) => ({
+            id: r.id,
+            title: r.title || '(無題)',
+            champion: r.resolvedChampion,
+            length: (r.content || r.raw_content || '').trim().length,
+            pass: r.pass,
+            championWriteBack: r.championWriteBack,
+          })),
         });
       }
 
@@ -1191,16 +1207,21 @@ export async function POST(req: NextRequest) {
 
       invalidateReviewCache();
 
+      const batchById = new Map(targetBatch.map((r: any) => [r.id, r]));
       const approvedItems = await Promise.all(
         approvedRows.map(async (r: any) => {
           const champId = r.champion ? await resolveRosterChampion(r.champion) : null;
           const championNameJa = champId ? await getChampionNameJa(champId) : (r.champion || '不明');
+          const batchRow = batchById.get(r.id);
           return {
             id: r.id,
             title: r.title || '(無題)',
             champion: champId || r.champion || '',
             championNameJa,
             source_url: r.source_url || null,
+            // SPEC 58 §3.7: どのパスで・書き戻しがあったかまで結果に残す
+            pass: batchRow?.pass ?? null,
+            championWriteBack: !!batchRow?.championWriteBack,
           };
         })
       );
@@ -1269,6 +1290,14 @@ export async function POST(req: NextRequest) {
         ageDays: r.ageDays,
         reasons: r.archiveReasons,
       }));
+      // SPEC 58 §3.7: 対象全件（どの記事がなぜアーカイブされるか）を返す
+      const eligible = eligibleRows.map((r) => ({
+        id: r.id,
+        title: r.title || '(無題)',
+        champion: r.champion || '',
+        ageDays: r.ageDays,
+        reasons: r.archiveReasons,
+      }));
 
       if (isDryRun) {
         return NextResponse.json({
@@ -1279,6 +1308,7 @@ export async function POST(req: NextRequest) {
           reasonBreakdown,
           skippedReasons,
           sample,
+          eligible,
         });
       }
 
@@ -1316,6 +1346,14 @@ export async function POST(req: NextRequest) {
         reasonBreakdown,
         skippedReasons,
         sample,
+        // SPEC 58 §3.7: 実際にアーカイブした記事の明細
+        archivedItems: targetBatch.map((r: any) => ({
+          id: r.id,
+          title: r.title || '(無題)',
+          champion: r.champion || '',
+          ageDays: r.ageDays,
+          reasons: r.archiveReasons,
+        })),
         message: `🗄️ ${targetBatch.length}件をアーカイブしました（行は残し、復元可能。残り対象: ${remainingCount}件）`,
       });
     }
@@ -1355,6 +1393,9 @@ export async function POST(req: NextRequest) {
         restoredCount: targets.length,
         skippedCount: ids.length - targets.length,
         restoredIds: targets.map((r: any) => r.id),
+        // SPEC 58 §3.7: 復元できた記事と、できなかったID
+        restoredItems: targets.map((r: any) => ({ id: r.id, title: r.title || '(無題)' })),
+        skippedIds: ids.filter((id) => !targets.some((r: any) => r.id === id)),
         message: targets.length > 0
           ? `↩ ${targets.length}件をアーカイブから承認待ちへ戻しました`
           : '復元できる記事がありませんでした（自動アーカイブ済みの記事IDを指定してください）',
@@ -1558,6 +1599,7 @@ export async function POST(req: NextRequest) {
               status: 'failed',
               reason: 'quality_gate_all_skipped',
               skippedLowQuality: saveRes.skippedLowQuality,
+              skippedChildren: saveRes.skippedChildren,
             });
             continue;
           }
@@ -1585,6 +1627,9 @@ export async function POST(req: NextRequest) {
             skippedLowQuality: saveRes.skippedLowQuality,
             integratedChamps: saveRes.integratedChamps,
             integratedMatchups: saveRes.integratedMatchups,
+            // SPEC 58 §3.7: 子知見の中身と除外分
+            children: saveRes.children,
+            skippedChildren: saveRes.skippedChildren,
           });
         } catch (saveErr: any) {
           console.warn(`[auto_decompose] #${id} 保存エラー（pendingのまま）:`, saveErr);
@@ -1847,6 +1892,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'reject') {
+      // SPEC 58 §3.7: 消す前に明細を取っておき、何を却下したか結果に残す
+      const { data: targetRows } = await supabase
+        .from('personal_knowledge')
+        .select('id, title, champion')
+        .in('id', ids)
+        .eq('review_status', 'pending');
       const { error, count } = await supabase
         .from('personal_knowledge')
         .delete({ count: 'exact' })
@@ -1854,7 +1905,18 @@ export async function POST(req: NextRequest) {
         .eq('review_status', 'pending');
       if (error) throw error;
       invalidateReviewCache();
-      return NextResponse.json({ success: true, count: count ?? 0, message: `${count ?? 0}件を却下しました` });
+      const rejectedItems = (targetRows || []).map((r: any) => ({
+        id: r.id,
+        title: r.title || '(無題)',
+        champion: r.champion || '',
+      }));
+      return NextResponse.json({
+        success: true,
+        count: count ?? 0,
+        rejectedItems,
+        skippedIds: ids.filter((id) => !rejectedItems.some((r) => r.id === id)),
+        message: `${count ?? 0}件を却下しました`,
+      });
     }
 
     // ──────────────────────────────────────────
@@ -2113,6 +2175,19 @@ export async function POST(req: NextRequest) {
       integratedMatchups: matchupIntegratedCount,
       integratedLaneGuides: laneIntegratedCount,
       errors,
+      // SPEC 58 §3.7: どの記事がどのチャンプへ承認されたかと統合先の内訳
+      approvedItems: targetRows.map((r: any) => ({
+        id: r.id,
+        title: r.title || '(無題)',
+        champion: r.champion || '',
+      })),
+      skippedIds: ids.filter((id) => !targetRows.some((r: any) => r.id === id)),
+      integration: {
+        champions: champResult.champions || [],
+        matchupDetails,
+        laneDetails,
+        factUpdatedChamps,
+      },
       message: message + (errors.length ? `。エラー: ${errors.join(' / ')}` : ''),
     });
   } catch (e: any) {

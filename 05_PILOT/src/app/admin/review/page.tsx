@@ -11,7 +11,7 @@ import {
   type ReviewBacklogSummaryData,
 } from './_review/backlogSummary';
 import ReviewControlBar from './_review/ReviewControlBar';
-import { AutoPassPreviewPanel, AutoArchivePanel, AutoDecomposePanel, AutoDecomposeResultsPanel, type AutoPassPreview, type AutoArchivePreview, type AutoDecomposePreview, type AutoDecomposeResultItem } from './_review/BacklogActionPanels';
+import { AutoPassPreviewPanel, AutoArchivePanel, AutoDecomposePanel, AutoDecomposeResultsPanel, ActionResultPanel, type AutoPassPreview, type AutoArchivePreview, type AutoDecomposePreview, type AutoDecomposeResultItem, type ActionResultLine } from './_review/BacklogActionPanels';
 import RecentAutoApprovedPanel from './_review/RecentAutoApprovedPanel';
 import ReviewItemCard from './_review/ReviewItemCard';
 import PreviewModal from './_review/PreviewModal';
@@ -73,6 +73,8 @@ export default function ReviewPage() {
   const [recentAutoRefresh, setRecentAutoRefresh] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  // SPEC 58 §3.7: 直近の操作結果（対象記事→結果）を消えないパネルに残す
+  const [actionResult, setActionResult] = useState<{ title: string; lines: ActionResultLine[] } | null>(null);
 
   // 統合プレビューモーダル用ステート
   const [previewModalItem, setPreviewModalItem] = useState<ReviewItem | null>(null);
@@ -201,7 +203,7 @@ export default function ReviewPage() {
     }
   };
 
-  const post = async (payload: Record<string, any>): Promise<{ ok: boolean; message?: string; error?: string }> => {
+  const post = async (payload: Record<string, any>): Promise<{ ok: boolean; message?: string; error?: string; data?: any }> => {
     setBusy(true);
     try {
       const res = await fetch('/api/knowledge/review', {
@@ -224,7 +226,7 @@ export default function ReviewPage() {
         return { ok: false, error: errText };
       }
       showMessage(json.message, 'success');
-      return { ok: true, message: json.message };
+      return { ok: true, message: json.message, data: json };
     } catch (e: any) {
       const errText = userErrorMessage(e, '操作');
       showMessage(errText, 'error');
@@ -255,6 +257,58 @@ export default function ReviewPage() {
     });
     setTotal((t) => Math.max(0, t - ids.length));
     setSelected((prev) => new Set(Array.from(prev).filter((id) => !s.has(id))));
+  };
+
+  // SPEC 58 §3.7: APIレスポンスの明細から「対象記事→結果」の行を組み立てる
+  const resultLinesFromData = (data: any, fallbackTitle: string): ActionResultLine[] => {
+    if (!data) return [{ title: fallbackTitle }];
+    const lines: ActionResultLine[] = [];
+    if (Array.isArray(data.approvedItems)) {
+      for (const a of data.approvedItems) {
+        lines.push({
+          id: a.id,
+          title: a.title || '(無題)',
+          detail: [
+            `承認 → ${a.championNameJa || a.champion || 'チャンプ不明'}`,
+            a.pass ? `第${a.pass}パス` : '',
+            a.championWriteBack ? 'チャンプ書き戻し' : '',
+          ].filter(Boolean).join(' / '),
+        });
+      }
+    }
+    if (Array.isArray(data.rejectedItems)) {
+      for (const a of data.rejectedItems) {
+        lines.push({ id: a.id, title: a.title || '(無題)', detail: `却下して削除${a.champion ? `（${a.champion}）` : ''}`, tone: 'warning' });
+      }
+    }
+    if (Array.isArray(data.children) || Array.isArray(data.skippedChildren)) {
+      lines.push({
+        title: fallbackTitle,
+        detail: `子知見${Array.isArray(data.children) ? data.children.length : 0}件を統合`,
+        children: data.children || [],
+        skippedChildren: data.skippedChildren || [],
+      });
+    }
+    if (Array.isArray(data.skippedIds) && data.skippedIds.length > 0) {
+      lines.push({
+        title: `処理できなかった記事: ${data.skippedIds.map((id: number) => `#${id}`).join(', ')}`,
+        detail: '承認待ちではない等の理由で対象外',
+        tone: 'warning',
+      });
+    }
+    if (data.integration) {
+      const parts = [
+        data.integration.champions?.length ? `教本: ${data.integration.champions.join('、')}` : '',
+        data.integration.matchupDetails?.length ? `対面DB: ${data.integration.matchupDetails.join('、')}` : '',
+        data.integration.laneDetails?.length ? `レーンガイド: ${data.integration.laneDetails.join('、')}` : '',
+        data.integration.factUpdatedChamps > 0 ? `辞典項目を更新: ${data.integration.factUpdatedChamps}チャンプ` : '',
+      ].filter(Boolean);
+      if (parts.length > 0) lines.push({ title: '統合先の内訳', detail: parts.join(' / '), tone: 'neutral' });
+    }
+    if (Array.isArray(data.errors) && data.errors.length > 0) {
+      lines.push({ title: `エラー: ${data.errors.join(' / ')}`, tone: 'error' });
+    }
+    return lines.length > 0 ? lines : [{ title: fallbackTitle, detail: data.message || '' }];
   };
 
   // 1件承認（楽観的UI更新で即座に一覧から消去して二重承認を根絶）
@@ -317,10 +371,18 @@ export default function ReviewPage() {
 
     if (!result.ok) {
       showMessage(`「${item.title}」の承認は完了していません。一覧を再読み込みしたので、内容を確認してもう一度お試しください。`, 'error');
+      setActionResult({
+        title: '承認の実行結果',
+        lines: [{ id: item.id, title: item.title || '(無題)', detail: '承認は完了していません', tone: 'error' }],
+      });
       // 失敗時のみ一覧を再同期して復元
       load({ silent: true });
-    } else if (result.message) {
-      showMessage(result.message, 'success');
+    } else {
+      if (result.message) showMessage(result.message, 'success');
+      setActionResult({
+        title: isAutoDecompose ? '自動分解して承認した結果' : '承認の実行結果',
+        lines: resultLinesFromData(result.data, `#${item.id} ${item.title || '(無題)'}`),
+      });
     }
   };
 
@@ -332,7 +394,16 @@ export default function ReviewPage() {
     const result = await post({ id: item.id, action: 'reject' });
     if (!result.ok) {
       showMessage('却下は完了していません。一覧を再読み込みしたので、もう一度お試しください。', 'error');
+      setActionResult({
+        title: '却下の実行結果',
+        lines: [{ id: item.id, title: item.title || '(無題)', detail: '却下は完了していません', tone: 'error' }],
+      });
       load({ silent: true });
+    } else {
+      setActionResult({
+        title: '却下の実行結果',
+        lines: resultLinesFromData(result.data, `#${item.id} ${item.title || '(無題)'}`),
+      });
     }
   };
 
@@ -352,6 +423,11 @@ export default function ReviewPage() {
       if (!result.ok) {
         showMessage('一括却下は完了していません。一覧を再読み込みしたので、もう一度お試しください。', 'error');
         load({ silent: true });
+      } else {
+        setActionResult({
+          title: `一括却下の実行結果（${ids.length}件選択）`,
+          lines: resultLinesFromData(result.data, '一括却下'),
+        });
       }
       return;
     }
@@ -360,16 +436,26 @@ export default function ReviewPage() {
     const multiItems = items.filter((i) => ids.includes(i.id) && i.isMultiChampion && !i.is_atomic);
     const standardIds = ids.filter((id) => !multiItems.some((m) => m.id === id));
 
-    const promises: Promise<any>[] = [];
+    const jobs: { label: string; promise: Promise<any> }[] = [];
     if (standardIds.length > 0) {
-      promises.push(post({ ids: standardIds, action: 'approve' }));
+      jobs.push({ label: `通常承認${standardIds.length}件`, promise: post({ ids: standardIds, action: 'approve' }) });
     }
     for (const m of multiItems) {
-      promises.push(post({ id: m.id, action: 'decompose_auto' }));
+      jobs.push({ label: `#${m.id} ${m.title || '(無題)'}`, promise: post({ id: m.id, action: 'decompose_auto' }) });
     }
 
-    const results = await Promise.allSettled(promises);
+    const results = await Promise.allSettled(jobs.map((j) => j.promise));
     const hasError = results.some((r) => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value?.ok));
+    // SPEC 58 §3.7: 記事ごとの結果明細をパネルに残す
+    const lines: ActionResultLine[] = [];
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled' && r.value?.ok) {
+        lines.push(...resultLinesFromData(r.value.data, jobs[i].label));
+      } else {
+        lines.push({ title: jobs[i].label, detail: '統合に失敗しました', tone: 'error' });
+      }
+    });
+    setActionResult({ title: `一括承認の実行結果（${ids.length}件選択）`, lines });
     if (hasError) {
       showMessage('一部の記事の統合に失敗しました。最新状態を再読み込みするので、残っている記事をもう一度承認してください。', 'error');
       load({ silent: true });
@@ -400,6 +486,7 @@ export default function ReviewPage() {
         multiCandidates: checkJson.multiCandidates || [],
         topEligibleChampions: checkJson.topEligibleChampions || [],
         sample: checkJson.sample || [],
+        eligible: checkJson.eligible || [],
       });
     } catch (e: any) {
       showMessage(userErrorMessage(e, '一括自動承認（オートパス）の事前確認'), 'error');
@@ -417,6 +504,7 @@ export default function ReviewPage() {
       setAutoPassRunning(true);
       let remaining = autoPassPreview.totalEligible;
       let totalProcessed = 0;
+      const approvedLines: ActionResultLine[] = [];
       while (remaining > 0) {
         const execRes = await fetch('/api/knowledge/review', {
           method: 'POST',
@@ -428,6 +516,9 @@ export default function ReviewPage() {
         const count = execJson.processedCount || 0;
         totalProcessed += count;
         remaining = execJson.remainingCount ?? 0;
+        // SPEC 58 §3.7: 承認された記事と承認先を蓄積してパネルに残す
+        approvedLines.push(...resultLinesFromData(execJson, 'オートパス'));
+        setActionResult({ title: `オートパスの実行結果（${totalProcessed}件承認）`, lines: [...approvedLines] });
         showMessage(`⚡ 自動承認中... 計${totalProcessed}件統合完了（残り対象: ${remaining}件）`, 'success');
         if (count === 0) break;
       }
@@ -465,6 +556,7 @@ export default function ReviewPage() {
         reasonBreakdown: json.reasonBreakdown || { triageSkipOnly: 0, oldPatchOnly: 0, both: 0 },
         skippedReasons: json.skippedReasons || {},
         sample: json.sample || [],
+        eligible: json.eligible || [],
       });
     } catch (e: any) {
       showMessage(userErrorMessage(e, '自動アーカイブの事前確認'), 'error');
@@ -482,6 +574,8 @@ export default function ReviewPage() {
       setAutoArchiveRunning(true);
       let remaining = autoArchivePreview.totalEligible;
       let totalProcessed = 0;
+      const archivedLines: ActionResultLine[] = [];
+      const archiveReasonLabel = (r: string) => (r === 'triage_skip' ? '見送り候補' : r === 'old_patch' ? '旧パッチ' : r);
       while (remaining > 0) {
         const res = await fetch('/api/knowledge/review', {
           method: 'POST',
@@ -493,6 +587,16 @@ export default function ReviewPage() {
         const count = json.processedCount || 0;
         totalProcessed += count;
         remaining = json.remainingCount ?? 0;
+        // SPEC 58 §3.7: アーカイブした記事と理由を蓄積してパネルに残す
+        for (const a of json.archivedItems || []) {
+          archivedLines.push({
+            id: a.id,
+            title: a.title || '(無題)',
+            detail: `アーカイブ（${a.ageDays}日前 / ${(a.reasons || []).map(archiveReasonLabel).join('・')}）`,
+            tone: 'warning',
+          });
+        }
+        setActionResult({ title: `自動アーカイブの実行結果（${totalProcessed}件）`, lines: [...archivedLines] });
         if (count === 0) break;
       }
       showMessage(`🗄️ 合計${totalProcessed}件をアーカイブしました（復元可能）`, 'success');
@@ -519,6 +623,23 @@ export default function ReviewPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || '復元に失敗しました');
       showMessage(json.message || '復元しました', json.restoredCount > 0 ? 'success' : 'error');
+      setActionResult({
+        title: 'アーカイブ復元の実行結果',
+        lines: [
+          ...(json.restoredItems || []).map((a: any) => ({
+            id: a.id,
+            title: a.title || '(無題)',
+            detail: '承認待ちへ復元',
+          })),
+          ...(json.skippedIds?.length
+            ? [{
+                title: `復元できなかった記事: ${json.skippedIds.map((id: number) => `#${id}`).join(', ')}`,
+                detail: '自動アーカイブ済みではないため対象外',
+                tone: 'warning' as const,
+              }]
+            : []),
+        ],
+      });
       if (json.restoredCount > 0) {
         setRestoreArchiveId('');
         load({ silent: true, bypassCache: true });
@@ -751,10 +872,15 @@ export default function ReviewPage() {
         throw new Error(json.error || '分割知見の保存に失敗しました');
       }
       const parentId = decomposeModalItem.id;
+      const parentTitle = decomposeModalItem.title || '(無題)';
       const count = selectedInsights.length;
       // 親記事を画面の一覧から即座に除外（分解完了扱い）
       removeFromList([parentId]);
       showMessage(json.message || `⚡ 元記事を完了とし、${count}件の知見を教本へ直接統合しました！`, 'success');
+      setActionResult({
+        title: '分解保存の実行結果',
+        lines: resultLinesFromData(json, `#${parentId} ${parentTitle}`),
+      });
       setDecomposeModalItem(null);
       // 未承認一覧の件数再取得
       load({ silent: true });
@@ -911,6 +1037,15 @@ export default function ReviewPage() {
             {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
             {message.text}
           </div>
+        )}
+
+        {/* SPEC 58 §3.7: 直近の操作結果は閉じるまで残し、何が起きたか後から確認できる */}
+        {actionResult && (
+          <ActionResultPanel
+            title={actionResult.title}
+            lines={actionResult.lines}
+            onClose={() => setActionResult(null)}
+          />
         )}
 
         {/* 内訳・優先順位は常時表示し、どこから何件残っているかを見て1件ずつ判断できるようにする */}

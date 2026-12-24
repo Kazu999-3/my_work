@@ -256,6 +256,29 @@ ${primaryEvidenceBlock}
  * 分解された知見群を Supabase の personal_knowledge テーブルへ保存し、
  * 各チャンピオン教本・対面DB・辞典項目・レーンガイドへ直接承認・統合する（2026-10-28改修）
  */
+/** 保存された子知見の明細（SPEC 58 §3.7: 実行結果で中身を確認できるようにする） */
+export interface SavedChildInsight {
+  id: number;
+  title: string;
+  champion: string;
+  championNameJa?: string;
+  enemyChampion?: string;
+  enemyChampionNameJa?: string;
+  lane: string;
+  content: string;
+  length: number;
+}
+
+/** 品質ゲートで除外された子知見の明細（何が捨てられたかも見せる） */
+export interface SkippedChildInsight {
+  title: string;
+  champion: string;
+  championNameJa?: string;
+  reason: string;
+  length: number;
+  excerpt: string;
+}
+
 export async function saveDecomposedInsights(
   sb: SupabaseClient,
   parentArticleId: number,
@@ -268,9 +291,11 @@ export async function saveDecomposedInsights(
   integratedChamps: string[];
   integratedMatchups: string[];
   skippedLowQuality: number;
+  children: SavedChildInsight[];
+  skippedChildren: SkippedChildInsight[];
 }> {
   if (insights.length === 0) {
-    return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [], skippedLowQuality: 0 };
+    return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [], skippedLowQuality: 0, children: [], skippedChildren: [] };
   }
 
   const shouldApprove = opts.autoApprove !== false;
@@ -278,6 +303,7 @@ export async function saveDecomposedInsights(
   // 0. 個別 Quality Gate（自動承認時は薄い一言言及を教本統合から除外）
   let filteredInsights = insights;
   let skippedLowQuality = 0;
+  const skippedChildren: SkippedChildInsight[] = [];
   if (shouldApprove) {
     const passed: DecomposedInsight[] = [];
     for (const item of insights) {
@@ -286,6 +312,14 @@ export async function saveDecomposedInsights(
         passed.push(item);
       } else {
         skippedLowQuality++;
+        skippedChildren.push({
+          title: item.title || '(無題)',
+          champion: item.champion,
+          championNameJa: item.championNameJa,
+          reason: q.reason || 'low_quality',
+          length: String(item.content || '').trim().length,
+          excerpt: String(item.content || '').trim().slice(0, 100),
+        });
         console.info(`[saveDecomposedInsights] 薄口知見をスキップ (${item.champion} / ${item.title}): ${q.reason}`);
       }
     }
@@ -293,7 +327,7 @@ export async function saveDecomposedInsights(
   }
 
   if (filteredInsights.length === 0) {
-    return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [], skippedLowQuality };
+    return { count: 0, savedIds: [], integratedChamps: [], integratedMatchups: [], skippedLowQuality, children: [], skippedChildren };
   }
 
   // 1. 事前重複チェック: DB既存タイトル ＆ バッチ内タイトルの一意化
@@ -458,11 +492,27 @@ export async function saveDecomposedInsights(
     console.warn('[saveDecomposedInsights] 親記事タグ・ステータス更新スキップ:', err);
   }
 
+  // 保存行と子知見をタイトルで対応付け、実行結果に中身を出せる明細にする（SPEC 58 §3.7）
+  const savedIdByTitle = new Map(savedRows.map((r) => [r.title, r.id]));
+  const children: SavedChildInsight[] = uniqueInsights.map((item) => ({
+    id: savedIdByTitle.get(item.title) ?? 0,
+    title: item.title,
+    champion: item.champion,
+    championNameJa: item.championNameJa,
+    enemyChampion: item.enemyChampion,
+    enemyChampionNameJa: item.enemyChampionNameJa,
+    lane: item.lane,
+    content: item.content,
+    length: String(item.content || '').trim().length,
+  }));
+
   return {
     count: savedIds.length,
     savedIds,
     integratedChamps: Array.from(new Set(integratedChamps)),
     integratedMatchups: Array.from(new Set(integratedMatchups)),
     skippedLowQuality,
+    children,
+    skippedChildren,
   };
 }

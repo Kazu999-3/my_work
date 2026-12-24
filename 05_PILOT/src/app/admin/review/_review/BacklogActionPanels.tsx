@@ -14,6 +14,8 @@ export interface AutoPassPreview {
   multiCandidates: { id: number; title: string }[];
   topEligibleChampions: string[];
   sample: { id: number; title: string; champion: string; length: number; pass: number; championWriteBack: boolean }[];
+  // SPEC 58 §3.7: 対象全件（実行するとどの記事がどのチャンプへ承認されるか）
+  eligible?: { id: number; title: string; champion: string; length: number; pass: number; championWriteBack: boolean }[];
 }
 
 export interface AutoArchivePreview {
@@ -22,6 +24,39 @@ export interface AutoArchivePreview {
   reasonBreakdown: { triageSkipOnly: number; oldPatchOnly: number; both: number };
   skippedReasons: Record<string, number>;
   sample: { id: number; title: string; ageDays: number; reasons: string[] }[];
+  // SPEC 58 §3.7: 対象全件（どの記事がなぜアーカイブされるか）
+  eligible?: { id: number; title: string; champion?: string; ageDays: number; reasons: string[] }[];
+}
+
+/** 直近の操作結果1行分（SPEC 58 §3.7: 消えないパネルに残す） */
+export interface ActionResultLine {
+  id?: number;
+  title: string;
+  detail?: string;
+  tone?: 'success' | 'error' | 'warning' | 'neutral';
+  children?: ChildInsightView[];
+  skippedChildren?: SkippedChildView[];
+}
+
+export interface ChildInsightView {
+  id?: number;
+  title: string;
+  champion: string;
+  championNameJa?: string;
+  enemyChampion?: string;
+  enemyChampionNameJa?: string;
+  lane?: string;
+  content: string;
+  length?: number;
+}
+
+export interface SkippedChildView {
+  title: string;
+  champion: string;
+  championNameJa?: string;
+  reason: string;
+  length: number;
+  excerpt: string;
 }
 
 const SKIPPED_REASON_LABELS: Record<string, string> = {
@@ -62,6 +97,118 @@ function SkippedReasonsList({ skippedReasons }: { skippedReasons: Record<string,
   );
 }
 
+function childChampionLabel(c: { champion: string; championNameJa?: string; enemyChampion?: string; enemyChampionNameJa?: string }): string {
+  const mine = c.championNameJa || c.champion;
+  const enemy = c.enemyChampionNameJa || c.enemyChampion;
+  return enemy ? `${mine}（対面: ${enemy}）` : mine;
+}
+
+/**
+ * 分解された子知見の中身（SPEC 58 §3.7）。タイトル＋本文冒頭100字を出し、
+ * 折りたたみで全文を開ける。品質ゲートで除外された分も理由付きで出す。
+ */
+export function ChildInsightsList({
+  children,
+  skippedChildren,
+}: {
+  children?: ChildInsightView[];
+  skippedChildren?: SkippedChildView[];
+}) {
+  const hasChildren = !!children && children.length > 0;
+  const hasSkipped = !!skippedChildren && skippedChildren.length > 0;
+  if (!hasChildren && !hasSkipped) return null;
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      {hasChildren && (
+        <ul className="space-y-1.5">
+          {children!.map((c, i) => {
+            const body = (c.content || '').trim();
+            const excerpt = body.slice(0, 100);
+            return (
+              <li key={c.id || i} className="rounded-lg bg-zinc-950/60 border border-zinc-800 px-2.5 py-2">
+                <div className="font-bold text-zinc-100">
+                  {c.title}
+                  <span className="ml-2 font-normal text-zinc-400">
+                    → {childChampionLabel(c)}{c.lane ? ` / ${c.lane}` : ''} / {c.length ?? body.length}字
+                  </span>
+                </div>
+                <div className="text-zinc-400 whitespace-pre-wrap break-words">
+                  {excerpt}
+                  {body.length > 100 ? '…' : ''}
+                </div>
+                {body.length > 100 && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-purple-300 font-bold min-h-[44px] flex items-center">全文を見る</summary>
+                    <div className="text-zinc-300 whitespace-pre-wrap break-words">{body}</div>
+                  </details>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {hasSkipped && (
+        <div className="text-amber-200/80">
+          <div className="font-bold">品質ゲートで除外した子知見 {skippedChildren!.length}件（統合されていません）:</div>
+          <ul className="list-disc list-inside">
+            {skippedChildren!.map((c, i) => (
+              <li key={i}>
+                {c.title}（{childChampionLabel(c)} / {c.length}字 / 理由: {c.reason}）
+                {c.excerpt && <div className="text-zinc-500 break-words">{c.excerpt}…</div>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 直近の操作結果（承認・却下・一括・オートパス・アーカイブ・復元・分解保存）。
+ * トーストと違い閉じるまで残り、対象記事→結果を後から確認できる（SPEC 58 §3.7）。
+ */
+export function ActionResultPanel({
+  title,
+  lines,
+  onClose,
+}: {
+  title: string;
+  lines: ActionResultLine[];
+  onClose: () => void;
+}) {
+  if (lines.length === 0) return null;
+  const toneClass = (tone?: ActionResultLine['tone']) =>
+    tone === 'error'
+      ? 'text-red-200/90'
+      : tone === 'warning'
+        ? 'text-amber-200/90'
+        : tone === 'neutral'
+          ? 'text-zinc-300'
+          : 'text-emerald-200/90';
+  return (
+    <div className="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-700 space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="font-black text-zinc-100">{title}</div>
+        <button onClick={onClose} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <ul className="text-xs space-y-1.5 max-h-96 overflow-y-auto pr-1">
+        {lines.map((line, i) => (
+          <li key={line.id ?? i} className={toneClass(line.tone)}>
+            {typeof line.id === 'number' && line.id > 0 ? `#${line.id} ` : ''}
+            {line.title}
+            {line.detail && <span className="text-zinc-400">（{line.detail}）</span>}
+            <ChildInsightsList children={line.children} skippedChildren={line.skippedChildren} />
+          </li>
+        ))}
+      </ul>
+      <div className="text-xs text-zinc-400">この一覧は閉じるか、次の操作を実行するまで残ります。</div>
+    </div>
+  );
+}
+
 export function AutoPassPreviewPanel({
   preview,
   running,
@@ -94,14 +241,19 @@ export function AutoPassPreviewPanel({
         {preview.topEligibleChampions.length > 0 && (
           <div>主な対象チャンピオン: {preview.topEligibleChampions.join('、')}</div>
         )}
-        {preview.sample.length > 0 && (
-          <ul className="list-disc list-inside text-zinc-400">
-            {preview.sample.map((s) => (
-              <li key={s.id}>
-                {s.title}（{s.champion} / {s.length}字 / 第{s.pass}パス{s.championWriteBack ? ' / チャンプ書き戻し' : ''}）
-              </li>
-            ))}
-          </ul>
+        {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).length > 0 && (
+          <>
+            <div className="font-bold text-zinc-200">
+              実行すると承認される記事（全{preview.totalEligible}件）:
+            </div>
+            <ul className="list-disc list-inside text-zinc-400 max-h-64 overflow-y-auto pr-1">
+              {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).map((s) => (
+                <li key={s.id}>
+                  #{s.id} {s.title} → {s.champion}の教本へ承認（{s.length}字 / 第{s.pass}パス{s.championWriteBack ? ' / チャンプ書き戻し' : ''}）
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
       <SkippedReasonsList skippedReasons={preview.skippedReasons} />
@@ -166,14 +318,19 @@ export function AutoArchivePanel({
           旧パッチのみ {preview.reasonBreakdown.oldPatchOnly}件 / 両方 {preview.reasonBreakdown.both}件。
           行は消さずに不採用＋タグ付けし、あとから復元できます。
         </div>
-        {preview.sample.length > 0 && (
-          <ul className="list-disc list-inside text-zinc-400">
-            {preview.sample.map((s) => (
-              <li key={s.id}>
-                #{s.id} {s.title}（{s.ageDays}日前 / {s.reasons.map((r) => ARCHIVE_REASON_LABELS[r] || r).join('・')}）
-              </li>
-            ))}
-          </ul>
+        {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).length > 0 && (
+          <>
+            <div className="font-bold text-zinc-200">
+              実行するとアーカイブされる記事（全{preview.totalEligible}件）:
+            </div>
+            <ul className="list-disc list-inside text-zinc-400 max-h-64 overflow-y-auto pr-1">
+              {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).map((s) => (
+                <li key={s.id}>
+                  #{s.id} {s.title}（{s.ageDays}日前 / {s.reasons.map((r) => ARCHIVE_REASON_LABELS[r] || r).join('・')}）
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
       <SkippedReasonsList skippedReasons={preview.skippedReasons} />
@@ -243,6 +400,9 @@ export interface AutoDecomposeResultItem {
   skippedLowQuality?: number;
   integratedChamps?: string[];
   integratedMatchups?: string[];
+  // SPEC 58 §3.7: 子知見の中身と品質ゲート除外分
+  children?: ChildInsightView[];
+  skippedChildren?: SkippedChildView[];
 }
 
 const DECOMPOSE_RESULT_REASON_LABELS: Record<string, string> = {
@@ -285,7 +445,7 @@ export function AutoDecomposeResultsPanel({
           <X className="w-4 h-4" />
         </button>
       </div>
-      <ul className="text-xs space-y-1.5 max-h-80 overflow-y-auto pr-1">
+      <ul className="text-xs space-y-1.5 max-h-[32rem] overflow-y-auto pr-1">
         {results.map((r) => {
           const reasonLabel = r.reason
             ? DECOMPOSE_RESULT_REASON_LABELS[r.reason] || SKIPPED_REASON_LABELS[r.reason] || r.reason
@@ -313,6 +473,7 @@ export function AutoDecomposeResultsPanel({
               {reasonLabel && <>（理由: {reasonLabel}）</>}
               {detail && <>（{detail}）</>}
               {r.message && <div className="text-zinc-400 break-words">{r.message}</div>}
+              <ChildInsightsList children={r.children} skippedChildren={r.skippedChildren} />
             </li>
           );
         })}
@@ -382,13 +543,26 @@ export function AutoDecomposePanel({
           子知見を品質ゲート通過分だけ教本へ統合します。失敗した記事は承認待ちのまま残ります。
         </div>
         {preview.plan.length > 0 && (
-          <ul className="list-disc list-inside text-zinc-400 max-h-64 overflow-y-auto pr-1">
-            {preview.plan.map((p) => (
-              <li key={p.id}>
-                #{p.id} {p.title}（{p.length}字 / 第{p.pass}パス）→ {p.champions.map(formatPlanChampion).join('、')}
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="font-bold text-zinc-200">
+              分解案（全{preview.plan.length}件）: 実行すると各記事をLLMで分解し、
+              下の分解先チャンプの教本へ、品質ゲート（250字以上）を通過した子知見だけ統合します。
+              子知見のタイトル・本文は実行後に結果パネルで確認できます。
+            </div>
+            <ul className="list-disc list-inside max-h-64 overflow-y-auto pr-1">
+              {preview.plan.map((p, i) => {
+                const willRun = limitValid && i < executeCount;
+                return (
+                  <li key={p.id} className={willRun ? 'text-zinc-100' : 'text-zinc-500'}>
+                    <span className={willRun ? 'font-bold text-purple-200' : ''}>
+                      {willRun ? '今回実行' : '今回は実行しない'}
+                    </span>{' '}
+                    #{p.id} {p.title}（{p.length}字 / 第{p.pass}パス）→ {p.champions.map(formatPlanChampion).join('、')}へ分解
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </div>
       <SkippedReasonsList skippedReasons={preview.skippedReasons} />
