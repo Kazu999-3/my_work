@@ -154,7 +154,7 @@ flowchart TD
 | 16 | `/ktm-admin/weekly-stats` | 管理者 | 管理者 | `admin`（`/ktm-admin`内） | メンバー成績・MMR増減一覧。期間切替（1週間/2週間/1ヶ月/3ヶ月）、MMR増減順ソート、データなしメンバー非表示、非アクティブバッジ表示 |
 | 17 | `/analyzer` | 管理者 | 管理者 | `admin` | LoLディープアナライザー。Riot API（最大35試合）＋Gemini AIによる単体プレイヤー深掘り分析（4タブ：概要/チャンプ/セッション/心理）および2人直接比較モード（`PlayerCompareView`） |
 
-※ 試作機能 `/replay-paths`（および管理画面 `paths` タブ・`ReplayPathsPanel`・関連API）は 2026-12-24 に撤去済み（ルートは 404 / API は 410 Gone 化、物理ファイルはシェル解禁後削除）。
+※ 試作機能 `/replay-paths`（および管理画面 `paths` タブ・`ReplayPathsPanel`・関連API）は 2026-12-24 に撤去済み（ルートは 404 / API は 410 Gone 化、物理ファイルも削除済み）。
 
 ---
 
@@ -200,7 +200,7 @@ flowchart TD
 
 - **チャンネル監視（`src/lib/onboardingChannels.ts`）**: メンバーごとのプライベート案内チャンネル（`🔒・{名前}-案内`）一覧を Discord API から取得し、`onboarding_channel_state` テーブルの `last_message_id` と差分比較する。変化したチャンネルのみ最新メッセージを取得することで API 負荷を最小化しつつ、本人発言の新着を検知して管理者へ Push 通知する。
 - **一斉連絡＆絞り込み（`OnboardingChannelsPanel.tsx`）**: 未読・要返信・未出場の新しい人（`newNoPlay`）・初参加して2回目がまだ（`firstTimeOnly`）・休眠常連・次回募集未参加/対面不足ロール等で絞り込み、定型文テンプレートから個別メンション付きで一斉送信できる。直近4日以内のカスタム募集案内（`last_custom_nudge_at`）を検知し再送を防止する。
-- **自己紹介取り込み（維持確定）**: `/api/onboarding/process-intro` により `#📝自己紹介` から未処理メンバーの名簿登録・ロール付与・個別案内部屋開通を実行可能。Botの `/welcome` 参加登録ボタン移行後もフォールバックとして残すことを確定済み（2026-12-24）。
+- **自己紹介取り込み（維持確定）**: `/api/onboarding/process-intro` により `#📝自己紹介` から未処理メンバーの名簿登録・ロール付与・個別案内部屋開通を実行可能。Botの `/welcome` 参加登録ボタンは2026-12-24に撤去し、自己紹介自動取得に一本化した。
 
 ### 3.7 Riotエラー修正（`/ktm-admin` 名簿タブ内 `RiotErrorPanel`）
 
@@ -212,7 +212,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    Intro["Discord /welcome 登録 or 自己紹介"] -->|"x-bot-secret"| UpdatePuuid["/api/player/update-puuid"]
+    Intro["Discord 自己紹介自動取得"] -->|"x-bot-secret"| UpdatePuuid["/api/player/update-puuid"]
     UpdatePuuid --> Players[("ktm_players")]
     RiotErr["RiotErrorPanel (管理画面)"] -->|"ign修正保存 + 単体再同期"| RiotSync["/api/admin/riot-sync"]
     RiotSync <-->|"429リトライ付"| RiotAPI["Riot API"]
@@ -253,7 +253,7 @@ flowchart LR
 | **順位・個人** | `/api/leaderboard` | `GET` | なし | ロール別MMRランキング集計（サーバー側集計＋キャッシュ） |
 | **順位・個人** | `/api/leaderboard/meta` | `GET` | なし | チャンピオン別ピック数・勝率・平均KDAメタ統計 |
 | **順位・個人** | `/api/player/preferences` | `GET` / `POST` | `ktm_user_session` | ログイン本人のプロフィール・希望レーン設定・実績集計の取得/更新 |
-| **順位・個人** | `/api/player/update-puuid` | `POST` | `x-bot-secret` | Bot（`/welcome`等）からのRiot ID/PUUID・ランク・希望レーン登録/更新 |
+| **順位・個人** | `/api/player/update-puuid` | `POST` | `x-bot-secret` | Bot（自己紹介取り込み等）からのRiot ID/PUUID・ランク・希望レーン登録/更新 |
 | **カジノ** | `/api/bet` | `GET` / `POST` / `PUT` | `POST`/`PUT`: 本人・ログイン | 残高・番付・投票統計取得 / 勝敗予想ベット / デイリーおみくじ・救済保険受取 |
 | **カジノ** | `/api/bet/shop` | `GET` / `POST` | `POST`: 本人/管理者 | 所持チケット取得・ショップアイテム購入 |
 | **カジノ** | `/api/bet/shop/announce` | `POST` | 本人 | 購入アイテムの次回試合発動をDiscordへ宣言 |
@@ -436,7 +436,7 @@ sequenceDiagram
 8. **リプレイ道筋（`/replay-paths`・`ReplayPathsPanel`・`paths`タブ・関連API）は撤去済み（2026-12-24）**
    - 理由：試作機能であり、最上位KPI（中初級者定着）に直結しないため。サイドバー・管理タブ・パネル参照を撤去し、ルートは404・APIは410 Gone化済み（物理ファイルはシェル解禁後に削除）。
 9. **個別案内（`onboarding` タブ）・自己紹介取り込み（`/api/onboarding/process-intro`）・Riotエラー修正（`RiotErrorPanel`）は必須機能として維持し、一括オート同期は復活させない**
-   - 理由：新規定着支援とRiot連携保守に直結する。自己紹介取り込みは Bot `/welcome` 登録ボタンのフォールバックとして維持確定（2026-12-24）。一方、全員一括同期はAPI負荷・障害切り分け困難のため個別/チャンク同期＋エラー修正に集約した。
+   - 理由：新規定着支援とRiot連携保守に直結する。自己紹介自動取得に一本化し、Bot `/welcome` の参加登録ボタンは2026-12-24に撤去済み。一方、全員一括同期はAPI負荷・障害切り分け困難のため個別/チャンク同期＋エラー修正に集約した。
 10. **週間レポート自動配信は復活させず、`/ktm-admin/weekly-stats`（期間選択可能）で代替する**
     - 理由：運用判断により自動配信を停止済みのため。
 11. **格下サポート（中初級帯への上位補充）はフラグ関係なく上位帯全員を候補とし、オフレーン制限を維持する（2026-12-24 確定）**
@@ -446,6 +446,14 @@ sequenceDiagram
     - 理由：個人分析・知識鮮度・ワーカー通知の責務を `05_PILOT` へ完結させ、将来的な `04_PORTAL` 負荷・責務分離を完了するため（旧04ルートは移行互換のため残置）。
 
 ---
+
+> **設計書先行（2026-12-24確定）**: 実装の前に設計書を先に直し、設計書から実装に写る順序で進める。変更したら同日中に設計書へ反映し、設計書と実装の食い違いを残さない。
+
+
+> **2026-12-24棚卸し注記**: 実APIルートは111件（`src/app/api/**/route.ts`）。第4章一覧は主要約35件のみで、管理系・同期系を中心に約76件が未掲載。網羅一覧化は第8.2節の未決に含める。参照が見つからなかったAPI 4件（`/api/coach/custom`、`/api/discord/proposals`、`/api/mentorship/checkin`、`/api/mentorship/reviews`）はリポジトリ全体検索でも呼び出し元なし（外部手動呼び出しの可能性は残るため削除は未判断）。
+> **cron系API判定（2026-12-24）**: `lottery`・`sync-matches` は `portal-weekly-crons.yml` からPortal側を継続呼び出し。`bot-backup` は pg_cron ウォッチドッグ経由で現役。`freshness-check`・`soloq-trends`・`soloq-coach` はPilotへ移管済みでPortal側は互換残置。
+> **マイグレーション（2026-12-24）**: 149（`gemini_response_cache`/`champion_power_spikes` RLS有効化）、150（孤児テーブル整理：4件削除・5件削除済み確認）、151（`knowledge_cards`/`knowledge_card_feedback`、RLS有効化・service_roleのみ）を本番適用済み。
+> **使用頻度要確認**: `/analyzer`（管理者専用、deep-intel/compare API参照あり）と `/festival/pick`（導線あり、日曜お題API参照あり）は実利用頻度の計測手段がなく要確認のまま。
 
 ## 8. 未決事項（全体設計書Portal分の解消状況含む）
 
@@ -463,7 +471,7 @@ sequenceDiagram
 | **管理画面 `ops` タブ、`/analyzer`、`/festival/pick`、`/` の仕様詳細** | **解消**: 本書第2章・第3章に実コードベースの仕様・役割・主要APIを記載済み |
 | **SPEC 01 のファイルパス特定と設計書・実コード突合（2026-12-24）** | **解消**: 正本パスは [`04_PORTAL/docs/specs/01-numbers-and-labels-SPEC.md`](./specs/01-numbers-and-labels-SPEC.md)。全4課題とも実装済みを確認：①特典・単位は `src/lib/constants/rewards.ts` にSSoT定数化（`コイン` / 初期 `1000` / 教えて先輩初回 `500`）※軽微残存として `src/app/guide/tabs/GuidePortalTab.tsx` L167 に「カスタム勝利時+600ptへ爆増」の `pt` 表記が1箇所あり、②ロール表記は `src/lib/roleUtils.ts`（`normalizeRole`）で `JG` 統一済み、③`/history`（`MatchHistoryPanel.tsx`）は初期 `50件`・追加 `+50件` で整合済み、④チャンピオン総数は DataDragon `16.23.1` 準拠 **全173体**（`championMetadata.ts` に `Locke`・`Yunara`・`Zaahen` 収録済み） |
 | **ログアウト時 `admin_session` 同時破棄 ＆ `/api/push/subscribe` 管理者認証必須化（2026-12-24）** | **解消**: `/api/auth/logout` で `USER_SESSION_COOKIE` と `ADMIN_SESSION_COOKIE` を両方破棄するよう是正。`/api/push/subscribe` で `scope !== "general"` 時に `verifyAdminSession(req)` を必須化し未認証は `401` 拒否へ是正 |
-| **判断確定済み項目の反映（2026-12-24）** | **解消**: ①格下サポートを「フラグ関係なく上位帯全員候補・オフレーン制限維持」に仕様コメント・UI・Bot側まで統一、②自己紹介取り込みの維持確定を第7章へ記録、③リプレイ道筋のルート・メニュー・管理タブ・パネル撤去（404/410化、物理削除はシェル解禁後）、④裏方ジョブ4系統（`soloq-coach` / `soloq-history-sync` / `soloq-trends`・`freshness-check` / ワーカー通知 `/api/push/notify-admin`）の `05_PILOT` 移設完了 |
+| **判断確定済み項目の反映（2026-12-24）** | **解消**: ①格下サポートを「フラグ関係なく上位帯全員候補・オフレーン制限維持」に仕様コメント・UI・Bot側まで統一、②自己紹介取り込みの維持確定を第7章へ記録、③リプレイ道筋のルート・メニュー・管理タブ・パネル撤去（404/410化・物理削除済み）、④裏方ジョブ4系統（`soloq-coach` / `soloq-history-sync` / `soloq-trends`・`freshness-check` / ワーカー通知 `/api/push/notify-admin`）の `05_PILOT` 移設完了 |
 
 ### 8.2 残存するPortal未決事項
 
@@ -472,7 +480,7 @@ sequenceDiagram
 | **高** | **Supabase 全テーブルの網羅棚卸し ＆ RLSポリシー・DDL一覧化** | 本書第5.1節はコア主要14テーブルの範囲限定記載であり、`mines_sessions`・`replay_paths`・`coach_analyses` 等の漏れがある。シェル解禁後に全 `.from(...)` と `supabase/migrations/` を機械走査し、全テーブル・RLS設定・インデックス定義を完全一覧化する |
 | **中** | **`/api/admin/riot-sync` の `proxy.ts` と `x-bot-secret` フォールバックの矛盾解消** | ルート内には `verifyBotSecretStrict`（`x-bot-secret`）フォールバックがあるが、`proxy.ts` の `/api/admin/*` ゲートが `x-bot-secret` を通さず 401 遮断する。Bot から呼ぶ運用があるなら `proxy.ts` 許可またはパス移設、不要なら死にコード整理（および呼び出し元の `x-cron-secret` 統一）を判断 |
 | **低** | **主要APIの500エラー通知（`after()`化）の本番 `#エラーログ` 到達確認** | コード実装済みだが本番イベント発生時の到達実測待ち（`TODO.md` 連動） |
-| **低** | **カジノ・コイン供給バランス全体の見直し要否（保留）** | 総流通約7.5万枚・ジャックポット既存超過分の据え置き方針を維持するか改定するかの判断（`TODO.md` 連動・保留） |
+| **低** | **カジノコイン使い道の実装（後回し）** | 方針はコイン消費システム設計仕様書（2026-12-24、lol_discord.md）で確定。収集系・コーチ機能・PvPミニゲーム等の実装は後回し。総流通約7.5万枚・未使用約4.4万枚 |
 
 ---
 

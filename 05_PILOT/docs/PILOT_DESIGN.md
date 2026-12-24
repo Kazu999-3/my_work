@@ -19,7 +19,8 @@ tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 
 1. **構成変更・仕様変更時の同期**: `05_PILOT` の画面・判定閾値・API・認証・DBテーブルを変更した際は、本書および [`02_FACTORY/KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) を同時に更新する。
 2. **コード優先原則**: 本書と実コードに食い違いが生じた場合は、必ず実コードを確認した上で設計書側を修正する（推測修正は禁止）。
-3. **閾値変更の記録**: 「4. 解析の判定原則」に記載の数値閾値を変更する際は、単体テストの期待値更新と変更理由を `02_FACTORY/DAILY_LOG.md` へ残すこと。
+3. **設計書先行（2026-12-24確定）**: 実装の前に設計書を先に直し、設計書から実装に写る順序で進める。変更したら同日中に設計書へ反映し、食い違いを残さない。
+4. **閾値変更の記録**: 「4. 解析の判定原則」に記載の数値閾値を変更する際は、単体テストの期待値更新と変更理由を `02_FACTORY/DAILY_LOG.md` へ残すこと。
 
 ---
 
@@ -270,7 +271,7 @@ flowchart LR
     `((clamp((beforeRate - afterRate) / max(beforeRate, 0.1), -1.0, 1.0)) + 1.0) / 2.0`
   - 逆流統合スコア: `effectiveScore = 0.25 * confidenceScore + 0.50 * feedbackScore + 0.25 * normalizedImprovement`
   - **自動降格**: `missCount >= 3` かつ `helpfulCount / (helpfulCount + missCount) < 0.2` で `status = 'demoted'` へ自動降格。
-- **現状の永続化**: Phase 3a-1 として `localStorage['pilot_knowledge_cards_v1']` と4画面＋オーバーレイUIの配線まで完了（DB永続化・実試合タグ突合・逆流自動化は「9. 未決事項」Phase 3a-2〜4 対象）。
+- **現状の永続化**: Phase 3a-2まで実装済み（2026-12-24）。`knowledge_cards`/`knowledge_card_feedback`（migration 151、RLS有効化・service_roleのみ）へDB永続化し、`scripts/ingest_knowledge_cards.py` が日次バッチでfacts→カード変換・upsert（uncertainはdemoted開始、role不明は取り込まない）。Pilot API取得＋localStorageフォールバック、評価POST配線済み。表示フィルタは厳格AND検索（`queryPostGameCards`）を試合後タブ・ミッション・オーバーレイへ配線済み。3a-3〜4は未完。
 
 ### 3.7 辞典・レーン攻略バイブル（`/`・`/lane-guides`・`/admin/dict-*`）
 
@@ -615,6 +616,9 @@ sequenceDiagram
 
 ---
 
+
+> **2026-12-24変更**: `scripts/article_pipeline.py` のfactsに `situation_tag`（固定10語彙）・`action_trigger` を追加し、30,000字超字幕はチャンク分割（約24,000字・1,500字オーバーラップ）＋境界重複統合に変更（実データ確認合格：2項目100%、長尺後半抽出、時刻リンク100%、逃げ言葉0%）。`scripts/reanalyze_article.py` は30,000字ちょうどの保存字幕を切り詰めとみなし再取得する。裏方API（freshness-check・soloq-trends・soloq-coach・notify-admin）はPortalからPilotへ移管済み。
+
 ## 9. 未決事項
 
 本設計書更新時点（2026-12-24）で未実施・未検証・未確定の項目。推測で埋めず優先度付きで管理する（2026-12-24 解消済み：`/api/system/status` の `hud.lastSeenIso` 誤参照修正、`prebuild` 時 `compile_champions.mjs` の `note_drafts.json` 未生成修正、`/tools/*` 由来特定と棚卸し、`REMAKE_SEC = 300`（5分）確定、連敗集計UIのスタッツ分析タブ移設、ポータル側裏方ジョブの `05_PILOT` 移設）。
@@ -622,12 +626,12 @@ sequenceDiagram
 | 優先度 | 未決事項 | 現状・確認・対応内容 |
 | :--- | :--- | :--- |
 | **高** | **長尺動画（1時間以上）のVOD解析実戦試行** | `src/lib/vodChunker.ts`（Phase 1）・`src/lib/vodPhase2.ts`（Phase 2）・`src/lib/vodPipeline.ts` の純粋関数・テスト基盤は実装済みだが、実際の1時間超配信アーカイブに対するエンドツーエンド試行（チャンク分割→Budget Cap 4チャンク停止→`budget_paused` 再開→足切り監査ログ確認＆1クリック救済）が未実施。 |
-| **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: Supabase テーブル永続化、試合後の実試合タグ（`situation_tag` / `timePhase`）との厳格AND自動突合、`src/app/coach/MissionCard.tsx` への1クリックピン留め連動<br/>・**3a-3**: 試合前30秒チェック・辞典での重複集約（根拠 `MM:SS` 追記）の本番データ接続<br/>・**3a-4**: 評価ログ30〜50件蓄積後の品質ゲート閾値逆流自動化、およびオーバーレイ向け軽量エンドポイント/キャッシュ仕様確定 |
+| **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: 実装済み（2026-12-24、DB永続化・厳格AND突合・評価POST）。ピン留め連動は残件<br/>・**3a-3**: 試合前30秒チェック・辞典での重複集約（根拠 `MM:SS` 追記）の本番データ接続<br/>・**3a-4**: 評価ログ30〜50件蓄積後の品質ゲート閾値逆流自動化、およびオーバーレイ向け軽量エンドポイント/キャッシュ仕様確定 |
 | **高** | **効果測定（先行指標・遅行指標）の運用検証** | 1クリック評価（`helpful` / `known` / `miss`）のDB永続化と、ピン留め前後5〜10試合の同 `situation_tag` 再発率比較、および `evaluateMissionBeforeAfter` による実戦改善効果の計測・検証が未完了。 |
 | **高** | **オーバーレイ（`/overlay`）の試合中実機表示確認** | 透過HUD画面・`/api/overlay/live-client-data`・`/api/overlay/heartbeat`・1行ミッション表示（`src/lib/overlayMission.ts`）のコードは実装済みだが、**実際の LoL 試合中における実機描画・`127.0.0.1:2999` 接続・透過/最前面表示・視認性の動作確認が未確認**。 |
 | **高** | **単体テスト・型チェックの実行検証（シェル解禁後）** | シェル禁止制約下で追加・修正された `src/lib/lossStreakStats.ts`（Wilson信頼区間）、`src/app/coach/LossStreakStatsCard.tsx`、`src/app/coach/StatsAnalyzerTab.tsx`、`src/app/coach/MySoloQDashboard.tsx`、`src/lib/vodPipeline.ts`、`src/lib/vodPhase2.ts`、`src/lib/knowledgeCard.ts`、`src/lib/overlayMission.ts`、`src/app/api/cron/freshness-check/route.ts`、`src/app/api/cron/soloq-trends/route.ts`、`src/app/api/push/notify-admin/route.ts` について `cd 05_PILOT && npm test && npx tsc --noEmit` の実測確認が必要。 |
 | **中** | **`src/proxy.ts` の `/tools/*` 認証除外撤去（機械確認後）** | 2026-12-24 棚卸しにより、2026-11-15 削除済みの旧 `05_PILOT/public/tools/career-tracker.html` の除外残骸であり現行参照ゼロを確認済み（`logic-simulator.html` は `04_PORTAL` 側）。シェル解禁後に `find 05_PILOT -path '*/tools*'` で0件を機械証明した上で `src/proxy.ts`（L30-33・`matcher`）から `/tools/` 除外を撤去する。 |
-| **中** | **YouTube OAuth 認証設定 ＆ 終端エラー114件の自動クローズ** | ユーザー作業待ち（Google Cloud OAuth設定 → ローカル取得 → Vercel `ktm-pilot` へ3変数登録 → `scripts/auto_close_terminal_errors.py` で114件→0件を実測検証）。 |
+| **解消** | **YouTube OAuth 認証設定 ＆ 終端エラー自動クローズ（2026-12-24）** | 設定完了・自動クローズ検証済み。終端エラー13件→4件（残り4件は動画削除・非公開等で残置、本人の判断）。 |
 | **中** | **週次自動最適化（`lane-guides` / `champions`）の `preview` 事前検証** | JG・MID レーンガイド復元後の長文に対し、本番書換え前に `action: "preview"` で動画ID維持率95%以上・`MM:SS`・2026仕様整合を確認する必要あり（`TODO.md` 継続項目）。 |
 | **中** | **全APIルート・Supabase RLS・監視テーブルの全量棚卸し** | シェル禁止制約により未確認の細部補助API（監視チャンネル/プレイリストAPI、`/api/admin/dict-health/detail`・`/verify` 等）および全テーブルの RLS ポリシー一覧をシェル解禁後に突合・補完する。 |
 | **低** | **翻訳ツール（視聴補助）との将来連携有無** | 現状、翻訳ツール（`03_SYSTEMS/v2_CORE/live_subtitle_translator/`）は視聴補助として独立運用。将来的に視聴中の気になった時刻だけをワンクリックで VOD 解析キューへ送る等の軽量導線を追加するかは未定。 |

@@ -13,7 +13,9 @@ tags: [KTM, Bot, Discord, CloudflareWorkers, Supabase, Architecture, Design, SSo
 本書は、プロジェクト全体設計書（正本：[`KTM_DESIGN.md`](../../../02_FACTORY/KTM_DESIGN.md)）の配下に位置する **⑤ Bot & Discord（`03_SYSTEMS/ktm_bot`）の個別設計書** である。
 実コード（`03_SYSTEMS/ktm_bot/wrangler.toml`・`package.json`・`src/**`、`shared/ktm_rules_copy.mjs`、`.github/workflows/ktm-bot-deploy.yml` 等、および連携先 `04_PORTAL`・`05_PILOT` の関連実装・migration 115/116）および確定台帳（[`03_SYSTEMS/docs/secrets-ledger.md`](../../docs/secrets-ledger.md)）から直接確認できた仕様のみを記載する。未確認・未確定の事項や実コード突合で検知した不整合は推測で補完せず、すべて「8. 未決事項」へ集約する。
 
-> **更新ルール**: コマンド・ボタン・Modal・Cron・連携API・決定事項を変更した場合は、必ず実コードと突合して本書を更新し、全体構成や決定事項に影響する変更は [`KTM_DESIGN.md`](../../../02_FACTORY/KTM_DESIGN.md) へも同期する。
+> **更新ルール**:
+> **設計書先行（2026-12-24確定）**: 実装の前に設計書を先に直し、設計書から実装に写る順序で進める。変更したら同日中に設計書へ反映し、設計書と実装の食い違いを残さない。
+> コマンド・ボタン・Modal・Cron・連携API・決定事項を変更した場合は、必ず実コードと突合して本書を更新し、全体構成や決定事項に影響する変更は [`KTM_DESIGN.md`](../../../02_FACTORY/KTM_DESIGN.md) へも同期する。
 
 ---
 
@@ -27,7 +29,7 @@ tags: [KTM, Bot, Discord, CloudflareWorkers, Supabase, Architecture, Design, SSo
 - **主な責務**:
   1. **週末定期カスタム運用**: 土日 21:00〜 の定期カスタム募集カード（土曜・日曜の2枚分離）の自動投稿、参加・辞退・スタイル切替・気になる通知、中間リマインド、当日 20:00 の開催可否判定と代替導線、月曜朝の自動締切。
   2. **都度募集運用**: `#募集` チャンネルの入口パネル・プリセット募集・`/recruit` スマート入力・募集カード操作・満員成立時のコイン報酬連携・3時間経過の自動消灯。
-  3. **オンボーディング ＆ ロール操作**: `/welcome` パネル（通知ロール・プレイスタイル6種トグル・参加登録ボタン＋Modal）、および5分間隔の `#📝自己紹介` 監視による自動登録トリガー。
+  3. **オンボーディング ＆ ロール操作**: `/welcome` パネル（通知ロール・プレイスタイル6種トグル。参加登録ボタンは2026-12-24撤去）、および5分間隔の `#📝自己紹介` 監視による自動登録（登録は自己紹介自動取得に一本化）。
   4. **戦績・経済・師弟のDiscord入口**: `/stats`・`/ranking`・`/coins`・`/casino`・`/tip`、師弟（教えて先輩）の登録・引き受け・シークレットお見合い便回答、カジノ勝敗ベット。
   5. **定刻オーケストレーション**: Cloudflare Workers の正確な Cron を起点に、Portal の SoloQ Coach Daily・Pilot 毎朝ダイジェストDM・GitHub Actions 定期ワークフロー5本を相乗りで定刻起動する。
 
@@ -563,6 +565,9 @@ sequenceDiagram
    - 実装実態: `recruitmentStatus.js`（`evaluateCombinedStatus`）・`eventNotify.js`（`specForLower`）および Portal 側 `tierBand.ts` / `balancer` UI をすべて現行実装（上位帯全員候補）へ統一。
 
 ---
+
+
+> **2026-12-24変更**: 週間レポート自動配信は停止済み（復活させない）。`/welcome` 参加登録ボタンを撤去し登録は自己紹介自動取得に一本化。Bot cronは単一 `*/5` に統合済み。裏方API呼び出し先はPortalからPilotへ移管済み（soloq-coach等）。
 
 ## 8. 未決事項
 

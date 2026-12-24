@@ -4,22 +4,24 @@ status: experimenting
 source_type: empirical
 published_at: 2026-12-23
 captured_at: 2026-12-23
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 tags: [KTM, Portal, NextJS, UI, Screens, Design, SSoT]
 ---
 
 # KTM Portal（`04_PORTAL`）画面設計書
 
-本書は、ポータル詳細設計書（[`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md)）およびプロジェクト全体設計書（[`KTM_DESIGN.md`](../../02_FACTORY/KTM_DESIGN.md)）の配下に位置する **全18画面（一般13・管理者3・認証1・削除候補1）の画面設計書** である。
+本書は、ポータル詳細設計書（[`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md)）およびプロジェクト全体設計書（[`KTM_DESIGN.md`](../../02_FACTORY/KTM_DESIGN.md)）の配下に位置する **全17画面（一般13・管理者3・認証1）の画面設計書** である。
 すべての記述は実コード（`04_PORTAL/src/app/**/page.tsx`、`04_PORTAL/src/components/**`、`04_PORTAL/src/context/**`、`04_PORTAL/src/proxy.ts`、`04_PORTAL/src/hooks/useCurrentUser.ts`）から直接確認した内容に基づき、未確認事項・仕様と実装の差異は推測で補完せず第4章「未決事項・未確認事項」へ明記する。
 
-> **更新ルール**: 画面の追加・削除・タブ変更・権限変更・ナビゲーション変更を行った場合は、実コードと突合して本書および [`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md) を同時更新する。
+> **更新ルール**:
+> **設計書先行（2026-12-24確定）**: 実装の前に設計書を先に直し、設計書から実装に写る順序で進める。変更したら同日中に設計書へ反映し、設計書と実装の食い違いを残さない。
+> 画面の追加・削除・タブ変更・権限変更・ナビゲーション変更を行った場合は、実コードと突合して本書および [`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md) を同時更新する。
 
 ---
 
 ## 1. 画面遷移図
 
-### 1.1 全18画面 遷移マップ
+### 1.1 全17画面 遷移マップ
 
 ```mermaid
 flowchart TD
@@ -53,9 +55,8 @@ flowchart TD
         S_Ana["/analyzer (ディープアナライザー)"]
     end
 
-    subgraph AuthAndDraft["認証 (1画面) ＆ 削除候補 (1画面)"]
+    subgraph AuthAndDraft["認証 (1画面)"]
         S_Login["/login (管理者認証)"]
-        S_Replay["/replay-paths (削除候補: 道筋マップ)"]
     end
 
     subgraph External["外部・認証エンドポイント"]
@@ -102,7 +103,6 @@ flowchart TD
     S_Login -->|"Discord管理者ログイン (returnTo既定:/ktm-admin)"| E_OAuth
     E_OAuth -->|"認証完了: /mypage・/casino・Sidebar起点 (既定)"| S_Cas
     E_OAuth -->|"認証完了: /login起点 (returnTo指定時)"| S_Admin
-    S_Replay -->|"ポータルトップへ"| S_Top
 ```
 
 #### Discord OAuth 起点別の遷移先（`src/lib/oauthState.ts`・`src/app/api/auth/discord/**`）
@@ -144,7 +144,6 @@ flowchart LR
 | `/mypage` | `?tab=<任意>`（既定 `summary`） | ログイン済み時に `/player/[name]?tab=<tab>` へ引き継いで `router.replace` |
 | `/ktm-admin` | `?tab=players\|history\|onboarding\|ops\|paths` | `window.history.replaceState` で同期（未使用の `'analyzer'` 文字列も型・条件に残存） |
 | `/login` | `?returnTo=<相対パス>`、`?auth_error=<コード>` | `returnTo` は `/` 始まりかつ `//` 除外の相対パスのみ許可（既定 `/ktm-admin`） |
-| `/replay-paths` | `?key=<専用キー>` / `localStorage['ktm_replay_view_key']` | 一致時は `localStorage` へ保存、不一致時は削除して入力フォームへ戻す |
 
 ---
 
@@ -194,7 +193,7 @@ flowchart TD
 | `records` | みんなの記録 | 順位表 ＆ 名簿（`/leaderboard`）、カジノ（勝敗予想）（`/casino`） | — |
 | `social` | 交流 | 教えて先輩（`/mentorship`） | 相談待ち後輩数（`/api/mentorship/profiles?status=OPEN&roleType=PUPIL` を表示中のみ5分間隔ポーリング）を「`N名募集中`」バッジ表示 |
 | `help` | 困ったとき | 使い方ガイド（`/guide`） | — |
-| `admin` | 管理者 | 管理画面（`/ktm-admin`、`/admin` プレフィックスもアクティブ判定）、リプレイ道筋マップ（`/replay-paths`）、LoLディープアナライザー（`/analyzer`） | **管理者判定完了かつ管理者の場合のみ表示**（`user.isAdmin` / オーナーID `697220229964759130` / `POST /api/auth/verify`） |
+| `admin` | 管理者 | 管理画面（`/ktm-admin`、`/admin` プレフィックスもアクティブ判定）、LoLディープアナライザー（`/analyzer`） | **管理者判定完了かつ管理者の場合のみ表示**（`user.isAdmin` / オーナーID `697220229964759130` / `POST /api/auth/verify`） |
 
 - **下部ウィジェット**:
   - **`UserAuthWidget`**:
@@ -245,9 +244,9 @@ flowchart TD
 | **認証・権限正本** | `useCurrentUser`（`GET /api/auth/me`）、`POST /api/auth/verify` | HttpOnly Cookie（`ktm_user_session` / `admin_session`）をサーバー検証。旧 `localStorage['ktm_current_user']` はフック初期化時に自動削除 |
 | **テーマ状態** | `ThemeContext` + `localStorage['ktm-theme']` | `'light' \| 'dark' \| 'system'`（既定 `'light'`）。`layout.tsx` の事前 `<script>` で FOUC 防止 |
 | **URLクエリ同期** | `useSearchParams` / `window.history.replaceState` | タブ選択・検索条件・戻り先・`pending_id` 等（詳細は第1.3節） |
-| **ブラウザ永続化（`localStorage`）** | `sovereign_sidebar_collapsed`, `balancer_active_ids`, `balancer_last_result`, `ktm_ocr_aliases`, `lol_analyzer_recent_searches`, `ktm_last_tier_[id]`, `ktm_welcome_dismissed_[id]`, `ktm_replay_view_key`, `ktm_festival_pick_saved_state` | 画面設定・作業キャッシュ・履歴・バナー非表示フラグ |
+| **ブラウザ永続化（`localStorage`）** | `sovereign_sidebar_collapsed`, `balancer_active_ids`, `balancer_last_result`, `ktm_ocr_aliases`, `lol_analyzer_recent_searches`, `ktm_last_tier_[id]`, `ktm_welcome_dismissed_[id]`, `ktm_festival_pick_saved_state` | 画面設定・作業キャッシュ・履歴・バナー非表示フラグ |
 | **一時受け渡し（`sessionStorage`）** | `ktm_last_match_result`（15分TTL） | 試合記録完了直後の `/balancer` ハイライト表示専用 |
-| **リアルタイム / ポーリング** | Supabase Realtime（`/ktm-admin` 名簿）、`useVisiblePolling` 5分間隔（サイドバー後輩募集数）、3秒間隔（`/replay-paths` 処理中） | 通信負荷を抑えるためサイドバーは可視タブ時のみ更新 |
+| **リアルタイム / ポーリング** | Supabase Realtime（`/ktm-admin` 名簿）、`useVisiblePolling` 5分間隔（サイドバー後輩募集数） | 通信負荷を抑えるためサイドバーは可視タブ時のみ更新 |
 
 #### 共通エラー境界・404・通知
 
@@ -268,9 +267,9 @@ flowchart TD
 
 ---
 
-## 3. 画面ごとの設計（全18画面）
+## 3. 画面ごとの設計（全17画面）
 
-### 全18画面クイック対応表
+### 全17画面クイック対応表
 
 | # | URL | 区分 | 権限（実コード基準） | 主な実装ファイル（`04_PORTAL/src/app/` 配下） |
 | :---: | :--- | :--- | :--- | :--- |
@@ -291,7 +290,6 @@ flowchart TD
 | 15 | `/ktm-admin/weekly-stats` | 管理者 | 管理者必須（`proxy.ts` 一次ゲート ＋ `/api/auth/verify` 二重検証） | `ktm-admin/weekly-stats/page.tsx` |
 | 16 | `/analyzer` | 管理者 | 管理者必須（`proxy.ts` 対象外・画面内 `/api/auth/verify` ＋ API側 `verifyAdminSession`） | `analyzer/page.tsx` |
 | 17 | `/login` | 認証 | 全員アクセス可（Discord管理者ログイン専用） | `login/page.tsx` |
-| 18 | `/replay-paths` | 削除候補 | 専用キー保持者（URL `?key=` または `localStorage['ktm_replay_view_key']`） | `replay-paths/page.tsx`, `ktm-admin/ReplayPathsPanel.tsx` |
 
 ---
 
@@ -515,11 +513,11 @@ flowchart TD
 ### 3.2 管理者画面（3画面）
 
 #### 14. KTM 管理ダッシュボード（`/ktm-admin`）
-- **出典**: `src/app/ktm-admin/page.tsx` および `src/app/ktm-admin/_admin/**`, `OnboardingChannelsPanel.tsx`, `OpsSummaryPanel.tsx`, `MatchHistoryPanel.tsx`, `ReplayPathsPanel.tsx`, `ProfileModal.tsx`, `DiscordRoleSyncModal.tsx`
-- **目的**: メンバー名簿・MMR管理、戦績履歴の修正、個別案内チャンネル監視・一斉連絡、運営KPI・Bot稼働状況確認、試作道筋マップを一元管理する運営中枢画面。
+- **出典**: `src/app/ktm-admin/page.tsx` および `src/app/ktm-admin/_admin/**`, `OnboardingChannelsPanel.tsx`, `OpsSummaryPanel.tsx`, `MatchHistoryPanel.tsx`, `ProfileModal.tsx`, `DiscordRoleSyncModal.tsx`
+- **目的**: メンバー名簿・MMR管理、戦績履歴の修正、個別案内チャンネル監視・一斉連絡、運営KPI・Bot稼働状況確認を一元管理する運営中枢画面。
 - **主要要素**:
   - 認証バー（外部リンク「パイロット管制塔」→ `https://ktm-pilot.vercel.app/admin/dashboard`、ログイン中表示、ログアウトボタン）
-  - 5タブ切替（URLクエリ `?tab=players|history|onboarding|ops|paths` 同期。※型定義に `'analyzer'` が残存するがUIボタン・描画分岐はなく `/analyzer` へ独立済み）:
+  - 4タブ切替（URLクエリ `?tab=players|history|onboarding|ops` 同期。※型定義に `'analyzer'` が残存するがUIボタン・描画分岐はなく `/analyzer` へ独立済み）:
     1. **名簿の編集（`players`）**:
        - `AdminToolbar`（名前/IGN/Discord ID検索、自動保存ステータス、「Activeに参加+1」、自己紹介取込、`Discord & Riot同期`、全員メンテ、`ロール設定`モーダル、**`/ktm-admin/weekly-stats` リンク**、ローディング強制解除）
        - `RiotErrorPanel`（同期エラー時の `Name#TAG` 個別修正＆再同期）
@@ -530,9 +528,8 @@ flowchart TD
     2. **戦績履歴・勝敗登録（`history`）**: 共用 `MatchHistoryPanel`（管理者権限で編集・お祭りトグル・削除が有効）
     3. **個別案内（`onboarding`）**: `OnboardingChannelsPanel`（個別案内チャンネル一覧・未読/要返信/未出場新人/初参加2回目未達/休眠常連/不足対面候補フィルタ・実力Tier差許容幅・直近4日案内済除外・定型文4種・一斉連絡・送信履歴・退会整理・自己紹介取込）、`MatchmakerSection`（お見合い便）、`MentorSettingsSection`（メンター設定）
     4. **運営（`ops`）**: `OpsSummaryPanel`（今週アクティブ・新規定着率・要フォロー常連30日以上未参加の3KPIカード、週次/月次推移、合同卓繰上定着、下位ベース補充候補、最高ランク/メインレーン分布、Bot定期実行ログ、募集アクティビティログ）
-    5. **道筋（試作）（`paths`）**: `ReplayPathsPanel`（**削除候補**。試合選択・ミニマップ経路再生・取り込みキュー）
 - **操作**: 名簿インライン編集（自動保存：`POST /api/admin/players/save`）、Discord/Riot同期（`/api/admin/riot-sync` 等）、自己紹介取込（`POST /api/onboarding/process-intro`）、MMR再計算（`POST /api/mmr/rebuild`）、戦績修正、個別案内一斉送信（`POST /api/admin/onboarding-channels/broadcast`、既読化は `POST /api/admin/onboarding-channels/read`、退会整理は `POST /api/admin/onboarding-channels/cleanup-departed` ※`/api/admin/onboarding-channels` 本体は `GET` のみで `POST` は 405）、ログアウト（`POST /api/auth/logout` → `/login`）。
-- **表示データ**: 名簿全件（`useAdminRoster` / Realtime購読）、MMR整合性、試合履歴、個別案内チャンネル＆次回募集情報（`GET /api/admin/onboarding-channels`）、運営サマリー（`GET /api/admin/ops-summary`）、リプレイ道筋一覧（`/api/replay-paths`）。
+- **表示データ**: 名簿全件（`useAdminRoster` / Realtime購読）、MMR整合性、試合履歴、個別案内チャンネル＆次回募集情報（`GET /api/admin/onboarding-channels`）、運営サマリー（`GET /api/admin/ops-summary`）。
 - **状態・エラー/空表示**: 認証判定（`authLoading`）を名簿読込より先に評価し、非管理者は即座に `/login` 誘導カードを表示。処理結果は `message` バナー（`error`/`info`/`success`）で通知し、Riot同期失敗時は `RiotErrorPanel` で個別修正可能。ローディング固着時はツールバーの強制解除ボタンでリセット可能。
 - **権限**: **管理者必須**。`src/proxy.ts` の一次ゲート対象（未認証時は `/login?returnTo=/ktm-admin` へリダイレクト）＋画面内 `POST /api/auth/verify` 二重検証。
 
@@ -584,29 +581,13 @@ flowchart TD
 
 ---
 
-### 3.4 削除候補画面（1画面）
-
-#### 18. リプレイ道筋マップ（`/replay-paths`）【削除候補】
-- **出典**: `src/app/replay-paths/page.tsx`, `src/app/ktm-admin/ReplayPathsPanel.tsx`
-- **目的**: PC側スクリプト（`scripts/replay_paths.py`）でリプレイミニマップから抽出した10名の秒単位移動経路を地図上に可視化する試作ビューア。**最上位KPI（中初級者定着）に直結しないため不要・削除候補として確定済み**（[`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md) 第7章）。
-- **主要要素**:
-  - 簡易ヘッダー（ポータルトップ `/` 戻りリンク、認証時は「専用キーをリセット」ボタン）
-  - 未認証時：専用キー入力フォーム（パスワード欄＋認証ボタン＋エラー表示）
-  - 認証後：`ReplayPathsPanel`（管理画面 `paths` タブと共用。試合一覧・ミニマップSVG軌跡表示・見失い5秒超の点線表示・プレイヤー別表示切替/ソロモード・時間範囲/軌跡長/再生速度1x〜32xのタイムライン再生・管理時はリプレイ取り込みキュー投入と手動Pythonコマンド生成）
-- **操作**: URLクエリ `?key=...` または入力フォームによる専用キー認証（`localStorage['ktm_replay_view_key']` へ保存）、キーリセット、試合選択・マップ再生操作。
-- **表示データ**: `/api/replay-paths`（`replay_paths` テーブルの座標点列 `[秒, x, y, 見失い秒数]` および処理ステータス。処理中タスクがある間は3秒間隔ポーリング）。
-- **権限**: 専用キー（環境変数 `REPLAY_PATHS_VIEW_KEY` 照合）保持者、または管理画面 `paths` タブ経由の管理者。キー不一致時は `onKeyError` で `localStorage` を削除して再入力画面へ戻す。サイドバーの管理者メニューにもリンクが残存しているため、削除時は本ページ・`ReplayPathsPanel`・`/ktm-admin` の `paths` タブ・`Sidebar.tsx` 項目を一括整理する必要がある。
-
----
-
 ## 4. 未決事項・未確認事項
 
 実コード確認の範囲内で判明した未確認点・既知の整理課題を推測せず列挙する（[`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md) 第8.2節と連動）。
 
 | 優先度 | 対象画面・箇所 | 未決・未確認の内容 |
 | :---: | :--- | :--- |
-| **不具合疑い（高）** | 共通レイアウト（`PushOptIn` / `Sidebar.tsx`） | 1) デスクトップサイドバーの管理者専用 `<PushOptIn />` が `scope` 未指定のため既定 `'general'` を送信しており、管理者Push購読として機能しない**不具合疑い**がある（他画面での `scope="admin"` 指定有無も含めシェル解禁後に全件検索で確定）。<br>2) モバイルドロワーには `PushOptIn` が未配置であり、スマホPWAからの管理者Push購読導線を設けるか。<br>3) `/api/push/subscribe` の `scope: "admin"` 無認証登録リスクのサーバー側認可追加。 |
-| **高** | 共通（`UserAuthWidget` / `/ktm-admin` ログアウト） | `POST /api/auth/logout` が `ktm_user_session` のみ破棄し `admin_session`（最大7日間有効）を破棄していない挙動の是正（[`PORTAL_DESIGN.md`](./PORTAL_DESIGN.md) 第6.3節）。 |
+| **不具合疑い（高）** | 共通レイアウト（`PushOptIn` / `Sidebar.tsx`） | 1) デスクトップサイドバーの管理者専用 `<PushOptIn />` が `scope` 未指定のため既定 `'general'` を送信しており、管理者Push購読として機能しない**不具合疑い**がある。なお `/api/push/subscribe` の `scope: "admin"` 無認証登録は2026-12-24に管理者認証必須化で是正済み。<br>2) モバイルドロワーには `PushOptIn` が未配置であり、スマホPWAからの管理者Push購読導線を設けるか。
 | **高（不具合疑い）** | `/player/[id]`（`PlayerSettingsPanel.tsx`） | 自動保存の不整合：1) 上部要約欄には「最下部の『設定を保存する』ボタンで保存」と記載があるが実際にはボタンが存在せず自動保存（下部文言とも矛盾）。2) 「第1/第2希望をおまかせ(ALL)にする」の2ボタンだけ `executeSave` を呼んでおらず、他項目を変更せず離脱すると保存されない。 |
 | **中** | `/balancer/record`（試合結果記録） | 画面および `POST /api/match/record` は**未ログイン含むブラウザから無認証で送信可能**だが、運用上「無認証のまま開放し続けるか / Discordログインまたは管理者限定へ絞るか」の権限方針確認。 |
 | **中** | `/festival/pick`（`SundayThemeModal` UI方針） | 保存API（`POST /api/festival/theme`）はサーバー側で `verifyAdminSession` 検証済み（非管理者は 403）。一方UI上は一般ユーザーにも `🛡️ 運営用` ボタンおよび編集・保存フォームが表示されるため、「非管理者にはボタン自体を非表示にするか / お題確認用の閲覧専用UIへ切り替えるか」のUI方針を決定する。 |
@@ -614,7 +595,6 @@ flowchart TD
 | **中** | 共通（404フォールバック先：`not-found.tsx` / `BackButton.tsx`） | `src/app/not-found.tsx` の「ホームへ戻る」リンクおよび `BackButton.tsx` の履歴なし戻り先がトップ `/` ではなく **`/balancer`** を指している。現行の玄関口 `/` へ統一するか `/balancer` を維持するかの方針決定。 |
 | **中** | 共通（`BackButton.tsx` 表示対象） | 現行の `/ktm-admin` や `/mentorship`・`/festival/pick` 等が非表示リスト `SELF_NAV_PAGES` に含まれず「戻る」ボタンが表示される。サイドバー／サブナビ併設画面での表示要否整理。 |
 | **低** | 複数画面（デッドUI・未使用コード撤去） | 以下の一括撤去・清掃：<br>・`ktm-admin/page.tsx`: 未使用 `'analyzer'` タブ型（`?tab=analyzer` で空画面化）および旧パスワード認証コメント<br>・`BackButton.tsx`: 旧画面パス（`/coach`, `/lane-guides`, `/champions`, `/synergy`）<br>・`SundayThemeModal.tsx`: 未使用の `isAdmin` ステート（`true` 固定）<br>・`PlayerSettingsPanel.tsx`: 未使用の `toggleNgRole` 関数と存在しない保存ボタン参照文言 |
-| **低** | `/replay-paths`・`/ktm-admin?tab=paths`（削除候補） | 正式撤去のタイミングおよび関連コンポーネント（`ReplayPathsPanel.tsx`、`Sidebar.tsx` 項目、`/api/replay-paths`、`replay_paths` テーブル）の一括削除範囲の決定。 |
 
 ---
 
