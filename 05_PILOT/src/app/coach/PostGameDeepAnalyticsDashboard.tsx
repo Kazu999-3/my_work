@@ -3,7 +3,9 @@
 import LiteMarkdown from "@/components/LiteMarkdown";
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { getChampIcon } from '@/lib/ddragonClient';
+import { formatChampId, getChampIcon } from '@/lib/ddragonClient';
+import type { SituationTag } from '@/lib/vodPhase2';
+import type { TimePhase } from '@/lib/knowledgeCard';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import { AlertCircle, RefreshCw, Layers, Zap, BarChart3, Info, Bot, ChevronDown, ChevronUp } from 'lucide-react';
@@ -137,7 +139,11 @@ interface PostGameData {
 interface PostGameDashboardProps {
   controlledMatchId?: string;
   onSelectMatchId?: (mId: string) => void;
-  onMatchClassificationChange?: (classification: MatchClassificationResult | null, matchId: string) => void;
+  onMatchClassificationChange?: (
+    classification: MatchClassificationResult | null,
+    matchId: string,
+    knowledgeContext?: { championId: string; situationTags: SituationTag[]; timePhase: TimePhase } | null,
+  ) => void;
   summonerName?: string;
   puuid?: string;
   focusVodToken?: number;
@@ -206,7 +212,20 @@ export default function PostGameDeepAnalyticsDashboard({
       if (!res.ok || json.error || !json.success) throw new Error(json.error || '解析データの取得に失敗しました');
       setData(json);
       setReviewExpanded(false);
-      onMatchClassificationChange?.(json.match_classification ?? null, json.selected_match_id || '');
+      // Knowledge Card厳格AND検索用コンテキスト: 自チャンピオンと、実測から導出できる状況タグのみ。
+      // 導出できない場合はタグ空（呼び出し側で0件表示、無関係カードを出さない）。
+      const situationTags: SituationTag[] = [];
+      if ((json.match_stats?.me?.deaths ?? 0) >= 6) situationTags.push('rapid_death');
+      if ((json.lane_snapshot?.gold_diff ?? 0) <= -500) situationTags.push('matchup_trade');
+      if ((json.objective_contests ?? []).some((c: ObjectiveContestEvaluation) => c.killerTeam === '敵')) situationTags.push('object_setup');
+      if ((json.fight_verification?.items?.length ?? 0) > 0) situationTags.push('teamfight_positioning');
+      const durationSec = json.game_duration_sec ?? 0;
+      const timePhase: TimePhase = durationSec < 14 * 60 ? 'early' : durationSec < 25 * 60 ? 'mid' : 'late';
+      onMatchClassificationChange?.(
+        json.match_classification ?? null,
+        json.selected_match_id || '',
+        json.my_champion ? { championId: formatChampId(json.my_champion), situationTags, timePhase } : null,
+      );
       if (!internalMatchId && json.selected_match_id) setInternalMatchId(json.selected_match_id);
     } catch (err: any) {
       console.error(err);

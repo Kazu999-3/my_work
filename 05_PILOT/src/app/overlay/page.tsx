@@ -6,7 +6,7 @@ import { loadNextMatchRule, syncNextMatchRuleFromCloud, type NextMatchRule } fro
 import { loadKnowledgeCardsFromStorage, selectMissionKnowledgeCard, type KnowledgeCard } from "@/lib/knowledgeCard";
 import { buildOverlayMissionLine } from "@/lib/overlayMission";
 import Image from "next/image";
-import { getChampIcon } from "@/lib/ddragonClient";
+import { formatChampId, getChampIcon } from "@/lib/ddragonClient";
 import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles } from "lucide-react";
 import type { HabitRadarSummary } from "@/lib/habitRadar";
 import { calculateLanePriority, MacroPriorityReport } from "@/lib/lanePriorityCalculator";
@@ -88,11 +88,26 @@ export default function OverlayPage() {
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
     setNextRule(loadNextMatchRule());
-    setPinnedMissionCard(selectMissionKnowledgeCard(loadKnowledgeCardsFromStorage()));
+    // 試合前は自チャンピオン未定のためカードは出さない（試合開始検知後に再選定）
     syncNextMatchRuleFromCloud().then((r) => {
       if (r) setNextRule(r);
     });
   }, []);
+
+  // 試合開始検知後、自チャンピオン（Live Clientの表示名→DataDragon IDへ正規化）でカードを再選定。
+  // championId側もDataDragon ID前提（knowledgeCard.ts参照）のため表記を揃える。
+  const overlayChampionName = data.inGame ? data.activePlayer?.championName : undefined;
+  useEffect(() => {
+    if (!overlayChampionName) {
+      setPinnedMissionCard(null);
+      return;
+    }
+    setPinnedMissionCard(
+      selectMissionKnowledgeCard(loadKnowledgeCardsFromStorage(), {
+        championId: formatChampId(overlayChampionName),
+      }),
+    );
+  }, [overlayChampionName]);
 
   // ミッション台帳（/api/coach/mission）を試合中に1回取得
   useEffect(() => {

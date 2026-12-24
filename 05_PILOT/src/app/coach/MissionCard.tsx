@@ -11,6 +11,7 @@ import {
 } from '@/lib/missionLoop';
 import { formatRankJa } from '@/lib/rankDisplay';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import { formatChampId } from '@/lib/ddragonClient';
 import InsightTipBanner from './InsightTipBanner';
 import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
 import {
@@ -82,7 +83,11 @@ export default function MissionCard({ riotId }: { riotId: string }) {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
   }, [riotId]);
 
-  const missionKnowledgeCard = selectMissionKnowledgeCard(allKnowledgeCards);
+  // ミッション対象チャンピオンが判明している場合はそのチャンピオンのカードのみ。
+  // 未判明（次戦チャンピオン未定）の場合は従来どおり全体から1件。
+  const missionKnowledgeCard = selectMissionKnowledgeCard(allKnowledgeCards, {
+    championId: data?.mission?.champion ? formatChampId(data.mission.champion) : null,
+  });
 
   const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
     const next = allKnowledgeCards.map((c) =>

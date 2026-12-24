@@ -13,10 +13,13 @@ import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
 import {
   applyKnowledgeCardFeedback,
   loadKnowledgeCardsFromStorage,
+  queryPostGameCards,
   saveKnowledgeCardsToStorage,
   type KnowledgeCard,
   type KnowledgeFeedbackType,
+  type TimePhase,
 } from '@/lib/knowledgeCard';
+import type { SituationTag } from '@/lib/vodPhase2';
 import type { MatchClassificationResult } from '@/lib/matchClassification';
 
 // 試合後タブ（旧ポータル /coach「3. 試合後」の移植）。2026-10-04
@@ -64,6 +67,12 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
     matchId: string;
     classification: MatchClassificationResult;
   } | null>(null);
+  const [knowledgeContext, setKnowledgeContext] = useState<{
+    matchId: string;
+    championId: string;
+    situationTags: SituationTag[];
+    timePhase: TimePhase;
+  } | null>(null);
   const [inlineInput, setInlineInput] = useState('');
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
@@ -73,12 +82,18 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
   useEffect(() => {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
     setSelectedClassification(null);
+    setKnowledgeContext(null);
   }, [riotId]);
 
-  const postGameKnowledgeCards = allKnowledgeCards
-    .filter((c) => c.status === 'active')
-    .sort((a, b) => b.metrics.effectiveScore - a.metrics.effectiveScore)
-    .slice(0, 2);
+  // 厳格AND検索: 対象試合の自チャンピオン・状況タグ・時間帯が揃わない場合は0件（無関係カードを出さない）
+  const postGameKnowledgeCards =
+    knowledgeContext && (!matchId || knowledgeContext.matchId === matchId)
+      ? queryPostGameCards(allKnowledgeCards, {
+          championId: knowledgeContext.championId,
+          situationTags: knowledgeContext.situationTags,
+          timePhase: knowledgeContext.timePhase,
+        })
+      : [];
 
   const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
     const next = allKnowledgeCards.map((c) =>
@@ -331,9 +346,10 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               summonerName={activeRiotId}
               controlledMatchId={matchId || undefined}
               onSelectMatchId={setMatchId}
-              onMatchClassificationChange={(cls, resolvedMatchId) =>
-                setSelectedClassification(cls ? { matchId: resolvedMatchId, classification: cls } : null)
-              }
+              onMatchClassificationChange={(cls, resolvedMatchId, ctx) => {
+                setSelectedClassification(cls ? { matchId: resolvedMatchId, classification: cls } : null);
+                setKnowledgeContext(ctx ? { matchId: resolvedMatchId, ...ctx } : null);
+              }}
               focusVodToken={vodFocusToken}
             />
           </div>
