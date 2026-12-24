@@ -39,7 +39,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // GitHub Actions や常駐スクリプト（辞典統合、自動承認、最適化、自動リトライ等）は Cookie を持てないため Bearer トークンで受け付ける
+  // GitHub Actions や常駐スクリプト・Bot（辞典統合、自動承認、最適化、自動リトライ、移設済み裏方Cron/通知等）は
+  // Cookie を持てないため Bearer トークン（PILOT_SECRET_TOKEN / CRON_SECRET / SERVICE_ROLE_KEY）で受け付ける
   const BEARER_ALLOWED_PATHS = new Set([
     '/api/knowledge/integrate',
     '/api/knowledge/review',
@@ -50,18 +51,31 @@ export async function proxy(request: NextRequest) {
     '/api/admin/tasks/auto-retry',
     '/api/admin/notify',
     '/api/cron/soloq-coach',
+    '/api/cron/soloq-trends',
+    '/api/cron/freshness-check',
     '/api/soloq/history-sync',
     '/api/coach/feedback-scout',
+    '/api/push/notify-admin',
   ]);
   if (BEARER_ALLOWED_PATHS.has(nextUrl.pathname)) {
     const auth = request.headers.get('authorization') || '';
     if (auth.startsWith('Bearer ')) {
       const token = auth.slice(7).trim();
       const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+      const cronSecret = process.env.CRON_SECRET;
       if (
         verifyToken(token) ||
+        (cronSecret && safeTimingCompare(token, cronSecret.trim())) ||
         (serviceKey && safeTimingCompare(token, serviceKey.trim()))
       ) {
+        return NextResponse.next();
+      }
+    }
+    // 移行期間の後方互換: ワーカー通知エンドポイントのみ x-bot-secret (PORTAL_BOT_SECRET) も fail-closed で許可
+    if (nextUrl.pathname === '/api/push/notify-admin') {
+      const botSecretHeader = (request.headers.get('x-bot-secret') || '').trim();
+      const expectedBotSecret = (process.env.PORTAL_BOT_SECRET || '').trim();
+      if (botSecretHeader && expectedBotSecret && safeTimingCompare(botSecretHeader, expectedBotSecret)) {
         return NextResponse.next();
       }
     }

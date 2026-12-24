@@ -4,7 +4,7 @@ status: experimenting
 source_type: empirical
 published_at: 2026-12-23
 captured_at: 2026-12-23
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 tags: [KTM, Bot, Discord, CloudflareWorkers, Supabase, Architecture, Design, SSoT]
 ---
 
@@ -171,39 +171,38 @@ flowchart LR
 
 > **補足**: `*/5` 相乗りジョブのうち、**日曜 11:00 合同卓翌日感想DM（`runCombinedFollowupDmJob`）には `/trigger-scheduled` 用の専用 `mode` が実装されていない**（`cleanupStaleAdhocRecruitments` は `mode=weekly_report` 経由で実行可）。
 
-### 1.5 Cron 一覧（Cloudflare Free 5本上限 ＆ 相乗り設計）
+### 1.5 Cron 一覧（Cloudflare Free 1本統合・4枠解放 ＆ 相乗り設計）
 
 > [!IMPORTANT]
-> **Cloudflare Workers Cron の曜日体系に注意**: Cloudflare Cron の曜日フィールドは **`1=日曜〜7=土曜`** であり、標準Unix cron（`0=日曜〜6=土曜`）と1日ズレる。2026-09-21 に全5本が1日早く発火（日曜20:00判定が未発火）した再発障害を経て修正済みのため、`wrangler.toml` と `src/handlers/scheduled.js` の両方を必ず同期確認すること。
+> **2026-12-24 Cron 1本統合確定**: Cloudflare Workers Free プランの上限5本枠を空けるため、週末定期カスタム4枠（水曜12:00・金曜19:00・土日17:00・土日20:00）をすべて **`*/5 * * * *` の相乗りディスパッチャ（`PERIODIC_CUSTOM_PIGGYBACK_JOBS`）へ統合**し、`wrangler.toml` の `[triggers] crons` を **1本（残り4枠空き）** に削減した。各ジョブは JST 時刻窓＋`bot_cron_runs` 当日冪等ガード（`status=in.(running,success)` スキップ・`error` 時のみ同一10分窓内リトライ）で1回のみ実行され、`pg_cron` 保険・見張り互換の `job` 名で `bot_cron_runs` へ個別記録される。
 
-#### 本命 Cron 5本（`wrangler.toml` `[triggers] crons`）
+#### 本命 Cron 1本（`wrangler.toml` `[triggers] crons`）
 
-| # | cron式（UTC / CF曜日） | 発火時刻（JST） | ジョブ名（`bot_cron_runs.job`） | 実行内容 |
+| # | cron式 | 発火間隔 | ジョブ名（`bot_cron_runs.job`） | 実行内容 |
 | :-: | :--- | :--- | :--- | :--- |
-| ① | `0 3 * * 4` | 毎週水曜 12:00 | `weekly_recruit` | 未クローズの前回定期カードを物理削除・DB `closed` 化（※`🔒 [受付終了]` 済みカードは `isClosedCard()` で除外されるため削除・DB更新されない。第8章参照）・期限切れ都度募集掃除・今週の土曜/日曜カード2枚独立投稿・トピック更新・初中級仮押さえ同期 |
-| ② | `0 10 * * 6` | 毎週金曜 19:00 | `event_notify` | 土日両日分の残り枠お知らせ投稿・旧リマインドメッセージ自浄・トピック更新 |
-| ③ | `0 8 * * 7,1` | 毎週土日 17:00 | `event_notify` | 当日分の残り枠お知らせ投稿（土曜の中初級不足時は「🎯 誘ってほしい」ロールへ週1回メンション）・旧リマインド自浄 |
-| ④ | `0 11 * * 7,1` | 毎週土日 20:00 | `check_2000` | 当日分の開催可否判定（開催確定 / 第2戦確定 / 観戦枠依頼 / 助っ人急募 / 中止＋カード締切）、合同卓繰上・上の帯NG見送り個別DM、開催確定時の LoL ID 再描画（※観戦依頼・助っ人急募導線とカード締切に確定バグあり。第8章参照） |
-| ⑤ | `*/5 * * * *` | 5分間隔 | `intro_watch`（＋相乗り群） | `#📝自己紹介` の未処理検知（未処理あり時のみ Portal `/api/onboarding/process-intro` 呼出）および下記相乗りジョブ群を実行（**Cloudflare ネイティブ Cron 発火時のみ**） |
+| ① | `*/5 * * * *` | 5分間隔 | `intro_watch`（＋相乗り群） | `#📝自己紹介` の未処理検知（未処理あり時のみ Portal `/api/onboarding/process-intro` 呼出）および下記すべての相乗りジョブ群（週末定期カスタム4枠含む）を実行（**Cloudflare ネイティブ Cron 発火時のみ**） |
 
-#### ⑤ `*/5 * * * *`（`intro_watch`）への相乗りジョブ一覧（`src/handlers/scheduled.js`）
+※ 残り4枠は将来の即時定刻トリガー用に解放済み。手動・`pg_cron` 保険からの `/trigger-scheduled?mode=weekly_recruit|event_notify|check_2000` 直接起動経路は従来どおり維持。
+
+#### ① `*/5 * * * *`（`intro_watch`）への相乗りジョブ一覧（`src/handlers/scheduled.js`）
 
 > [!IMPORTANT]
-> **相乗りジョブの発火条件（`src/handlers/scheduled.js` L662）**: 下記相乗りジョブ群は `if (cronExpression.includes("*/5 * * * *"))` のガード配下に置かれているため、**Cloudflare ネイティブ Cron（`event.cron === "*/5 * * * *"`）から起動された場合のみ発火する**。手動キックや `pg_cron` 保険で `/trigger-scheduled?mode=intro_watch` を呼んだ場合は `event.cron === "manual"` となるため、`watchPendingIntros()` のみが実行され相乗りジョブ群は一切走らない。相乗りジョブを手動実行する場合は、`coach_daily`・`pilot_digest_dm`・各 `*_dispatch`・`weekly_report` を個別 `mode` で指定すること。
-
-Cloudflare Free プランの 5本上限を維持しつつ時刻精度を担保するため、`*/5` 実行時に JST 時刻窓と `bot_cron_runs`（または `recruitment_activity_logs`）による冪等ガードで以下を相乗り実行する。各相乗り処理は失敗しても `intro_watch` 本体を止めない。
+> **相乗りジョブの発火条件（`src/handlers/scheduled.js`）**: 下記相乗りジョブ群は `if (cronExpression.includes("*/5 * * * *"))` のガード配下に置かれているため、**Cloudflare ネイティブ Cron（`event.cron === "*/5 * * * *"`）から起動された場合のみ発火する**。手動キックや `pg_cron` 保険で `/trigger-scheduled?mode=intro_watch` を呼んだ場合は `event.cron === "manual"` となるため、`watchPendingIntros()` のみが実行され相乗りジョブ群は一切走らない。個別ジョブを手動実行する場合は、`weekly_recruit`・`event_notify`・`check_2000`・`coach_daily`・`pilot_digest_dm`・各 `*_dispatch`・`weekly_report` を個別 `mode` で指定すること。
 
 | 相乗りジョブ名 | 実行窓（JST） | 冪等制御 | 処理内容・送信先 |
 | :--- | :--- | :--- | :--- |
-| **`coach_daily`** | 毎日 05:20〜05:29 | `bot_cron_runs` 当日1回 | Portal `GET /api/cron/soloq-coach`（`Bearer <CRON_SECRET>`、270秒タイムアウト） |
+| **`weekly_recruit`** | 毎週水曜 12:00〜12:09 | `bot_cron_runs` 当日 `running`/`success` 1回（`error` 時は次ティック再試行） | 前回定期カード（月曜締切/20:00中止済み含む）物理削除・DB `closed` 化・期限切れ都度募集掃除・今週の土曜/日曜カード2枚独立投稿・トピック更新・初中級仮押さえ同期 |
+| **`event_notify`** | 毎週金曜 19:00〜19:09<br/>毎週土日 17:00〜17:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 残り枠お知らせ投稿（土曜中初級不足時は「🎯 誘ってほしい」ロールへ週1回メンション）・旧リマインドメッセージ自浄・トピック更新 |
+| **`check_2000`** | 毎週土日 20:00〜20:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 当日分の開催可否判定（開催確定 / 第2戦確定 / 観戦枠依頼 / 助っ人急募 / 中止＋カード締切）、合同卓繰上・上の帯NG見送り個別DM、開催確定時の LoL ID 再描画 |
+| **`coach_daily`** | 毎日 05:20〜05:29 | `bot_cron_runs` 当日1回 | **Pilot** `GET /api/cron/soloq-coach`（`Bearer <PILOT_SECRET_TOKEN \| CRON_SECRET \| SUPABASE_SERVICE_ROLE_KEY>`、270秒タイムアウト。2026-12-24 04→05 移設済み） |
 | **`pilot_digest_dm`** | 毎日 06:00〜08:59 | 当日 `success` 済スキップ / `running` 3分ロック（失敗時は09:00まで再試行） | Pilot `GET /api/digest?date=昨日`（`x-digest-secret`）取得 → オーナー（`CONFIG.ADMIN_ID`）へDM配信 |
 | **`health_report_dispatch`** | 毎日 06:25〜06:34 | `bot_cron_runs` 当日1回 | GitHub Actions `health-report.yml` を `workflow_dispatch` 起動（30秒タイムアウト） |
 | **`portal_onboarding_dispatch`** | 毎日 20:00〜20:09 | `bot_cron_runs` 当日1回 | GitHub Actions `portal-weekly-crons.yml`（`job: onboarding-daily`）起動（30秒タイムアウト） |
 | **`portal_lottery_dispatch`** | 毎週日曜 22:00〜22:09 | `bot_cron_runs` 当日1回 | GitHub Actions `portal-weekly-crons.yml`（`job: lottery`）起動（30秒タイムアウト） |
 | **`portal_sync_matches_dispatch`** | 毎週月曜 09:00〜09:09 | `bot_cron_runs` 当日1回 | GitHub Actions `portal-weekly-crons.yml`（`job: sync-matches`）起動（30秒タイムアウト） |
-| **`portal_freshness_dispatch`** | 毎週火曜 00:00〜00:09 | `bot_cron_runs` 当日1回 | GitHub Actions `portal-weekly-crons.yml`（`job: freshness-check`）起動（30秒タイムアウト） |
+| **`portal_freshness_dispatch`** | 毎週火曜 00:00〜00:09 | `bot_cron_runs` 当日1回 | GitHub Actions `portal-weekly-crons.yml`（`job: freshness-check` → 05_PILOT 呼出）起動（30秒タイムアウト） |
 | **合同卓翌日感想DM**（`runCombinedFollowupDmJob`） | 毎週日曜 11:00〜11:59 | `recruitment_activity_logs`（`COMBINED_FEEDBACK_SENT`） | 前日の土曜合同卓（上位ベース）繰り上げ参加者へワンクリック感想DM送信（※`/trigger-scheduled` 専用 `mode` なし） |
-| **月曜カード自動締切** | 毎週月曜 09:00〜09:09 | `isClosedCard` 判定 | 前週末の定期カスタムカードを灰色化＋ボタン無効化（旧5本目 `0 0 * * 2` 除外に伴う移設）。**※確定バグ注意**: Discord メッセージへの `PATCH`（`🔒 [受付終了]` 付与）のみ実施し **Supabase `recruitments.status` は `'closed'` へ更新しない**。さらに翌水曜12:00の `closePreviousPeriodicRecruitments()` も `isClosedCard()` で既クローズカードを除外するため、**月曜締切済みカードは翌水曜に物理削除も DB `'closed'` 化もされず残留する**（第8章参照） |
+| **月曜カード自動締切** | 毎週月曜 09:00〜09:09 | `closeOpenPeriodicCards()` | 前週末の未クローズ定期カスタムカードを `closePeriodicCard()` 経由で灰色化＋ボタン無効化＋DB `recruitments.status='closed'` 同期（2026-12-24 修正済み） |
 | **都度募集自動消灯**（`cleanupStaleAdhocRecruitments`） | 毎回（5分ごと） | 対象カード抽出 | 開始予定（または投稿）から3時間以上経過した未満員の都度募集をサイレント受付終了＋末尾入口パネル再投稿 |
 
 #### 3層冗長化・監視フロー（Cloudflare 本命 × Supabase `pg_cron` 保険・見張り）
@@ -242,7 +241,7 @@ flowchart TD
 | 3 | **`/lane`** | `handleLaneCommand` (`src/handlers/commands.js`) | 引数あり: Deferred更新 / 引数なし: Modal | メイン・サブ・NG1・NG2・希望の強さ（1〜3）・`allow_higher` を設定。引数なし時は `portal_lane_modal` を展開 | Portal `/api/player/update-lane` |
 | 4 | **`/recruit`** | `handleRecruitDirect` (`src/handlers/commands.js`) | 即時投稿＋非同期台帳登録 | `text`/`query`/`input`/`memo` のフリー入力スマート解釈（`parseSmartRecruitInput`）または `mode`/`time`/`max`/`player1〜5` で都度募集カードを作成 | `recruitments`, `recruitment_participants`, `/api/push/notify-recruit` |
 | 5 | **`/stats`** | `handleStatsCommand` (`src/handlers/commands.js`) | Ephemeral完了＋専用ch発表 | 通算勝敗・直近5試合・優先枠補正ポイント（Pity）・ポジション別MMR色付きバー・OP.GGリンクを `STATS_CHANNEL_ID` へ投稿 | Portal `/api/player/stats` |
-| 6 | **`/ranking`** | `handleRankingCommand` (`src/handlers/ranking.js`) | Deferred（公開） | 最多勝利TOP5・最高勝率（3戦以上）TOP5・最多参戦TOP3を集計表示＋Portal リンク・マイ戦績ボタン（※現行 `ktm_players` 取得が `limit=50` のため中初級層漏れあり。第8章参照） | Supabase（`ktm_players`, `ktm_matches`, `ktm_match_participants`） |
+| 6 | **`/ranking`** | `handleRankingCommand` (`src/handlers/ranking.js`) | Deferred（公開） | 最多勝利TOP5・最高勝率（3戦以上）TOP5・最多参戦TOP3を集計表示＋Portal リンク・マイ戦績ボタン（2026-12-24 `fetchSupabaseAll` による全件取得・`getPortalUrl(env)` へ修正済み） | Supabase（`ktm_players`, `ktm_matches`, `ktm_match_participants`） |
 | 7 | **`/coins`** | `handleCoinsCommand` (`src/handlers/bet.js`) | Deferred（Ephemeral） | 所持KTMコイン残高とコインの貯め方一覧＋Webカジノリンクを表示（取得失敗時は推測値1000を出さずエラー表示） | Portal `GET /api/bet` |
 | 8 | **`/casino`** | `handleCasinoCommand` (`src/handlers/bet.js`) | Deferred（公開） | コイン長者番付 TOP10＋Webカジノリンクを表示 | Portal `GET /api/bet` |
 | 9 | **`/tip`** | `handleTipCommand` (`src/handlers/bet.js`) | Deferred（公開） | `user`, `amount`（既定100）, `message` で仲間へコイン送金（自分宛ては拒否） | Portal `POST /api/bet/tip` |
@@ -297,22 +296,14 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
 1. **3秒初回応答厳守 ＆ Deferred パターン（`ctx.waitUntil`）**
    - Discord Interactions は **3秒以内** に初回 HTTP 応答を返さないと失敗扱いになるため、Supabase・Portal・Discord REST を呼ぶ処理は即時に `type: 5`（思考中、非公開は `flags: 64`）または `type: 6`（ボタンのサイレント承認）を返し、実処理は `ctx.waitUntil(...)` 内へ分離して `patchInteractionResponse()` または `sendInteractionFollowup()` で結果を反映する。
    - **「成功断定の即時応答＋`waitUntil`」は禁止**（2026-09-29 是正）：投稿・保存の成否確定前に「✅ 完了しました」と返さない。必ず成否確認後にメッセージを上書きする。
-   - **現行例外（未是正）**: `src/handlers/buttons/registrationMentorship.js` L246〜357 のシークレットお見合い便3ボタン（`secret_match_accept:` / `secret_match_decline_all:` / `secret_match_decline:`）は、裏側の `ctx.waitUntil` で `fetchPortalAPI('/api/mentorship/matchmaker', ...)` を呼ぶ一方、成否を待たずに同期で `type: 7`（`UPDATE_MESSAGE`）を返して「選択しました／見送りを記録しました（クローズ完了）」と成功断定し `components: []` でボタンも撤去している（`catch` 内も `console.error` のみで管理者通知・ユーザー再回答手段なし。第8章参照）。
+   - **シークレットお見合い便の是正済み（2026-12-24）**: `src/handlers/buttons/registrationMentorship.js` の3ボタン（`secret_match_accept:` / `secret_match_decline_all:` / `secret_match_decline:`）は、即時 `type: 6`（Deferred）を返した上で `ctx.waitUntil` 内で `fetchPortalAPI('/api/mentorship/matchmaker', ...)` を実行し、成功確認後のみ `patchInteractionResponse` で結果反映＆ボタン撤去、失敗時はボタンを温存しつつ本人に Ephemeral エラー通知＋`notifyAdminError` を送信するよう是正済み。
 2. **Discord API ヘルパーのエラー確認と例外通知**
    - `sendDiscordMessage()` / `fetchWithRetry()` は HTTP 4xx や最終リトライ後の 5xx でも例外を `throw` せず `Response` を返す仕様のため、呼び出し側は必ず `res.ok` を明示確認する。
    - 非同期 `ctx.waitUntil` 内や定期ジョブで例外を握りつぶさず `notifyAdminError()` へ通知する。また `src/index.js` の `interaction` のように `catch` 節で参照する変数は必ず `try` ブロックの外で宣言する（2026-10-07 教訓）。
 3. **Workers Free サブリクエスト上限（50回/実行）とタイムアウト予算**
    - 定期ジョブでの過去カード走査・一括更新は `MAX_CARDS_PER_RUN = 4`（`src/handlers/jobs/periodicCards.js`）を上限とし、50サブリクエスト超過による後続 `fetch` 全滅を防止する。
    - 外部通信には明示タイムアウトを付与する：`fetchWithRetry`（既定10秒、`429 Retry-After` は上限5秒キャップ）、`fetchSupabase`（`GET`/`HEAD` のみ10秒×最大3回指数バックオフ）、`fetchPortalAPI`（既定15秒・`process-intro` 45秒）、`runGitHubDispatchJob`（30秒）、`coach_daily`（270秒）、`pilot_digest_dm`（65秒）、`commands.js` 初期バッジ更新（8秒）。
-   - **現行タイムアウト未設定（抜け）箇所**: 以下の生 `fetch()` 呼び出しは `AbortSignal.timeout` / `AbortController` が未設定（かつリトライなし）のため、上流ハング時に Workers 実行を拘束し得る（第8章参照）：
-     - `src/utils/api.js` L50 `patchInteractionResponse()` / L64 `sendInteractionFollowup()`
-     - `src/utils/discordRoles.js` L10 `addMemberRole()` / L19 `removeMemberRole()`
-     - `src/utils/alert.js` L58 `ADMIN_WEBHOOK_URL` 宛て POST
-     - `src/utils/periodicChannelTopic.js` L122 チャンネルトピック `PATCH`
-     - `src/handlers/jobs/introWatcher.js` L26 `checkPendingIntros()` の Discord メッセージ一覧取得
-     - `src/handlers/components.js` L86 `executeMentorshipClaim()` の `/api/mentorship/matches` POST（`fetchPortalAPI` 未使用）
-     - `src/index.js` L120 `/sync-bot-description` の `PATCH /applications/@me`
-     - その他ハンドラ内の単発 Discord 生 `fetch`（`src/handlers/commands.js` L66、`src/handlers/buttons/periodicRecruit.js` L321/L398/L475/L537/L806/L982、`src/handlers/buttons/adminQuickActions.js` L44/L135、`src/handlers/buttons/recruitCard.js` L249）
+   - **タイムアウト統一済み（2026-12-24）**: `src/handlers/components.js` の `executeMentorshipClaim()` を `fetchPortalAPI()`（15秒タイムアウト）へ移行し、その他すべての生 `fetch()`（`src/utils/api.js` の `patchInteractionResponse`/`sendInteractionFollowup`、`src/utils/discordRoles.js`、`src/utils/alert.js` Webhook、`src/utils/periodicChannelTopic.js`、`src/handlers/jobs/introWatcher.js`、`src/index.js` `/sync-bot-description`、`src/handlers/commands.js` `@original` GET、`src/handlers/buttons/periodicRecruit.js`、`src/handlers/buttons/adminQuickActions.js`、`src/handlers/buttons/recruitCard.js`）にも `AbortSignal.timeout(10_000)`（`commands.js` `@original` GET は 8秒）を付与して統一済み。
 4. **インメモリキャッシュの揮発性前提 ＆ DB冪等化**
    - `src/utils/guildEmojis.js` の10分キャッシュや `src/handlers/buttons/recruitCard.js` の15分ロック（`lastOneNotifyLock` / `fullRewardLock`、上限200件）は Isolate 単位の揮発メモリであり、コールドスタートや複数 Isolate で消える。厳密な1回実行・二重課金防止は必ず DB（`bot_cron_runs`・`recruitments.interested_notified_at`・`recruitment_activity_logs`・Portal 側冪等チェック）で担保する。
 5. **入口入力検証・単一描画経路・Discord 文字数上限保護**
@@ -365,7 +356,7 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
 | **ボタン** | `lowband_poll:quick_join_sat` | 確定後カード・水曜リマインド | 今週の土曜定期募集カードへそのままフル参加登録 |
 
 - **定期募集の重要仕様**:
-  - **土曜（実力均等カスタム）**: 代表MMR **`1450`** 境界で「💎 上位帯ロビー」「🍀 中初級帯ロビー」の2帯制。10〜19名時は **案A合同1卓＋厳格保護**（上位ベースでは中初級 `never` を除外、中初級ベースでは上位 `allow_lower_support` のみ補充対象、両成立時はネイティブ人数優先・同数なら中初級ベース優先）を `evaluateCombinedStatus()` で判定。
+  - **土曜（実力均等カスタム）**: 代表MMR **`1450`** 境界で「💎 上位帯ロビー」「🍀 中初級帯ロビー」の2帯制。10〜19名時は **案A合同1卓＋厳格保護**（上位ベースでは中初級 `never` を除外、中初級ベースではフラグに関係なく上位帯全員を補充候補〔バランサー側でオフレーン制限維持、2026-12-24統一〕、両成立時はネイティブ人数優先・同数なら中初級ベース優先）を `evaluateCombinedStatus()` で判定。
   - **日曜（お祭りカスタム）**: ランク不問・帯分けなしの単一集計（MMR変動なし）。
   - **開催確定後の辞退ペナルティ**: 辞退前に `isReady === true` だった場合、`ktm_players.pity` を `0` にリセットし本人へ通知。
   - **「⭐ 気になる」通知**: 残り2名以下になった瞬間、`recruitments.interested_notified_at` の原子的更新で1回限り送信（DM優先、DM拒否ユーザーのみチャンネルメンションへフォールバック）。
@@ -377,7 +368,7 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
 | :--- | :--- | :--- |
 | **師弟登録** | `mentorship_apply_pupil` → `mentorship_pupil_modal`<br>`mentorship_apply_mentor` → `mentorship_mentor_modal` | レーン入力を `normalizeLaneInput` で検証し、Portal `/api/mentorship/profiles` へ `PUPIL` / `MENTOR` 登録 |
 | **師弟引き受け** | `mentorship_claim_pupil:<id>` → `mentorship_claim_modal:<id>` | ひとこと入力モーダル経由で `executeMentorshipClaim` → Portal `/api/mentorship/matches`（`CLAIM_MENTOR`）を呼び出し、ペア成立＋両名+300コイン＋スレッドURL案内 |
-| **シークレットお見合い便** | `secret_match_accept:<id>` / `secret_match_decline:<id>` / `secret_match_decline_all:*` | Portal `/api/mentorship/matchmaker`（`RESPOND_OFFER_BOT`）へ回答送信し、元メッセージのボタンを撤去してクローズ（※現行、API 成否を待たずに `type: 7` で成功断定＆ボタン撤去する規約例外あり。第3.2節・第8章参照） |
+| **シークレットお見合い便** | `secret_match_accept:<id>` / `secret_match_decline:<id>` / `secret_match_decline_all:*` | 即時 `type: 6`（Deferred）応答後、Portal `/api/mentorship/matchmaker`（`RESPOND_OFFER_BOT`）へ回答送信。成功確定後のみ元メッセージを更新してボタン撤去、失敗時はボタンを温存し本人 Ephemeral 通知＋`notifyAdminError`（2026-12-24是正済み） |
 | **師弟チェックイン（終了）** | `mentorship_checkin_pupil_*` / `mentorship_checkin_mentor_*` | 成長カルテ撤廃済みのため「機能終了」の Ephemeral 案内のみ返却 |
 | **カジノ勝敗ベット** | `bet_team:<BLUE\|RED>` → `bet_modal:<BLUE\|RED>` | 賭け金入力 → Portal `POST /api/bet` → 成立時は公開 Followup、失敗時は Ephemeral エラー更新 |
 | **管理者クイック操作** | `admin_fix_match` → `admin_fix_match_modal`<br>`admin_adjust_mmr` → `admin_adjust_mmr_modal`<br>`admin_sync_ranks`<br>`admin_init_mmr` → `exec_init_mmr:<all\|new_only>`<br>`portal_menu_cancel` | 危険操作は `CONFIG.ADMIN_ID` 単一チェック（`admin_init_mmr` 確認画面のみ `getAdminDiscordIds`）。Portal の `/api/admin/fix-match`, `/api/admin/adjust-mmr`, `/api/riot/sync-ranks`, `/api/admin/init-mmr` を呼出（※`/api/admin/*` 認証矛盾あり、第8章参照） |
@@ -415,17 +406,17 @@ flowchart LR
 | **Portal** | `/api/bet/tip` | `POST` | `X-Bot-Secret` | `/tip` | メンバー間チップ送金 |
 | **Portal** | `/api/bet/recruit-reward` | `POST` | `X-Bot-Secret`（厳格） | `src/handlers/buttons/recruitCard.js`（満員成立時） | 募集成立コイン報酬付与（`recruitmentMessageId` でDB冪等） |
 | **Portal** | `/api/mentorship/profiles` | `POST` | `X-Bot-Secret` | `mentorship_pupil_modal`, `mentorship_mentor_modal` | 後輩・先輩プロフィール登録 |
-| **Portal** | `/api/mentorship/matches` | `POST` | `X-Bot-Secret` | `executeMentorshipClaim` (`src/handlers/components.js`) | `CLAIM_MENTOR`（引き受け→ペア結成＋両名+300コイン）。※`fetchPortalAPI` を経由せず `CONFIG.PORTAL_URL` 直参照＋タイムアウト未設定の生 `fetch` で呼出 |
+| **Portal** | `/api/mentorship/matches` | `POST` | `X-Bot-Secret` | `executeMentorshipClaim` (`src/handlers/components.js`) | `CLAIM_MENTOR`（引き受け→ペア結成＋両名+300コイン）。`fetchPortalAPI()` 経由で URL解決・`X-Bot-Secret`・15秒タイムアウト統一済み（2026-12-24） |
 | **Portal** | `/api/mentorship/matchmaker` | `POST` | `X-Bot-Secret` | `secret_match_*` ボタン | シークレットお見合い便の承諾/見送り回答 |
 | **Portal** | `/api/onboarding/process-intro` | `POST` | `X-Bot-Secret` | `src/handlers/jobs/introWatcher.js`（未処理検知時のみ） | `#📝自己紹介` の名簿登録・ロール付与・個別案内チャンネル開通（45秒タイムアウト） |
 | **Portal** | `/api/bot/member-channel-message` | `POST` | `X-Bot-Secret`（厳格） | `src/handlers/buttons/recruitCard.js`（初参加者設定案内） | 本人の個別案内チャンネルへメンション付き送信（旧DMから移行） |
 | **Portal** | `/api/push/notify-recruit` | `POST` | `X-Bot-Secret` | 都度募集・定期募集投稿時 | Web Push通知トリガー（※Portal側実装でユーザー要望により現在スキップ中） |
-| **Portal** | `/api/cron/soloq-coach` | `GET` | `Authorization: Bearer <CRON_SECRET>` | `runCoachDailyJob`（毎日 05:20〜05:29 相乗り） | SoloQ Coach Daily 実行（270秒タイムアウト） |
+| **Pilot** | `/api/cron/soloq-coach` | `GET` | `Authorization: Bearer <PILOT_SECRET_TOKEN \| CRON_SECRET \| SERVICE_ROLE_KEY>` | `runCoachDailyJob`（毎日 05:20〜05:29 相乗り） | SoloQ Coach Daily 実行（270秒タイムアウト。2026-12-24 04_PORTAL から 05_PILOT へ移設） |
 | **Portal** | `/api/admin/fix-match`<br>`/api/admin/adjust-mmr`<br>`/api/admin/init-mmr`<br>`/api/riot/sync-ranks` | `POST` | `X-Bot-Secret` | `src/handlers/buttons/adminQuickActions.js`, `src/handlers/modals.js` | 管理者クイック操作（※`/api/admin/*` は Portal `src/proxy.ts` で `X-Bot-Secret` 非許可のため要精査。第8章参照） |
 | **Pilot** | `/api/digest?date=YYYY-MM-DD` | `GET` | `x-digest-secret: <PILOT_DIGEST_SECRET>` | `runPilotDigestDmJob`（毎日 06:00〜08:59 相乗り） | 前日分の Pilot 新着ダイジェスト取得（65秒タイムアウト）。保存済みを優先取得、未生成時のみシークレット一致で生成→`daily_digests` 永続化 |
 | **GitHub** | `/repos/Kazu999-3/my_work/actions/workflows/<file>/dispatches` | `POST` | `Authorization: Bearer <GITHUB_ACTIONS_TOKEN>` | `runAllGitHubDispatchJobs`（`*/5` 相乗り） | `health-report.yml` および `portal-weekly-crons.yml` 4ジョブの定刻起動（HTTP 204 成功判定、30秒タイムアウト） |
 
-> **URL 解決の混在（要統一・第8章参照）**: `src/config.js` の `getPortalUrl(env)` は `env.PORTAL_API_URL || env.LOCAL_API_URL || CONFIG.PORTAL_URL` の優先順で解決し、`fetchPortalAPI()`・`runCoachDailyJob()`・`/welcome`・定期募集カード群はこれを使用する。一方、**`src/handlers/components.js` L82（`executeMentorshipClaim` の API 送信先）**、および **`src/handlers/ranking.js` L117・`src/handlers/bet.js` L68/L126・`src/ui/embeds.js` L176（リンクボタンURL）** は `CONFIG.PORTAL_URL` を直接参照しており、環境変数 `PORTAL_API_URL` / `LOCAL_API_URL` の上書きが効かない混在状態になっている。Pilot URL は `src/handlers/jobs/pilotDigestDm.js` L440 で `env?.PILOT_API_URL || CONFIG.PILOT_URL` を使用する。
+> **URL 解決の統一（2026-12-24 完了）**: `src/config.js` の `getPortalUrl(env)`（`env.PORTAL_API_URL || env.LOCAL_API_URL || CONFIG.PORTAL_URL`）に全 Portal 通信・リンクボタンを統一済み（`executeMentorshipClaim` を `fetchPortalAPI()` へ移行し、`src/handlers/ranking.js`・`src/handlers/bet.js`・`src/ui/embeds.js` `createRecruitButtons(metadata, portalUrl)` 呼び出し元すべてで `getPortalUrl(env)` を使用）。Pilot URL は `src/handlers/jobs/pilotDigestDm.js` L440 で `env?.PILOT_API_URL || CONFIG.PILOT_URL` を使用する。
 
 ### 4.2 通知経路の使い分け
 
@@ -566,28 +557,22 @@ sequenceDiagram
    - 理由: 2026-10-20 ユーザー判断により、DM 分散を避け個別案内チャンネル（Portal `/api/bot/member-channel-message` 経由）へ集約。
 7. **GAS（スプレッドシート）連携は廃止済み**
    - 実装実態: `/announce-match`・`/post-report`・`fetchGAS()` は 2026-09-29〜10-20 に削除済み。
+8. **Cloudflare Cron は `*/5 * * * *` の1本に統合し残り4枠を解放（2026-12-24 確定）**
+   - 実装実態: 週末定期カスタム4枠（水12:00 / 金19:00 / 土日17:00 / 土日20:00）を `PERIODIC_CUSTOM_PIGGYBACK_JOBS` として5分毎相乗りへ統合し、`bot_cron_runs` 当日冪等＋`pg_cron` 保険互換を維持。
+9. **格下サポート（中初級ベース卓の上位補充）はフラグ関係なく上位帯全員を候補とし、オフレーン制限を維持（2026-12-24 確定）**
+   - 実装実態: `recruitmentStatus.js`（`evaluateCombinedStatus`）・`eventNotify.js`（`specForLower`）および Portal 側 `tierBand.ts` / `balancer` UI をすべて現行実装（上位帯全員候補）へ統一。
 
 ---
 
 ## 8. 未決事項
 
-本設計書作成時点でコード・確定資料から結論が出ていない項目、および実コード突合で検知した確定バグ・要確認事項（推測せず記録）。
+本設計書更新時点でコード・確定資料から結論が出ていない項目、および実コード突合で検知した要確認事項（推測せず記録）。（2026-12-24 解消済み：確定バグ6件〔未定義変数`now`・`isAllCancelled`・月曜締切/水曜削除競合・`spectator_accept`/`HELP_RECRUIT`カードID解決・`proxy_add_submit` DB同期〕、`/ranking` 全件取得化、`secret_match_*` Deferred 化、Portal URL解決＆タイムアウト統一、Cloudflare Cron 5分毎1本統合・4枠解放、格下サポート仕様統一、`coach_daily` の 05_PILOT 移設）
 
 | 優先度 | 未決事項 | 現状（実コード・資料確認結果）と確認・判断内容 |
 | :---: | :--- | :--- |
-| **高** | **`src/handlers/jobs/eventNotify.js` L1094 の未定義変数 `now` 参照（確定バグ）** | `checkCustomStatusAt2000()` 末尾（L1094）の `syncPeriodicChannelTopic(env, { summaries: [summary], force: true, now })` において、`now` は関数スコープ・モジュールスコープの双方に未定義（定義済みは `nowJst` のみ）であることを全行確認で確定。引数評価時に同期 `ReferenceError` を投げて `.catch()` を素通りし外側 `catch` へ落ちるため、土日 20:00 の開催判定後に毎回トピック強制更新が失敗し、`notifyAdminError` 発火と `bot_cron_runs` の `error` 記録（`pg_cron` 保険再キック・見張りアラート誘発）を引き起こす。CI（`node --check` / `wrangler --dry-run`）でも素通りするため、`new Date()` へ最優先修正する |
-| **高** | **`isAllCancelled` による定期カードの誤クローズ（確定バグ）** | `src/handlers/jobs/eventNotify.js` L1065 の `const isAllCancelled = decisions.every((d) => !d.isReady);` は、`SPECTATOR_REQUEST`（観戦枠への参加依頼）や `HELP_RECRUIT`（助っ人急募）など中止（`type: 'CANCEL'`）以外で `isReady: false` のケースも `true` と誤判定し、`closePeriodicCard()` で定期募集カード本体を受付終了・ボタン全無効化してしまう。結果、観戦枠合流や助っ人エントリーの導線が壊れるため、`decisions.every((d) => d.type === 'CANCEL')` 等へ修正が必要 |
-| **高** | **月曜自動締切と水曜前回カード削除（`isClosedCard`）の競合による削除・DBクローズ漏れ（確定バグ）** | 月曜 09:00〜09:09 の相乗り締切（`src/handlers/scheduled.js` L662〜674）は Discord カードへ `🔒 [受付終了]` を付けて灰色化・ボタン無効化するだけで `recruitments.status` を更新しない。一方、翌水曜 12:00 の `closePreviousPeriodicRecruitments()`（`src/handlers/jobs/periodicCards.js` L195）は `if (!embed || isClosedCard(m)) return false;` で既クローズカードを除外するため、**月曜締切済み（および土日20:00中止済み）の前回カードは水曜に物理削除されずチャンネルに残留し、月曜経由のカードは DB `recruitments.status` も永遠に `'open'` のまま残る**。月曜締切側の `closePeriodicCard()` 統一（DB `'closed'` 化）と、水曜前回削除側の `isClosedCard()` 除外見直しが必要 |
-| **高** | **`spectator_accept`（20:00 観戦枠合流）導線のカードID誤参照による100%機能不全（確定バグ）** | `src/handlers/jobs/eventNotify.js` L744〜765・L894〜925 は、20:00 判定の観戦枠依頼を定期募集カードとは**別の返信メッセージ**（Embed なし、`spectator_accept:<dayKey>:<lobbyKey>` ボタンのみ）として投稿する。しかし押下ハンドラ `src/handlers/buttons/periodicRecruit.js` L394〜446 は `const msgId = interaction.message.id;`（＝20:00 依頼メッセージ自身の ID）を定期カードIDとして扱うため、`getRecruitmentByMessageId()` が常に `null` になり、フォールバック側も Embed 不在で `readDayEntryLines({})` が空となり、**毎回「観戦希望でエントリーされている方のみが対象」で弾かれて合流が成立しない**（仮に通過しても依頼メッセージ自身を `PATCH` してしまう）。`custom_id` へのカードID埋め込み、または `message_reference` / 当日カード検索からの解決へ修正が必要 |
-| **高** | **`HELP_RECRUIT`（20:00 助っ人急募）導線のカードID誤参照による100%例外失敗（確定バグ）** | `src/handlers/jobs/eventNotify.js` L768〜783・L926〜945 は、20:00 判定の助っ人急募を定期募集カードとは**別の返信メッセージ**（Embed なし、`${def.joinPrefix}:single` ボタンのみ）として投稿する。押下時に動く `src/handlers/buttons/periodicRecruit.js` L532 の `join_periodic` ハンドラも `interaction.message.id`（＝助っ人急募メッセージ自身の ID）を取得するため、L548 の `if (!msg.embeds \|\| msg.embeds.length === 0) throw new Error("Embedが見つかりません");` で **100% 例外失敗し、ユーザーには `type: 6` の無反応のまま管理者アラート（`notifyAdminError`）だけが発火する**。定期募集カードへのリンクボタン化、または対象カードIDの解決処理追加が必要 |
-| **高** | **`proxy_add_submit`（代理追加）の DB 台帳未同期（確定バグ）** | `src/handlers/buttons/periodicRecruit.js` L982〜1027 の `proxy_add_submit:` は元メッセージの埋め込み `metadata.joined` のみを更新して Discord カードを `PATCH` し、`recruitment_participants` への `recordParticipant()` 登録を行っていない（監査ログ `PROXY_ADD` のみ記録）。そのため次に誰かが都度募集カードの参加・辞退・見学ボタンを押すと、DB 駆動モード（`rebuildAdhocMetadataFromDb`）により `recruitment_participants` から名簿が再構築され、**代理追加したメンバーがカードから消失する**（代理追加による満員成立処理も未発火）。DB 台帳同期の追加が必要 |
-| **高** | **Cloudflare Cron 5本上限と cron 統合方針** | 現行 `wrangler.toml` は無料枠上限5本（①水12時・②金19時・③土日17時・④土日20時・⑤5分毎）をフル消費しており、⑤ `*/5` に8種以上のジョブが相乗りしている。①〜④も `*/5` 側の時刻窓判定へ統合して枠を空けるか、Workers 有料プランへ移行するか、現行5本＋`pg_cron` 保険構成を維持するかの判断 |
 | **高** | **`/welcome` ボタンの本番反映・文言・入力仕様確認** | 実コード `getWelcomeComponents()` には Row 3 に参加登録ボタン（`onboarding_open_modal`）が実装済みだが、①Discord 本番の既設 `/welcome` パネルが最新3行構成で再投稿済みか実機確認が必要、②`getWelcomeContent()` 本文は `#自己紹介`・マイページ・`/lane` `/ign` のみを案内し Row 3 ボタンへの言及がない、③`src/services/onboardingModal.js` の `VALID_LANES` は `FILL` 許可・`ALL`/`BOT` 非許可であり、`src/utils/helpers.js`（`ALL`/`BOT` 許可）と入力仕様が食い違っている |
-| **中** | **`/ranking` の `ktm_players` 取得 `limit=50` による集計漏れ（確定バグ）** | `src/handlers/ranking.js` L20 が `ktm_players` を `order=mmr.desc&limit=50` で取得しているため、メンバー98名（うちゴールド以下55名）に対して MMR 51位以下の中初級者層が `statsMap` に入らず、最多勝利・最高勝率・最多参戦の全ランキングから完全に除外されている。`fetchSupabaseAll` での全件取得へ修正が必要 |
 | **中** | **`CRON_SECRET` のヘッダ統一とローテーション運用手順** | [`secrets-ledger.md`](../../docs/secrets-ledger.md) の通り 2026-12-08 に4か所（Portal / CF / GH / SV）の統一・旧名削除・ローテーション・HTTP 200 疎通検証は完了済み。残る論点を ①Portal 側の `Authorization: Bearer` vs `x-cron-secret` ヘッダ統一、②今後の定期ローテーション運用手順の2点に絞って確定する（`DISCORD_TOKEN` → `DISCORD_BOT_TOKEN` 移行は同台帳の通り意図的保留） |
 | **中** | **カジノ装飾 revert 理由の確認と方針決定** | 現行 `src/handlers/bet.js` はシンプルな Embed 構成であり、過去に実施されたカジノ装飾 revert の理由がコードコメント・設計書に明文化されていない（シェル禁止のため `git log` 未確認）。revert 理由を確定し、第7章「決定事項（やらないこと）」へ残すか再装飾を検討するかを判断 |
-| **中** | **シークレットお見合い便（`secret_match_*`）の規約例外（成功断定即時応答＋エラー握りつぶし）** | `src/handlers/buttons/registrationMentorship.js` L246〜357 の `secret_match_accept:` / `secret_match_decline_all:` / `secret_match_decline:` は、第3.2節の「成功断定の即時応答＋`waitUntil` 禁止」規約に反し、`fetchPortalAPI('/api/mentorship/matchmaker')` の成否を待たずに `type: 7` で成功断定＆ボタン撤去してしまう（`catch` は `console.error` のみで `notifyAdminError` も失敗時再回答手段もなし）。Deferred（`type: 6`）＋成否確定後のメッセージ更新＋エラー通知へ是正が必要 |
-| **中** | **URL 解決混在（`getPortalUrl` vs `CONFIG.PORTAL_URL`）と生 `fetch()` タイムアウト未設定の統一** | ①`src/handlers/components.js` L82 `executeMentorshipClaim()`（API送信先）および `src/handlers/ranking.js` L117・`src/handlers/bet.js` L68/L126・`src/ui/embeds.js` L176（リンクボタン）が `getPortalUrl(env)` でなく `CONFIG.PORTAL_URL` を直参照しており `PORTAL_API_URL`/`LOCAL_API_URL` 切替が効かない。②`src/utils/api.js`（`patchInteractionResponse`/`sendInteractionFollowup`）・`src/utils/discordRoles.js`・`src/utils/alert.js`（Webhook）・`src/utils/periodicChannelTopic.js`・`src/handlers/jobs/introWatcher.js`・`src/handlers/components.js`（`executeMentorshipClaim`）・`src/index.js`（`/sync-bot-description`）等の生 `fetch()` にタイムアウト設定が抜けている（第3.2節・第4.1節参照）。`getPortalUrl(env)` / `fetchPortalAPI()` / `AbortSignal.timeout()` への統一が必要 |
 | **中** | **Bot 管理者クイック操作（`/api/admin/*`）と Portal `src/proxy.ts` の認証矛盾** | `src/handlers/buttons/adminQuickActions.js`・`src/handlers/modals.js` は `fetchPortalAPI`（`X-Bot-Secret`）で Portal の `/api/admin/fix-match`・`/api/admin/adjust-mmr`・`/api/admin/init-mmr` を呼ぶが、Portal 側 `src/proxy.ts` は `/api/admin/*` で `X-Bot-Secret` を許可しておらず到達前に 401 遮断される構造（[`PORTAL_DESIGN.md`](../../../04_PORTAL/docs/PORTAL_DESIGN.md) 第6.2節連動）。Discord 側管理ボタンを廃止して Portal 管理画面へ一本化するか、認証経路を直すかの判断 |
 | **低** | **初中級チャット仮押さえ（`lowbandPoll`）の2027年1月開始手順整合** | `02_FACTORY/TODO.md` には `LOWBAND_CHAT_CHANNEL_ID` 設定または `/post-lowband-poll?channel_id=...` 実行とあるが、現行 `src/index.js` に `/post-lowband-poll` エンドポイントは未実装（水曜12:00の自動連動のみ）。開始前に `src/config.js` 設定のみで足りるか、ワンショットエンドポイントを追加するかを確認 |
 | **低** | **残存デッドコード・テストCI化の整理** | ①**到達不能分岐**: `src/handlers/buttons/adminQuickActions.js` L20〜24 の `portal_recruit` / `portal_stats` / `portal_lane` / `portal_ign`（`src/handlers/components.js` で先行する `handlePortalBasicsButtons` が全件処理済みのため到達不能）、②**未使用関数・未呼出監査ログ**: `src/handlers/jobs/periodicCards.js` L162 `updateRecruitment()`（非export・未呼出）、`src/handlers/buttons/recruitCard.js` の未呼出 `recordRecruitmentActivity`（`auditAction`/`auditStyle` 代入のみで都度募集の監査ログ未記録）、`src/ui/embeds.js` L402 `extractPlayersFromEmbed()`、`src/utils/supabase.js` L99 `getPlayersByNames()`、および既知残骸（`src/config.js` `GAS_URL`、`src/handlers/commands.js` `handleRolesCommand`、Portal 側停止中の `/api/push/notify-recruit` 呼出）の撤去整理と、`npm run dryrun:recruitment` の GitHub Actions `ci.yml`（`bot-syntax`）組み込み判断 |

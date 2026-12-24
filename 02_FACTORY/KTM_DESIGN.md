@@ -4,7 +4,7 @@ status: experimenting
 source_type: empirical
 published_at: 2026-12-23
 captured_at: 2026-12-23
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 tags: [KTM, Architecture, Portal, Pilot, Bot, Design, SSoT]
 ---
 
@@ -133,7 +133,6 @@ flowchart TD
     Help --> Guide["使い方ガイド (/guide)"]
 
     Admin --> KtmAdmin["管理画面 (/ktm-admin, /admin)"]
-    Admin --> ReplayPaths["リプレイ道筋マップ (/replay-paths) [削除候補]"]
     Admin --> Analyzer["LoLディープアナライザー (/analyzer)"]
 ```
 
@@ -153,8 +152,7 @@ flowchart TD
 | `help` | **使い方ガイド** | `/guide` | 全員 | ポータル・カスタムのガイド閲覧 |
 | `admin` | **管理画面** | `/ktm-admin`（`/admin`） | 管理者 | コミュニティ・名簿・戦績の統合管理（下記階層図参照） |
 | `admin` | **週間成績・MMR増減** | `/ktm-admin/weekly-stats` | 管理者 | 期間選択（1週間 / 2週間 / 1ヶ月 / 3ヶ月）による全メンバーの成績・MMR増減一覧 |
-| — | **ログイン** | `/login` | 管理者 | パスワード認証（HttpOnly Cookie: `admin_session`） |
-| `admin` | **リプレイ道筋マップ** | `/replay-paths` | 管理者 | 試作機能（**不要・削除候補**） |
+| — | **ログイン** | `/login` | 管理者 | Discord管理者OAuth認証（パスワード認証は廃止済み） |
 | `admin` | **LoLディープアナライザー** | `/analyzer` | 管理者 | 個人向け分析画面 |
 
 #### Portal 管理画面（`/ktm-admin`）の階層
@@ -166,7 +164,6 @@ flowchart TD
     AdminRoot --> TabHistory["タブ: 戦績履歴・勝敗登録 (history)"]
     AdminRoot --> TabOnboarding["タブ: 個別案内 (onboarding)"]
     AdminRoot --> TabOps["タブ: 運営 (ops)"]
-    AdminRoot --> TabPaths["タブ: 道筋・試作 (paths) [削除候補]"]
     AdminRoot --> SubPage["別ページ: /ktm-admin/weekly-stats"]
     AdminRoot --> ExtLink["外部リンク: パイロット管制塔"]
 
@@ -184,7 +181,6 @@ flowchart TD
     TabOnboarding --> O3["MentorSettingsSection"]
 
     TabOps --> Op1["OpsSummaryPanel"]
-    TabPaths --> Pa1["ReplayPathsPanel"]
 ```
 
 ---
@@ -268,10 +264,10 @@ flowchart LR
    - 理由：画面やロジックの重複を避け、保守性を高めるため。
 3. **チーム分けと結果記録は同居のままにする**
    - 理由：カスタム実施時の導線を分断せず、一連の流れで完結させるため。
-4. **リプレイ道筋（`/replay-paths` および管理画面 `paths` タブ）は不要（削除候補）**
-   - 理由：試作機能であり、現行の優先課題（中初級者定着）に直結しないため。
-5. **個別案内（`onboarding` タブ）と Riotエラー修正（`RiotErrorPanel`）は必要**
-   - 理由：新規メンバーの定着支援と、Riot API連携の運用保守に不可欠なため。
+4. **リプレイ道筋（`/replay-paths`・管理画面 `paths` タブ・`ReplayPathsPanel`・関連API）は撤去済み（2026-12-24）**
+   - 理由：試作機能であり、現行の優先課題（中初級者定着）に直結しないため。ルート・メニュー・パネルを撤去済み（物理ファイルはシェル解禁後削除）。
+5. **個別案内（`onboarding` タブ）・自己紹介取り込み（`handleProcessIntros`）・Riotエラー修正（`RiotErrorPanel`）は必須機能として維持する（2026-12-24 確定）**
+   - 理由：新規メンバーの定着支援と、Riot API連携の運用保守に不可欠なため。自己紹介取り込みは Bot `/welcome` 登録ボタンのフォールバックとして残す。
 6. **Botコマンドは増やさず、参加登録は `/welcome` に相乗りする**
    - 捨てた案：`/setup-onboarding` コマンドの新設（実装後に撤回）。
    - 理由：コマンド乱立によるユーザーの混乱を防ぎ、既存の `/welcome` 投稿に統合するため。
@@ -283,22 +279,20 @@ flowchart LR
    - 理由：API負荷やエラー時の切り分けが困難なため、個別同期と `RiotErrorPanel` によるエラー解決に集約。
 9. **数字と表記の正本は SPEC 01 とする**
    - 理由：数値や用語の表記揺れ・ハルシネーションを防ぐため（単一の真実の源）。
+10. **格下サポートはフラグ関係なく上位帯全員を中初級ベース補充候補とし、オフレーン制限を維持する（2026-12-24 確定）**
+    - 理由：現行実装に合わせて Portal・Bot の仕様コメント・UIフラグ・判定を統一。
+11. **Bot の Cloudflare Cron は `*/5 * * * *` 1本に統合し残り4枠を解放、ポータル側裏方ジョブ4系統は Pilot（`05_PILOT`）へ移設完了（2026-12-24 確定）**
+    - 理由：Workers Free 5本枠の枯渇を解消しつつ、個人分析・鮮度監視・ワーカー通知を Pilot 完結へ集約するため。
+12. **Pilot ミッション `REMAKE_SEC` は 5分（300秒）を正とし、連敗集計UIはスタッツ分析タブへ移設する（2026-12-24 確定）**
+    - 理由：実定数とコメントを一致させ、旧自己記録折りたたみに埋もれていた現役の連敗別勝率（95%信頼区間）と連敗ストッパーを常時参照可能にするため。
 
 ---
 
 ## 6. 未決事項
 
-本設計書作成時点でコード・資料から確定できなかった項目（推測せず記載）。DBスキーマやAPI仕様の詳細は③④⑤の個別設計書で扱う。
+本設計書作成時点でコード・資料から確定できなかった項目（推測せず記載）。DBスキーマやAPI仕様の詳細は③④⑤の個別設計書で扱う。（2026-12-24 解消済み：自己紹介取り込み維持確定、リプレイ道筋撤去、個別設計書側での認証・Push・Riot連携・SPEC 01・裏方移設・cron統合の確定反映）
 
 | 優先度 | 未決事項 | 確認・対応内容 |
 | :--- | :--- | :--- |
-| **高** | **プッシュ通知のトリガー・送信元・配信基盤の確認** | `PushOptIn` で購読した管理者向けプッシュ通知が、どのイベント・API・Cronから送信されるかの確認 |
-| **高** | **Bot → Portal API 間の認証方式の確認** | `ktm_bot` から `/api/player/update-puuid` 等を呼び出す際のトークン・シークレット検証方式の確認 |
-| **高** | **Portal ↔ Riot API 連携のエンドポイント・レート制限対策の確認** | 個別同期・`RiotErrorPanel` 等で使用する Riot API 呼び出し経路とエラーハンドリングの確認 |
-| **高** | **Supabase テーブル名・スキーマ定義・RLSポリシーの棚卸し** | Portal・Pilot が参照する正確なテーブル名とRLS設定状況の確認（詳細は個別設計書へ） |
-| **中** | **SPEC 01 の正確なファイルパスと記載内容の確認** | `04_PORTAL/docs/specs/` 配下のファイル一覧および SPEC 01 に定義されている具体的な数値・表記ルールの転記・リンク化 |
-| **中** | **Pilot（`05_PILOT`）および `03_SYSTEMS/v2_CORE` の詳細仕様・画面一覧の追記** | Pilot 側の画面構成・API一覧、および `v2_CORE` の自動化フロー詳細の確認 |
-| **中** | **Portal / Pilot 側の定期実行（Vercel Cron 等）の有無と棚卸し** | 画面に紐づかない定期処理が Vercel 側に存在するかどうかの確認 |
-| **低** | **管理画面 `ops` タブ（`OpsSummaryPanel`）および `/analyzer`、`/festival/pick`、`/`（ホーム）の仕様詳細** | 各画面の具体的な目的・表示項目・利用状況の確認と、不要機能の整理 |
-| **低** | **自己紹介取り込み（`handleProcessIntros`）の今後の扱い** | `/welcome` 参加登録ボタンへの移行完了後、手動取り込み機能を残すか廃止するかの判断 |
-| **低** | **リプレイ道筋（`/replay-paths` / `ReplayPathsPanel`）の削除実施タイミング** | 関連コード・メニュー項目の正式削除をいつ行うかの決定 |
+| **高** | **Supabase テーブル名・スキーマ定義・RLSポリシーの全量棚卸し** | Portal・Pilot が参照する全テーブル（`mines_sessions` 等含む）とRLS設定状況の機械確認（詳細は個別設計書へ） |
+| **低** | **カジノ・コイン供給バランス全体の見直し要否（保留）** | 総流通約7.5万枚・ジャックポット据え置き方針の改定要否（保留） |

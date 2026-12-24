@@ -35,6 +35,9 @@ if not SUPABASE_KEY:
 MAX_TASKS_PER_RUN = int(os.environ.get("MAX_TASKS_PER_RUN", "3"))
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# 2026-12-24: ワーカー通知の送り先を 05_PILOT（PILOT_URL）へ移設（未設定時は従来の PORTAL_URL へフォールバック）
+PILOT_URL = os.environ.get("PILOT_URL", "").rstrip("/")
+PILOT_SECRET_TOKEN = os.environ.get("PILOT_SECRET_TOKEN", "").strip()
 PORTAL_URL = os.environ.get("PORTAL_URL", "").rstrip("/")
 PORTAL_BOT_SECRET = os.environ.get("PORTAL_BOT_SECRET", "")
 
@@ -152,10 +155,26 @@ def complete_task(task_id, status, result=None, error_message=None):
     })
 
 
+def _resolve_notify_endpoint():
+    """通知送信先URLと認証ヘッダを解決する（05_PILOT 優先・旧 PORTAL_URL フォールバック）。"""
+    base_url = PILOT_URL or PORTAL_URL
+    if not base_url:
+        return None, {}
+    headers = {"Content-Type": "application/json"}
+    if PILOT_URL and PILOT_SECRET_TOKEN:
+        headers["Authorization"] = f"Bearer {PILOT_SECRET_TOKEN}"
+    elif PORTAL_BOT_SECRET:
+        headers["x-bot-secret"] = PORTAL_BOT_SECRET
+    elif PILOT_SECRET_TOKEN:
+        headers["Authorization"] = f"Bearer {PILOT_SECRET_TOKEN}"
+    return f"{base_url}/api/push/notify-admin", headers
+
+
 def notify_portal(task_type, payload, success, detail="", task_id=None):
-    """完了/失敗をポータルの管理者通知(通知ベル/プッシュ)へ流す。
-    PORTAL_URL未設定や送信失敗は握りつぶす(タスク自体の成否には影響させない)。"""
-    if not PORTAL_URL:
+    """完了/失敗をパイロット（移行中はポータルへフォールバック）の管理者通知(通知ベル/Discord)へ流す。
+    送信先未設定や送信失敗は握りつぶす(タスク自体の成否には影響させない)。"""
+    endpoint, headers = _resolve_notify_endpoint()
+    if not endpoint:
         return
     # YouTubeチャンネル監視などの定期バックグラウンド巡回や、画面上で結果を確認する再解析タスクは、
     # 成功・失敗問わずDiscord(#エラーログ)への通知を遮断（ユーザーへのノイズ通知防止）
@@ -180,13 +199,12 @@ def notify_portal(task_type, payload, success, detail="", task_id=None):
         "title": title,
         "body": body,
         "url": url_path,
-        # 失敗はポータル側で #エラーログ にも送られる（成功は通知ベルのみ）
+        # 失敗は受信側で #エラーログ にも送られる（成功は通知ベルのみ）
         "level": None if success else "error",
     }).encode()
-    req = urllib.request.Request(f"{PORTAL_URL}/api/push/notify-admin", data=req_body, method="POST")
-    req.add_header("Content-Type", "application/json")
-    if PORTAL_BOT_SECRET:
-        req.add_header("x-bot-secret", PORTAL_BOT_SECRET)
+    req = urllib.request.Request(endpoint, data=req_body, method="POST")
+    for k, v in headers.items():
+        req.add_header(k, v)
     try:
         urllib.request.urlopen(req, timeout=10)
     except Exception as e:
@@ -194,18 +212,18 @@ def notify_portal(task_type, payload, success, detail="", task_id=None):
 
 
 def notify_bell(ntype, title, body, url="/"):
-    """任意の内容をポータルの通知ベルへ送る(送信失敗は握りつぶさずログに残す)。"""
-    if not PORTAL_URL:
-        print(f"  [通知ベル未送信] PORTAL_URL未設定: {title}", file=sys.stderr)
+    """任意の内容をパイロット（フォールバック: ポータル）の通知ベルへ送る(送信失敗は握りつぶさずログに残す)。"""
+    endpoint, headers = _resolve_notify_endpoint()
+    if not endpoint:
+        print(f"  [通知ベル未送信] PILOT_URL/PORTAL_URL未設定: {title}", file=sys.stderr)
         return
     req = urllib.request.Request(
-        f"{PORTAL_URL}/api/push/notify-admin",
+        endpoint,
         data=json.dumps({"type": ntype, "title": title, "body": body, "url": url}).encode(),
         method="POST",
     )
-    req.add_header("Content-Type", "application/json")
-    if PORTAL_BOT_SECRET:
-        req.add_header("x-bot-secret", PORTAL_BOT_SECRET)
+    for k, v in headers.items():
+        req.add_header(k, v)
     try:
         urllib.request.urlopen(req, timeout=10)
     except Exception as e:
