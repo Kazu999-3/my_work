@@ -265,6 +265,18 @@ flowchart TD
 - **未認証 / 非管理者**: `proxy.ts` 対象（`/ktm-admin*`）は `/login?returnTo=...` へサーバーリダイレクト。対象外（`/analyzer` 等）やログイン必須操作（`/casino`・`/mentorship`・`/mypage`）は画面内に認証案内カード／Discordログイン導線を表示。
 - **空状態（0件・未設定・進行中なし）**: 一覧・進行中データがない場合は空のまま放置せず、進行中試合なし案内（`/casino`）、未設定ガイドバナー（`PlayerSettingsPanel`）、`WelcomeGuide`（`/analyzer`）、0件メッセージ（`/leaderboard`・`/history`・`/mentorship`・`/ktm-admin/weekly-stats`）を表示する。
 
+
+#### UX改善方針（2026-12-24 実画面棚卸し指摘・設計書先行で未実装）
+
+1. **導線の一本化**: ホームはカードが多く優先順位が平坦で、CTAとカード導線が重複する。最初に押すべき導線を1つに絞り、他は格下げする。
+2. **表形式画面のスマホ対応**: 順位表・管理・週間成績は横はみ出しする。スマホでは列削減・カード化・見出し行固定を行う。
+3. **ローディング表示**: 初期表示がスピナーのみの画面は、スケルトンまたは「何を読み込んでいるか」の説明文を追加する。
+4. **文字サイズ**: サイドバーと補助テキストの文字が小さい。最低サイズを引き上げる。
+5. **カジノの主役整理**: 数字が多く主役が分散する。予想ボタンと残高表示を近づけ、操作の流れを一目で追えるようにする。
+6. **文章中心ページ**: ガイド・ルールはステップ表示にし、戻り導線を上部にも置く。
+7. **タップ領域**: バランサー・師弟カードのボタン/文字が小さく押し間違いやすい。高さ44px程度を確保する。
+8. **選手カルテ**: タブ名と現在位置を強調し、数値に単位・意味の補足を付ける。
+
 ---
 
 ## 3. 画面ごとの設計（全17画面）
@@ -285,7 +297,7 @@ flowchart TD
 | 10 | `/festival/pick` | 一般 | 全員（日曜お題設定は運営用表記） | `festival/pick/page.tsx` |
 | 11 | `/player` | 一般 | 全員（サーバー即時リダイレクト） | `player/page.tsx` |
 | 12 | `/player/[id]` | 一般 | 全員閲覧可 / 設定タブ・デイリー受取は本人のみ | `player/[id]/page.tsx`, `player/PlayerSettingsPanel.tsx` |
-| 13 | `/mypage` | 一般 | ログイン済なら本人カルテへ自動遷移 / 未ログインは案内表示 | `mypage/page.tsx` |
+| 13 | `/mypage` | 一般 | **独立画面ではなく**ログイン済なら `/player/[自分の名前]?tab=summary` へリダイレクト / 未ログインは案内表示 | `mypage/page.tsx` |
 | 14 | `/ktm-admin` | 管理者 | 管理者必須（`proxy.ts` 一次ゲート ＋ `/api/auth/verify` 二重検証） | `ktm-admin/page.tsx` |
 | 15 | `/ktm-admin/weekly-stats` | 管理者 | 管理者必須（`proxy.ts` 一次ゲート ＋ `/api/auth/verify` 二重検証） | `ktm-admin/weekly-stats/page.tsx` |
 | 16 | `/analyzer` | 管理者 | 管理者必須（`proxy.ts` 対象外・画面内 `/api/auth/verify` ＋ API側 `verifyAdminSession`） | `analyzer/page.tsx` |
@@ -302,7 +314,7 @@ flowchart TD
   - トップヘッダー（タイトル・`Official` バッジ・`/guide` リンク）
   - 次回カスタム開催状況カード（開催日時「毎週末 21:00〜」、開催確定「10名以上で確定」、帯内訳「MMR1450基準：上位帯 / 中初級帯」、参加状況「Discordで受付中」、`/balancer` へのCTA）
   - 4大コア機能カード（マイページ＆希望レーン設定 `/mypage`、教えて先輩！掲示板 `/mentorship`＋初回先輩登録ボーナス表示、チーム分けバランサー `/balancer`、カジノ `/casino`）
-  - サブ機能クイックグリッド4枚（順位表＆名簿 `/leaderboard`、デュオ・チーム相性 `/leaderboard?tab=synergy`、過去の試合履歴 `/history`、お祭りピック `/festival/pick`）
+  - サブ機能クイックグリッド4枚（順位表＆名簿 `/leaderboard`、デュオ・チーム相性（独立URLではなくタブ。順位表側は `/leaderboard?tab=synergy`、選手カルテ側は相性タブ `?tab=chemistry`。実画面確認では `?tab=synergy` 表記も観測されたため統一要確認）、過去の試合履歴 `/history`、お祭りピック `/festival/pick`）
   - フッター（`/guide#portal-mmr` 用語・MMRガイドリンク）
   - 画面下部固定フローティングCTAバー（「希望レーン登録・参加準備」→`/mypage`、「バランサーを開く」→`/balancer`）
 - **操作**: 各カード・リンク・下部固定CTAからの画面遷移のみ（入力フォームや書き込み操作なし）。
@@ -594,6 +606,8 @@ flowchart TD
 | **中** | 共通レイアウト・各画面（`BackToTop` 二重表示） | `RootLayout` が全画面へ `BackToTop`（`scrollY > 300`, `z-40`）を配置している一方、`/balancer`・`/history`・`/festival/pick`・`/mentorship`・`/guide` の5画面で別コンポーネント `ScrollToTopButton`（`scrollY > 200`, `z-30`）も個別配置されており、スクロール時に右下で二重表示される。共通 `BackToTop` へ一本化する整理が必要。 |
 | **中** | 共通（404フォールバック先：`not-found.tsx` / `BackButton.tsx`） | `src/app/not-found.tsx` の「ホームへ戻る」リンクおよび `BackButton.tsx` の履歴なし戻り先がトップ `/` ではなく **`/balancer`** を指している。現行の玄関口 `/` へ統一するか `/balancer` を維持するかの方針決定。 |
 | **中** | 共通（`BackButton.tsx` 表示対象） | 現行の `/ktm-admin` や `/mentorship`・`/festival/pick` 等が非表示リスト `SELF_NAV_PAGES` に含まれず「戻る」ボタンが表示される。サイドバー／サブナビ併設画面での表示要否整理。 |
+| **中** | `/login`（ログイン済み転送先） | ログイン済みだと `/ktm-admin` へ転送される。一般ユーザー導線としてはホーム/マイページへの遷移が自然という改善案（2026-12-24実画面棚卸し）。管理者専用画面として現行維持か、一般向け遷移に変えるか未決。 |
+| **中** | 共通UX（第2.6節UX改善方針） | 2026-12-24実画面棚卸しのUX指摘8件は設計書へ反映済み・未実装。実装順序と優先度は未決。 |
 | **低** | 複数画面（デッドUI・未使用コード撤去） | 以下の一括撤去・清掃：<br>・`ktm-admin/page.tsx`: 未使用 `'analyzer'` タブ型（`?tab=analyzer` で空画面化）および旧パスワード認証コメント<br>・`BackButton.tsx`: 旧画面パス（`/coach`, `/lane-guides`, `/champions`, `/synergy`）<br>・`SundayThemeModal.tsx`: 未使用の `isAdmin` ステート（`true` 固定）<br>・`PlayerSettingsPanel.tsx`: 未使用の `toggleNgRole` 関数と存在しない保存ボタン参照文言 |
 
 ---
