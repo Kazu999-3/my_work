@@ -35,21 +35,25 @@ jobs:
       - name: Execute Portal Cron Endpoint
         env:
           PORTAL_URL: https://my-work-8jbd.vercel.app
+          PILOT_URL: https://ktm-pilot.vercel.app
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PILOT_SECRET_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
           SCHEDULE: ${{ github.event.schedule }}
           INPUT_JOB: ${{ github.event.inputs.job }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then
-            echo "::warning::CRON_SECRET が未設定のためスキップします"
+          if [ -z "$CRON_SECRET" ] && [ -z "$PILOT_SECRET_TOKEN" ]; then
+            echo "::warning::CRON_SECRET / PILOT_SECRET_TOKEN が未設定のためスキップします"
             exit 0
           fi
 
           call_cron() {
             local endpoint="$1"
             local method="${2:-GET}"
-            echo "==> 実行中 ($method): $PORTAL_URL$endpoint"
+            local base_url="${3:-$PORTAL_URL}"
+            local token="${4:-$CRON_SECRET}"
+            echo "==> 実行中 ($method): $base_url$endpoint"
             local res
-            res=$(curl -s -w "\n%{http_code}" -X "$method" "$PORTAL_URL$endpoint" -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json")
+            res=$(curl -s -w "\n%{http_code}" -X "$method" "$base_url$endpoint" -H "Authorization: Bearer $token" -H "Content-Type: application/json")
             local body
             body=$(echo "$res" | head -n -1)
             local status
@@ -61,6 +65,8 @@ jobs:
             fi
             return 0
           }
+
+          PILOT_TOKEN="${PILOT_SECRET_TOKEN:-$CRON_SECRET}"
 
           ERR=0
 
@@ -76,13 +82,13 @@ jobs:
             case "$INPUT_JOB" in
               "onboarding-daily") run_onboarding ;;
               "sync-matches")     call_cron "/api/cron/sync-matches" "GET" || ERR=1 ;;
-              "freshness-check")  call_cron "/api/cron/freshness-check" "GET" || ERR=1 ;;
-              "soloq-trends")     call_cron "/api/cron/soloq-trends" "GET" || ERR=1 ;;
+              "freshness-check")  call_cron "/api/cron/freshness-check" "GET" "$PILOT_URL" "$PILOT_TOKEN" || ERR=1 ;;
+              "soloq-trends")     call_cron "/api/cron/soloq-trends" "GET" "$PILOT_URL" "$PILOT_TOKEN" || ERR=1 ;;
               "lottery")          call_cron "/api/cron/lottery" "GET" || ERR=1 ;;
               "all")
                 run_onboarding
                 call_cron "/api/cron/sync-matches" "GET" || ERR=1
-                call_cron "/api/cron/freshness-check" "GET" || ERR=1
+                call_cron "/api/cron/freshness-check" "GET" "$PILOT_URL" "$PILOT_TOKEN" || ERR=1
                 call_cron "/api/cron/lottery" "GET" || ERR=1
                 ;;
             esac
@@ -91,7 +97,7 @@ jobs:
             case "$SCHEDULE" in
               "0 11 * * *") run_onboarding ;;
               "0 0 * * 1")  call_cron "/api/cron/sync-matches" "GET" || ERR=1 ;;
-              "0 15 * * 1") call_cron "/api/cron/freshness-check" "GET" || ERR=1 ;;
+              "0 15 * * 1") call_cron "/api/cron/freshness-check" "GET" "$PILOT_URL" "$PILOT_TOKEN" || ERR=1 ;;
               "0 13 * * 0") call_cron "/api/cron/lottery" "GET" || ERR=1 ;;
             esac
           fi

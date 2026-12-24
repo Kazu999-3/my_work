@@ -73,6 +73,8 @@ jobs:
           SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_FREE: ${{ secrets.GEMINI_API_KEY_FREE }}
+          PILOT_URL: https://ktm-pilot.vercel.app
+          PILOT_SECRET_TOKEN: ${{ secrets.PILOT_SECRET_TOKEN }}
           PORTAL_URL: https://my-work-8jbd.vercel.app
           PORTAL_BOT_SECRET: ${{ secrets.PORTAL_BOT_SECRET }}
         run: python scripts/edge_cloud_worker.py
