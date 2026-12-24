@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { 
   Sparkles, 
   ArrowRight, 
+  ArrowLeft,
   Search, 
   Bot, 
   Globe, 
@@ -82,6 +84,24 @@ function GuideContent() {
 
   return (
     <div className="min-h-screen pb-16 bg-background dark:bg-stone-950 text-foreground dark:text-stone-100 p-3 sm:p-5 md:p-6 space-y-5 max-w-[1300px] w-full mx-auto">
+      {/* 上部戻り導線 */}
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-surface border border-border text-xs sm:text-sm font-bold text-foreground-soft hover:bg-surface-hover transition shadow-2xs"
+        >
+          <ArrowLeft size={14} />
+          <span>ホームへ戻る</span>
+        </Link>
+        <Link
+          href="/mypage"
+          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs sm:text-sm font-black transition shadow-2xs"
+        >
+          <span>マイページで参加準備</span>
+          <ArrowRight size={14} />
+        </Link>
+      </div>
+
       {/* 洗練されたコンパクトヘッダー */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 md:p-5 bg-surface dark:bg-stone-900 border border-border/90 dark:border-stone-800 rounded-2xl shadow-xs">
         <div className="flex items-center gap-3.5">
@@ -89,15 +109,15 @@ function GuideContent() {
             <BookOpen size={24} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground dark:text-stone-100">
                 KTM 総合使い方ガイド
               </h1>
-              <span className="px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/40 border border-primary-edge dark:border-primary-edge-strong text-primary-800 dark:text-primary-300 text-[10px] font-extrabold">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/40 border border-primary-edge dark:border-primary-edge-strong text-primary-800 dark:text-primary-300 text-xs font-extrabold whitespace-nowrap">
                 公式ガイド
               </span>
             </div>
-            <p className="text-[11px] text-muted-strong font-medium mt-0.5">
+            <p className="text-xs text-muted-strong font-medium mt-0.5">
               Botコマンド・ポータル機能・カスタム参加手順をまとめています
             </p>
           </div>
@@ -123,6 +143,34 @@ function GuideContent() {
             <ArrowRight size={13} />
           </button>
         </form>
+      </div>
+
+      {/* 参加3ステップ表示 */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          { step: 'STEP 1', title: '希望レーン登録', desc: 'マイページで希望/NGレーンを設定', tab: 'quickstart' },
+          { step: 'STEP 2', title: 'カスタム参加・ルール確認', desc: 'Discord募集に参加し、試合形式を確認', tab: 'rules' },
+          { step: 'STEP 3', title: '戦績・MMR振り返り', desc: 'カルテや順位表で成長を確認', tab: 'portal' },
+        ].map((s) => (
+          <button
+            key={s.step}
+            type="button"
+            onClick={() => handleTabChange(s.tab)}
+            className={`text-left p-3.5 rounded-2xl border transition flex items-start gap-3 cursor-pointer ${
+              activeTab === s.tab
+                ? 'bg-primary-50/70 dark:bg-primary-950/30 border-primary-edge-strong shadow-2xs'
+                : 'bg-surface border-border hover:bg-surface-hover/50'
+            }`}
+          >
+            <span className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-xs font-black shrink-0 whitespace-nowrap">
+              {s.step}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-foreground">{s.title}</div>
+              <div className="text-xs text-muted-strong mt-0.5">{s.desc}</div>
+            </div>
+          </button>
+        ))}
       </div>
 
       {/* タブナビゲーション（セグメントコントロール） */}

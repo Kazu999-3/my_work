@@ -39,7 +39,7 @@ export default function HomePage() {
                   Official
                 </span>
               </div>
-              <p className="text-xs text-muted font-bold mt-1">
+              <p className="text-xs sm:text-sm text-muted font-bold mt-1">
                 League of Legends の週末定期カスタム対戦コミュニティ「KTM」の公式ポータルです。公平なチーム分け・戦績確認・先輩後輩マッチングを行えます。
               </p>
             </div>
@@ -58,9 +58,9 @@ export default function HomePage() {
 
         {/* 2026-10-16: 「月刊KTMスポーツ速報」(MatchNewsTicker) はユーザー判断で非表示。AI記事は Discord の試合結果投稿で引き続き使う */}
 
-        {/* 📅 次回カスタムの状態（大きく表示：日時・開催確定・参加人数・帯内訳・あと何名） */}
+        {/* 📅 次回カスタムの状態 ＆ 最初の主CTA（導線一本化：まずは希望レーン登録へ） */}
         <section className="bg-surface/95 backdrop-blur-md border-2 border-primary-edge rounded-3xl p-6 shadow-md space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-primary-500/20 border border-primary-edge flex items-center justify-center text-2xl shrink-0">
                 📅
@@ -68,170 +68,131 @@ export default function HomePage() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-base sm:text-lg font-black text-foreground">次回カスタム開催状況</span>
-                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500/15 text-success-700 dark:text-success-300 border border-success-edge">
+                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500/15 text-success-700 dark:text-success-300 border border-success-edge whitespace-nowrap">
                     開催予定（週末夜 21:00〜）
                   </span>
                 </div>
-                <p className="text-xs text-muted-strong font-medium mt-0.5">
-                  最新の開催確定・参加人数・帯内訳は Discord カスタム案内チャンネルおよびバランサーで確認できます。
+                <p className="text-xs sm:text-sm text-muted-strong font-medium mt-1">
+                  まずはマイページで希望・NGレーンを登録して参加準備を完了しましょう。
                 </p>
               </div>
             </div>
             <Link
-              href="/balancer"
-              className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-black text-sm transition shrink-0 text-center shadow-sm"
+              href="/mypage"
+              className="px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-black text-sm sm:text-base transition shrink-0 text-center shadow-md flex items-center justify-center gap-2 min-h-[44px]"
             >
-              チーム分けバランサーへ →
+              <span>希望レーン登録・参加準備</span>
+              <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-[11px] font-bold text-muted-strong">開催日時</div>
+              <div className="text-xs font-bold text-muted-strong">開催日時</div>
               <div className="text-sm font-black text-foreground mt-0.5">毎週末 21:00〜</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-[11px] font-bold text-muted-strong">開催確定</div>
+              <div className="text-xs font-bold text-muted-strong">開催確定</div>
               <div className="text-sm font-black text-success-700 dark:text-success-400 mt-0.5">10名以上で確定</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-[11px] font-bold text-muted-strong">帯内訳（MMR1450基準）</div>
+              <div className="text-xs font-bold text-muted-strong">帯内訳（MMR1450基準）</div>
               <div className="text-sm font-black text-foreground mt-0.5">上位帯 / 中初級帯</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-[11px] font-bold text-muted-strong">参加状況・あと何名</div>
+              <div className="text-xs font-bold text-muted-strong">参加状況・あと何名</div>
               <div className="text-sm font-black text-primary-700 dark:text-primary-300 mt-0.5">Discordで受付中</div>
             </div>
           </div>
         </section>
 
-        {/* 4大コア機能カード */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          
-          {/* 1. マイページ / 希望レーン */}
-          <Link
-            href="/mypage"
-            className="group relative bg-surface/90 backdrop-blur-md border-2 border-primary-edge/80 hover:border-primary-edge-strong dark:border-primary-edge-strong/30 dark:hover:border-primary-edge-strong p-6 rounded-3xl transition-all duration-300 shadow-xs hover:shadow-lg hover:shadow-primary-500/10 flex flex-col justify-between space-y-5 cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-primary-500/15 border border-primary-edge-strong/30 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                  👤
+        {/* その他の主要機能（主CTAより視覚的重みを下げたセカンダリ導線） */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-black text-foreground dark:text-white">🎮 その他の主要機能</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* チーム分けバランサー */}
+            <Link
+              href="/balancer"
+              className="group bg-surface/90 backdrop-blur-md border border-border/90 hover:border-danger-edge dark:border-border dark:hover:border-danger-edge-strong p-5 rounded-2xl transition-all duration-200 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-3 cursor-pointer"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-danger-500/15 border border-danger-edge-strong/30 flex items-center justify-center text-xl">
+                    ⚔️
+                  </div>
+                  <span className="text-xs font-black text-danger-800 dark:text-danger-300 bg-danger-100 dark:bg-danger-500/20 border border-danger-edge px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                    公平チーム分け
+                  </span>
                 </div>
-                <span className="text-[11px] font-black text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-500/20 border border-primary-edge dark:border-primary-edge-strong/30 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-primary-600 dark:text-primary-400" />
-                  マイページ
-                </span>
-              </div>
-              <div>
-                <h2 className="text-lg sm:text-xl font-black text-foreground dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-                  マイページ ＆ 希望レーン設定
+                <h2 className="text-base font-black text-foreground dark:text-white group-hover:text-danger-600 transition-colors">
+                  チーム分けバランサー
                 </h2>
-                <p className="text-xs text-muted leading-relaxed mt-1 font-medium">
-                  あなたの設定と戦績を確認できる専用ページ。希望レーン・NGレーンの変更、プレイスタイル診断、所持コイン管理が可能です。
+                <p className="text-xs text-muted leading-relaxed font-medium">
+                  参加メンバーのMMRと希望レーンから均等な5v5編成を作成します。
                 </p>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-black text-primary-700 dark:text-primary-400 group-hover:translate-x-1 transition-transform border-t border-border/80 dark:border-border pt-3">
-              <span>マイページを開く</span>
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
-
-          {/* 2. 教えて先輩！掲示板 */}
-          <Link
-            href="/mentorship"
-            className="group relative bg-surface/90 backdrop-blur-md border-2 border-success-edge/80 hover:border-success-edge-strong dark:border-success-edge-strong/30 dark:hover:border-success-edge-strong p-6 rounded-3xl transition-all duration-300 shadow-xs hover:shadow-lg hover:shadow-success-500/10 flex flex-col justify-between space-y-5 cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-success-500/15 border border-success-edge-strong/30 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                  🎒
-                </div>
-                <span className="text-[11px] font-black text-success-800 dark:text-success-300 bg-success-100 dark:bg-success-500/20 border border-success-edge dark:border-success-edge-strong/30 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                  <HeartHandshake className="w-3 h-3 text-success-600 dark:text-success-400" />
-                  先輩登録で+{MENTORSHIP_FIRST_PROFILE_BONUS_COINS}{COIN_UNIT}進呈中
-                </span>
+              <div className="flex items-center justify-between text-xs font-bold text-danger-700 dark:text-danger-400 border-t border-border/70 pt-2.5">
+                <span>バランサーを開く</span>
+                <ChevronRight className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-lg sm:text-xl font-black text-foreground dark:text-white group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">
-                  🎒 教えて先輩！ 掲示板
+            </Link>
+
+            {/* 教えて先輩！掲示板 */}
+            <Link
+              href="/mentorship"
+              className="group bg-surface/90 backdrop-blur-md border border-border/90 hover:border-success-edge dark:border-border dark:hover:border-success-edge-strong p-5 rounded-2xl transition-all duration-200 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-3 cursor-pointer"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-success-500/15 border border-success-edge-strong/30 flex items-center justify-center text-xl">
+                    🎒
+                  </div>
+                  <span className="text-xs font-black text-success-800 dark:text-success-300 bg-success-100 dark:bg-success-500/20 border border-success-edge px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                    先輩登録 +{MENTORSHIP_FIRST_PROFILE_BONUS_COINS}{COIN_UNIT}
+                  </span>
+                </div>
+                <h2 className="text-base font-black text-foreground dark:text-white group-hover:text-success-600 transition-colors">
+                  教えて先輩！ 掲示板
                 </h2>
-                <p className="text-xs text-muted leading-relaxed mt-1 font-medium">
-                  「誰かにコツを聞いてみたい」後輩と「得意なチャンプをシェアしたい」先輩をつなぐ掲示板。気軽な相談カード登録や交流が可能です。
+                <p className="text-xs text-muted leading-relaxed font-medium">
+                  後輩の相談カード登録や先輩とのマッチングを行えます。
                 </p>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-black text-success-700 dark:text-success-400 group-hover:translate-x-1 transition-transform border-t border-border/80 dark:border-border pt-3">
-              <span>教えて先輩！掲示板を見る</span>
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
-
-          {/* 3. チーム分けバランサー */}
-          <Link
-            href="/balancer"
-            className="group relative bg-surface/90 backdrop-blur-md border border-border/90 hover:border-danger-edge dark:border-border dark:hover:border-danger-edge-strong p-6 rounded-3xl transition-all duration-300 shadow-xs hover:shadow-lg hover:shadow-danger-500/10 flex flex-col justify-between space-y-5 cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-danger-500/15 border border-danger-edge-strong/30 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                  ⚔️
-                </div>
-                <span className="text-[11px] font-black text-danger-800 dark:text-danger-300 bg-danger-100 dark:bg-danger-500/20 border border-danger-edge dark:border-danger-edge-strong/30 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                  <Swords className="w-3 h-3 text-danger-600 dark:text-danger-400" />
-                  公平チーム分け
-                </span>
+              <div className="flex items-center justify-between text-xs font-bold text-success-700 dark:text-success-400 border-t border-border/70 pt-2.5">
+                <span>掲示板を見る</span>
+                <ChevronRight className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-lg sm:text-xl font-black text-foreground dark:text-white group-hover:text-danger-600 dark:group-hover:text-danger-400 transition-colors">
-                  チーム分けバランサー (5v5 Custom)
+            </Link>
+
+            {/* 勝敗予想 (カジノ) */}
+            <Link
+              href="/casino"
+              className="group bg-surface/90 backdrop-blur-md border border-border/90 hover:border-primary-edge dark:border-border dark:hover:border-primary-edge-strong p-5 rounded-2xl transition-all duration-200 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-3 cursor-pointer"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-primary-500/15 border border-primary-edge-strong/30 flex items-center justify-center text-xl">
+                    🪙
+                  </div>
+                  <span className="text-xs font-black text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-500/20 border border-primary-edge px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                    コイン＆予想
+                  </span>
+                </div>
+                <h2 className="text-base font-black text-foreground dark:text-white group-hover:text-primary-600 transition-colors">
+                  カジノ（勝敗予想）
                 </h2>
-                <p className="text-xs text-muted leading-relaxed mt-1 font-medium">
-                  参加メンバーの代表MMR（カスタム内の総合実力値）と希望レーンに基づき、対面実力格差が最も小さくなる均等なチーム編成を自動生成します。
+                <p className="text-xs text-muted leading-relaxed font-medium">
+                  カスタム対戦の勝敗予想ベットやミニゲーム・ショップを利用できます。
                 </p>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-black text-danger-700 dark:text-danger-400 group-hover:translate-x-1 transition-transform border-t border-border/80 dark:border-border pt-3">
-              <span>バランサーを開く</span>
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
-
-          {/* 4. 勝敗予想 (カジノ) */}
-          <Link
-            href="/casino"
-            className="group relative bg-surface/90 backdrop-blur-md border border-border/90 hover:border-primary-edge dark:border-border dark:hover:border-primary-edge-strong p-6 rounded-3xl transition-all duration-300 shadow-xs hover:shadow-lg hover:shadow-primary-500/10 flex flex-col justify-between space-y-5 cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-primary-500/15 border border-primary-edge-strong/30 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                  🪙
-                </div>
-                <span className="text-[11px] font-black text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-500/20 border border-primary-edge dark:border-primary-edge-strong/30 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                  <Coins className="w-3 h-3 text-primary-600 dark:text-primary-400" />
-                  コイン ＆ ショップ
-                </span>
+              <div className="flex items-center justify-between text-xs font-bold text-primary-700 dark:text-primary-400 border-t border-border/70 pt-2.5">
+                <span>勝敗予想へ行く</span>
+                <ChevronRight className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-lg sm:text-xl font-black text-foreground dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-                  カジノ（勝敗予想 ＆ ショップ）
-                </h2>
-                <p className="text-xs text-muted leading-relaxed mt-1 font-medium">
-                  カスタム対戦の勝敗にコインで勝敗予想ベットして配当を獲得！貯まったコインで宝くじ・スクラッチくじ・保険などと交換できます。
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-black text-primary-700 dark:text-primary-400 group-hover:translate-x-1 transition-transform border-t border-border/80 dark:border-border pt-3">
-              <span>勝敗予想へ行く</span>
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
-
+            </Link>
+          </div>
         </div>
 
         {/* サブ機能クイックグリッド */}
@@ -280,10 +241,10 @@ export default function HomePage() {
                   {item.icon}
                 </div>
                 <div>
-                  <div className="font-extrabold text-xs text-foreground dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
+                  <div className="font-extrabold text-sm text-foreground dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                     {item.title}
                   </div>
-                  <div className="text-[10px] text-muted-strong font-bold mt-0.5">
+                  <div className="text-xs text-muted-strong font-bold mt-0.5">
                     {item.sub}
                   </div>
                 </div>
@@ -293,7 +254,7 @@ export default function HomePage() {
         </div>
 
         {/* フッター */}
-        <footer className="text-center text-[11px] text-muted-strong font-bold border-t border-border/80 dark:border-border pt-6 space-y-1.5">
+        <footer className="text-center text-xs text-muted-strong font-bold border-t border-border/80 dark:border-border pt-6 space-y-1.5">
           <p>
             <Link href="/guide#portal-mmr" className="text-primary-700 hover:underline">
               📖 用語解説・MMRの見方ガイドはこちら
@@ -302,22 +263,6 @@ export default function HomePage() {
           <p>© 2026 KTM カスタムポータル. All Rights Reserved.</p>
         </footer>
 
-      </div>
-
-      {/* 参加ボタンを画面下部に固定表示 */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-surface/95 backdrop-blur-md border-2 border-primary-edge shadow-xl">
-        <Link
-          href="/mypage"
-          className="px-4 py-2 rounded-full bg-primary-600 hover:bg-primary-500 text-white font-black text-xs sm:text-sm transition shadow-sm"
-        >
-          希望レーン登録・参加準備
-        </Link>
-        <Link
-          href="/balancer"
-          className="px-4 py-2 rounded-full bg-surface-subtle hover:bg-surface-hover text-foreground border border-border font-bold text-xs sm:text-sm transition"
-        >
-          バランサーを開く
-        </Link>
       </div>
     </div>
   );

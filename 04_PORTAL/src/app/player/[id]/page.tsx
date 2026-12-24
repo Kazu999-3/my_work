@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import dynamic from 'next/dynamic';
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Spinner, SkeletonList } from "../../../components/Feedback";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import PlayerSettingsPanel from "../PlayerSettingsPanel";
 import MentorshipProgressCard from "../MentorshipProgressCard";
@@ -815,8 +816,15 @@ export default function PlayerMyPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
-        <RefreshCw className="w-12 h-12 text-primary-700 animate-spin" />
+      <div className="min-h-screen bg-background text-foreground p-4 md:p-8">
+        <div className="max-w-4xl mx-auto space-y-4">
+          <Spinner
+            label="選手カルテを読み込み中..."
+            description="カスタム通算戦績・レーン別MMR推移・相性データを取得しています"
+            className="py-8"
+          />
+          <SkeletonList rows={5} />
+        </div>
       </div>
     );
   }
@@ -846,12 +854,12 @@ export default function PlayerMyPage() {
 
   // タブアイテム定義（案B: KTMカスタムとソロキューを完全分離）
   const tabItems = [
-    { id: "summary", name: "総合カルテ", icon: <Activity className="w-4 h-4" /> },
-    { id: "analytics", name: "⚔️ KTMカスタム分析", icon: <Swords className="w-4 h-4" /> },
-    { id: "soloq", name: "🎮 ソロキュー戦績", icon: <Award className="w-4 h-4" /> },
-    { id: "chemistry", name: "🤝 相性＆好敵手", icon: <Users className="w-4 h-4" /> },
-    { id: "history", name: "📜 試合履歴", icon: <Clock className="w-4 h-4" /> },
-    ...(isMe ? [{ id: "settings", name: "⚙️ 希望設定", icon: <Settings className="w-4 h-4 text-primary-500" /> }] : []),
+    { id: "summary", name: "総合カルテ", shortName: "総合", icon: <Activity className="w-4 h-4" /> },
+    { id: "analytics", name: "⚔️ KTMカスタム分析", shortName: "カスタム", icon: <Swords className="w-4 h-4" /> },
+    { id: "soloq", name: "🎮 ソロキュー戦績", shortName: "ソロQ", icon: <Award className="w-4 h-4" /> },
+    { id: "chemistry", name: "🤝 相性＆好敵手", shortName: "相性", icon: <Users className="w-4 h-4" /> },
+    { id: "history", name: "📜 試合履歴", shortName: "履歴", icon: <Clock className="w-4 h-4" /> },
+    ...(isMe ? [{ id: "settings", name: "⚙️ 希望設定", shortName: "設定", icon: <Settings className="w-4 h-4 text-primary-500" /> }] : []),
   ] as const;
 
   return (
@@ -1272,27 +1280,35 @@ export default function PlayerMyPage() {
           </div>
         )}
 
-        {/* Tab Controls (横スライド対応、洗練されたグラスデザイン) */}
-        <div className="flex gap-1 bg-surface/60 backdrop-blur-md p-1.5 rounded-2xl border border-black/10 overflow-x-auto scrollbar-none shadow-lg">
-          {tabItems.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                title={tab.name}
-                className={`flex items-center justify-center gap-2 shrink-0 px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-300 whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'bg-gradient-to-r from-primary-600 to-primary-700 text-white font-black shadow-md scale-102'
-                    : 'text-muted hover:text-foreground hover:bg-black/5'
-                }`}
-              >
-                {tab.icon}
-                {/* スマホでは非アクティブはアイコンのみ（全タブが収まるように）、sm以上とアクティブはラベル表示 */}
-                <span className={isActive ? 'inline' : 'hidden sm:inline'}>{tab.name}</span>
-              </button>
-            );
-          })}
+        {/* Tab Controls (横スライド対応、現在位置とタブ名を強調) */}
+        <div className="space-y-2">
+          <div className="flex gap-1.5 bg-surface/80 backdrop-blur-md p-1.5 rounded-2xl border border-black/10 overflow-x-auto scrollbar-none shadow-lg">
+            {tabItems.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as any)}
+                  title={tab.name}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center justify-center gap-1.5 shrink-0 px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? 'bg-gradient-to-r from-primary-600 to-primary-700 text-white font-black shadow-md ring-2 ring-primary-400/50'
+                      : 'text-muted hover:text-foreground hover:bg-black/5'
+                  }`}
+                >
+                  {tab.icon}
+                  <span className="hidden sm:inline">{tab.name}</span>
+                  <span className="sm:hidden">{isActive ? tab.name : tab.shortName}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between px-2 text-xs text-muted-strong font-bold">
+            <span>
+              現在の表示: <strong className="text-foreground">{tabItems.find((t) => t.id === activeTab)?.name}</strong>
+            </span>
+          </div>
         </div>
 
         {/* Tab Contents Area */}
@@ -1345,15 +1361,18 @@ export default function PlayerMyPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                       {/* 全体勝率 */}
                       <div className="bg-background/80 border border-border/80 rounded-2xl p-4 flex flex-col justify-between">
-                        <span className="text-[11px] font-bold text-muted-strong uppercase tracking-wider">全体勝率</span>
+                        <div>
+                          <span className="text-xs font-bold text-muted-strong uppercase tracking-wider">全体勝率</span>
+                          <span className="block text-[11px] text-muted font-medium">カスタム通算の勝利割合</span>
+                        </div>
                         <div className="my-2">
                           <span className={`text-3xl sm:text-4xl font-black ${
                             overallStats.winRate >= 60 ? 'text-primary-600' : overallStats.winRate >= 50 ? 'text-success-600' : 'text-danger-600'
                           }`}>
-                            {overallStats.winRate}<span className="text-lg font-bold">%</span>
+                            {overallStats.winRate}<span className="text-lg font-bold ml-0.5">%</span>
                           </span>
                         </div>
-                        <div className="flex items-center justify-between text-[11px] font-bold text-muted-strong">
+                        <div className="flex items-center justify-between text-xs font-bold text-muted-strong">
                           <span className="text-success-700">{overallStats.wins} 勝</span>
                           <span>/</span>
                           <span className="text-danger-700">{overallStats.losses} 敗</span>
@@ -1362,39 +1381,47 @@ export default function PlayerMyPage() {
 
                       {/* 平均 KDA */}
                       <div className="bg-background/80 border border-border/80 rounded-2xl p-4 flex flex-col justify-between">
-                        <span className="text-[11px] font-bold text-muted-strong uppercase tracking-wider">平均 KDA</span>
+                        <div>
+                          <span className="text-xs font-bold text-muted-strong uppercase tracking-wider">平均 KDA</span>
+                          <span className="block text-[11px] text-muted font-medium">(K+A)÷D 貢献比率</span>
+                        </div>
                         <div className="my-2">
                           <span className="text-3xl sm:text-4xl font-black text-primary-700">
                             {overallStats.kda}
                           </span>
+                          <span className="text-xs font-bold text-muted-strong ml-1">倍</span>
                         </div>
-                        <div className="text-[11px] font-bold text-muted truncate">
-                          {overallStats.avgK} / {overallStats.avgD} / {overallStats.avgA}
+                        <div className="text-xs font-bold text-muted truncate">
+                          平均 {overallStats.avgK} / {overallStats.avgD} / {overallStats.avgA}
                         </div>
                       </div>
 
                       {/* 勝ちパターン判定 */}
                       <div className="bg-background/80 border border-border/80 rounded-2xl p-4 flex flex-col justify-between">
-                        <span className="text-[11px] font-bold text-muted-strong uppercase tracking-wider">プレイスタイル</span>
+                        <span className="text-xs font-bold text-muted-strong uppercase tracking-wider">プレイスタイル</span>
                         <div className="my-2">
                           <span className="text-sm font-black text-foreground line-clamp-2">
                             {victoryBlueprint?.archetype.replace(/^[^\s]+ /, '') || "データ収集中"}
                           </span>
                         </div>
-                        <span className="text-[10px] font-bold text-faint">
+                        <span className="text-xs font-bold text-muted">
                           {victoryBlueprint ? 'スタッツ適性判定完了' : '未判定'}
                         </span>
                       </div>
 
                       {/* KTM代表MMR */}
                       <div className="bg-background/80 border border-border/80 rounded-2xl p-4 flex flex-col justify-between">
-                        <span className="text-[11px] font-bold text-muted-strong uppercase tracking-wider">推定MMRランク</span>
+                        <div>
+                          <span className="text-xs font-bold text-muted-strong uppercase tracking-wider">推定MMR（実力値）</span>
+                          <span className="block text-[11px] text-muted font-medium">1450基準のカスタム指標</span>
+                        </div>
                         <div className="my-2">
                           <span className="text-3xl sm:text-4xl font-black text-primary-700">
                             {player.mmr || 1200}
                           </span>
+                          <span className="text-sm font-bold text-muted-strong ml-1">pt</span>
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-800 bg-primary-100 px-2 py-0.5 rounded border border-primary-edge-soft self-start">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-primary-800 bg-primary-100 px-2.5 py-0.5 rounded border border-primary-edge-soft self-start whitespace-nowrap">
                           <RankMedalIcon rank={getKtmRank(player.mmr || 1200).name} size={13} title={`KTM内部MMRランク: ${getKtmRank(player.mmr || 1200).name}`} />
                           Tier: {getKtmRank(player.mmr || 1200).name}
                         </span>

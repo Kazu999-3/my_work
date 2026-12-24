@@ -33,12 +33,13 @@ export function SkeletonList({ rows = 6, className = "" }: { rows?: number; clas
   );
 }
 
-// --- スピナー（中央寄せの読み込み表示） ---
-export function Spinner({ label = "読み込み中...", className = "" }: { label?: string; className?: string }) {
+// --- スピナー（中央寄せの読み込み表示＋説明文） ---
+export function Spinner({ label = "読み込み中...", description, className = "" }: { label?: string; description?: string; className?: string }) {
   return (
-    <div className={`flex flex-col items-center justify-center gap-3 py-16 text-faint ${className}`}>
+    <div className={`flex flex-col items-center justify-center gap-3 py-16 text-muted-strong text-center px-4 ${className}`}>
       <Loader2 className="animate-spin text-[#c89b3c]" size={28} />
-      {label && <p className="text-xs font-bold tracking-wide">{label}</p>}
+      {label && <p className="text-sm font-bold tracking-wide text-foreground">{label}</p>}
+      {description && <p className="text-xs text-muted max-w-sm">{description}</p>}
     </div>
   );
 }

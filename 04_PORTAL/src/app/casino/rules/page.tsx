@@ -97,13 +97,21 @@ export default function CasinoRulesPage() {
       {/* ヘッダー */}
       <div className="bg-gradient-to-r from-primary-500/15 via-primary-400/10 to-primary-500/15 py-8 px-4 md:px-6 border-b border-primary-edge-strong/30">
         <div className="max-w-4xl mx-auto space-y-3">
-          <Link
-            href="/casino"
-            className="inline-flex items-center gap-1.5 text-xs font-black text-muted hover:text-foreground transition-colors"
-          >
-            <ArrowLeft size={14} />
-            カジノへ戻る
-          </Link>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <Link
+              href="/casino"
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-surface/90 border border-border text-xs sm:text-sm font-black text-foreground hover:bg-surface transition-colors shadow-2xs"
+            >
+              <ArrowLeft size={14} />
+              カジノへ戻る
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-surface/80 border border-border text-xs font-bold text-muted-strong hover:text-foreground transition-colors"
+            >
+              ホームへ戻る
+            </Link>
+          </div>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground flex items-center gap-2.5">
             <Coins className="text-primary-600" size={28} />
             ルール ＆ 確率一覧
@@ -116,6 +124,25 @@ export default function CasinoRulesPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 space-y-6">
+        {/* 遊び方3ステップ */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            { step: 'STEP 1', title: '残高確認・おみくじ', desc: '毎日0:00更新のデイリーおみくじ等でコインを獲得' },
+            { step: 'STEP 2', title: '勝敗予想・ゲーム', desc: '15分締切のカスタム勝敗予想や各種ゲームに参加' },
+            { step: 'STEP 3', title: '自動精算・ランキング', desc: '試合記録後に自動で払い戻し・収支ランクへ反映' },
+          ].map((s) => (
+            <div key={s.step} className="p-4 rounded-2xl border border-border bg-surface/90 flex items-start gap-3">
+              <span className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-xs font-black shrink-0 whitespace-nowrap">
+                {s.step}
+              </span>
+              <div>
+                <div className="text-xs sm:text-sm font-black text-foreground">{s.title}</div>
+                <div className="text-xs text-muted-strong mt-0.5">{s.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* RTPの説明 */}
         <div className="rounded-2xl border border-border bg-surface-subtle/80 p-5">
           <h2 className="text-sm font-black text-foreground flex items-center gap-2 mb-2">

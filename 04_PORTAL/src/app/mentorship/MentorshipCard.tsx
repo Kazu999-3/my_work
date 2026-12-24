@@ -378,7 +378,7 @@ export function MentorshipCard({
         ) : (
           <button
             onClick={() => onOffer(profile)}
-            className={`px-4 py-2 rounded-xl font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer ${
+            className={`px-4 py-2.5 min-h-[44px] rounded-xl font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer ${
               isMentor
                 ? 'bg-primary-600 hover:bg-primary-500 text-white shadow-primary-900/20'
                 : 'bg-success-600 hover:bg-success-500 text-white shadow-success-900/20'

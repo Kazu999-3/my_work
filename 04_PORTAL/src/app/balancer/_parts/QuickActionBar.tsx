@@ -68,17 +68,17 @@ export default function QuickActionBar({
           <button
             type="button"
             onClick={onOpenResultModal || (() => setShowResultModal(true))}
-            className="px-3 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover active:scale-95 text-foreground-soft font-bold text-xs border border-border transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover active:scale-95 text-foreground-soft font-bold text-xs sm:text-sm border border-border transition flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
-            <Globe className="w-3.5 h-3.5 text-primary-500" /> <span className="hidden sm:inline">結果表示</span>
+            <Globe className="w-4 h-4 text-primary-500" /> <span className="hidden sm:inline">結果表示</span>
           </button>
         )}
         <Link
           href="/festival/pick"
-          className="px-2.5 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover active:scale-95 text-foreground-soft font-bold text-xs border border-border transition hidden sm:flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
+          className="px-3 py-2.5 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover active:scale-95 text-foreground-soft font-bold text-xs sm:text-sm border border-border transition hidden sm:flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
           title="お祭りカスタム用のチャンピオンピック候補・出身地一覧を開く"
         >
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+          <Sparkles className="w-4 h-4 text-amber-500" />
           <span className="hidden md:inline">ピック候補</span>
         </Link>
 
@@ -86,7 +86,7 @@ export default function QuickActionBar({
           type="button"
           onClick={handleFestivalRandomBalance}
           disabled={balancing || !canBalance}
-          className={`px-2.5 sm:px-3 py-2 rounded-xl font-black text-xs whitespace-nowrap flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-md border ${
+          className={`px-3 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl font-black text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-md border ${
             balancing || !canBalance
               ? "bg-surface-subtle text-muted border-border cursor-not-allowed opacity-50"
               : "bg-gradient-to-r from-primary-600 to-danger-600 hover:from-primary-500 hover:to-danger-500 text-white border-primary-500/30 shadow-primary-500/20"

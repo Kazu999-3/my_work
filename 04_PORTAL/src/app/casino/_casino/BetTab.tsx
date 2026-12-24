@@ -376,18 +376,28 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                             </div>
                           </div>
 
-                          {/* 賭け金 & もらえるコイン直感シミュレーター */}
+                          {/* 賭け金 & 残高・予想リターン直感シミュレーター（残高表示を予想ボタン直前に配置） */}
                           <div className="p-4 md:p-5 rounded-2xl md:rounded-3xl bg-primary-50/60 border border-primary-edge-soft/80 space-y-3">
+                            <div className="flex items-center justify-between flex-wrap gap-2 bg-surface/90 px-3.5 py-2.5 rounded-xl border border-primary-edge/50">
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground-soft">
+                                <span>🪙 あなたの現在残高:</span>
+                                <strong className="font-mono text-sm sm:text-base font-black text-primary-700">
+                                  {user?.coins != null ? user.coins.toLocaleString() : '—'}
+                                </strong>
+                                <span>コイン</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-xs text-muted-strong font-bold">勝った場合: </span>
+                                <strong className="text-xs sm:text-sm font-black text-primary-600 font-mono">
+                                  🎯 +{Math.round(betAmount * (betTeam === 'BLUE' ? calculatedOdds.blue : calculatedOdds.red))} コイン
+                                </strong>
+                              </div>
+                            </div>
+
                             <div className="flex items-center justify-between flex-wrap gap-1">
                               <label className="block text-xs font-black text-foreground-soft">
                                 🪙 賭けるコイン数
                               </label>
-                              <div className="text-right">
-                                <span className="text-[10px] md:text-[11px] text-muted-strong font-bold">勝った場合: </span>
-                                <strong className="text-xs md:text-sm font-black text-primary-600 font-mono">
-                                  🎯 +{Math.round(betAmount * (betTeam === 'BLUE' ? calculatedOdds.blue : calculatedOdds.red))} コイン
-                                </strong>
-                              </div>
                             </div>
 
                             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">

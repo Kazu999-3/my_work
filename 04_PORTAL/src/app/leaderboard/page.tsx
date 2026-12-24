@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Spinner } from '../../components/Feedback';
+import { Spinner, SkeletonList } from '../../components/Feedback';
 import Image from 'next/image';
 import { getChampIcon } from '../../lib/ddragonClient';
 import RosterPanel from './RosterPanel';
@@ -141,8 +141,15 @@ function LeaderboardContent() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Spinner label="リーダーボードを読み込み中..." />
+      <div className="min-h-screen bg-background py-6 md:py-10 px-4 sm:px-6 lg:px-10">
+        <div className="max-w-4xl mx-auto space-y-4">
+          <Spinner
+            label="リーダーボードを読み込み中..."
+            description="ロール別MMR順位・勝率・メンバー統計データを取得しています"
+            className="py-8"
+          />
+          <SkeletonList rows={6} />
+        </div>
       </div>
     );
   }
@@ -300,12 +307,55 @@ function LeaderboardContent() {
                 集計対象の試合データがありません
               </div>
             ) : (
-              <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
-                <div className="overflow-x-auto">
+              <>
+              {/* スマホ用カード表示 */}
+              <div className="md:hidden space-y-3">
+                {sortedMetaData(metaData.filter(r => r.games >= metaMinGames)).map((row) => (
+                  <div key={row.champion} className="bg-surface rounded-2xl border border-border p-4 shadow-xs space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={getChampIcon(row.champion)}
+                          alt={row.champion}
+                          className="w-8 h-8 rounded-lg border border-border shrink-0"
+                        />
+                        <span className="font-black text-sm text-foreground truncate">{row.champion}</span>
+                      </div>
+                      <span className={`text-sm font-black font-mono shrink-0 ${row.winRate >= 60 ? 'text-success-600' : row.winRate <= 40 ? 'text-danger-600' : 'text-foreground-soft'}`}>
+                        勝率 {row.winRate}%
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-strong font-bold bg-surface-subtle px-3 py-2 rounded-xl border border-border/60">
+                      <span>ピック数: <strong className="text-foreground font-mono">{row.games}試合</strong></span>
+                      <span>平均KDA: <strong className="text-foreground font-mono">{row.avgKda}</strong></span>
+                    </div>
+                    {showMetaPlayers && row.players && row.players.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {row.players.map((p: any) => (
+                          <Link
+                            key={p.name}
+                            href={`/player/${encodeURIComponent(p.name)}`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-subtle hover:bg-primary-100 border border-border text-foreground-soft text-xs whitespace-nowrap"
+                          >
+                            <span className="font-bold">{p.name}</span>
+                            <span className="text-[11px] text-muted-strong font-mono">
+                              ({p.wins}W{p.games - p.wins}L)
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* デスクトップ用テーブル（見出し行固定） */}
+              <div className="hidden md:block bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
+                <div className="overflow-auto max-h-[70vh]">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-surface-subtle/80 text-foreground-subtle border-b border-border font-black">
-                        <th className="p-3 sticky left-0 z-20 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)] min-w-[130px] sm:min-w-[160px]">チャンピオン</th>
+                    <thead className="sticky top-0 z-20 bg-surface-subtle shadow-2xs">
+                      <tr className="bg-surface-subtle/95 text-foreground-subtle border-b border-border font-black">
+                        <th className="p-3 sticky left-0 z-30 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)] min-w-[130px] sm:min-w-[160px]">チャンピオン</th>
                         <th className="p-3 cursor-pointer hover:text-primary-700 whitespace-nowrap" onClick={() => toggleMetaSort('games')}>
                           ピック数 {metaSortKey === 'games' && (metaSortDir === 'desc' ? '▼' : '▲')}
                         </th>
@@ -348,7 +398,7 @@ function LeaderboardContent() {
                                     <Link
                                       key={p.name}
                                       href={`/player/${encodeURIComponent(p.name)}`}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-subtle hover:bg-primary-100 hover:border-primary-edge border border-border text-foreground-soft text-[11px] transition-colors"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-subtle hover:bg-primary-100 hover:border-primary-edge border border-border text-foreground-soft text-[11px] transition-colors whitespace-nowrap"
                                       title={`${p.name} の選手カルテを見る`}
                                     >
                                       <span className="font-bold">{p.name}</span>
@@ -369,6 +419,7 @@ function LeaderboardContent() {
                   </table>
                 </div>
               </div>
+              </>
             )}
           </div>
         )}
@@ -533,7 +584,7 @@ function LeaderboardContent() {
                               <div className="text-xs sm:text-sm font-black font-mono text-primary-800 dark:text-primary-400">
                                 {player.mmr}
                               </div>
-                              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-black border border-primary-edge-soft/60 bg-primary-100/60 dark:bg-primary-950/40 text-primary-900 dark:text-primary-300" title={`KTM内部MMRランク: ${player.rankBadge?.name || 'UNRANKED'}`}>
+                              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono font-black border border-primary-edge-soft/60 bg-primary-100/60 dark:bg-primary-950/40 text-primary-900 dark:text-primary-300 whitespace-nowrap" title={`KTM内部MMRランク: ${player.rankBadge?.name || 'UNRANKED'}`}>
                                 {player.rankBadge?.name && player.rankBadge.name !== 'UNRANKED' ? (
                                   <>
                                     <RankMedalIcon rank={player.rankBadge.name} size={12} title={`KTM内部MMRランク: ${player.rankBadge.name}`} />

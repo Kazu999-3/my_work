@@ -101,10 +101,10 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
           />
           {(!collapsed || inDrawer) && (
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-black text-foreground dark:text-stone-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
+              <div className="text-sm font-black text-foreground dark:text-stone-100 truncate group-hover:text-primary-600 dark:group-hover:text-primary-400 transition">
                 {user.displayName}
               </div>
-              <div className="text-[11px] font-bold text-primary-700 dark:text-primary-300 flex items-center gap-1">
+              <div className="text-xs font-bold text-primary-700 dark:text-primary-300 flex items-center gap-1">
                 <span>🪙</span>
                 <span>{(user.coins ?? 1000).toLocaleString()} コイン</span>
               </div>
@@ -418,7 +418,7 @@ export default function Sidebar() {
           {desktopSections.map((section, si) => (
             <React.Fragment key={section.title || 'main'}>
               {section.title && !isCollapsed && (
-                <div className={`px-3 pb-1 text-[10px] font-extrabold tracking-wider ${section.title === '管理者' ? 'text-primary-500' : 'text-faint'} ${si > 0 ? 'pt-3' : ''}`}>
+                <div className={`px-3 pb-1 text-xs font-extrabold tracking-wider ${section.title === '管理者' ? 'text-primary-500' : 'text-muted-strong'} ${si > 0 ? 'pt-3' : ''}`}>
                   {section.title}
                 </div>
               )}
@@ -433,7 +433,7 @@ export default function Sidebar() {
               <React.Fragment key={item.id}>
                 <Link
                   href={itemHref}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition ${
                     isActive ? `${item.activeBg} ${item.color}` : 'text-muted hover:bg-surface-hover/50 dark:hover:bg-surface hover:text-foreground dark:hover:text-white'
                   }`}
                   title={isCollapsed ? (isMentorship && mentorshipCount > 0 ? `${item.label} (${mentorshipCount}名募集中)` : item.label) : undefined}
@@ -441,7 +441,7 @@ export default function Sidebar() {
                   <div className="relative shrink-0 flex items-center justify-center">
                     <Icon size={18} />
                     {isCollapsed && isMentorship && mentorshipCount > 0 && (
-                      <span className="absolute -top-1.5 -right-2 px-1 text-[9px] font-black rounded-full bg-success-500 text-white min-w-[15px] h-[15px] flex items-center justify-center shadow-xs">
+                      <span className="absolute -top-1.5 -right-2 px-1 text-[10px] font-black rounded-full bg-success-500 text-white min-w-[16px] h-[16px] flex items-center justify-center shadow-xs">
                         {mentorshipCount}
                       </span>
                     )}
@@ -450,7 +450,7 @@ export default function Sidebar() {
                     <>
                       <span className="truncate">{item.label}</span>
                       {isMentorship && mentorshipCount > 0 && (
-                        <span className="ml-auto px-2 py-0.5 text-[10px] font-black rounded-full bg-success-500/15 dark:bg-success-500/25 text-success-600 dark:text-success-400 border border-success-edge-strong/30 flex items-center gap-1 shrink-0 animate-pulse">
+                        <span className="ml-auto px-2 py-0.5 text-[11px] font-black rounded-full bg-success-500/15 dark:bg-success-500/25 text-success-600 dark:text-success-400 border border-success-edge-strong/30 flex items-center gap-1 shrink-0 animate-pulse whitespace-nowrap">
                           <span className="w-1.5 h-1.5 rounded-full bg-success-500" />
                           <span>{mentorshipCount}名募集中</span>
                         </span>
@@ -503,7 +503,7 @@ export default function Sidebar() {
                   </span>
                 )}
               </div>
-              <span className="text-[10px] tracking-tight mt-0.5 leading-none">{item.shortLabel || item.label}</span>
+              <span className="text-[11px] tracking-tight mt-0.5 leading-none">{item.shortLabel || item.label}</span>
             </Link>
           );
         })}
