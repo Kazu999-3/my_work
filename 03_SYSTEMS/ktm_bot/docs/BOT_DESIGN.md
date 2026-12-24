@@ -56,6 +56,7 @@ tags: [KTM, Bot, Discord, CloudflareWorkers, Supabase, Architecture, Design, SSo
 | `CUSTOM_VC_CHANNEL_ID` | `1485636150725972104` | `🟦 TEAM-BLUE` カスタムVC |
 | `ERROR_LOG_CHANNEL_ID` | `1550118540038774865` | システム例外アラート送信先（`ADMIN_WEBHOOK_URL` 未設定時） |
 | `NOTIFICATION_ROLE_ID` | `1513531261950492833` | 募集通知ロール（ON/OFFトグルおよびメンション対象） |
+| `LOWBAND_CHAT_CHANNEL_ID` | `""`（未設定） | 初中級チャット仮押さえアンケート投稿先（設定時に水曜自動投稿が有効化）。2026-12-25本人指示で復元。投稿先・タイミング・文面など詳細を本人が決めるまで未設定のままとし、自動投稿は始まらない |
 | `PORTAL_URL` | `https://my-work-8jbd.vercel.app` | Portal API 接続先既定値（`env.PORTAL_API_URL \|\| env.LOCAL_API_URL` 優先） |
 | `PILOT_URL` | `https://ktm-pilot.vercel.app` | Pilot API 接続先既定値（`env.PILOT_API_URL` 優先） |
 
@@ -93,6 +94,7 @@ flowchart LR
 | | `src/handlers/onboarding.js` | `/welcome` Row 3 簡易参加登録ボタン・Modal 送信（`onboarding_open_modal` / `onboarding_submit_modal`） |
 | | `src/handlers/components.js` | Message Component（ボタン・セレクト）のセレクトID読替、7グループ順次ルーティング、`executeMentorshipClaim()` |
 | | `src/handlers/modals.js` | Modal Submit 振り分け（都度募集・一括登録・IGN・レーン・管理者・師弟・募集編集） |
+| | `src/handlers/lowbandPoll.js` | 初中級チャット仮押さえアンケート生成、水曜12:00自動連動、投票/確定/一斉参加ボタン処理（2026-12-25復元。チャンネル未設定のため未開始） |
 | | `src/handlers/scheduled.js` | Cron / 手動トリガー振り分け、`bot_cron_runs` 記録、`*/5` 相乗り（`coach_daily`・GitHub Actions 5本・月曜カード締切等） |
 | **ボタン分割ハンドラ**<br>(`src/handlers/buttons/`) | `src/handlers/buttons/registrationMentorship.js` | 一括登録（`portal_register`）、師弟申込/引き受け、シークレットお見合い便回答、チェックイン終了ガード |
 | | `src/handlers/buttons/portalBasics.js` | IGN/レーン/戦績ボタン、都度募集プリセット＆時刻選択、プレイスタイル6種ロールトグル |
@@ -191,7 +193,7 @@ flowchart LR
 
 | 相乗りジョブ名 | 実行窓（JST） | 冪等制御 | 処理内容・送信先 |
 | :--- | :--- | :--- | :--- |
-| **`weekly_recruit`** | 毎週水曜 12:00〜12:09 | `bot_cron_runs` 当日 `running`/`success` 1回（`error` 時は次ティック再試行） | 前回定期カード（月曜締切/20:00中止済み含む）物理削除・DB `closed` 化・期限切れ都度募集掃除・今週の土曜/日曜カード2枚独立投稿・トピック更新 |
+| **`weekly_recruit`** | 毎週水曜 12:00〜12:09 | `bot_cron_runs` 当日 `running`/`success` 1回（`error` 時は次ティック再試行） | 前回定期カード（月曜締切/20:00中止済み含む）物理削除・DB `closed` 化・期限切れ都度募集掃除・今週の土曜/日曜カード2枚独立投稿・トピック更新・初中級仮押さえ同期（`LOWBAND_CHAT_CHANNEL_ID` 未設定時はスキップ） |
 | **`event_notify`** | 毎週金曜 19:00〜19:09<br/>毎週土日 17:00〜17:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 残り枠お知らせ投稿（土曜中初級不足時は「🎯 誘ってほしい」ロールへ週1回メンション）・旧リマインドメッセージ自浄・トピック更新 |
 | **`check_2000`** | 毎週土日 20:00〜20:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 当日分の開催可否判定（開催確定 / 第2戦確定 / 観戦枠依頼 / 助っ人急募 / 中止＋カード締切）、合同卓繰上・上の帯NG見送り個別DM、開催確定時の LoL ID 再描画 |
 | **`coach_daily`** | 毎日 05:20〜05:29 | `bot_cron_runs` 当日1回 | **Pilot** `GET /api/cron/soloq-coach`（`Bearer <PILOT_SECRET_TOKEN \| CRON_SECRET \| SUPABASE_SERVICE_ROLE_KEY>`、270秒タイムアウト。2026-12-24 04→05 移設済み） |
@@ -276,7 +278,8 @@ flowchart TD
     G2 --> G3["3. notifySubstitute (募集通知ロールトグル)"]
     G3 --> G4["4. periodicRecruit (土日定期・観戦合流・格上設定・感想・代理追加)"]
     G4 --> G5["5. adminQuickActions (管理メニュー・即募集・MMR初期化)"]
-    G5 --> G6["6. recruitCard (末尾フォールバック: 都度募集カード操作)"]
+    G5 --> G6["6. lowbandPoll (初中級日程仮押さえ)"]
+    G6 --> G7["7. recruitCard (末尾フォールバック: 都度募集カード操作)"]
 
     T5 --> OM["handleOnboardingModalSubmit (onboarding_submit_modal)"]
     OM -->|未一致| BM["bet_modal:* -> handleBetModalSubmit"]
@@ -341,7 +344,7 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
   - **満員成立**: 初めて定員到達した瞬間（メモリ15分ロック＋Portal側DB冪等チェック）、①募集成立コイン報酬（`/api/bet/recruit-reward`：カスタム主+200/参加者+100、ノーマル等主+100/参加者+50）、②カスタム時のみ希望レーン状況Embed、③確定メンション返信、④ノーマル/ARAMはDB `closed` 化、⑤`#募集` 末尾入口パネルのサイレント再投稿を実行。
   - **初参加者オンボーディング**: `role_preferences.primary` 未設定ユーザーが初参加した際、Portal `/api/bot/member-channel-message` 経由で本人の個別案内チャンネルへ設定案内を送信。
 
-#### C. 週末定期カスタム（土日2枚分離カード）
+#### C. 週末定期カスタム（土日2枚分離カード）・初中級仮押さえ
 
 | UI種別 | `custom_id` | 起点 | 動作・仕様 |
 | :--- | :--- | :--- | :--- |
@@ -349,6 +352,9 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
 | **ボタン** | `set_tier_pref:<msgId>:<mix_ok\|fill_only\|never>` | 土曜×中初級帯の参加直後 Ephemeral | `ktm_players.tier_promotion_pref`・`allow_higher` を即時更新し、定期カードの「（上の帯NG）」表記と合同卓見込みを再描画 |
 | **ボタン** | `spectator_accept:<dayKey>:<lobbyKey>` | 20:00観戦枠への参加依頼 | 21:00前のみ有効。観戦希望者を第1戦フル参加へ切替、10名到達時は開催確定を自動告知（※現行は押された20:00依頼メッセージ自身を `interaction.message.id` として参照するため DB 不一致＆Embed不在で100%機能不全の確定バグあり。第8章参照） |
 | **ボタン** | `combined_feedback:<msgId>:<good\|hard\|fun>` | 日曜11:00 合同卓感想DM | 回答を `recruitment_activity_logs`（`COMBINED_FEEDBACK`）へ記録 |
+| **ボタン** | `lowband_poll:toggle:<dateKey>` | 初中級チャット仮押さえ | 中初級帯（MMR 1450未満）のみ候補日の仮押さえをトグル（`ktm_settings.lowband_poll_current`） |
+| **ボタン** | `lowband_poll:confirm_best` | 初中級チャット仮押さえ | 運営のみ。最多票の候補日を集中日として確定し告知 |
+| **ボタン** | `lowband_poll:quick_join_sat` | 確定後カード・水曜リマインド | 今週の土曜定期募集カードへそのままフル参加登録 |
 
 - **定期募集の重要仕様**:
   - **土曜（実力均等カスタム）**: 代表MMR **`1450`** 境界で「💎 上位帯ロビー」「🍀 中初級帯ロビー」の2帯制。10〜19名時は **案A合同1卓＋厳格保護**（上位ベースでは中初級 `never` を除外、中初級ベースではフラグに関係なく上位帯全員を補充候補〔バランサー側でオフレーン制限維持、2026-12-24統一〕、両成立時はネイティブ人数優先・同数なら中初級ベース優先）を `evaluateCombinedStatus()` で判定。
@@ -458,7 +464,7 @@ flowchart LR
 | **`recruitment_participants`** | `GET`, `POST` (UPSERT), `PATCH` | 定期・都度募集の**参加者名簿 SSoT**（`on_conflict=recruitment_id,discord_id` で同時押し耐性を確保、辞退は `is_cancelled=true` 論理削除） |
 | **`recruitment_interests`** | `GET`, `POST`, `DELETE` | 定期募集の「⭐ 気になる」登録・解除・参加時自動削除 |
 | **`recruitment_activity_logs`** | `GET`, `POST` | 参加・辞退・スタイル変更・代理追加・合同卓繰上（`COMBINED_PROMOTE`）・見送り（`COMBINED_EXCLUDED_NOTIFIED`）・感想DM送信/回答（`COMBINED_FEEDBACK_SENT` / `COMBINED_FEEDBACK`）の監査＆冪等ログ |
-| **`ktm_settings`** | `GET`, `POST` (UPSERT), `PATCH` | KV 的設定ストア。Bot 書込キー：`recruit_entry_panel`, `periodic_channel_topic_state`, `invite_me_weekly_notify`。Portal 共有読取キー：`discord_role_sync`, `sunday_festival_theme` |
+| **`ktm_settings`** | `GET`, `POST` (UPSERT), `PATCH` | KV 的設定ストア。Bot 書込キー：`recruit_entry_panel`, `periodic_channel_topic_state`, `lowband_poll_current`, `invite_me_weekly_notify`。Portal 共有読取キー：`discord_role_sync`, `sunday_festival_theme` |
 | **`bot_cron_runs`** | `GET`, `POST`, `PATCH` | 定期実行・相乗りジョブの実行結果履歴、当日冪等チェック、`pilot_digest_dm` の3分 `running` ロック、および `pg_cron` 保険/見張りの判定正本 |
 
 ---
@@ -507,7 +513,7 @@ sequenceDiagram
 | 権限レベル | 判定ロジック | 対象操作 |
 | :--- | :--- | :--- |
 | **Level 1: オーナー限定** | `userId === CONFIG.ADMIN_ID`（`697220229964759130` 単一固定） | `admin_fix_match`（勝敗修正）、`admin_adjust_mmr`（MMR手動調整）、`admin_sync_ranks`（ランク同期）、`exec_init_mmr`（MMR一括初期化実行）、Pilot 毎朝ダイジェストDM宛先 |
-| **Level 2: 日常運用管理者** | `getAdminDiscordIds(env)`（`env.ADMIN_DISCORD_IDS` カンマ区切り＋常に `CONFIG.ADMIN_ID` を包含） | 他人の都度募集の編集・10人拡張・締切・削除、`admin_init_mmr` 確認画面表示 |
+| **Level 2: 日常運用管理者** | `getAdminDiscordIds(env)`（`env.ADMIN_DISCORD_IDS` カンマ区切り＋常に `CONFIG.ADMIN_ID` を包含） | 他人の都度募集の編集・10人拡張・締切・削除、`admin_init_mmr` 確認画面表示、初中級仮押さえの開催日確定（※`src/handlers/lowbandPoll.js` は Discord 権限 `MANAGE_GUILD` / `ADMINISTRATOR` も追加許可） |
 | **募集主本人限定** | `userId === metadata.owner` | 都度募集の編集・拡張・締切・削除、および**メンバー代理追加（`proxy_add_init`：募集主のみ）** |
 
 ### 6.3 Cloudflare Worker 環境変数・シークレット一覧（値非記載）
@@ -525,7 +531,7 @@ sequenceDiagram
 | `PILOT_DIGEST_SECRET` | **必須** | `pilot_digest_dm` → Pilot `/api/digest` の `x-digest-secret` 認証 |
 | `GITHUB_ACTIONS_TOKEN` | **必須** | `*/5` 相乗りからの GitHub Actions `workflow_dispatch` 5ジョブ起動 |
 | `ADMIN_DISCORD_IDS` | 推奨 | 日常運用モデレーターの Discord ID（カンマ区切り） |
-| `DISCORD_PUBLIC_KEY` / `DISCORD_GUILD_ID` / `PORTAL_API_URL` / `LOCAL_API_URL` / `PILOT_API_URL` / `ADMIN_WEBHOOK_URL` / `ADMIN_LOG_CHANNEL_ID` / `ENVIRONMENT` | 任意 | 未設定時は `src/config.js` / `src/index.js` / `src/utils/alert.js` の既定値へフォールバック（`LOCAL_API_URL` は `getPortalUrl()` で `PORTAL_API_URL` 未設定時の第2優先、`ENVIRONMENT` はアラート Embed フッター表示・既定 `'production'`） |
+| `DISCORD_PUBLIC_KEY` / `DISCORD_GUILD_ID` / `PORTAL_API_URL` / `LOCAL_API_URL` / `PILOT_API_URL` / `ADMIN_WEBHOOK_URL` / `ADMIN_LOG_CHANNEL_ID` / `LOWBAND_CHAT_CHANNEL_ID` / `ENVIRONMENT` | 任意 | 未設定時は `src/config.js` / `src/index.js` / `src/utils/alert.js` の既定値へフォールバック（`LOCAL_API_URL` は `getPortalUrl()` で `PORTAL_API_URL` 未設定時の第2優先、`ENVIRONMENT` はアラート Embed フッター表示・既定 `'production'`） |
 
 ---
 
@@ -565,7 +571,8 @@ sequenceDiagram
     - 合同卓繰り上げ・見送り・感想DMは「送信成功後に記録」へ順序を改め、DM拒否時は本人の個別案内チャンネル（Portal `/api/bot/member-channel-message`、components対応）へフォールバックする。両方失敗した場合は記録せず次回再送可能とし、管理者へアラートする。「⭐気になる」通知もフォールバック投稿の成否を確認し、全滅時は送信済みフラグを戻して再送可能にする。
 
 11. **死んでいる通知の削除と都度募集メンション明示（2026-12-24確定・本人決定）**
-    - 削除: lowbandPoll自動投稿（2027年1月開始予定だった初中級仮押さえ。`src/handlers/lowbandPoll.js`・ボタン振り分け・水曜自動連動・`LOWBAND_CHAT_CHANNEL_ID` 設定・テスト・TODO項目）、Web Push `notify-recruit`（Portal `/api/push/notify-recruit` とBot側の空振り呼び出し4箇所）、ランク昇格祝賀（Portal `sendRankUpgradeNotification` スタブと呼び出し3箇所。昇格検知・ロール付与は現役のため残す）、先輩スカウト（Portal `notifySeniorScout`・`findBestSeniorMentor` とガイド案内文）、師弟チェックイン（Portal `/api/mentorship/checkin` 410スタブ）。
+    - 削除: Web Push `notify-recruit`（Portal `/api/push/notify-recruit` とBot側の空振り呼び出し4箇所）、ランク昇格祝賀（Portal `sendRankUpgradeNotification` スタブと呼び出し3箇所。昇格検知・ロール付与は現役のため残す）、先輩スカウト（Portal `notifySeniorScout`・`findBestSeniorMentor` とガイド案内文）、師弟チェックイン（Portal `/api/mentorship/checkin` 410スタブ）。
+    - lowbandPoll（初中級仮押さえ）は同日の削除後、2026-12-25に本人指示で復元した（`src/handlers/lowbandPoll.js`・ボタン振り分け・水曜自動連動・`LOWBAND_CHAT_CHANNEL_ID` 設定・テスト・TODO項目）。投稿先チャンネル・投稿タイミング・文面など詳細は本人が決めるため、決定までは `LOWBAND_CHAT_CHANNEL_ID` 未設定のままとして自動投稿を開始しない。
     - 都度募集の初回投稿3経路（入口パネル・プリセット／モーダル経由の `recruitEntryPanel.js`、クイック即募集 `adminQuickActions.js`、`/recruit` スラッシュ `commands.js`）は `allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] }` を明示する。Interaction応答は未指定だとロールメンションがパースされず鳴らないためで、メモ欄の `@everyone` 誤爆封じも兼ねる。
 
 ---
@@ -583,6 +590,7 @@ sequenceDiagram
 | **中** | **`CRON_SECRET` のヘッダ統一とローテーション運用手順** | [`secrets-ledger.md`](../../docs/secrets-ledger.md) の通り 2026-12-08 に4か所（Portal / CF / GH / SV）の統一・旧名削除・ローテーション・HTTP 200 疎通検証は完了済み。残る論点を ①Portal 側の `Authorization: Bearer` vs `x-cron-secret` ヘッダ統一、②今後の定期ローテーション運用手順の2点に絞って確定する（`DISCORD_TOKEN` → `DISCORD_BOT_TOKEN` 移行は同台帳の通り意図的保留） |
 | **中** | **カジノ装飾 revert 理由の確認と方針決定** | 現行 `src/handlers/bet.js` はシンプルな Embed 構成であり、過去に実施されたカジノ装飾 revert の理由がコードコメント・設計書に明文化されていない（シェル禁止のため `git log` 未確認）。revert 理由を確定し、第7章「決定事項（やらないこと）」へ残すか再装飾を検討するかを判断 |
 | **中** | **Bot 管理者クイック操作（`/api/admin/*`）と Portal `src/proxy.ts` の認証矛盾** | `src/handlers/buttons/adminQuickActions.js`・`src/handlers/modals.js` は `fetchPortalAPI`（`X-Bot-Secret`）で Portal の `/api/admin/fix-match`・`/api/admin/adjust-mmr`・`/api/admin/init-mmr` を呼ぶが、Portal 側 `src/proxy.ts` は `/api/admin/*` で `X-Bot-Secret` を許可しておらず到達前に 401 遮断される構造（[`PORTAL_DESIGN.md`](../../../04_PORTAL/docs/PORTAL_DESIGN.md) 第6.2節連動）。Discord 側管理ボタンを廃止して Portal 管理画面へ一本化するか、認証経路を直すかの判断 |
+| **低** | **初中級チャット仮押さえ（`lowbandPoll`）の開始詳細決定** | 2026-12-25に復元済みだが未開始。投稿先チャンネル（候補 `1583431988558299156`）、投稿タイミング、文面、開始手順（`LOWBAND_CHAT_CHANNEL_ID` 設定のみで足りるか、`/post-lowband-poll` ワンショットエンドポイントを追加するか）を本人が決める。決定まではチャンネル未設定で自動投稿しない |
 | **低** | **残存デッドコード・テストCI化の整理** | ①**到達不能分岐**: `src/handlers/buttons/adminQuickActions.js` L20〜24 の `portal_recruit` / `portal_stats` / `portal_lane` / `portal_ign`（`src/handlers/components.js` で先行する `handlePortalBasicsButtons` が全件処理済みのため到達不能）、②**未使用関数・未呼出監査ログ**: `src/handlers/jobs/periodicCards.js` L162 `updateRecruitment()`（非export・未呼出）、`src/handlers/buttons/recruitCard.js` の未呼出 `recordRecruitmentActivity`（`auditAction`/`auditStyle` 代入のみで都度募集の監査ログ未記録）、`src/ui/embeds.js` L402 `extractPlayersFromEmbed()`、`src/utils/supabase.js` L99 `getPlayersByNames()`、および既知残骸（`src/config.js` `GAS_URL`、`src/handlers/commands.js` `handleRolesCommand`）の撤去整理と、`npm run dryrun:recruitment` の GitHub Actions `ci.yml`（`bot-syntax`）組み込み判断 |
 
 ---
