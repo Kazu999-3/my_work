@@ -193,6 +193,21 @@ describe('matchClassification: 決定的分類ロジック', () => {
     assert.ok(res.reasons[0].includes('+4,100G'));
   });
 
+  it('他レーン圧倒・自分低関与ならチーム+2833でも拾い勝ちになる（2026-12-25較正の実試合）', () => {
+    // JP1_614753959: チームG差は他レーン+自分で二重に厳しくなるため下限は+2500（SPEC 61）
+    const res = classifyMatch({
+      win: true,
+      snapshotMinute: 15,
+      teamGoldDiff15m: 2833,
+      otherLanesGoldDiff15m: 3066,
+      selfGoldDiff15m: -233,
+      selfKillParticipationPct: 28,
+      selfDamageSharePct: 8,
+    });
+
+    assert.equal(res.category, 'free_win');
+  });
+
   it('大差勝ちでも自分が対面リードかつ高関与で主導した場合は拾い勝ちにせず勝負試合になる', () => {
     const res = classifyMatch({
       win: true,

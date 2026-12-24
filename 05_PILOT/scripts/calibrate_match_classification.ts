@@ -187,8 +187,14 @@ function buildVariants(): Variant[] {
   });
   return [
     { label: '現行閾値', params: BASE_PARAMS },
-    { label: 'チーム/他レーンG差 ±500緩める (3500→3000, 3000→2500)', params: shiftGold(500) },
-    { label: 'チーム/他レーンG差 ±500厳しく (3500→4000, 3000→3500)', params: shiftGold(-500) },
+    {
+      label: `チーム/他レーンG差 ±500緩める (不可抗力${BASE_PARAMS.unavoidableTeamGold}→${BASE_PARAMS.unavoidableTeamGold + 500}, 拾い勝ち${BASE_PARAMS.freeWinTeamGold}→${BASE_PARAMS.freeWinTeamGold - 500}, 他レーン±${BASE_PARAMS.freeWinOtherLanesGold}→±${BASE_PARAMS.freeWinOtherLanesGold - 500})`,
+      params: shiftGold(500),
+    },
+    {
+      label: `チーム/他レーンG差 ±500厳しく (不可抗力${BASE_PARAMS.unavoidableTeamGold}→${BASE_PARAMS.unavoidableTeamGold - 500}, 拾い勝ち${BASE_PARAMS.freeWinTeamGold}→${BASE_PARAMS.freeWinTeamGold + 500}, 他レーン±${BASE_PARAMS.freeWinOtherLanesGold}→±${BASE_PARAMS.freeWinOtherLanesGold + 500})`,
+      params: shiftGold(-500),
+    },
     { label: '他味方デス閾値 6 (現行8)', params: { ...BASE_PARAMS, otherAllyDeaths: 6 } },
     { label: '他味方デス閾値 10 (現行8)', params: { ...BASE_PARAMS, otherAllyDeaths: 10 } },
     { label: '自分ガード -1000 (現行-1500)', params: { ...BASE_PARAMS, selfDeficitGuard: -1000 } },

@@ -69,8 +69,13 @@ export const MATCH_CLASSIFICATION_THRESHOLDS = {
   UNAVOIDABLE_LOSS_OTHER_ALLY_DEATHS_15M: 8,
   /** 不可抗力負け除外ガード: 自分の対面G差がこれ以下なら自分の責任も大きいため勝負試合扱い */
   UNAVOIDABLE_LOSS_SELF_DEFICIT_GUARD: -1500,
-  /** 拾い勝ち: 15分チーム合計G差の閾値 */
-  FREE_WIN_TEAM_GOLD_DIFF: 3500,
+  /**
+   * 拾い勝ち: 15分チーム合計G差の閾値。
+   * チームG差＝他レーンG差＋自分G差のため、+3500だと自分ビハインド時に二重に厳しくなり、
+   * 他レーン+3066・自分-233・KP28%の実試合（SPEC 61、2026-12-25較正）が漏れた。
+   * 主ゲートは他レーン+3000のまま、チーム全体の大差確認として+2500に置く。
+   */
+  FREE_WIN_TEAM_GOLD_DIFF: 2500,
   /** 拾い勝ち: 15分他4レーン合計G差の閾値 */
   FREE_WIN_OTHER_LANES_GOLD_DIFF: 3000,
   /** 拾い勝ちガード: 自分対面G差がこの値以下なら「他レーン主導の勝ち」とみなす */
