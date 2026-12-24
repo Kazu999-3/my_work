@@ -67,8 +67,14 @@ export const MATCH_CLASSIFICATION_THRESHOLDS = {
   UNAVOIDABLE_LOSS_COLLAPSE_OTHER_LANES_GOLD: -3000,
   /** 不可抗力負け: 15分他味方（自分除く）デス数の閾値 */
   UNAVOIDABLE_LOSS_OTHER_ALLY_DEATHS_15M: 8,
-  /** 不可抗力負け除外ガード: 自分の対面G差がこれ以下なら自分の責任も大きいため勝負試合扱い */
-  UNAVOIDABLE_LOSS_SELF_DEFICIT_GUARD: -1500,
+  /**
+   * 不可抗力負け自己ガード（割合ベース、SPEC 61・2026-12-25本人判断）:
+   * 自分の負け分が他4レーン合計の負け分のこの割合以下なら自分は主因でない。
+   * 2/3は両方ビハインド時にチーム合計の40%以下（他レーンが自分の1.5倍以上負けている）と等価。
+   * 絶対値-1500は崩壊規模に連動せず、チーム-5,624/他-3,682/自分-1,942（チームの34.5%）等の
+   * 「全体が崩れた中で自分も負けた」試合を勝負試合に残していたため割合へ変更した。
+   */
+  UNAVOIDABLE_LOSS_SELF_DEFICIT_MAX_RATIO_TO_OTHER: 2 / 3,
   /**
    * 拾い勝ち: 15分チーム合計G差の閾値。
    * チームG差＝他レーンG差＋自分G差のため、+3500だと自分ビハインド時に二重に厳しくなり、
@@ -136,6 +142,32 @@ export interface GoldDiffSnapshot {
   teamGoldDiff: number | null;
   otherLanesGoldDiff: number | null;
   selfGoldDiff: number | null;
+}
+
+/**
+ * 不可抗力負けの自己ガード（割合ベース）: 自分が敗北の主因でないかを判定する。
+ * - 自分G差不明、または自分が対面リード・互角（0以上）なら主因でない。
+ * - 自分ビハインド時は、自分の負け分が他4レーン合計の負け分の maxRatio 以下なら主因でない。
+ *   他レーンG差が不明・他レーンが負けていない場合は割合を証明できないため主因でないと断定しない。
+ */
+export function isSelfNotMainCauseOfLoss(
+  selfGoldDiff15m: number | null,
+  otherLanesGoldDiff15m: number | null,
+  maxRatio: number = MATCH_CLASSIFICATION_THRESHOLDS.UNAVOIDABLE_LOSS_SELF_DEFICIT_MAX_RATIO_TO_OTHER,
+): boolean {
+  if (selfGoldDiff15m == null || selfGoldDiff15m >= 0) return true;
+  if (otherLanesGoldDiff15m == null || otherLanesGoldDiff15m >= 0) return false;
+  return -selfGoldDiff15m <= -otherLanesGoldDiff15m * maxRatio;
+}
+
+/** 自分の負け分が他4レーン負け分の何%か（両方ビハインド時のみ。それ以外は null）。 */
+function selfDeficitRatioPct(
+  selfGoldDiff15m: number | null,
+  otherLanesGoldDiff15m: number | null,
+): number | null {
+  if (selfGoldDiff15m == null || selfGoldDiff15m >= 0) return null;
+  if (otherLanesGoldDiff15m == null || otherLanesGoldDiff15m >= 0) return null;
+  return Math.round((-selfGoldDiff15m / -otherLanesGoldDiff15m) * 100);
 }
 
 function fmtSignedGold(v: number): string {
@@ -259,8 +291,8 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
 
   if (!evidence.win) {
     // ---- 敗北試合: 不可抗力負け vs 勝負試合 ----
-    const selfNotMainCause =
-      selfGoldDiff15m == null || selfGoldDiff15m > T.UNAVOIDABLE_LOSS_SELF_DEFICIT_GUARD;
+    const selfNotMainCause = isSelfNotMainCauseOfLoss(selfGoldDiff15m, otherLanesGoldDiff15m);
+    const selfRatioPct = selfDeficitRatioPct(selfGoldDiff15m, otherLanesGoldDiff15m);
 
     if (allyTrollDetected) {
       category = 'unavoidable_loss';
@@ -281,7 +313,9 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
           otherLanesGoldDiff15m != null ? `（他4レーン${fmtSignedGold(otherLanesGoldDiff15m)}` : ''
         }${
           selfGoldDiff15m != null ? ` / 自分対面${fmtSignedGold(selfGoldDiff15m)}` : ''
-        }${otherLanesGoldDiff15m != null ? '）' : ''}の大幅ビハインド`,
+        }${selfRatioPct != null ? `（自分の負け分は他4レーンの${selfRatioPct}%）` : ''}${
+          otherLanesGoldDiff15m != null ? '）' : ''
+        }の大幅ビハインド`,
       );
     } else if (
       otherLanesGoldDiff15m != null &&
@@ -307,7 +341,9 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
         teamGoldDiff15m <= T.UNAVOIDABLE_LOSS_TEAM_GOLD_DIFF
       ) {
         reasons.push(
-          `${minTag}チームG差${fmtSignedGold(teamGoldDiff15m)}だが、自分対面G差も${fmtSignedGold(selfGoldDiff15m!)}のため改善余地のある勝負試合`,
+          `${minTag}チームG差${fmtSignedGold(teamGoldDiff15m)}だが、自分対面G差も${fmtSignedGold(selfGoldDiff15m!)}${
+            selfRatioPct != null ? `（自分の負け分は他4レーンの${selfRatioPct}%）` : ''
+          }のため改善余地のある勝負試合`,
         );
       } else {
         reasons.push(

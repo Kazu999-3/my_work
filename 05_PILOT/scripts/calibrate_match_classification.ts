@@ -23,6 +23,7 @@ import {
 } from '../src/lib/riot';
 import {
   classifyMatchFromMatchData,
+  isSelfNotMainCauseOfLoss,
   summarizeClassificationDistribution,
   MATCH_CLASSIFICATION_THRESHOLDS,
   MATCH_CLASSIFICATION_LABELS,
@@ -106,7 +107,7 @@ interface ThresholdParams {
   unavoidableOtherLanesGold: number;
   collapseOtherLanesGold: number;
   otherAllyDeaths: number;
-  selfDeficitGuard: number;
+  selfDeficitMaxRatio: number;
   freeWinTeamGold: number;
   freeWinOtherLanesGold: number;
   moderateCountsAsTroll: boolean;
@@ -118,7 +119,7 @@ export const BASE_PARAMS: ThresholdParams = {
   unavoidableOtherLanesGold: T.UNAVOIDABLE_LOSS_OTHER_LANES_GOLD_DIFF,
   collapseOtherLanesGold: T.UNAVOIDABLE_LOSS_COLLAPSE_OTHER_LANES_GOLD,
   otherAllyDeaths: T.UNAVOIDABLE_LOSS_OTHER_ALLY_DEATHS_15M,
-  selfDeficitGuard: T.UNAVOIDABLE_LOSS_SELF_DEFICIT_GUARD,
+  selfDeficitMaxRatio: T.UNAVOIDABLE_LOSS_SELF_DEFICIT_MAX_RATIO_TO_OTHER,
   freeWinTeamGold: T.FREE_WIN_TEAM_GOLD_DIFF,
   freeWinOtherLanesGold: T.FREE_WIN_OTHER_LANES_GOLD_DIFF,
   moderateCountsAsTroll: true,
@@ -137,7 +138,7 @@ export function classifyWithParams(
   const self = ev.selfGoldDiff15m;
 
   if (!ev.win) {
-    const selfNotMainCause = self == null || self > p.selfDeficitGuard;
+    const selfNotMainCause = isSelfNotMainCauseOfLoss(self, other, p.selfDeficitMaxRatio);
     if (allyTroll) return 'unavoidable_loss';
     if (
       team != null &&
@@ -197,8 +198,14 @@ function buildVariants(): Variant[] {
     },
     { label: '他味方デス閾値 6 (現行8)', params: { ...BASE_PARAMS, otherAllyDeaths: 6 } },
     { label: '他味方デス閾値 10 (現行8)', params: { ...BASE_PARAMS, otherAllyDeaths: 10 } },
-    { label: '自分ガード -1000 (現行-1500)', params: { ...BASE_PARAMS, selfDeficitGuard: -1000 } },
-    { label: '自分ガード -2000 (現行-1500)', params: { ...BASE_PARAMS, selfDeficitGuard: -2000 } },
+    {
+      label: `自己ガード割合 0.5 (現行${BASE_PARAMS.selfDeficitMaxRatio.toFixed(2)})`,
+      params: { ...BASE_PARAMS, selfDeficitMaxRatio: 0.5 },
+    },
+    {
+      label: `自己ガード割合 0.8 (現行${BASE_PARAMS.selfDeficitMaxRatio.toFixed(2)})`,
+      params: { ...BASE_PARAMS, selfDeficitMaxRatio: 0.8 },
+    },
     { label: '事故moderate除外 (severeのみ)', params: { ...BASE_PARAMS, moderateCountsAsTroll: false } },
   ];
 }

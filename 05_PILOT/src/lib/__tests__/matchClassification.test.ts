@@ -132,7 +132,8 @@ describe('matchClassification: 決定的分類ロジック', () => {
     assert.ok(res.reasons[0].includes('-3,201G'));
   });
 
-  it('チームが大きく負けていても自分対面が-1500G以下で崩壊していれば勝負試合扱いになる', () => {
+  it('チームが大きく負けていても自分の負け分が他4レーンの2/3超なら勝負試合扱いになる', () => {
+    // 自分-1800 / 他-2400 = 75%（自分が主因寄り）
     const res = classifyMatch({
       win: false,
       snapshotMinute: 15,
@@ -145,6 +146,33 @@ describe('matchClassification: 決定的分類ロジック', () => {
     assert.equal(res.label, '勝負試合');
     assert.equal(res.weaknessWeight, 1.0);
     assert.ok(res.reasons[0].includes('-1,800G'));
+    assert.ok(res.reasons[0].includes('75%'));
+  });
+
+  it('全体崩壊の中で自分も負けた大差敗北3件は割合ガードで不可抗力負けになる（2026-12-25較正の実試合）', () => {
+    // SPEC 61: 絶対値-1500では勝負試合に残っていたが、自分の負け分はチーム合計の23.8〜34.5%
+    const cases = [
+      { teamGoldDiff15m: -5624, otherLanesGoldDiff15m: -3682, selfGoldDiff15m: -1942 },
+      { teamGoldDiff15m: -6673, otherLanesGoldDiff15m: -5087, selfGoldDiff15m: -1586 },
+      { teamGoldDiff15m: -6232, otherLanesGoldDiff15m: -4449, selfGoldDiff15m: -1783 },
+    ];
+    for (const c of cases) {
+      const res = classifyMatch({ win: false, snapshotMinute: 15, ...c });
+      assert.equal(res.category, 'unavoidable_loss', JSON.stringify(c));
+      assert.equal(res.weaknessWeight, 0.35);
+    }
+  });
+
+  it('自己ガードは絶対値でなく割合で効く（同じ自分-1800でも他レーン崩壊が大きければ不可抗力）', () => {
+    const res = classifyMatch({
+      win: false,
+      snapshotMinute: 15,
+      teamGoldDiff15m: -6300,
+      otherLanesGoldDiff15m: -4500,
+      selfGoldDiff15m: -1800, // 他4レーンの40%
+    });
+    assert.equal(res.category, 'unavoidable_loss');
+    assert.ok(res.reasons[0].includes('40%'));
   });
 
   it('敵チーム事故検知がある勝利は拾い勝ちになる', () => {
