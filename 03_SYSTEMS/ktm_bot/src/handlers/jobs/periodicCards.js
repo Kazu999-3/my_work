@@ -51,6 +51,13 @@ export async function postWeeklyRecruitment(env, options = {}) {
     }
     console.log(`[WeeklyRecruit] 定期カスタム募集カードを ${posted}/${targets.length} 件投稿しました`);
     await syncPeriodicChannelTopic(env).catch(() => {});
+    const satTarget = targets.find((t) => t.dayKey === 'sat');
+    if (satTarget) {
+      const { ensureAndSyncLowbandPollOnWeeklyRecruit } = await import('../lowbandPoll.js');
+      await ensureAndSyncLowbandPollOnWeeklyRecruit(env, satTarget).catch((e) =>
+        console.warn('[WeeklyRecruit] lowband_poll 自動同期エラー:', e),
+      );
+    }
     const failed = targets.length - posted - existing;
 
     if (posted > 0 && options.isBackupKick) {
