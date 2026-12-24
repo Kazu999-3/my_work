@@ -1,3 +1,31 @@
+## 📅 2026-12-25（金）
+
+### 🧭 【運用・拡張】Google「70 of our most helpful tips and prompts of 2026」の Antigravity 側取り入れ（00:50 JST）
+
+- **背景・確認結果（Google AI Pro 環境）**:
+  - ユーザー契約プランが **Google AI Pro** であることを確認し、検討対象6候補（`Remote Agents` / `/swarm` / `Chrome Skills` / `Geminiノートブック` / `Sheets Fill with Gemini & =AI()` / `検索 AI Mode 継続監視`）がすべて利用可能であることを公式ドキュメント・Web情報およびローカル環境（`agy` CLI 未導入・`.agent/skills` 棚卸し）から確認した。
+- **作成・更新ファイル一覧**:
+  1. [`02_FACTORY/03_ASSETS/google_ai_pro_workflow_templates.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/google_ai_pro_workflow_templates.md)（新規作成）:
+     - Chrome Skills（求人3行要約＆NG確認・複数タブ`+`比較・面接カンペ）、Geminiノートブック（企業リサーチ用カスタム指示）、Sheets `=AI()`（企業条件・動向の出典付き確認数式）、検索 AI Mode 継続監視プロンプトを整備。
+  2. [`02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md)（新規作成）:
+     - 既存の3者分担（みゅーさん＝軸・設計・memory、あんちゃん＝実装、Gemini＝調べ物・校訂・相互監視）および「agy 週間枠30%以下では使わない・大きな作業は順次」のルールを前提に、Remote Agents と `/swarm` の使い分け基準を明文化。
+  3. [`01_INTEL/NEXUS_INDEX.md`](file:///d:/my_work/01_INTEL/NEXUS_INDEX.md): `03_ASSETS` セクションへ上記2ファイルを追加。
+- **捨てた案**:
+  - Chrome 側の Skills 保存領域へローカルから自動同期する独自スクリプトを作る案 → 環境依存・規約リスクが高いため不採用とし、定型文テンプレートのコピペ運用を採用。
+  - Gemini API キーを別途発行して GAS から呼ぶ案 → API キー不使用方針に基づき不採用とし、Google AI Pro 標準の `=AI()` 関数を採用。
+  - 通常の実装タスクを `/swarm` で常時並列化する案 → 週間枠30%ルールと順次実行原則に反するため不採用。
+- **再利用可能な3行ナレッジ**:
+  - Google AI Pro 契約下では、Sheets の `=AI()`（最大3,000セル・Web出典リンク付き）や Geminiノートブック（最大500ノートブック）を API キーなしで業務補助に組み込める。
+  - Antigravity の Remote Agents は個人 Google AI Pro でも GitHub 連携・定期実行まで使えるが、本機は `agy` CLI 未導入のため、利用時は Antigravity App または `antigravity.google` から Remote Project を開く運用になる。
+  - `/swarm` は `share` / `branch` で並列変更できる反面、複数エージェント分が同時に週間枠を消費するため、週間枠30%ルール下では枠に十分余裕がある横断改修のみに限定すべき。
+- `[要検証]`:
+  - 実際の求人ページ1社で Chrome Skills（Skill A〜C）と Gemini ノートブックのカスタム指示を試し、出力の過不足を確認する。
+  - Google スプレッドシートで `=AI()` の Web 出典リンク（Citation）が意図通り表示されるか1行試す。
+  - 週間枠に余裕があるタイミングで、独立した小規模タスクを Antigravity App / `antigravity.google` の Remote Agents で1本試行し、テスト通過〜PR作成までの流れを確認する。
+- `[継続ウォッチ]`:
+  - 検索 AI Mode の継続監視（公開採用ページの更新通知）の通知頻度・精度。
+- `[発信候補]`: なし（内部ワークフロー整備）。
+
 ## 📅 2026-12-24（木）
 
 ### 🔒 【04_PORTAL / Supabase】Supabase RLS 是正2件（`geminiClient.ts` service_role 化 ＆ `148_rls_gemini_cache_and_power_spikes.sql` 追加）（12:10 JST）
