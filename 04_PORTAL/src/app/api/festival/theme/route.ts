@@ -9,6 +9,8 @@ import {
 
 // GET: 現在の今週のお題を取得（誰でも閲覧可能）
 export async function GET() {
+  // 実利用計測（UX改善第3弾）。個人情報・入力値は含めない
+  console.info('[usage] festival-theme');
   try {
     const currentTheme = await getSundayFestivalTheme();
     return NextResponse.json({

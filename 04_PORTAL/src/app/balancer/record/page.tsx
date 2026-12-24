@@ -81,6 +81,7 @@ function CustomRecordPageContent() {
     isDragging,
     ocrApplied,
     clearOcrApplied,
+    ocrSummary,
     handleImageUpload,
     handleDragOver,
     handleDragLeave,
@@ -444,6 +445,37 @@ function CustomRecordPageContent() {
               }`}
             >
               {message.text}
+            </div>
+          )}
+
+          {/* OCR信頼度サマリー（反映時点の内訳。未特定・未反映があれば警告色） */}
+          {ocrSummary && (
+            <div
+              className={`mb-6 p-4 rounded-lg text-sm border ${
+                ocrSummary.unresolvedCount > 0 || ocrSummary.unfilledFieldCount > 0
+                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-400 dark:border-amber-500'
+                  : 'bg-success-100 text-success-700 border-success-edge-soft'
+              }`}
+            >
+              <p className="font-extrabold mb-1.5">📸 OCR信頼度サマリー（反映時点）</p>
+              <ul className="font-bold space-y-0.5">
+                <li>
+                  名前が名簿と一致: {ocrSummary.resolvedCount}名
+                  （うち学習済み別名で解決: {ocrSummary.aliasHitCount}名）
+                  {ocrSummary.preservedBalancerCount > 0 &&
+                    `／バランサー登録名を優先保護: ${ocrSummary.preservedBalancerCount}名`}
+                  ／未特定: {ocrSummary.unresolvedCount}名
+                </li>
+                <li>
+                  読み取れず未反映（空欄）: {ocrSummary.unfilledFieldCount}項目
+                  （チャンピオン {ocrSummary.unfilledChampionCount}項目／K/D/A {ocrSummary.unfilledKdaCount}項目）
+                </li>
+              </ul>
+              <p className="text-xs font-bold mt-1.5">
+                {ocrSummary.unresolvedCount > 0 || ocrSummary.unfilledFieldCount > 0
+                  ? '⚠ 未特定・未反映があります。黄色の項目とあわせて保存前に確認してください（空欄のK/D/Aは0として保存されます）。手で直した後の残りは保存ボタン近くの未入力件数で確認できます。'
+                  : '全員の名前が特定でき、チャンピオン・K/D/Aも空欄なく反映されています。黄色の項目は保存前に内容を確認してください。'}
+              </p>
             </div>
           )}
 

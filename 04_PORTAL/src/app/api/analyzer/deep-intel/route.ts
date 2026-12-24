@@ -25,6 +25,8 @@ export async function POST(request: NextRequest) {
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error || '管理者認証が必要です' }, { status: 401 });
     }
+    // 実利用計測（UX改善第3弾）。個人情報・入力値は含めない
+    console.info('[usage] analyzer-deep-intel');
 
     const body = await request.json();
     const {

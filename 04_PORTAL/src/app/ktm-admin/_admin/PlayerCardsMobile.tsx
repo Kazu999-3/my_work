@@ -22,9 +22,17 @@ export default function PlayerCardsMobile({ sortedPlayers, handleInputChange, ha
                 const uid = p.id || p.discord_id;
                 const exp = getPlayerExperienceBadge(p);
                 return (
-                  <div key={uid} className={`bg-surface border rounded-2xl p-3.5 transition shadow-2xs space-y-2.5 ${
-                    p.is_active ? 'border-primary-edge bg-primary-50/30' : 'border-border'
-                  }`}>
+                  <div
+                    key={uid}
+                    // UX改善第3弾: カードのタップで詳細ドロワーを開く（操作ボタン・入力要素・チェックボックス等のタップは除く）
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('button, input, select, textarea, a, label')) return;
+                      setSelectedPlayer(p);
+                    }}
+                    className={`bg-surface border rounded-2xl p-3.5 transition shadow-2xs space-y-2.5 cursor-pointer ${
+                      p.is_active ? 'border-primary-edge bg-primary-50/30' : 'border-border'
+                    }`}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         {/* Active チェックボックス（スマホで押しやすいサイズ） */}

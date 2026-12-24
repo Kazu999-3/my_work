@@ -99,20 +99,22 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
               {saving && <span className="flex items-center gap-1 text-primary-700 text-xs"><RefreshCw className="h-3 w-3 animate-spin" /> 保存中...</span>}
               {/* 🎯 品質ヘルスバッジ（接戦度 ＆ 満足度） */}
               {(predStats || satStats) && (
-                <div className="flex items-center gap-2.5 bg-surface-subtle border border-border px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 bg-surface-subtle border border-border px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
                   {predStats && predStats.total > 0 && (
-                    <span className="flex items-center gap-1 text-primary-700" title={`直近${predStats.total}戦の平均接戦度（100点満点）`}>
+                    <span className="flex items-center gap-1 text-primary-700 whitespace-nowrap" title={`直近${predStats.total}戦の平均接戦度（100点満点。100に近いほど拮抗したチーム分け）`}>
                       <span>🎯 接戦度:</span>
                       <span className="font-mono font-black text-foreground">{predStats.avgCloseness}/100点</span>
+                      <span className="text-[10px] font-bold text-muted-strong">（直近{predStats.total}戦）</span>
                     </span>
                   )}
                   {predStats && satStats && predStats.total > 0 && satStats.tallied > 0 && (
                     <span className="text-border">|</span>
                   )}
                   {satStats && satStats.tallied > 0 && satStats.satisfactionRate !== null && (
-                    <span className="flex items-center gap-1 text-success-700" title={`試合後の満足度（${satStats.totalUp}👍 / ${satStats.totalDown}👎）`}>
+                    <span className="flex items-center gap-1 text-success-700 whitespace-nowrap" title={`直近${satStats.tallied}戦の試合後満足度（${satStats.totalUp}👍 / ${satStats.totalDown}👎）`}>
                       <span>👍 満足度:</span>
                       <span className="font-mono font-black text-foreground">{satStats.satisfactionRate}%</span>
+                      <span className="text-[10px] font-bold text-muted-strong">（直近{satStats.tallied}戦・{satStats.totalUp}👍/{satStats.totalDown}👎）</span>
                     </span>
                   )}
                 </div>

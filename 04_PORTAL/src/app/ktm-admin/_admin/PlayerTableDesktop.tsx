@@ -88,7 +88,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                     {col.label}
                   </label>
                 ))}
-                <span className="text-faint">名前列は横スクロールしても左に固定されます</span>
+                <span className="text-faint">名前列は横スクロールしても左に固定されます／行クリックでメンバーの詳細を開きます</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
@@ -110,10 +110,16 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                       const exp = getPlayerExperienceBadge(p);
                       return (
                         <React.Fragment key={uid}>
-                          <tr 
-                            className={`hover:bg-black/5 transition-all duration-300 ${
-                              flashingPlayerIds.includes(uid) 
-                                ? 'bg-success-100 text-success-700 font-bold border-y border-success-edge shadow-[inset_0_0_15px_rgba(16,185,129,0.15)]' 
+                          <tr
+                            // UX改善第3弾: 行クリックで詳細ドロワーを開く（操作ボタン・入力要素・チェックボックス等のクリックは除く）
+                            onClick={(e) => {
+                              if ((e.target as HTMLElement).closest('button, input, select, textarea, a, label')) return;
+                              setSelectedPlayer(p);
+                            }}
+                            title="行をクリックすると詳細を開きます"
+                            className={`hover:bg-black/5 transition-all duration-300 cursor-pointer ${
+                              flashingPlayerIds.includes(uid)
+                                ? 'bg-success-100 text-success-700 font-bold border-y border-success-edge shadow-[inset_0_0_15px_rgba(16,185,129,0.15)]'
                                 : ''
                             }`}
                           >

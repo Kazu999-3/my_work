@@ -650,6 +650,12 @@ export default function OnboardingChannelsPanel() {
         </div>
       )}
 
+      {/* UX改善第3弾: 目的ごとに小見出しで分ける（案内対象の状況／一斉送信文／案内対象の一覧。メンター関連は page.tsx 側） */}
+      <div className="pt-1">
+        <h3 className="text-sm font-black text-foreground">案内対象の状況</h3>
+        <p className="text-[11px] text-muted-strong mt-0.5">カードを押すと、下の「案内対象の一覧」がその条件で絞り込まれます。</p>
+      </div>
+
       {/* 📊 クイックサマリーカード（クリックで即座に絞り込み可能） */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div 
@@ -687,6 +693,10 @@ export default function OnboardingChannelsPanel() {
       </div>
 
       {/* 📣 一斉連絡・対面抽出トグルバー */}
+      <div className="pt-1">
+        <h3 className="text-sm font-black text-foreground">一斉送信文・対面抽出</h3>
+        <p className="text-[11px] text-muted-strong mt-0.5">下の一覧でチェックした人へ、定型文や対面募集の案内をまとめて送ります。</p>
+      </div>
       <div className="flex items-center justify-between pt-1">
         <button
           type="button"
@@ -936,6 +946,32 @@ export default function OnboardingChannelsPanel() {
       )}
 
       {error && <div className="text-sm rounded-lg border px-3 py-2 bg-danger-100 text-danger-700 border-danger-edge-soft">{error}</div>}
+
+      <div className="pt-1">
+        <h3 className="text-sm font-black text-foreground">案内対象の一覧</h3>
+        <p className="text-[11px] text-muted-strong mt-0.5">フィルターで絞り込み、チェックした人が一斉送信の送り先になります。</p>
+      </div>
+
+      {/* UX改善第3弾: 選択中フィルターと該当人数を固定表示（一覧をスクロールしても見える） */}
+      <div className="sticky top-2 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-md">
+        <span className="font-bold text-muted-strong">選択中フィルター:</span>
+        <span className="font-black text-foreground">{activeFilterInfo.label}</span>
+        <span className="text-muted-strong">
+          該当 <span className="font-black text-primary-700">{rows.filter(activeFilterInfo.test).length}名</span>
+          <span className="text-faint">（全{rows.length}件）</span>
+        </span>
+        {q && <span className="text-muted-strong">検索「{query.trim()}」で表示中 <span className="font-black text-foreground">{visible.length}名</span></span>}
+        <span className="text-muted-strong">送信先に選択中 <span className="font-black text-foreground">{selected.size}件</span></span>
+        {filter !== 'all' && (
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className="ml-auto px-2 py-0.5 rounded-full border border-border font-bold text-muted-strong hover:bg-black/5 hover:text-foreground cursor-pointer"
+          >
+            フィルター解除
+          </button>
+        )}
+      </div>
 
       {/* 絞り込み・並べ替え */}
       <div className="space-y-2">

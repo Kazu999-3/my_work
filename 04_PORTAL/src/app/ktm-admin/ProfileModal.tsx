@@ -10,6 +10,8 @@ interface ProfileModalProps {
   onClose: () => void;
   onSyncSinglePlayer?: (playerId: number, playerName?: string) => void;
   reSyncingPlayerId?: number | null;
+  /** 'drawer' = 右側スライドイン（管理画面の名簿行クリック用）。既定は中央モーダル（バランサー等） */
+  variant?: 'modal' | 'drawer';
 }
 
 import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
@@ -24,10 +26,19 @@ const roleIcons: Record<string, any> = {
   SUP: <OfficialLaneIcon role="SUP" className="w-5 h-5 text-primary-700" />
 };
 
-export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSyncingPlayerId }: ProfileModalProps) {
+export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSyncingPlayerId, variant = 'modal' }: ProfileModalProps) {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<any>(null);
   const [riotMasteries, setRiotMasteries] = useState<any[]>([]);
+  const isDrawer = variant === 'drawer';
+
+  // ドロワー表示時は Esc キーでも閉じられるようにする
+  useEffect(() => {
+    if (!isDrawer) return;
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDrawer, onClose]);
 
   useEffect(() => {
     async function loadData() {
@@ -71,8 +82,21 @@ export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSy
   }, [player]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="bg-surface border border-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto overflow-x-hidden relative flex flex-col">
+    <div
+      className={isDrawer
+        ? "fixed inset-0 z-50 flex justify-end bg-black/60"
+        : "fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"}
+      onClick={isDrawer ? onClose : undefined}
+    >
+      <div
+        className={isDrawer
+          ? "bg-surface border-l border-border shadow-2xl w-full max-w-3xl h-full overflow-y-auto overflow-x-hidden relative flex flex-col animate-in slide-in-from-right duration-200"
+          : "bg-surface border border-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto overflow-x-hidden relative flex flex-col"}
+        onClick={isDrawer ? (e) => e.stopPropagation() : undefined}
+        role={isDrawer ? 'dialog' : undefined}
+        aria-modal={isDrawer ? true : undefined}
+        aria-label={isDrawer ? `${player.name}の詳細` : undefined}
+      >
         
         {/* Header */}
         <div className="flex justify-between items-center p-6 border-b border-border bg-black/5 sticky top-0 z-10 backdrop-blur-md">
@@ -213,7 +237,7 @@ export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSy
                 </div>
 
                 {/* レーン別スタッツ */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${isDrawer ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
                 {['TOP', 'JG', 'MID', 'ADC', 'SUP'].map(role => {
                   const s = stats[role];
                   if (!s) return null;

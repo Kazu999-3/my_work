@@ -4,6 +4,24 @@ import { useState } from 'react';
 import { resizeAndCompressImage, matchPlayer, matchChampion, getOcrAliases, normalizeRole } from './ocrUtils';
 import { ROLES, type PlayerStat, type PlayerPoolItem, type ChampionItem } from './types';
 
+/** OCR反映時点の信頼度サマリー（UX改善第3弾）。aliasHitCount は resolvedCount の内数 */
+export interface OcrConfidenceSummary {
+  /** 名前が名簿と一致した人数（学習済み別名で解決した人数を含む） */
+  resolvedCount: number;
+  /** 学習済み別名で解決した人数（resolvedCount の内数） */
+  aliasHitCount: number;
+  /** 名前を特定できなかった人数（OCRで枠自体が取れず名前も空欄の人数を含む） */
+  unresolvedCount: number;
+  /** OCR名は未特定だがバランサー登録名を優先保護した人数 */
+  preservedBalancerCount: number;
+  /** チャンピオン・K/D/A のうち読み取れず空欄のままの項目数（合計） */
+  unfilledFieldCount: number;
+  /** 上記の内訳: チャンピオンが空欄の項目数 */
+  unfilledChampionCount: number;
+  /** 上記の内訳: K/D/A が空欄の項目数 */
+  unfilledKdaCount: number;
+}
+
 interface UseOcrImageProcessorParams {
   playersPool: PlayerPoolItem[];
   championsList: ChampionItem[];
@@ -29,6 +47,8 @@ export function useOcrImageProcessor({
   const [ocrApplied, setOcrApplied] = useState<{ winner: boolean; duration: boolean }>({ winner: false, duration: false });
   const clearOcrApplied = (field: 'winner' | 'duration') =>
     setOcrApplied((prev) => (prev[field] ? { ...prev, [field]: false } : prev));
+  // OCR反映直後の信頼度サマリー（手修正では更新しない反映時点の内訳。次のOCR開始時に消す）
+  const [ocrSummary, setOcrSummary] = useState<OcrConfidenceSummary | null>(null);
 
   const handleImageUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -38,6 +58,7 @@ export function useOcrImageProcessor({
 
     setAnalyzing(true);
     setMessage({ type: '', text: '' });
+    setOcrSummary(null);
 
     try {
       const compressedBase64 = await resizeAndCompressImage(file);
@@ -131,10 +152,19 @@ export function useOcrImageProcessor({
         let aliasHitCount = 0;
         let unresolvedCount = 0;
         let preservedBalancerCount = 0;
+        let unfilledChampionCount = 0;
+        let unfilledKdaCount = 0;
         const currentAliases = getOcrAliases();
 
         // ★ 定位置固定ではない問題の解決（名前最優先 ➔ ロール一致 ➔ 空き枠割り当て）
         setStats((prev) => {
+          // updater が再実行されても二重に数えないよう毎回数え直す
+          resolvedCount = 0;
+          aliasHitCount = 0;
+          unresolvedCount = 0;
+          preservedBalancerCount = 0;
+          unfilledChampionCount = 0;
+          unfilledKdaCount = 0;
           const usedBlueOcr = new Set<number>();
           const usedRedOcr = new Set<number>();
 
@@ -199,6 +229,12 @@ export function useOcrImageProcessor({
               const cs = typeof found.cs === 'number' ? found.cs : currentStat.cs;
               const damage = typeof found.damage === 'number' ? found.damage : currentStat.damage_dealt;
 
+              // 読み取れず空欄のまま残る項目を数える（既存入力がある項目は未反映に数えない）
+              if (!matchedChamp && !currentStat.champion_name) unfilledChampionCount++;
+              if (kills === '') unfilledKdaCount++;
+              if (deaths === '') unfilledKdaCount++;
+              if (assists === '') unfilledKdaCount++;
+
               // OCRで実際に反映された項目を記録し、画面で色付けする（UX改善第2弾）
               const ocrFields = new Set(currentStat.ocr_filled_fields || []);
               if (!currentStat.name && (matchedName || found.name)) ocrFields.add('name');
@@ -222,8 +258,28 @@ export function useOcrImageProcessor({
               };
             }
 
+            // OCRで枠自体が取れなかった場合も、名前・空欄項目をサマリーに数える
+            if (currentStat.name) {
+              preservedBalancerCount++;
+            } else {
+              unresolvedCount++;
+            }
+            if (!currentStat.champion_name) unfilledChampionCount++;
+            if (currentStat.kills === '') unfilledKdaCount++;
+            if (currentStat.deaths === '') unfilledKdaCount++;
+            if (currentStat.assists === '') unfilledKdaCount++;
             return currentStat;
           });
+        });
+
+        setOcrSummary({
+          resolvedCount,
+          aliasHitCount,
+          unresolvedCount,
+          preservedBalancerCount,
+          unfilledFieldCount: unfilledChampionCount + unfilledKdaCount,
+          unfilledChampionCount,
+          unfilledKdaCount,
         });
 
         let summaryMsg = `📸 画像解析完了: 勝者 [${resolvedWinner}] を自動判定！`;
@@ -267,6 +323,7 @@ export function useOcrImageProcessor({
     isDragging,
     ocrApplied,
     clearOcrApplied,
+    ocrSummary,
     handleImageUpload,
     handleDragOver,
     handleDragLeave,

@@ -16,10 +16,11 @@ import { RoleIcon, LaneBadge, getGroup } from "./helpers";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 import { getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
+import { duplicateNameIdentifiers } from "../../../lib/balancer/playerList";
 
 // 参加者リスト（フィルター・表・行ごとの設定）
 // 2026-10-07: app/balancer/page.tsx（3,029行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
-export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, roleFilter, setRoleFilter, statusFilter, setStatusFilter, setSelectedPlayer, flashingPlayerIds, getPlayerExperienceBadge, handleInputChange, SortableHeader, filteredPlayers }: {
+export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, roleFilter, setRoleFilter, statusFilter, setStatusFilter, recentOnly, setRecentOnly, sortConfig, setSortConfig, setSelectedPlayer, flashingPlayerIds, getPlayerExperienceBadge, handleInputChange, SortableHeader, filteredPlayers, allPlayers }: {
   isAdmin: boolean;
   searchQuery: string;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
@@ -27,13 +28,21 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
   setRoleFilter: React.Dispatch<React.SetStateAction<string | null>>;
   statusFilter: string | null;
   setStatusFilter: React.Dispatch<React.SetStateAction<string | null>>;
+  recentOnly?: boolean;
+  setRecentOnly?: React.Dispatch<React.SetStateAction<boolean>>;
+  sortConfig?: { key: string; direction: string };
+  setSortConfig?: React.Dispatch<React.SetStateAction<{ key: string; direction: string }>>;
   setSelectedPlayer: React.Dispatch<React.SetStateAction<any>>;
   flashingPlayerIds: number[];
   getPlayerExperienceBadge: (p: any) => any;
   handleInputChange: (uid: string, field: string, value: any) => any;
   SortableHeader: React.FC<{ label: string; sortKey: string; className?: string }>;
   filteredPlayers: any[];
+  allPlayers?: any[];
 }) {
+  // 同名プレイヤーの識別子（名簿全体で判定するので、絞り込みで片方だけ残っても併記が消えない）
+  const duplicateIdentifiers = duplicateNameIdentifiers(allPlayers && allPlayers.length > 0 ? allPlayers : filteredPlayers);
+  const isNameSort = sortConfig?.key === 'name';
   const [expandedPlayerIds, setExpandedPlayerIds] = useState<Set<string | number>>(new Set());
   const toggleRowExpand = (id: string | number) => {
     setExpandedPlayerIds((prev) => {
@@ -52,6 +61,45 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
             <span className="text-xs text-muted-strong font-normal ml-1">
               ｜ <Crown className="inline w-3 h-3 text-primary-700" />固定 = 第1希望レーンで固定、<X className="inline w-3 h-3 text-primary-700" />見学 = 見学固定
             </span>
+          </div>
+
+          {/* クイック導線（UX改善第3弾）: よく使う絞り込み・並び替えをワンタップで */}
+          <div className="px-3 md:px-4 py-2.5 bg-primary-100/60 border-b border-border flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black text-foreground-soft whitespace-nowrap shrink-0">よく使う絞り込み:</span>
+            <button
+              type="button"
+              aria-pressed={statusFilter === 'active'}
+              onClick={() => setStatusFilter(statusFilter === 'active' ? null : 'active')}
+              className={`px-3 min-h-[44px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${statusFilter === 'active' ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
+              title="参加予定のメンバーだけを表示する（もう一度押すと全員に戻る）"
+            >
+              👥 参加中だけ
+            </button>
+            <button
+              type="button"
+              aria-pressed={!!recentOnly}
+              onClick={() => setRecentOnly?.(!recentOnly)}
+              className={`px-3 min-h-[44px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${recentOnly ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
+              title="直近30日以内に参加したメンバーだけを表示する（参加状態フィルターと併用可。もう一度押すと解除）"
+            >
+              🕒 最近参加（直近30日）
+            </button>
+            <button
+              type="button"
+              aria-pressed={isNameSort}
+              onClick={() => setSortConfig?.((prev) => prev.key === 'name'
+                ? { key: 'name', direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+                : { key: 'name', direction: 'asc' })}
+              className={`px-3 min-h-[44px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${isNameSort ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
+              title="名前順に並び替える（もう一度押すと逆順）"
+            >
+              🔤 名前順{isNameSort ? (sortConfig?.direction === 'asc' ? ' ↑' : ' ↓') : ''}
+            </button>
+            {(statusFilter === 'active' || recentOnly) && (
+              <span className="text-[11px] text-muted-strong font-medium">
+                {filteredPlayers.length}名を表示中
+              </span>
+            )}
           </div>
 
           {/* ★ 追加: フィルターUI (junglepedia風のインタラクティブなフィルタリング機能) */}
@@ -218,6 +266,11 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                               <span className="font-extrabold text-foreground truncate max-w-[130px]" title={p.name}>
                                 {p.name}
                               </span>
+                              {duplicateIdentifiers.has(p.id) && (
+                                <span className="text-[10px] font-medium text-muted-strong truncate max-w-[110px] shrink-0" title={`同名のメンバーがいるため識別子を表示しています: ${duplicateIdentifiers.get(p.id)}`}>
+                                  ({duplicateIdentifiers.get(p.id)})
+                                </span>
+                              )}
                               {(() => {
                                 const exp = getPlayerExperienceBadge(p);
                                 return (
@@ -494,6 +547,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                           onClick={() => {
                             setSearchQuery('');
                             setStatusFilter(null);
+                            setRecentOnly?.(false);
                             setRoleFilter(null);
                           }}
                           className="mt-2 px-3 py-1.5 rounded-lg bg-surface-subtle hover:bg-surface-hover text-foreground-subtle font-bold text-xs transition cursor-pointer"
@@ -553,6 +607,11 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-bold text-foreground text-sm">{p.name}</span>
+                        {duplicateIdentifiers.has(p.id) && (
+                          <span className="text-[10px] font-medium text-muted-strong" title={`同名のメンバーがいるため識別子を表示しています: ${duplicateIdentifiers.get(p.id)}`}>
+                            ({duplicateIdentifiers.get(p.id)})
+                          </span>
+                        )}
                         {/* 🔰/🌱/👑 参加者層バッジ */}
                         {(() => {
                           const exp = getPlayerExperienceBadge(p);
@@ -623,6 +682,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                   onClick={() => {
                     setSearchQuery('');
                     setStatusFilter(null);
+                    setRecentOnly?.(false);
                     setRoleFilter(null);
                   }}
                   className="mt-2 px-3 py-1.5 rounded-lg bg-surface-subtle hover:bg-surface-hover text-foreground-subtle font-bold text-xs transition cursor-pointer"

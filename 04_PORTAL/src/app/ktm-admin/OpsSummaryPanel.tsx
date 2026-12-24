@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { RefreshCw, Users, TrendingUp, AlertCircle, ChevronDown, MessageCircle, BarChart2, CheckCircle2 } from "lucide-react";
+import { Skeleton } from "../../components/Feedback";
 
 // 管理画面「運営」タブ（2026-10-20）。Bot の定期実行の記録・週ごとの数字・最高ランクとメインレーンの分布。
 // 中身は /api/admin/ops-summary。スマホで見る前提で、表は列を絞り、分布は横棒で出す。
@@ -139,7 +140,36 @@ export default function OpsSummaryPanel() {
       </div>
 
       {error && <div className="p-3 rounded-xl border bg-danger-100 text-danger-700 border-danger-edge-soft text-sm">{error}</div>}
-      {loading && !data && <div className="text-sm text-muted-strong p-6 text-center">データを集計中…</div>}
+      {/* UX改善第3弾: 読み込み中はカード形スケルトン＋読み込み対象の説明文を表示し、止まって見えないようにする */}
+      {loading && !data && (
+        <div className="space-y-4" role="status" aria-busy="true" aria-label="運営データを読み込み中">
+          <p className="text-xs text-muted-strong flex items-center gap-2">
+            <RefreshCw className="h-3.5 w-3.5 animate-spin text-primary-600" />
+            運営データを集計中… 今週のアクティブ・新規定着率・要フォロー常連、参加者の動きなどを読み込んでいます。
+          </p>
+          {/* 健康状態サマリー3カードのプレースホルダー */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {['今週のアクティブ', '新規定着率（2回目参加）', '要フォロー常連'].map((label) => (
+              <div key={label} className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-2.5">
+                <div className="text-xs text-muted-strong font-bold">{label}</div>
+                <Skeleton className="h-8 w-24" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ))}
+          </div>
+          {/* 声かけ・参加者の動き2セクションのプレースホルダー */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {['最近顔を出していない常連さん', 'カスタム参加・辞退の動き'].map((label) => (
+              <section key={label} className="bg-surface border border-border rounded-2xl shadow-xs p-4 space-y-3">
+                <div className="text-sm font-black text-foreground">{label}</div>
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-5/6" />
+                <Skeleton className="h-3.5 w-4/6" />
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
 
       {data && (
         <>

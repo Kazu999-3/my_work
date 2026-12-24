@@ -145,6 +145,8 @@ export default function BalancerPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  // 最近参加（直近30日以内）だけに絞るクイックフィルター（状態フィルターと併用可、UX改善第3弾）
+  const [recentOnly, setRecentOnly] = useState(false);
   const [sortConfig, setSortConfig] = useState({ key: "no", direction: "asc" });
   const [selectedPlayer, setSelectedPlayer] = useState<BalancerPlayer | null>(null);
 
@@ -342,7 +344,7 @@ export default function BalancerPage() {
   const SortableHeader = makeSortableHeader(sortConfig, requestSort);
 
   // ★ グループ優先ソート（固定 > 通常参加 > 見学固定 > 不参加）→ フィルター（名前検索、希望ロール、アクティブ状態）
-  const filteredPlayers = filterPlayers(sortPlayers(players, sortConfig), { searchQuery, roleFilter, statusFilter });
+  const filteredPlayers = filterPlayers(sortPlayers(players, sortConfig), { searchQuery, roleFilter, statusFilter, recentOnly });
 
   if (loading && players.length === 0) {
     return (
@@ -619,9 +621,10 @@ export default function BalancerPage() {
         {/* 参加者リスト */}
         <PlayerListTable
           isAdmin={isAdmin} searchQuery={searchQuery} setSearchQuery={setSearchQuery} roleFilter={roleFilter} setRoleFilter={setRoleFilter}
-          statusFilter={statusFilter} setStatusFilter={setStatusFilter} setSelectedPlayer={setSelectedPlayer} flashingPlayerIds={flashingPlayerIds}
+          statusFilter={statusFilter} setStatusFilter={setStatusFilter} recentOnly={recentOnly} setRecentOnly={setRecentOnly}
+          sortConfig={sortConfig} setSortConfig={setSortConfig} setSelectedPlayer={setSelectedPlayer} flashingPlayerIds={flashingPlayerIds}
           getPlayerExperienceBadge={getPlayerExperienceBadge} handleInputChange={handleInputChange} SortableHeader={SortableHeader}
-          filteredPlayers={filteredPlayers}
+          filteredPlayers={filteredPlayers} allPlayers={players}
         />
 
         {/* ★ スティッキー下部クイックアクションバー */}

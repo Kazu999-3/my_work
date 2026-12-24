@@ -21,6 +21,11 @@ export function sortPlayers(players: any[], sortConfig: { key: string; direction
   return [...players].sort((a, b) => {
     const ga = getGroup(a), gb = getGroup(b);
     if (ga !== gb) return ga - gb;
+    // 名前順は日本語の読み順に近い localeCompare で比べる（単純な文字コード順だと漢字・かな混在で探しにくい）
+    if (sortConfig.key === 'name') {
+      const cmp = String(a.name || a.ign || '').localeCompare(String(b.name || b.ign || ''), 'ja');
+      return sortConfig.direction === 'asc' ? cmp : -cmp;
+    }
     let aVal = sortValue(a, sortConfig.key);
     let bVal = sortValue(b, sortConfig.key);
     const numericKeys = ["mmr", "no", "pity", "off_role_pity", "spectator_pity", "weight", "highest_rank", "primary_lane"];
@@ -31,8 +36,14 @@ export function sortPlayers(players: any[], sortConfig: { key: string; direction
   });
 }
 
-/** 名前検索・希望ロール・参加状態で絞り込む */
-export function filterPlayers(sortedPlayers: any[], { searchQuery, roleFilter, statusFilter }: { searchQuery: string; roleFilter: string | null; statusFilter: string | null }): any[] {
+/** 最近参加（直近30日以内）か。名簿APIの days_since_last_match（最終参加からの日数）で判定し、null/未定義は対象外 */
+export function isRecentPlayer(p: any): boolean {
+  const days = p?.days_since_last_match;
+  return typeof days === 'number' && Number.isFinite(days) && days >= 0 && days <= 30;
+}
+
+/** 名前検索・希望ロール・参加状態・最近参加で絞り込む（recentOnly は状態フィルターと併用可。statusFilter='recent' でも同じ判定） */
+export function filterPlayers(sortedPlayers: any[], { searchQuery, roleFilter, statusFilter, recentOnly }: { searchQuery: string; roleFilter: string | null; statusFilter: string | null; recentOnly?: boolean }): any[] {
   return sortedPlayers.filter(p => {
     if (!p) return false;
     const pName = (p.name || p.ign || '').toLowerCase();
@@ -47,7 +58,34 @@ export function filterPlayers(sortedPlayers: any[], { searchQuery, roleFilter, s
       if (statusFilter === 'active' && (!p.is_active || p.is_spectator_fixed)) return false;
       if (statusFilter === 'spectator' && !p.is_spectator_fixed) return false;
       if (statusFilter === 'inactive' && p.is_active) return false;
+      if (statusFilter === 'recent' && !isRecentPlayer(p)) return false;
     }
+    if (recentOnly && !isRecentPlayer(p)) return false;
     return true;
   });
+}
+
+/**
+ * 同名（表示名が重複する）プレイヤーの識別子を id → 識別子文字列 で返す。
+ * 別名（riot_id / Discord名 / ign など名簿が持つもの）を優先し、なければ No. を使う。
+ * 表示名と同じ別名は識別にならないので使わない。同名でない人はマップに入らない。
+ */
+export function duplicateNameIdentifiers(players: any[]): Map<any, string> {
+  const normalize = (v: any) => String(v ?? '').trim().toLowerCase();
+  const counts = new Map<string, number>();
+  for (const p of players || []) {
+    const key = normalize(p?.name || p?.ign);
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const result = new Map<any, string>();
+  for (const p of players || []) {
+    const displayName = String(p?.name || p?.ign || '').trim();
+    if (!displayName || (counts.get(normalize(displayName)) || 0) < 2) continue;
+    const aliases = [p.riot_id, p.riotId, p.discord_name, p.discordName, p.discord_username, p.ign];
+    const alias = aliases
+      .map((v: any) => String(v ?? '').trim())
+      .find((v: string) => v && normalize(v) !== normalize(displayName));
+    result.set(p.id, alias || (p.no != null ? `No.${p.no}` : `ID:${p.id}`));
+  }
+  return result;
 }
