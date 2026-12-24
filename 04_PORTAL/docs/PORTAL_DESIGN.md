@@ -4,7 +4,7 @@ status: experimenting
 source_type: empirical
 published_at: 2026-12-23
 captured_at: 2026-12-23
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 tags: [KTM, Portal, NextJS, Supabase, Architecture, Design, SSoT]
 ---
 
@@ -52,7 +52,7 @@ flowchart LR
 
     subgraph Portal["04_PORTAL (Next.js 16 App Router)"]
         Proxy["src/proxy.ts (/admin*, /api/admin*, /ktm-admin* のみ)"]
-        UI["18画面 (App Router UI)"]
+        UI["17画面 (App Router UI)"]
         API["Route Handlers (/api/*)"]
         Shared["src/shared/*.json (外部import禁止)"]
     end
@@ -95,7 +95,6 @@ flowchart LR
 | **Web Push** | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | ブラウザ可 | **必須** | ブラウザ側 Push 購読登録用 VAPID 公開鍵 |
 | **Web Push** | `VAPID_PRIVATE_KEY` | サーバー専用 | **必須** | `web-push` 配信署名用 VAPID 秘密鍵（`/api/push/send`） |
 | **Web Push** | `VAPID_SUBJECT` | サーバー専用 | 推奨 | VAPID サブジェクト（未設定時は `mailto:admin@ktm.local`） |
-| **試作** | `REPLAY_PATHS_VIEW_KEY` | サーバー専用 | 任意 | `/replay-paths` 合言葉認証（未設定時は既定文字列。機能自体が削除候補） |
 
 ---
 
@@ -121,19 +120,19 @@ flowchart TD
     MobileNav --> M4["マイページ (/mypage)"]
     MobileNav --> Drawer["メニュー (全機能ドロワー)"]
 
-    Layout --> Groups["画面グループ (全18画面)"]
+    Layout --> Groups["画面グループ (全17画面)"]
     Groups --> General["一般向け (13画面)"]
     Groups --> Admin["管理者向け (3画面)"]
-    Groups --> Auth["認証・試作 (2画面)"]
+    Groups --> Auth["認証 (1画面)"]
 
     General --> G1["/ , /mypage , /player , /player/[id]"]
     General --> G2["/balancer , /balancer/record , /history , /festival/pick"]
     General --> G3["/leaderboard , /casino , /casino/rules , /mentorship , /guide"]
     Admin --> A1["/ktm-admin , /ktm-admin/weekly-stats , /analyzer"]
-    Auth --> Au1["/login , /replay-paths (削除候補)"]
+    Auth --> Au1["/login"]
 ```
 
-### 2.2 全18画面一覧
+### 2.2 全17画面一覧
 
 | # | URL（ディレクトリ） | 区分 | 対象 | ナビグループ | 主な役割・仕様 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
@@ -151,10 +150,11 @@ flowchart TD
 | 12 | `/mentorship` | 一般 | 全員 | `social` / モバイル | 教えて先輩！掲示板（`MentorshipHubPanel`）。後輩・先輩プロフィール登録/検索、引き受け・相談申請、シークレットお見合い便回答、成立ペア管理、フォーラムスレッド作成、成長カルテ |
 | 13 | `/guide` | 一般 | 全員 | `help` | 総合使い方ガイド。クイックスタート・公式ルール＆特殊マッチ・Discord Bot使い方・ポータル機能ガイドの4タブ＋ヘッダー内Riot ID戦績検索 |
 | 14 | `/login` | 認証 | 管理者 | — | 管理認証ページ。**Discord管理者アカウントログイン専用**（パスワード入力欄は2026-10-19に廃止）。認証済みなら `returnTo`（既定 `/ktm-admin`）へ遷移 |
-| 15 | `/ktm-admin` | 管理者 | 管理者 | `admin` | コミュニティ管理ダッシュボード。5タブ（`players`: 名簿編集 / `history`: 戦績履歴・編集 / `onboarding`: 個別案内 / `ops`: 運営状況 / `paths`: 道筋・試作[削除候補]）＋別ページ `/ktm-admin/weekly-stats`・外部リンク（パイロット管制塔） |
+| 15 | `/ktm-admin` | 管理者 | 管理者 | `admin` | コミュニティ管理ダッシュボード。4タブ（`players`: 名簿編集 / `history`: 戦績履歴・編集 / `onboarding`: 個別案内 / `ops`: 運営状況）＋別ページ `/ktm-admin/weekly-stats`・外部リンク（パイロット管制塔） |
 | 16 | `/ktm-admin/weekly-stats` | 管理者 | 管理者 | `admin`（`/ktm-admin`内） | メンバー成績・MMR増減一覧。期間切替（1週間/2週間/1ヶ月/3ヶ月）、MMR増減順ソート、データなしメンバー非表示、非アクティブバッジ表示 |
 | 17 | `/analyzer` | 管理者 | 管理者 | `admin` | LoLディープアナライザー。Riot API（最大35試合）＋Gemini AIによる単体プレイヤー深掘り分析（4タブ：概要/チャンプ/セッション/心理）および2人直接比較モード（`PlayerCompareView`） |
-| 18 | `/replay-paths` | 試作 | 管理者/鍵保持者 | `admin` | リプレイ道筋マップ（専用キー認証 `ktm_replay_view_key`＋`ReplayPathsPanel`）。**不要・削除候補** |
+
+※ 試作機能 `/replay-paths`（および管理画面 `paths` タブ・`ReplayPathsPanel`・関連API）は 2026-12-24 に撤去済み（ルートは 404 / API は 410 Gone 化、物理ファイルはシェル解禁後削除）。
 
 ---
 
@@ -164,7 +164,7 @@ flowchart TD
 
 - **2帯制ロビー編成（`src/lib/balancer/tierBand.ts`）**: 代表MMR **`1450`** を境界に上位帯（`UPPER`）・下位帯（`LOWER`）を判定。
   - **格上繰り上げ（`tier_promotion_pref`）**: `mix_ok`（優先繰り上げ） / `fill_only`（既定・穴埋め時のみ） / `never`（上の帯NG：上位帯編成から厳格保護で除外）。
-  - **格下サポート（`allow_lower_support`）**: `src/lib/balancer/tierBand.ts` 冒頭仕様コメント（SPEC 10）では「責任者フラグ `allow_lower_support` ON の上位帯プレイヤーのみ可」と記載されている一方、実コード（`buildTierBandLobbies` の `supportCandidates`）では **`allow_lower_support` 設定に関係なく上位帯全員を中初級ベース卓の補充候補**としている。オフレーン制限（MMR `1450〜1549` は第1希望以外 `NON_PRIMARY`、MMR `1550` 以上は第1・第2希望以外の完全オフロール限定 `STRICT_OFFROLE`）は実装維持。仕様と実装の食い違いは第8.2節の未決事項として統一判断待ち。
+  - **格下サポート（2026-12-24 統一確定）**: フラグ（`allow_lower_support`）設定に関係なく **上位帯全員を中初級ベース卓の補充候補**（MMR昇順・Pity降順）とし、オフレーン制限（MMR `1450〜1549` は第1希望以外 `NON_PRIMARY`、MMR `1550` 以上は第1・第2希望以外の完全オフロール限定 `STRICT_OFFROLE`）を維持する。仕様コメント・UIフラグ（管理画面列・バランサーバッジ/トグル）・`forceOffroleForLowerBand`・Bot側判定をすべて現行仕様へ統一済み。
 - **公平チーム分け＆格差診断**: 参加10名〜100名（CPU保護上限）を受け付け、レーン別MMR最適化＋希望レーン考慮で複数提案を生成（`/api/balancer`）。対面格差 `GAP_THRESHOLD = 250` を超える外れ値を警告し、ハンデ参加時は計算上 `-150`（またはカスタム値）を差し引く。
 - **進行中試合連携＆結果記録（一体運用）**: 確定したチーム分けを `edge_tasks`（`task_type: 'balancer_pending'`、有効期限3時間）へ保存し、`/balancer/record?pending_id=...` とカジノ勝敗予想の両方へ自動連携する。記録画面はスクショのOCR自動解析と学習済みエイリアス同期（`/api/admin/ocr-aliases`）を備え、確定後は `/api/match/record` がバリデーション→MMR計算→DB永続化（二重記録防止シグネチャ付き）→コイン/ベット/JP精算→Discord Webhook・VCクリア・Push通知を一括実行し、`sessionStorage`（`ktm_last_match_result`）経由で `/balancer` へ直前結果サマリーを表示する。
 
@@ -200,7 +200,7 @@ flowchart TD
 
 - **チャンネル監視（`src/lib/onboardingChannels.ts`）**: メンバーごとのプライベート案内チャンネル（`🔒・{名前}-案内`）一覧を Discord API から取得し、`onboarding_channel_state` テーブルの `last_message_id` と差分比較する。変化したチャンネルのみ最新メッセージを取得することで API 負荷を最小化しつつ、本人発言の新着を検知して管理者へ Push 通知する。
 - **一斉連絡＆絞り込み（`OnboardingChannelsPanel.tsx`）**: 未読・要返信・未出場の新しい人（`newNoPlay`）・初参加して2回目がまだ（`firstTimeOnly`）・休眠常連・次回募集未参加/対面不足ロール等で絞り込み、定型文テンプレートから個別メンション付きで一斉送信できる。直近4日以内のカスタム募集案内（`last_custom_nudge_at`）を検知し再送を防止する。
-- **自己紹介取り込み**: `/api/onboarding/process-intro` により `#📝自己紹介` から未処理メンバーの名簿登録・ロール付与・個別案内部屋開通を実行可能（Botの `/welcome` 参加登録ボタンと併用中）。
+- **自己紹介取り込み（維持確定）**: `/api/onboarding/process-intro` により `#📝自己紹介` から未処理メンバーの名簿登録・ロール付与・個別案内部屋開通を実行可能。Botの `/welcome` 参加登録ボタン移行後もフォールバックとして残すことを確定済み（2026-12-24）。
 
 ### 3.7 Riotエラー修正（`/ktm-admin` 名簿タブ内 `RiotErrorPanel`）
 
@@ -241,7 +241,7 @@ flowchart LR
 | **認証** | `/api/auth/discord/callback` | `GET` | OAuth state | トークン交換・`ktm_players`照合/自動作成・`ktm_user_session`（管理者なら`admin_session`も）発行 |
 | **認証** | `/api/auth/me` | `GET` | `ktm_user_session` | 現在ログイン中ユーザーの最新残高・ランク・デイリー受取状況・管理者判定を返却 |
 | **認証** | `/api/auth/verify` | `POST` | 管理者Cookie / `x-cron-secret` | 管理者セッション有効性検証（`verifyAdminSession`） |
-| **認証** | `/api/auth/logout` | `POST` | なし | `ktm_user_session` Cookie破棄（※現行は `admin_session` を未破棄。第6.3節・第8.2節参照） |
+| **認証** | `/api/auth/logout` | `POST` | なし | `ktm_user_session` と `admin_session` の両Cookieを同時破棄（2026-12-24是正済み） |
 | **認証** | `/api/auth/login` | `POST` | — | **廃止済み（HTTP 410 Gone）**（パスワードログイン撤去） |
 | **バランサー** | `/api/balancer` | `POST` | なし（上限100名） | 参加者の帯別・レーン別MMR最適化チーム分け提案生成 |
 | **バランサー** | `/api/balancer/pending` | `GET` / `POST` | `POST`: ログイン/管理者 | 確定済み進行中チーム分けの保存・取得（`edge_tasks` 3時間TTL） |
@@ -272,13 +272,13 @@ flowchart LR
 | **管理・同期** | `/api/admin/ocr-aliases` | `GET` / `POST` | 管理者（`GET`/`POST`とも必須） | 試合結果スクショOCR用プレイヤー名エイリアス辞書同期（`proxy.ts`＋`verifyAdminSession`） |
 | **分析** | `/api/analyzer/deep-intel` | `POST` | 管理者 | 単体プレイヤーのRiot Match-V5＋Gemini深掘り分析 |
 | **分析** | `/api/analyzer/compare` | `POST` | 管理者 | 2人プレイヤー直接比較アナライザー |
-| **通知** | `/api/push/subscribe` | `POST` / `DELETE` | なし ※2 | Web Push購読情報の登録（scope和集合マージ）・解除 |
+| **通知** | `/api/push/subscribe` | `POST` / `DELETE` | `general`: なし / 非`general`（`admin`等）: 管理者 ※2 | Web Push購読情報の登録（scope和集合マージ）・解除 |
 | **通知** | `/api/push/send` | `POST` | 管理者 / `CRON_SECRET`（`Bearer` / `x-cron-secret`） | 全購読者または指定scopeへのWeb Push配信 |
 | **通知** | `/api/push/notify-admin` | `POST` | `x-bot-secret` | 外部ワーカー（`herald.py` 等）からの管理者通知登録＋Push配信＋エラー時Discord転送 |
 
 > **認証要件の注記**:
 > - **※1 `/api/admin/riot-sync` の `proxy.ts` との矛盾**: ルート内部（`src/app/api/admin/riot-sync/route.ts`）には `verifyAdminSession` 失敗時に `verifyBotSecretStrict`（`x-bot-secret`）へフォールバックする実装がある。しかし `/api/admin/*` は一次ゲート `src/proxy.ts` の `matcher` 対象であり、`proxy.ts` は `x-bot-secret` を許可していないため、Cookie または `x-cron-secret` を伴わない `x-bot-secret` 単独リクエストはルート到達前に **`proxy.ts` で 401 遮断**される（実態は管理者Cookie または `x-cron-secret` 必須。第6.2節・第8.2節参照）。
-> - **※2 `/api/push/subscribe` の `scope: "admin"` 登録条件**: 本APIは無認証であり、`scope` に `"admin"` を指定してもサーバー側で管理者権限を検証していない（詳細は第6.2節セキュリティ注記および第8.2節参照）。
+> - **※2 `/api/push/subscribe` の特権scope保護**: `scope` 未指定または `"general"` は無認証で購読可能だが、`"admin"` を含む `"general"` 以外の `scope` 指定時はサーバー側で `verifyAdminSession(req)` を必須化し、未認証時は `401` で拒否する（2026-12-24是正済み、第6.2節参照）。
 
 ---
 
@@ -377,13 +377,11 @@ erDiagram
 
 #### Web Push 購読（`/api/push/subscribe`）の `scope: "admin"` 登録条件
 
-> [!WARNING]
-> **UI表示制御のみ依存による管理者Push通知の傍受リスク**: `POST /api/push/subscribe`（`src/app/api/push/subscribe/route.ts`）は誰でも自分のブラウザを購読できる**無認証エンドポイント**であり、リクエストボディの `scope` を既存 `scopes` 配列へ和集合マージして `push_subscriptions` へ保存する。現行実装では **`scope: "admin"`（または `"general"` 以外の特権scope）が指定された場合でもサーバー側で管理者セッション検証（`verifyAdminSession` 等）を行っておらず**、`PushOptIn` ボタンを管理者ログイン時のみ表示する UI 制御にのみ依存している。このため、第三者が `POST /api/push/subscribe` へ直接 `scope: "admin"` を送信すると、以降の管理者向け Web Push 通知（個別案内チャンネル新着・エラーログ・外部ワーカー通知等）を受信できてしまうリスクがある（是正を第8.2節の未決事項へ計上）。
+`POST /api/push/subscribe`（`src/app/api/push/subscribe/route.ts`）はブラウザごとの Web Push 購読情報を `push_subscriptions` へ和集合マージ保存する。一般通知（`scope` 未指定または `"general"`）は無認証で購読可能だが、**`"admin"` を含む `"general"` 以外の特権 `scope` が指定された場合はサーバー側で `verifyAdminSession(req)` を必須検証**し、未認証リクエストは `401` で遮断する（2026-12-24是正済み）。
 
-### 6.3 ログアウト時の挙動（`admin_session` 未破棄）
+### 6.3 ログアウト時の挙動（`ktm_user_session`・`admin_session` 同時破棄）
 
-現行の `POST /api/auth/logout`（`src/app/api/auth/logout/route.ts`）は **`ktm_user_session` Cookie のみを削除**しており、管理者ログイン時に同時発行された **`admin_session` Cookie（有効期限7日間）を破棄していない**。
-このため、管理者がポータル上でログアウト操作を行っても、`admin_session` が有効期限内である限り `/ktm-admin` や管理者APIへのアクセス権限が残存する挙動となっている。共有端末利用時のリスクを含め、ログアウト時に `admin_session` も同時破棄すべきかの是正要否を第8.2節の未決事項（優先度：高〜中）へ計上している。
+`POST /api/auth/logout`（`src/app/api/auth/logout/route.ts`）は、一般ログインセッション（`ktm_user_session`）と管理者ログインセッション（`admin_session`）の両Cookieを `cookieStore.delete` および `maxAge: 0`（`httpOnly: true`, `sameSite: 'lax'`, 本番 `secure: true`, `path: '/'`）で同時破棄する（2026-12-24是正済み）。これにより、共有端末等で管理者がログアウトした後に管理権限が残存するリスクを解消している。
 
 ### 6.4 認証フロー図
 
@@ -435,12 +433,17 @@ sequenceDiagram
    - 理由：総当たり攻撃の入口を塞ぎパスワード運用負荷をなくすため。緊急時のみ `ADMIN_SESSION_SECRET` によるトークン手元生成で対応する。
 7. **`04_PORTAL` 外からの `import` を禁止し、`vercel.json` の `crons: []` を維持する**
    - 理由：Vercel Root Directory `04_PORTAL` での独立ビルド破綻を防ぎ、無料枠（Fluid Active CPU 4時間/月）の枯渇を恒久防止するため。
-8. **リプレイ道筋（`/replay-paths`・管理画面 `paths` タブ）は不要・削除候補とする**
-   - 理由：試作機能であり、最上位KPI（中初級者定着）に直結しないため。
-9. **個別案内（`onboarding` タブ）と Riotエラー修正（`RiotErrorPanel`）は必須機能として維持し、一括オート同期は復活させない**
-   - 理由：新規定着支援とRiot連携保守に直結する一方、全員一括同期はAPI負荷・障害切り分け困難のため個別/チャンク同期＋エラー修正に集約した。
+8. **リプレイ道筋（`/replay-paths`・`ReplayPathsPanel`・`paths`タブ・関連API）は撤去済み（2026-12-24）**
+   - 理由：試作機能であり、最上位KPI（中初級者定着）に直結しないため。サイドバー・管理タブ・パネル参照を撤去し、ルートは404・APIは410 Gone化済み（物理ファイルはシェル解禁後に削除）。
+9. **個別案内（`onboarding` タブ）・自己紹介取り込み（`/api/onboarding/process-intro`）・Riotエラー修正（`RiotErrorPanel`）は必須機能として維持し、一括オート同期は復活させない**
+   - 理由：新規定着支援とRiot連携保守に直結する。自己紹介取り込みは Bot `/welcome` 登録ボタンのフォールバックとして維持確定（2026-12-24）。一方、全員一括同期はAPI負荷・障害切り分け困難のため個別/チャンク同期＋エラー修正に集約した。
 10. **週間レポート自動配信は復活させず、`/ktm-admin/weekly-stats`（期間選択可能）で代替する**
     - 理由：運用判断により自動配信を停止済みのため。
+11. **格下サポート（中初級帯への上位補充）はフラグ関係なく上位帯全員を候補とし、オフレーン制限を維持する（2026-12-24 確定）**
+    - 捨てた案：`allow_lower_support` 責任者フラグ ON 限定への巻き戻し。
+    - 理由：現行の自動補充ロジックに合わせ、仕様コメント・UIトグル・`forceOffroleForLowerBand`・Bot側合同卓判定を統一することで仕様乖離と運用手間を排除。
+12. **Portal 側裏方ジョブ（`soloq-coach` / `soloq-history-sync` / `soloq-trends` / `freshness-check` / ワーカー通知 `/api/push/notify-admin`）は `05_PILOT` へ移設済み（2026-12-24 確定）**
+    - 理由：個人分析・知識鮮度・ワーカー通知の責務を `05_PILOT` へ完結させ、将来的な `04_PORTAL` 負荷・責務分離を完了するため（旧04ルートは移行互換のため残置）。
 
 ---
 
@@ -458,22 +461,18 @@ sequenceDiagram
 | **Supabase 主要テーブル名の棚卸し（Portal分）** | **主要14テーブルを確認（範囲限定・一部未網羅）**: 本書第5.1節にコア機能から直接確認した主要14テーブルを記載。ただし `mines_sessions`・`replay_paths`・`coach_analyses` 等の個別・補助テーブルは未網羅のため、全量棚卸しは第8.2節の未決事項（優先度高）へ継続 |
 | **Portal 側の定期実行（Vercel Cron）の有無** | **解消**: `04_PORTAL/vercel.json` は `"crons": []`。Vercel Cron は全廃済み（GitHub Actions `portal-weekly-crons.yml` 手動枠・Bot・`pg_cron` へ移設済み） |
 | **管理画面 `ops` タブ、`/analyzer`、`/festival/pick`、`/` の仕様詳細** | **解消**: 本書第2章・第3章に実コードベースの仕様・役割・主要APIを記載済み |
+| **SPEC 01 のファイルパス特定と設計書・実コード突合（2026-12-24）** | **解消**: 正本パスは [`04_PORTAL/docs/specs/01-numbers-and-labels-SPEC.md`](./specs/01-numbers-and-labels-SPEC.md)。全4課題とも実装済みを確認：①特典・単位は `src/lib/constants/rewards.ts` にSSoT定数化（`コイン` / 初期 `1000` / 教えて先輩初回 `500`）※軽微残存として `src/app/guide/tabs/GuidePortalTab.tsx` L167 に「カスタム勝利時+600ptへ爆増」の `pt` 表記が1箇所あり、②ロール表記は `src/lib/roleUtils.ts`（`normalizeRole`）で `JG` 統一済み、③`/history`（`MatchHistoryPanel.tsx`）は初期 `50件`・追加 `+50件` で整合済み、④チャンピオン総数は DataDragon `16.23.1` 準拠 **全173体**（`championMetadata.ts` に `Locke`・`Yunara`・`Zaahen` 収録済み） |
+| **ログアウト時 `admin_session` 同時破棄 ＆ `/api/push/subscribe` 管理者認証必須化（2026-12-24）** | **解消**: `/api/auth/logout` で `USER_SESSION_COOKIE` と `ADMIN_SESSION_COOKIE` を両方破棄するよう是正。`/api/push/subscribe` で `scope !== "general"` 時に `verifyAdminSession(req)` を必須化し未認証は `401` 拒否へ是正 |
+| **判断確定済み項目の反映（2026-12-24）** | **解消**: ①格下サポートを「フラグ関係なく上位帯全員候補・オフレーン制限維持」に仕様コメント・UI・Bot側まで統一、②自己紹介取り込みの維持確定を第7章へ記録、③リプレイ道筋のルート・メニュー・管理タブ・パネル撤去（404/410化、物理削除はシェル解禁後）、④裏方ジョブ4系統（`soloq-coach` / `soloq-history-sync` / `soloq-trends`・`freshness-check` / ワーカー通知 `/api/push/notify-admin`）の `05_PILOT` 移設完了 |
 
 ### 8.2 残存するPortal未決事項
 
 | 優先度 | 未決事項 | 確認・判断内容 |
 | :---: | :--- | :--- |
 | **高** | **Supabase 全テーブルの網羅棚卸し ＆ RLSポリシー・DDL一覧化** | 本書第5.1節はコア主要14テーブルの範囲限定記載であり、`mines_sessions`・`replay_paths`・`coach_analyses` 等の漏れがある。シェル解禁後に全 `.from(...)` と `supabase/migrations/` を機械走査し、全テーブル・RLS設定・インデックス定義を完全一覧化する |
-| **高** | **SPEC 01 の正確なファイルパス特定と記載内容の突合** | シェル禁止環境のため `04_PORTAL/docs/specs/` 配下のファイル一覧取得が未実施。数値・表記の正本である SPEC 01 への直接リンク付与と、本書記載仕様との整合突合を最優先で実施する |
-| **高〜中** | **ログアウト時（`/api/auth/logout`）の `admin_session` 未破棄の是正要否** | 現行 `/api/auth/logout` は `ktm_user_session` のみ破棄し、`admin_session`（有効期限7日間）が残存するため管理権限が継続する。ログアウト時に `admin_session` も同時破棄するよう是正するかの判断 |
-| **高〜中** | **`/api/push/subscribe` の `scope: "admin"` 登録に対するサーバー側管理者認証の追加** | 現行は UI 表示制御のみに依存し、`POST /api/push/subscribe` へ直接 `scope: "admin"` を送ると無認証で管理者向け Web Push 購読が成立する。`scope !== "general"`（特に `"admin"`）時に `verifyAdminSession` 必須化する是正判断 |
 | **中** | **`/api/admin/riot-sync` の `proxy.ts` と `x-bot-secret` フォールバックの矛盾解消** | ルート内には `verifyBotSecretStrict`（`x-bot-secret`）フォールバックがあるが、`proxy.ts` の `/api/admin/*` ゲートが `x-bot-secret` を通さず 401 遮断する。Bot から呼ぶ運用があるなら `proxy.ts` 許可またはパス移設、不要なら死にコード整理（および呼び出し元の `x-cron-secret` 統一）を判断 |
-| **中** | **格下サポート（`allow_lower_support`）の仕様と実装の統一** | `src/lib/balancer/tierBand.ts` の冒頭仕様コメント（SPEC 10）は「責任者フラグ `allow_lower_support` ON の上位帯のみ可」とする一方、実装（`buildTierBandLobbies`）はフラグに関係なく上位帯全員を中初級ベース卓の補充候補としている（オフレーン制限のみ維持）。実装をフラグ必須へ戻すか、仕様・コメント・UIフラグを現行実装へ統一するかの判断 |
-| **中** | **自己紹介取り込み（`/api/onboarding/process-intro`）の今後の扱い** | Bot の `/welcome` 参加登録ボタンへの移行後、管理画面の手動取り込みおよび定期チェックをフォールバックとして残すか廃止するかの判断 |
-| **低** | **リプレイ道筋（`/replay-paths`・`ReplayPathsPanel`・`paths`タブ）の削除時期** | 削除候補として確定済み。関連ルート・サイドバー項目・パネルの正式撤去タイミングの決定 |
-| **低** | **Portal 残存の裏方APIの `05_PILOT` 移設判断** | `TODO.md`「04の役目終了前に05へ移す裏方」記載の具体対象4件：①`soloq-coach-poll.yml` → `/api/cron/soloq-coach`、②`soloq-history-sync.yml` → `04_PORTAL` 側同期API、③旧 Vercel Cron 由来の `soloq-trends`・`freshness-check`、④外部ワーカー通知の送り先 `/api/push/notify-admin` について、移設時期と役割分担を決定 |
 | **低** | **主要APIの500エラー通知（`after()`化）の本番 `#エラーログ` 到達確認** | コード実装済みだが本番イベント発生時の到達実測待ち（`TODO.md` 連動） |
-| **低** | **カジノ・コイン供給バランス全体の見直し要否** | 総流通約7.5万枚・ジャックポット既存超過分の据え置き方針を維持するか改定するかの判断（`TODO.md` 連動） |
+| **低** | **カジノ・コイン供給バランス全体の見直し要否（保留）** | 総流通約7.5万枚・ジャックポット既存超過分の据え置き方針を維持するか改定するかの判断（`TODO.md` 連動・保留） |
 
 ---
 

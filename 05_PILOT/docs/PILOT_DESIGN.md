@@ -4,7 +4,7 @@ status: experimenting
 source_type: empirical
 published_at: 2026-12-23
 captured_at: 2026-12-23
-verified_at: 2026-12-23
+verified_at: 2026-12-24
 tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 ---
 
@@ -56,7 +56,7 @@ tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 ### 1.3 デプロイ・セキュリティヘッダ・必須環境変数
 
 - **デプロイ基盤**: Vercel プロジェクト `ktm-pilot`（Root Directory: `05_PILOT`、リージョン: `hnd1`、`05_PILOT/vercel.json`）。
-- **ビルド時前処理**: `prebuild` で `node scripts/compile_champions.mjs` を実行し、ローカルの `01_INTEL/tactics/` やマスター辞書から `src/data/champions_summary.json` 等を生成（**Supabase Egress 0MB 原則**によりビルド時の全件ダウンロードを禁止）。※事前生成済み `champions_summary.json` / `champions_detail_map.json` が存在する場合は冒頭の Zero Egress ガードで早期 `return` するため、末尾の `compileNoteDrafts()` は実行されず、`note_drafts.json` の更新には手動で `npm run compile:note` が必要（詳細は「9. 未決事項」）。
+- **ビルド時前処理**: `prebuild` で `node scripts/compile_champions.mjs` を実行し、ローカルの `01_INTEL/tactics/` やマスター辞書から `src/data/champions_summary.json` 等を生成（**Supabase Egress 0MB 原則**によりビルド時の全件ダウンロードを禁止）。2026-12-24 修正により、`main()` 冒頭（Zero Egress ガードの早期 `return` より前）でローカル完結の `compileNoteDrafts()` を毎回実行するため、事前生成済みキャッシュ存在時でも `src/data/note_drafts.json`・`public/data/note_drafts.json` が Egress 0MB のまま自動更新される。
 - **セキュリティヘッダ（`05_PILOT/next.config.mjs`）**: 全パス（`/:path*`）に `X-Frame-Options: SAMEORIGIN`、`Content-Security-Policy: frame-ancestors 'self'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin` を付与（`/overlay` は OBS ブラウザソース等で直接開くため影響なし）。
 - **主要環境変数（`03_SYSTEMS/docs/secrets-ledger.md` および実コード確認・値は非記載）**:
   - **認証・内部連携**: `PILOT_SECRET_TOKEN`（ログイン合言葉・Bearer認証）、`PILOT_SESSION_SECRET`（セッションCookie署名鍵）、`PILOT_DIGEST_SECRET`（`/api/digest` 生成トリガー認証）
@@ -160,7 +160,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | **トップ（チャンピオン辞典）** | `/` | `src/app/page.tsx` | 全173体チャンピオン一覧（初期ロール `JG`・お気に入り優先・エイリアス検索・ソート）と詳細4タブ（ビルド・対面相性・実戦バイブル・ライブラリ知見）、VS直接比較、対面相性チェッカー。クエリ: `?c=<ChampId>&t=build\|matchup\|bible\|library` |
 | 2 | **試合前ブリーフ** | `/pregame` | `src/app/pregame/page.tsx`<br/>`src/app/pregame/_pregame/PregameBriefClient.tsx` | JG専用設計の**試合前30秒版**。ライブ試合の自動検出（30秒間隔ポーリング・タブ非表示時停止）から対面要点3点・あなたのメモ・序盤クリア方針・3レーンガンク判断（高/中/低）・今の課題を1画面集約。クエリ: `?my=&enemy=` |
-| 3 | **AIコーチ・コックピット** | `/coach` | `src/app/coach/page.tsx` | 3タブ構成（**①試合前** `blueprint`＝詳細対策＆AI質問、**②試合後** `postgame`＝課題・自動振り返り・深層分析・詳細スコア・連敗集計、**③スタッツ分析** `analyzer`）。全機能無料・LLMボタン実行。クエリ: `?tab=blueprint\|postgame\|analyzer&my=&enemy=&lane=&matchId=`（旧 `matchup-memo`/`tempo`/`reflection` は `postgame` 互換） |
+| 3 | **AIコーチ・コックピット** | `/coach` | `src/app/coach/page.tsx` | 3タブ構成（**①試合前** `blueprint`＝詳細対策＆AI質問、**②試合後** `postgame`＝課題・自動振り返り・深層分析・詳細スコア、**③スタッツ分析** `analyzer`＝総合診断・推移・連敗別勝率＆連敗ストッパー・週間サマリー）。全機能無料・LLMボタン実行。クエリ: `?tab=blueprint\|postgame\|analyzer&my=&enemy=&lane=&matchId=`（旧 `matchup-memo`/`tempo`/`reflection` は `postgame` 互換） |
 | 4 | **マイプール対策** | `/mypool` | `src/app/mypool/page.tsx`<br/>`src/app/mypool/_mypool/MyPoolCountersClient.tsx` | メインJG固定6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）または辞典お気に入り連動（最大12体）の苦手対面トップ3（Lolalytics Emerald+ 勝率50.0%未満・80戦以上）に個人戦績・対面メモ・あなたのメモを重ね表示。`/pregame`・`/coach` へ直通 |
 | 5 | **攻略ライブラリ** | `/library` | `src/app/library/page.tsx` | YouTube・X・コーチングノートから収集・構造化した知見アーカイブ検索（初期レーン `JG`、20件＋もっと見る、カテゴリ・レーン・対面・チャンネル・ソート絞り込み、前日ダイジェスト `src/app/library/DailyDigestCard.tsx`、論理削除＆元に戻す）。クエリ: `?q=&id=&src=&lane=&channel=&matchup=` |
 | 6 | **レーン攻略バイブル** | `/lane-guides` | `src/app/lane-guides/page.tsx` | 6区分（`COMMON`/`TOP`/`JG`/`MID`/`ADC`/`SUP`）の章別アコーディオン攻略書（初期は第1章のみ展開、章内検索、重複章統合、該当なし行省略、下部折りたたみにAI最適化モーダル）。クエリ: `?lane=` |
@@ -233,7 +233,7 @@ flowchart LR
 - **実装**: `src/lib/missionLoop.ts`・`src/app/api/coach/mission/route.ts`・`src/app/coach/MissionCard.tsx`。
 - **設計思想**: AI不使用。Match-V5 の試合詳細のみで測れる **6指標**（`deaths`, `cs_per_min`, `vision_per_min`, `control_wards_bought`, `kill_participation`, `damage_share`）を対象に、同ロールの直近平均と目標ランク平均（Supabase RPC `rank_benchmark_averages`）の**中間値（段階ステップ目標）**を1件だけ設定。
 - **サイクル仕様**:
-  - `REMAKE_SEC = 300`（実コード上は300秒＝5分未満を判定除外。ただしコメント上は「3分未満」と食い違っているため仕様確認を「9. 未決事項」へ計上）。同ロールの直近試合が `MIN_MATCHES = 3` 未満の場合は作成しない。
+  - `REMAKE_SEC = 300`（5分＝300秒未満の試合をリメイク・極端な早期終了として判定除外。2026-12-24 仕様確定・コメント統一済み）。同ロールの直近試合が `MIN_MATCHES = 3` 未満の場合は作成しない。
   - `MASTERY_STREAK = 2`（同じ指標を2回連続達成で次の指標へ進む）、`GIVE_UP_STREAK = 3`（3回連続未達で別指標へ退避）。手動スキップ（`POST { action: 'skip' }`）や振り返り根拠紐づけ（`POST { action: 'attach_evidence' }`）にも対応。
   - 効果測定: 課題設定時 `baseline` と実測 `actual` の改善幅 `effect_delta` および `evaluateMissionBeforeAfter`（意識前後の平均比較）を算出・表示。
   - `src/lib/nextMatchRule.ts`: 試合後処方箋・振り返りからピン留めした1行ルールを `localStorage['pilot_next_match_rule_v1']` とクラウド `ktm_settings['pilot_next_match_rule']` に同期し、`/pregame`・`/overlay` へ引き継ぐ。
@@ -289,17 +289,17 @@ flowchart LR
   - 右上: 対面の傾向（試合開始時に `/api/lol/habit-radar` から直近5試合実測の初手ワード・1stリコールを1回のみ取得。実測なしの時は定石タイマーのみ表示し推測はしない）、`M` キーで極小ミニモード切替、オブジェクト（ドラゴン/バロン）カウントダウン・フラッシュ/ワード手動タイマー・敵JGトラッカー。
   - 試合外待機画面: 状態色点凡例（試合中/待機/未接続）とサンプルHUDプレビュー表示トグル。
 
-### 3.9 連敗集計（`src/lib/lossStreakStats.ts`・`/api/soloq/loss-streak`・`src/app/coach/MySoloQDashboard.tsx`）
+### 3.9 連敗集計（`src/lib/lossStreakStats.ts`・`/api/soloq/loss-streak`・`src/app/coach/LossStreakStatsCard.tsx`）
 
 - **集計ロジック（`src/lib/lossStreakStats.ts`）**:
   - `soloq_match_history` から対象 PUUID の試合履歴を最大5,000件ページング取得。
   - **同一セッション定義**: 純粋関数 `src/lib/lossStreakStats.ts` は前試合終了（`game_end_timestamp` または `start + game_duration`、無ければ `start`）から次試合開始までが **3時間以内（`DEFAULT_MAX_GAP_HOURS = 3`）** を同一セッションとみなす。間隔を超えると連敗数・セッション敗数・直近3試合履歴をリセット。
     - ※ **現行APIの実挙動注記**: `GET /api/soloq/loss-streak`（`src/app/api/soloq/loss-streak/route.ts`）は `soloq_match_history` から `game_start_timestamp, win` のみを取得して `calculateLossStreakStats` へ渡しているため、**現行APIのセッション判定は実質 `start` 基準（前試合開始〜次試合開始が3時間以内）**となっている。
   - **算出条件（全8条件）**: `after1Loss`（1敗直後）、`after2Losses`（2連敗直後）、`after3PlusLosses`（3連敗以上直後）、`notAfter2Losses`（2連敗直後以外）、`sessionAfter1Loss` / `sessionAfter2Losses` / `sessionAfter3Losses`（セッション内通算1〜3敗直後・連敗不問）、`afterLWL`（負け→勝ち→負け直後）。
-- **UI表示（`src/app/coach/MySoloQDashboard.tsx`）**:
+- **UI表示（`src/app/coach/LossStreakStatsCard.tsx` → `StatsAnalyzerTab.tsx` 常設）**:
+  - 2026-12-24 に旧自己記録折りたたみ（`MySoloQDashboard.tsx`）から独立切り出しし、**`/coach?tab=analyzer`（スタッツ分析タブ）へ常時表示で移設完了**。
   - 「同一セッション内の連敗別勝率（95%信頼区間）」カードに、実測試合数と Wilson 95%信頼区間を `勝率43.4%（76試合、幅33〜55%）` 形式で表示（0試合時は「データなし（0試合）」）。
   - 併せて Riot API 直近20戦から実連敗数を検出し、2連敗で15分／3連敗以上で30分のクールダウンタイマー付き連敗ストッパー警告を表示。
-  - ※ 現状、`src/app/coach/MySoloQDashboard.tsx` は `src/app/coach/PostGameTab.tsx` 最下部の初期折りたたみ「過去の自己記録履歴（2026-08-25以前）」内に配置されており、現役の連敗集計UIの配置見直しは「9. 未決事項」で管理する。
 
 ---
 
@@ -358,7 +358,7 @@ flowchart LR
 | **JG相対指標・事故検知**<br/>`src/lib/postgameJgMetrics.ts`<br/>`src/lib/trollDetector.ts` | 15分 FORESTER 勝利ボーダー | 敵JG比 `KP > 0` かつ `Death < 0` | 実証勝率 `74.39%` ボーダー（10分CS維持目標 `72 CS`、1周目S `<= 2:45`・A `<= 2:55`） |
 | | VODピンポイント抽出 | オブジェクト前後 `±4秒` デス / キル後 `30秒` 確保 | Lv9未満キル後60秒で自CS `<= 1` かつ敵CS `>= 4` をファームロス検出 |
 | | 味方事故マッチ検知（Severe） | 靴 `>= 2足` / 同素材 `>= 4個` / 15分超Lv `<= 6` / 非SUP与ダメ `< 1200`＆KP `<= 10%` / `>= 10`デス＆`>= 0.55`/分＆KP `<= 20%` / `0-1`キル`>= 12`デス＆KP `<= 15%` | 不可抗力試合としてメンタル保護判定 |
-| **ミッション・VOD・連敗**<br/>`src/lib/missionLoop.ts`<br/>`src/lib/vodChunker.ts`<br/>`src/lib/lossStreakStats.ts` | ミッション判定定数 | `MIN_MATCHES=3` / `MASTERY_STREAK=2` / `GIVE_UP_STREAK=3` / `REMAKE_SEC=300` | 目標値は `baseline` と目標ランク平均の中間（`REMAKE_SEC` は `src/app/api/coach/mission/route.ts` 定義・コメント3分との差異は未決） |
+| **ミッション・VOD・連敗**<br/>`src/lib/missionLoop.ts`<br/>`src/lib/vodChunker.ts`<br/>`src/lib/lossStreakStats.ts` | ミッション判定定数 | `MIN_MATCHES=3` / `MASTERY_STREAK=2` / `GIVE_UP_STREAK=3` / `REMAKE_SEC=300` | 目標値は `baseline` と目標ランク平均の中間（`REMAKE_SEC=300`＝5分未満除外を正として確定） |
 | | VODチャンク・予算上限 | `30分(1800s)` / 重複 `±2分(120s)` / 上限 `4チャンク` / 短尺閾値 `1時間(3600s)` | 1チャンク上限 `24,000字`、境界重複照合 `120秒`（フォールバック `60秒`） |
 | | 連敗セッション間隔 | `DEFAULT_MAX_GAP_HOURS = 3`（3時間） | 純粋関数は前試合終了〜次試合開始3時間以内を同一セッション判定（※現行 `GET /api/soloq/loss-streak` は `game_start_timestamp, win` のみ取得のため `start` 基準で判定） |
 
@@ -367,13 +367,13 @@ flowchart LR
 - **採用方式**: 連敗別勝率（`lossStreakStats.ts`）では正規近似ではなく **95%信頼区間（Wilson score interval、$z = 1.96$）** を採用する。
   - 採用理由: サンプル数が少ない条件（数試合〜数十試合）や勝率 0% / 100% の境界でも区間が `[0, 100]` に安全に収まり、母数不足による早計な判断（過剰解釈）を防止できるため。
 - **計算・返却仕様**: `ConditionWinRate` は `{ games, wins, winRate, ciLow, ciHigh }` を小数点第1位まで保持し、`games === 0` の場合は `winRate / ciLow / ciHigh` すべて `null` を返す（0%と補完しない）。
-- **UI表示形式（`src/app/coach/MySoloQDashboard.tsx`）**: `ciLow` / `ciHigh` を整数丸めし、`勝率43.4%（76試合、幅33〜55%）` の形式で表示。0試合時は `データなし（0試合）` と明記する。
+- **UI表示形式（`src/app/coach/LossStreakStatsCard.tsx`）**: `ciLow` / `ciHigh` を整数丸めし、`勝率43.4%（76試合、幅33〜55%）` の形式で表示。0試合時は `データなし（0試合）` と明記する。
 
 ---
 
 ## 5. API一覧（主要なもの）
 
-すべての API は特記なき限り `src/proxy.ts` により保護される。`Bearer可` 列に `✅` がある11パスは `proxy.ts` の `BEARER_ALLOWED_PATHS` に登録されており、`PILOT_SECRET_TOKEN` または `SUPABASE_SERVICE_ROLE_KEY` の Bearer 認証で自動化（GitHub Actions / スクリプト）から呼出可能。
+すべての API は特記なき限り `src/proxy.ts` により保護される。`Bearer可` 列に `✅` がある14パスは `proxy.ts` の `BEARER_ALLOWED_PATHS` に登録されており、`PILOT_SECRET_TOKEN`・`CRON_SECRET`・`SUPABASE_SERVICE_ROLE_KEY` のいずれかの Bearer 認証で自動化（GitHub Actions / Bot / スクリプト）から呼出可能（`/api/push/notify-admin` は移行互換で `x-bot-secret` も許可）。
 
 ※ シェル禁止制約により全ディレクトリ機械走査は未実施のため、以下は実コードから直接確認した主要 API である（未確認の細部補助 API は「9. 未決事項」へ記載）。
 
@@ -394,7 +394,9 @@ flowchart LR
 | `/api/lol/postgame-deep-analytics` | `GET` | セッション必須 | 直近6試合一覧＋選択1試合の深層分析（15分対面比較、テンポ、JG相対指標、What-If、ファイト検証、事故マッチ検知、接続率、オブジェクト争奪可否）<br/>入力: Query `?summoner=<名前#タグ>`（または `?puuid=`）`&matchId=`（任意） |
 | `/api/coach/reviews` | `POST` | セッション必須 | 自動振り返りの履歴取得（`mode: 'history'`・DB読込のみ）、傾向分析（`mode: 'trends'`・Gemini実行）、単試合再生成（`mode: 'regenerate'`）<br/>入力: JSON `{ mode: 'history'\|'trends'\|'regenerate', summoner, limit?, matchId? }` |
 | `/api/coach/mission` | `GET` / `POST` | セッション必須 | 1試合1課題の自動判定・次課題生成（`GET`）、スキップ・根拠紐づけ（`POST`）<br/>入力: GET=Query `?riotId=`（省略時環境変数） / POST=JSON `{ action: 'skip'\|'attach_evidence', riotId?, sourceType?, evidenceSummary?, evidenceRef?, actionRule? }` |
-| `/api/cron/soloq-coach` | `GET` | セッション / **Bearer可 ✅** | ソロQ・フレックス・対象ノーマルの新着試合自動振り返り生成＋ベル通知起票（時間予算240秒）<br/>入力: なし（`ktm_settings['pilot_profile']` 優先、未設定時は環境変数 `RIOT_GAME_NAME`/`RIOT_TAG_LINE`・`COACH_NORMAL_RIOT_IDS` 参照） |
+| `/api/cron/soloq-coach` | `GET` | セッション / **Bearer可 ✅** | ソロQ・フレックス・対象ノーマルの新着試合自動振り返り生成＋ベル通知起票（時間予算240秒、Bot `runCoachDailyJob`・`soloq-coach-poll.yml` から呼出）<br/>入力: なし（`ktm_settings['pilot_profile']` 優先、未設定時は環境変数 `RIOT_GAME_NAME`/`RIOT_TAG_LINE`・`COACH_NORMAL_RIOT_IDS` 参照） |
+| `/api/cron/soloq-trends` | `GET` | セッション / **Bearer可 ✅** | 週次ソロQ傾向集計（2026-12-24 04_PORTAL から移設、`coachTrends.ts`＋`geminiClient.ts` 利用、`portal-weekly-crons.yml` から呼出）<br/>入力: なし |
+| `/api/cron/freshness-check` | `GET` | セッション / **Bearer可 ✅** | ナレッジ7テーブル鮮度監視＆`dict_fact_check_queue` 滞留検知アラート（2026-12-24 04_PORTAL から移設、`portal-weekly-crons.yml` から呼出）<br/>入力: なし |
 | `/api/soloq/history-sync` | `POST` | セッション / **Bearer可 ✅** | `soloq_match_history` への遡及バックフィル（20件チャンク・最大300件・429中断再開対応）<br/>入力: JSON `{ offset?, riotId? }`（省略時は Query `?riotId=` → `pilot_profile` → 環境変数） |
 | `/api/soloq/loss-streak` | `GET` | セッション必須 | `soloq_match_history`（最大5,000件）から同一セッション連敗別勝率＋95%信頼区間（Wilson）を算出（※現行実装は `game_start_timestamp, win` のみ取得のためセッション判定は `start` 基準）<br/>入力: Query `?riotId=<名前#タグ>`（省略時環境変数） |
 | `/api/soloq/reflections` | `GET` / `POST` | セッション必須 | 振り返り記録の取得・保存、および自動振り返りからの「ひとことメモ」専用追記（`memoOnly: true` → `matchup_sentinel` 同期）<br/>入力: GET=Query `?matchId=` または `?limit=` / POST=JSON `{ champion, memoOnly?, enemyChampion?, matchupMemo?, matchId?, win?, laneResult?, mentalRating?, reflectionNote?, nextFocusPoint? }` |
@@ -427,13 +429,14 @@ flowchart LR
 | `/api/note` | `GET` | セッション必須 | `public/data/note_drafts.json` からの note 下書き一覧返却<br/>入力: なし |
 | `/api/overlay/live-client-data` | `GET` | セッション必須 | ローカル LoL クライアント（`127.0.0.1:2999`）の実況データ取得・整形<br/>入力: なし（サーバーがローカルクライアントへ直接問合せ） |
 | `/api/overlay/heartbeat` | `POST` | セッション必須 | HUD稼働中ハートビートを `edge_tasks`（`…0006`）へ upsert<br/>入力: JSON `{ version?, inGame?, ... }`（任意） |
-| `/api/system/status` | `GET` | セッション必須 | ナビ稼働バッジ用：PCワーカー（`…0005`）＆HUD（`…0006`）の死活返却（※`hud.lastSeenIso` 誤参照は「9. 未決事項」）<br/>入力: なし |
+| `/api/system/status` | `GET` | セッション必須 | ナビ稼働バッジ用：PCワーカー（`…0005`）＆HUD（`…0006`）の死活・`lastSeenIso` 返却（2026-12-24 `hud.lastSeenIso` の `workerRow` 誤参照を `hudRow` へ修正済み）<br/>入力: なし |
 | `/api/admin/ops-dashboard` | `GET` | セッション必須 | 運用ダッシュボード用の実測統計一括集計（ワーカー・タスク・辞典鮮度・ロールカバー率・未承認件数・Loop監視）<br/>入力: なし |
 | `/api/admin/dict-health` | `GET` | セッション必須 | 正本173体基準の辞典鮮度集計・異常行検出・優先確認トップ10（補助ルート `/detail`・`/verify` あり）<br/>入力: なし |
 | `/api/admin/dict-maintenance` | `GET` / `POST` | セッション必須 | 単一チャンピオンの教本・基本戦術・ロール・改定履歴の取得（`GET`）、および教本/基本戦術保存・ロールバック（`POST`）。※ロール保存は `/api/champions/roles` を使用<br/>入力: GET=Query `?champion=<ChampId>` / POST=JSON `{ action: 'save_global'\|'save_facts'\|'rollback', champion, title?, strategy?, strengths?, ..., revision_id? }` |
 | `/api/champions/roles` | `GET` / `POST` | セッション必須 | チャンピオン所属ロール（`champion_lane_roles` 優先＋`src/data/custom_roles.json` 同期）の取得・保存。`/admin/dict-maintenance` のロール保存タブおよび辞典ロール更新で使用（`BOT → ADC` 正規化）<br/>入力: GET=なし / POST=JSON `{ champion, roles[] }` または `{ bulk: Record<string, string[]> }` |
 | `/api/admin/tasks/auto-retry` / `retry-all` | `POST` | `auto-retry` は **Bearer可 ✅** | 失敗タスクの自動/一括再起票<br/>入力: `auto-retry`=JSON `{ limit? }` / `retry-all`=JSON `{ ids[] }` |
 | `/api/admin/notify` | `POST` | セッション / **Bearer可 ✅** | 管理者通知送信（Discord Webhook 直結、未設定時は旧04フォールバック）<br/>入力: JSON `{ body`（または `message`）`, app?, title?, worst?, color?, counts? }` |
+| `/api/push/notify-admin` | `POST` | セッション / **Bearer可 ✅** / `x-bot-secret` | 外部ワーカー（`edge_cloud_worker.py` / `herald.py`）からの管理者通知登録（`admin_notifications`＋エラー時 `DISCORD_PILOT_WEBHOOK_URL` 転送。2026-12-24 04_PORTAL から移設）<br/>入力: JSON `{ type, title, body?, url?, data?, level? }` |
 
 ---
 
@@ -497,7 +500,7 @@ flowchart LR
 ```
 
 - **Supabase Egress 0MB 原則の実装**:
-  - ビルド（`prebuild`）ではローカルの `01_INTEL/`・`02_FACTORY/` から静的 JSON（`src/data/*.json` および `public/data/note_drafts.json`）を生成し、Supabase からの巨大データ全件ダウンロードを禁止（※事前生成済みキャッシュ存在時は `compile_champions.mjs` が早期 `return` するため、`note_drafts.json` 再生成の挙動は「9. 未決事項」参照）。
+  - ビルド（`prebuild`）ではローカルの `01_INTEL/`・`02_FACTORY/` から静的 JSON（`src/data/*.json` および `public/data/note_drafts.json`）を生成し、Supabase からの巨大データ全件ダウンロードを禁止（`compile_champions.mjs` は Zero Egress 早期 `return` 前にローカル完結の `compileNoteDrafts()` を実行するため、`note_drafts.json` は常に最新化される）。
   - 一覧API（`/api/library`, `/api/knowledge/review`, `/api/youtube/queue`）では本文全列取得を避け、オンデマンド詳細取得＋サーバーメモリキャッシュ（3秒〜1時間）＋PostgREST 1,000件上限回避ページングを徹底。
   - 画面側の定期ポーリングは `src/lib/useVisiblePolling.ts`（タブ表示中のみ実行）を使用し、Vercel Fluid Active CPU と Supabase ログ消費を抑制。
 
@@ -521,7 +524,8 @@ flowchart LR
 ### 7.1 保護境界（`src/proxy.ts`）
 
 - `05_PILOT` は個人用コックピットだが本番URLが公開されており、API が `SUPABASE_SERVICE_ROLE_KEY` で DB を更新できるため、**`src/proxy.ts` が全ページ・全APIを一括保護**する。
-- **除外パス（`matcher` 対象外）**: `/login`、`/tools/*`（静的ツール）、`/api/auth/*`、`/_next/static`、`/_next/image`、`favicon.ico`、`icon.png`、`/icons/*`、`manifest.webmanifest`、`robots.txt`。
+- **除外パス（`matcher` 対象外）**: `/login`、`/tools/*`（旧静的ツール用除外残骸 ※下記注記参照）、`/api/auth/*`、`/_next/static`、`/_next/image`、`favicon.ico`、`icon.png`、`/icons/*`、`manifest.webmanifest`、`robots.txt`。
+  - **※ `/tools/*` 棚卸し結果（2026-12-24）**: `02_FACTORY/DAILY_LOG.md`（2026-11-15「転職管理トラッカーの完全削除 ＆ 参照解除」）の記録により、本除外は過去に配置していた `05_PILOT/public/tools/career-tracker.html` のための設定であり、同ファイルは 2026-11-15 に完全削除済み。`05_PILOT` 側の主要候補パス（`public/tools/*`・`src/app/tools/page.tsx`）不在およびナビ・管理画面からの参照ゼロを確認済み（`public/tools/logic-simulator.html` は別アプリ `04_PORTAL` 配下にのみ存在）。シェル解禁後に `find 05_PILOT -path '*/tools*'` で0件を機械確認した上で `src/proxy.ts` から `/tools/` 除外を撤去する方針。
 - **ルート側独自制御**: `/api/digest` のみ `proxy.ts` を通過させ、保存済み返却は公開・未生成時の生成トリガーのみ `x-digest-secret: PILOT_DIGEST_SECRET` または Bearer で検証。
 
 ### 7.2 認証フロー（Cookieセッション / ブックマークリンク / 自動化Bearer）
@@ -604,12 +608,16 @@ sequenceDiagram
    - 理由：ローディング中の30秒確認と試合前のじっくり研究では求められる情報密度が異なるため。また手動自己記録は記録漏れで実戦績とズレるため、自動振り返り＋ひとことメモへ一本化した（2026-08-25以前のデータは折りたたみ履歴として保持）。
 9. **日常4画面の固定ナビ集約（SPEC 53 / 54）**
    - 日常導線は「辞典・ブリーフ・コーチ・マイプール」の4画面に絞り、ライブラリ・レーンガイド・管理系は「その他」配下へ集約する。
+10. **`REMAKE_SEC` は 5分（300秒）を正とし、連敗集計UIはスタッツ分析タブ（`/coach?tab=analyzer`）に常設する（2026-12-24 確定）**
+    - 理由：極端な早期終了を含めて300秒未満をミッション判定から除外する実装を正としてコメントを統一。また現役の連敗別勝率（95%信頼区間）と連敗ストッパーは旧自己記録折りたたみから `LossStreakStatsCard.tsx` として分離・移設し、分析時にすぐ参照可能にした。
+11. **ポータル側裏方ジョブ（`soloq-coach` / `soloq-history-sync` / `soloq-trends` / `freshness-check` / ワーカー通知 `/api/push/notify-admin`）を `05_PILOT` へ完全移設（2026-12-24 確定）**
+    - 理由：個人分析・知識鮮度・ワーカー通知を `05_PILOT` 完結に集約し、`04_PORTAL` との責務境界を明確化。
 
 ---
 
 ## 9. 未決事項
 
-本設計書作成時点（2026-12-23）で未実施・未検証・未確定の項目。推測で埋めず優先度付きで管理する。
+本設計書更新時点（2026-12-24）で未実施・未検証・未確定の項目。推測で埋めず優先度付きで管理する（2026-12-24 解消済み：`/api/system/status` の `hud.lastSeenIso` 誤参照修正、`prebuild` 時 `compile_champions.mjs` の `note_drafts.json` 未生成修正、`/tools/*` 由来特定と棚卸し、`REMAKE_SEC = 300`（5分）確定、連敗集計UIのスタッツ分析タブ移設、ポータル側裏方ジョブの `05_PILOT` 移設）。
 
 | 優先度 | 未決事項 | 現状・確認・対応内容 |
 | :--- | :--- | :--- |
@@ -617,15 +625,10 @@ sequenceDiagram
 | **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: Supabase テーブル永続化、試合後の実試合タグ（`situation_tag` / `timePhase`）との厳格AND自動突合、`src/app/coach/MissionCard.tsx` への1クリックピン留め連動<br/>・**3a-3**: 試合前30秒チェック・辞典での重複集約（根拠 `MM:SS` 追記）の本番データ接続<br/>・**3a-4**: 評価ログ30〜50件蓄積後の品質ゲート閾値逆流自動化、およびオーバーレイ向け軽量エンドポイント/キャッシュ仕様確定 |
 | **高** | **効果測定（先行指標・遅行指標）の運用検証** | 1クリック評価（`helpful` / `known` / `miss`）のDB永続化と、ピン留め前後5〜10試合の同 `situation_tag` 再発率比較、および `evaluateMissionBeforeAfter` による実戦改善効果の計測・検証が未完了。 |
 | **高** | **オーバーレイ（`/overlay`）の試合中実機表示確認** | 透過HUD画面・`/api/overlay/live-client-data`・`/api/overlay/heartbeat`・1行ミッション表示（`src/lib/overlayMission.ts`）のコードは実装済みだが、**実際の LoL 試合中における実機描画・`127.0.0.1:2999` 接続・透過/最前面表示・視認性の動作確認が未確認**。 |
-| **高** | **単体テスト・型チェックの実行検証（シェル解禁後）** | シェル禁止制約下で追加・修正された `src/lib/lossStreakStats.ts`（Wilson信頼区間）、`src/app/coach/MySoloQDashboard.tsx`、`src/lib/vodPipeline.ts`、`src/lib/vodPhase2.ts`、`src/lib/knowledgeCard.ts`、`src/lib/overlayMission.ts` について `cd 05_PILOT && npm test && npx tsc --noEmit` の実測確認が必要。 |
-| **中** | **`/api/system/status` の `hud.lastSeenIso` 誤参照（不具合確定）** | `src/app/api/system/status/route.ts` で `hud.lastSeenIso` が本来 `hudRow?.updated_at` のところ `workerRow?.updated_at` を誤参照している（`active`・`lastSeenSec` は正常かつ `src/components/SystemStatusBadge.tsx` は `lastSeenSec` のみ参照のため現状UI破綻は未顕在化）。`hudRow?.updated_at || null` へ修正が必要。 |
-| **中** | **`REMAKE_SEC` 仕様の確定（コメント3分 vs 実装300秒）** | `src/app/api/coach/mission/route.ts` のコメントは「3分未満（リメイク）除外」だが実定数は `REMAKE_SEC = 300`（5分）。LoL 標準リメイク基準の180秒（3分）へ変更するか、早期投了込み300秒（5分）を正としてコメントを直すか要確定。 |
-| **中** | **連敗集計UI（`src/app/coach/MySoloQDashboard.tsx`）の配置見直し** | 現役の「同一セッション内の連敗別勝率（95%信頼区間）」および連敗ストッパー警告が、`src/app/coach/PostGameTab.tsx` 最下部の初期折りたたみ「過去の自己記録履歴（2026-08-25以前）」内に埋もれている。`/coach?tab=postgame` 常時表示または `/coach?tab=analyzer` へ独立移設するか要判断。 |
-| **中** | **`prebuild` 時の `note_drafts.json` 未生成問題** | `scripts/compile_champions.mjs` の Zero Egress ガード（事前生成済み `champions_summary.json` / `champions_detail_map.json` 存在時の早期 `return`）により末尾の `compileNoteDrafts()` が呼ばれない。早期 `return` 前に実行するか `prebuild` へ分離するか要方針決定。 |
-| **中** | **`/tools/*`（認証除外パス）の棚卸し** | `src/proxy.ts` で `/tools/*` が認証除外（未認証で外部公開）されているが、シェル禁止制約により `public/tools/`・`src/app/tools/` 等の配置ファイル実体を確認できていない。シェル解禁後に全量棚卸しし、不要または公開不適切なら認証除外を撤去する。 |
+| **高** | **単体テスト・型チェックの実行検証（シェル解禁後）** | シェル禁止制約下で追加・修正された `src/lib/lossStreakStats.ts`（Wilson信頼区間）、`src/app/coach/LossStreakStatsCard.tsx`、`src/app/coach/StatsAnalyzerTab.tsx`、`src/app/coach/MySoloQDashboard.tsx`、`src/lib/vodPipeline.ts`、`src/lib/vodPhase2.ts`、`src/lib/knowledgeCard.ts`、`src/lib/overlayMission.ts`、`src/app/api/cron/freshness-check/route.ts`、`src/app/api/cron/soloq-trends/route.ts`、`src/app/api/push/notify-admin/route.ts` について `cd 05_PILOT && npm test && npx tsc --noEmit` の実測確認が必要。 |
+| **中** | **`src/proxy.ts` の `/tools/*` 認証除外撤去（機械確認後）** | 2026-12-24 棚卸しにより、2026-11-15 削除済みの旧 `05_PILOT/public/tools/career-tracker.html` の除外残骸であり現行参照ゼロを確認済み（`logic-simulator.html` は `04_PORTAL` 側）。シェル解禁後に `find 05_PILOT -path '*/tools*'` で0件を機械証明した上で `src/proxy.ts`（L30-33・`matcher`）から `/tools/` 除外を撤去する。 |
 | **中** | **YouTube OAuth 認証設定 ＆ 終端エラー114件の自動クローズ** | ユーザー作業待ち（Google Cloud OAuth設定 → ローカル取得 → Vercel `ktm-pilot` へ3変数登録 → `scripts/auto_close_terminal_errors.py` で114件→0件を実測検証）。 |
 | **中** | **週次自動最適化（`lane-guides` / `champions`）の `preview` 事前検証** | JG・MID レーンガイド復元後の長文に対し、本番書換え前に `action: "preview"` で動画ID維持率95%以上・`MM:SS`・2026仕様整合を確認する必要あり（`TODO.md` 継続項目）。 |
-| **中** | **04_PORTAL 停止時の裏方ジョブ移設** | `soloq-coach-poll.yml`・`soloq-history-sync.yml`・`soloq-trends` / `freshness-check`・ワーカー通知（`/api/push/notify-admin`）の `05_PILOT` 完結移行タイミング。 |
 | **中** | **全APIルート・Supabase RLS・監視テーブルの全量棚卸し** | シェル禁止制約により未確認の細部補助API（監視チャンネル/プレイリストAPI、`/api/admin/dict-health/detail`・`/verify` 等）および全テーブルの RLS ポリシー一覧をシェル解禁後に突合・補完する。 |
 | **低** | **翻訳ツール（視聴補助）との将来連携有無** | 現状、翻訳ツール（`03_SYSTEMS/v2_CORE/live_subtitle_translator/`）は視聴補助として独立運用。将来的に視聴中の気になった時刻だけをワンクリックで VOD 解析キューへ送る等の軽量導線を追加するかは未定。 |
 
