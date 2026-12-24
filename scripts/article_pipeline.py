@@ -23,12 +23,14 @@ article_pipeline.py - 動画の字幕から攻略記事を作る2段階パイプ
 再解析（承認画面の「🔁 再解析」）でも同じ関数を使い、理由・深掘りしたい観点・前回の記事を追加で渡す。
 """
 import json
+import os
 import re
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
-PROMPT_VERSION = "2stage-v3-coach-2026"
+PROMPT_VERSION = "2stage-v4-coach-2026"
 
 # 2026年最新シーズン（Season 16 / Patch 26.x）準拠メタ注記
 CURRENT_SEASON_META_NOTE = """
@@ -53,6 +55,43 @@ CATEGORIES = {
     "mindset": "考え方・よくあるミス",
 }
 
+# 05_PILOT/src/lib/vodPhase2.ts (SITUATION_TAGS) / knowledgeCard.ts と完全一致させる固定10語彙
+SITUATION_TAGS = {
+    "early_death": "序盤デス回避・リスク管理",
+    "rapid_death": "連続デス・被キャッチ防止・劣勢リカバリー",
+    "gank_response": "ガンク合わせ・ガンク回避・敵JG対応",
+    "wave_management": "ウェーブ管理・リコール調整",
+    "object_setup": "オブジェクト準備・視界（スカトル/ドラゴン/グラブ/ヘラルド/バロン）",
+    "tempo_conversion": "有利後のテンポ変換・プレート/インベード/逆サイド交換",
+    "teamfight_positioning": "集団戦の立ち位置・エンゲージ・ターゲット選択",
+    "build_choice": "ビルド・アイテム・ルーン選択",
+    "matchup_trade": "対面トレード・オールイン・スキル交換",
+    "macro_rotation": "ローテーション・サイドプッシュ・ローム・試合運び",
+}
+
+_CATEGORY_TO_DEFAULT_SITUATION_TAG = {
+    "build": "build_choice",
+    "skill": "matchup_trade",
+    "laning": "wave_management",
+    "jungle": "gank_response",
+    "objective": "object_setup",
+    "macro": "macro_rotation",
+    "teamfight": "teamfight_positioning",
+    "matchup": "matchup_trade",
+    "mindset": "tempo_conversion",
+}
+
+# 長尺字幕チャンク分割設定（30,000字超を打ち切らず分割抽出して統合）
+LONG_TRANSCRIPT_THRESHOLD_CHARS = 30000
+TRANSCRIPT_CHUNK_TARGET_CHARS = 24000
+TRANSCRIPT_CHUNK_OVERLAP_CHARS = 1500
+MAX_TRANSCRIPT_CHUNKS = 12
+TRANSCRIPT_CHUNK_INTERVAL_SEC = int(os.environ.get("ARTICLE_CHUNK_INTERVAL_SEC", "3"))
+
+# クォータ一時停止ファイル（youtube_worker.py と共通パス・共通フォーマット）
+QUOTA_PAUSE_FILE = Path(__file__).resolve().parent.parent / "03_SYSTEMS" / "logs" / "gemini_quota_pause.json"
+QUOTA_PAUSE_MIN = 60
+
 VIDEO_TYPES = {
     "guide": "解説・講座（単一チャンピオン中心）",
     "gameplay": "実況プレイ（試合しながら説明）",
@@ -73,6 +112,28 @@ REASONS = {
 
 class GeminiQuotaError(RuntimeError):
     """Gemini の利用上限（429 RESOURCE_EXHAUSTED）。呼び出し側で待機・後回しにする。"""
+
+
+def _get_quota_paused_until():
+    """既存の gemini_quota_pause.json を確認し、一時停止中なら再開時刻（epoch秒）を返す。"""
+    try:
+        until = json.loads(QUOTA_PAUSE_FILE.read_text(encoding="utf-8")).get("until", 0)
+        return until if until > time.time() else None
+    except Exception:
+        return None
+
+
+def _set_quota_pause(reason):
+    """429検知時に gemini_quota_pause.json へ一時停止時刻を記録する（youtube_worker.py と共通形式）。"""
+    try:
+        QUOTA_PAUSE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        until = time.time() + QUOTA_PAUSE_MIN * 60
+        QUOTA_PAUSE_FILE.write_text(
+            json.dumps({"until": until, "reason": str(reason)[:300]}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception as e:
+        print(f"⚠️ 一時停止ファイルの書き込みに失敗: {e}")
 
 
 # ---------------------------------------------------------------- 字幕
@@ -96,11 +157,12 @@ def fmt_ts(sec):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
-def vtt_to_timestamped_text(vtt_text, marker_interval_sec=20, max_chars=30000):
+def vtt_to_timestamped_text(vtt_text, marker_interval_sec=20, max_chars=None):
     """VTT を「[MM:SS] 本文」形式の行へ変換する（C: 根拠の時刻を記事に残すため）。
 
     自動字幕は同じ文が何度も繰り返されるので重複を除き、時刻は marker_interval_sec 秒おきにだけ付ける
     （全行に付けるとトークンが倍近くになる）。
+    max_chars が None の場合は長尺字幕も打ち切らず全文を返す（Stage 1 側でチャンク分割抽出する）。
     """
     out, seen = [], set()
     cur_ts = None
@@ -122,11 +184,106 @@ def vtt_to_timestamped_text(vtt_text, marker_interval_sec=20, max_chars=30000):
         else:
             out.append(line)
     text = "\n".join(out)
-    return text[:max_chars] or None
+    if max_chars is not None and max_chars > 0:
+        text = text[:max_chars]
+    return text or None
 
 
 def has_timestamps(transcript):
     return bool(re.search(r"^\[\d{1,2}:\d{2}(?::\d{2})?\]", transcript or "", re.M))
+
+
+_TS_LINE_RE = re.compile(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)\]")
+
+
+def _extract_ts_range(text):
+    """テキスト内の最初と最後の行頭タイムスタンプ (start_ts, end_ts) を返す。"""
+    matches = re.findall(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)\]", text or "", re.M)
+    if not matches:
+        return None, None
+    return matches[0], matches[-1]
+
+
+def split_transcript_chunks(
+    transcript,
+    threshold_chars=LONG_TRANSCRIPT_THRESHOLD_CHARS,
+    chunk_chars=TRANSCRIPT_CHUNK_TARGET_CHARS,
+    overlap_chars=TRANSCRIPT_CHUNK_OVERLAP_CHARS,
+    max_chunks=MAX_TRANSCRIPT_CHUNKS,
+):
+    """長尺字幕（threshold_chars 超）を行・時刻境界を尊重してオーバーラップ付きチャンクへ分割する。
+    threshold_chars 以下の場合はそのまま単一要素リスト [transcript] を返す。
+    """
+    if not transcript:
+        return [""]
+    if len(transcript) <= threshold_chars:
+        return [transcript]
+
+    # 改行なしの超長行がある場合に備え、安全に行単位へ正規化
+    safe_line_max = max(1000, chunk_chars // 4)
+    lines = []
+    for raw_line in transcript.splitlines():
+        if len(raw_line) <= safe_line_max:
+            lines.append(raw_line)
+        else:
+            for pos in range(0, len(raw_line), safe_line_max):
+                lines.append(raw_line[pos:pos + safe_line_max])
+
+    if not lines:
+        return [transcript]
+
+    chunks = []
+    start_idx = 0
+    total_lines = len(lines)
+
+    while start_idx < total_lines and len(chunks) < max_chunks:
+        cur_lines = []
+        cur_len = 0
+        idx = start_idx
+
+        while idx < total_lines:
+            line = lines[idx]
+            add_len = len(line) + (1 if cur_lines else 0)
+            if cur_lines and cur_len + add_len > chunk_chars:
+                break
+            cur_lines.append(line)
+            cur_len += add_len
+            idx += 1
+
+        chunks.append("\n".join(cur_lines))
+        if idx >= total_lines:
+            break
+
+        # オーバーラップ分だけ後ろから戻す（時刻境界があれば優先）
+        ov_len = 0
+        next_start = idx
+        back = idx - 1
+        while back > start_idx:
+            cand_len = len(lines[back]) + (1 if ov_len else 0)
+            if ov_len + cand_len > overlap_chars and next_start < idx:
+                break
+            ov_len += cand_len
+            next_start = back
+            back -= 1
+
+        # 開始行が時刻マーカーでなければ、直前の近い時刻マーカー行まで少し戻す
+        if next_start > start_idx and not _TS_LINE_RE.match(lines[next_start]):
+            probe = next_start - 1
+            extra = 0
+            max_extra = overlap_chars // 2
+            while probe > start_idx and extra <= max_extra:
+                extra += len(lines[probe]) + 1
+                if _TS_LINE_RE.match(lines[probe]):
+                    next_start = probe
+                    break
+                probe -= 1
+
+        # 無限ループ防止の進行保証
+        if next_start <= start_idx:
+            next_start = idx
+        start_idx = next_start
+
+    return chunks
 
 
 # ---------------------------------------------------------------- プロンプト
@@ -155,20 +312,31 @@ def reanalysis_instructions(reanalysis):
     return "\n".join(lines) + "\n"
 
 
-def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=None):
-    """① 字幕から事実だけを抜き出す（B・C・D・E・F・G）"""
+def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=None, chunk_info=None):
+    """① 字幕から事実だけを抜き出す（B・C・D・E・F・G + situation_tag / action_trigger）"""
     ts_rule = (
-        "- ts: その事実が話されている字幕の時刻。字幕の行頭の [MM:SS] のうち、その発言の直前にある時刻を書く。分からなければ null"
+        "- ts: その事実が話されている字幕の時刻。字幕の行頭の [MM:SS] または [H:MM:SS] のうち、その発言の直前にある時刻を書く。分からなければ null"
         if has_timestamps(transcript) else
         "- ts: この字幕には時刻が無いので常に null"
     )
     cats = " / ".join(f"{k}={v}" for k, v in CATEGORIES.items())
+    sit_tags = " / ".join(f"{k}={v}" for k, v in SITUATION_TAGS.items())
+    sit_tag_keys = ", ".join(SITUATION_TAGS.keys())
     types = " / ".join(f"{k}={v}" for k, v in VIDEO_TYPES.items())
+    chunk_note = ""
+    if chunk_info and chunk_info.get("total", 1) > 1:
+        ts_range = ""
+        if chunk_info.get("start_ts") and chunk_info.get("end_ts"):
+            ts_range = f"（時刻目安: {chunk_info['start_ts']}〜{chunk_info['end_ts']}）"
+        chunk_note = (
+            f"\n【長尺分割パート {chunk_info['index']}/{chunk_info['total']}】{ts_range}\n"
+            f"このパート内で話されている事実だけを漏れなく抽出し、ts には字幕内の時刻をそのまま記載してください。\n"
+        )
     return f"""あなたは League of Legends の試合分析者・プロコーチです。以下の YouTube 動画の字幕から「視聴者が自分の試合で使える2026年最新の事実」だけを抜き出してください。記事はまだ書きません。
 
 動画タイトル: {title}
 チャンネル: {channel}
-{"（1分以内の Shorts 動画）" if is_short else ""}
+{"（1分以内の Shorts 動画）" if is_short else ""}{chunk_note}
 {CURRENT_SEASON_META_NOTE}
 
 【抜き出す事実の条件】すべて満たすものだけ
@@ -180,6 +348,11 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
    - 理由（「なぜそうするか」「なぜそのキャンプを捨てるか」）
    - 負けている時・腐った時（Behind）のリカバリー判断
 3. 「視界を取ろう」「状況に応じて判断」「意識することが大切」「落ち着いて」のような、条件も理由も数値も無い一般論ではない
+
+【situation_tag と action_trigger の厳格ルール】
+- situation_tag: 必ず以下の固定10語彙から最も当てはまる1つを選ぶこと（10語彙以外の造語・別表記は禁止）。
+  {sit_tags}
+- action_trigger: 試合中に即発動できる「1行の行動トリガー」（改行禁止）。「〇〇したら△△する」のように具体的な物理トリガー（敵JG位置・スキルCD・HP・ウェーブ・時間）と行動を1行で書く。逃げ言葉（「状況に応じて判断」「味方と連携して」「意識することが大切」「落ち着いて対処」）は禁止。
 
 【絶対に書かないこと】
 - 2026年以前の旧仕様（Season 14以前の古い神話アイテムや旧パッチ）の知識
@@ -201,13 +374,15 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
  "behind_recovery": "<劣勢時・腐った時の立ち回りやビルド変更についての言及があれば簡潔に、無ければ null>",
  "facts": [
    {{"category": "<{cats} のどれかのキー>",
+    "situation_tag": "<固定10語彙({sit_tag_keys})から1つ>",
+    "action_trigger": "<試合中に即発動する1行の行動トリガー（改行なし・逃げ言葉禁止）>",
     "subject_champion": "<この事実で操作する自チャンピオン英語ID。一般論なら null>",
     "enemy_champion": "<この事実が特定の対面対策なら敵チャンピオン英語ID。なければ null>",
     "claim": "<何をするか・何が起きるか。1〜2文>",
     "condition": "<いつ・どんな状況で（敵JG位置、ウェーブ、敵CDなど）。無ければ null>",
     "reason": "<なぜか。字幕で説明されていなければ null>",
     "numbers": "<関係する数値（秒・分・ゴールド・%など）。無ければ null>",
-    "ts": "<MM:SS または null>",
+    "ts": "<MM:SS または H:MM:SS または null>",
     "uncertain": <聞き間違いの疑いがある固有名詞を含むなら true>}}
  ],
  "not_covered": ["<動画で触れていない分類のキー>"]}}
@@ -216,7 +391,12 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
 {ts_rule}
 {reanalysis_instructions(reanalysis)}
 字幕:
-{transcript}"""
+{transcript}
+
+------------------------
+【最重要: 出力指示】
+上の字幕から抽出した事実を、必ず指定スキーマの純粋な JSON のみで出力してください（前置き・後書き・Markdownコードブロック不要）。
+各 fact に category / situation_tag（固定10語彙: {sit_tag_keys} のいずれか1つ）/ action_trigger（1行の具体的行動トリガー）/ subject_champion / enemy_champion / claim / condition / reason / numbers / ts / uncertain を必ず含めてください。"""
 
 
 _TYPE_STYLE = {
@@ -274,6 +454,24 @@ def _build_type_structure_guide(vtype: str, is_multi: bool) -> str:
 （読者がこの知識を実戦で発動するための、具体的シチュエーションに基づく1行の問い。「何を学んだか？」等の汎用的な問いは絶対厳禁）"""
 
 
+def _build_transcript_context_for_write(transcript, max_chars=25000):
+    """Stage 2（記事執筆）用の参照字幕を作る。長尺時は先頭・中盤・終盤から均等に抜粋する。"""
+    if not transcript or len(transcript) <= max_chars:
+        return transcript or ""
+    part_budget = max(2000, (max_chars - 200) // 3)
+    head = transcript[:part_budget]
+    mid_start = max(part_budget, (len(transcript) - part_budget) // 2)
+    mid = transcript[mid_start:mid_start + part_budget]
+    tail = transcript[-part_budget:]
+    return (
+        f"{head}\n\n"
+        f"...(長尺動画のため中略: この区間の事実も下の事実リストに統合済み)...\n\n"
+        f"{mid}\n\n"
+        f"...(長尺動画のため中略: この区間の事実も下の事実リストに統合済み)...\n\n"
+        f"{tail}"
+    )
+
+
 def build_write_prompt(title, channel, extraction, transcript="", is_short=False, reanalysis=None):
     """② 抽出された客観的事実（骨格）に、字幕のリアルタイム思考プロセス、および前回の旧版記事を融合して濃厚な新旧統合実戦バイブルを執筆"""
     vtype = extraction.get("video_type") if extraction.get("video_type") in VIDEO_TYPES else ("shorts" if is_short else "other")
@@ -287,10 +485,16 @@ def build_write_prompt(title, channel, extraction, transcript="", is_short=False
 
     transcript_section = ""
     if transcript:
-        # 字幕文脈（最大25,000文字）を肉付け・思考プロセス参照用として提供
+        is_long_transcript = len(transcript) > 25000
+        excerpt = _build_transcript_context_for_write(transcript, max_chars=25000)
+        header = (
+            "【参照用: 字幕抜粋（長尺動画の先頭・中盤・終盤を抜粋。全区間の事実は下の事実リストに統合済み）】"
+            if is_long_transcript else
+            "【参照用: 字幕全文（思考プロセス・文脈・発言の機微の肉付け用）】"
+        )
         transcript_section = f"""
-【参照用: 字幕全文（思考プロセス・文脈・発言の機微の肉付け用）】
-{transcript[:25000]}
+{header}
+{excerpt}
 """
 
     merged_section = ""
@@ -340,7 +544,7 @@ def build_write_prompt(title, channel, extraction, transcript="", is_short=False
 {merged_section}
 {reanalysis_req_section}
 【執筆の鉄則・ハイブリッド統合ルール】
-1. **事実リストの完全網羅**: 抽出された事実（facts）はすべて網羅し、各記述の末尾にタイムスタンプ `[実演 MM:SS]`（ts があれば）を明記する。
+1. **事実リストの完全網羅**: 抽出された事実（facts）はすべて網羅し、各事実の `action_trigger`（行動トリガー）を実戦判断ルールの核として活かし、各記述の末尾にタイムスタンプ `[実演 MM:SS]`（または `[実演 H:MM:SS]`、ts があれば）を明記する。
 2. **生きた文脈・思考プロセスの肉付け**: 単なる事実の箇条書きに終わらせず、字幕からプレイヤーが口にしている「細かな判断基準・気付き・心理戦・ゲーム展開の機微」を積極的に拾い上げ、読み応えのある厚み（通常動画: 1,800〜3,500文字程度、Shorts: 400〜800文字程度）を持たせる。
 3. **具体的な理由の説明軸（旧仕様の強み）**:
    - マクロ（試合運び）… テンポ / 敵JG位置 / 視界 / オブジェクト（カニ02:55・ドラゴン05:00・幼虫08:00・ヘラルド15:00・バロン20:00）のクロストレード
@@ -407,7 +611,14 @@ def safe_json_loads(text):
 
 
 def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, retries=3, log_prefix="gemini"):
-    """Gemini（REST）を呼んで JSON を返す。429 が続いたら GeminiQuotaError。"""
+    """Gemini（REST）を呼んで JSON を返す。クォータポーズ中または 429 が続いたら GeminiQuotaError。"""
+    paused_until = _get_quota_paused_until()
+    if paused_until is not None:
+        resume_str = time.strftime("%H:%M", time.localtime(paused_until))
+        raise GeminiQuotaError(
+            f"Gemini クォータ一時停止中（{resume_str} まで）のため呼び出しを見送りました"
+        )
+
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -439,6 +650,7 @@ def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, r
                 pass
             if err.code == 429:
                 if attempt >= 1:
+                    _set_quota_pause(f"Gemini 429 レート制限: {detail}")
                     raise GeminiQuotaError(f"Gemini 429 レート制限: {detail}") from err
                 wait = 5
                 print(f"[{log_prefix}] 429 レート制限。{wait}秒待って再試行 ({attempt + 1}/{retries})")
@@ -463,6 +675,7 @@ def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, r
             print(f"[{log_prefix}] 応答の解釈に失敗: {err} ({attempt + 1}/{retries})")
             time.sleep(2)
     if last_err is not None and _is_quota_error(last_err):
+        _set_quota_pause(f"Gemini 429（{retries}回待っても回復せず）: {last_err}")
         raise GeminiQuotaError(f"Gemini 429（{retries}回待っても回復せず）: {last_err}")
     raise RuntimeError(f"Gemini の応答を JSON として読めませんでした: {last_err}")
 
@@ -474,28 +687,282 @@ def _valid_article(a):
 
 _JA_CHAR_RE = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9fff]")
 
+FORBIDDEN_VAGUE_PHRASES = (
+    "状況に応じて判断",
+    "味方と連携して",
+    "意識することが大切",
+    "落ち着いて対処",
+)
+
 
 def _clean_facts(facts):
-    """形の崩れた事実・英語オウム返しゴミを落とす（claim が無い・日本語2文字未満・分類不明）"""
+    """形の崩れた事実・英語オウム返しゴミを落とし、situation_tag（固定10語彙）と action_trigger（1行）を正規化する。"""
     out = []
     for f in facts or []:
         if not isinstance(f, dict):
             continue
-        claim = str(f.get("claim") or "").strip()
+        item = dict(f)
+        claim = str(item.get("claim") or "").strip()
         if not claim or len(_JA_CHAR_RE.findall(claim)) < 2:
             continue
-        if f.get("category") not in CATEGORIES:
-            f["category"] = "mindset"
-        ts = f.get("ts")
-        if ts and not re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", str(ts).strip()):
-            f["ts"] = None
-        for ck in ("subject_champion", "enemy_champion"):
-            val = f.get(ck)
+        item["claim"] = claim
+        cat = item.get("category")
+        if cat not in CATEGORIES:
+            cat = "mindset"
+        item["category"] = cat
+
+        # situation_tag: 固定10語彙へ正規化（不正値・欠落時は category から決定論的にフォールバック）
+        raw_tag = str(item.get("situation_tag") or "").strip().lower()
+        if raw_tag in SITUATION_TAGS:
+            item["situation_tag"] = raw_tag
+        else:
+            item["situation_tag"] = _CATEGORY_TO_DEFAULT_SITUATION_TAG.get(cat, "macro_rotation")
+
+        # optional テキスト項目をクリーンアップ
+        for ok_key in ("condition", "reason", "numbers"):
+            val = item.get(ok_key)
             if val is not None:
                 sval = str(val).strip()
-                f[ck] = sval if sval and sval.lower() not in ("null", "none", "unknown") else None
-        out.append(f)
+                item[ok_key] = sval if sval and sval.lower() not in ("null", "none") else None
+
+        # action_trigger: 改行なしの1行行動トリガーに正規化（欠落・逃げ言葉混入時は condition/claim から補完）
+        raw_trigger = re.sub(r"\s+", " ", str(item.get("action_trigger") or "")).strip()
+        if (
+            not raw_trigger
+            or raw_trigger.lower() in ("null", "none")
+            or len(_JA_CHAR_RE.findall(raw_trigger)) < 2
+            or any(p in raw_trigger for p in FORBIDDEN_VAGUE_PHRASES)
+        ):
+            cond = re.sub(r"\s+", " ", str(item.get("condition") or "")).strip()
+            first_sentence = re.sub(r"\s+", " ", claim).split("。")[0].strip()
+            raw_trigger = f"{cond} → {first_sentence}" if cond else first_sentence
+            raw_trigger = raw_trigger[:140]
+        item["action_trigger"] = raw_trigger
+
+        ts = item.get("ts")
+        if ts and re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", str(ts).strip()):
+            item["ts"] = str(ts).strip()
+        else:
+            item["ts"] = None
+        for ck in ("subject_champion", "enemy_champion"):
+            val = item.get(ck)
+            if val is not None:
+                sval = str(val).strip()
+                item[ck] = sval if sval and sval.lower() not in ("null", "none", "unknown") else None
+        item["uncertain"] = bool(item.get("uncertain"))
+        out.append(item)
     return out
+
+
+def _ts_to_seconds(ts):
+    """'MM:SS' または 'H:MM:SS' を秒数へ変換。解釈不能なら None。"""
+    if not ts:
+        return None
+    try:
+        parts = [int(p) for p in str(ts).strip().split(":")]
+    except ValueError:
+        return None
+    if len(parts) == 2:
+        return parts[0] * 60 + parts[1]
+    if len(parts) == 3:
+        return parts[0] * 3600 + parts[1] * 60 + parts[2]
+    return None
+
+
+def _norm_compare_text(text):
+    return re.sub(r"[\s。、,.・!！?？「」『』（）()\[\]【】→➔>:/\-_]+", "", str(text or "").lower())
+
+
+def _char_bigrams(text):
+    s = _norm_compare_text(text)
+    if len(s) < 2:
+        return {s} if s else set()
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def _jaccard(set_a, set_b):
+    if not set_a or not set_b:
+        return 0.0
+    union = len(set_a | set_b)
+    return len(set_a & set_b) / union if union else 0.0
+
+
+def _fact_richness(f):
+    score = len(str(f.get("claim") or ""))
+    score += len(str(f.get("condition") or "")) * 1.5
+    score += len(str(f.get("reason") or "")) * 1.5
+    score += len(str(f.get("numbers") or "")) * 2.0
+    score += len(str(f.get("action_trigger") or "")) * 1.0
+    if f.get("ts"):
+        score += 15
+    if not f.get("uncertain"):
+        score += 5
+    return score
+
+
+def _is_duplicate_fact(a, b):
+    """チャンク境界オーバーラップ等で二重抽出された同一事実を決定論的に判定する。"""
+    sec_a = _ts_to_seconds(a.get("ts"))
+    sec_b = _ts_to_seconds(b.get("ts"))
+    time_diff = abs(sec_a - sec_b) if (sec_a is not None and sec_b is not None) else None
+
+    norm_a = _norm_compare_text(a.get("claim"))
+    norm_b = _norm_compare_text(b.get("claim"))
+    if norm_a and norm_b:
+        if norm_a == norm_b:
+            return time_diff is None or time_diff <= 180
+        shorter, longer = (norm_a, norm_b) if len(norm_a) <= len(norm_b) else (norm_b, norm_a)
+        if len(shorter) >= 12 and shorter in longer:
+            return time_diff is None or time_diff <= 180
+
+    # 境界重複判定（vodPhase2.ts 準拠: 時刻差120秒以内 + situation_tag一致 + 主張/トリガー類似）
+    if time_diff is not None and time_diff <= 120:
+        if (
+            a.get("situation_tag") == b.get("situation_tag")
+            and a.get("subject_champion") == b.get("subject_champion")
+        ):
+            claim_sim = _jaccard(_char_bigrams(a.get("claim")), _char_bigrams(b.get("claim")))
+            trig_sim = _jaccard(_char_bigrams(a.get("action_trigger")), _char_bigrams(b.get("action_trigger")))
+            if claim_sim >= 0.45 or trig_sim >= 0.55:
+                return True
+    return False
+
+
+def _merge_two_facts(existing, incoming):
+    """重複と判定された2事実を統合する（情報量が濃い方を正とし、欠落項目を補完）。"""
+    if _fact_richness(incoming) > _fact_richness(existing):
+        primary, secondary = dict(incoming), existing
+    else:
+        primary, secondary = dict(existing), incoming
+    for k in ("condition", "reason", "numbers", "ts", "subject_champion", "enemy_champion"):
+        if not primary.get(k) and secondary.get(k):
+            primary[k] = secondary[k]
+    primary["uncertain"] = bool(primary.get("uncertain")) and bool(secondary.get("uncertain"))
+    return primary
+
+
+def _merge_chunk_extractions(chunk_results, is_short=False):
+    """複数チャンクの Stage 1 抽出結果（JSON dict 群）を1つの抽出結果へ統合する。"""
+    if not chunk_results:
+        return {
+            "video_type": "shorts" if is_short else "other",
+            "champion": "Unknown",
+            "role": "UNKNOWN",
+            "is_multi_champion": False,
+            "enemy": None,
+            "combos": [],
+            "first_timing": None,
+            "behind_recovery": None,
+            "facts": [],
+            "not_covered": list(CATEGORIES.keys()),
+        }
+
+    # 1. facts の統合・重複排除・時系列ソート
+    merged_facts = []
+    for res in chunk_results:
+        for f in (res.get("facts") or []):
+            dup_idx = next((i for i, ex in enumerate(merged_facts) if _is_duplicate_fact(ex, f)), None)
+            if dup_idx is None:
+                merged_facts.append(dict(f))
+            else:
+                merged_facts[dup_idx] = _merge_two_facts(merged_facts[dup_idx], f)
+
+    indexed_facts = list(enumerate(merged_facts))
+    indexed_facts.sort(
+        key=lambda pair: (
+            0 if _ts_to_seconds(pair[1].get("ts")) is not None else 1,
+            _ts_to_seconds(pair[1].get("ts")) if _ts_to_seconds(pair[1].get("ts")) is not None else 0,
+            pair[0],
+        )
+    )
+    merged_facts = [f for _, f in indexed_facts]
+
+    # 2. チャンピオン・ロール・敵・メタ情報の統合
+    champs = []
+    champ_seen = set()
+    for res in chunk_results:
+        raw_c = str(res.get("champion") or "").strip()
+        if not raw_c or raw_c.lower() == "unknown":
+            continue
+        for part in re.split(r"[,、/]+", raw_c):
+            p = part.strip()
+            if p and p.lower() != "unknown" and p.lower() not in champ_seen:
+                champ_seen.add(p.lower())
+                champs.append(p)
+    champion_str = ", ".join(champs) if champs else "Unknown"
+    is_multi = any(bool(r.get("is_multi_champion")) for r in chunk_results) or (len(champs) > 1)
+
+    vtype_counts = {}
+    for res in chunk_results:
+        vt = res.get("video_type")
+        if vt in VIDEO_TYPES and vt != "other":
+            vtype_counts[vt] = vtype_counts.get(vt, 0) + 1
+    if is_short:
+        video_type = "shorts"
+    elif vtype_counts:
+        video_type = max(vtype_counts.items(), key=lambda kv: kv[1])[0]
+    else:
+        video_type = "multi_tier" if is_multi else "other"
+
+    role_counts = {}
+    for res in chunk_results:
+        rl = str(res.get("role") or "").strip().upper()
+        if rl in ("JUNGLE", "TOP", "MID", "ADC", "SUPPORT"):
+            role_counts[rl] = role_counts.get(rl, 0) + 1
+    role = max(role_counts.items(), key=lambda kv: kv[1])[0] if role_counts else "UNKNOWN"
+
+    enemy_counts = {}
+    for res in chunk_results:
+        en = res.get("enemy")
+        if en:
+            ens = str(en).strip()
+            if ens and ens.lower() not in ("null", "none", "unknown"):
+                enemy_counts[ens] = enemy_counts.get(ens, 0) + 1
+    enemy = max(enemy_counts.items(), key=lambda kv: kv[1])[0] if enemy_counts else None
+
+    combos = []
+    combo_seen = set()
+    for res in chunk_results:
+        for cb in (res.get("combos") or []):
+            s = str(cb or "").strip()
+            key = re.sub(r"\s+", "", s).lower()
+            if s and key not in combo_seen:
+                combo_seen.add(key)
+                combos.append(s)
+
+    first_timing = None
+    for res in chunk_results:
+        ft = res.get("first_timing")
+        if ft and str(ft).strip().lower() not in ("null", "none"):
+            first_timing = str(ft).strip()
+            break
+
+    behind_parts = []
+    behind_seen = set()
+    for res in chunk_results:
+        br = res.get("behind_recovery")
+        if br:
+            s = str(br).strip()
+            if s and s.lower() not in ("null", "none") and _norm_compare_text(s) not in behind_seen:
+                behind_seen.add(_norm_compare_text(s))
+                behind_parts.append(s)
+    behind_recovery = " / ".join(behind_parts)[:400] if behind_parts else None
+
+    covered_cats = {f["category"] for f in merged_facts if f.get("category") in CATEGORIES}
+    not_covered = [c for c in CATEGORIES if c not in covered_cats]
+
+    return {
+        "video_type": video_type,
+        "champion": champion_str,
+        "role": role,
+        "is_multi_champion": is_multi,
+        "enemy": enemy,
+        "combos": combos,
+        "first_timing": first_timing,
+        "behind_recovery": behind_recovery,
+        "facts": merged_facts,
+        "not_covered": not_covered,
+    }
 
 
 def _is_truncated(text):
@@ -511,14 +978,6 @@ def _is_truncated(text):
     if last_char in valid_ends:
         return False
     return True
-
-
-FORBIDDEN_VAGUE_PHRASES = (
-    "状況に応じて判断",
-    "味方と連携して",
-    "意識することが大切",
-    "落ち着いて対処",
-)
 
 
 def _check_article_quality(article, is_short=False, fact_count=0):
@@ -542,30 +1001,46 @@ def _check_article_quality(article, is_short=False, fact_count=0):
     return True, "OK"
 
 
-def generate_article(title, channel, transcript, api_key, model, is_short=False, reanalysis=None):
-    """字幕 → ①事実抽出（自己修復・最大3回） → ②記事化（完全性検証・最大3回）。
-    戻り値は記事の dict（title/summary/genre/tags/champion/analysis_meta）。
-
-    基準:
-      - 事実抽出: 通常動画は4件以上、Shortsは1件以上。不足時は指示を強化して最大3回まで再抽出。
-      - 記事化: 通常動画は750字以上、文末完結（途切れなし）。不備時は最大3回まで再生成。
-      - 3回試行しても基準を満たせない場合は ValueError / RuntimeError（不完全な記事を保存させない）。
+def _extract_facts_for_chunk(
+    title,
+    channel,
+    chunk_text,
+    api_key,
+    model,
+    is_short=False,
+    reanalysis=None,
+    chunk_info=None,
+    min_facts=4,
+    max_attempts=3,
+):
+    """単一チャンク（または通常字幕全文）から Stage 1 の事実抽出を自律リトライ付きで行う。
+    429 (GeminiQuotaError) はクォータポーズを記録した上で即座に呼び出し元へ伝播する。
     """
-    min_facts = 1 if is_short else 4
     extraction = None
     facts = []
+    prefix_base = (
+        f"抽出[{chunk_info['index']}/{chunk_info['total']}]"
+        if chunk_info and chunk_info.get("total", 1) > 1
+        else "抽出"
+    )
 
-    # ① 事実抽出（自己修復・自律リトライ最大3回）
-    for attempt in range(3):
+    for attempt in range(max_attempts):
         extra_note = ""
         if attempt > 0:
             extra_note = (
-                f"\n\n【再抽出・深掘り指示（試行 {attempt + 1}/3）】\n"
+                f"\n\n【再抽出・深掘り指示（試行 {attempt + 1}/{max_attempts}）】\n"
                 f"前回の抽出では事実が不足していました（{len(facts)}件 / 必要: {min_facts}件以上）。\n"
                 f"動画内の小さな判断（ウェーブ管理、リコールタイミング、スキル使用順・温存理由、アイテム選択の理由、対面との間合いやトレード条件等）、\n"
                 f"プレイヤーが口にした具体的な判断・理由・数値を一切取りこぼさず、細部まで徹底的に抽出してください。"
             )
-        prompt = build_extract_prompt(title, channel, transcript, is_short=is_short, reanalysis=reanalysis)
+        prompt = build_extract_prompt(
+            title,
+            channel,
+            chunk_text,
+            is_short=is_short,
+            reanalysis=reanalysis,
+            chunk_info=chunk_info,
+        )
         if extra_note:
             prompt += extra_note
 
@@ -573,21 +1048,110 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
         try:
             try:
                 from llm_fallback_adapter import call_extract_facts_hybrid
-                extraction = call_extract_facts_hybrid(prompt, api_key, model, temperature=temp, log_prefix=f"抽出-{attempt + 1}")
+                extraction = call_extract_facts_hybrid(
+                    prompt, api_key, model, temperature=temp, log_prefix=f"{prefix_base}-{attempt + 1}"
+                )
             except ImportError:
-                extraction = call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=temp, log_prefix=f"抽出-{attempt + 1}")
+                extraction = call_gemini_json(
+                    prompt, api_key, model, max_tokens=8192, temperature=temp, log_prefix=f"{prefix_base}-{attempt + 1}"
+                )
+            if not isinstance(extraction, dict):
+                raise ValueError("抽出結果が JSON オブジェクトではありません")
             facts = _clean_facts(extraction.get("facts"))
             extraction["facts"] = facts
             if len(facts) >= min_facts:
-                break
-            print(f"[抽出] 事実が基準未満です（{len(facts)}件 < {min_facts}件）。指示を強化して再試行 ({attempt + 1}/3)")
+                return extraction
+            print(f"[{prefix_base}] 事実が基準未満です（{len(facts)}件 < {min_facts}件）。指示を強化して再試行 ({attempt + 1}/{max_attempts})")
+        except GeminiQuotaError as qe:
+            if _get_quota_paused_until() is None:
+                _set_quota_pause(str(qe))
+            raise
         except Exception as e:
-            if isinstance(e, GeminiQuotaError):
+            if _is_quota_error(e):
+                if _get_quota_paused_until() is None:
+                    _set_quota_pause(str(e))
+                raise GeminiQuotaError(str(e)) from e
+            if attempt == max_attempts - 1:
                 raise
-            if attempt == 2:
-                raise
-            print(f"[抽出] エラー発生: {e}。再試行 ({attempt + 1}/3)")
+            print(f"[{prefix_base}] エラー発生: {e}。再試行 ({attempt + 1}/{max_attempts})")
             time.sleep(2)
+
+    return extraction or {"facts": facts}
+
+
+def generate_article(title, channel, transcript, api_key, model, is_short=False, reanalysis=None):
+    """字幕 → ①事実抽出（長尺30,000字超はチャンク分割抽出＆統合・自己修復） → ②記事化（完全性検証・最大3回）。
+    戻り値は記事の dict（title/summary/genre/tags/champion/analysis_meta）。
+
+    基準:
+      - 長尺対応: transcript が 30,000字を超える場合は打ち切らずにチャンク分割して複数回抽出し統合。
+      - クォータ保護: gemini_quota_pause.json による一時停止中や429時は即時 GeminiQuotaError を送出。
+      - 事実抽出: 通常動画は4件以上、Shortsは1件以上。不足時は指示を強化して再抽出。
+      - 記事化: 通常動画は750字以上、文末完結（途切れなし）。不備時は最大3回まで再生成。
+      - 3回試行しても基準を満たせない場合は ValueError / RuntimeError（不完全な記事を保存させない）。
+    """
+    min_facts = 1 if is_short else 4
+    chunks = split_transcript_chunks(transcript)
+    is_chunked = len(chunks) > 1
+
+    # ① 事実抽出（通常は単一、30,000字超はチャンク分割抽出 → 統合）
+    if not is_chunked:
+        extraction = _extract_facts_for_chunk(
+            title,
+            channel,
+            chunks[0],
+            api_key,
+            model,
+            is_short=is_short,
+            reanalysis=reanalysis,
+            chunk_info=None,
+            min_facts=min_facts,
+            max_attempts=3,
+        )
+        facts = extraction.get("facts") or []
+    else:
+        print(
+            f"[抽出] 長尺字幕（{len(transcript or '')}字 > {LONG_TRANSCRIPT_THRESHOLD_CHARS}字）を "
+            f"{len(chunks)} チャンクに分割して抽出・統合します"
+        )
+        chunk_results = []
+        last_chunk_err = None
+        for idx, chunk_text in enumerate(chunks, start=1):
+            if idx > 1 and TRANSCRIPT_CHUNK_INTERVAL_SEC > 0:
+                time.sleep(TRANSCRIPT_CHUNK_INTERVAL_SEC)
+            start_ts, end_ts = _extract_ts_range(chunk_text)
+            cinfo = {"index": idx, "total": len(chunks), "start_ts": start_ts, "end_ts": end_ts}
+            try:
+                res = _extract_facts_for_chunk(
+                    title,
+                    channel,
+                    chunk_text,
+                    api_key,
+                    model,
+                    is_short=is_short,
+                    reanalysis=reanalysis,
+                    chunk_info=cinfo,
+                    min_facts=1,
+                    max_attempts=2,
+                )
+                chunk_results.append(res)
+                print(
+                    f"[抽出[{idx}/{len(chunks)}]] 完了: {len(res.get('facts') or [])}件"
+                    + (f" ({start_ts}〜{end_ts})" if start_ts and end_ts else "")
+                )
+            except GeminiQuotaError:
+                # 429 / クォータ一時停止時は残りチャンクを叩かず即中断して上位（pending据え置き）へ返す
+                raise
+            except Exception as ce:
+                last_chunk_err = ce
+                print(f"[抽出[{idx}/{len(chunks)}]] チャンク抽出に失敗（他チャンクの結果で継続）: {ce}")
+
+        if not chunk_results:
+            raise RuntimeError(f"長尺字幕の全{len(chunks)}チャンクで事実抽出に失敗しました: {last_chunk_err}")
+
+        extraction = _merge_chunk_extractions(chunk_results, is_short=is_short)
+        facts = extraction.get("facts") or []
+        print(f"[抽出] {len(chunk_results)}/{len(chunks)} チャンクを統合完了: 重複排除後 {len(facts)}件")
 
     if not facts or len(facts) < min_facts:
         raise ValueError(f"字幕から十分な事実を抽出できませんでした（{len(facts)}件 / 基準: {min_facts}件以上）。実況なし・雑談動画の可能性があります")
@@ -629,27 +1193,40 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
         tags.append("複数チャンピオン")
     article["tags"] = tags
     cats = {}
+    sit_counts = {}
     for f in facts:
         cats[f["category"]] = cats.get(f["category"], 0) + 1
+        st = f.get("situation_tag")
+        if st in SITUATION_TAGS:
+            sit_counts[st] = sit_counts.get(st, 0) + 1
+    max_saved_facts = 50 if is_chunked else 30
     article["analysis_meta"] = {
         "prompt_version": PROMPT_VERSION,
         "model": model,
         "video_type": extraction.get("video_type"),
         "is_multi_champion": is_multi,
+        "chunk_count": len(chunks),
+        "transcript_chars": len(transcript or ""),
         "fact_count": len(facts),
         "facts_with_reason": sum(1 for f in facts if f.get("reason")),
         "facts_with_numbers": sum(1 for f in facts if f.get("numbers")),
         "facts_with_ts": sum(1 for f in facts if f.get("ts")),
+        "facts_with_action_trigger": sum(1 for f in facts if f.get("action_trigger")),
         "uncertain_count": sum(1 for f in facts if f.get("uncertain")),
         "categories": cats,
+        "situation_tags": sit_counts,
         "not_covered": [c for c in (extraction.get("not_covered") or []) if c in CATEGORIES],
         "enemy": extraction.get("enemy"),
         # 2026-10-20: 承認画面で全文を読まずに判断できるよう、抽出した事実の一覧も残す（件数だけでは中身が分からなかった）
         "facts": [
             {k: (str(f.get(k))[:200] if f.get(k) is not None else None)
-             for k in ("category", "subject_champion", "enemy_champion", "claim", "condition", "reason", "numbers", "ts")}
+             for k in (
+                 "category", "situation_tag", "action_trigger",
+                 "subject_champion", "enemy_champion",
+                 "claim", "condition", "reason", "numbers", "ts",
+             )}
             | {"uncertain": bool(f.get("uncertain"))}
-            for f in facts[:30]
+            for f in facts[:max_saved_facts]
         ],
     }
     return article
