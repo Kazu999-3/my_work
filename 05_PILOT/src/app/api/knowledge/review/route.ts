@@ -1455,15 +1455,27 @@ export async function POST(req: NextRequest) {
 
       // 実行: dryRun で確認したIDが必須（画面に見えていない記事を裏で分解しない）
       const rawIds = Array.isArray(body.ids) ? body.ids : [];
-      const ids: number[] = Array.from(
+      const confirmedIds: number[] = Array.from(
         new Set(rawIds.map((v: any) => Number(v)).filter((n: number) => Number.isFinite(n) && n > 0))
       );
-      if (ids.length === 0) {
+      if (confirmedIds.length === 0) {
         return NextResponse.json(
           { error: '実行対象の記事ID（ids）が必要です。先に dryRun で分解案を確認してください' },
           { status: 400 }
         );
       }
+      // 実行件数の上限指定（SPEC 58 §3.6 段階実行）: ids の先頭から limit 件だけ実行する
+      let limit: number | null = null;
+      if (body.limit !== undefined && body.limit !== null) {
+        limit = Number(body.limit);
+        if (!Number.isInteger(limit) || limit <= 0) {
+          return NextResponse.json(
+            { error: '実行件数の上限（limit）は正の整数で指定してください' },
+            { status: 400 }
+          );
+        }
+      }
+      const ids = limit === null ? confirmedIds : confirmedIds.slice(0, limit);
       if (ids.length > AUTO_DECOMPOSE_MAX_BATCH) {
         return NextResponse.json(
           { error: `1回の実行は最大${AUTO_DECOMPOSE_MAX_BATCH}件までです（${ids.length}件指定）` },
@@ -1593,6 +1605,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         dryRun: false,
+        limit,
+        confirmedCount: confirmedIds.length,
+        targetCount: ids.length,
         decomposedCount,
         failedCount,
         skippedCount,

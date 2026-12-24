@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Zap, Archive, RotateCcw, X, Scissors } from 'lucide-react';
 
 // SPEC 58: オートパス／自動アーカイブの dryRun 結果（件数・内訳・候補）を表示し、
@@ -263,10 +263,16 @@ export function AutoDecomposePanel({
   preview: AutoDecomposePreview;
   running: boolean;
   progress?: string;
-  onExecute: () => void;
+  onExecute: (limit: number) => void;
   onClose: () => void;
 }) {
   const { unknown } = preview;
+  // 実行件数の上限（SPEC 58 §3.6 段階実行）。既定5件で試行し、様子を見て残りを進める
+  const [limitInput, setLimitInput] = useState('5');
+  const parsedLimit = Number(limitInput);
+  const limitValid =
+    Number.isInteger(parsedLimit) && parsedLimit > 0 && parsedLimit <= preview.totalEligible;
+  const executeCount = limitValid ? parsedLimit : 0;
   return (
     <div className="p-4 rounded-2xl bg-purple-950/30 border border-purple-800/60 space-y-2.5">
       <div className="flex items-start justify-between gap-3">
@@ -318,13 +324,57 @@ export function AutoDecomposePanel({
       )}
       {progress && <div className="text-xs font-bold text-purple-200">{progress}</div>}
       {preview.totalEligible > 0 ? (
-        <button
-          onClick={onExecute}
-          disabled={running}
-          className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-sm font-black cursor-pointer disabled:opacity-50 min-h-[44px]"
-        >
-          {running ? '自動分解中...' : `この${preview.totalEligible}件を自動分解する（LLM最大${preview.totalEligible}回）`}
-        </button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+            <span className="font-bold">実行件数の上限（先頭から）:</span>
+            {[5, 20].map((n) => (
+              <button
+                key={n}
+                onClick={() => setLimitInput(String(Math.min(n, preview.totalEligible)))}
+                disabled={running}
+                className="px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold cursor-pointer disabled:opacity-50 min-h-[44px]"
+              >
+                {n}件
+              </button>
+            ))}
+            <button
+              onClick={() => setLimitInput(String(preview.totalEligible))}
+              disabled={running}
+              className="px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold cursor-pointer disabled:opacity-50 min-h-[44px]"
+            >
+              全部（{preview.totalEligible}件）
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={preview.totalEligible}
+              step={1}
+              value={limitInput}
+              onChange={(e) => setLimitInput(e.target.value)}
+              disabled={running}
+              aria-label="実行件数の上限"
+              className="w-20 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-100 min-h-[44px] disabled:opacity-50"
+            />
+            <span>件</span>
+            {!limitValid && (
+              <span className="text-amber-300">1〜{preview.totalEligible}の整数で指定してください</span>
+            )}
+          </div>
+          <button
+            onClick={() => onExecute(executeCount)}
+            disabled={running || !limitValid}
+            className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-sm font-black cursor-pointer disabled:opacity-50 min-h-[44px]"
+          >
+            {running
+              ? '自動分解中...'
+              : `先頭${executeCount}件を自動分解する（LLM最大${executeCount}回）`}
+          </button>
+          {limitValid && executeCount < preview.totalEligible && (
+            <div className="text-xs text-zinc-400">
+              残り{preview.totalEligible - executeCount}件は実行されません。結果を見てから、再度dryRunして続きを実行できます。
+            </div>
+          )}
+        </div>
       ) : (
         <div className="text-xs text-zinc-400">自動分解の対象はありませんでした。上の内訳が対象外の理由です。</div>
       )}

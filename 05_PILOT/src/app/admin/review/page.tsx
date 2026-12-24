@@ -565,10 +565,12 @@ export default function ReviewPage() {
     }
   };
 
-  const executeAutoDecompose = async () => {
+  const executeAutoDecompose = async (limit: number) => {
     if (!autoDecomposePreview || autoDecomposePreview.totalEligible === 0 || autoDecomposeRunning) return;
-    const ids = autoDecomposePreview.plan.map((p) => p.id);
-    if (!confirm(`表示中の分解案${ids.length}件を自動分解しますか？（LLM呼び出しは最大${ids.length}回。子知見は品質ゲート通過分だけ教本へ統合し、失敗した記事は承認待ちのまま残ります）`)) {
+    // 実行件数の上限（SPEC 58 §3.6 段階実行）: 分解案の先頭から limit 件だけ実行する
+    const ids = autoDecomposePreview.plan.map((p) => p.id).slice(0, limit);
+    if (ids.length === 0) return;
+    if (!confirm(`表示中の分解案の先頭${ids.length}件を自動分解しますか？（LLM呼び出しは最大${ids.length}回。子知見は品質ゲート通過分だけ教本へ統合し、失敗した記事は承認待ちのまま残ります）`)) {
       return;
     }
     try {
@@ -583,7 +585,7 @@ export default function ReviewPage() {
         const res = await fetch('/api/knowledge/review', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'auto_decompose', dryRun: false, ids: batch }),
+          body: JSON.stringify({ action: 'auto_decompose', dryRun: false, ids: batch, limit: batch.length }),
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || '自動分解処理中にエラーが発生しました');
