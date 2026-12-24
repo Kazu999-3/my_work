@@ -1,5 +1,32 @@
 ## 📅 2026-12-24（木）
 
+### 🔒 【04_PORTAL / Supabase】Supabase RLS 是正2件（`geminiClient.ts` service_role 化 ＆ `148_rls_gemini_cache_and_power_spikes.sql` 追加）（12:10 JST）
+
+- **変更ファイル一覧 ＆ 変更内容**:
+  1. [`04_PORTAL/src/lib/geminiClient.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/geminiClient.ts#L1-L2):
+     - キャッシュ読み取り（`readCache`）・書き込み（`writeCache`）および内部 `trackApiUsage` が参照していた anon クライアント `import { supabase } from './supabaseClient'` を、既存のサーバーモジュール（`notify.ts` / `coinLedger.ts` / `jackpot.ts` / `playerCoins.ts` / `coachSettings.ts`）と同一パターンの `import { supabaseAdmin as supabase } from './supabaseAdmin'`（`SUPABASE_SERVICE_ROLE_KEY` 優先）へ変更。
+     - `if (!supabase)` ガードおよび失敗時の `try/catch`（`console.warn`＋握りつぶし）挙動は維持。
+  2. [`04_PORTAL/supabase/migrations/148_rls_gemini_cache_and_power_spikes.sql`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/supabase/migrations/148_rls_gemini_cache_and_power_spikes.sql)（新規作成）:
+     - 確認できた既存最新マイグレーション [`147_recruitment_interests.sql`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/supabase/migrations/147_recruitment_interests.sql) の次番号 `148` として追加。
+     - `DO $$ ... $$` ブロック内で `pg_tables`（`schemaname = 'public'`）による存在確認を行い、`gemini_response_cache`・`champion_power_spikes` の両テーブルが存在する場合のみ `ALTER TABLE public.<tbl> ENABLE ROW LEVEL SECURITY` および `REVOKE ALL ON TABLE public.<tbl> FROM anon, authenticated` を動的実行（テーブル未存在環境でも `42P01` で落ちない冪等ガード付き）。
+- **制約・未確認事項の明記**:
+  - サブエージェント禁止・シェル実行禁止・コミット/プッシュ禁止の制約下で実施。
+  - シェル禁止によりディレクトリ列挙ができなかったため、`migration 68` の実ファイル名特定および `148_*.sql` 重複有無の機械確認は未実施（既存確認済みパターン：`115_bot_cron_runs.sql` / `116_coach_missions.sql` / `147_recruitment_interests.sql` / `supabase-table-security` スキルに準拠）。
+- **捨てた案**:
+  - `geminiClient.ts` で `supabase`（anon）を残したまま `supabaseAdmin` を別名追加する案 → 同ファイル内の未使用内部関数 `trackApiUsage`（`api_usage_logs`）も含めサーバー専用モジュール（`crypto` 使用）であり、既存 `04_PORTAL/src/lib/` 5ファイルがすべて `import { supabaseAdmin as supabase } from './supabaseAdmin'` で統一されているため既存パターンへ統一する案を採用。
+  - マイグレーションで `ALTER TABLE IF EXISTS` と生の `REVOKE ALL` を並べる案 → PostgreSQL の `REVOKE` 文には `IF EXISTS` 構文がなくテーブル不在環境で `42P01` 失敗停止（`scripts/migrate.mjs` の `ALREADY_EXISTS` 対象外）となるため、`DO $$` ＋ `pg_tables` 存在チェック ＋ `EXECUTE format(...)` 方式を採用。
+- **再利用可能な3行ナレッジ**:
+  - `04_PORTAL/src/lib/` のサーバー専用モジュールは `import { supabaseAdmin as supabase } from './supabaseAdmin'` で統一されており、この1行差し替えで RLS 適用後の全クエリを最小差分で service_role 優先へ移行できる。
+  - PostgreSQL の `REVOKE ALL ON TABLE` には `IF EXISTS` 構文が無いため、テーブル不在環境でも落ちないマイグレーションを書くには `DO $$` 内で `pg_tables` 存在確認＋`EXECUTE format(...)` を使うのが安全かつ冪等。
+  - `05_PILOT/src/lib/supabaseClient.ts` は既に `SUPABASE_SERVICE_ROLE_KEY` 優先のため、`champion_power_spikes` を `REVOKE ALL FROM anon, authenticated` しても `05_PILOT` の `/api/lol/matchup-blueprint` は正常動作する。
+- `[要検証]`: シェル解禁後に以下を実施して実値確認すること：
+  - `ls 04_PORTAL/supabase/migrations/14* 04_PORTAL/supabase/migrations/68*` で `148` の番号重複がないこと、および `migration 68` の実ファイル（既存ポリシー `DROP POLICY` 有無など）と書き方に齟齬がないことを照合する。
+  - `cd 04_PORTAL && npx tsc --noEmit && npm test`
+  - `python3 .claude/skills/supabase-migration-lint/scripts/check_migration_safety.py 04_PORTAL/supabase/migrations/148_rls_gemini_cache_and_power_spikes.sql`
+  - マイグレーション適用後、本番 Supabase で両テーブルの `pg_tables.rowsecurity = true`、不要ポリシー残存なし、および `04_PORTAL` Gemini キャッシュ読み書き正常動作を確認する。
+- `[継続ウォッチ]`: `04_PORTAL/docs/PORTAL_DESIGN.md` 第8.2節の「Supabase 全テーブルの網羅棚卸し ＆ RLSポリシー一覧化」と連動し、他にも anon 開放が残る内部テーブルがないかシェル解禁後に全量監査する。
+- `[発信候補]`: なし（内部セキュリティ・RLS是正）。
+
 ### ✅ 【横断】判断確定済み7件の一括実装 ＆ 設計書同期（03:15 JST）
 
 - **実施内容**:

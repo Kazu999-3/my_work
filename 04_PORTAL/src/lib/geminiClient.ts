@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { supabase } from './supabaseClient';
+import { supabaseAdmin as supabase } from './supabaseAdmin';
 
 // ============================
 // Gemini共通クライアント
