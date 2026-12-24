@@ -40,7 +40,7 @@ export default function ReportHeader({ report, targetTier }: {
                   </span>
                   {report.summoner.sampleMatchesCount > 0 && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-subtle text-muted border border-border">
-                      ソロキュー実測 {report.summoner.sampleMatchesCount}試合連動
+                      集計対象：直近最大35戦から取得できた {report.summoner.sampleMatchesCount}試合
                     </span>
                   )}
                 </div>

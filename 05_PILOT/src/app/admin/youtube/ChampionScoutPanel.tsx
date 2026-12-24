@@ -22,6 +22,19 @@ const ROLE_ITEMS = [
 ] as const;
 type RoleKey = typeof ROLE_ITEMS[number]['key'];
 
+// 生のエラーメッセージを、対処方法付きの利用者向け文言に変換する（技術詳細は末尾に併記）
+function userErrorMessage(raw: unknown, action: string): string {
+  const detail = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+  const hint = /ログイン|401|unauthorized/i.test(detail)
+    ? 'ログインし直してから、もう一度お試しください。'
+    : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
+      ? '通信環境を確認して、もう一度お試しください。'
+      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+  // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
+  if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
+  return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
+}
+
 export default function ChampionScoutPanel() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<{
@@ -52,7 +65,7 @@ export default function ChampionScoutPanel() {
       if (!res.ok || !json.success) throw new Error(json.error || 'データの取得に失敗しました');
       setData(json);
     } catch (e: any) {
-      showMsg(e.message || 'データ取得エラー', false);
+      showMsg(userErrorMessage(e, '未開拓チャンピオン一覧の取得'), false);
     } finally {
       setLoading(false);
     }
@@ -73,15 +86,15 @@ export default function ChampionScoutPanel() {
         body: JSON.stringify({ championId: champ.id, limit: 2 }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || json.message || 'スカウトに失敗しました');
+      if (!res.ok || !json.success) throw new Error(json.error || json.message || '解説動画の検索に失敗しました');
 
       showMsg(
-        `🎯 【${champ.jpName}】の解説動画を ${json.addedCount} 本、⚡ 優先度: 高（先頭割り込み）でキューに追加しました！`,
+        `🎯 【${champ.jpName}】の解説動画を ${json.addedCount} 本、⚡ 優先度: 高（先頭割り込み）で解析待ちリスト（キュー）に追加しました！`,
         true
       );
       fetchData();
     } catch (e: any) {
-      showMsg(e.message || 'エラーが発生しました', false);
+      showMsg(userErrorMessage(e, '解説動画の検索と解析待ちへの追加'), false);
     } finally {
       setScoutingChamp(null);
     }
@@ -98,12 +111,12 @@ export default function ChampionScoutPanel() {
         body: JSON.stringify({ action: 'batch', role: activeRole === 'ALL' ? undefined : activeRole }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || json.message || '一括補給に失敗しました');
+      if (!res.ok || !json.success) throw new Error(json.error || json.message || '解説動画の一括検索に失敗しました');
 
       showMsg(`🚀 ${json.message}`, true);
       fetchData();
     } catch (e: any) {
-      showMsg(e.message || '一括補給エラー', false);
+      showMsg(userErrorMessage(e, '解説動画の一括検索と解析待ちへの追加'), false);
     } finally {
       setBatchLoading(false);
     }
@@ -118,21 +131,21 @@ export default function ChampionScoutPanel() {
     <div className="bg-gradient-to-r from-amber-950/30 via-zinc-900 to-zinc-950 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden">
       {/* ヘッダー */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-500/20 pb-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
             <Target size={18} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                🎯 オンデマンド補給
+              <span className="text-xs font-black px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                🎯 その場で動画を追加
               </span>
               <h3 className="text-sm sm:text-base font-black text-zinc-100">
-                未開拓チャンピオン・優先スカウター
+                未開拓チャンピオンの動画探し
               </h3>
             </div>
-            <p className="text-[11px] text-zinc-400 mt-0.5">
-              記事が0本のチャンピオンを自動検出し、高レート実戦・解説動画をワンクリックでキューへ投入します。
+            <p className="text-xs text-zinc-400 mt-0.5">
+              記事が0本のチャンピオンを自動で見つけ、上位帯の実戦・解説動画をワンクリックで解析待ちリスト（キュー）へ追加します。
             </p>
           </div>
         </div>
@@ -141,14 +154,14 @@ export default function ChampionScoutPanel() {
           <button
             onClick={fetchData}
             disabled={loading}
-            className="p-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 transition"
+            className="p-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 transition min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
             title="最新状況を再取得"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
           <button
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-850 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-2 px-3 py-2.5.5 rounded-xl bg-zinc-850 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm font-bold transition cursor-pointer min-h-[44px]"
           >
             <span>{expanded ? 'パネルを閉じる' : '未開拓チャンプを展開'}</span>
             {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -158,9 +171,9 @@ export default function ChampionScoutPanel() {
 
       {/* 統計バッジ */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 mt-3.5">
-        <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5 flex items-center justify-between">
+        <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-4.5 flex items-center justify-between">
           <div>
-            <div className="text-[10px] text-zinc-400 font-bold">記事0本 (未開拓)</div>
+            <div className="text-xs text-zinc-400 font-bold">記事0本 (未開拓)</div>
             <div className="text-base font-black text-amber-400">
               {data ? `${data.zeroCount}体` : '...'}
             </div>
@@ -173,10 +186,10 @@ export default function ChampionScoutPanel() {
           return (
             <div
               key={role.key}
-              className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-2.5 flex items-center justify-between"
+              className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4.5 flex items-center justify-between"
             >
               <div>
-                <div className="text-[10px] text-zinc-400 font-bold">{role.label} 未開拓</div>
+                <div className="text-xs text-zinc-400 font-bold">{role.label} 未開拓</div>
                 <div className="text-sm font-black text-zinc-200">
                   {stats ? `${stats.zero}体 / ${stats.total}体` : '...'}
                 </div>
@@ -186,14 +199,14 @@ export default function ChampionScoutPanel() {
           );
         })}
       </div>
-      <div className="text-[10px] text-zinc-500 mt-1.5 px-0.5">
-        ※複数レーンを兼任するチャンピオンが含まれるため、ロール別未開拓の合算値は全体のユニーク未開拓総数と異なります。
+      <div className="text-xs text-zinc-500 mt-1.5 px-0.5">
+        ※複数レーンを兼任するチャンピオンが含まれるため、ロール別未開拓の合計は、重複を除いた全体の未開拓総数と異なります。
       </div>
 
       {/* メッセージトースト */}
       {message && (
         <div
-          className={`mt-3 p-3 rounded-xl text-xs font-bold flex items-center gap-2 border ${
+          className={`mt-3 p-4 rounded-xl text-sm font-bold flex items-center gap-2 border ${
             message.ok
               ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/40'
               : 'bg-rose-950/40 text-rose-300 border-rose-500/40'
@@ -208,17 +221,17 @@ export default function ChampionScoutPanel() {
       {expanded && (
         <div className="mt-4 pt-3 border-t border-zinc-800/80 space-y-3">
           {/* フィルター＆一括補給バー */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
               {ROLE_ITEMS.map((role) => (
                 <button
                   key={role.key}
                   onClick={() => setActiveRole(role.key)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`px-3 py-2.5 rounded-lg text-sm font-bold transition cursor-pointer shrink-0 ${
                     activeRole === role.key
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
                       : 'bg-zinc-850 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
-                  }`}
+                  } min-h-[44px] inline-flex items-center justify-center`}
                 >
                   {role.label} {role.key !== 'ALL' && data?.roleStats?.[role.key] ? `(${data.roleStats[role.key].zero})` : ''}
                 </button>
@@ -228,11 +241,11 @@ export default function ChampionScoutPanel() {
             <button
               onClick={handleBatchScout}
               disabled={batchLoading || filteredChamps.length === 0}
-              className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black text-xs shadow-md transition disabled:opacity-50 cursor-pointer shrink-0"
-              title="選択中のロールから未開拓チャンプ上位3体を一括検索してキューに追加"
+              className="flex items-center justify-center gap-2 px-3 py-2.5.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black text-sm shadow-md transition disabled:opacity-50 cursor-pointer shrink-0 min-h-[44px]"
+              title="選択中のロールから未開拓チャンプ上位3体分の解説動画を一括検索して、解析待ちリスト（キュー）に追加"
             >
               <Sparkles size={13} className={batchLoading ? 'animate-spin' : ''} />
-              <span>{batchLoading ? 'スカウト中...' : `⚡ ${activeRole} 未開拓上位3体を一括補給`}</span>
+              <span>{batchLoading ? '動画を探し中...' : `⚡ ${activeRole} 未開拓上位3体分をまとめて追加`}</span>
             </button>
           </div>
 
@@ -246,26 +259,26 @@ export default function ChampionScoutPanel() {
                   className="bg-zinc-900 border border-zinc-800 hover:border-amber-500/40 rounded-xl p-2 flex flex-col justify-between transition group"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-zinc-200 truncate" title={champ.jpName}>
+                    <span className="text-sm font-black text-zinc-200 truncate" title={champ.jpName}>
                       {champ.jpName}
                     </span>
-                    <span className="text-[9px] font-mono text-zinc-500 uppercase">
+                    <span className="text-xs font-mono text-zinc-500 uppercase">
                       {champ.roles[0] || ''}
                     </span>
                   </div>
 
                   <div className="mt-2 flex items-center justify-between gap-1">
-                    <span className="text-[10px] text-zinc-500 font-mono">
-                      {champ.hasPendingQueue ? '⏳ キュー有' : '記事 0本'}
+                    <span className="text-xs text-zinc-500 font-mono">
+                      {champ.hasPendingQueue ? '⏳ 解析待ちあり' : '記事 0本'}
                     </span>
 
                     <button
                       onClick={() => handleScout(champ)}
                       disabled={isBusy || batchLoading}
-                      className="px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-[10px] font-bold transition disabled:opacity-50 cursor-pointer flex items-center gap-1"
-                      title="このチャンピオンの解説動画をYouTubeから検索してキューへ追加"
+                      className="px-3 py-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition disabled:opacity-50 cursor-pointer flex items-center gap-1 min-h-[44px]"
+                      title="このチャンピオンの解説動画をYouTubeから検索して、解析待ちリスト（キュー）へ追加"
                     >
-                      {isBusy ? <RefreshCw size={10} className="animate-spin" /> : <span>補給 +</span>}
+                      {isBusy ? <RefreshCw size={10} className="animate-spin" /> : <span>動画を追加 +</span>}
                     </button>
                   </div>
                 </div>

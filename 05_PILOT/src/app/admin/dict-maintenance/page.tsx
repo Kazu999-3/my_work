@@ -21,6 +21,19 @@ interface ChampionSummary {
 
 const AVAILABLE_ROLES = ["TOP", "JG", "MID", "ADC", "SUP"] as const;
 
+// 生のエラーメッセージを、対処方法付きの利用者向け文言に変換する（技術詳細は末尾に併記）
+function userErrorMessage(raw: unknown, action: string): string {
+  const detail = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+  const hint = /ログイン|401|unauthorized/i.test(detail)
+    ? 'ログインし直してから、もう一度お試しください。'
+    : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
+      ? '通信環境を確認して、もう一度お試しください。'
+      : '時間をおいてもう一度お試しください。繰り返す場合は、ページを再読み込みしてください。';
+  // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
+  if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
+  return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
+}
+
 function DictMaintenanceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,7 +48,7 @@ function DictMaintenanceContent() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const showError = (msg: string) => {
     setSaveError(msg);
-    setTimeout(() => setSaveError(null), 5000);
+    setTimeout(() => setSaveError(null), 9000);
   };
 
   // データState
@@ -107,11 +120,11 @@ function DictMaintenanceContent() {
         );
         setLoadSuccess(true);
       } else {
-        setLoadError(resData?.error || `データの読み込みに失敗しました（HTTP ${res.status}）`);
+        setLoadError(userErrorMessage(resData?.error || `データの読み込みに失敗しました（詳細コード: HTTP ${res.status}）`, "教本データの読み込み"));
       }
     } catch (err: any) {
       console.error("データロード失敗:", err);
-      setLoadError(`通信エラーによりデータを読み込めませんでした: ${err?.message || "不明なエラー"}`);
+      setLoadError(userErrorMessage(err, "教本データの読み込み"));
     } finally {
       setLoading(false);
     }
@@ -181,10 +194,10 @@ function DictMaintenanceContent() {
         setSaveSuccess("所属レーンを正常に保存しました");
         setTimeout(() => setSaveSuccess(null), 3000);
       } else {
-        showError(`保存失敗: ${data.error}`);
+        showError(userErrorMessage(data.error || "保存に失敗しました", "保存"));
       }
     } catch (e: any) {
-      showError(`通信エラー: ${e.message}`);
+      showError(userErrorMessage(e, "保存"));
     }
   };
 
@@ -205,14 +218,14 @@ function DictMaintenanceContent() {
       const data = await res.json();
       if (data.success) {
         setSaveError(null);
-        setSaveSuccess("👑 統合マスター教本をDBに正常保存しました（履歴作成完了）");
+        setSaveSuccess("👑 統合マスター教本を保存しました（改定履歴も作成済みです）");
         setTimeout(() => setSaveSuccess(null), 3500);
         loadChampionData(currentChamp.id);
       } else {
-        showError(`保存失敗: ${data.error}`);
+        showError(userErrorMessage(data.error || "保存に失敗しました", "保存"));
       }
     } catch (e: any) {
-      showError(`通信エラー: ${e.message}`);
+      showError(userErrorMessage(e, "保存"));
     }
   };
 
@@ -240,10 +253,10 @@ function DictMaintenanceContent() {
         setSaveSuccess("基本戦術情報を正常保存しました");
         setTimeout(() => setSaveSuccess(null), 3000);
       } else {
-        showError(`保存失敗: ${data.error}`);
+        showError(userErrorMessage(data.error || "保存に失敗しました", "保存"));
       }
     } catch (e: any) {
-      showError(`通信エラー: ${e.message}`);
+      showError(userErrorMessage(e, "保存"));
     }
   };
 
@@ -268,10 +281,10 @@ function DictMaintenanceContent() {
         setTimeout(() => setSaveSuccess(null), 3000);
         loadChampionData(currentChamp.id);
       } else {
-        showError(`復元失敗: ${data.error}`);
+        showError(userErrorMessage(data.error || "復元に失敗しました", "過去バージョンへの復元"));
       }
     } catch (e: any) {
-      showError(`通信エラー: ${e.message}`);
+      showError(userErrorMessage(e, "保存"));
     }
   };
 
@@ -279,8 +292,8 @@ function DictMaintenanceContent() {
     <div className="min-h-screen bg-[#0a0a0c] text-zinc-100 flex flex-col font-sans">
       <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 pb-0">
         <AdminNavHeader
-          title="チャンピオン教本エディタ"
-          subtitle="全173体のチャンピオン教本Markdown編集・ロール設定・事実情報の直接修正を管理します。"
+          title="チャンピオン教本の編集"
+          subtitle="全173体のチャンピオン教本の編集・所属レーン設定・基本情報の直接修正を管理します。本文はMarkdown（見出しや箇条書きを使える書き方）で書けます。"
           action={
             <Link
               href={`/?c=${encodeURIComponent(currentChamp.id)}`}
@@ -289,7 +302,7 @@ function DictMaintenanceContent() {
                   e.preventDefault();
                 }
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-bold transition border border-zinc-700"
+              className="flex items-center gap-2 px-3 py-2.5.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-sm font-bold transition border border-zinc-700 min-h-[44px]"
             >
               <ArrowLeft size={14} />
               <span>辞典メインへ戻る</span>
@@ -301,7 +314,7 @@ function DictMaintenanceContent() {
       {/* メインレイアウト */}
       <div className="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto p-3 sm:p-5 pt-2 gap-4">
         {/* 左サイドバー: チャンピオン選択 */}
-        <div className="w-full md:w-64 bg-[#121216] border border-zinc-800 rounded-2xl p-3 flex flex-col shrink-0 h-[300px] md:h-[calc(100vh-100px)] sticky top-16">
+        <div className="w-full md:w-64 bg-[#121216] border border-zinc-800 rounded-2xl p-4 flex flex-col shrink-0 h-[300px] md:h-[calc(100vh-100px)] sticky top-16">
           <div className="relative mb-2">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
             <input
@@ -309,7 +322,7 @@ function DictMaintenanceContent() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="チャンプ検索..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-amber-500/50"
+              className="w-full pl-8 pr-3 py-2.5.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-amber-500/50 min-h-[44px]"
             />
           </div>
 
@@ -330,11 +343,11 @@ function DictMaintenanceContent() {
                     setSelectedChampId(c.id);
                     router.push(`/admin/dict-maintenance?c=${encodeURIComponent(c.id)}`);
                   }}
-                  className={`w-full p-2 rounded-xl flex items-center gap-2.5 text-left transition cursor-pointer ${
+                  className={`w-full p-2 rounded-xl flex items-center gap-3 text-left transition cursor-pointer ${
                     isSelected
                       ? "bg-amber-500/20 text-amber-300 border border-amber-500/50 font-bold"
                       : "hover:bg-zinc-800 text-zinc-300"
-                  }`}
+                  } min-h-[44px]`}
                 >
                   <img
                     src={getChampIcon(c.id)}
@@ -342,8 +355,8 @@ function DictMaintenanceContent() {
                     className="w-7 h-7 rounded-lg object-cover shrink-0 border border-zinc-700"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold truncate leading-tight">{c.jpName}</p>
-                    <p className="text-[10px] text-zinc-500 font-mono truncate">{c.id}</p>
+                    <p className="text-sm font-bold truncate leading-tight">{c.jpName}</p>
+                    <p className="text-xs text-zinc-500 font-mono truncate">{c.id}</p>
                   </div>
                 </button>
               );
@@ -364,15 +377,15 @@ function DictMaintenanceContent() {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-black text-zinc-100">{currentChamp.jpName}</h2>
-                  <span className="text-xs text-zinc-500 font-mono">({currentChamp.id})</span>
+                  <span className="text-sm text-zinc-500 font-mono">({currentChamp.id})</span>
                 </div>
-                <p className="text-xs text-zinc-400 mt-0.5">{currentChamp.title}</p>
+                <p className="text-sm text-zinc-400 mt-0.5">{currentChamp.title}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
               {isDirty && (
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-black">
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black">
                   ● 未保存の変更あり
                 </span>
               )}
@@ -383,7 +396,7 @@ function DictMaintenanceContent() {
                     e.preventDefault();
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold border border-zinc-700 transition flex items-center gap-1.5"
+                className="px-3 py-2.5.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-bold border border-zinc-700 transition flex items-center gap-2 min-h-[44px]"
                 title="辞典画面でプレビュー"
               >
                 <span>辞典で開く</span>
@@ -394,27 +407,27 @@ function DictMaintenanceContent() {
 
           {/* 読み込み中 / ロード失敗バナー */}
           {loading && (
-            <div className="p-3 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-2">
+            <div className="p-4 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/30 text-sm font-bold flex items-center gap-2">
               <RotateCcw size={14} className="animate-spin" />
               <span>{currentChamp.jpName} の教本データを読み込み中です...（読み込み完了まで保存は無効化されます）</span>
             </div>
           )}
 
           {loadError && (
-            <div className="p-3.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/40 text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/40 text-sm font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-start gap-2">
                 <AlertTriangle size={16} className="shrink-0 mt-0.5" />
                 <div>
                   <div>{loadError}</div>
-                  <div className="text-[11px] text-rose-200/80 font-normal mt-0.5">
-                    ※ 既存データの誤上書きを防ぐため、読み込みが成功するまで保存ボタンは無効化されています。
+                  <div className="text-xs text-rose-200/80 font-normal mt-0.5">
+                    ※ 既存データの誤上書きを防ぐため、読み込みが成功するまで保存ボタンは無効化されています。右の「再試行」ボタンで読み込み直してください。
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => loadChampionData(currentChamp.id)}
-                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shrink-0 cursor-pointer"
+                className="px-3 py-2.5.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-black shrink-0 cursor-pointer min-h-[44px] inline-flex items-center justify-center"
               >
                 再試行
               </button>
@@ -423,7 +436,7 @@ function DictMaintenanceContent() {
 
           {/* 保存完了バナー */}
           {saveSuccess && (
-            <div className="p-3 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+            <div className="p-4 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-sm font-bold flex items-center gap-2 animate-in fade-in">
               <Check size={16} />
               <span>{saveSuccess}</span>
             </div>
@@ -431,20 +444,20 @@ function DictMaintenanceContent() {
 
           {/* エラー通知バナー */}
           {saveError && (
-            <div className="p-3 rounded-xl bg-rose-950/60 text-rose-300 border border-rose-500/40 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+            <div className="p-4 rounded-xl bg-rose-950/60 text-rose-300 border border-rose-500/40 text-sm font-bold flex items-center gap-2 animate-in fade-in">
               <span>⚠️ {saveError}</span>
             </div>
           )}
 
           {/* 編集セクション切り替えタブ */}
-          <div className="flex items-center gap-1 border-b border-zinc-800 pb-2 overflow-x-auto text-xs font-bold">
+          <div className="flex items-center gap-1 border-b border-zinc-800 pb-2 overflow-x-auto text-sm font-bold">
             <button
               onClick={() => setActiveTab("global")}
-              className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
                 activeTab === "global"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-              }`}
+              } min-h-[44px]`}
             >
               <Crown size={14} />
               <span>👑 統合マスター教本 ({globalStrategy.length.toLocaleString()}文字)</span>
@@ -452,11 +465,11 @@ function DictMaintenanceContent() {
 
             <button
               onClick={() => setActiveTab("roles")}
-              className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
                 activeTab === "roles"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-              }`}
+              } min-h-[44px]`}
             >
               <Wrench size={14} />
               <span>🛠️ 所属レーン設定</span>
@@ -464,11 +477,11 @@ function DictMaintenanceContent() {
 
             <button
               onClick={() => setActiveTab("facts")}
-              className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
                 activeTab === "facts"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-              }`}
+              } min-h-[44px]`}
             >
               <BookOpen size={14} />
               <span>📋 強み・弱み・BAN</span>
@@ -476,11 +489,11 @@ function DictMaintenanceContent() {
 
             <button
               onClick={() => setActiveTab("history")}
-              className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
                 activeTab === "history"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
-              }`}
+              } min-h-[44px]`}
             >
               <History size={14} />
               <span>📜 改定履歴 ({revisions.length}件)</span>
@@ -494,43 +507,43 @@ function DictMaintenanceContent() {
                 <div>
                   <h3 className="text-sm font-black text-zinc-100 flex items-center gap-2">
                     <span>👑 統合戦術マスター教本（原本全文）</span>
-                    <span className="text-xs px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono">
+                    <span className="text-sm px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono">
                       {globalStrategy.length.toLocaleString()} 文字
                     </span>
                   </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    チャンピオン教本（全体方針）として保存され、辞典のバイブルタブ最上部に表示されます。
+                  <p className="text-sm text-zinc-400 mt-0.5">
+                    チャンピオン教本（全体方針）として保存され、辞典の教本（バイブル）タブ最上部に表示されます。
                   </p>
                 </div>
 
                 <button
                   onClick={handleSaveGlobalGuide}
                   disabled={!canSave}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-black text-sm shadow-md transition flex items-center gap-2 cursor-pointer shrink-0 min-h-[44px]"
                 >
                   <Save size={14} />
-                  <span>教本をDBへ保存</span>
+                  <span>教本を保存する</span>
                 </button>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">教本タイトル</label>
+                <label className="text-sm font-bold text-zinc-400 block mb-1">教本タイトル</label>
                 <input
                   type="text"
                   value={globalTitle}
                   onChange={(e) => setGlobalTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 font-bold focus:outline-none focus:border-amber-500/50"
+                  className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 font-bold focus:outline-none focus:border-amber-500/50 min-h-[44px]"
                   placeholder="例: ヴィエゴ 基本戦略・トレンド"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">教本本文 (Markdown)</label>
+                <label className="text-sm font-bold text-zinc-400 block mb-1">教本本文（Markdown：見出しや箇条書きを使える書き方）</label>
                 <textarea
                   value={globalStrategy}
                   onChange={(e) => setGlobalStrategy(e.target.value)}
                   rows={18}
-                  className="w-full p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 font-mono leading-relaxed focus:outline-none focus:border-amber-500/50 resize-y"
+                  className="w-full p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 font-mono leading-relaxed focus:outline-none focus:border-amber-500/50 resize-y"
                   placeholder="統合された戦術ガイドの全文を入力..."
                 />
               </div>
@@ -542,19 +555,19 @@ function DictMaintenanceContent() {
             <div className="space-y-4 max-w-xl">
               <div>
                 <h3 className="text-sm font-black text-zinc-100">🛠️ 所属レーン・優先度設定</h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-sm text-zinc-400 mt-0.5">
                   このチャンピオンの対象レーンを選択してください。先頭のレーンがメインロール（第1候補）になります。
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2.5 pt-2">
+              <div className="flex flex-wrap gap-3 pt-2">
                 {AVAILABLE_ROLES.map((r) => {
                   const isActive = roles.includes(r);
                   const isPrimary = roles[0] === r;
                   return (
                     <div
                       key={r}
-                      className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition min-w-[140px] ${
+                      className={`p-4 rounded-xl border flex items-center justify-between gap-3 transition min-w-[140px] ${
                         isActive
                           ? "bg-zinc-950 border-amber-500/50"
                           : "bg-zinc-950/40 border-zinc-800 opacity-60"
@@ -562,7 +575,7 @@ function DictMaintenanceContent() {
                     >
                       <button
                         onClick={() => toggleRole(r)}
-                        className="flex items-center gap-2 cursor-pointer"
+                        className="flex items-center gap-2 cursor-pointer min-h-[44px] min-w-[44px] px-3 py-2"
                       >
                         <div
                           className={`w-4 h-4 rounded border flex items-center justify-center ${
@@ -573,17 +586,17 @@ function DictMaintenanceContent() {
                         >
                           {isActive && <Check size={12} className="stroke-[3]" />}
                         </div>
-                        <span className="font-black text-xs text-zinc-200">{r}</span>
+                        <span className="font-black text-sm text-zinc-200">{r}</span>
                       </button>
 
                       {isActive && (
                         <button
                           onClick={() => setPrimaryRole(r)}
-                          className={`text-[10px] px-1.5 py-0.5 rounded font-bold transition cursor-pointer ${
+                          className={`text-xs px-3 py-2.5 rounded font-bold transition cursor-pointer ${
                             isPrimary
                               ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                               : "text-zinc-500 hover:text-zinc-300"
-                          }`}
+                          } min-h-[44px] inline-flex items-center justify-center`}
                           title="第1メインロールにする"
                         >
                           {isPrimary ? "★ メイン" : "メイン化"}
@@ -598,10 +611,10 @@ function DictMaintenanceContent() {
                 <button
                   onClick={handleSaveRoles}
                   disabled={!canSave}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-black text-sm shadow-md transition flex items-center gap-2 cursor-pointer min-h-[44px]"
                 >
                   <Save size={14} />
-                  <span>所属レーンをDBへ保存</span>
+                  <span>所属レーンを保存する</span>
                 </button>
               </div>
             </div>
@@ -613,14 +626,14 @@ function DictMaintenanceContent() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-black text-zinc-100">📋 強み・弱み・BAN・相性設定</h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    各項目は改行ごとに1つの項目としてパース・保存されます。
+                  <p className="text-sm text-zinc-400 mt-0.5">
+                    各項目は、改行ごとに1つの項目として読み取って保存されます。
                   </p>
                 </div>
                 <button
                   onClick={handleSaveFacts}
                   disabled={!canSave}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 font-black text-sm shadow-md transition flex items-center gap-2 cursor-pointer shrink-0 min-h-[44px]"
                 >
                   <Save size={14} />
                   <span>基本情報を保存</span>
@@ -629,46 +642,46 @@ function DictMaintenanceContent() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-emerald-400 block mb-1">💪 有利な強み・ストロングポイント</label>
+                  <label className="text-sm font-bold text-emerald-400 block mb-1">💪 有利な強み・ストロングポイント</label>
                   <textarea
                     value={strengthsText}
                     onChange={(e) => setStrengthsText(e.target.value)}
                     rows={6}
                     placeholder="改行区切りで入力..."
-                    className="w-full p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                    className="w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-emerald-500/50"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-rose-400 block mb-1">⚠️ 弱点・不利な状況・ウィークポイント</label>
+                  <label className="text-sm font-bold text-rose-400 block mb-1">⚠️ 弱点・不利な状況・ウィークポイント</label>
                   <textarea
                     value={weaknessesText}
                     onChange={(e) => setWeaknessesText(e.target.value)}
                     rows={6}
                     placeholder="改行区切りで入力..."
-                    className="w-full p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-rose-500/50"
+                    className="w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-rose-500/50"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-cyan-400 block mb-1">🎯 有利カウンター・カモ</label>
+                  <label className="text-sm font-bold text-cyan-400 block mb-1">🎯 有利カウンター・カモ</label>
                   <textarea
                     value={countersText}
                     onChange={(e) => setCountersText(e.target.value)}
                     rows={4}
                     placeholder="改行区切りで入力..."
-                    className="w-full p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500/50"
+                    className="w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-cyan-500/50"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-amber-400 block mb-1">⛔ マストBAN推奨・天敵</label>
+                  <label className="text-sm font-bold text-amber-400 block mb-1">⛔ マストBAN推奨・天敵</label>
                   <textarea
                     value={mustBanText}
                     onChange={(e) => setMustBanText(e.target.value)}
                     rows={4}
                     placeholder="改行区切りで入力..."
-                    className="w-full p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-amber-500/50"
+                    className="w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-amber-500/50"
                   />
                 </div>
               </div>
@@ -681,15 +694,15 @@ function DictMaintenanceContent() {
               <div>
                 <h3 className="text-sm font-black text-zinc-100 flex items-center gap-2">
                   <History size={16} className="text-amber-400" />
-                  <span>改定履歴・ロールバック</span>
+                  <span>改定履歴・過去バージョンへの復元</span>
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-sm text-zinc-400 mt-0.5">
                   過去の教本更新履歴が保存されています。誤った上書きをした場合、過去バージョンに復元できます。
                 </p>
               </div>
 
               {revisions.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-500 bg-zinc-950/60 rounded-xl border border-zinc-800">
+                <div className="p-8 text-center text-sm text-zinc-500 bg-zinc-950/60 rounded-xl border border-zinc-800">
                   まだ改定履歴がありません（本画面で教本を編集・保存すると履歴が自動生成されます）。
                 </div>
               ) : (
@@ -697,23 +710,23 @@ function DictMaintenanceContent() {
                   {revisions.map((rev) => (
                     <div
                       key={rev.id}
-                      className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm"
                     >
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-zinc-200">{rev.source_title || "手動編集"}</span>
-                          <span className="text-[10px] text-zinc-500 font-mono">
+                          <span className="text-xs text-zinc-500 font-mono">
                             {new Date(rev.created_at).toLocaleString("ja-JP")}
                           </span>
                         </div>
-                        <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">
+                        <p className="text-xs text-zinc-400 mt-1 line-clamp-2">
                           {rev.before_text ? `更新前: ${rev.before_text.slice(0, 80)}...` : "初回保存"}
                         </p>
                       </div>
 
                       <button
                         onClick={() => handleRollback(rev.id)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold border border-zinc-700 transition flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
+                        className="px-3 py-2.5.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold border border-zinc-700 transition flex items-center gap-2 shrink-0 self-start sm:self-auto cursor-pointer min-h-[44px]"
                         title="この更新前の内容に戻す"
                       >
                         <RotateCcw size={13} />
@@ -727,9 +740,9 @@ function DictMaintenanceContent() {
           )}
 
           {/* 下部注意書き・再ビルド案内 */}
-          <div className="mt-auto pt-4 border-t border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-zinc-500">
+          <div className="mt-auto pt-4 border-t border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-zinc-500">
             <p>
-              ※ DB保存した内容は即座にSupabaseに永続化されます。05辞典の静的コンパイルデータへ反映するには次回デプロイまたはビルドを実行してください。
+              ※ 保存した内容はすぐにデータベースへ反映されます。辞典の表示用データへの反映は、次回の公開（デプロイ）時に行われます。
             </p>
           </div>
         </div>
@@ -740,7 +753,7 @@ function DictMaintenanceContent() {
 
 export default function DictMaintenancePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-zinc-400 text-xs">読み込み中...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-zinc-400 text-sm">読み込み中...</div>}>
       <DictMaintenanceContent />
     </Suspense>
   );

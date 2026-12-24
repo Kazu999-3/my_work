@@ -15,11 +15,24 @@ interface DeepDiveTask {
 }
 
 const STATUS: Record<string, { label: string; cls: string }> = {
-  pending: { label: '待機中', cls: 'bg-zinc-900 text-zinc-400 border-zinc-700' },
+  pending: { label: '実行待ち（PC待ち）', cls: 'bg-zinc-900 text-zinc-400 border-zinc-700' },
   running: { label: '解析中', cls: 'bg-amber-950/30 text-amber-400 border-amber-800/60' },
   completed: { label: '完了', cls: 'bg-emerald-950/30 text-emerald-400 border-emerald-800/60' },
   failed: { label: '失敗', cls: 'bg-rose-950/30 text-rose-400 border-rose-800/60' },
 };
+
+// 生のエラーメッセージを、対処方法付きの利用者向け文言に変換する（技術詳細は末尾に併記）
+function userErrorMessage(raw: unknown, action: string): string {
+  const detail = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+  const hint = /ログイン|401|unauthorized/i.test(detail)
+    ? 'ログインし直してから、もう一度お試しください。'
+    : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
+      ? '通信環境を確認して、もう一度お試しください。'
+      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+  // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
+  if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
+  return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
+}
 
 export default function DeepDivePanel() {
   const [videoUrl, setVideoUrl] = useState('');
@@ -63,13 +76,13 @@ export default function DeepDivePanel() {
         body: JSON.stringify({ videoUrl: videoUrl.trim(), champion: champion.trim() }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'リクエストに失敗しました');
+      if (!res.ok || !data.success) throw new Error(data.error || '深掘り解析の依頼に失敗しました');
       setMessage({ text: data.message, ok: true });
       setVideoUrl('');
       setChampion('');
       fetchTasks();
     } catch (err: any) {
-      setMessage({ text: err.message, ok: false });
+      setMessage({ text: userErrorMessage(err, '深掘り解析の依頼'), ok: false });
     } finally {
       setSubmitting(false);
     }
@@ -81,13 +94,13 @@ export default function DeepDivePanel() {
         <h2 className="text-sm font-black text-white flex items-center gap-2">
           <Microscope className="w-4 h-4 text-amber-400" /> 動画深掘りモード
         </h2>
-        <p className="text-[11px] text-zinc-400 mt-0.5">
-          1本の動画を「対面相性」「マクロ判断」「ビルド」の3観点で解析し、対象チャンピオンの戦術バイブルへ追記します（PCのエッジワーカーで実行）。
+        <p className="text-xs text-zinc-400 mt-0.5">
+          1本の動画を「対面相性」「マクロ判断」「ビルド」の3観点で解析し、対象チャンピオンの教本（戦術バイブル）へ追記します。実行はPCで動く解析プログラム（エッジワーカー）が行うため、PCが起動していないと進みません。
         </p>
       </div>
 
       {message && (
-        <div className={`p-2.5 rounded-xl text-xs font-bold border ${message.ok ? 'bg-emerald-950/30 text-emerald-400 border-emerald-800/60' : 'bg-rose-950/30 text-rose-400 border-rose-800/60'}`}>
+        <div className={`p-3.5 rounded-xl text-sm font-bold border ${message.ok ? 'bg-emerald-950/30 text-emerald-400 border-emerald-800/60' : 'bg-rose-950/30 text-rose-400 border-rose-800/60'}`}>
           {message.text}
         </div>
       )}
@@ -98,38 +111,51 @@ export default function DeepDivePanel() {
           value={videoUrl}
           onChange={(e) => setVideoUrl(e.target.value)}
           placeholder="YouTube URL または動画ID"
-          className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
+          className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 min-h-[44px]"
         />
         <input
           type="text"
           value={champion}
           onChange={(e) => setChampion(e.target.value)}
           placeholder="対象チャンピオン（省略時は自動判定）"
-          className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
+          className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 min-h-[44px]"
         />
         <button
           type="submit"
           disabled={submitting || !videoUrl.trim()}
-          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
         >
           <Send className="w-3.5 h-3.5" /> {submitting ? '送信中...' : '深掘り解析'}
         </button>
       </form>
 
       {tasks.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-zinc-400">直近のリクエスト</div>
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-zinc-400">直近の依頼</div>
           {tasks.slice(0, 5).map((t) => {
             const s = STATUS[t.status] || STATUS.pending;
             return (
-              <div key={t.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  {t.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin shrink-0" />}
-                  <span className="text-zinc-300 truncate">{t.payload?.champion || '（自動判定）'} — {t.payload?.video_url}</span>
+              <div key={t.id} className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {t.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin shrink-0" />}
+                    <span className="text-zinc-300 truncate">{t.payload?.champion || '（自動判定）'} — {t.payload?.video_url}</span>
+                  </div>
+                  <span className={`shrink-0 text-xs font-black px-2 py-0.5 rounded-full border ${s.cls}`}>
+                    {s.label}
+                  </span>
                 </div>
-                <span className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border ${s.cls}`} title={t.error_message || ''}>
-                  {s.label}
-                </span>
+                {t.status === 'failed' && (
+                  <div className="text-xs text-rose-300">
+                    解析に失敗しました。動画URLが正しいか確認して、もう一度依頼してください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。
+                    {t.error_message && (
+                      <details className="text-zinc-500">
+                        <summary className="cursor-pointer min-h-[44px] flex items-center">技術詳細を見る</summary>
+                        <p className="break-all">{t.error_message}</p>
+                      </details>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

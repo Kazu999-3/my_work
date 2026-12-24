@@ -190,7 +190,7 @@ export default function LossStreakStatsCard({ riotId: propRiotId }: { riotId?: s
             <span>📉 同一セッション内の連敗別勝率（95%信頼区間）</span>
             {realRecord && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300">
-                直近{realRecord.totalMatches}戦 勝率
+                直近{realRecord.totalMatches}戦（最大20戦）勝率
                 {realRecord.totalMatches > 0
                   ? Math.round((realRecord.wins / realRecord.totalMatches) * 100)
                   : 0}
@@ -201,7 +201,7 @@ export default function LossStreakStatsCard({ riotId: propRiotId }: { riotId?: s
           <div className="flex items-center gap-2">
             {lossStreakStats && lossStreakStats.totalGames > 0 && (
               <span className="text-[10px] text-zinc-400">
-                全{lossStreakStats.totalGames}戦の履歴より（間隔3時間以内＝同一セッション）
+                同期済みソロ履歴 全{lossStreakStats.totalGames}戦より（間隔3時間以内＝同一セッション）
               </span>
             )}
             <button
@@ -224,7 +224,8 @@ export default function LossStreakStatsCard({ riotId: propRiotId }: { riotId?: s
           </div>
         ) : !lossStreakStats || lossStreakStats.totalGames === 0 ? (
           <div className="py-3 text-xs text-zinc-400">
-            集計対象のソロQ履歴がありません（0試合）。履歴同期後に同一セッション内の連敗別勝率が表示されます。
+            集計対象のソロQ履歴がありません（0試合）。
+            次にすること：下の「補助分析」を開き、曜日×時間帯ヒートマップの同期ボタンでソロキュー履歴を取り込むと、ここに連敗別勝率が表示されます。
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">

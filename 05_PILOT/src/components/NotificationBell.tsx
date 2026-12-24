@@ -346,7 +346,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative p-2 rounded-xl transition border cursor-pointer ${
+        className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-xl transition border cursor-pointer text-xs font-bold whitespace-nowrap ${
           isOpen
             ? 'bg-zinc-800 text-amber-300 border-zinc-600 shadow-md'
             : 'bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:text-zinc-100'
@@ -355,6 +355,7 @@ export default function NotificationBell() {
         aria-label="通知センター"
       >
         <Bell size={16} />
+        <span>通知</span>
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500/90 text-zinc-950 text-[10px] font-black border-2 border-zinc-950 shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}

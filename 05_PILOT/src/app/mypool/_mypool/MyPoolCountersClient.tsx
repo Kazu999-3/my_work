@@ -146,6 +146,13 @@ export default function MyPoolCountersClient() {
             <p className="text-xs text-zinc-400 mt-1">
               対象プールの敵JG苦手対面（勝率50.0%未満・80戦以上の上位3体）に、個人戦績と対面メモを重ねて確認できます。
             </p>
+            {favorites.length === 0 && (
+              <p className="text-[11px] text-zinc-500 mt-2">
+                現在はJG固定6体を表示中です。
+                <Link href="/" className="text-amber-300 hover:underline font-bold">チャンピオン辞典</Link>
+                で★お気に入り登録すると、自分のプール（最大12体）に切り替えられるようになります。
+              </p>
+            )}
             {favorites.length > 0 && (
               <div className="space-y-1 mt-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -220,9 +227,9 @@ export default function MyPoolCountersClient() {
                 {riotId}
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded-full bg-amber-950/50 border border-amber-700/70 text-amber-300 text-[11px] font-bold">
-                Riot ID 未登録（下部から登録可能）
-              </span>
+              <a href="#mypool-riot-id" className="px-2 py-0.5 rounded-full bg-amber-950/50 border border-amber-700/70 text-amber-300 text-[11px] font-bold hover:bg-amber-900/50">
+                Riot ID 未登録 → 下部で登録すると個人戦績が表示されます
+              </a>
             )}
           </div>
           <p className="text-[11px] text-zinc-300">
@@ -256,9 +263,36 @@ export default function MyPoolCountersClient() {
             6体分の Lolalytics 統計・対面メモ・個人戦績を読み込み中…
           </div>
         ) : error ? (
-          <div className="rounded-2xl border border-rose-800/70 bg-rose-950/30 p-4 text-sm text-rose-300 flex items-center gap-2">
+          <div className="rounded-2xl border border-rose-800/70 bg-rose-950/30 p-4 text-sm text-rose-300 flex flex-wrap items-center gap-3">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+            <span className="flex-1 min-w-0">{error}</span>
+            <button
+              type="button"
+              onClick={() => fetchCounters(riotId)}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              再試行
+            </button>
+          </div>
+        ) : data?.pool && data.pool.length === 0 ? (
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 text-center space-y-3">
+            <p className="text-sm font-bold text-zinc-200">表示できるプールがありません</p>
+            <p className="text-xs text-zinc-400">
+              チャンピオン辞典で★お気に入り登録するか、上の「JG 固定6体」に切り替えると苦手対面が表示されます。
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPoolMode('default')}
+                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer transition"
+              >
+                JG 固定6体を表示
+              </button>
+              <Link href="/" className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold transition">
+                チャンピオン辞典で★登録 →
+              </Link>
+            </div>
           </div>
         ) : data?.pool ? (
           <div className="space-y-6">
@@ -344,7 +378,11 @@ export default function MyPoolCountersClient() {
                             <div className="text-[11px] text-zinc-400 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-900/60 border border-zinc-800/70">
                               <Swords className="w-3 h-3 text-zinc-500 shrink-0" />
                               <span>
-                                個人戦績: {data.personalStatus === 'no_riot_id' ? 'ID未登録' : '対戦記録なし'}
+                                個人戦績: {data.personalStatus === 'no_riot_id' ? (
+                                  <>ID未登録（<a href="#mypool-riot-id" className="text-amber-300 hover:underline font-bold">下部で登録</a>すると表示）</>
+                                ) : (
+                                  <>対戦記録なし（<Link href="/coach?tab=postgame" className="text-amber-300 hover:underline font-bold">試合後振り返り</Link>が蓄積されると表示）</>
+                                )}
                               </span>
                             </div>
                           ) : (
@@ -387,7 +425,7 @@ export default function MyPoolCountersClient() {
                               </ul>
                             ) : (
                               <p className="text-[11px] text-zinc-500">
-                                データ不足（対面メモ未登録）
+                                対面メモ未登録のため対策要点は未表示です。下の「試合前ブリーフで見る」で対面情報を確認できます。
                               </p>
                             )}
                           </div>
@@ -443,7 +481,7 @@ export default function MyPoolCountersClient() {
         ) : null}
 
         {/* Riot ID 登録・変更（最下部へ移管） */}
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section id="mypool-riot-id" className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 scroll-mt-16">
           <div className="text-xs text-zinc-300">
             <span className="font-bold text-zinc-100">個人戦績の対象 Riot ID 設定</span>
             <span className="text-zinc-400 ml-2">（コーチ・ブリーフと共通保存）</span>

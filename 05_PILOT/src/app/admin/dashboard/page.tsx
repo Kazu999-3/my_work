@@ -261,6 +261,9 @@ export default function OpsDashboardPage() {
                     </span>
                     <span className="text-xs text-zinc-500 font-bold font-mono">/ 100 点</span>
                   </div>
+                  <p className="text-[10px] text-zinc-500">
+                    100点満点＝下の4項目（各25点）の合計。90点以上：絶好調／70点以上：安定稼働／50点以上：軽度アラート／50点未満：要対応。
+                  </p>
                 </div>
 
                 {/* ⚡ 重要運用アクション直行ショートカット群 */}
@@ -324,6 +327,19 @@ export default function OpsDashboardPage() {
                   </div>
                 ))}
               </div>
+
+              {/* 算出根拠（calculateOverallHealth の閾値をそのまま明記） */}
+              <details className="text-[11px] text-zinc-400">
+                <summary className="cursor-pointer font-bold text-zinc-300 hover:text-white select-none">
+                  スコアの算出根拠を見る
+                </summary>
+                <ul className="mt-2 space-y-1 list-disc pl-4 leading-relaxed">
+                  <li>タスク実績（25点）：直近24時間のタスク失敗数。0件＝25点／1〜2件＝18点／3〜5件＝10点／6件以上＝0点。</li>
+                  <li>要対応アラート（25点）：失敗タスク件数＋YouTubeエラー有無＋未承認記事有無＋辞典の要更新率50%以上、の合計件数。0件＝25点／1件＝15点／2件＝10点／3〜4件＝5点／5件以上＝0点。</li>
+                  <li>辞典の鮮度（25点）：辞典全レコード中の要更新（旧パッチ・空）割合。5%以下＝25点／20%以下＝20点／40%以下＝12点／80%未満＝5点／80%以上＝0点。</li>
+                  <li>戦術ライブラリ（25点）：ライブラリ記事の蓄積数。50件以上＝25点／20件以上＝20点／5件以上＝15点／5件未満＝10点。</li>
+                </ul>
+              </details>
             </div>
           );
         })()}

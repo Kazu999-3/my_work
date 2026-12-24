@@ -14,7 +14,7 @@ import DeepDivePanel from './DeepDivePanel';
 type Tab = 'queue' | 'channel' | 'playlist';
 
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
-  { key: 'queue', label: '解析キュー', icon: <ListVideo className="w-4 h-4" /> },
+  { key: 'queue', label: '解析待ち（キュー）', icon: <ListVideo className="w-4 h-4" /> },
   { key: 'channel', label: '監視チャンネル', icon: <Tv className="w-4 h-4" /> },
   { key: 'playlist', label: '監視プレイリスト', icon: <ListChecks className="w-4 h-4" /> },
 ];
@@ -33,7 +33,7 @@ function YoutubeAdminContent() {
       <div className="max-w-5xl mx-auto space-y-5">
         <AdminNavHeader
           title="YouTube動画解析センター"
-          subtitle="解説動画をキューに積み、PCのエッジワーカーが字幕取得→要約→ライブラリ保存まで自動で行います。"
+          subtitle="解説動画を解析待ちリスト（キュー）に登録し、PCで動く解析プログラム（エッジワーカー）が字幕取得→要約→ライブラリ保存まで自動で行います。"
         />
 
         <WorkerStatusPanel />
@@ -47,9 +47,9 @@ function YoutubeAdminContent() {
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              className={`shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer ${
                 tab === t.key ? 'bg-amber-600 text-white' : 'bg-zinc-900/60 border border-zinc-800 text-zinc-400 hover:text-white'
-              }`}
+              } min-h-[44px]`}
             >
               {t.icon} {t.label}
             </button>
@@ -71,7 +71,7 @@ function YoutubeAdminContent() {
 
 export default function YoutubeAdminPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-zinc-500 text-xs">ロード中...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-zinc-500 text-sm">読み込み中...</div>}>
       <YoutubeAdminContent />
     </Suspense>
   );

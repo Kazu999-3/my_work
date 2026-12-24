@@ -135,7 +135,7 @@ export default function LibraryControls({
               {loading ? (
                 <span className="text-zinc-400">検索中...</span>
               ) : (
-                <>全 <strong className="text-amber-400">{totalCount}</strong> 件の戦術アーカイブ</>
+                <>絞り込み後の表示対象 <strong className="text-amber-400">{totalCount}</strong> 件</>
               )}
             </div>
           </div>
@@ -216,7 +216,7 @@ export default function LibraryControls({
               onChange={(e) => onChannelChange(e.target.value)}
               className="bg-zinc-900 text-zinc-200 border border-zinc-700/80 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-amber-500/80 max-w-64 cursor-pointer"
             >
-              <option value="">全チャンネル ({totalCount}件)</option>
+              <option value="">全チャンネル ({laneCounts.ALL ?? totalCount}件)</option>
               {channels.map((ch) => (
                 <option key={ch.name} value={ch.name}>
                   {ch.name} ({ch.count}件)
@@ -253,6 +253,12 @@ export default function LibraryControls({
             </select>
           </div>
         </div>
+
+        {/* 件数の定義（数字ごとに母集団が違うため明記） */}
+        <p className="text-[10px] text-zinc-500 leading-relaxed px-1">
+          件数の見方：カテゴリ・レーン・チャンネルの数字＝検索キーワードに一致した記事のうち、その分類に当てはまる件数（レーン／チャンネル絞り込み前の件数。対面(VS)はレーン件数と重複して数えます）。
+          「絞り込み後の表示対象」＝カテゴリ・レーン・チャンネル・対面・検索のすべてを適用した後の件数で、一覧は20件ずつ読み込みます。
+        </p>
     </>
   );
 }

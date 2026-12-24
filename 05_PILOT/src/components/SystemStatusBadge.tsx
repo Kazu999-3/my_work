@@ -85,6 +85,8 @@ export default function SystemStatusBadge() {
           </span>
 
           <Gamepad2 size={13} className={hudActive ? 'text-emerald-400' : 'text-zinc-500'} />
+          {/* 短縮ラベルは常時表示、広い画面では状態まで出す */}
+          <span className="xl:hidden">HUD</span>
           <span className="hidden xl:inline">{!status ? 'HUD' : hudActive ? 'HUD接続中' : 'HUD待機中'}</span>
         </button>
 
@@ -152,6 +154,8 @@ export default function SystemStatusBadge() {
           </span>
 
           <Video size={13} className={workerActive ? 'text-purple-400' : 'text-zinc-500'} />
+          {/* 短縮ラベルは常時表示、広い画面では状態まで出す */}
+          <span className="xl:hidden">解析</span>
           <span className="hidden xl:inline">{!status ? '解析' : workerActive ? '動画解析中' : '動画解析停止'}</span>
         </button>
 

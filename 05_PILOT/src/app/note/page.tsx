@@ -364,6 +364,8 @@ export default function NoteDraftsPage() {
     return cat === selectedCategory;
   });
 
+  const hasDrafts = drafts.length > 0;
+
   return (
     <div className="min-h-screen bg-black text-zinc-100 pb-20">
       {/* 📱 スマホ用コントロールバー (lg未満で表示: 横スクロール廃止しドロップダウンに集約) */}
@@ -384,8 +386,9 @@ export default function NoteDraftsPage() {
             return (
               <button
                 key={cat.id}
+                disabled={!hasDrafts}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1 border ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1 border disabled:opacity-40 disabled:cursor-not-allowed ${
                   selectedCategory === cat.id
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
                     : 'bg-zinc-900/80 text-zinc-400 hover:text-zinc-200 border-zinc-800'
@@ -429,9 +432,13 @@ export default function NoteDraftsPage() {
           {/* ドロップダウン式記事セレクター */}
           <select
             value={selectedId}
+            disabled={filteredDrafts.length === 0}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="flex-1 bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500 cursor-pointer truncate"
+            className="flex-1 bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500 cursor-pointer truncate disabled:opacity-40 disabled:cursor-not-allowed"
           >
+            {filteredDrafts.length === 0 && (
+              <option value="">{hasDrafts ? 'このカテゴリの下書きはありません' : '下書きがまだありません'}</option>
+            )}
             {filteredDrafts.map((d) => {
               const hasThread = !!threadsMap[d.id];
               return (
@@ -445,7 +452,8 @@ export default function NoteDraftsPage() {
           {/* 全文コピーボタン */}
           <button
             onClick={handleCopy}
-            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 cursor-pointer shadow-md ${
+            disabled={!currentDraft}
+            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 cursor-pointer shadow-md disabled:opacity-40 disabled:cursor-not-allowed ${
               copied
                 ? 'bg-emerald-600 text-white'
                 : 'bg-amber-500 hover:bg-amber-400 text-black font-black shadow-amber-500/20'
@@ -497,8 +505,9 @@ export default function NoteDraftsPage() {
               return (
                 <button
                   key={cat.id}
+                  disabled={!hasDrafts}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-2 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer border ${
+                  className={`px-2 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer border disabled:opacity-40 disabled:cursor-not-allowed ${
                     selectedCategory === cat.id
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
                       : 'bg-transparent text-zinc-400 hover:text-zinc-200 border-transparent hover:bg-zinc-850'
@@ -520,6 +529,20 @@ export default function NoteDraftsPage() {
           </div>
 
           {/* 縦スクロール記事カードリスト */}
+          {filteredDrafts.length === 0 && (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-[11px] text-zinc-400 space-y-2">
+              <p>{hasDrafts ? 'このカテゴリの下書きはまだありません。' : '下書きがまだ登録されていません。'}</p>
+              {hasDrafts && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black cursor-pointer transition"
+                >
+                  「すべて」で全下書きを見る
+                </button>
+              )}
+            </div>
+          )}
           <div className="space-y-1.5 overflow-y-auto pr-0.5">
             {filteredDrafts.map((d) => {
               const isSelected = d.id === selectedId;
@@ -1314,11 +1337,18 @@ export default function NoteDraftsPage() {
             <FileText className="w-6 h-6" />
           </div>
           <h2 className="text-base font-bold text-zinc-200 mb-1">
-            note ドラフトがまだありません
+            note下書きがまだありません
           </h2>
-          <p className="text-xs text-zinc-500">
-            02_FACTORY/01_DRAFTS/note/ 配下に .md ファイルを配置すると自動で表示されます。
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            下書きが登録されると、ここで本文の確認・コピー・公開状況の管理ができるようになります。
+            まずは攻略ライブラリで記事の素材（戦術知見）を集めてから、下書きを作成してください。
           </p>
+          <a
+            href="/library"
+            className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black transition"
+          >
+            攻略ライブラリで素材を探す →
+          </a>
         </div>
       )}
       </div>

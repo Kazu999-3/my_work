@@ -220,7 +220,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
               )}
             </h2>
             <p className="text-[11px] text-zinc-400">
-              月曜〜日曜のソロキュー成績・LP推移・自動振り返り件数をまとめて確認できます。
+              今週月曜〜日曜（日本時間）にプレイした同期済みソロキュー全試合の成績・LP推移・自動振り返り件数です。先週比は前週月〜日との比較です。
             </p>
           </div>
         </div>
@@ -545,7 +545,8 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
           </div>
 
           <p className="text-[10px] text-zinc-500">
-            ※ 本レポートはソロキューの試合のみ集計しています（フレックス戦は対象外）。
+            ※ 本レポートは今週月〜日（日本時間）の同期済みソロキューのみ集計しています（フレックス戦は対象外）。
+            上の総合診断（直近最大35戦）や連敗カード（直近最大20戦）とは集計期間が違うため、試合数・勝率が一致しないことがあります。
           </p>
         </div>
       ) : null}

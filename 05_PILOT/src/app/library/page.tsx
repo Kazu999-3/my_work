@@ -338,7 +338,7 @@ function LibraryApp() {
                     </>
                   ) : (
                     <>
-                      <span>⬇️ さらに読み込む (+60件)</span>
+                      <span>⬇️ さらに読み込む (+{Math.min(20, totalCount - articles.length)}件)</span>
                       <span className="text-[11px] text-zinc-400 font-mono">
                         (残り {totalCount - articles.length} 件)
                       </span>
@@ -346,14 +346,14 @@ function LibraryApp() {
                   )}
                 </button>
                 <div className="text-[11px] text-zinc-500 font-mono">
-                  {articles.length} / {totalCount} 件表示中
+                  絞り込み後 {totalCount} 件中 {articles.length} 件を表示中
                 </div>
               </div>
             )}
 
             {articles.length >= totalCount && articles.length > 0 && (
               <div className="py-6 text-center text-xs text-zinc-500">
-                ✅ 全 {totalCount} 件のアーカイブをすべて表示しました
+                ✅ 絞り込み後の表示対象 {totalCount} 件をすべて表示しました
               </div>
             )}
           </div>

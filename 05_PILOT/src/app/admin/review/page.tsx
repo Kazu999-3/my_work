@@ -27,6 +27,19 @@ import {
 
 // 生成記事の承認画面。状態と通信だけをここに置き、表示は _review/ の部品が持つ。
 // 2026-10-07: 1,691行から分割（表示・動作は分割前と同じ。一括操作の失敗時に一覧から消えていた不具合のみ修正）。
+// 生のエラーメッセージを、対処方法付きの利用者向け文言に変換する（技術詳細は末尾に併記）
+function userErrorMessage(raw: unknown, action: string): string {
+  const detail = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+  const hint = /ログイン|401|unauthorized/i.test(detail)
+    ? 'ログインし直してから、もう一度お試しください。'
+    : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
+      ? '通信環境を確認して、もう一度お試しください。'
+      : '時間をおいてもう一度お試しください。繰り返す場合は、ページを再読み込みしてください。';
+  // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
+  if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
+  return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
+}
+
 export default function ReviewPage() {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -140,7 +153,7 @@ export default function ReviewPage() {
       // 自動更新では、すでに編集中の記事の入力を上書きしない（新しく届いた記事だけ初期値を入れる）
       setEdits((prev) => (opts.silent ? { ...initialEdits, ...prev } : initialEdits));
     } catch (e: any) {
-      if (!opts.silent) showMessage(e.message, 'error');
+      if (!opts.silent) showMessage(userErrorMessage(e, '承認待ち記事一覧の取得'), 'error');
     } finally {
       if (!opts.silent) setLoading(false);
     }
@@ -172,7 +185,7 @@ export default function ReviewPage() {
       (i) => selectedIds.includes(i.id) && !i.is_atomic && /youtu/.test(i.source_url || '')
     );
     if (targets.length === 0) {
-      showMessage('再解析できるYouTube動画の記事が選択されていません', 'error');
+      showMessage('再解析できるYouTube動画の記事が選択されていません。YouTube動画から作られた記事にチェックを入れてから、もう一度お試しください。', 'error');
       return;
     }
     setReanalyzeItems(targets);
@@ -205,14 +218,14 @@ export default function ReviewPage() {
           }, 1200);
           return { ok: false, error: errText };
         }
-        const errText = json.error || '処理に失敗しました';
+        const errText = userErrorMessage(json.error || '処理に失敗しました', '操作');
         showMessage(errText, 'error');
         return { ok: false, error: errText };
       }
       showMessage(json.message, 'success');
       return { ok: true, message: json.message };
     } catch (e: any) {
-      const errText = e.message || '通信エラーが発生しました';
+      const errText = userErrorMessage(e, '操作');
       showMessage(errText, 'error');
       return { ok: false, error: errText };
     } finally {
@@ -302,7 +315,7 @@ export default function ReviewPage() {
     );
 
     if (!result.ok) {
-      showMessage(`「${item.title}」の承認に失敗しました: ${result.error}`, 'error');
+      showMessage(`「${item.title}」の承認は完了していません。一覧を再読み込みしたので、内容を確認してもう一度お試しください。`, 'error');
       // 失敗時のみ一覧を再同期して復元
       load({ silent: true });
     } else if (result.message) {
@@ -317,7 +330,7 @@ export default function ReviewPage() {
     if (previewModalItem?.id === item.id) setPreviewModalItem(null);
     const result = await post({ id: item.id, action: 'reject' });
     if (!result.ok) {
-      showMessage(`却下に失敗しました: ${result.error}`, 'error');
+      showMessage('却下は完了していません。一覧を再読み込みしたので、もう一度お試しください。', 'error');
       load({ silent: true });
     }
   };
@@ -336,7 +349,7 @@ export default function ReviewPage() {
     if (action === 'reject') {
       const result = await post({ ids, action });
       if (!result.ok) {
-        showMessage(`一括却下に失敗しました: ${result.error}`, 'error');
+        showMessage('一括却下は完了していません。一覧を再読み込みしたので、もう一度お試しください。', 'error');
         load({ silent: true });
       }
       return;
@@ -357,7 +370,7 @@ export default function ReviewPage() {
     const results = await Promise.allSettled(promises);
     const hasError = results.some((r) => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value?.ok));
     if (hasError) {
-      showMessage('一部の記事の統合に失敗しました。最新状態を再読込します', 'error');
+      showMessage('一部の記事の統合に失敗しました。最新状態を再読み込みするので、残っている記事をもう一度承認してください。', 'error');
       load({ silent: true });
     } else {
       showMessage(`選択した${ids.length}件をすべて教本へ統合しました！${multiItems.length > 0 ? `（うち${multiItems.length}件を自動分解）` : ''}`, 'success');
@@ -381,13 +394,13 @@ export default function ReviewPage() {
 
       const eligible = checkJson.totalEligible || 0;
       if (eligible === 0) {
-        showMessage('オートパスの安全基準（単一チャンプ特定 & 800文字以上）を満たす記事はありませんでした', 'error');
+        showMessage('一括自動承認（オートパス）の安全基準（チャンピオンが1体に特定でき、800文字以上）を満たす記事はありませんでした。対象が増えるまで待つか、個別に承認してください。', 'error');
         return;
       }
 
       const sampleNames = (checkJson.sample || []).map((s: any) => `・${s.title} (${s.champion})`).join('\n');
       const topChamps = (checkJson.topEligibleChampions || []).join('、');
-      const confirmMsg = `安全基準（単一チャンプ特定 ＆ 800字以上 ＆ 密度チェック合格）を満たす良質記事が【${eligible}件】あります。\n\n【主な対象チャンピオン】:\n${topChamps}\n\n【サンプル記事】:\n${sampleNames}\n\nこれらを自動で教本・レーンガイド・対面DBへ一括承認して統合しますか？`;
+      const confirmMsg = `安全基準（チャンピオンが1体に特定でき、800字以上で、情報量のチェックに合格）を満たす良質記事が【${eligible}件】あります。\n\n【主な対象チャンピオン】:\n${topChamps}\n\n【サンプル記事】:\n${sampleNames}\n\nこれらを自動で教本・レーンガイド・対面情報へ一括承認して統合しますか？`;
 
       if (!confirm(confirmMsg)) {
         return;
@@ -417,7 +430,7 @@ export default function ReviewPage() {
       setRecentAutoRefresh((n) => n + 1);
       load();
     } catch (e: any) {
-      showMessage(`オートパス失敗: ${e.message}`, 'error');
+      showMessage(userErrorMessage(e, '一括自動承認（オートパス）'), 'error');
       load({ silent: true });
     } finally {
       setAutoPassRunning(false);
@@ -474,7 +487,7 @@ export default function ReviewPage() {
         setPreviewTab('facts');
       }
     } catch (e: any) {
-      showMessage(e.message, 'error');
+      showMessage(userErrorMessage(e, '統合先プレビューの生成'), 'error');
     } finally {
       setPreviewLoading(false);
     }
@@ -503,18 +516,18 @@ export default function ReviewPage() {
       try {
         json = JSON.parse(rawText);
       } catch {
-        throw new Error(`サーバーエラー (${res.status}): ${rawText.slice(0, 150)}`);
+        throw new Error(`サーバー側で問題が発生しました（詳細コード: HTTP ${res.status}）`);
       }
       if (!res.ok) {
         if (res.status === 401) {
           window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
           return;
         }
-        throw new Error(json.error || 'ナレッジ分解に失敗しました');
+        throw new Error(json.error || '知見の分解に失敗しました');
       }
       setDecomposeInsights(json.insights || []);
     } catch (e: any) {
-      setDecomposeError(e.message || 'ナレッジ分解中にエラーが発生しました');
+      setDecomposeError(userErrorMessage(e, '知見の分解'));
     } finally {
       setDecomposeLoading(false);
     }
@@ -540,7 +553,7 @@ export default function ReviewPage() {
       try {
         json = JSON.parse(rawText);
       } catch {
-        throw new Error(`サーバーエラー (${res.status}): ${rawText.slice(0, 150)}`);
+        throw new Error(`サーバー側で問題が発生しました（詳細コード: HTTP ${res.status}）`);
       }
       if (!res.ok) {
         if (res.status === 401) {
@@ -553,12 +566,12 @@ export default function ReviewPage() {
       const count = selectedInsights.length;
       // 親記事を画面の一覧から即座に除外（分解完了扱い）
       removeFromList([parentId]);
-      showMessage(json.message || `⚡ 元記事(ID:${parentId})を完了とし、${count}件の知見を教本へ直接統合しました！`, 'success');
+      showMessage(json.message || `⚡ 元記事を完了とし、${count}件の知見を教本へ直接統合しました！`, 'success');
       setDecomposeModalItem(null);
       // 未承認一覧の件数再取得
       load({ silent: true });
     } catch (e: any) {
-      setDecomposeError(e.message || '保存中にエラーが発生しました');
+      setDecomposeError(userErrorMessage(e, '分割した知見の保存'));
     } finally {
       setBusy(false);
     }
@@ -689,22 +702,22 @@ export default function ReviewPage() {
       <div className="max-w-5xl mx-auto space-y-5">
         <AdminNavHeader
           title="生成記事の承認 ＆ 教本統合"
-          subtitle="YouTube解析で抽出された知見を審査し、各チャンピオン辞典およびレーン教本へ統合します。"
+          subtitle="YouTube解析で抽出された知見を審査し、承認したものを各チャンピオン辞典およびレーン教本へ取り込みます（統合）。"
           action={
             <Link
               href="/lane-guides"
               target="_blank"
-              className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30"
+              className="text-sm text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold px-3 py-2.5.5 rounded-xl bg-amber-500/10 border border-amber-500/30 min-h-[44px]"
             >
               <Compass className="w-3.5 h-3.5" />
-              <span>レーン攻略バイブル ↗</span>
+              <span>レーン攻略教本（バイブル） ↗</span>
             </Link>
           }
         />
 
         {/* メッセージ */}
         {message && (
-          <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+          <div className={`p-4 rounded-xl border text-sm font-semibold flex items-center gap-2 ${
             message.type === 'success' ? 'bg-emerald-950/30 border-emerald-800/60 text-emerald-400' : 'bg-rose-950/30 border-rose-800/60 text-rose-400'
           }`}>
             {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
@@ -714,8 +727,8 @@ export default function ReviewPage() {
 
         {/* SPEC 53: サマリー・内訳は折りたたみへ収容し、最初の承認カードをファーストビューに表示 */}
         <details className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2">
-          <summary className="cursor-pointer text-xs font-bold text-zinc-300 hover:text-amber-300 select-none flex items-center justify-between gap-2">
-            <span>滞留サマリー・3区分内訳を開く（表示中 {total}件 / 全 {totalAll}件）</span>
+          <summary className="cursor-pointer text-sm font-bold text-zinc-300 hover:text-amber-300 select-none flex items-center justify-between gap-2 min-h-[44px]">
+            <span>未承認の残り件数・3区分の内訳を開く（表示中 {total}件 / 全 {totalAll}件）</span>
           </summary>
           <div className="pt-3">
             <ReviewBacklogSummary
@@ -745,17 +758,17 @@ export default function ReviewPage() {
 
         {/* 一括操作バー ＆ キーボードショートカットガイド */}
         {items.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-zinc-900/60 rounded-xl border border-zinc-800 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-zinc-900/60 rounded-xl border border-zinc-800 text-sm">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-zinc-300 cursor-pointer select-none">
+              <label className="flex items-center gap-2 text-zinc-300 cursor-pointer select-none min-h-[44px]">
                 <input
                   type="checkbox"
-                  className="accent-amber-500"
+                  className="w-5 h-5 accent-amber-500 cursor-pointer"
                   checked={selected.size === items.length && items.length > 0}
                   onChange={() => setSelected(selected.size === items.length ? new Set() : new Set(items.map((i) => i.id)))}
                 />
                 表示中を全選択（{selected.size}/{items.length}）
-                <span className="text-[10px] text-zinc-500 ml-1">※最大200件・重複除外表示</span>
+                <span className="text-xs text-zinc-500 ml-1">※最大200件・重複除外表示</span>
               </label>
 
               {/* 🎯 チャンプ確定のみ全選択ボタン */}
@@ -781,11 +794,11 @@ export default function ReviewPage() {
                         });
                       }
                     }}
-                    className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition flex items-center gap-1 cursor-pointer ${
+                    className={`px-3 py-2.5 rounded-lg border text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
                       isAllDeterminedSelected
                         ? 'bg-emerald-500/20 border-emerald-500/80 text-emerald-300 shadow-xs'
                         : 'bg-zinc-800/80 border-zinc-700 text-zinc-300 hover:text-white hover:border-emerald-500/50'
-                    }`}
+                    } min-h-[44px]`}
                     title="チャンピオンが1体特定できている安全な記事のみを一括選択"
                   >
                     <span>🎯 チャンプ確定のみ選択（{determinedItems.length}件）</span>
@@ -800,7 +813,7 @@ export default function ReviewPage() {
                   const allCollapsed = items.length > 0 && items.every((i) => collapsedDetails.has(i.id));
                   setCollapsedDetails(allCollapsed ? new Set() : new Set(items.map((i) => i.id)));
                 }}
-                className="px-2 py-0.5 rounded-lg border border-zinc-700 bg-zinc-800/80 hover:border-amber-500/60 text-zinc-300 hover:text-white text-[11px] font-bold transition cursor-pointer"
+                className="px-3 py-2.5 rounded-lg border border-zinc-700 bg-zinc-800/80 hover:border-amber-500/60 text-zinc-300 hover:text-white text-xs font-bold transition cursor-pointer min-h-[44px] inline-flex items-center justify-center"
                 title="表示中のカードの詳細を一括で開閉します"
               >
                 {items.length > 0 && items.every((i) => collapsedDetails.has(i.id)) ? 'すべて展開' : 'すべて折りたたむ'}
@@ -811,54 +824,54 @@ export default function ReviewPage() {
                 <button
                   type="button"
                   onClick={() => setShowHelp((prev) => !prev)}
-                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                  className={`px-3 py-2.5 rounded-lg border text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
                     showHelp
                       ? 'bg-amber-500/20 border-amber-500/70 text-amber-200'
                       : 'bg-zinc-950/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-750'
-                  }`}
-                  title="ショートカット操作と画面用語（FOCUS/分解/再解析）の凡例"
+                  } min-h-[44px]`}
+                  title="ショートカット操作と画面用語（選択中表示/分解/再解析）の凡例"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
                   <span>操作ガイド & 凡例</span>
                 </button>
 
                 {showHelp && (
-                  <div className="absolute left-0 top-full mt-2 z-40 w-80 sm:w-96 p-3 rounded-2xl bg-zinc-900 border border-zinc-750 shadow-2xl space-y-3 text-xs animate-in fade-in duration-100">
+                  <div className="absolute left-0 top-full mt-2 z-40 w-80 sm:w-96 p-4 rounded-2xl bg-zinc-900 border border-zinc-750 shadow-2xl space-y-3 text-sm animate-in fade-in duration-100">
                     <div className="flex items-center justify-between pb-1.5 border-b border-zinc-800">
-                      <span className="font-bold text-white flex items-center gap-1.5">
+                      <span className="font-bold text-white flex items-center gap-2">
                         <HelpCircle className="w-4 h-4 text-amber-400" />
                         操作ガイド ＆ 凡例
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowHelp(false)}
-                        className="text-zinc-500 hover:text-white cursor-pointer"
+                        className="text-zinc-500 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] px-3 py-2 inline-flex items-center justify-center"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
 
                     {/* ショートカット */}
-                    <div className="space-y-1.5">
-                      <span className="text-[10px] font-bold text-zinc-400 tracking-wider">キーボードショートカット</span>
-                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-amber-300">J / K</kbd><span>次 / 前のカード</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-cyan-300">Space</kbd><span>選択トグル</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-emerald-300">A</kbd><span>承認（統合）※確認あり</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-rose-300">X</kbd><span>却下 / 破棄</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-purple-300">D</kbd><span>ナレッジ分解</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-zinc-200">P / Enter</kbd><span>プレビュー確認</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-amber-300">E</kbd><span>詳細・修正展開</span></div>
-                        <div className="flex items-center gap-1.5"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-zinc-400">Esc</kbd><span>モーダルを閉じる</span></div>
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-zinc-400 tracking-wider">キーボードショートカット</span>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-amber-300">J / K</kbd><span>次 / 前のカード</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-cyan-300">Space</kbd><span>選択の切り替え</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-emerald-300">A</kbd><span>承認（統合）※確認あり</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-rose-300">X</kbd><span>却下 / 破棄</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-purple-300">D</kbd><span>知見の分解</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-zinc-200">P / Enter</kbd><span>プレビュー確認</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-amber-300">E</kbd><span>詳細・修正展開</span></div>
+                        <div className="flex items-center gap-2"><kbd className="font-mono bg-zinc-800 px-1 py-0.2 rounded text-zinc-400">Esc</kbd><span>小窓を閉じる</span></div>
                       </div>
                     </div>
 
                     {/* 用語凡例 */}
-                    <div className="space-y-1.5 pt-1.5 border-t border-zinc-800 text-[11px] text-zinc-300">
-                      <span className="text-[10px] font-bold text-zinc-400 tracking-wider">用語・表示の凡例</span>
-                      <ul className="space-y-1.5 leading-relaxed">
+                    <div className="space-y-2 pt-1.5 border-t border-zinc-800 text-xs text-zinc-300">
+                      <span className="text-xs font-bold text-zinc-400 tracking-wider">用語・表示の凡例</span>
+                      <ul className="space-y-2 leading-relaxed">
                         <li>
-                          <span className="font-bold text-amber-300 bg-amber-950/60 px-1 rounded mr-1">FOCUS（黄色枠）</span>
+                          <span className="font-bold text-amber-300 bg-amber-950/60 px-1 rounded mr-1">選択中（FOCUS・黄色枠）</span>
                           現在キーボード操作の対象になっているカードです。AやXキーで直接操作できます。
                         </li>
                         <li>
@@ -871,11 +884,19 @@ export default function ReviewPage() {
                         </li>
                         <li>
                           <span className="font-bold text-rose-300 bg-rose-950/60 px-1 rounded mr-1">却下 と 破棄</span>
-                          「却下」は記事を不採用として一覧から削除。「破棄」は再解析ドラフトを取り消して元記事に戻します。
+                          「却下」は記事を不採用として一覧から削除。「破棄」は再解析の下書き版を取り消して元記事に戻します。
+                        </li>
+                        <li>
+                          <span className="font-bold text-teal-300 bg-teal-950/60 px-1 rounded mr-1">教本・統合</span>
+                          教本はチャンピオンごとの攻略まとめです。「統合」は、承認した知見をその教本やレーンガイドへ取り込むことです。
+                        </li>
+                        <li>
+                          <span className="font-bold text-sky-300 bg-sky-950/60 px-1 rounded mr-1">一括自動承認（オートパス）</span>
+                          安全基準（チャンピオンが1体に特定でき、800文字以上）を満たす記事だけを、まとめて自動で承認・統合します。
                         </li>
                         <li>
                           <span className="font-bold text-emerald-300 bg-emerald-950/60 px-1 rounded mr-1">👑 即承認推奨</span>
-                          単一チャンプ特定済かつ800文字以上の高密度記事で、安全に即時統合できます。
+                          チャンピオンが1体に特定でき、800文字以上の情報量が多い記事で、安全にそのまま統合できます。
                         </li>
                       </ul>
                     </div>
@@ -886,18 +907,18 @@ export default function ReviewPage() {
 
             {selected.size > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <button onClick={() => batch('approve')} disabled={busy} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> 選択分を一括承認（複数チャンプ自動分解連動）
+                <button onClick={() => batch('approve')} disabled={busy} className="px-3 py-2.5.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> 選択分を一括承認（複数チャンプは自動で分解）
                 </button>
                 <button
                   onClick={startBatchReanalysis}
                   disabled={busy}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600/30 border border-amber-500/60 hover:bg-amber-600/50 text-amber-200 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-2.5.5 rounded-lg bg-amber-600/30 border border-amber-500/60 hover:bg-amber-600/50 text-amber-200 text-sm font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]"
                   title="選択した記事のうち、YouTube動画の記事をまとめて再解析します"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-amber-400" /> 選択分を一括再解析
                 </button>
-                <button onClick={() => batch('reject')} disabled={busy} className="px-3 py-1.5 rounded-lg bg-rose-950/40 border border-rose-800/60 text-rose-400 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                <button onClick={() => batch('reject')} disabled={busy} className="px-3 py-2.5.5 rounded-lg bg-rose-950/40 border border-rose-800/60 text-rose-400 text-sm font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]">
                   <XCircle className="w-3.5 h-3.5" /> 選択分を却下
                 </button>
               </div>
@@ -912,24 +933,24 @@ export default function ReviewPage() {
         {/* 記事カード一覧（SPEC 56 高10: フィルター切替時のローディング表示と未承認0件の誤表示解消） */}
         <div className="space-y-4">
           {loading && (
-            <div className="text-xs text-amber-300 text-center py-4 bg-zinc-900/60 border border-amber-500/30 rounded-xl animate-pulse">
-              フィルター結果を読み込み中...
+            <div className="text-sm text-amber-300 text-center py-4 bg-zinc-900/60 border border-amber-500/30 rounded-xl animate-pulse">
+              絞り込み結果を読み込み中...
             </div>
           )}
           {!loading && items.length === 0 && (
-            <p className="text-xs text-zinc-500 text-center py-12 bg-zinc-900/40 border border-zinc-800 rounded-xl">
-              現在のフィルター条件に一致する記事はありません
+            <p className="text-sm text-zinc-500 text-center py-12 bg-zinc-900/40 border border-zinc-800 rounded-xl">
+              現在の絞り込み条件に一致する記事はありません
             </p>
           )}
 
           {groupByChampion
             ? groupItemsByChampionOldestFirst(items).map((grp) => (
                 <div key={grp.champLabel} className="space-y-2.5">
-                  <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-xs">
+                  <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-sm">
                     <span className="font-black text-amber-300">
                       🎯 {grp.champLabel}
                     </span>
-                    <span className="text-[11px] font-mono text-zinc-400">
+                    <span className="text-xs font-mono text-zinc-400">
                       {grp.items.length}件（古い順）
                     </span>
                   </div>
@@ -998,7 +1019,7 @@ export default function ReviewPage() {
 
         {/* 描画上限と総件数の明示＋さらに読み込む */}
         {!loading && total > 0 && (
-          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-400">
+          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-sm text-zinc-400">
             <span>
               該当 <b className="text-zinc-100 font-mono">{total}</b> 件中{' '}
               <b className="text-amber-300 font-mono">{items.length}</b> 件を表示中
@@ -1007,7 +1028,7 @@ export default function ReviewPage() {
               <button
                 type="button"
                 onClick={() => setDisplayLimit((prev) => prev + 50)}
-                className="px-4 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-bold transition-colors"
+                className="px-4 py-2.5.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-bold transition-colors min-h-[44px] inline-flex items-center justify-center"
               >
                 さらに50件読み込む（残り {total - items.length} 件）
               </button>

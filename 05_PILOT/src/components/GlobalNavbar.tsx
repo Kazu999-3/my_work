@@ -24,7 +24,10 @@ import {
   MoreHorizontal,
   Search,
   Settings,
+  Edit3,
+  UserCheck,
 } from 'lucide-react';
+import { usePilotProfile } from '@/lib/usePilotProfile';
 import KnowledgeIngestModal from './KnowledgeIngestModal';
 import NotificationBell from './NotificationBell';
 import SystemStatusBadge from './SystemStatusBadge';
@@ -48,6 +51,7 @@ const CORE_NAV_ITEMS: NavItem[] = [
 ];
 
 // SPEC 53: ライブラリ・レーンガイド・ノート・承認・管理系は「その他」配下へ集約
+// 「その他」は日常グループ（ライブラリ・バイブル・HUD・初期設定）と管理グループを見出しで分ける
 const CONTENT_OTHER_ITEMS: NavItem[] = [
   { name: '攻略ライブラリ', shortName: 'ライブラリ', href: '/library', icon: Library, desc: '動画・記事の知見アーカイブ検索' },
   { name: 'レーン攻略バイブル', shortName: 'レーン攻略', href: '/lane-guides', icon: BookOpen, desc: 'ロール別の原則・マクロガイド' },
@@ -60,6 +64,7 @@ const ADMIN_OTHER_ITEMS: NavItem[] = [
   { name: '運用ダッシュボード', shortName: '運用', href: '/admin/dashboard', icon: LayoutDashboard, desc: 'ヘルス・ワーカー・監視' },
   { name: 'YouTube解析', shortName: 'YouTube', href: '/admin/youtube', icon: Video, desc: '動画解析キュー監視' },
   { name: '健全性監査', shortName: '監査', href: '/admin/dict-health', icon: Activity, desc: '辞典鮮度・欠損点検' },
+  { name: '教本エディタ', shortName: '教本', href: '/admin/dict-maintenance', icon: Edit3, desc: 'チャンピオン教本Markdownの直接編集' },
 ];
 
 const ALL_OTHER_ITEMS = [...CONTENT_OTHER_ITEMS, ...ADMIN_OTHER_ITEMS];
@@ -77,6 +82,15 @@ export default function GlobalNavbar() {
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const otherDropdownRef = useRef<HTMLDivElement>(null);
+  // ログイン状態表示用。認証自体は proxy.ts の pilot_session（合言葉セッション）が担い、
+  // セッションに個人名は含まれないため、「誰として見ているか」はプロフィールの Riot ID で示す。
+  // このナビが出る画面は proxy 通過済み（/login・/overlay では非表示）なのでログイン中と表示できる。
+  const { profile, loaded: profileLoaded } = usePilotProfile();
+  const riotId = profile.riotId;
+  const riotName = riotId ? riotId.split('#')[0] : '';
+  const loginStatusTitle = riotId
+    ? `ログイン中（合言葉セッション）／表示プロフィール: ${riotId}（メインロール ${profile.mainRole}）。クリックで初期設定を開く`
+    : 'ログイン中（合言葉セッション）／表示プロフィールの Riot ID は未設定です。クリックで初期設定を開く';
 
   const activeOtherItem = ALL_OTHER_ITEMS.find((it) => isPathActive(pathname, it.href));
   const isAdminPath = ADMIN_OTHER_ITEMS.some((it) => isPathActive(pathname, it.href));
@@ -113,7 +127,8 @@ export default function GlobalNavbar() {
     <>
       {/* 👑 トップ固定グローバルメニューバー */}
       <header className="sticky top-0 z-50 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/80 px-3 sm:px-4 py-2">
-        <div className="mx-auto flex items-center justify-between gap-2 sm:gap-4">
+        {/* 狭い画面では右端アクション（文字ラベル付き）が2段目へ回る */}
+        <div className="mx-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 sm:gap-x-4">
           {/* ロゴ */}
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform shadow-inner">
@@ -171,10 +186,25 @@ export default function GlobalNavbar() {
               </button>
 
               {isOtherDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-zinc-900/95 border border-zinc-800 p-2 shadow-2xl backdrop-blur-xl z-50 space-y-2">
-                  <div>
-                    <div className="px-2.5 py-1 text-[10px] font-extrabold text-zinc-500 tracking-wider">
-                      ナレッジ ＆ 記事
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-zinc-900/95 border border-zinc-800 p-2 shadow-2xl backdrop-blur-xl z-50 space-y-2">
+                  {/* ログイン状態（合言葉セッション＋表示プロフィール） */}
+                  <div className="px-2.5 py-1.5 rounded-xl bg-zinc-950/70 border border-zinc-800 text-[11px]">
+                    <span className="flex items-center gap-1.5 font-bold text-emerald-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                      ログイン中
+                      <span className="text-zinc-500 font-normal">（合言葉セッション）</span>
+                    </span>
+                    <span className="block mt-0.5 text-zinc-400 truncate" title={loginStatusTitle}>
+                      {profileLoaded
+                        ? riotId
+                          ? `表示プロフィール: ${riotId}（${profile.mainRole}）`
+                          : '表示プロフィール: Riot ID 未設定'
+                        : '表示プロフィールを確認中…'}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border-l-2 border-amber-500/60 pl-1">
+                    <div className="px-2.5 py-1 text-[10px] font-extrabold text-amber-400/90 tracking-wider">
+                      日常
                     </div>
                     <div className="space-y-0.5 mt-0.5">
                       {CONTENT_OTHER_ITEMS.map((item) => {
@@ -221,9 +251,9 @@ export default function GlobalNavbar() {
                     </button>
                   </div>
 
-                  <details className="border-t border-zinc-800 pt-2 group" open={isAdminPath}>
-                    <summary className="px-2.5 py-1 text-[10px] font-extrabold text-zinc-500 tracking-wider cursor-pointer list-none flex items-center justify-between hover:text-zinc-300">
-                      <span>🔧 運用・管理メニュー</span>
+                  <details className="border-t border-zinc-800 pt-2 group rounded-xl border-l-2 border-l-zinc-600 pl-1" open={isAdminPath}>
+                    <summary className="px-2.5 py-1 text-[10px] font-extrabold text-zinc-400 tracking-wider cursor-pointer list-none flex items-center justify-between hover:text-zinc-200">
+                      <span>🔧 管理（運用・編集）</span>
                       <ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="space-y-0.5 mt-1">
@@ -261,16 +291,32 @@ export default function GlobalNavbar() {
             </div>
           </nav>
 
-          {/* 右端アクション（クイックジャンプ ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* 右端アクション（ログイン状態 ＋ クイックジャンプ ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+            {/* ログイン状態: 緑ドット＋Riot ID。クリックで初期設定（プロフィール変更） */}
+            <button
+              type="button"
+              onClick={() => setIsOnboardingOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/40 text-emerald-200 text-xs font-bold border border-emerald-500/40 cursor-pointer transition whitespace-nowrap"
+              title={loginStatusTitle}
+              aria-label={loginStatusTitle}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">ログイン中</span>
+              <span className="max-w-[110px] truncate text-emerald-100">
+                {profileLoaded ? (riotId ? <><span className="lg:hidden">{riotName}</span><span className="hidden lg:inline">{riotId}</span></> : 'Riot ID未設定') : '確認中…'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setIsQuickJumpOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
               title="チャンピオン・対面へ0msジャンプ (Ctrl+K)"
             >
               <Search className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden lg:inline text-[11px] text-zinc-400 font-mono">Ctrl+K</span>
+              <span>検索</span>
+              <span className="hidden xl:inline text-[11px] text-zinc-400 font-mono">Ctrl+K</span>
             </button>
             <SystemStatusBadge />
             <NotificationBell />
@@ -290,21 +336,38 @@ export default function GlobalNavbar() {
 
       {/* 📱 スマホ用「その他」ドロワーメニュー */}
       {isOtherDrawerOpen && (
-        <div className="md:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-16 px-4 pb-24 space-y-4 overflow-y-auto">
+        <div className="md:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-28 px-4 pb-24 space-y-4 overflow-y-auto">
           <div className="flex items-center justify-between px-1">
             <span className="text-sm font-black text-white">その他の画面</span>
             <button
               type="button"
               onClick={() => setIsOtherDrawerOpen(false)}
-              className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300"
+              className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-bold"
               aria-label="閉じる"
             >
               <X className="w-4 h-4" />
+              <span>閉じる</span>
             </button>
           </div>
 
-          <div>
-            <div className="text-[11px] font-bold text-zinc-400 px-2 mb-2">ナレッジ ＆ 記事</div>
+          {/* ログイン状態（合言葉セッション＋表示プロフィール） */}
+          <div className="px-3 py-2.5 rounded-2xl bg-zinc-900/80 border border-emerald-500/30 text-xs">
+            <span className="flex items-center gap-1.5 font-bold text-emerald-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              ログイン中
+              <span className="text-zinc-500 font-normal">（合言葉セッション）</span>
+            </span>
+            <span className="block mt-0.5 text-zinc-400">
+              {profileLoaded
+                ? riotId
+                  ? `表示プロフィール: ${riotId}（メインロール ${profile.mainRole}）`
+                  : '表示プロフィール: Riot ID 未設定（下の初期設定から登録）'
+                : '表示プロフィールを確認中…'}
+            </span>
+          </div>
+
+          <div className="rounded-2xl border-l-2 border-amber-500/60 pl-2">
+            <div className="text-[11px] font-extrabold text-amber-400/90 px-2 mb-2 tracking-wider">日常</div>
             <div className="space-y-1.5">
               {CONTENT_OTHER_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -355,9 +418,9 @@ export default function GlobalNavbar() {
             </button>
           </div>
 
-          <details open={isAdminPath} className="group">
-            <summary className="text-[11px] font-bold text-zinc-400 px-2 mb-2 cursor-pointer list-none flex items-center justify-between">
-              <span>🔧 運用・管理メニュー</span>
+          <details open={isAdminPath} className="group rounded-2xl border-l-2 border-zinc-600 pl-2">
+            <summary className="text-[11px] font-extrabold text-zinc-400 px-2 mb-2 cursor-pointer list-none flex items-center justify-between tracking-wider">
+              <span>🔧 管理（運用・編集）</span>
               <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
             </summary>
             <div className="space-y-1.5">

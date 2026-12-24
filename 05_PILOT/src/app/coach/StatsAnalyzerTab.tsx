@@ -136,6 +136,15 @@ export default function StatsAnalyzerTab() {
         )}
       </div>
 
+      {/* 数字の母数・期間の定義（カードごとに集計範囲が違うため、勝率等が一致しない理由を明記） */}
+      <div className="px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 leading-relaxed">
+        <strong className="text-zinc-200">数字の集計範囲：</strong>
+        総合診断＝直近最大35戦のソロキュー（期間の区切りなし。ソロ履歴が無い場合のみ全キュー最大30戦）／
+        連敗カードの「直近◯戦」＝直近最大20戦、連敗別勝率＝同期済みソロ履歴全体／
+        週間レポート＝今週月〜日（日本時間）にプレイした同期済みソロキュー全試合（先週比は前週月〜日）。
+        集計範囲が違うため、カード間で試合数・勝率が一致しないことがあります。
+      </div>
+
       {/* SPEC 53: 解析本体を週間サマリーより上に配置 */}
       <AnalyzerSearchPanel
         targetTier={targetTier} setTargetTier={setTargetTier} summonerInput={summonerInput} setSummonerInput={setSummonerInput}
