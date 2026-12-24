@@ -9,7 +9,7 @@ export default function MatchupPreviewTab({ previewData }: { previewData: Previe
 
   return (
     <div className="space-y-3">
-      <div className="text-[11px] text-zinc-400">
+      <div className="text-xs text-zinc-400">
         個別対面メモ帳の対象マッチアップ行に、レーン属性とともに統合・追記されます。
       </div>
       {previews.length > 0 ? (
@@ -20,7 +20,7 @@ export default function MatchupPreviewTab({ previewData }: { previewData: Previe
                 <Swords size={14} className="text-rose-400" />
                 <span>対面: {mp.championJa} vs {mp.enemyJa} [{mp.lane}]</span>
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">{mp.matchupId}</span>
+              <span className="font-mono text-xs text-zinc-500">{mp.matchupId}</span>
             </div>
             <div className="p-3 bg-[#111115] rounded-lg border border-zinc-800/80 max-h-72 overflow-y-auto font-sans leading-relaxed text-zinc-200 text-xs whitespace-pre-wrap select-text">
               {mp.sectionText}

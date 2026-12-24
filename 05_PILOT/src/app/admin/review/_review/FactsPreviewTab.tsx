@@ -19,29 +19,29 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
   return (
                       <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-zinc-800/80">
-                          <div className="text-[11px] text-zinc-400">
+                          <div className="text-xs text-zinc-400">
                             AI（Gemini）が記事から抽出した「強み・弱み・スパイク等」の新知見です。既存記述を保持したまま安全に追記マージされます。
                           </div>
                           <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 shrink-0 self-start sm:self-auto">
                             <button
                               type="button"
                               onClick={() => setFactsViewMode('highlight')}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition ${
                                 factsViewMode === 'highlight'
                                   ? 'bg-purple-600 text-white shadow-sm'
                                   : 'text-zinc-400 hover:text-white'
-                              }`}
+                              } min-h-[44px]`}
                             >
                               ✨ 追記箇所を強調
                             </button>
                             <button
                               type="button"
                               onClick={() => setFactsViewMode('split')}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition ${
+                              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition ${
                                 factsViewMode === 'split'
                                   ? 'bg-purple-600 text-white shadow-sm'
                                   : 'text-zinc-400 hover:text-white'
-                              }`}
+                              } min-h-[44px]`}
                             >
                               ⇄ 変更前・後を比較
                             </button>
@@ -68,11 +68,11 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                         return next;
                                       });
                                     }}
-                                    className="text-[10px] text-purple-400 hover:text-purple-300 underline cursor-pointer"
+                                    className="text-xs text-purple-400 hover:text-purple-300 underline cursor-pointer min-h-[44px]"
                                   >
                                     変更分を全選択
                                   </button>
-                                  <span className="text-zinc-600 text-[10px]">|</span>
+                                  <span className="text-zinc-600 text-xs">|</span>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -84,7 +84,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                         return next;
                                       });
                                     }}
-                                    className="text-[10px] text-zinc-500 hover:text-zinc-300 underline cursor-pointer"
+                                    className="text-xs text-zinc-500 hover:text-zinc-300 underline cursor-pointer min-h-[44px]"
                                   >
                                     すべて解除
                                   </button>
@@ -93,7 +93,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
 
                               {/* AI生成の失敗（設定漏れ等）は知見と混ぜずにエラーとして出す */}
                               {fp.error && (
-                                <div className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-800/60 text-[11px] text-rose-400">
+                                <div className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-800/60 text-xs text-rose-400">
                                   <span className="font-bold">AIによる項目マージ案を作れませんでした。既存の内容は変更されません。</span>
                                   <span className="block text-rose-300/80 mt-0.5">理由: {fp.error}</span>
                                 </div>
@@ -101,7 +101,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
 
                               {/* ハイライト */}
                               {fp.addedHighlights.length > 0 && (
-                                <div className="p-2.5 rounded-lg bg-purple-950/30 border border-purple-800/40 text-[11px] text-purple-200 space-y-1">
+                                <div className="p-2.5 rounded-lg bg-purple-950/30 border border-purple-800/40 text-xs text-purple-200 space-y-1">
                                   <span className="font-bold flex items-center gap-1 text-purple-300">
                                     <Sparkles size={12} /> 今回新たに追記される知見のサマリー:
                                   </span>
@@ -172,11 +172,11 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                }}
                                                className="w-3.5 h-3.5 accent-purple-500 rounded cursor-pointer"
                                              />
-                                             <span className={`text-[10px] font-bold ${!isSkip ? 'text-zinc-200' : 'text-zinc-500'}`}>
+                                             <span className={`text-xs font-bold ${!isSkip ? 'text-zinc-200' : 'text-zinc-500'}`}>
                                                {!isSkip ? '反映' : 'スキップ（除外）'}
                                              </span>
                                              <span
-                                               className={`text-[9px] px-1.5 py-0.2 rounded font-black uppercase border ${
+                                               className={`text-xs px-1.5 py-0.5 rounded font-black uppercase border ${
                                                  isSkip
                                                    ? 'bg-zinc-800 text-zinc-500 border-zinc-700'
                                                    : isLane
@@ -195,11 +195,11 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                onClick={() => {
                                                  setLineDestinations((prev) => ({ ...prev, [lineKey]: 'champion' }));
                                                }}
-                                               className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer flex items-center gap-1 ${
+                                               className={`px-2 py-0.5 rounded text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
                                                  isChamp
                                                    ? 'bg-purple-600 text-white border-purple-400 shadow-sm'
                                                    : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-purple-300'
-                                               }`}
+                                               } min-h-[44px]`}
                                                title="チャンピオン辞典の該当項目へマージ"
                                              >
                                                <span>🏆 辞典へ</span>
@@ -210,11 +210,11 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                onClick={() => {
                                                  setLineDestinations((prev) => ({ ...prev, [lineKey]: 'lane' }));
                                                }}
-                                               className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer flex items-center gap-1 ${
+                                               className={`px-2 py-0.5 rounded text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
                                                  isLane
                                                    ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm'
                                                    : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-emerald-300'
-                                               }`}
+                                               } min-h-[44px]`}
                                                title="レーンガイド（攻略バイブル）の第8章へマクロ知見として合流"
                                              >
                                                <span>🗺️ レーンガイドへ</span>
@@ -263,7 +263,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                           />
                                           <span className="font-bold text-amber-300 text-xs">{diff.label}</span>
                                           {diff.isChanged && newlyAddedCount > 0 && (
-                                            <span className="text-[10px] px-1.5 py-0.2 rounded font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                            <span className="text-xs px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                               +{newlyAddedCount}行を新規追記
                                             </span>
                                           )}
@@ -271,8 +271,8 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
 
                                         {/* 一括設定ボタン */}
                                         {diff.isChanged && newlyAddedCount > 0 && isFieldSelected && (
-                                          <div className="flex items-center gap-1 text-[10px] pl-2 border-l border-zinc-800">
-                                            <span className="text-zinc-500 text-[9px]">一括:</span>
+                                          <div className="flex items-center gap-1 text-xs pl-2 border-l border-zinc-800">
+                                            <span className="text-zinc-500 text-xs">一括:</span>
                                             <button
                                               type="button"
                                               onClick={() => {
@@ -286,7 +286,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                   return next;
                                                 });
                                               }}
-                                              className="px-1.5 py-0.5 rounded bg-purple-950/60 text-purple-300 border border-purple-800/80 hover:bg-purple-900/60 transition cursor-pointer text-[9px] font-bold"
+                                              className="px-1.5 py-0.5 rounded bg-purple-950/60 text-purple-300 border border-purple-800/80 hover:bg-purple-900/60 transition cursor-pointer text-xs font-bold min-h-[44px]"
                                               title="新規行をすべてチャンピオン辞典へ"
                                             >
                                               全行🏆辞典
@@ -304,7 +304,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                   return next;
                                                 });
                                               }}
-                                              className="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/80 hover:bg-emerald-900/60 transition cursor-pointer text-[9px] font-bold"
+                                              className="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/80 hover:bg-emerald-900/60 transition cursor-pointer text-xs font-bold min-h-[44px]"
                                               title="新規行をすべてレーンガイドへ"
                                             >
                                               全行🗺️レーン
@@ -322,7 +322,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                   return next;
                                                 });
                                               }}
-                                              className="px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-zinc-200 transition cursor-pointer text-[9px] font-bold"
+                                              className="px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-zinc-200 transition cursor-pointer text-xs font-bold min-h-[44px]"
                                               title="新規行をすべて除外"
                                             >
                                               全行✕除外
@@ -339,16 +339,16 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                   [fieldKeyId]: !isFieldSelected,
                                                 }));
                                               }}
-                                              className={`text-[10px] px-2 py-0.5 rounded font-bold border transition cursor-pointer ${
+                                              className={`text-xs px-2 py-0.5 rounded font-bold border transition cursor-pointer ${
                                                 isFieldSelected
                                                   ? 'bg-purple-500/20 text-purple-300 border-purple-500/40 shadow-sm'
                                                   : 'bg-zinc-800 text-zinc-500 border-zinc-700 hover:text-zinc-400'
-                                              }`}
+                                              } min-h-[44px]`}
                                             >
                                               {isFieldSelected ? '✓ 反映する' : '✕ スキップ（反映しない）'}
                                             </button>
                                           ) : (
-                                            <span className="text-[10px] px-2 py-0.5 rounded font-bold text-zinc-500 bg-zinc-950/60 border border-zinc-800">
+                                            <span className="text-xs px-2 py-0.5 rounded font-bold text-zinc-500 bg-zinc-950/60 border border-zinc-800">
                                               変更なし（既存維持）
                                             </span>
                                           )}
@@ -357,14 +357,14 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
 
                                       {/* スキップ時の注意通知 */}
                                       {!isFieldSelected && diff.isChanged && (
-                                        <div className="p-2 rounded-lg bg-zinc-950/90 border border-zinc-800 text-[10px] text-zinc-400 flex items-center justify-between">
+                                        <div className="p-2 rounded-lg bg-zinc-950/90 border border-zinc-800 text-xs text-zinc-400 flex items-center justify-between">
                                           <span className="text-zinc-400 font-semibold">
                                             ※ 反映しない設定です（承認時、既存データがそのまま維持されます）
                                           </span>
                                           <button
                                             type="button"
                                             onClick={() => setSelectedFactFields((prev) => ({ ...prev, [fieldKeyId]: true }))}
-                                            className="text-purple-400 hover:text-purple-300 underline font-bold cursor-pointer"
+                                            className="text-purple-400 hover:text-purple-300 underline font-bold cursor-pointer min-h-[44px]"
                                           >
                                             反映する
                                           </button>
@@ -374,13 +374,13 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                       {/* コンテンツ表示エリア */}
                                       <div className={!isFieldSelected && diff.isChanged ? 'opacity-40 pointer-events-none' : ''}>
                                         {!diff.isChanged || !after.trim() ? (
-                                          <div className="p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800 text-[11px] text-zinc-400 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto font-sans">
+                                          <div className="p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800 text-xs text-zinc-400 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto font-sans">
                                             {after.trim() || '（未記入）'}
                                           </div>
                                         ) : !before.trim() ? (
                                           /* 初回登録（Beforeが空）の場合 */
-                                          <div className="p-2.5 rounded-lg bg-zinc-950 border border-emerald-900/60 text-[11px] space-y-1.5 max-h-60 overflow-y-auto font-sans">
-                                            <div className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+                                          <div className="p-2.5 rounded-lg bg-zinc-950 border border-emerald-900/60 text-xs space-y-1.5 max-h-60 overflow-y-auto font-sans">
+                                            <div className="text-xs text-emerald-400 font-bold flex items-center gap-1">
                                               <span className="px-1.5 py-0.5 bg-emerald-500/20 rounded border border-emerald-500/40">
                                                 ✨ 初回登録（全行が新規追記）
                                               </span>
@@ -393,15 +393,15 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                           </div>
                                         ) : factsViewMode === 'split' ? (
                                           /* 2カラム比較モード */
-                                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-sans">
+                                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-sans">
                                             <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/80 text-zinc-400 space-y-1 max-h-60 overflow-y-auto">
-                                              <span className="text-[10px] font-bold text-zinc-500 block border-b border-zinc-800/80 pb-1">
+                                              <span className="text-xs font-bold text-zinc-500 block border-b border-zinc-800/80 pb-1">
                                                 変更前（既存データ）
                                               </span>
                                               <div className="whitespace-pre-wrap leading-relaxed">{before}</div>
                                             </div>
                                             <div className="p-2.5 rounded-lg bg-zinc-950 border border-purple-900/40 space-y-1 max-h-60 overflow-y-auto">
-                                              <span className="text-[10px] font-bold text-emerald-400 block border-b border-zinc-800/80 pb-1">
+                                              <span className="text-xs font-bold text-emerald-400 block border-b border-zinc-800/80 pb-1">
                                                 マージ後（+新知見ハイライト）
                                               </span>
                                               <div className="space-y-1">
@@ -413,7 +413,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                           </div>
                                         ) : (
                                           /* ハイライト強調表示モード（デフォルト） */
-                                          <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/90 text-[11px] space-y-1 max-h-60 overflow-y-auto font-sans leading-relaxed">
+                                          <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/90 text-xs space-y-1 max-h-60 overflow-y-auto font-sans leading-relaxed">
                                             <div className="space-y-1">
                                               {afterLines.map((line, idx) =>
                                                 renderFactLine(line, idx, isLineNewlyAdded(line, before, beforeSet))

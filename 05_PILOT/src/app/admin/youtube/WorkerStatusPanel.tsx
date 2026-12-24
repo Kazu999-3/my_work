@@ -50,7 +50,7 @@ const TASK_TYPE_LABEL: Record<string, string> = {
   hud_heartbeat: '試合中画面表示（HUD）の生存確認',
   youtube_queue: '動画解析',
 };
-const taskTypeLabel = (t: string) => TASK_TYPE_LABEL[t] || t;
+const taskTypeLabel = (t: string) => TASK_TYPE_LABEL[t] || 'その他の自動処理';
 
 export default function WorkerStatusPanel() {
   const [data, setData] = useState<Status | null>(null);
@@ -149,7 +149,7 @@ export default function WorkerStatusPanel() {
           </div>
           <div>
             <h3 className="text-sm font-black text-white flex items-center gap-2">
-              自動処理の稼働状況（エッジワーカー）
+              自動処理の稼働状況
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
               PCで動く解析プログラム（エッジワーカー）・動画解析・リプレイ監視の現在の状態です。停止中と出たら、PC側のプログラムが起動しているか確認してください。
@@ -159,10 +159,10 @@ export default function WorkerStatusPanel() {
         <button
           onClick={load}
           disabled={loading}
-          className="self-start sm:self-auto px-3 py-2.5.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-sm text-zinc-300 hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs min-h-[44px]"
+          className="self-start sm:self-auto shrink-0 whitespace-nowrap px-3 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-sm text-zinc-300 hover:text-white flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs min-h-[44px]"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>最新化</span>
+          <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
+          <span className="whitespace-nowrap">最新化</span>
         </button>
       </div>
 
@@ -257,7 +257,6 @@ export default function WorkerStatusPanel() {
                 <div className="text-sm text-zinc-200 bg-zinc-950/70 p-3.5 rounded-lg border border-amber-800/40 flex items-center justify-between">
                   <div>
                     <span className="font-bold text-amber-300">⚙️ {taskTypeLabel(activeRunningTask.task_type)}</span>
-                    <span className="text-xs text-zinc-400 ml-2">ID: {activeRunningTask.id.slice(0, 8)}...</span>
                   </div>
                   <span className="text-zinc-400 font-mono text-xs">{ago(activeRunningTask.created_at)} 経過</span>
                 </div>
@@ -302,7 +301,7 @@ export default function WorkerStatusPanel() {
                   type="button"
                   onClick={handleRetryFailedTasks}
                   disabled={!!actionBusy}
-                  className="px-3 py-2.5.5 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-sm font-black flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-md shadow-rose-950/40 min-h-[44px]"
+                  className="px-3 py-2.5 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-sm font-black flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-md shadow-rose-950/40 min-h-[44px]"
                   title="直近24時間で失敗した処理をまとめて再実行待ちに戻し、クラウド側の自動実行（GitHub Actions）を起動します"
                 >
                   {actionBusy === 'retry' ? (
@@ -319,7 +318,7 @@ export default function WorkerStatusPanel() {
                 type="button"
                 onClick={() => handleTriggerTask('youtube_channel_monitor', 'YouTube新着チェック（巡回）')}
                 disabled={!!actionBusy}
-                className="px-3 py-2.5.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs min-h-[44px]"
+                className="px-3 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs min-h-[44px]"
                 title="監視中チャンネルの新着動画を今すぐ確認して、解析待ちリスト（キュー）に追加します"
               >
                 {actionBusy === 'youtube_channel_monitor' ? (
@@ -335,7 +334,7 @@ export default function WorkerStatusPanel() {
                 type="button"
                 onClick={() => handleTriggerTask('dict_synthesizer', '辞典への反映（合成）')}
                 disabled={!!actionBusy}
-                className="px-3 py-2.5.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs min-h-[44px]"
+                className="px-3 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs min-h-[44px]"
                 title="集めた知見を各チャンピオンの教本へまとめて反映します"
               >
                 {actionBusy === 'dict_synthesizer' ? (

@@ -289,7 +289,7 @@ export default function QueueTab() {
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`shrink-0 px-3 py-2.5.5 rounded-lg border text-sm font-bold cursor-pointer ${
+            className={`shrink-0 px-3 py-2.5 rounded-lg border text-sm font-bold cursor-pointer ${
               filter === f.key ? 'bg-amber-500/10 border-amber-500/60 text-white' : 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white'
             } min-h-[44px] inline-flex items-center justify-center`}
           >
@@ -404,11 +404,13 @@ export default function QueueTab() {
         {loading ? (
           <div className="py-12 text-center text-zinc-500 text-sm">解析待ちリスト（キュー）を取得中...</div>
         ) : items.length === 0 ? (
-          <div className="py-10 text-center text-zinc-500 text-sm bg-zinc-900/40 border border-zinc-800 rounded-xl">対象の動画はありません</div>
+          <div className="py-10 px-4 text-center text-zinc-400 text-sm bg-zinc-900/40 border border-zinc-800 rounded-xl leading-relaxed">
+            対象の動画はありません。上の登録欄にYouTubeのURLを入れて解析待ちに追加するか、状態の絞り込みを「全件」に戻してください。
+          </div>
         ) : (
           items.map((item) => {
             const { title, errorMessage } = parseTitleAndError(item.title);
-            const meta = STATUS_META[item.status] || { label: item.status, cls: 'bg-zinc-900 text-zinc-400 border-zinc-700' };
+            const meta = STATUS_META[item.status] || { label: '状態不明', cls: 'bg-zinc-900 text-zinc-400 border-zinc-700', hint: '状態を確認できませんでした。「最新化」で再取得してください。' };
             const pr = PRIORITY_LABEL[item.priority || 'medium'];
             const retryLimit = item.status === 'error_no_transcript' ? 3 : 5;
             const closable = item.status !== 'manually_closed' && item.status !== 'completed';
@@ -430,7 +432,7 @@ export default function QueueTab() {
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="relative shrink-0 w-24 sm:w-28 aspect-video rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800 group block"
+                    className="relative shrink-0 w-24 sm:w-28 aspect-video rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800 group block min-h-[44px]"
                     title="YouTubeで視聴"
                   >
                     <img
@@ -451,7 +453,7 @@ export default function QueueTab() {
                   </a>
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="font-bold text-sm text-zinc-200 hover:text-amber-400 flex items-start gap-2">
+                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="font-bold text-sm text-zinc-200 hover:text-amber-400 flex items-start gap-2 min-h-[44px]">
                       <span className="break-words">{title}</span>
                       <ExternalLink className="w-3 h-3 shrink-0 mt-0.5 opacity-60" />
                     </a>

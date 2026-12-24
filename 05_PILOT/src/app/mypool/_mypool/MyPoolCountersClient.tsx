@@ -144,8 +144,20 @@ export default function MyPoolCountersClient() {
               </span>
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
-              対象プールの敵JG苦手対面（勝率50.0%未満・80戦以上の上位3体）に、個人戦績と対面メモを重ねて確認できます。
+              対象<span title="プール＝よく使うチャンピオンの集まり（自分の持ちキャラ一覧）" className="underline decoration-dotted underline-offset-2 cursor-help">プール</span>の敵JG<span title="苦手対面＝その敵JGと当たった時の勝率が50.0%未満で、母数が80戦以上ある相手" className="underline decoration-dotted underline-offset-2 cursor-help">苦手対面</span>（勝率50.0%未満・80戦以上の上位3体）に、<span title="個人戦績＝自分の試合の自動振り返りから集計した、その相手との勝敗" className="underline decoration-dotted underline-offset-2 cursor-help">個人戦績</span>と<span title="対面メモ＝その対面について蓄積された対策の要点メモ" className="underline decoration-dotted underline-offset-2 cursor-help">対面メモ</span>を重ねて確認できます。
             </p>
+            {/* 初出用語の短い説明（折りたたみ）。各用語の初出箇所にもツールチップあり */}
+            <details className="mt-2 text-[11px] text-zinc-400">
+              <summary className="cursor-pointer font-bold text-zinc-300 select-none">用語の説明（プール・苦手対面・個人戦績など）</summary>
+              <dl className="mt-1.5 space-y-1 leading-relaxed">
+                <div><dt className="inline font-bold text-zinc-200">プール：</dt><dd className="inline">よく使うチャンピオンの集まり（持ちキャラ一覧）。「JG固定6体」はメインJG 6体、「お気に入り連動」は辞典で★登録したチャンピオン（最大12体）が対象です。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">苦手対面トップ3：</dt><dd className="inline">その敵JGと当たった時の勝率が50.0%未満で、母数（試合数）が80戦以上ある相手のうち、勝率が低い順の上位3体。該当が3体未満なら該当分だけ表示します。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">勝率・○○戦：</dt><dd className="inline">統計上の対面勝率と、その母数（試合数）。出典と対象期間は下の「出典」行に表示します（例：Emerald+＝エメラルド以上のランク帯）。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">個人戦績：</dt><dd className="inline">自分の試合の自動振り返りから集計した、その相手との勝敗。ソロキュー／フレックス／ノーマルは試合の種類（キュー）ごとの内訳です。Riot ID未登録・対戦記録なしの場合は表示されません。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">対策要点（対面メモ）：</dt><dd className="inline">その対面について蓄積された対策メモの要点。「あなたのメモ」は自分で残したメモです。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">Riot ID：</dt><dd className="inline">「名前#タグ」形式の自分のID。コーチ・ブリーフと共通で保存され、個人戦績の集計対象になります。</dd></div>
+              </dl>
+            </details>
             {favorites.length === 0 && (
               <p className="text-[11px] text-zinc-500 mt-2">
                 現在はJG固定6体を表示中です。
@@ -158,6 +170,7 @@ export default function MyPoolCountersClient() {
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
+                    title="メインJG 6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）を対象にする"
                     onClick={() => setPoolMode('default')}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                       poolMode === 'default'
@@ -169,6 +182,7 @@ export default function MyPoolCountersClient() {
                   </button>
                   <button
                     type="button"
+                    title="チャンピオン辞典で★お気に入り登録したチャンピオン（最大12体）を対象にする"
                     onClick={() => setPoolMode('favorites')}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                       poolMode === 'favorites'
@@ -218,7 +232,7 @@ export default function MyPoolCountersClient() {
         {/* 統計ソース ＆ 現在の対象ID（コンパクト1行表示・ID変更は最下部へ移管） */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-zinc-200 flex items-center gap-1">
+            <span className="font-bold text-zinc-200 flex items-center gap-1" title="個人戦績＝自分の試合の自動振り返りから集計した勝敗。対象は右のRiot ID">
               <UserCheck className="w-4 h-4 text-emerald-400" />
               個人戦績:
             </span>
@@ -232,7 +246,7 @@ export default function MyPoolCountersClient() {
               </a>
             )}
           </div>
-          <p className="text-[11px] text-zinc-300">
+          <p className="text-[11px] text-zinc-300" title="勝率・苦手対面の統計の出典と対象期間。Emerald+＝エメラルド以上のランク帯">
             出典: {data?.source || 'Lolalytics'}（{data?.period || '過去30日 / Emerald+ / JG対面'}）
           </p>
         </div>
@@ -313,7 +327,7 @@ export default function MyPoolCountersClient() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h2 className="text-base md:text-lg font-black text-white">{getChampionJaName(champ.id) || champ.jpName}</h2>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-700/60">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-700/60" title="JG＝ジャングル。敵ジャングラーとの対面統計を表示中">
                           JG
                         </span>
                       </div>
@@ -364,10 +378,10 @@ export default function MyPoolCountersClient() {
                             </div>
 
                             <div className="text-right shrink-0">
-                              <div className={`text-sm font-black font-mono ${getWinRateTextClass(counter.winRate)}`}>
+                              <div className={`text-sm font-black font-mono ${getWinRateTextClass(counter.winRate)}`} title="この敵JGと当たった時の統計上の勝率（出典・対象期間は画面上部の出典行）">
                                 {formatWinRate(counter.winRate, 1)}
                               </div>
-                              <div className="text-[10px] font-mono text-zinc-400">
+                              <div className="text-[10px] font-mono text-zinc-400" title="母数＝この勝率の元になった試合数（80戦以上が表示対象）">
                                 {counter.games.toLocaleString()}戦
                               </div>
                             </div>
@@ -389,7 +403,7 @@ export default function MyPoolCountersClient() {
                           <div className="rounded-lg bg-zinc-900/90 border border-zinc-800/90 px-2.5 py-2 space-y-1">
                             <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
                               <Swords className="w-3 h-3 text-amber-400" />
-                              <span>個人戦績（自動振り返り集計）</span>
+                              <span title="自分の試合の自動振り返りから集計した、この相手との勝敗。ソロキュー／フレックス／ノーマルは試合の種類ごとの内訳">個人戦績（自動振り返り集計）</span>
                             </div>
                               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                 {counter.personal.solo.games > 0 && (
@@ -415,7 +429,7 @@ export default function MyPoolCountersClient() {
                           <div className="space-y-1.5">
                             <div className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
                               <BookOpen className="w-3 h-3 text-sky-400" />
-                              <span>対策要点（対面メモ）</span>
+                              <span title="その対面について蓄積された対策メモの要点">対策要点（対面メモ）</span>
                             </div>
                             {counter.tacticPoints.length > 0 ? (
                               <ul className="space-y-1 text-[11px] text-zinc-200 leading-relaxed list-disc pl-4">

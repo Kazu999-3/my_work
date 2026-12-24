@@ -8,7 +8,7 @@ import type { PreviewResult } from './types';
 export default function StrategyPreviewTab({ previewData }: { previewData: PreviewResult | null }) {
   return (
                       <div className="space-y-3">
-                        <div className="text-[11px] text-zinc-400">
+                        <div className="text-xs text-zinc-400">
                           チャンピオン教本（全体方針）の末尾に、以下の節見出しとともに追記されます。
                         </div>
                         {previewData?.championPreviews && previewData.championPreviews.length > 0 ? (
@@ -19,7 +19,7 @@ export default function StrategyPreviewTab({ previewData }: { previewData: Previ
                                   <BookOpen size={14} />
                                   <span>対象: {cp.name}（ID: {cp.id}）</span>
                                 </span>
-                                <span className="font-mono text-[10px] text-zinc-500">{cp.matchupId}</span>
+                                <span className="font-mono text-xs text-zinc-500">{cp.matchupId}</span>
                               </div>
                               <div className="p-3 bg-[#111115] rounded-lg border border-zinc-800/80 max-h-72 overflow-y-auto font-sans leading-relaxed text-zinc-200 text-xs whitespace-pre-wrap select-text">
                                 {cp.sectionText}

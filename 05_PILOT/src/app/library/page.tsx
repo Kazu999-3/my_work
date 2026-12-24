@@ -296,9 +296,9 @@ function LibraryApp() {
           </div>
         ) : articles.length === 0 ? (
           <div className="py-16 px-4 text-center bg-zinc-900 rounded-2xl border border-zinc-800 space-y-3">
-            <p className="text-sm font-black text-zinc-200">条件に一致する攻略知見が見つかりませんでした（0件）</p>
+            <p className="text-sm font-black text-zinc-200">条件に一致する攻略知見が見つかりませんでした（絞り込み後の表示対象 0件）</p>
             <p className="text-xs text-zinc-400">
-              検索キーワードやレーン・チャンネルの絞り込みを解除すると全件を表示できます。
+              検索キーワードやレーン・チャンネルの絞り込みを解除すると、LoL戦術アーカイブの全件（全レーン・全チャンネル）を表示できます。
             </p>
             <button
               type="button"
@@ -338,22 +338,22 @@ function LibraryApp() {
                     </>
                   ) : (
                     <>
-                      <span>⬇️ さらに読み込む (+{Math.min(20, totalCount - articles.length)}件)</span>
+                      <span>⬇️ さらに読み込む（次の{Math.min(20, totalCount - articles.length)}件）</span>
                       <span className="text-[11px] text-zinc-400 font-mono">
-                        (残り {totalCount - articles.length} 件)
+                        （残り{(totalCount - articles.length).toLocaleString('ja-JP')}件）
                       </span>
                     </>
                   )}
                 </button>
                 <div className="text-[11px] text-zinc-500 font-mono">
-                  絞り込み後 {totalCount} 件中 {articles.length} 件を表示中
+                  絞り込み後の表示対象 {totalCount.toLocaleString('ja-JP')}件中 {articles.length.toLocaleString('ja-JP')}件を表示中
                 </div>
               </div>
             )}
 
             {articles.length >= totalCount && articles.length > 0 && (
               <div className="py-6 text-center text-xs text-zinc-500">
-                ✅ 絞り込み後の表示対象 {totalCount} 件をすべて表示しました
+                ✅ 絞り込み後の表示対象 {totalCount.toLocaleString('ja-JP')}件をすべて表示しました
               </div>
             )}
           </div>

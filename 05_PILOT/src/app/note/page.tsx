@@ -351,7 +351,7 @@ export default function NoteDraftsPage() {
       <div className="min-h-screen bg-black text-zinc-300 flex items-center justify-center p-4">
         <div className="flex items-center gap-2 text-amber-400 font-bold">
           <Sparkles className="w-5 h-5 animate-spin" />
-          <span>note ドラフトを読み込み中...</span>
+          <span>note下書きを読み込み中...</span>
         </div>
       </div>
     );
@@ -365,6 +365,17 @@ export default function NoteDraftsPage() {
   });
 
   const hasDrafts = drafts.length > 0;
+
+  // カテゴリを切り替えたら、表示中の下書きもそのカテゴリの先頭に合わせる
+  const selectCategory = (catId: string) => {
+    setSelectedCategory(catId);
+    const first = drafts.find((d) => {
+      if (catId === 'all') return true;
+      const c = d.meta?.category || (d.id === 'profile_intro' ? 'profile' : 'free_guide');
+      return c === catId;
+    });
+    if (first) setSelectedId(first.id);
+  };
 
   return (
     <div className="min-h-screen bg-black text-zinc-100 pb-20">
@@ -387,16 +398,16 @@ export default function NoteDraftsPage() {
               <button
                 key={cat.id}
                 disabled={!hasDrafts}
-                onClick={() => setSelectedCategory(cat.id)}
+                onClick={() => selectCategory(cat.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1 border disabled:opacity-40 disabled:cursor-not-allowed ${
                   selectedCategory === cat.id
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
                     : 'bg-zinc-900/80 text-zinc-400 hover:text-zinc-200 border-zinc-800'
-                }`}
+                } min-h-[44px]`}
               >
                 <Icon className="w-3 h-3 text-amber-400" />
                 <span>{cat.label}</span>
-                <span className="text-[10px] opacity-70">({count})</span>
+                <span className="text-xs opacity-70">({count})</span>
               </button>
             );
           })}
@@ -404,8 +415,8 @@ export default function NoteDraftsPage() {
 
         {/* 🚀 Xスレッド切り替え用クイックピル（スマホで即座に切り替え可能） */}
         {viewTab === 'thread' && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 border-t border-zinc-850 pt-2">
-            <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 border-t border-zinc-800 pt-2">
+            <span className="text-xs font-bold text-sky-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
               <Share2 className="w-3 h-3" />
               <span>スレッド切替:</span>
             </span>
@@ -419,7 +430,7 @@ export default function NoteDraftsPage() {
                     isSelected
                       ? 'bg-sky-500 text-black border-sky-400 font-black shadow-md'
                       : 'bg-zinc-900 text-zinc-300 hover:text-white border-zinc-700'
-                  }`}
+                  } min-h-[44px]`}
                 >
                   {t.label}
                 </button>
@@ -434,7 +445,7 @@ export default function NoteDraftsPage() {
             value={selectedId}
             disabled={filteredDrafts.length === 0}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="flex-1 bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500 cursor-pointer truncate disabled:opacity-40 disabled:cursor-not-allowed"
+            className="flex-1 bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500 cursor-pointer truncate disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px]"
           >
             {filteredDrafts.length === 0 && (
               <option value="">{hasDrafts ? 'このカテゴリの下書きはありません' : '下書きがまだありません'}</option>
@@ -457,7 +468,7 @@ export default function NoteDraftsPage() {
               copied
                 ? 'bg-emerald-600 text-white'
                 : 'bg-amber-500 hover:bg-amber-400 text-black font-black shadow-amber-500/20'
-            }`}
+            } min-h-[44px]`}
           >
             {copied ? (
               <>
@@ -477,7 +488,7 @@ export default function NoteDraftsPage() {
       {/* ページ見出し・目的説明 */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-1">
         <div className="border-b border-zinc-800 pb-3">
-          <h1 className="text-lg sm:text-xl font-black text-white">📝 note下書きファクトリー</h1>
+          <h1 className="text-lg sm:text-xl font-black text-white">📝 note下書き</h1>
           <p className="text-xs text-zinc-400 mt-0.5">
             実戦データや解析知見をもとに作成したnote記事・Xスレッドの下書きを確認・コピーし、公開状況を管理できます。
           </p>
@@ -489,7 +500,7 @@ export default function NoteDraftsPage() {
         {/* 📚 左サイドバー: 記事一覧リスト (PCのみ常時表示) */}
         <aside className="hidden lg:flex flex-col w-80 shrink-0 bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3.5 shadow-xl sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto space-y-3">
           {/* カテゴリ切り替えボタン群 */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-900 rounded-xl border border-zinc-850">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-900 rounded-xl border border-zinc-800">
             {[
               { id: 'all', label: 'すべて', icon: Layers },
               { id: 'profile', label: '自己紹介', icon: Sparkles },
@@ -506,37 +517,37 @@ export default function NoteDraftsPage() {
                 <button
                   key={cat.id}
                   disabled={!hasDrafts}
-                  onClick={() => setSelectedCategory(cat.id)}
+                  onClick={() => selectCategory(cat.id)}
                   className={`px-2 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer border disabled:opacity-40 disabled:cursor-not-allowed ${
                     selectedCategory === cat.id
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
-                      : 'bg-transparent text-zinc-400 hover:text-zinc-200 border-transparent hover:bg-zinc-850'
-                  }`}
+                      : 'bg-transparent text-zinc-400 hover:text-zinc-200 border-transparent hover:bg-zinc-800'
+                  } min-h-[44px]`}
                 >
                   <span className="flex items-center gap-1.5">
                     <Icon className="w-3 h-3 text-amber-400" />
                     <span>{cat.label}</span>
                   </span>
-                  <span className="text-[10px] opacity-75 font-mono">({count})</span>
+                  <span className="text-xs opacity-75 font-mono">({count})</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="border-t border-zinc-800/80 pt-2 pb-1 flex items-center justify-between text-[11px] text-zinc-400 font-bold px-1">
+          <div className="border-t border-zinc-800/80 pt-2 pb-1 flex items-center justify-between text-xs text-zinc-400 font-bold px-1">
             <span>下書き記事 ({filteredDrafts.length}件)</span>
             <span>クリックで切替</span>
           </div>
 
           {/* 縦スクロール記事カードリスト */}
           {filteredDrafts.length === 0 && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-[11px] text-zinc-400 space-y-2">
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-xs text-zinc-400 space-y-2">
               <p>{hasDrafts ? 'このカテゴリの下書きはまだありません。' : '下書きがまだ登録されていません。'}</p>
               {hasDrafts && (
                 <button
                   type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black cursor-pointer transition"
+                  onClick={() => selectCategory('all')}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black cursor-pointer transition min-h-[44px]"
                 >
                   「すべて」で全下書きを見る
                 </button>
@@ -556,8 +567,8 @@ export default function NoteDraftsPage() {
                   className={`w-full text-left p-3 rounded-xl transition cursor-pointer border flex flex-col gap-1.5 ${
                     isSelected
                       ? 'bg-amber-500/15 border-amber-500/60 text-white shadow-md'
-                      : 'bg-zinc-900/50 border-zinc-850 text-zinc-300 hover:text-white hover:bg-zinc-900 hover:border-zinc-700'
-                  }`}
+                      : 'bg-zinc-900/50 border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-900 hover:border-zinc-700'
+                  } min-h-[44px]`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
                     <span className="font-bold text-xs leading-snug line-clamp-2">
@@ -565,22 +576,22 @@ export default function NoteDraftsPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                  <div className="flex items-center gap-1.5 flex-wrap text-xs">
                     <span className="text-zinc-400 font-mono">
                       {d.charCount.toLocaleString()}字
                     </span>
                     {isPaid && (
-                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
                         有料
                       </span>
                     )}
                     {isPub && (
-                      <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-bold">
                         公開済
                       </span>
                     )}
                     {threadsMap[d.id] && (
-                      <span className="px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-400 border border-sky-500/40 font-bold flex items-center gap-0.5">
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/40 font-bold flex items-center gap-0.5">
                         <Share2 className="w-2.5 h-2.5" />
                         <span>Xスレッド</span>
                       </span>
@@ -598,8 +609,8 @@ export default function NoteDraftsPage() {
             {/* PC向け上部固定アクションバー */}
             <div className="hidden lg:flex items-center justify-between gap-4 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-md sticky top-20 z-30 backdrop-blur-md">
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] text-amber-400 font-bold uppercase tracking-wider">
-                  選択中ドラフト
+                <div className="text-xs text-amber-400 font-bold uppercase tracking-wider">
+                  選択中の下書き
                 </div>
                 <h2 className="text-sm font-black text-white truncate mt-0.5">
                   {currentDraft.title}
@@ -611,7 +622,7 @@ export default function NoteDraftsPage() {
                   copied
                     ? 'bg-emerald-600 text-white'
                     : 'bg-amber-500 hover:bg-amber-400 text-black font-black shadow-amber-500/20'
-                }`}
+                } min-h-[44px]`}
               >
                 {copied ? (
                   <>
@@ -621,7 +632,7 @@ export default function NoteDraftsPage() {
                 ) : (
                   <>
                     <Copy className="w-4 h-4" />
-                    <span>note 用に全文コピー</span>
+                    <span>note用に全文コピー</span>
                   </>
                 )}
               </button>
@@ -630,14 +641,14 @@ export default function NoteDraftsPage() {
             {/* 📖 本文プレビュー / 📱 Xスレッド 切替タブ */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3 bg-zinc-900/60 border border-zinc-800 rounded-2xl p-2">
-                <div className="flex items-center gap-1.5 p-1 bg-zinc-950 rounded-xl border border-zinc-850">
+                <div className="flex items-center gap-1.5 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
                   <button
                     onClick={() => setViewTab('article')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       viewTab === 'article'
                         ? 'bg-amber-500 text-black shadow font-black'
                         : 'text-zinc-400 hover:text-zinc-200'
-                    }`}
+                    } min-h-[44px]`}
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     <span>note本文</span>
@@ -648,12 +659,12 @@ export default function NoteDraftsPage() {
                       viewTab === 'thread'
                         ? 'bg-sky-500 text-white shadow font-black'
                         : 'text-zinc-400 hover:text-zinc-200'
-                    }`}
+                    } min-h-[44px]`}
                   >
                     <Share2 className="w-3.5 h-3.5" />
-                    <span>X拡散スレッド</span>
+                    <span>X拡散スレッド{currentThread ? '' : '（未作成）'}</span>
                     {currentThread && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-sky-400/30 text-sky-200 text-[10px] font-mono font-bold">
+                      <span className="px-1.5 py-0.5 rounded-full bg-sky-400/30 text-sky-200 text-xs font-mono font-bold">
                         {currentThread.posts.length}
                       </span>
                     )}
@@ -667,7 +678,7 @@ export default function NoteDraftsPage() {
                       copiedAllThread
                         ? 'bg-emerald-600 border-emerald-500 text-white'
                         : 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
-                    }`}
+                    } min-h-[44px]`}
                   >
                     {copiedAllThread ? (
                       <>
@@ -687,7 +698,7 @@ export default function NoteDraftsPage() {
               {/* 🚀 Xスレッド一覧ナビゲーションバー（どの画面サイズでも常時即時切り替え可能） */}
               {viewTab === 'thread' && (
                 <div className="flex items-center gap-2 overflow-x-auto no-scrollbar p-2 bg-sky-950/20 border border-sky-900/40 rounded-xl">
-                  <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider shrink-0 flex items-center gap-1 px-1">
+                  <span className="text-xs font-bold text-sky-400 uppercase tracking-wider shrink-0 flex items-center gap-1 px-1">
                     <Share2 className="w-3.5 h-3.5" />
                     <span>スレッド選択:</span>
                   </span>
@@ -700,8 +711,8 @@ export default function NoteDraftsPage() {
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 border shadow-sm ${
                           isSelected
                             ? 'bg-sky-500 text-black border-sky-400 font-black scale-105'
-                            : 'bg-zinc-900/90 text-zinc-300 hover:text-white border-zinc-750 hover:bg-zinc-800'
-                        }`}
+                            : 'bg-zinc-900/90 text-zinc-300 hover:text-white border-zinc-700 hover:bg-zinc-800'
+                        } min-h-[44px]`}
                       >
                         {t.label}
                       </button>
@@ -718,22 +729,22 @@ export default function NoteDraftsPage() {
             <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
               <div className="flex items-center gap-2 flex-wrap">
                 {publishMap[currentDraft.id]?.isPublished ? (
-                  <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-mono text-[11px] font-black border border-emerald-500/40 flex items-center gap-1">
+                  <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-mono text-xs font-black border border-emerald-500/40 flex items-center gap-1">
                     <Rocket className="w-3 h-3" />
                     <span>公開済み</span>
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono text-[11px] font-bold border border-amber-500/40">
+                  <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono text-xs font-bold border border-amber-500/40">
                     📝 下書き推敲中
                   </span>
                 )}
                 
-                <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 text-[11px] font-mono flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 text-xs font-mono flex items-center gap-1">
                   <Clock className="w-3 h-3 text-zinc-400" />
                   {currentDraft.charCount.toLocaleString()} 文字
                 </span>
 
-                <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold flex items-center gap-1 ${
+                <span className={`px-2 py-0.5 rounded-md text-xs font-mono font-bold flex items-center gap-1 ${
                   currentDraft.title.length <= 32 
                     ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/60' 
                     : 'bg-rose-950/60 text-rose-300 border border-rose-800/60'
@@ -742,19 +753,19 @@ export default function NoteDraftsPage() {
                 </span>
 
                 {currentDraft.meta?.patch && (
-                  <span className="px-2 py-0.5 rounded-md bg-purple-950/60 text-purple-300 border border-purple-800/60 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-purple-950/60 text-purple-300 border border-purple-800/60 text-xs font-bold">
                     🛡️ パッチ {String(currentDraft.meta.patch).replace(/^1(\d)\./, '2$1.')}
                   </span>
                 )}
 
                 {currentDraft.meta?.target_rank && (
-                  <span className="px-2 py-0.5 rounded-md bg-blue-950/60 text-blue-300 border border-blue-800/60 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-blue-950/60 text-blue-300 border border-blue-800/60 text-xs font-bold">
                     🎯 {currentDraft.meta.target_rank}
                   </span>
                 )}
 
                 {currentDraft.meta?.pricing && currentDraft.meta.pricing !== 'free' && (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/50 text-[11px] font-black">
+                  <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/50 text-xs font-black">
                     💰 有料（{currentDraft.meta.pricing}円）
                   </span>
                 )}
@@ -766,7 +777,7 @@ export default function NoteDraftsPage() {
                   href={publishMap[currentDraft.id].publishedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 transition shadow-sm"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 transition shadow-sm min-h-[44px]"
                 >
                   <ExternalLink className="w-3 h-3" />
                   <span>noteを開く</span>
@@ -789,7 +800,7 @@ export default function NoteDraftsPage() {
                   showChecklist 
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' 
                     : 'bg-zinc-950 text-zinc-300 hover:text-white border-zinc-800'
-                }`}
+                } min-h-[44px]`}
               >
                 <CheckSquare className="w-3.5 h-3.5 text-amber-400" />
                 <span>公開前チェックリスト</span>
@@ -807,7 +818,7 @@ export default function NoteDraftsPage() {
                     : publishMap[currentDraft.id]?.isPublished
                       ? 'bg-emerald-950/30 text-emerald-300 border-emerald-800/40'
                       : 'bg-zinc-950 text-zinc-300 hover:text-white border-zinc-800'
-                }`}
+                } min-h-[44px]`}
               >
                 <Rocket className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{publishMap[currentDraft.id]?.isPublished ? '公開データ・メモ' : '投稿完了・ステータス'}</span>
@@ -823,7 +834,7 @@ export default function NoteDraftsPage() {
                     <CheckSquare className="w-4 h-4" />
                     <span>note投稿前の4大セルフチェック</span>
                   </h3>
-                  <span className="text-[10px] text-zinc-400">公開直前の最終確認</span>
+                  <span className="text-xs text-zinc-400">公開直前の最終確認</span>
                 </div>
 
                 <div className="space-y-2.5 text-xs text-zinc-300">
@@ -835,11 +846,11 @@ export default function NoteDraftsPage() {
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-zinc-200">タイトル32文字以内（一覧視認性）</span>
-                        <span className={`font-mono text-[11px] font-bold ${currentDraft.title.length <= 32 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        <span className={`font-mono text-xs font-bold ${currentDraft.title.length <= 32 ? 'text-emerald-400' : 'text-rose-400'}`}>
                           {currentDraft.title.length} / 32文字
                         </span>
                       </div>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                      <p className="text-xs text-zinc-400 mt-0.5">
                         {currentDraft.title.length <= 32 ? 'スマホ・一覧で途切れず綺麗に表示されます！' : '32文字を超えているためスマホ一覧で末尾が「…」と途切れる可能性があります。'}
                       </p>
                     </div>
@@ -896,9 +907,9 @@ export default function NoteDraftsPage() {
                           </span>
                           <button
                             onClick={handleCopyAll}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center gap-1 shadow-sm ${
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-sm ${
                               tagsCopied ? 'bg-emerald-600 text-white' : 'bg-amber-500 hover:bg-amber-400 text-black font-black'
-                            }`}
+                            } min-h-[44px]`}
                           >
                             {tagsCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                             <span>{tagsCopied ? '王道セットをコピー完了！' : '👑 王道セットを一括コピー'}</span>
@@ -907,7 +918,7 @@ export default function NoteDraftsPage() {
 
                         {/* 王道必須セット */}
                         <div className="space-y-1">
-                          <span className="text-[10px] font-bold text-amber-300/90 uppercase tracking-wider block">
+                          <span className="text-xs font-bold text-amber-300/90 uppercase tracking-wider block">
                             【👑 王道・必須セット】（note公式・検索対策）
                           </span>
                           <div className="flex flex-wrap gap-1.5">
@@ -915,11 +926,11 @@ export default function NoteDraftsPage() {
                               <button
                                 key={t}
                                 onClick={() => handleCopySingle(t)}
-                                className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold transition cursor-pointer flex items-center gap-1 border ${
+                                className={`px-2 py-0.5 rounded-md text-xs font-mono font-bold transition cursor-pointer flex items-center gap-1 border ${
                                   copiedSingleTag === t
                                     ? 'bg-emerald-600 text-white border-emerald-500 scale-105'
                                     : 'bg-zinc-800/80 hover:bg-zinc-700 text-amber-300 border-amber-500/30'
-                                }`}
+                                } min-h-[44px]`}
                               >
                                 <span>{t}</span>
                                 {copiedSingleTag === t && <Check className="w-2.5 h-2.5 text-white" />}
@@ -930,7 +941,7 @@ export default function NoteDraftsPage() {
 
                         {/* 読者層拡大・追加候補 */}
                         <div className="space-y-1.5 pt-1 border-t border-zinc-800/60">
-                          <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+                          <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider block">
                             【🎯 追加候補】（読者層に合わせて自由にチョイス）
                           </span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -942,13 +953,13 @@ export default function NoteDraftsPage() {
                                   copiedSingleTag === tag
                                     ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
                                     : 'bg-black/40 hover:bg-zinc-800/60 border-zinc-800/80 text-zinc-300'
-                                }`}
+                                } min-h-[44px]`}
                               >
                                 <div className="truncate">
-                                  <span className="font-mono font-bold text-[11px] text-zinc-200 block truncate">{tag}</span>
-                                  <span className="text-[10px] text-zinc-400 block truncate">{desc}</span>
+                                  <span className="font-mono font-bold text-xs text-zinc-200 block truncate">{tag}</span>
+                                  <span className="text-xs text-zinc-400 block truncate">{desc}</span>
                                 </div>
-                                <span className="text-[10px] font-bold shrink-0 text-amber-400/80">
+                                <span className="text-xs font-bold shrink-0 text-amber-400/80">
                                   {copiedSingleTag === tag ? '✓ コピー済' : 'コピー'}
                                 </span>
                               </button>
@@ -968,7 +979,7 @@ export default function NoteDraftsPage() {
                         onChange={(e) => setChecklistChecks({...checklistChecks, [`${currentDraft.id}_cover`]: e.target.checked})}
                         className="rounded border-zinc-700 text-amber-500 focus:ring-0" 
                       />
-                      <span className="text-[11px] text-zinc-300">見出し画像（サムネ）設定済み</span>
+                      <span className="text-xs text-zinc-300">見出し画像（サムネ）設定済み</span>
                     </label>
 
                     <label className="flex items-center gap-2 p-2 rounded-lg bg-zinc-900/40 border border-zinc-800/60 cursor-pointer">
@@ -978,7 +989,7 @@ export default function NoteDraftsPage() {
                         onChange={(e) => setChecklistChecks({...checklistChecks, [`${currentDraft.id}_copy`]: e.target.checked})}
                         className="rounded border-zinc-700 text-amber-500 focus:ring-0" 
                       />
-                      <span className="text-[11px] text-zinc-300">noteエディタに全文ペースト完了</span>
+                      <span className="text-xs text-zinc-300">noteエディタに全文ペースト完了</span>
                     </label>
                   </div>
                 </div>
@@ -993,7 +1004,7 @@ export default function NoteDraftsPage() {
                     <Rocket className="w-4 h-4" />
                     <span>投稿ステータス ＆ 公開後データ記録</span>
                   </h3>
-                  <span className="text-[10px] text-zinc-400">端末に自動保存</span>
+                  <span className="text-xs text-zinc-400">端末に自動保存</span>
                 </div>
 
                 {/* 公開トグルスイッチ */}
@@ -1007,7 +1018,7 @@ export default function NoteDraftsPage() {
                         <span className="text-amber-400 font-bold">【📝 下書き作成中】</span>
                       )}
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <p className="text-xs text-zinc-400 mt-0.5">
                       {publishMap[currentDraft.id]?.isPublished 
                         ? 'タブや一覧で「公開済」バッジが表示されています。' 
                         : 'noteに投稿完了したらオンにしてください。'}
@@ -1026,7 +1037,7 @@ export default function NoteDraftsPage() {
                       publishMap[currentDraft.id]?.isPublished
                         ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                         : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700'
-                    }`}
+                    } min-h-[44px]`}
                   >
                     {publishMap[currentDraft.id]?.isPublished ? '公開中（解除する）' : '🚀 投稿完了にする'}
                   </button>
@@ -1034,7 +1045,7 @@ export default function NoteDraftsPage() {
 
                 {/* note公開URL入力 */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-zinc-300 flex items-center gap-1">
+                  <label className="text-xs font-bold text-zinc-300 flex items-center gap-1">
                     <Share2 className="w-3 h-3 text-emerald-400" />
                     <span>公開したnote記事のURL</span>
                   </label>
@@ -1051,7 +1062,7 @@ export default function NoteDraftsPage() {
                         href={publishMap[currentDraft.id].publishedUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 text-xs font-bold flex items-center gap-1 border border-zinc-700 shrink-0"
+                        className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 text-xs font-bold flex items-center gap-1 border border-zinc-700 shrink-0 min-h-[44px]"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>開く</span>
@@ -1064,7 +1075,7 @@ export default function NoteDraftsPage() {
                 <div className="space-y-2 pt-1">
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                      <label className="text-xs font-bold text-zinc-400 flex items-center gap-1">
                         <ThumbsUp className="w-3 h-3 text-rose-400" />
                         <span>スキ数</span>
                       </label>
@@ -1078,7 +1089,7 @@ export default function NoteDraftsPage() {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                      <label className="text-xs font-bold text-zinc-400 flex items-center gap-1">
                         <Eye className="w-3 h-3 text-cyan-400" />
                         <span>PV数</span>
                       </label>
@@ -1093,7 +1104,7 @@ export default function NoteDraftsPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-zinc-400 flex items-center gap-1">
+                    <label className="text-xs font-bold text-zinc-400 flex items-center gap-1">
                       <MessageSquare className="w-3 h-3 text-amber-400" />
                       <span>読者の反応・所感メモ</span>
                     </label>
@@ -1114,7 +1125,7 @@ export default function NoteDraftsPage() {
               <div className="mt-3 pt-3 border-t border-zinc-800/80">
                 <button
                   onClick={() => setShowToc(!showToc)}
-                  className="flex items-center justify-between w-full text-xs font-bold text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  className="flex items-center justify-between w-full text-xs font-bold text-zinc-400 hover:text-zinc-200 cursor-pointer min-h-[44px]"
                 >
                   <span className="flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-amber-400" />
@@ -1132,7 +1143,7 @@ export default function NoteDraftsPage() {
                         onClick={() => setShowToc(false)}
                         className={`block text-xs text-zinc-300 hover:text-amber-300 transition truncate ${
                           h.level === 3 ? 'pl-4 text-zinc-400' : 'font-bold'
-                        }`}
+                        } min-h-[44px]`}
                       >
                         {h.text}
                       </a>
@@ -1154,7 +1165,7 @@ export default function NoteDraftsPage() {
               <p className="text-xs font-bold text-zinc-300">
                 読み終わったらそのままコピー！
               </p>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-zinc-500">
                 スマホの note アプリの新規投稿画面に直接ペーストできます。
               </p>
             </div>
@@ -1164,7 +1175,7 @@ export default function NoteDraftsPage() {
                 copied
                   ? 'bg-emerald-600 text-white'
                   : 'bg-amber-500 hover:bg-amber-400 text-black shadow-amber-500/20'
-              }`}
+              } min-h-[44px]`}
             >
               {copied ? (
                 <>
@@ -1174,7 +1185,7 @@ export default function NoteDraftsPage() {
               ) : (
                 <>
                   <Copy className="w-4 h-4" />
-                  <span>note 用に全文コピー</span>
+                  <span>note用に全文コピー</span>
                 </>
               )}
             </button>
@@ -1190,9 +1201,9 @@ export default function NoteDraftsPage() {
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono text-[11px] font-black border border-sky-500/40 flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono text-xs font-black border border-sky-500/40 flex items-center gap-1">
                         <Share2 className="w-3 h-3" />
-                        <span>X (Twitter) 拡散スレッド</span>
+                        <span>X拡散スレッド</span>
                       </span>
                       <span className="text-xs text-zinc-400 font-bold">
                         全 {currentThread.posts.length} ポスト構成
@@ -1249,7 +1260,7 @@ export default function NoteDraftsPage() {
                           </span>
 
                           {post.isCta && (
-                            <span className="text-[11px] font-bold text-amber-400 hidden sm:inline">
+                            <span className="text-xs font-bold text-amber-400 hidden sm:inline">
                               🎯 note誘導（リプ欄にURL）
                             </span>
                           )}
@@ -1261,7 +1272,7 @@ export default function NoteDraftsPage() {
                             isCopiedThis
                               ? 'bg-emerald-600 text-white'
                               : 'bg-sky-500 hover:bg-sky-400 text-black font-black'
-                          }`}
+                          } min-h-[44px]`}
                         >
                           {isCopiedThis ? (
                             <>
@@ -1278,7 +1289,7 @@ export default function NoteDraftsPage() {
                       </div>
 
                       {/* ポスト本文 */}
-                      <div className="text-zinc-200 text-sm leading-relaxed whitespace-pre-wrap font-sans bg-zinc-900/40 p-4 rounded-xl border border-zinc-850">
+                      <div className="text-zinc-200 text-sm leading-relaxed whitespace-pre-wrap font-sans bg-zinc-900/40 p-4 rounded-xl border border-zinc-800">
                         {post.text}
                       </div>
 
@@ -1287,7 +1298,7 @@ export default function NoteDraftsPage() {
                         <div className="mt-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-800">
                           <div className="text-xs font-bold text-amber-300 mb-2 flex items-center gap-1.5">
                             <span>🖼️ 添付推奨画像:</span>
-                            <span className="text-zinc-400 font-mono text-[11px]">{post.media.url}</span>
+                            {post.media.alt && <span className="text-zinc-400 text-xs">{post.media.alt}</span>}
                           </div>
                           <div className="rounded-lg overflow-hidden border border-zinc-800 max-w-md">
                             <img
@@ -1309,17 +1320,19 @@ export default function NoteDraftsPage() {
                 <Share2 className="w-6 h-6 text-sky-400/60" />
               </div>
               <h3 className="text-base font-bold text-zinc-200">
-                このドラフトのXスレッドはまだ作成されていません
+                この下書きのXスレッドはまだ作成されていません
               </h3>
-              <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
-                以下のボタンをタップすると、作成済みのX拡散スレッドを即座に確認・コピーできます。
+              <p className="text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+                {availableThreads.length > 0
+                  ? '以下のボタンを押すと、作成済みのX拡散スレッドを確認・コピーできます。'
+                  : '作成済みのX拡散スレッドもまだありません。まずは「note本文」タブで下書きを確認してください。'}
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {availableThreads.map((t) => (
                   <button
                     key={t.id}
                     onClick={() => setSelectedId(t.id)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/50 transition cursor-pointer shadow-sm"
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/50 transition cursor-pointer shadow-sm min-h-[44px]"
                   >
                     {t.label} を開く
                   </button>
@@ -1345,7 +1358,7 @@ export default function NoteDraftsPage() {
           </p>
           <a
             href="/library"
-            className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black transition"
+            className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black transition min-h-[44px]"
           >
             攻略ライブラリで素材を探す →
           </a>

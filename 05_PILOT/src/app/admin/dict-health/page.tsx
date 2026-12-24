@@ -28,6 +28,15 @@ interface ChampHealth {
 }
 
 type StatusFilter = 'ALL' | 'verified' | 'ai_generated' | 'stale';
+
+// 内部コードを表示用表記に統一する（色の意味: 緑=確認済み・正常、黄=AI生成・未確認・注意、赤=要対応・異常）
+const ROLE_LABEL: Record<string, string> = {
+  TOP: 'トップ', JUNGLE: 'ジャングル', JG: 'ジャングル', MID: 'ミッド', MIDDLE: 'ミッド',
+  ADC: 'ADC', BOT: 'ボット', BOTTOM: 'ボット', SUP: 'サポート', SUPPORT: 'サポート', UTILITY: 'サポート',
+};
+const roleLabel = (v: unknown) => ROLE_LABEL[String(v).toUpperCase()] || String(v);
+const verifierLabel = (v: string | null) =>
+  !v ? '管理者' : ({ admin: '管理者', system: '自動処理', ai: 'AI' } as Record<string, string>)[v.toLowerCase()] || v;
 const STATUS_FILTERS: StatusFilter[] = ['ALL', 'verified', 'ai_generated', 'stale'];
 
 const DETAIL_FIELDS: { key: string; label: string }[] = [
@@ -83,7 +92,7 @@ function ChampDetailPanel({ champion }: { champion: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3 text-xs text-zinc-400">
-        {fact.role && <span>ロール: {fact.role}</span>}
+        {fact.role && <span>ロール: {roleLabel(fact.role)}</span>}
         {fact.jg_type && <span>タイプ: {fact.jg_type}</span>}
         {fact.updated_at && <span>最終更新: {new Date(fact.updated_at).toLocaleDateString('ja-JP')}</span>}
       </div>
@@ -93,7 +102,7 @@ function ChampDetailPanel({ champion }: { champion: string }) {
         <dl className="grid md:grid-cols-2 gap-3">
           {filled.map((f) => (
             <div key={f.key} className={`p-4 rounded-lg bg-zinc-950 border border-zinc-800 ${f.key === 'strategy' ? 'md:col-span-2' : ''}`}>
-              <dt className="text-xs font-bold text-amber-400 mb-1">{f.label}</dt>
+              <dt className="text-xs font-bold text-zinc-300 mb-1">{f.label}</dt>
               <dd className="text-sm text-zinc-200 whitespace-pre-wrap break-words max-h-60 overflow-y-auto">{String(fact[f.key])}</dd>
             </div>
           ))}
@@ -350,7 +359,7 @@ function DictHealthDashboardContent() {
             <button
               onClick={() => fetchHealth()}
               disabled={loading}
-              className="flex items-center gap-2 px-3 py-2.5.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm font-semibold text-zinc-300 hover:bg-zinc-800 transition-colors disabled:opacity-50 shrink-0 min-h-[44px]"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm font-semibold text-zinc-300 hover:bg-zinc-800 transition-colors disabled:opacity-50 shrink-0 min-h-[44px]"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               最新化
@@ -377,7 +386,7 @@ function DictHealthDashboardContent() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-1">
               <span className="text-xs text-zinc-400 font-medium">現行パッチ</span>
-              <div className="text-xl font-black text-amber-400 tracking-tight">
+              <div className="text-xl font-black text-white tracking-tight">
                 パッチ {String(data.currentPatch).replace(/^1(\d)\./, '2$1.')}
               </div>
               <p className="text-xs text-zinc-500">鮮度判定の基準になるパッチ</p>
@@ -392,7 +401,7 @@ function DictHealthDashboardContent() {
               }`}
             >
               <div className="flex items-center justify-between text-xs text-emerald-400 font-medium">
-                <span>🟢 実戦・確認済み</span>
+                <span>🟢 確認済み（正常）</span>
                 <CheckCircle2 className="w-4 h-4" />
               </div>
               <div className="text-xl font-black text-emerald-300 mt-1">
@@ -415,7 +424,7 @@ function DictHealthDashboardContent() {
               }`}
             >
               <div className="flex items-center justify-between text-xs text-amber-400 font-medium">
-                <span>🟡 AI生成（未確認）</span>
+                <span>🟡 AI生成・未確認（注意）</span>
                 <Sparkles className="w-4 h-4" />
               </div>
               <div className="text-xl font-black text-amber-300 mt-1">
@@ -438,7 +447,7 @@ function DictHealthDashboardContent() {
               }`}
             >
               <div className="flex items-center justify-between text-xs text-rose-400 font-medium">
-                <span>🔴 要対応（旧パッチ・空）</span>
+                <span>🔴 要対応（異常・旧パッチ・空）</span>
                 <AlertTriangle className="w-4 h-4" />
               </div>
               <div className="text-xl font-black text-rose-300 mt-1">
@@ -490,7 +499,7 @@ function DictHealthDashboardContent() {
                     className="flex items-center gap-2 cursor-pointer group min-h-[44px] min-w-[44px] px-3 py-2"
                   >
                     <ChampAvatar champion={c.champion} size="sm" />
-                    <span className="font-bold text-zinc-200 group-hover:text-amber-300">{c.jpName && c.jpName.toLowerCase() !== c.champion.toLowerCase() ? `${c.jpName} (${c.champion})` : c.champion}</span>
+                    <span className="font-bold text-zinc-200 group-hover:text-white">{c.jpName && c.jpName.toLowerCase() !== c.champion.toLowerCase() ? `${c.jpName} (${c.champion})` : c.champion}</span>
                   </button>
                   <div className="flex items-center gap-2">
                     <span className="text-xs px-2 py-0.5 rounded bg-zinc-900 text-zinc-300 border border-zinc-700">
@@ -528,7 +537,7 @@ function DictHealthDashboardContent() {
               placeholder="チャンピオン名で検索..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2.5.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 min-h-[44px]"
+              className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500 min-h-[44px]"
             />
           </div>
 
@@ -540,13 +549,19 @@ function DictHealthDashboardContent() {
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors border ${
                   statusFilter === st
-                    ? 'bg-amber-600 text-white shadow-sm'
-                    : 'bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    ? st === 'verified'
+                      ? 'bg-emerald-600 border-emerald-500 text-white shadow-sm'
+                      : st === 'ai_generated'
+                        ? 'bg-amber-600 border-amber-500 text-white shadow-sm'
+                        : st === 'stale'
+                          ? 'bg-rose-600 border-rose-500 text-white shadow-sm'
+                          : 'bg-zinc-100 border-zinc-100 text-black shadow-sm'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                 } min-h-[44px] inline-flex items-center justify-center`}
               >
-                {st === 'ALL' && '全て'}
+                {st === 'ALL' && 'すべて'}
                 {st === 'verified' && '🟢 確認済み'}
                 {st === 'ai_generated' && '🟡 AI生成（未確認）'}
                 {st === 'stale' && '🔴 要対応'}
@@ -555,7 +570,7 @@ function DictHealthDashboardContent() {
             <button
               type="button"
               onClick={() => setSortMode(sortMode === 'priority' ? 'name' : 'priority')}
-              className="px-3 py-2.5 rounded-lg text-sm font-semibold bg-zinc-950 border border-zinc-800 text-amber-300 hover:bg-zinc-800 transition-colors min-h-[44px] inline-flex items-center justify-center"
+              className="px-3 py-2.5 rounded-lg text-sm font-semibold bg-zinc-950 border border-zinc-800 text-zinc-200 hover:bg-zinc-800 transition-colors min-h-[44px] inline-flex items-center justify-center"
               title="並び順を切り替え"
             >
               並び: {sortMode === 'priority' ? '🔥 優先順' : '🔤 名前順'}
@@ -595,7 +610,7 @@ function DictHealthDashboardContent() {
             type="button"
             disabled={selectedChamps.length === 0 || actionLoading === 'bulk_verify'}
             onClick={handleBulkVerify}
-            className="flex items-center gap-2 px-3 py-2.5.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-bold transition-colors min-h-[44px]"
+            className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-bold transition-colors min-h-[44px]"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             選択した {selectedChamps.length} 件を一括確認済みにする
@@ -607,7 +622,7 @@ function DictHealthDashboardContent() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="bg-zinc-950/70 text-zinc-400 border-b border-zinc-800 text-xs uppercase tracking-wider font-semibold">
+                <tr className="bg-zinc-950/70 text-zinc-400 border-b border-zinc-800 text-xs font-semibold">
                   <th className="py-3 pl-4 pr-2 w-8">選択</th>
                   <th className="py-3 px-4">チャンピオン</th>
                   <th className="py-3 px-3">状態</th>
@@ -621,14 +636,21 @@ function DictHealthDashboardContent() {
                 {loading ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-zinc-500">
-                      <div className="inline-block animate-spin w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full mr-2 align-middle" />
+                      <div className="inline-block animate-spin w-5 h-5 border-2 border-zinc-400 border-t-transparent rounded-full mr-2 align-middle" />
                       辞典データを集計中...
                     </td>
                   </tr>
                 ) : filteredChampions.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-zinc-500">
-                      該当するチャンピオンが見つかりません
+                    <td colSpan={7} className="py-10 px-4 text-center text-zinc-400">
+                      <p>該当するチャンピオンが見つかりません。検索語や状態の絞り込みを変えてみてください。</p>
+                      <button
+                        type="button"
+                        onClick={() => { setSearch(''); setStatusFilter('ALL'); }}
+                        className="mt-3 px-4 py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-black text-sm font-black transition-colors min-h-[44px]"
+                      >
+                        検索と絞り込みを解除して全件を見る
+                      </button>
                     </td>
                   </tr>
                 ) : (
@@ -647,7 +669,7 @@ function DictHealthDashboardContent() {
                             checked={selectedChamps.includes(c.champion)}
                             onChange={() => toggleSelectChamp(c.champion)}
                             aria-label={`${c.champion} を選択`}
-                            className="w-5 h-5 accent-emerald-500 cursor-pointer"
+                            className="w-5 h-5 accent-zinc-100 cursor-pointer"
                           />
                         </td>
                         <td className="py-2.5 px-4">
@@ -658,11 +680,11 @@ function DictHealthDashboardContent() {
                             className="flex items-center gap-3 text-left cursor-pointer group min-h-[44px] min-w-[44px] px-3 py-2"
                           >
                             {isOpen
-                              ? <ChevronUp className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                              : <ChevronDown className="w-3.5 h-3.5 text-zinc-500 group-hover:text-amber-400 shrink-0" />}
+                              ? <ChevronUp className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+                              : <ChevronDown className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0" />}
                             <ChampAvatar champion={c.champion} size="md" />
                             <div>
-                              <div className="font-bold text-zinc-200 group-hover:text-amber-300">
+                              <div className="font-bold text-zinc-200 group-hover:text-white">
                                 {c.jpName && c.jpName.toLowerCase() !== c.champion.toLowerCase()
                                   ? `${c.jpName} (${c.champion})`
                                   : c.champion}
@@ -709,7 +731,7 @@ function DictHealthDashboardContent() {
                             {c.lastVerifiedAt ? (
                               c.status === 'verified' ? (
                                 <div className="text-emerald-400 font-medium">
-                                  確認: {new Date(c.lastVerifiedAt).toLocaleDateString('ja-JP')} ({c.lastVerifiedBy || '管理者'})
+                                  確認: {new Date(c.lastVerifiedAt).toLocaleDateString('ja-JP')} （{verifierLabel(c.lastVerifiedBy)}）
                                 </div>
                               ) : (
                                 <div className="text-amber-300 font-medium">
@@ -749,7 +771,7 @@ function DictHealthDashboardContent() {
                                 onClick={() => handleVerify(c.champion, 'verify')}
                                 disabled={actionLoading === c.champion + '_verify'}
                                 className="flex items-center gap-1 px-3 py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm min-h-[44px]"
-                                title="実戦・確認済みに設定"
+                                title="確認済みに設定"
                               >
                                 <CheckCircle2 className="w-3 h-3" />
                                 確認済みにする
@@ -759,7 +781,7 @@ function DictHealthDashboardContent() {
                             <button
                               onClick={() => handleVerify(c.champion, 'enqueue_update')}
                               disabled={actionLoading === c.champion + '_enqueue_update'}
-                              className="p-1 rounded bg-zinc-950 border border-zinc-800 text-amber-400 hover:bg-zinc-800 transition-colors min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                              className="p-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
                               title="AIに再調査を依頼する（解析待ちリスト（キュー）へ追加）"
                             >
                               <Sparkles className="w-3.5 h-3.5" />
@@ -776,7 +798,7 @@ function DictHealthDashboardContent() {
 
                             <Link
                               href={`/?c=${encodeURIComponent(c.champion)}`}
-                              className="p-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                              className="p-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-white transition-colors min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
                               title="チャンピオン辞典の詳細ページで見る"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -794,7 +816,7 @@ function DictHealthDashboardContent() {
                                   type="button"
                                   onClick={() => handleVerifyAndNext(c.champion)}
                                   disabled={actionLoading === c.champion + '_verify'}
-                                  className="flex items-center gap-2 px-3 py-2.5.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition-colors shadow-sm cursor-pointer min-h-[44px]"
+                                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition-colors shadow-sm cursor-pointer min-h-[44px]"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   確認済みにして次の未確認を開く

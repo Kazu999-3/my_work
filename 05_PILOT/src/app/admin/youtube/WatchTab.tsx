@@ -147,7 +147,7 @@ export default function WatchTab({ kind }: { kind: 'channel' | 'playlist' }) {
         <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
           <div className="text-xs font-bold text-zinc-300">最近の登録依頼</div>
           {tasks.map((t) => {
-            const st = TASK_STATUS[t.status] || { label: t.status, cls: 'text-zinc-400' };
+            const st = TASK_STATUS[t.status] || { label: '状態不明', cls: 'text-zinc-400' };
             return (
               <div key={t.id} className="text-xs flex flex-wrap gap-x-2">
                 <span className="text-zinc-500">{new Date(t.created_at).toLocaleString('ja-JP')}</span>
@@ -189,12 +189,14 @@ export default function WatchTab({ kind }: { kind: 'channel' | 'playlist' }) {
 
       <div className="space-y-2">
         {!loading && items.length === 0 && (
-          <div className="py-8 text-center text-sm text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-xl">登録された{label}はありません</div>
+          <div className="py-8 px-4 text-center text-sm text-zinc-400 bg-zinc-900/40 border border-zinc-800 rounded-xl leading-relaxed">
+            登録された{label}はありません。上の登録欄から追加すると、新着動画が自動で解析待ちに入ります。
+          </div>
         )}
         {items.map((it) => (
           <div key={it.id} className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
             <div className="min-w-0 space-y-1">
-              <a href={linkOf(it)} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-zinc-200 hover:text-amber-400 flex items-center gap-2">
+              <a href={linkOf(it)} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-zinc-200 hover:text-amber-400 flex items-center gap-2 min-h-[44px]">
                 <span className="truncate">{it.name || it.id}</span>
                 <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
               </a>

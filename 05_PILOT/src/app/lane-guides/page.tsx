@@ -112,13 +112,28 @@ function LaneGuidesApp() {
       merged.push({ title, content, id, raw: part, index: nextIndex });
     });
 
-    return merged;
+    // 表示上の章番号は出現順に一意に振り直す（元データの章番号が重複・欠番でも表示は連番になる）。
+    // 先頭のイントロダクションだけは番号を消費せず「序章」とし、後続の章番号がずれないようにする。
+    // データ側の title / id は変えない。
+    let nextChapterNumber = 1;
+    return merged.map((sec) => {
+      const isIntro = sec.index === 0 && sec.title === 'イントロダクション';
+      if (isIntro) {
+        return { ...sec, displayTitle: '序章：イントロダクション' };
+      }
+      const n = nextChapterNumber++;
+      const rest = sec.title
+        .replace(/^第\s*\d+\s*章\s*[:：・\-—]?\s*/, '')
+        .replace(/^セクション\s*\d+$/, '')
+        .trim();
+      return { ...sec, displayTitle: rest ? `第${n}章：${rest}` : `第${n}章` };
+    });
   }, [currentGuide?.body]);
 
   // 目次（TOC）抽出
   const headings = useMemo(() => {
     return sections.map((sec) => ({
-      text: sec.title,
+      text: sec.displayTitle,
       id: sec.id,
       index: sec.index,
     }));
@@ -138,7 +153,7 @@ function LaneGuidesApp() {
     let list = activeSectionFilter === 'ALL' ? sections : sections.filter((s) => s.id === activeSectionFilter);
     const q = chapterQuery.trim().toLowerCase();
     if (q) {
-      list = list.filter((s) => s.title.toLowerCase().includes(q) || s.content.toLowerCase().includes(q));
+      list = list.filter((s) => s.title.toLowerCase().includes(q) || s.displayTitle.toLowerCase().includes(q) || s.content.toLowerCase().includes(q));
     }
     return list;
   }, [sections, activeSectionFilter, chapterQuery]);
@@ -185,6 +200,9 @@ function LaneGuidesApp() {
           </div>
           <div className="text-[10px] text-zinc-500 px-1">
             ※各レーンの対象チャンピオン数は正本（全{totalCanonical}体）のうち適性を持つチャンピオン数です（複数レーン兼任を含むため合算値はユニーク総数と異なります）。
+          </div>
+          <div className="text-[10px] text-zinc-500 px-1">
+            ※章番号は表示順に一意に振り直しています（序章は番号なし。本文中の「第○章」への参照は元の番号の場合があります）。
           </div>
         </div>
 
@@ -336,15 +354,41 @@ function LaneGuidesApp() {
 
               {/* 章ごとのアコーディオンカード一覧 */}
               {displayedSections.length === 0 ? (
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between gap-2 text-xs text-zinc-400">
-                  <span>「{chapterQuery}」に一致する章が見つかりませんでした。</span>
-                  <button
-                    type="button"
-                    onClick={() => { setChapterQuery(''); setActiveSectionFilter('ALL'); }}
-                    className="text-amber-300 font-bold hover:underline cursor-pointer"
-                  >
-                    検索をリセット
-                  </button>
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2 text-xs text-zinc-400">
+                  {sections.length === 0 ? (
+                    <>
+                      <p className="font-bold text-zinc-200">このレーンの攻略バイブル本文はまだ登録されていません。</p>
+                      <p>知見が蓄積・生成されるとここに章として表示されます。それまでは動画知見アーカイブやAIコーチで確認できます。</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-bold text-zinc-200">「{chapterQuery}」に一致する章が見つかりませんでした。</p>
+                      <p>章タイトル・本文のどちらにもこのキーワードが含まれていないためです。キーワードを短くするか、検索と章の絞り込みを解除して全章を表示してください。</p>
+                    </>
+                  )}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {sections.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => { setChapterQuery(''); setActiveSectionFilter('ALL'); }}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black cursor-pointer transition"
+                      >
+                        検索・絞り込みを解除して全章表示
+                      </button>
+                    )}
+                    <Link
+                      href={`/library?tab=all&lane=${activeLane}`}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition"
+                    >
+                      動画知見アーカイブで探す
+                    </Link>
+                    <Link
+                      href={`/coach?lane=${activeLane}`}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition"
+                    >
+                      AIコーチに相談
+                    </Link>
+                  </div>
                 </div>
               ) : displayedSections.map((sec) => {
                 const rawLines = sec.content.split('\n');
@@ -374,17 +418,15 @@ function LaneGuidesApp() {
                     >
                       <h2 className="text-sm sm:text-base font-black text-amber-400 flex items-center gap-2 min-w-0">
                         <span className="w-1.5 h-4 bg-amber-500 rounded-full shrink-0" />
-                        <span className="break-words">{sec.title}</span>
+                        <span className="break-words">{sec.displayTitle}</span>
                       </h2>
                       <div className="flex items-center gap-2 shrink-0">
                         {emptyMentionCount > 0 && (
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-bold">
+                          <span
+                            className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-bold"
+                            title="元資料に該当する言及がなかった項目（該当なし）を省略しています"
+                          >
                             該当なし {emptyMentionCount}件省略
-                          </span>
-                        )}
-                        {!/^第\s*\d+\s*章/.test(sec.title) && (
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 font-mono border border-zinc-800">
-                            第{sec.index + 1}章
                           </span>
                         )}
                         {isExpanded ? <ChevronUp size={16} className="text-zinc-400" /> : <ChevronDown size={16} className="text-zinc-400" />}
@@ -394,14 +436,37 @@ function LaneGuidesApp() {
                     {isExpanded && (
                       <div className="px-5 pb-5 pt-2 border-t border-zinc-800/80">
                         {isMostlyEmpty ? (
-                          <p className="text-xs text-zinc-400">
-                            現在この章には実戦知見が未蓄積です（該当なし {emptyMentionCount}項目）。
-                          </p>
+                          <div className="space-y-2 text-xs text-zinc-400">
+                            <p>
+                              現在この章には表示できる実戦知見が未蓄積です。元資料にこの章の項目へ該当する言及がなかったため（該当なし {emptyMentionCount}項目）、本文を省略しています。知見が蓄積されるとここに表示されます。
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <Link
+                                href={`/library?tab=all&lane=${activeLane}`}
+                                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition"
+                              >
+                                動画知見アーカイブで探す
+                              </Link>
+                              <Link
+                                href={`/coach?lane=${activeLane}`}
+                                className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition"
+                              >
+                                AIコーチに相談
+                              </Link>
+                            </div>
+                          </div>
                         ) : (
-                          <LiteMarkdown
-                            text={cleanedContent}
-                            className="text-xs sm:text-sm text-zinc-200 leading-relaxed space-y-2"
-                          />
+                          <>
+                            <LiteMarkdown
+                              text={cleanedContent}
+                              className="text-xs sm:text-sm text-zinc-200 leading-relaxed space-y-2"
+                            />
+                            {emptyMentionCount > 0 && (
+                              <p className="mt-3 text-[11px] text-zinc-500">
+                                ※該当なし {emptyMentionCount}項目は、元資料に該当する言及がなかったため省略しています。知見が蓄積されるとここに表示されます。
+                              </p>
+                            )}
+                          </>
                         )}
                       </div>
                     )}
@@ -471,8 +536,25 @@ function LaneGuidesApp() {
             </button>
           </div>
         ) : (
-          <div className="py-20 text-center text-zinc-500 bg-zinc-900 rounded-2xl border border-zinc-800">
-            このレーンの攻略バイブルはまだ作成されていません。
+          <div className="py-16 px-4 text-center bg-zinc-900 rounded-2xl border border-zinc-800 space-y-3">
+            <p className="text-sm font-black text-zinc-200">このレーンの攻略バイブルはまだ作成されていません</p>
+            <p className="text-xs text-zinc-400">
+              このレーン向けの知見がまだ蓄積・生成されていないためです。上のレーン切替で他のレーンを見るか、動画知見アーカイブ・AIコーチで確認できます。
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                href={`/library?tab=all&lane=${activeLane}`}
+                className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold border border-zinc-700 transition"
+              >
+                動画知見アーカイブで探す
+              </Link>
+              <Link
+                href={`/coach?lane=${activeLane}`}
+                className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold border border-zinc-700 transition"
+              >
+                AIコーチに相談
+              </Link>
+            </div>
           </div>
         )}
       </main>

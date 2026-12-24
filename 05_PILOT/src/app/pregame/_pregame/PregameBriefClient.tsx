@@ -100,15 +100,47 @@ export default function PregameBriefClient() {
   }, [myChamp, enemyChamp]);
 
   // 各レーンの顔ぶれ（SPEC 56 △5: サンプル表示で高・中・低の3段階が自然に実演される構成）
-  const [laners, setLaners] = useState<{
+  // 必須入力を最小化するため、前回値（手動設定・ライブ自動検出のどちらでも）を
+  // localStorage に保存し、次回表示時に自動で埋める。入力は必要な時だけ。
+  type LanersState = {
     TOP: { ally: string; enemy: string };
     MID: { ally: string; enemy: string };
     BOT: { ally: string; allySup: string; enemy: string; enemySup: string };
-  }>({
+  };
+  const [laners, setLanersState] = useState<LanersState>({
     TOP: { ally: 'Darius', enemy: 'Mordekaiser' },
     MID: { ally: 'Ahri', enemy: 'Zed' },
     BOT: { ally: 'Sivir', allySup: 'Yuumi', enemy: 'Ezreal', enemySup: 'Karma' },
   });
+  const updateLaners = (next: LanersState | ((prev: LanersState) => LanersState)) => {
+    setLanersState((prev) => {
+      const value = typeof next === 'function' ? (next as (p: LanersState) => LanersState)(prev) : next;
+      try {
+        localStorage.setItem('pilot_pregame_laners_v1', JSON.stringify(value));
+      } catch {}
+      return value;
+    });
+  };
+  // 前回値の復元（ライブ検出が成功すればそちらで上書きされる）
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('pilot_pregame_laners_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed?.TOP && parsed?.MID && parsed?.BOT) {
+        setLanersState({
+          TOP: { ally: String(parsed.TOP.ally || ''), enemy: String(parsed.TOP.enemy || '') },
+          MID: { ally: String(parsed.MID.ally || ''), enemy: String(parsed.MID.enemy || '') },
+          BOT: {
+            ally: String(parsed.BOT.ally || ''),
+            allySup: String(parsed.BOT.allySup || ''),
+            enemy: String(parsed.BOT.enemy || ''),
+            enemySup: String(parsed.BOT.enemySup || ''),
+          },
+        });
+      }
+    } catch {}
+  }, []);
 
   // ライブ参加者の詳細データ（勝率・連敗等）
   const [participantsMap, setParticipantsMap] = useState<Record<string, any>>({});
@@ -265,7 +297,7 @@ export default function PregameBriefClient() {
         }
 
         const assigned = assignParticipantsToLanes(roster, preferredRoles);
-        setLaners({
+        updateLaners({
           TOP: { ally: assigned.ally.TOP, enemy: assigned.enemy.TOP },
           MID: { ally: assigned.ally.MID, enemy: assigned.enemy.MID },
           BOT: {
@@ -480,6 +512,11 @@ export default function PregameBriefClient() {
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
+          {riotIdLoaded && riotId && (
+            <p className="text-[11px] text-zinc-400">
+              入力は不要です。Riot ID登録済みのためライブ試合を自動検出し、未検出の間は前回の対面・レーン顔ぶれを表示します（直したい時だけ右上の「手動設定」）。
+            </p>
+          )}
           {!isLiveActive && (
             <p className="text-[11px] text-zinc-400">
               {hasUrlMatchup
@@ -542,83 +579,53 @@ export default function PregameBriefClient() {
               <span className="text-[10px] font-black uppercase tracking-wider text-stone-400 block">
                 レーン顔ぶれ（味方 vs 敵）
               </span>
+              <p className="text-[11px] text-zinc-400">
+                通常は入力不要です（ライブ自動検出・前回値で自動表示）。直したい時だけ、日本語名で検索して選んでください。変更は次回表示用に自動保存されます。
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(['TOP', 'MID'] as const).map((lKey) => (
                   <div key={lKey} className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1.5">
                     <span className="text-[10px] font-black text-zinc-300">{lKey}</span>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="text"
-                        value={laners[lKey].ally}
-                        onChange={(e) =>
-                          setLaners((prev) => ({
-                            ...prev,
-                            [lKey]: { ...prev[lKey], ally: e.target.value },
-                          }))
-                        }
-                        placeholder="味方"
-                        className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
-                      />
-                      <span className="text-[10px] text-stone-400 font-bold">vs</span>
-                      <input
-                        type="text"
-                        value={laners[lKey].enemy}
-                        onChange={(e) =>
-                          setLaners((prev) => ({
-                            ...prev,
-                            [lKey]: { ...prev[lKey], enemy: e.target.value },
-                          }))
-                        }
-                        placeholder="敵"
-                        className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
-                      />
-                    </div>
+                    <ChampSelect
+                      value={laners[lKey].ally}
+                      onChange={(v) =>
+                        updateLaners((prev) => ({ ...prev, [lKey]: { ...prev[lKey], ally: v } }))
+                      }
+                      placeholder="味方"
+                    />
+                    <span className="text-[10px] text-stone-400 font-bold block text-center">vs</span>
+                    <ChampSelect
+                      value={laners[lKey].enemy}
+                      onChange={(v) =>
+                        updateLaners((prev) => ({ ...prev, [lKey]: { ...prev[lKey], enemy: v } }))
+                      }
+                      placeholder="敵"
+                    />
                   </div>
                 ))}
                 <div className="bg-zinc-950 p-2.5 rounded-xl border border-zinc-800/70 space-y-1.5">
                   <span className="text-[10px] font-black text-zinc-300">BOT (ADC + SUP)</span>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="text"
-                      value={laners.BOT.ally}
-                      onChange={(e) =>
-                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, ally: e.target.value } }))
-                      }
-                      placeholder="味方ADC"
-                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
-                    />
-                    <span className="text-[10px] text-stone-400 font-bold">vs</span>
-                    <input
-                      type="text"
-                      value={laners.BOT.enemy}
-                      onChange={(e) =>
-                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemy: e.target.value } }))
-                      }
-                      placeholder="敵ADC"
-                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="text"
-                      value={laners.BOT.allySup}
-                      onChange={(e) =>
-                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, allySup: e.target.value } }))
-                      }
-                      placeholder="味方SUP"
-                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
-                    />
-                    <span className="text-[10px] text-stone-400 font-bold">vs</span>
-                    <input
-                      type="text"
-                      value={laners.BOT.enemySup}
-                      onChange={(e) =>
-                        setLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemySup: e.target.value } }))
-                      }
-                      placeholder="敵SUP"
-                      className="w-1/2 bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs font-bold"
-                    />
-                  </div>
+                  <ChampSelect
+                    value={laners.BOT.ally}
+                    onChange={(v) => updateLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, ally: v } }))}
+                    placeholder="味方ADC"
+                  />
+                  <ChampSelect
+                    value={laners.BOT.allySup}
+                    onChange={(v) => updateLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, allySup: v } }))}
+                    placeholder="味方SUP"
+                  />
+                  <span className="text-[10px] text-stone-400 font-bold block text-center">vs</span>
+                  <ChampSelect
+                    value={laners.BOT.enemy}
+                    onChange={(v) => updateLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemy: v } }))}
+                    placeholder="敵ADC"
+                  />
+                  <ChampSelect
+                    value={laners.BOT.enemySup}
+                    onChange={(v) => updateLaners((prev) => ({ ...prev, BOT: { ...prev.BOT, enemySup: v } }))}
+                    placeholder="敵SUP"
+                  />
                 </div>
               </div>
             </div>
@@ -858,6 +865,13 @@ export default function PregameBriefClient() {
           </div>
         </section>
 
+        {/* 30秒版の密度を守るため、詳細3節（警戒・ビルド・関連資料）は折りたたむ */}
+        <details className="rounded-2xl border border-zinc-800 bg-zinc-900/60">
+          <summary className="cursor-pointer px-4 py-3 text-xs font-black text-zinc-200 flex items-center justify-between select-none">
+            <span>詳しく見る（敵JG警戒タイミング・自分のビルド・関連資料）</span>
+            <span className="text-[10px] text-zinc-400 font-normal">クリックで開閉</span>
+          </summary>
+          <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-4">
         {/* 5. 敵JGの警戒タイミング */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
@@ -996,6 +1010,9 @@ export default function PregameBriefClient() {
             </div>
           )}
         </section>
+
+          </div>
+        </details>
 
         {/* SPEC 54: Riot ID 入力欄を本文下の折りたたみへ配置（未登録時のみ既定で開く） */}
         <details

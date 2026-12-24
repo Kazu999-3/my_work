@@ -161,7 +161,7 @@ export default function ChampionScoutPanel() {
           </button>
           <button
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-2 px-3 py-2.5.5 rounded-xl bg-zinc-850 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm font-bold transition cursor-pointer min-h-[44px]"
+            className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm font-bold transition cursor-pointer min-h-[44px]"
           >
             <span>{expanded ? 'パネルを閉じる' : '未開拓チャンプを展開'}</span>
             {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -230,7 +230,7 @@ export default function ChampionScoutPanel() {
                   className={`px-3 py-2.5 rounded-lg text-sm font-bold transition cursor-pointer shrink-0 ${
                     activeRole === role.key
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
-                      : 'bg-zinc-850 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
+                      : 'bg-zinc-800 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
                   } min-h-[44px] inline-flex items-center justify-center`}
                 >
                   {role.label} {role.key !== 'ALL' && data?.roleStats?.[role.key] ? `(${data.roleStats[role.key].zero})` : ''}
@@ -241,7 +241,7 @@ export default function ChampionScoutPanel() {
             <button
               onClick={handleBatchScout}
               disabled={batchLoading || filteredChamps.length === 0}
-              className="flex items-center justify-center gap-2 px-3 py-2.5.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black text-sm shadow-md transition disabled:opacity-50 cursor-pointer shrink-0 min-h-[44px]"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black text-sm shadow-md transition disabled:opacity-50 cursor-pointer shrink-0 min-h-[44px]"
               title="選択中のロールから未開拓チャンプ上位3体分の解説動画を一括検索して、解析待ちリスト（キュー）に追加"
             >
               <Sparkles size={13} className={batchLoading ? 'animate-spin' : ''} />

@@ -237,7 +237,7 @@ export default function OverlayPage() {
   if (!data.inGame) {
     return (
       <div className="flex min-h-screen w-screen items-center justify-center bg-zinc-950/95 select-none p-4">
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-md w-full text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-lg w-full text-center">
           <div className="w-full flex items-center justify-between border-b border-zinc-800 pb-2">
             <Link
               href="/coach"
@@ -264,9 +264,28 @@ export default function OverlayPage() {
 
           <p className="text-xs text-zinc-200 leading-relaxed">
             {connError
-              ? 'ローカルサーバーとの通信を確認してください。再接続を自動試行しています。'
+              ? 'Pilotサーバー自体に接続できていません。サーバーが起動しているか確認してください。再接続を自動試行しています。'
               : 'LoLを起動して試合（またはプラクティス）に入ると自動でHUDへ切り替わります。'}
           </p>
+
+          {/* 前提条件と設定手順（コード上の実際の接続方法に基づく） */}
+          <div className="w-full rounded-xl bg-zinc-950/80 border border-zinc-800 px-3.5 py-3 text-left space-y-2.5">
+            <p className="text-[11px] font-black text-zinc-100">表示の前提条件と手順</p>
+            <ol className="list-decimal pl-4 space-y-1.5 text-[11px] text-zinc-300 leading-relaxed">
+              <li>Pilotにログインした状態でこの画面を開いたままにします（1秒ごとに試合データを自動確認します。タブが裏側にある間は確認を止め、表に戻すと再開します）。</li>
+              <li>LoLクライアントを起動し、試合（またはプラクティス）に入ります。試合に入るまでは試合データが出ないため、この待機画面のままです。</li>
+              <li>試合を検出すると自動でHUDへ切り替わり、試合が終わると待機画面に戻ります。試合中は M キーでミニモードに切り替えられます。</li>
+              <li>ゲーム画面上に重ねて表示する場合は、OverwolfデスクトップアプリからHUDを起動するか、OBSのブラウザソース・サブモニタでこのページを開いてください。</li>
+            </ol>
+            <div className="border-t border-zinc-800 pt-2 space-y-1.5 text-[11px] text-zinc-400 leading-relaxed">
+              <p>
+                試合データは、LoLクライアントのLive Client Data（127.0.0.1:2999）をPilotのサーバー側で取得しています。そのため現在の実装では、PilotサーバーとLoLクライアントが同じPCで動いている必要があります。別PCやクラウド上のサーバーからは、このPCの試合を検出できません。
+              </p>
+              <p>
+                「試合待機中」はサーバーと通信できていて試合が未検出の状態、「接続エラー」はPilotサーバー自体に届いていない状態です。
+              </p>
+            </div>
+          </div>
 
           {/* ステータス色点の凡例 */}
           <div className="w-full rounded-xl bg-zinc-950/80 border border-zinc-800 px-3 py-2 flex items-center justify-center gap-4 text-[11px] text-zinc-300">

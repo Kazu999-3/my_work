@@ -253,7 +253,7 @@ PC画面幅 `xl` 以上ではフル名称、`md〜xl未満` およびスマホ�
 - **共通状態管理レイヤー**:
   - **URLクエリ**: 画面状態（対象チャンプ・タブ・フィルタ）の共有・リロード耐性。
   - **クラウド＋端末同期**: `usePilotProfile`（`localStorage['pilot_profile_v1']`＋`localStorage['coach_riot_id']` ⇔ `ktm_settings['pilot_profile']`）、`usePilotSettings`（`pilot_fav_champions`・`pilot_custom_roles`・`pilot_custom_item_dict` ⇔ `GET / PUT /api/pilot/settings`）、`nextMatchRule`（`pilot_next_match_rule_v1` ⇔ `ktm_settings['pilot_next_match_rule']`）。なお `PUT /api/pilot/settings` は `profile` / `pilot_profile` をはじめ全6設定キーの短縮名・DBキー名の双方を受理する（`src/app/api/pilot/settings/route.ts`）。
-  - **端末ローカル専用**: `pilot_active_matchup_v1`（直近選択対面）、`pilot_knowledge_cards_v1`（Knowledge Card（Phase 3a-2でDB永続化、localStorageはフォールバック））、`sovereign_note_publish_status`（note公開ステータス）、`lol_analyzer_recent_searches`（スタッツ検索履歴最大8件）。
+  - **端末ローカル専用**: `pilot_active_matchup_v1`（直近選択対面）、`pilot_pregame_laners_v1`（ブリーフのレーン顔ぶれ前回値）、`pilot_knowledge_cards_v1`（Knowledge Card（Phase 3a-2でDB永続化、localStorageはフォールバック））、`sovereign_note_publish_status`（note公開ステータス）、`lol_analyzer_recent_searches`（スタッツ検索履歴最大8件）。
   - **可視時ポーリング（`src/lib/useVisiblePolling.ts`）**: `document.visibilityState === 'visible'` の間のみ実行し、裏タブ時の Fluid Active CPU・API消費を抑止。
 - **共通エラー境界（`src/app/error.tsx`）**:
   - クライアント描画エラーを捕捉し、本番環境では `NEXT_PUBLIC_ERROR_LOG_URL`（既定 `https://my-work-8jbd.vercel.app/api/logs/error`）へ `mode: 'no-cors'`・`text/plain` で自動通知。ユーザーにはエラーメッセージ抜粋と「もう一度読み込む（`reset()`）」ボタンを表示。
@@ -285,9 +285,9 @@ PC画面幅 `xl` 以上ではフル名称、`md〜xl未満` およびスマホ�
 | **`z-20`** | `sticky` | `/mypool` クイックジャンプバー（`sticky top-14`、各節 `scroll-mt-16`）、`/coach?tab=analyzer` `ReportTabNav`（`sticky top-20`） | `GlobalNavbar` 直下に余白付きで追従 |
 | **`z-auto`**（指定なし） | `sticky` | `/lane-guides` 左TOCサイドバー（`sticky top-16`、各章 `scroll-mt-20`）、`/note` PC左サイドバー（`sticky top-20`）、`/admin/dict-maintenance` 左チャンプ一覧（`sticky top-16`） | スクロール追従カラム（ヘッダー下オフセット確保） |
 
-### 2.6 UX改善方針（2026-12-24 実画面棚卸し指摘・優先6件実装済み）
+### 2.6 UX改善方針（2026-12-24 実画面棚卸し指摘・優先6件＋画面別指摘11件実装済み）
 
-本番実画面の棚卸しで確認した使いやすさ・見やすさの指摘。設計書先行のため、ここに方針を先に記録し、実装はこの節を正として行う。優先6件は2026-12-24に実装済み（本番表示確認はプッシュ・デプロイ後）。画面別指摘の残りは未実装。
+本番実画面の棚卸しで確認した使いやすさ・見やすさの指摘。設計書先行のため、ここに方針を先に記録し、実装はこの節を正として行う。優先6件と画面別指摘11件は2026-12-24に実装済み（本番表示確認はプッシュ・デプロイ後）。
 
 1. **404画面の追加**：存在しないURLで空白の黒画面になる（`src/app/not-found.tsx` 未配置）。戻り導線（辞典・ブリーフ等へのリンク）を持つ専用404画面を追加し、空白表示を解消する。
 2. **数字の母数・期間・算出根拠の明記と矛盾解消**：表示数値には母数・対象期間・算出根拠を添える。実画面で確認した矛盾は次の3件で、定義を統一してから表示する。
@@ -299,7 +299,7 @@ PC画面幅 `xl` 以上ではフル名称、`md〜xl未満` およびスマホ�
 5. **空表示に「次にすること」を添える**：0件・該当なしの表示は、理由だけでなく次に取る行動（絞り込み解除、取り込み、設定など）への導線を添える。
 6. **ログイン状態の明示と管理画面の認証要否確認**：ヘッダーに「ログイン中（合言葉セッション）」と表示プロフィール（Riot ID）を区別して明示する。認証要否の判定（2026-12-24コード確認）：管理画面も含め全ページ・全APIが `src/proxy.ts` の `pilot_session` Cookie検証で認証必須であり、日常／管理の権限分離はない。除外は `/login`・`/tools/`・`/api/auth/`・静的ファイル等のみで、`/admin/*`・`/api/admin/*` は保護対象。セッションは個人名を持たない単一合言葉方式のため、表示プロフィールとログインアカウントを同一視しない。認証方式の変更は行わない。
 
-#### 画面別指摘（2026-12-24実画面確認）
+#### 画面別指摘（2026-12-24実画面確認・同日実装済み）
 
 | 画面 | 指摘 | 改善方針 |
 | :--- | :--- | :--- |

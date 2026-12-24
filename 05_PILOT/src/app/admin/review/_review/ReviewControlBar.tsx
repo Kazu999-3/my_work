@@ -46,7 +46,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               lane === 'JG' && quality === 'determined'
                 ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-sm'
                 : 'bg-amber-950/40 border-amber-700/60 text-amber-300 hover:bg-amber-900/40'
-            }`}
+            } min-h-[44px]`}
             title="JG（メインプール）かつチャンピオン確定済みの記事に一発絞り込み"
           >
             未承認×JG確定
@@ -59,7 +59,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               quality === '' && !hasAdvancedFilter
                 ? 'bg-amber-500/15 border-amber-500/60 text-white shadow-sm'
                 : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            }`}
+            } min-h-[44px]`}
           >
             すべて（{totalAll}）
           </button>
@@ -70,7 +70,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               quality === 'determined'
                 ? 'bg-emerald-500/20 border-emerald-500/70 text-emerald-200 shadow-sm'
                 : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            }`}
+            } min-h-[44px]`}
             title="チャンピオンが1体特定できており、教本へ即時統合できる記事"
           >
             🎯 チャンプ確定（{qualityCounts.determined ?? 0}）
@@ -82,7 +82,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               quality === 'multi'
                 ? 'bg-purple-500/20 border-purple-500/70 text-purple-200 shadow-sm'
                 : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            }`}
+            } min-h-[44px]`}
             title="複数のチャンピオンを扱っている記事（ナレッジ分解推奨）"
           >
             ✂️ 複数チャンプ（{qualityCounts.multi ?? 0}）
@@ -94,7 +94,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               quality === 'unknown'
                 ? 'bg-amber-500/20 border-amber-500/70 text-amber-200 shadow-sm'
                 : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            }`}
+            } min-h-[44px]`}
             title="特定チャンピオン未確定（レーン一般論やマクロ知見など）"
           >
             ❓ チャンプ未定（{qualityCounts.unknown ?? 0}）
@@ -104,7 +104,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             <button
               onClick={onAutoPass}
               disabled={autoPassRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/40 disabled:opacity-50 ml-1"
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/40 disabled:opacity-50 ml-1 min-h-[44px]"
               title="単一チャンプ特定 & 濃厚（800文字以上）の安全な良質記事を一括自動承認して教本へ統合します"
             >
               <Zap className={`w-3.5 h-3.5 text-amber-300 ${autoPassRunning ? 'animate-bounce' : ''}`} />
@@ -123,7 +123,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 : showAdvanced
                 ? 'bg-zinc-800 border-zinc-700 text-white'
                 : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-            }`}
+            } min-h-[44px]`}
             title="詳細フィルター（種別・薄い記事・再解析版）"
           >
             <SlidersHorizontal className="w-3 h-3" />
@@ -137,7 +137,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             onClick={onReload}
             disabled={loading}
             title="最新に更新"
-            className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white flex items-center cursor-pointer transition disabled:opacity-50"
+            className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white flex items-center cursor-pointer transition disabled:opacity-50 min-h-[44px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -155,9 +155,9 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 <button
                   key={k}
                   onClick={() => setType(k)}
-                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition cursor-pointer ${
+                  className={`px-2 py-0.5 rounded text-xs font-semibold border transition cursor-pointer ${
                     type === k ? 'bg-amber-500/20 border-amber-500/60 text-amber-200' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                  }`}
+                  } min-h-[44px]`}
                 >
                   {l}
                 </button>
@@ -173,9 +173,9 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 <button
                   key={k}
                   onClick={() => setQuality(quality === k ? '' : k)}
-                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition cursor-pointer ${
+                  className={`px-2 py-0.5 rounded text-xs font-semibold border transition cursor-pointer ${
                     quality === k ? 'bg-amber-500/20 border-amber-500/60 text-amber-200' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                  }`}
+                  } min-h-[44px]`}
                 >
                   {l}（{n ?? 0}）
                 </button>
@@ -189,7 +189,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 setType('');
                 if (quality === 'thin' || quality === 'reanalyzed' || quality === 'reanalyzing') setQuality('');
               }}
-              className="text-zinc-400 hover:text-zinc-200 text-[11px] underline cursor-pointer"
+              className="text-zinc-400 hover:text-zinc-200 text-xs underline cursor-pointer min-h-[44px]"
             >
               詳細条件をリセット
             </button>
@@ -202,7 +202,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="text-[11px] font-bold text-zinc-300 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+          className="text-xs font-bold text-zinc-300 hover:text-amber-300 flex items-center gap-1 cursor-pointer min-h-[44px]"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
           <span>{showAdvanced ? 'レーン・主力チャンプ絞り込みを閉じる' : 'レーン・主力チャンプでさらに絞り込む'}</span>
@@ -220,7 +220,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 setType('');
                 setQuality('');
               }}
-              className="text-amber-400/80 hover:text-amber-300 text-[11px] underline cursor-pointer"
+              className="text-amber-400/80 hover:text-amber-300 text-xs underline cursor-pointer min-h-[44px]"
             >
               すべて解除
             </button>
@@ -242,7 +242,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               onChange={(e) => setChannel(e.target.value)}
               className={`pl-8 pr-3 py-1.5 rounded-lg text-xs font-bold border transition appearance-none cursor-pointer ${
                 channel ? 'bg-amber-500/15 border-amber-500/60 text-amber-200 shadow-sm' : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'
-              }`}
+              } min-h-[44px]`}
               aria-label="チャンネル絞り込み"
             >
               <option value="">全チャンネル</option>
@@ -258,7 +258,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 font-medium hover:border-zinc-700 transition appearance-none cursor-pointer"
+              className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 font-medium hover:border-zinc-700 transition appearance-none cursor-pointer min-h-[44px]"
               aria-label="並び替え"
             >
               <option value="facts_desc">事実・知見数順（高密度優先）</option>
@@ -285,7 +285,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             onClick={() => setLane('ALL')}
             className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition ${
               lane === 'ALL' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50' : 'bg-zinc-950/40 text-zinc-400 hover:text-zinc-200'
-            }`}
+            } min-h-[44px]`}
           >
             全レーン ({laneCounts.ALL || 0})
           </button>
@@ -300,11 +300,11 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                   isSelected
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
                     : 'bg-zinc-950/40 text-zinc-400 hover:text-zinc-200'
-                }`}
+                } min-h-[44px]`}
               >
                 <span>{opt.icon}</span>
                 <span>{opt.label.replace(/^.+?\s/, '')}</span>
-                <span className="text-[10px] opacity-70">({count})</span>
+                <span className="text-xs opacity-70">({count})</span>
               </button>
             );
           })}
@@ -312,7 +312,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
 
       {/* 主力チャンプ即時抽出チップバー */}
       <div className="pt-2 border-t border-zinc-800/40 flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-[11px] text-zinc-500 font-bold flex items-center gap-1 mr-1">
+        <span className="text-xs text-zinc-500 font-bold flex items-center gap-1 mr-1">
           <span>🎯</span> 主力抽出:
         </span>
         {[
@@ -332,11 +332,11 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               key={c.key}
               type="button"
               onClick={() => setSearchQuery(isSelected ? '' : c.key)}
-              className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold cursor-pointer transition flex items-center gap-1 ${
+              className={`px-2 py-0.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1 ${
                 isSelected
                   ? 'bg-amber-500/25 border-amber-500/80 text-amber-200 shadow-sm'
                   : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
-              }`}
+              } min-h-[44px]`}
             >
               <span>{c.icon}</span>
               <span>{c.nameJa}</span>
@@ -349,7 +349,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            className="text-[10px] text-zinc-500 hover:text-zinc-300 underline ml-1 cursor-pointer"
+            className="text-xs text-zinc-500 hover:text-zinc-300 underline ml-1 cursor-pointer min-h-[44px]"
           >
             解除
           </button>

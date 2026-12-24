@@ -42,11 +42,11 @@ export default function BibleProgressHeader({
                 <span className="text-xs font-black text-white tracking-wide">
                   教本インテリジェンス蓄積度
                 </span>
-                <span className="text-[11px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
                   {progressPercent}%
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 font-mono">
+              <p className="text-xs text-zinc-400 font-mono">
                 <span className="text-white font-bold">{stats.totalApproved.toLocaleString()}</span> 件 統合完了 / 未承認 <span className="text-amber-400 font-bold">{stats.totalPending.toLocaleString()}</span> 件
               </p>
             </div>
@@ -59,12 +59,12 @@ export default function BibleProgressHeader({
             <span className="font-mono text-sm font-black text-amber-200">
               +{stats.todayApproved}
             </span>
-            <span className="text-[10px] text-amber-400/80">知見</span>
+            <span className="text-xs text-amber-400/80">知見</span>
           </div>
         </div>
 
         {/* 右側: 簡易補足 */}
-        <div className="text-[11px] text-zinc-500 flex items-center gap-1 sm:self-center">
+        <div className="text-xs text-zinc-500 flex items-center gap-1 sm:self-center">
           <Sparkles className="w-3.5 h-3.5 text-amber-400/70 shrink-0" />
           <span>承認するたびにバイブルが自動強化されます</span>
         </div>
@@ -81,7 +81,7 @@ export default function BibleProgressHeader({
       {/* 下段: 知見充実度 Top チャンピオン（クイック絞り込みボタン群） */}
       {stats.topChampions.length > 0 && (
         <div className="pt-1 border-t border-zinc-800/60 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-400 shrink-0">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-400 shrink-0">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
             <span>充実度 TOP:</span>
           </div>
@@ -94,7 +94,7 @@ export default function BibleProgressHeader({
                   key={c.champion}
                   type="button"
                   onClick={() => onSelectChampion(isActive ? '' : c.nameJa)}
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-xs font-bold transition cursor-pointer shadow-sm ${
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-xs font-bold transition cursor-pointer shadow-sm min-h-[44px] ${
                     isActive
                       ? 'bg-amber-500/20 text-amber-200 border-amber-500/70 shadow-amber-500/10'
                       : 'bg-zinc-950/60 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-white hover:bg-zinc-900'
@@ -110,7 +110,7 @@ export default function BibleProgressHeader({
                     }}
                   />
                   <span>{c.nameJa}</span>
-                  <span className="font-mono text-[10px] px-1 py-0.2 rounded bg-zinc-800 text-amber-400">
+                  <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-amber-400">
                     {c.count}
                   </span>
                 </button>

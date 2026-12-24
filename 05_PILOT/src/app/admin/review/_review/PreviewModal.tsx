@@ -85,14 +85,14 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                   <Eye className="w-5 h-5 text-amber-400" />
                   <div>
                     <h2 className="text-sm font-black text-white">実際の統合文面プレビュー ＆ 内容の修正</h2>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-xs text-zinc-400">
                       実際に各データベースに書き込まれる完全な文面です。確認・手直しの上で承認統合を実行できます。
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => onClose()}
-                  className="text-zinc-400 hover:text-white text-sm font-bold p-1 cursor-pointer"
+                  className="text-zinc-400 hover:text-white text-sm font-bold p-1 cursor-pointer min-h-[44px]"
                 >
                   ✕ 閉じる
                 </button>
@@ -119,11 +119,11 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                   <>
                     {/* タイトル・本文の微調整フォーム */}
                     <div className="space-y-3 p-3.5 rounded-xl bg-zinc-950 border border-zinc-800">
-                      <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+                      <span className="text-xs font-bold text-amber-400 flex items-center gap-1">
                         <Edit3 className="w-3.5 h-3.5" /> 記事情報の調整（統合前に修正できます）
                       </span>
                       <label className="block space-y-1">
-                        <span className="text-[10px] text-zinc-400 font-bold">記事タイトル</span>
+                        <span className="text-xs text-zinc-400 font-bold">記事タイトル</span>
                         <input
                           type="text"
                           value={edit?.title || ''}
@@ -133,7 +133,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <label className="block space-y-1">
-                          <span className="text-[10px] text-zinc-400 font-bold">対象チャンピオン</span>
+                          <span className="text-xs text-zinc-400 font-bold">対象チャンピオン</span>
                           <input
                             list="roster-champions"
                             value={edit?.champion || ''}
@@ -143,7 +143,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                           />
                         </label>
                         <label className="block space-y-1">
-                          <span className="text-[10px] text-zinc-400 font-bold">対面相手（空欄＝なし）</span>
+                          <span className="text-xs text-zinc-400 font-bold">対面相手（空欄＝なし）</span>
                           <input
                             list="roster-champions"
                             value={edit?.enemyChampion || ''}
@@ -153,11 +153,11 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                           />
                         </label>
                         <label className="block space-y-1">
-                          <span className="text-[10px] text-zinc-400 font-bold">統合先レーン</span>
+                          <span className="text-xs text-zinc-400 font-bold">統合先レーン</span>
                           <select
                             value={edit?.lane || 'COMMON'}
                             onChange={(e) => onEdit({ lane: e.target.value as LaneKey })}
-                            className="w-full px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white"
+                            className="w-full px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white min-h-[44px]"
                           >
                             {LANE_OPTIONS.map((l) => (
                               <option key={l.key} value={l.key}>{l.label}</option>
@@ -188,7 +188,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                       <div className="flex justify-end pt-1">
                         <button
                           onClick={() => onRecalculate()}
-                          className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold cursor-pointer min-h-[44px]"
                         >
                           プレビューを再計算
                         </button>
@@ -203,12 +203,12 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                           previewTab === 'strategy'
                             ? 'bg-blue-600 text-white shadow-sm'
                             : 'text-zinc-400 hover:text-white bg-zinc-900'
-                        }`}
+                        } min-h-[44px]`}
                       >
                         <BookOpen size={13} />
                         <span>📖 教本プレビュー</span>
-                        <span className="text-[10px] opacity-80">({previewData?.championPreviews?.length || 0}体)</span>
-                        <kbd className="text-[9px] font-mono bg-black/30 px-1 rounded opacity-75">1</kbd>
+                        <span className="text-xs opacity-80">({previewData?.championPreviews?.length || 0}体)</span>
+                        <kbd className="text-xs font-mono bg-black/30 px-1 rounded opacity-75">1</kbd>
                       </button>
 
                       {((previewData?.matchupPreviews && previewData.matchupPreviews.length > 0) || edit?.enemyChampion) && (
@@ -218,12 +218,12 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                             previewTab === 'matchup'
                               ? 'bg-rose-600 text-white shadow-sm'
                               : 'text-zinc-400 hover:text-white bg-zinc-900'
-                          }`}
+                          } min-h-[44px]`}
                         >
                           <Swords size={13} />
                           <span>⚔️ 対面DBプレビュー</span>
-                          <span className="text-[10px] opacity-80">({previewData?.matchupPreviews?.length || 0}件)</span>
-                          <kbd className="text-[9px] font-mono bg-black/30 px-1 rounded opacity-75">2</kbd>
+                          <span className="text-xs opacity-80">({previewData?.matchupPreviews?.length || 0}件)</span>
+                          <kbd className="text-xs font-mono bg-black/30 px-1 rounded opacity-75">2</kbd>
                         </button>
                       )}
 
@@ -234,12 +234,12 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                             previewTab === 'facts'
                               ? 'bg-purple-600 text-white shadow-sm'
                               : 'text-zinc-400 hover:text-white bg-zinc-900'
-                          }`}
+                          } min-h-[44px]`}
                         >
                           <Dna size={13} />
                           <span>🧬 項目マージ差分</span>
-                          <span className="text-[10px] opacity-80">({previewData?.factPreviews?.length || 0}体)</span>
-                          <kbd className="text-[9px] font-mono bg-black/30 px-1 rounded opacity-75">3</kbd>
+                          <span className="text-xs opacity-80">({previewData?.factPreviews?.length || 0}体)</span>
+                          <kbd className="text-xs font-mono bg-black/30 px-1 rounded opacity-75">3</kbd>
                         </button>
                       )}
 
@@ -249,12 +249,12 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                           previewTab === 'lane'
                             ? 'bg-emerald-600 text-white shadow-sm'
                             : 'text-zinc-400 hover:text-white bg-zinc-900'
-                        }`}
+                        } min-h-[44px]`}
                       >
                         <Compass size={13} />
                         <span>🗺️ レーンガイドプレビュー</span>
-                        {previewData?.laneGuidePreview && <span className="text-[10px] opacity-80">(ON)</span>}
-                        <kbd className="text-[9px] font-mono bg-black/30 px-1 rounded opacity-75">4</kbd>
+                        {previewData?.laneGuidePreview && <span className="text-xs opacity-80">(ON)</span>}
+                        <kbd className="text-xs font-mono bg-black/30 px-1 rounded opacity-75">4</kbd>
                       </button>
                     </div>
 
@@ -290,11 +290,11 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                   <button
                     onClick={() => onClose()}
                     disabled={busy}
-                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold cursor-pointer transition disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold cursor-pointer transition disabled:opacity-50 min-h-[44px]"
                   >
                     キャンセル (Esc)
                   </button>
-                  <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-zinc-500 font-mono bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-500 font-mono bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">
                     <span>1~4: タブ切替</span>
                     <span className="text-zinc-600">/</span>
                     <span className="text-emerald-400">Ctrl+Enter: 承認</span>
@@ -303,7 +303,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                 <button
                   onClick={() => onApprove()}
                   disabled={busy || previewLoading}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition min-h-[44px]"
                 >
                   {busy ? (
                     <>
@@ -319,7 +319,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                     <>
                       <CheckCircle2 className="w-4 h-4" />
                       <span>この完全な文面で承認して統合を実行</span>
-                      <span className="text-[10px] opacity-75 font-mono">(Ctrl+Enter)</span>
+                      <span className="text-xs opacity-75 font-mono">(Ctrl+Enter)</span>
                     </>
                   )}
                 </button>

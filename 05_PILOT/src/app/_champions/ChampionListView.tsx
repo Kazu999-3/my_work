@@ -29,6 +29,34 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
   filteredChampions: ChampionSummary[];
   selectChampion: (id: string) => void;
 }) {
+  // 絞り込みチップは用途別に整理する: 常時表示は「探す（検索）＋レーンで絞る」だけにし、
+  // 「表示オプション（お気に入りのみ・並び替え）」は折りたたむ。隠れている有効設定は
+  // トグルのラベル側に要約表示して、絞り込み中であることが見えなくならないようにする。
+  const [showDisplayOptions, setShowDisplayOptions] = React.useState(false);
+  const sortLabel: Record<string, string> = {
+    tier: "ティア順",
+    win_rate: "勝率順",
+    name_ja: "名前順",
+    name_en: "英語名順",
+    knowledge: "知見数順",
+  };
+  const activeDisplaySummary = [
+    showFavoritesOnly ? "お気に入りのみ" : null,
+    champSort !== "tier" ? sortLabel[champSort] || champSort : null,
+  ].filter(Boolean).join("・");
+
+  // 統計（ティア・勝率）の出典・対象期間・母数。laneMeta（Lolalytics由来データ）の
+  // メタ情報からそのまま表示し、コードから確認できない項目は推測せず「未確認」と書く。
+  const statsSource = laneMeta?.source ? String(laneMeta.source) : "出典未確認";
+  const statsPeriodRaw = laneMeta?.period ? String(laneMeta.period) : "";
+  const statsPeriod =
+    statsPeriodRaw === "Past 30 Days (Emerald+ Global Ranked)"
+      ? "過去30日・Emerald+（エメラルド以上）・全世界ランク戦"
+      : statsPeriodRaw || "期間未確認";
+  const statsFetchedAt = laneMeta?.fetchedAt ? String(laneMeta.fetchedAt).slice(0, 10) : "";
+  const statsTotalEntries =
+    typeof laneMeta?.totalEntries === "number" ? laneMeta.totalEntries : null;
+
   return (
           <div className="space-y-3">
             {/* 一覧の目的ヘッダー（SPEC 56 高5: 「最新ビルド」断定を適正化し、現行パッチ・鮮度注記を明示） */}
@@ -52,13 +80,16 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
               </div>
             </div>
 
-            {/* 検索 ＆ フィルターバー */}
-            <div className="flex flex-col xl:flex-row items-center justify-between gap-2.5 bg-zinc-900/90 p-2.5 rounded-2xl border border-zinc-800 shadow-sm relative">
-              <div className="flex items-center gap-2 w-full xl:w-auto flex-1">
-                <div className="relative w-full xl:w-80">
+            {/* 検索 ＆ フィルターバー（用途別: 探す／レーンで絞る は常時表示、
+                表示オプション（お気に入りのみ・並び替え）は折りたたみ） */}
+            <div className="bg-zinc-900/90 p-2.5 rounded-2xl border border-zinc-800 shadow-sm space-y-2">
+              <div className="flex flex-col xl:flex-row xl:items-center gap-2.5">
+                {/* 探す: 名前検索 */}
+                <div className="relative w-full xl:w-80 shrink-0">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
                   <input
                     type="text"
+                    aria-label="チャンピオン検索"
                     placeholder="チャンピオン検索 (日本語 / 英語 / 略称: tf, mf, ww...)"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -67,6 +98,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   {search && (
                     <button
                       onClick={() => setSearch("")}
+                      aria-label="検索ワードをクリア"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
                     >
                       <X size={13} />
@@ -74,60 +106,78 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   )}
                 </div>
 
-                {/* お気に入りのみトグル */}
-                <button
-                  onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
-                    showFavoritesOnly
-                      ? "bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm"
-                      : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-white"
-                  }`}
-                  title="お気に入りのみ表示"
-                >
-                  <Star size={14} fill={showFavoritesOnly ? "currentColor" : "none"} className={showFavoritesOnly ? "text-amber-400" : ""} />
-                  <span>お気に入り</span>
-                  {favorites.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 font-mono text-zinc-200">
-                      {favorites.length}
-                    </span>
-                  )}
-                </button>
-              </div>
+                {/* レーンで絞る: ロールチップ */}
+                <div className="flex items-center gap-2 overflow-x-auto">
+                  <span className="text-[11px] font-bold text-zinc-400 whitespace-nowrap shrink-0">レーン:</span>
+                  <div className="flex items-center gap-1 p-1 bg-zinc-950 rounded-xl border border-zinc-800" role="group" aria-label="レーンで絞り込み">
+                    {["ALL", "TOP", "JG", "MID", "BOT", "SUP"].map((r) => (
+                      <button
+                        key={r}
+                        onClick={() => setRoleFilter(r)}
+                        aria-pressed={roleFilter === r}
+                        className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
+                          roleFilter === r
+                            ? "bg-amber-500 text-zinc-950 shadow-sm font-black"
+                            : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80"
+                        }`}
+                      >
+                        {r === "ALL" ? "すべて" : r}
+                      </button>
+                    ))}
+                  </div>
 
-              {/* ロールタブ ＆ ソートセレクター */}
-              <div className="flex items-center justify-between gap-2 overflow-x-auto w-full xl:w-auto">
-                <div className="flex items-center gap-1 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
-                  {["ALL", "TOP", "JG", "MID", "BOT", "SUP"].map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => setRoleFilter(r)}
-                      className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                        roleFilter === r
-                          ? "bg-amber-500 text-zinc-950 shadow-sm font-black"
-                          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80"
-                      }`}
-                    >
-                      {r === "BOT" ? "BOT" : r}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1.5 px-2 py-1 bg-zinc-950 rounded-xl border border-zinc-700/80 shrink-0">
-                  <span className="text-[11px] font-bold text-zinc-300 whitespace-nowrap">並び替え:</span>
-                  <select
-                    aria-label="並び替え"
-                    value={champSort}
-                    onChange={(e) => setChampSort(e.target.value as any)}
-                    className="bg-zinc-900 text-amber-300 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-black focus:outline-none focus:border-amber-500 cursor-pointer"
+                  {/* 表示オプションの開閉（有効設定はラベルに要約表示） */}
+                  <button
+                    type="button"
+                    onClick={() => setShowDisplayOptions(!showDisplayOptions)}
+                    aria-expanded={showDisplayOptions}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold border border-zinc-700 bg-zinc-950 text-zinc-300 hover:text-white transition cursor-pointer whitespace-nowrap shrink-0"
+                    title="お気に入りのみ表示・並び替えの設定を開閉"
                   >
-                    <option value="tier">ティア順（お気に入り優先）</option>
-                    <option value="win_rate">勝率順</option>
-                    <option value="name_ja">名前順（五十音）</option>
-                    <option value="name_en">英語名（A-Z）</option>
-                    <option value="knowledge">知見数順</option>
-                  </select>
+                    表示オプション{activeDisplaySummary ? `（${activeDisplaySummary}）` : ""} {showDisplayOptions ? "▲" : "▼"}
+                  </button>
                 </div>
               </div>
+
+              {/* 表示オプション（折りたたみ）: お気に入りのみ ＋ 並び替え */}
+              {showDisplayOptions && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800/80">
+                  <button
+                    onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
+                    aria-pressed={showFavoritesOnly}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
+                      showFavoritesOnly
+                        ? "bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm"
+                        : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-white"
+                    }`}
+                    title="お気に入りのみ表示"
+                  >
+                    <Star size={14} fill={showFavoritesOnly ? "currentColor" : "none"} className={showFavoritesOnly ? "text-amber-400" : ""} />
+                    <span>お気に入りのみ</span>
+                    {favorites.length > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 font-mono text-zinc-200">
+                        {favorites.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-1.5 px-2 py-1 bg-zinc-950 rounded-xl border border-zinc-700/80 shrink-0">
+                    <span className="text-[11px] font-bold text-zinc-300 whitespace-nowrap">並び替え:</span>
+                    <select
+                      aria-label="並び替え"
+                      value={champSort}
+                      onChange={(e) => setChampSort(e.target.value as any)}
+                      className="bg-zinc-900 text-amber-300 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-black focus:outline-none focus:border-amber-500 cursor-pointer"
+                    >
+                      <option value="tier">ティア順（お気に入り優先）</option>
+                      <option value="win_rate">勝率順</option>
+                      <option value="name_ja">名前順（五十音）</option>
+                      <option value="name_en">英語名（A-Z）</option>
+                      <option value="knowledge">知見数順</option>
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* 一覧カウンター ＆ 色・アイコン凡例（1か所に明示） */}
@@ -152,6 +202,14 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                 ))}
               </div>
             </div>
+
+            {/* 統計（ティア・勝率）の出典・対象期間・母数。確認できない項目は「未確認」と明記する */}
+            <p className="text-[11px] text-zinc-500 px-1">
+              ティア・勝率の出典: {statsSource} ／ 対象: {statsPeriod}
+              {statsTotalEntries !== null && <> ／ 母数: 全レーン合計{statsTotalEntries.toLocaleString()}件（チャンピオン×レーン）</>}
+              {statsFetchedAt && <> ／ データ取得日: {statsFetchedAt}</>}
+              <span className="text-zinc-600">（各カードの勝率にマウスを合わせると、そのチャンピオンの試合数＝母数が表示されます）</span>
+            </p>
 
             {/* コンパクトなチャンピオンカードグリッド / 0件時 */}
             {filteredChampions.length === 0 ? (
@@ -264,10 +322,14 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                   : "bg-zinc-800 text-zinc-400 border border-zinc-700/60"
                               }`}
+                              title={`ティア（出典: ${statsSource}／対象: ${statsPeriod}）`}
                             >
                               {cardMeta.tier === "OP" ? "OP" : `T${cardMeta.tierNum}`}
                             </span>
-                            <span className={`text-[10px] font-mono font-black ${getWinRateTextClass(cardMeta.winRate)}`} title="世界統計勝率">
+                            <span
+                              className={`text-[10px] font-mono font-black ${getWinRateTextClass(cardMeta.winRate)}`}
+                              title={`勝率（出典: ${statsSource}／対象: ${statsPeriod}${typeof cardMeta.games === "number" ? `／母数: ${cardMeta.games.toLocaleString()}戦` : "／母数: 未確認"}）`}
+                            >
                               {formatWinRate(cardMeta.winRate, 1)}
                             </span>
                           </div>

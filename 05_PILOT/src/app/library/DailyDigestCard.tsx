@@ -68,7 +68,7 @@ export default function DailyDigestCard() {
             <span className="text-[10px] font-normal text-zinc-400">読込中...</span>
           ) : digest ? (
             <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[10px] font-mono">
-              {itemCount}件
+              解析{itemCount}件
             </span>
           ) : (
             <span className="text-[10px] font-normal text-zinc-500">

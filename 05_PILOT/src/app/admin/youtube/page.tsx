@@ -32,7 +32,7 @@ function YoutubeAdminContent() {
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
       <div className="max-w-5xl mx-auto space-y-5">
         <AdminNavHeader
-          title="YouTube動画解析センター"
+          title="YouTube動画解析"
           subtitle="解説動画を解析待ちリスト（キュー）に登録し、PCで動く解析プログラム（エッジワーカー）が字幕取得→要約→ライブラリ保存まで自動で行います。"
         />
 

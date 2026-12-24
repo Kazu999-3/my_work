@@ -11,7 +11,7 @@ import { REANALYZE_FOCUS, REANALYZE_REASONS, type DensityInfo, type ReviewItem }
 function DensityLine({ d }: { d?: DensityInfo }) {
   if (!d) return null;
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-400">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-400">
       <span>{d.bodyChars.toLocaleString()}字</span>
       {d.factCount !== null && <span>事実 {d.factCount}件</span>}
       <span>具体的な記述 {d.specificPer1k}件/千字</span>
@@ -55,19 +55,19 @@ export default function CompareModal({ item, busy, onClose, onAdopt, onDiscard, 
           <div className="min-w-0 space-y-1">
             <h2 className="text-sm font-black text-stone-100 flex items-center gap-1.5">
               <span>🆚 新旧統合版と元の記事を比べる</span>
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 ✨ 自動統合
               </span>
             </h2>
-            <p className="text-[11px] text-stone-400">
+            <p className="text-xs text-stone-400">
               {reasonLabel && <>理由: {reasonLabel}</>}
               {focusLabels.length > 0 && <> ／ 観点: {focusLabels.join('、')}</>}
               {req?.source && <> ／ 材料: {req.source}</>}
               {meta?.model && <> ／ モデル: {meta.model}</>}
             </p>
-            {req?.note && <p className="text-[11px] text-stone-500 break-words">メモ: {req.note}</p>}
+            {req?.note && <p className="text-xs text-stone-500 break-words">メモ: {req.note}</p>}
           </div>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-100 cursor-pointer shrink-0" aria-label="閉じる">
+          <button onClick={onClose} className="text-stone-400 hover:text-stone-100 cursor-pointer shrink-0 min-h-[44px]" aria-label="閉じる">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -80,7 +80,7 @@ export default function CompareModal({ item, busy, onClose, onAdopt, onDiscard, 
               onClick={() => setView(v)}
               className={`flex-1 px-2 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
                 view === v ? 'bg-amber-500/15 border-amber-500/60 text-amber-200' : 'bg-stone-950 border-stone-700 text-stone-400'
-              }`}
+              } min-h-[44px]`}
             >
               {v === 'new' ? '✨ 新旧統合版' : '📄 元の記事'}
             </button>
@@ -101,21 +101,21 @@ export default function CompareModal({ item, busy, onClose, onAdopt, onDiscard, 
           <button
             onClick={onReanalyzeAgain}
             disabled={busy}
-            className="px-3 py-1.5 rounded-lg border border-amber-700/60 text-amber-300 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg border border-amber-700/60 text-amber-300 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]"
           >
             <RotateCcw className="w-3.5 h-3.5" /> もう一度再解析
           </button>
           <button
             onClick={onDiscard}
             disabled={busy}
-            className="px-3 py-1.5 rounded-lg border border-stone-600 text-stone-200 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg border border-stone-600 text-stone-200 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]"
           >
             <Undo2 className="w-3.5 h-3.5" /> 元の記事に戻す
           </button>
           <button
             onClick={onAdopt}
             disabled={busy}
-            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[44px]"
           >
             <Eye className="w-3.5 h-3.5" /> 統合版で承認へ進む
           </button>

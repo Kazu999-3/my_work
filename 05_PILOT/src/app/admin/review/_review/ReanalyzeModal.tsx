@@ -43,10 +43,10 @@ export default function ReanalyzeModal({ item, items, busy, onClose, onSubmit }:
               {isMultiple ? `まとめて再解析を依頼（${targetItems.length}件）` : '再解析を依頼'}
             </h2>
             {singleItem && (
-              <p className="text-[11px] text-stone-400 mt-1 break-words">{singleItem.title}</p>
+              <p className="text-xs text-stone-400 mt-1 break-words">{singleItem.title}</p>
             )}
             {isMultiple && (
-              <div className="mt-1 space-y-0.5 text-[11px] text-stone-400 max-h-20 overflow-y-auto">
+              <div className="mt-1 space-y-0.5 text-xs text-stone-400 max-h-20 overflow-y-auto">
                 {targetItems.slice(0, 3).map((it) => (
                   <p key={it.id} className="truncate">・{it.title}</p>
                 ))}
@@ -56,7 +56,7 @@ export default function ReanalyzeModal({ item, items, busy, onClose, onSubmit }:
               </div>
             )}
           </div>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-100 cursor-pointer shrink-0" aria-label="閉じる">
+          <button onClick={onClose} className="text-stone-400 hover:text-stone-100 cursor-pointer shrink-0 min-h-[44px]" aria-label="閉じる">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -70,7 +70,7 @@ export default function ReanalyzeModal({ item, items, busy, onClose, onSubmit }:
           )}
 
           {isMultiple && (
-            <div className="p-2.5 rounded-lg bg-amber-950/20 border border-amber-800/40 text-amber-200/90 text-[11px]">
+            <div className="p-2.5 rounded-lg bg-amber-950/20 border border-amber-800/40 text-amber-200/90 text-xs">
               選択した <b className="text-amber-300">{targetItems.length}件</b> の記事を同一の解析条件でバックグラウンド再解析します。
             </div>
           )}
@@ -95,11 +95,11 @@ export default function ReanalyzeModal({ item, items, busy, onClose, onSubmit }:
                   key={f.key}
                   type="button"
                   onClick={() => toggleFocus(f.key)}
-                  className={`px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition ${
+                  className={`px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition ${
                     focus.includes(f.key)
                       ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
                       : 'bg-stone-950/60 border-stone-700 text-stone-400 hover:text-stone-100'
-                  }`}
+                  } min-h-[44px]`}
                 >
                   {f.label}
                 </button>
@@ -132,20 +132,20 @@ export default function ReanalyzeModal({ item, items, busy, onClose, onSubmit }:
             </label>
           </fieldset>
 
-          <p className="text-[11px] text-stone-500 leading-relaxed">
+          <p className="text-xs text-stone-500 leading-relaxed">
             元の記事は残したまま、新しい版が承認待ちに届きます（数分。完了は通知ベルでお知らせ）。
             届いたらカードの「🆚 比べる」で新旧を見比べて、使う方を選べます。
           </p>
         </div>
 
         <div className="p-3 border-t border-stone-800 flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1.5 rounded-lg border border-stone-700 text-stone-300 text-xs font-bold cursor-pointer">
+          <button onClick={onClose} className="px-3 py-1.5 rounded-lg border border-stone-700 text-stone-300 text-xs font-bold cursor-pointer min-h-[44px]">
             やめる
           </button>
           <button
             onClick={() => onSubmit({ reason, focus, note: note.trim(), model })}
             disabled={!canSubmit}
-            className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[44px]"
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
             {isMultiple ? `${targetItems.length}件を一括再解析` : '再解析を依頼'}

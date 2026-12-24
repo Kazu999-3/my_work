@@ -36,7 +36,7 @@ export default function RecentAutoApprovedPanel({
       setItems(Array.isArray(json.items) ? json.items : []);
       setLoadedOnce(true);
     } catch (e: any) {
-      onNotify(e.message || '自動承認履歴の取得に失敗しました', 'error');
+      onNotify('自動承認履歴の取得に失敗しました。時間をおいて「更新」ボタンで再取得してください。', 'error');
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ export default function RecentAutoApprovedPanel({
       onNotify(json.message || '自動統合を取り消しました', 'success');
       onRolledBack();
     } catch (e: any) {
-      onNotify(`取り消し失敗: ${e.message}`, 'error');
+      onNotify('取り消しに失敗しました。時間をおいてもう一度お試しください。繰り返す場合はページを再読み込みしてください。', 'error');
     } finally {
       setBusyId(null);
     }
@@ -72,21 +72,21 @@ export default function RecentAutoApprovedPanel({
 
   return (
     <details className="rounded-xl border border-emerald-800/50 bg-emerald-950/15 px-3.5 py-2.5">
-      <summary className="cursor-pointer text-xs font-bold text-emerald-300 hover:text-emerald-200 select-none flex flex-wrap items-center justify-between gap-2">
+      <summary className="cursor-pointer text-xs font-bold text-emerald-300 hover:text-emerald-200 select-none flex flex-wrap items-center justify-between gap-2 min-h-[44px]">
         <span className="flex items-center gap-1.5">
           <Bot className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>最近の自動承認履歴（おかしな統合を1クリックで取り消す）</span>
-          <span className="px-1.5 py-0.5 rounded bg-emerald-900/60 border border-emerald-700/60 font-mono text-[10px] text-emerald-200">
+          <span className="px-1.5 py-0.5 rounded bg-emerald-900/60 border border-emerald-700/60 font-mono text-xs text-emerald-200">
             {loadedOnce ? `${items.length}件` : '読込中'}
           </span>
         </span>
-        <span className="text-[10px] font-normal text-zinc-400">
+        <span className="text-xs font-normal text-zinc-400">
           毎日 06:17 JST 自動実行（単一チャンプ・800字以上・現行パッチ相当）
         </span>
       </summary>
 
       <div className="pt-3 space-y-2">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+        <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
           <span>
             教本・辞典への統合前テキストは自動保存されています。変な記事が混ざっていたら右のボタンで元に戻せます。
           </span>
@@ -94,7 +94,7 @@ export default function RecentAutoApprovedPanel({
             type="button"
             onClick={loadRecent}
             disabled={loading}
-            className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 hover:border-emerald-500/60 text-zinc-300 hover:text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+            className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 hover:border-emerald-500/60 text-zinc-300 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50 min-h-[44px]"
           >
             <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
             <span>更新</span>
@@ -116,7 +116,7 @@ export default function RecentAutoApprovedPanel({
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-xs font-bold">
                         🎯 {item.championNameJa}
                       </span>
                       <span className="font-bold text-zinc-100 truncate max-w-md" title={item.title}>
@@ -127,13 +127,13 @@ export default function RecentAutoApprovedPanel({
                           href={item.source_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-amber-400 hover:text-amber-300 inline-flex items-center gap-0.5 text-[10px]"
+                          className="text-amber-400 hover:text-amber-300 inline-flex items-center gap-0.5 text-xs min-h-[44px]"
                         >
                           <ExternalLink className="w-2.5 h-2.5" /> 元動画
                         </a>
                       )}
                     </div>
-                    <div className="text-[10px] text-zinc-500 flex items-center gap-2">
+                    <div className="text-xs text-zinc-500 flex items-center gap-2">
                       <span>ID: #{item.id}</span>
                       <span>登録: {new Date(item.created_at).toLocaleDateString('ja-JP')}</span>
                       <span>復元履歴: {item.revisionCount}件</span>
@@ -145,7 +145,7 @@ export default function RecentAutoApprovedPanel({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleRollback(item, 'pending')}
-                      className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 hover:border-amber-500/70 text-zinc-300 hover:text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 hover:border-amber-500/70 text-zinc-300 hover:text-amber-300 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]"
                       title="統合を取り消し、未承認一覧へ戻して手動確認します"
                     >
                       {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
@@ -155,7 +155,7 @@ export default function RecentAutoApprovedPanel({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleRollback(item, 'rejected')}
-                      className="px-2 py-1 rounded-lg bg-rose-950/60 border border-rose-800/70 hover:bg-rose-900/70 text-rose-300 hover:text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-2 py-1 rounded-lg bg-rose-950/60 border border-rose-800/70 hover:bg-rose-900/70 text-rose-300 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[44px]"
                       title="統合を取り消し、この記事を不採用にします"
                     >
                       {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Undo2 className="w-3 h-3" />}
