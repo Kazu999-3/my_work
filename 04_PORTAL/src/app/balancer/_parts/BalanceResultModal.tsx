@@ -166,20 +166,20 @@ export default function BalanceResultModal({
               <button
                 type="button"
                 onClick={handleSwapWholeTeams}
-                className="flex items-center gap-1.5 bg-surface-subtle hover:bg-surface-hover text-foreground-soft px-3 py-1.5 rounded-xl font-bold transition text-xs border border-border shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 bg-surface-subtle hover:bg-surface-hover text-foreground-soft px-3 py-1.5 min-h-[44px] rounded-xl font-bold transition text-xs border border-border shadow-2xs cursor-pointer"
                 title="BlueチームとRedチームの陣営を丸ごと反転入れ替えします"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 text-primary-600" />
-                <span className="hidden sm:inline">陣営入替 (Blue ⇄ Red)</span>
+                <span>陣営入替 (Blue ⇄ Red)</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setShowResultModal(false)}
-              className="p-1.5 rounded-xl bg-surface-subtle hover:bg-surface-hover text-faint hover:text-foreground transition cursor-pointer"
+              className="px-3 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover text-faint hover:text-foreground transition cursor-pointer inline-flex items-center gap-1 text-xs font-bold"
               title="閉じる (ESC)"
             >
-              <X className="h-5 w-5" />
+              <X className="h-5 w-5" />閉じる
             </button>
           </div>
         </div>

@@ -25,6 +25,10 @@ export function useOcrImageProcessor({
 }: UseOcrImageProcessorParams) {
   const [analyzing, setAnalyzing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  // OCRで反映した勝者・試合時間（色付けして保存前確認を促す。手で直すと外れる）
+  const [ocrApplied, setOcrApplied] = useState<{ winner: boolean; duration: boolean }>({ winner: false, duration: false });
+  const clearOcrApplied = (field: 'winner' | 'duration') =>
+    setOcrApplied((prev) => (prev[field] ? { ...prev, [field]: false } : prev));
 
   const handleImageUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -106,11 +110,13 @@ export function useOcrImageProcessor({
         }
 
         setWinningTeam(resolvedWinner);
+        setOcrApplied((prev) => ({ ...prev, winner: true }));
 
         // 試合時間
         const durSec = Number(data.gameDurationSec);
         if (Number.isFinite(durSec) && durSec >= 180 && durSec <= 7200) {
           setDurationText(`${Math.floor(durSec / 60)}:${String(Math.round(durSec % 60)).padStart(2, '0')}`);
+          setOcrApplied((prev) => ({ ...prev, duration: true }));
         }
 
         // 画像のチーム1/チーム2を、バランサーのBLUE/REDに正しく対応付ける
@@ -193,6 +199,14 @@ export function useOcrImageProcessor({
               const cs = typeof found.cs === 'number' ? found.cs : currentStat.cs;
               const damage = typeof found.damage === 'number' ? found.damage : currentStat.damage_dealt;
 
+              // OCRで実際に反映された項目を記録し、画面で色付けする（UX改善第2弾）
+              const ocrFields = new Set(currentStat.ocr_filled_fields || []);
+              if (!currentStat.name && (matchedName || found.name)) ocrFields.add('name');
+              if (matchedChamp && matchedChamp !== currentStat.champion_name) ocrFields.add('champion_name');
+              if (typeof found.kills === 'number') ocrFields.add('kills');
+              if (typeof found.deaths === 'number') ocrFields.add('deaths');
+              if (typeof found.assists === 'number') ocrFields.add('assists');
+
               return {
                 ...currentStat,
                 name: currentStat.name || matchedName || found.name || '',
@@ -204,6 +218,7 @@ export function useOcrImageProcessor({
                 cs,
                 damage_dealt: damage,
                 currentRole: targetRole || found.role || currentStat.currentRole,
+                ocr_filled_fields: Array.from(ocrFields),
               };
             }
 
@@ -250,6 +265,8 @@ export function useOcrImageProcessor({
   return {
     analyzing,
     isDragging,
+    ocrApplied,
+    clearOcrApplied,
     handleImageUpload,
     handleDragOver,
     handleDragLeave,

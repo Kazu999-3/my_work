@@ -11,12 +11,12 @@ import { RankMedalIcon } from "../../../components/RankMedalIcon";
 type SortConfig = { key: string; direction: string };
 
 /** 並び替えできる列見出し（描画のたびに部品を作り直さないよう、表の外で定義する） */
-function SortableHeader({ label, sortKey, sticky = false, sortConfig, requestSort }: {
-  label: string; sortKey: string; sticky?: boolean; sortConfig: SortConfig; requestSort: (key: string) => void;
+function SortableHeader({ label, sortKey, className = '', sortConfig, requestSort }: {
+  label: string; sortKey: string; className?: string; sortConfig: SortConfig; requestSort: (key: string) => void;
 }) {
   return (
     <th
-      className={`px-2 py-2 font-medium cursor-pointer hover:bg-black/8 transition whitespace-nowrap ${sticky ? 'sticky left-0 z-20 bg-surface shadow-[2px_0_5px_rgba(0,0,0,0.5)]' : ''}`}
+      className={`px-2 py-2 font-medium cursor-pointer hover:bg-black/8 transition whitespace-nowrap ${className}`}
       onClick={() => requestSort(sortKey)}
     >
       <div className="flex items-center gap-1 justify-center">
@@ -48,22 +48,60 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
   const togglePlayerDetails = (uid: string) => {
     setExpandedPlayerIds(prev => prev.includes(uid) ? prev.filter(id => id !== uid) : [...prev, uid]);
   };
+  // UX改善第2弾: 列の表示切替。初期表示は主要列だけ（No.・サブ＆回避は隠す）。名前列は常に表示し左に固定する。
+  const [visibleColumns, setVisibleColumns] = useState({
+    no: false, active: true, rank: true, primary: true, sub: false, mmr: true, detail: true,
+  });
+  const columnOptions: { key: keyof typeof visibleColumns; label: string }[] = [
+    { key: 'no', label: 'No.' },
+    { key: 'active', label: 'Active' },
+    { key: 'rank', label: '最高Rank' },
+    { key: 'primary', label: '第1希望' },
+    { key: 'sub', label: 'サブ＆回避' },
+    { key: 'mmr', label: '平均MMR' },
+    { key: 'detail', label: '詳細設定' },
+  ];
+  // 固定列（No. 40px → Active 56px → 名前）の左位置は、表示中の固定列の幅の合計
+  const activeLeftClass = visibleColumns.no ? 'left-10' : 'left-0';
+  const nameLeftClass = visibleColumns.no && visibleColumns.active
+    ? 'left-24'
+    : visibleColumns.no
+      ? 'left-10'
+      : visibleColumns.active
+        ? 'left-14'
+        : 'left-0';
 
 
   return (
             <div className="hidden md:block bg-surface border border-border rounded-2xl overflow-hidden shadow-2xl">
+              {/* 列の表示切替（名前列は固定表示） */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 border-b border-border text-xs">
+                <span className="font-black text-muted-strong">表示列:</span>
+                {columnOptions.map((col) => (
+                  <label key={col.key} className="flex items-center gap-1 cursor-pointer font-bold text-foreground-subtle whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={visibleColumns[col.key]}
+                      onChange={(e) => setVisibleColumns(prev => ({ ...prev, [col.key]: e.target.checked }))}
+                      className="h-3.5 w-3.5 rounded border-border accent-primary-600 cursor-pointer"
+                    />
+                    {col.label}
+                  </label>
+                ))}
+                <span className="text-faint">名前列は横スクロールしても左に固定されます</span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
                   <thead className="bg-black/5 text-faint uppercase text-xs tracking-wider sticky top-0 z-30 shadow-md backdrop-blur-sm">
                     <tr>
-                      <SortableHeader label="No." sortKey="no" sortConfig={sortConfig} requestSort={requestSort} />
-                      <SortableHeader label="Active" sortKey="is_active" sortConfig={sortConfig} requestSort={requestSort} />
-                      <SortableHeader label="名前" sortKey="name" sticky={true} sortConfig={sortConfig} requestSort={requestSort} />
-                      <SortableHeader label="最高Rank" sortKey="highest_rank" sortConfig={sortConfig} requestSort={requestSort} />
-                      <SortableHeader label="第1希望" sortKey="primary_role" sortConfig={sortConfig} requestSort={requestSort} />
-                      <th className="px-3 py-2 text-xs text-faint font-semibold text-center whitespace-nowrap">サブ ＆ 回避</th>
-                      <SortableHeader label="平均MMR" sortKey="mmr" sortConfig={sortConfig} requestSort={requestSort} />
-                      <th className="px-3 py-2 text-xs text-faint font-semibold text-center whitespace-nowrap">詳細設定</th>
+                      <SortableHeader label="No." sortKey="no" className={`sticky left-0 z-20 w-10 min-w-10 max-w-10 bg-surface ${visibleColumns.no ? '' : 'hidden'}`} sortConfig={sortConfig} requestSort={requestSort} />
+                      <SortableHeader label="Active" sortKey="is_active" className={`sticky ${activeLeftClass} z-20 w-14 min-w-14 max-w-14 bg-surface ${visibleColumns.active ? '' : 'hidden'}`} sortConfig={sortConfig} requestSort={requestSort} />
+                      <SortableHeader label="名前" sortKey="name" className={`sticky ${nameLeftClass} z-20 bg-surface shadow-[2px_0_5px_rgba(0,0,0,0.5)]`} sortConfig={sortConfig} requestSort={requestSort} />
+                      <SortableHeader label="最高Rank" sortKey="highest_rank" className={visibleColumns.rank ? '' : 'hidden'} sortConfig={sortConfig} requestSort={requestSort} />
+                      <SortableHeader label="第1希望" sortKey="primary_role" className={visibleColumns.primary ? '' : 'hidden'} sortConfig={sortConfig} requestSort={requestSort} />
+                      <th className={`px-3 py-2 text-xs text-faint font-semibold text-center whitespace-nowrap ${visibleColumns.sub ? '' : 'hidden'}`}>サブ ＆ 回避</th>
+                      <SortableHeader label="平均MMR" sortKey="mmr" className={visibleColumns.mmr ? '' : 'hidden'} sortConfig={sortConfig} requestSort={requestSort} />
+                      <th className={`px-3 py-2 text-xs text-faint font-semibold text-center whitespace-nowrap ${visibleColumns.detail ? '' : 'hidden'}`}>詳細設定</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-sm">
@@ -79,10 +117,10 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                                 : ''
                             }`}
                           >
-                        <td className="px-2 py-1.5 text-center font-bold text-muted-strong text-xs">
+                        <td className={`px-2 py-1.5 text-center font-bold text-muted-strong text-xs sticky left-0 z-10 w-10 min-w-10 max-w-10 bg-surface ${visibleColumns.no ? '' : 'hidden'}`}>
                           {p.no}
                         </td>
-                        <td className="px-2 py-1.5 text-center">
+                        <td className={`px-2 py-1.5 text-center sticky ${activeLeftClass} z-10 w-14 min-w-14 max-w-14 bg-surface ${visibleColumns.active ? '' : 'hidden'}`}>
                           <input
                             type="checkbox"
                             checked={p.is_active}
@@ -90,7 +128,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             className="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500 bg-black/5 cursor-pointer"
                           />
                         </td>
-                        <td className="px-2 py-1.5 sticky left-0 z-10 bg-surface shadow-[2px_0_5px_rgba(0,0,0,0.3)]">
+                        <td className={`px-2 py-1.5 sticky ${nameLeftClass} z-10 bg-surface shadow-[2px_0_5px_rgba(0,0,0,0.3)]`}>
                           <div className="flex items-center gap-1.5">
                             <button 
                               onClick={() => setSelectedPlayer(p)}
@@ -114,7 +152,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             </span>
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center align-middle">
+                        <td className={`px-2 py-1.5 text-center align-middle ${visibleColumns.rank ? '' : 'hidden'}`}>
                           <span
                             className={`inline-block px-2 py-0.5 rounded text-xs font-bold border border-border/80 shadow-2xs ${getColorFromRankName(p.highest_rank)}`}
                             title="SoloQ最高ランク（Riot同期で自動更新）"
@@ -122,7 +160,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             {p.highest_rank && p.highest_rank !== 'UNRANKED' ? p.highest_rank.split(' ')[0] : 'UNRANKED'}
                           </span>
                         </td>
-                        <td className="px-2 py-1.5 text-center align-middle">
+                        <td className={`px-2 py-1.5 text-center align-middle ${visibleColumns.primary ? '' : 'hidden'}`}>
                           <div className="flex items-center gap-1.5 bg-black/5 border border-border rounded px-2 py-1 w-24 mx-auto">
                             <div className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
                               <RoleIcon role={p.role_preferences?.primary || "ALL"} />
@@ -144,7 +182,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             </select>
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center align-middle">
+                        <td className={`px-2 py-1.5 text-center align-middle ${visibleColumns.sub ? '' : 'hidden'}`}>
                           <div className="flex flex-col items-center justify-center gap-0.5 mx-auto max-w-[150px]">
                             {p.role_preferences?.secondary && p.role_preferences?.secondary !== '-' && p.role_preferences?.secondary !== 'ALL' && (
                               <span className="px-1.5 py-0.2 rounded bg-black/5 border border-border text-foreground-soft font-mono text-[10px] font-bold whitespace-nowrap truncate max-w-full" title={`第2希望: ${p.role_preferences.secondary}`}>
@@ -164,7 +202,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             </div>
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center text-xs font-bold align-middle">
+                        <td className={`px-2 py-1.5 text-center text-xs font-bold align-middle ${visibleColumns.mmr ? '' : 'hidden'}`}>
                           <div className="flex items-center justify-center gap-1.5">
                             {(() => {
                               const r = getRankFromMMR(p.mmr || 1200);
@@ -180,7 +218,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             })()}
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center align-middle">
+                        <td className={`px-2 py-1.5 text-center align-middle ${visibleColumns.detail ? '' : 'hidden'}`}>
                           <button
                             type="button"
                             onClick={() => togglePlayerDetails(uid)}

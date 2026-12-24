@@ -23,6 +23,8 @@ export default function BackButton() {
     '/lane-guides',
     '/champions',
     '/synergy',
+    // 週間成績はページ内に「管理ダッシュボードへ戻る」を持つため、共通の戻るボタンと重複させない
+    '/ktm-admin/weekly-stats',
   ];
 
   if (

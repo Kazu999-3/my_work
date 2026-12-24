@@ -741,9 +741,10 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
               <button
                 type="button"
                 onClick={() => setShowRuleManager(false)}
-                className="p-1 rounded-lg bg-surface-hover hover:bg-stone-300 text-muted hover:text-foreground transition"
+                className="px-3 min-h-[44px] rounded-lg bg-surface-hover hover:bg-stone-300 text-muted hover:text-foreground transition inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
+                title="ルール管理を閉じる"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" />閉じる
               </button>
             </div>
 
@@ -855,10 +856,10 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
                       <button
                         type="button"
                         onClick={() => handleDeleteRule(rule.id)}
-                        className="p-1.5 rounded-lg bg-surface-hover hover:bg-danger-100 text-muted-strong hover:text-danger-600 border border-transparent hover:border-danger-edge transition cursor-pointer shrink-0"
+                        className="px-2.5 min-h-[44px] rounded-lg bg-surface-hover hover:bg-danger-100 text-muted-strong hover:text-danger-600 border border-transparent hover:border-danger-edge transition cursor-pointer shrink-0 inline-flex items-center gap-1 text-[11px] font-bold"
                         title="このルールを削除"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" />削除
                       </button>
                     </div>
                   ))}

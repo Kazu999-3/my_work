@@ -25,7 +25,7 @@ export default function WelcomeGuide({ report, targetTier, setSummonerInput, loa
               Riot ID（サモナー名#タグ）を入力して分析を開始
             </h3>
             <p className="text-xs text-muted-strong font-medium leading-relaxed">
-              上の検索バーに「サモナー名#タグ」を入力して実行してください。一度検索したサモナーは入力補助履歴に自動保存され、ワンクリックで再解析できます。
+              上の入力欄にRiot ID（例：名前#JP1）を入力して「分析する」を押してください。一度検索したサモナーは入力補助履歴に自動保存され、ワンクリックで再解析できます。
             </p>
           </div>
           {recentSearches.length > 0 && (

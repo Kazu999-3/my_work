@@ -300,6 +300,7 @@ export default function KtmAdminPage() {
               onAddFestivalAttendance={roster.handleAddFestivalAttendance}
               onOpenRoleSync={() => setShowRoleSyncModal(true)}
               activeCount={roster.players.filter((p: any) => p.is_active).length}
+              totalCount={players.length}
               onSyncCheck={sync.handleSyncCheck}
               onSyncAllMaintenance={sync.handleSyncAllMaintenance}
               onProcessIntros={handleProcessIntros}
@@ -312,7 +313,7 @@ export default function KtmAdminPage() {
               }}
             />
 
-            {showRoleSyncModal && <DiscordRoleSyncModal onClose={() => setShowRoleSyncModal(false)} />}
+            {showRoleSyncModal && <DiscordRoleSyncModal onClose={() => setShowRoleSyncModal(false)} playerCount={players.length} />}
 
             {sync.syncData && (
               <SyncPreviewModal
@@ -344,7 +345,7 @@ export default function KtmAdminPage() {
               />
             )}
 
-            {roster.integrityData && <IntegrityStatus integrityData={roster.integrityData} onRebuild={roster.handleRebuildMmr} />}
+            {roster.integrityData && <IntegrityStatus integrityData={roster.integrityData} onRebuild={roster.handleRebuildMmr} playerCount={players.length} />}
 
             <AdminExperienceSummary players={players} />
 

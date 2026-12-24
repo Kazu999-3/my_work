@@ -152,13 +152,16 @@ export function PlayerCompareView({ recentSearches, onSaveRecent }: PlayerCompar
     <div className="space-y-8">
       {/* 入力フォーム */}
       <div className="rounded-3xl border border-border bg-surface p-5 md:p-6 shadow-sm space-y-4">
+        <p className="text-[11px] text-stone-500 font-medium">
+          2人分のRiot ID（名前#タグ）を入力してください。入力例：名前#JP1（「#」の前が名前、後ろがタグ。タグを省略するとJP1として検索します）
+        </p>
         <div className="flex flex-col md:flex-row items-center gap-4">
           {/* Player 1 入力 */}
           <div className="flex-1 w-full space-y-1.5">
             <div className="flex items-center justify-between text-xs font-black">
               <span className="text-secondary-500 flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-secondary-500 inline-block animate-pulse"></span>
-                プレイヤー 1（生徒 / 自分）
+                プレイヤー 1のRiot ID（生徒 / 自分）
               </span>
               {p1Input && (
                 <button
@@ -174,7 +177,7 @@ export function PlayerCompareView({ recentSearches, onSaveRecent }: PlayerCompar
               type="text"
               value={p1Input}
               onChange={(e) => setP1Input(e.target.value)}
-              placeholder="例: Kazurin#4036 または 生徒名#JP1"
+              placeholder="例：名前#JP1"
               className="w-full px-4 py-2.5 bg-background border border-secondary-500/30 rounded-2xl text-xs font-bold text-foreground placeholder:text-stone-400 focus:outline-none focus:border-secondary-500 transition"
             />
           </div>
@@ -189,7 +192,7 @@ export function PlayerCompareView({ recentSearches, onSaveRecent }: PlayerCompar
             <div className="flex items-center justify-between text-xs font-black">
               <span className="text-rose-500 flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block animate-pulse"></span>
-                プレイヤー 2（目標 / コーチ / ライバル）
+                プレイヤー 2のRiot ID（目標 / コーチ / ライバル）
               </span>
               {p2Input && (
                 <button
@@ -205,14 +208,16 @@ export function PlayerCompareView({ recentSearches, onSaveRecent }: PlayerCompar
               type="text"
               value={p2Input}
               onChange={(e) => setP2Input(e.target.value)}
-              placeholder="例: yukizo#7867 または 目標プレイヤー#JP1"
+              placeholder="例：名前#JP1"
               className="w-full px-4 py-2.5 bg-background border border-rose-500/30 rounded-2xl text-xs font-bold text-foreground placeholder:text-stone-400 focus:outline-none focus:border-rose-500 transition"
             />
           </div>
 
           {/* 取得試合数 ＆ 実行ボタン */}
           <div className="flex items-center gap-2 w-full md:w-auto shrink-0 pt-2 md:pt-5">
+            <label htmlFor="compare-match-count" className="text-[11px] font-bold text-stone-500 shrink-0">対象試合数</label>
             <select
+              id="compare-match-count"
               value={matchCount}
               onChange={(e) => setMatchCount(Number(e.target.value))}
               className="px-3 py-2.5 bg-background border border-border rounded-2xl text-xs font-black text-foreground focus:outline-none cursor-pointer"
@@ -231,12 +236,12 @@ export function PlayerCompareView({ recentSearches, onSaveRecent }: PlayerCompar
               {loading ? (
                 <>
                   <RefreshCw size={13} className="animate-spin text-amber-400" />
-                  <span>2人分取得・対戦診断中...</span>
+                  <span>2人を比較して分析中...</span>
                 </>
               ) : (
                 <>
                   <Swords size={14} className="text-amber-400" />
-                  <span>⚔️ 比較実行</span>
+                  <span>⚔️ 2人を比較して分析する</span>
                 </>
               )}
             </button>

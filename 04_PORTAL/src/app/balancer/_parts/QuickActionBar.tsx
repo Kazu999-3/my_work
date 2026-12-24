@@ -44,16 +44,15 @@ export default function QuickActionBar({
       <div className="flex items-center gap-3 min-w-0">
         <div className="flex items-center gap-1.5">
           <Users className="w-4 h-4 text-primary-500 hidden sm:block" />
-          <span className="text-xs text-muted font-bold hidden sm:inline">参加:</span>
           <strong
-            className={`font-mono text-xs sm:text-sm px-2.5 py-0.5 rounded-lg whitespace-nowrap font-black transition-colors ${
+            className={`text-xs sm:text-sm px-2.5 py-1.5 rounded-lg whitespace-nowrap font-black transition-colors ${
               canBalance
                 ? "bg-success-500/15 text-success-600 dark:text-success-400 border border-success-500/30"
                 : "bg-danger-500/15 text-danger-600 dark:text-danger-400 border border-danger-500/30"
             }`}
-            title="1試合の必要人数10人に対する参加チェック数"
+            title="参加希望のうち、出場は10名まで。11名以上は待機優先度（前回待機した人ほど優先）順などに選出され、残りは待機になります"
           >
-            {activeCount}/10<span className="hidden sm:inline">人(1試合枠)</span> {canBalance ? "✅" : `(あと${10 - activeCount})`}
+            参加希望{activeCount}名／出場{Math.min(activeCount, 10)}名／待機{Math.max(activeCount - 10, 0)}名 {canBalance ? "✅" : `(あと${10 - activeCount}人必要)`}
           </strong>
         </div>
         {spectatorCount > 0 && (
@@ -70,7 +69,7 @@ export default function QuickActionBar({
             onClick={onOpenResultModal || (() => setShowResultModal(true))}
             className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover active:scale-95 text-foreground-soft font-bold text-xs sm:text-sm border border-border transition flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
-            <Globe className="w-4 h-4 text-primary-500" /> <span className="hidden sm:inline">結果表示</span>
+            <Globe className="w-4 h-4 text-primary-500" /> <span>結果表示</span>
           </button>
         )}
         <Link
@@ -79,7 +78,7 @@ export default function QuickActionBar({
           title="お祭りカスタム用のチャンピオンピック候補・出身地一覧を開く"
         >
           <Sparkles className="w-4 h-4 text-amber-500" />
-          <span className="hidden md:inline">ピック候補</span>
+          <span>ピック候補</span>
         </Link>
 
         <button
@@ -100,7 +99,7 @@ export default function QuickActionBar({
           type="button"
           onClick={handleBalance}
           disabled={balancing || !canBalance}
-          className={`px-3 sm:px-5 py-2 rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-lg ${
+          className={`px-3 sm:px-5 py-2 min-h-[44px] rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-lg ${
             balancing || !canBalance
               ? "bg-surface-subtle text-muted cursor-not-allowed opacity-50"
               : "bg-gradient-to-r from-primary-500 to-emerald-500 hover:from-primary-400 hover:to-emerald-400 text-slate-950 font-black shadow-primary-500/25"

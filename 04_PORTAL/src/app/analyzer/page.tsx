@@ -229,30 +229,40 @@ export default function PlayerAnalyzerPage() {
       </div>
 
       {/* 解析モード切替タブ */}
-      <div className="flex items-center gap-2 border-b border-border pb-3">
+      <div className="flex flex-wrap items-stretch gap-2 border-b border-border pb-3">
         <button
           type="button"
           onClick={() => setAnalyzerMode('single')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs transition cursor-pointer ${
+          className={`flex flex-col items-start gap-0.5 px-5 py-2.5 rounded-2xl font-black text-xs transition cursor-pointer text-left ${
             analyzerMode === 'single'
               ? 'bg-stone-900 text-white shadow-sm dark:bg-stone-100 dark:text-stone-900'
               : 'bg-surface text-stone-500 hover:text-foreground border border-border'
           }`}
         >
-          <Target size={14} className={analyzerMode === 'single' ? 'text-amber-400 dark:text-amber-600' : ''} />
-          <span>🎯 個人目標分析 (目標ランク対比)</span>
+          <span className="flex items-center gap-2">
+            <Target size={14} className={analyzerMode === 'single' ? 'text-amber-400 dark:text-amber-600' : ''} />
+            <span>🎯 個人目標分析 (目標ランク対比)</span>
+          </span>
+          <span className={`text-[11px] font-medium ${analyzerMode === 'single' ? 'text-stone-300 dark:text-stone-600' : 'text-faint'}`}>
+            1人のソロキュー成績を目標ランクと比べて課題を診断します
+          </span>
         </button>
         <button
           type="button"
           onClick={() => setAnalyzerMode('compare')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs transition cursor-pointer ${
+          className={`flex flex-col items-start gap-0.5 px-5 py-2.5 rounded-2xl font-black text-xs transition cursor-pointer text-left ${
             analyzerMode === 'compare'
               ? 'bg-stone-900 text-white shadow-sm dark:bg-stone-100 dark:text-stone-900'
               : 'bg-surface text-stone-500 hover:text-foreground border border-border'
           }`}
         >
-          <Swords size={14} className={analyzerMode === 'compare' ? 'text-amber-400 dark:text-amber-600' : ''} />
-          <span>⚔️ 2人プレイヤー直接比較 (VS Head-to-Head)</span>
+          <span className="flex items-center gap-2">
+            <Swords size={14} className={analyzerMode === 'compare' ? 'text-amber-400 dark:text-amber-600' : ''} />
+            <span>⚔️ 2人プレイヤー直接比較 (VS Head-to-Head)</span>
+          </span>
+          <span className={`text-[11px] font-medium ${analyzerMode === 'compare' ? 'text-stone-300 dark:text-stone-600' : 'text-faint'}`}>
+            2人のソロキュー成績を並べて、差がつく要因を比較します
+          </span>
         </button>
       </div>
 

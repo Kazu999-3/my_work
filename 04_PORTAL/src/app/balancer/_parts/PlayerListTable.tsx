@@ -49,8 +49,8 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
           <div className="p-3 md:p-4 border-b border-border flex items-center gap-2 bg-surface">
             <Users className="h-4 w-4 md:h-5 md:w-5 text-primary-700" />
             <h2 className="text-base md:text-xl font-bold text-foreground">参加者リスト</h2>
-            <span className="text-xs text-muted-strong font-normal hidden md:inline ml-1">
-              ｜ <Crown className="inline w-3 h-3 text-primary-700" /> = 第1希望固定、<X className="inline w-3 h-3 text-primary-700" /> = 見学固定
+            <span className="text-xs text-muted-strong font-normal ml-1">
+              ｜ <Crown className="inline w-3 h-3 text-primary-700" />固定 = 第1希望レーンで固定、<X className="inline w-3 h-3 text-primary-700" />見学 = 見学固定
             </span>
           </div>
 
@@ -63,17 +63,17 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                 placeholder="プレイヤーを検索..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full bg-surface border border-border rounded-lg pl-3 pr-16 py-2 text-xs text-foreground placeholder-stone-500 focus:outline-none focus:border-primary-edge-strong transition"
+                className="w-full bg-surface border border-border rounded-lg pl-3 pr-28 py-2 min-h-[44px] text-xs text-foreground placeholder-stone-500 focus:outline-none focus:border-primary-edge-strong transition"
               />
               <div className="absolute right-2 flex items-center gap-1">
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="p-1 text-faint hover:text-foreground-subtle text-xs font-bold"
+                    className="px-2 min-h-[44px] text-faint hover:text-foreground-subtle text-xs font-bold cursor-pointer"
                     title="検索クリア"
                   >
-                    ✕
+                    ✕ クリア
                   </button>
                 )}
                 <span className="text-[10px] font-mono font-bold text-faint bg-surface-subtle px-1.5 py-0.5 rounded">
@@ -151,7 +151,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
             <table className="w-full text-sm text-left">
               <thead className="text-xs text-faint bg-surface-subtle border-b border-border">
                 <tr>
-                  <th className="px-2 py-3 font-medium text-center w-24">参加設定</th>
+                  <th className="px-2 py-3 font-medium text-center w-44">参加設定</th>
                   <SortableHeader label="No." sortKey="no" className="w-10 text-center" />
                   <SortableHeader label="プレイヤー名" sortKey="name" className="px-2 min-w-[200px]" />
                   <SortableHeader label="SoloQランク" sortKey="highest_rank" className="px-2 text-center w-28" />
@@ -188,17 +188,17 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                         }`}
                       >
                         <td className="px-2 py-1.5 text-center align-middle">
-                          <div className="flex items-center justify-center gap-1.5 min-w-[76px] h-7 mx-auto">
+                          <div className="flex items-center justify-center gap-1.5 min-w-[164px] mx-auto">
                             <input type="checkbox" checked={p.is_active}
                               onChange={e => { const a = e.target.checked; handleInputChange(p.id,'is_active',a); if(!a){handleInputChange(p.id,'is_fixed',false);handleInputChange(p.id,'is_spectator_fixed',false);} }}
                               className="w-4 h-4 rounded border-border bg-surface-subtle text-primary-700 focus:ring-primary-500/50 cursor-pointer transition-transform hover:scale-110 flex-shrink-0" title="参加/不参加" />
-                            <div className={`flex items-center gap-1 transition-all duration-300 overflow-hidden ${p.is_active?'opacity-100 max-w-[50px]':'opacity-0 max-w-0 pointer-events-none'}`}>
+                            <div className={`flex items-center gap-1 transition-all duration-300 overflow-hidden ${p.is_active?'opacity-100 max-w-[132px]':'opacity-0 max-w-0 pointer-events-none'}`}>
                               <button onClick={() => { if(p.is_spectator_fixed) handleInputChange(p.id,'is_spectator_fixed',false); handleInputChange(p.id,'is_fixed',!p.is_fixed); }}
-                                className={`p-0.5 rounded border transition-all ${p.is_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong hover:text-primary-700 hover:bg-primary-100'}`}
-                                title="第1希望レーンで固定する"><Crown className="w-3 h-3" /></button>
+                                className={`px-2 min-h-[44px] rounded border transition-all inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap cursor-pointer ${p.is_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong hover:text-primary-700 hover:bg-primary-100'}`}
+                                title="第1希望レーンで固定する"><Crown className="w-3.5 h-3.5" />固定</button>
                               <button onClick={() => { if(p.is_fixed) handleInputChange(p.id,'is_fixed',false); handleInputChange(p.id,'is_spectator_fixed',!p.is_spectator_fixed); }}
-                                className={`p-0.5 rounded border transition-all ${p.is_spectator_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong hover:text-primary-700 hover:bg-primary-100'}`}
-                                title="見学固定にする"><X className="w-3 h-3" /></button>
+                                className={`px-2 min-h-[44px] rounded border transition-all inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap cursor-pointer ${p.is_spectator_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong hover:text-primary-700 hover:bg-primary-100'}`}
+                                title="見学固定にする"><X className="w-3.5 h-3.5" />見学</button>
                             </div>
                           </div>
                         </td>
@@ -210,10 +210,10 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                               <button
                                 type="button"
                                 onClick={() => setSelectedPlayer(p)}
-                                className="text-primary-700 hover:text-foreground p-0.5 hover:bg-surface-subtle rounded transition shrink-0 cursor-pointer"
-                                title="プロフィール"
+                                className="text-primary-700 hover:text-foreground px-1.5 min-h-[44px] hover:bg-surface-subtle rounded transition shrink-0 cursor-pointer inline-flex items-center gap-0.5 text-[11px] font-bold"
+                                title="プロフィール詳細を開く"
                               >
-                                <Info className="w-3.5 h-3.5" />
+                                <Info className="w-3.5 h-3.5" />詳細
                               </button>
                               <span className="font-extrabold text-foreground truncate max-w-[130px]" title={p.name}>
                                 {p.name}
@@ -542,9 +542,11 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                       {p.is_active && (
                         <div className="flex gap-0.5">
                           <button onClick={() => { if(p.is_spectator_fixed) handleInputChange(p.id,'is_spectator_fixed',false); handleInputChange(p.id,'is_fixed',!p.is_fixed); }}
-                            className={`p-0.5 rounded border ${p.is_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong'}`}><Crown className="w-3.5 h-3.5" /></button>
+                            title="第1希望レーンで固定する"
+                            className={`px-2 min-h-[44px] rounded border inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap cursor-pointer ${p.is_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong'}`}><Crown className="w-3.5 h-3.5" />固定</button>
                           <button onClick={() => { if(p.is_fixed) handleInputChange(p.id,'is_fixed',false); handleInputChange(p.id,'is_spectator_fixed',!p.is_spectator_fixed); }}
-                            className={`p-0.5 rounded border ${p.is_spectator_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong'}`}><X className="w-3.5 h-3.5" /></button>
+                            title="見学固定にする"
+                            className={`px-2 min-h-[44px] rounded border inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap cursor-pointer ${p.is_spectator_fixed?'bg-primary-100 border-primary-edge-soft text-primary-700':'border-border text-muted-strong'}`}><X className="w-3.5 h-3.5" />見学</button>
                         </div>
                       )}
                     </div>

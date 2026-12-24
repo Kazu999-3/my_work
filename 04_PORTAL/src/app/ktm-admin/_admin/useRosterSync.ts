@@ -157,6 +157,13 @@ export function useRosterSync({ players, fetchPlayers, checkIntegrity, setMessag
       return;
     }
 
+    // 削除（名簿からの完全消去・個別案内チャンネル削除）を含む場合は、プレビューに加えて確認ダイアログでも対象人数を示す
+    const deleteCount = syncData.toDeactivate?.length || 0;
+    const channelDeleteCount = syncData.channelsToDelete?.length || 0;
+    if ((deleteCount > 0 || channelDeleteCount > 0) && !confirm(
+      `【削除を含む同期の実行】\n名簿から完全消去されるメンバー: ${deleteCount}名\n削除される個別案内チャンネル: ${channelDeleteCount}件\n（新規追加: ${syncData.toAdd.length}名）\n\nこの内容で同期を実行しますか？`
+    )) return;
+
     setSyncingDiscord(true);
     setMessage({ type: "", text: "" });
     try {
@@ -257,7 +264,7 @@ export function useRosterSync({ players, fetchPlayers, checkIntegrity, setMessag
    */
   const handleSyncAllMaintenance = async () => {
     if (syncingMaintenance || syncingDiscord) return;
-    if (!confirm('【⚡ 全員メンテの実行】\n全プレイヤーの最新SoloQランク（Riot API）を取得し、最高ランクの更新・Discordランクロールおよび参加歴ロール（常連/ライト/初参加等）を一括同期します。\n\n実行しますか？（所要時間: 約15〜20秒）')) return;
+    if (!confirm(`【⚡ 全員メンテの実行】\n対象は名簿の全${players.length}名です。最新SoloQランク（Riot API）を取得し、最高ランクの更新・Discordランクロールおよび参加歴ロール（常連/ライト/初参加等）を一括同期します。\n\n実行しますか？（所要時間: 約15〜20秒）`)) return;
 
     setSyncingMaintenance(true);
     setMessage({ type: "info", text: "⚡ 全員メンテ開始: プレイヤー名簿を確認中..." });

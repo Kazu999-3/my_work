@@ -223,7 +223,7 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
   };
 
   const handleDeactivateAll = async () => {
-    if (!confirm("全員を非アクティブ（Activeのチェックを全て外す）にしますか？\n（本日の参加者だけをチェックし直す際に便利です）")) return;
+    if (!confirm(`名簿の全${players.length}名を非アクティブ（Activeのチェックを全て外す）にしますか？\n（本日の参加者だけをチェックし直す際に便利です）`)) return;
     setSaving(true);
     try {
       const nextPlayers = players.map(p => ({ ...p, is_active: false }));
@@ -239,7 +239,7 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
   };
 
   const handleRebuildMmr = async () => {
-    if (!confirm("過去のすべての試合履歴をもとに全プレイヤーのMMRを再計算します。よろしいですか？")) return;
+    if (!confirm(`過去のすべての試合履歴をもとに、名簿の全${players.length}名のMMRを再計算します。よろしいですか？`)) return;
     setLoading(true);
     setMessage({ type: "", text: "" });
     try {

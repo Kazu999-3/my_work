@@ -376,10 +376,10 @@ export default function BalancerPage() {
           <div className="bg-gradient-to-r from-surface to-surface-subtle border border-primary-500/30 rounded-2xl p-4 sm:p-5 shadow-lg relative animate-in fade-in slide-in-from-top-2">
             <button
               onClick={handleDismissLastMatch}
-              className="absolute top-3 right-3 text-muted hover:text-foreground p-1 rounded-lg transition"
-              title="閉じる"
+              className="absolute top-3 right-3 text-muted hover:text-foreground px-2 min-h-[44px] rounded-lg transition inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
+              title="直前の試合結果の表示を閉じる"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" />閉じる
             </button>
             <div className="flex items-center gap-2 mb-3">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary-500 text-white shadow-xs">
@@ -612,7 +612,7 @@ export default function BalancerPage() {
         {message.text && (
           <div className={`p-3 rounded-lg font-bold border text-sm flex items-start justify-between gap-3 ${message.type === 'error' ? 'bg-danger-100 border-danger-edge text-danger-700' : 'bg-success-100 border-success-edge-strong text-success-700'}`}>
             <span>{message.text}</span>
-            <button onClick={() => setMessage({ type:'', text:'' })} className="flex-shrink-0 opacity-60 hover:opacity-100 transition"><X className="h-4 w-4" /></button>
+            <button onClick={() => setMessage({ type:'', text:'' })} className="flex-shrink-0 opacity-60 hover:opacity-100 transition px-2 min-h-[44px] inline-flex items-center gap-1 text-xs font-bold cursor-pointer" title="メッセージを閉じる"><X className="h-4 w-4" />閉じる</button>
           </div>
         )}
 

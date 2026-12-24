@@ -232,13 +232,18 @@ export default function SyncPreviewModal({ syncData, setSyncData, syncingDiscord
                     >
                       キャンセル
                     </button>
-                    <button 
+                    {/* 削除を含む場合は赤系＋対象人数表示（確認ダイアログは executeSync 側でも出す） */}
+                    <button
                       onClick={onExecute}
                       disabled={syncingDiscord || syncData.toAdd.some((p: any) => {
                         const ign = p.ign || "";
                         return !ign.includes("#") || ign.trim().split("#").length !== 2;
                       })}
-                      className="px-6 py-2 rounded-lg font-bold bg-[#5865F2] hover:bg-[#4752C4] text-white transition shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                      className={`px-6 py-2 rounded-lg font-bold transition shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap ${
+                        syncData.toDeactivate.length > 0 || (syncData.channelsToDelete?.length || 0) > 0
+                          ? 'bg-danger-600 hover:bg-danger-500 text-white border border-danger-edge-strong'
+                          : 'bg-[#5865F2] hover:bg-[#4752C4] text-white'
+                      }`}
                     >
                       {syncingDiscord ? (
                         <>
@@ -246,7 +251,7 @@ export default function SyncPreviewModal({ syncData, setSyncData, syncingDiscord
                           同期を実行中...
                         </>
                       ) : (
-                        "同期を実行する"
+                        `同期を実行する（追加${syncData.toAdd.length}名・削除${syncData.toDeactivate.length}名${(syncData.channelsToDelete?.length || 0) > 0 ? `・部屋削除${syncData.channelsToDelete.length}件` : ''}）`
                       )}
                     </button>
                   </div>

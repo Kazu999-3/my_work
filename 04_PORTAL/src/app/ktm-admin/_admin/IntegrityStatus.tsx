@@ -4,7 +4,7 @@ import { Info } from "lucide-react";
 
 // MMR整合性ステータス（現在値と過去の対戦履歴から計算した期待値のズレ）
 // 2026-10-07: app/ktm-admin/page.tsx（1,885行）から分割。表示内容・動作は分割前と同じ。
-export default function IntegrityStatus({ integrityData, onRebuild }: { integrityData: any; onRebuild: () => void }) {
+export default function IntegrityStatus({ integrityData, onRebuild, playerCount = 0 }: { integrityData: any; onRebuild: () => void; playerCount?: number }) {
   return (
               <div className={`p-4 rounded-xl border ${
                 integrityData.hasDiscrepancy 
@@ -29,9 +29,10 @@ export default function IntegrityStatus({ integrityData, onRebuild }: { integrit
                   {integrityData.hasDiscrepancy && (
                     <button
                       onClick={onRebuild}
-                      className="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-black font-black text-xs rounded-lg transition shadow-md shadow-primary-900/20"
+                      className="px-4 py-2 bg-danger-100 hover:bg-danger-200 text-danger-700 border border-danger-edge font-black text-xs rounded-lg transition shadow-sm whitespace-nowrap"
+                      title="過去のすべての試合履歴から名簿全員のMMRを再計算します。実行前に確認ダイアログを表示します。"
                     >
-                      🔄 MMRを再計算（全試合）
+                      🔄 MMRを再計算（対象{playerCount}名・全試合）
                     </button>
                   )}
                 </div>

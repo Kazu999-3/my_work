@@ -548,7 +548,7 @@ export default function OnboardingChannelsPanel() {
   };
 
   const handleCleanupDeparted = async () => {
-    if (!window.confirm('Discordサーバーを既に退出したメンバーの個別案内チャンネルを検知して削除します。よろしいですか？')) return;
+    if (!window.confirm(`現在の個別案内チャンネル全${rows.length}件を走査し、Discordサーバーを既に退出したメンバーの部屋だけを検知して削除します。よろしいですか？`)) return;
     setCleaningDeparted(true);
     try {
       const res = await fetch('/api/admin/onboarding-channels/cleanup-departed', {
@@ -602,28 +602,38 @@ export default function OnboardingChannelsPanel() {
             未読 <span className="font-bold text-danger-700">{unreadCount}件</span> ／ 既読・未返信 <span className="font-bold text-primary-700">{readNoReplyCount}件</span>。「開く」で既読になります。自己紹介の新着は15分おきに省エネ自動確認しており、「📝 自己紹介を取り込む」で今すぐ即時反映できます
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={handleProcessIntros}
-            disabled={processingIntros}
-            title="#📝自己紹介の未処理投稿を今すぐチェックし、名簿登録・ロール付与・個別案内チャンネルを作成します"
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-50 transition cursor-pointer"
-          >
-            <UserPlus className={`h-3.5 w-3.5 ${processingIntros ? 'animate-pulse' : ''}`} />
-            {processingIntros ? '取り込み中...' : '📝 自己紹介を取り込む'}
-          </button>
-          <button
-            onClick={handleCleanupDeparted}
-            disabled={cleaningDeparted}
-            title="Discordサーバーから抜けた退会者の個別部屋を検知して安全に削除します"
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 disabled:opacity-50 transition cursor-pointer"
-          >
-            <ShieldAlert className={`h-3.5 w-3.5 ${cleaningDeparted ? 'animate-spin' : ''}`} />
-            {cleaningDeparted ? '退出者確認中...' : '退出者の部屋を整理'}
-          </button>
-          <button onClick={load} disabled={loading} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-border bg-black/5 text-foreground hover:bg-black/10 disabled:opacity-50 transition cursor-pointer">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> 更新
-          </button>
+        {/* 操作グループ: 日常／取込・同期／一括・危険（UX改善第2弾） */}
+        <div className="flex items-stretch gap-2 flex-wrap">
+          <fieldset className="rounded-xl border border-border bg-black/2 px-2.5 pb-2.5 pt-1">
+            <legend className="px-1 text-[11px] font-black tracking-wide text-muted-strong">日常</legend>
+            <button onClick={load} disabled={loading} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-border bg-black/5 text-foreground hover:bg-black/10 disabled:opacity-50 transition cursor-pointer whitespace-nowrap">
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> 更新
+            </button>
+          </fieldset>
+          <fieldset className="rounded-xl border border-border bg-black/2 px-2.5 pb-2.5 pt-1">
+            <legend className="px-1 text-[11px] font-black tracking-wide text-muted-strong">取込・同期</legend>
+            <button
+              onClick={handleProcessIntros}
+              disabled={processingIntros}
+              title="#📝自己紹介の未処理投稿を今すぐチェックし、名簿登録・ロール付与・個別案内チャンネルを作成します"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-50 transition cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus className={`h-3.5 w-3.5 ${processingIntros ? 'animate-pulse' : ''}`} />
+              {processingIntros ? '取り込み中...' : '📝 自己紹介を取り込む'}
+            </button>
+          </fieldset>
+          <fieldset className="rounded-xl border border-danger-edge-soft bg-danger-100/40 px-2.5 pb-2.5 pt-1">
+            <legend className="px-1 text-[11px] font-black tracking-wide text-danger-700">一括・危険</legend>
+            <button
+              onClick={handleCleanupDeparted}
+              disabled={cleaningDeparted}
+              title="Discordサーバーから抜けた退会者の個別部屋を検知して安全に削除します。実行前に確認ダイアログを表示します。"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-danger-edge bg-danger-100 text-danger-700 hover:bg-danger-200 disabled:opacity-50 transition cursor-pointer whitespace-nowrap"
+            >
+              <ShieldAlert className={`h-3.5 w-3.5 ${cleaningDeparted ? 'animate-spin' : ''}`} />
+              {cleaningDeparted ? '退出者確認中...' : `退出者の部屋を整理（全${rows.length}件を走査）`}
+            </button>
+          </fieldset>
         </div>
       </div>
 

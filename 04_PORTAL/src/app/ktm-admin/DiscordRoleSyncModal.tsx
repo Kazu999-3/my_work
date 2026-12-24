@@ -31,7 +31,7 @@ interface SyncSummary {
   details: Array<{ name: string; tier: string; changed: boolean; error?: string }>;
 }
 
-export default function DiscordRoleSyncModal({ onClose }: { onClose: () => void }) {
+export default function DiscordRoleSyncModal({ onClose, playerCount = 0 }: { onClose: () => void; playerCount?: number }) {
   const [config, setConfig] = useState<RoleSyncConfig | null>(null);
   const [definitions, setDefinitions] = useState<Record<string, RoleDefinition>>({});
   const [playstyleDefinitions, setPlaystyleDefinitions] = useState<Record<string, RoleDefinition>>({});
@@ -76,7 +76,7 @@ export default function DiscordRoleSyncModal({ onClose }: { onClose: () => void 
 
   // 1. ロール自動セットアップ
   const handleSetup = async () => {
-    if (!confirm("Discordサーバー上に5種類のロール（初参加・ライト・常連・経験者・復帰勢）を自動作成し、IDを登録します。実行しますか？\n※既に同名ロールが存在する場合はそのIDを再利用します。")) {
+    if (!confirm("Discordサーバー上に11種類のロール（参加歴5種：初参加・ライト・常連・経験者・復帰勢／プレイスタイル等6種）を自動作成し、IDを登録します。実行しますか？\n※既に同名ロールが存在する場合はそのIDを再利用します。")) {
       return;
     }
     setActing(true);
@@ -104,7 +104,7 @@ export default function DiscordRoleSyncModal({ onClose }: { onClose: () => void 
 
   // 2. 全員一括同期
   const handleSyncAll = async () => {
-    if (!confirm("全登録プレイヤーの戦績（試合数・最終参加日）を走査し、現在のDiscordロールを一括更新します。実行しますか？")) {
+    if (!confirm(`対象は名簿の全${playerCount}名です。戦績（試合数・最終参加日）を走査し、現在のDiscordロールを一括更新します。実行しますか？`)) {
       return;
     }
     setActing(true);
@@ -181,27 +181,30 @@ export default function DiscordRoleSyncModal({ onClose }: { onClose: () => void 
             </div>
           )}
 
-          {/* クイックアクション */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              onClick={handleSetup}
-              disabled={acting || loading}
-              className="flex items-center justify-center gap-2 px-4 py-3 bg-[#5865F2] hover:bg-[#4752c4] text-white rounded-xl font-bold shadow-sm transition disabled:opacity-50 text-xs"
-            >
-              <Sparkles className="h-4 w-4" />
-              {acting ? "処理中..." : "✨ 11種類のロールを自動作成"}
-            </button>
+          {/* クイックアクション（一括・危険: 赤系＋対象表示＋確認ダイアログ必須） */}
+          <fieldset className="rounded-xl border border-danger-edge-soft bg-danger-100/40 px-3 pb-3 pt-1.5">
+            <legend className="px-1 text-[11px] font-black tracking-wide text-danger-700">一括・危険（対象を確認してから実行）</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={handleSetup}
+                disabled={acting || loading}
+                className="flex items-center justify-center gap-2 px-4 py-3 bg-danger-100 hover:bg-danger-200 text-danger-700 border border-danger-edge rounded-xl font-bold shadow-sm transition disabled:opacity-50 text-xs whitespace-nowrap"
+              >
+                <Sparkles className="h-4 w-4" />
+                {acting ? "処理中..." : "✨ 11種類のロールを自動作成"}
+              </button>
 
-            <button
-              onClick={handleSyncAll}
-              disabled={acting || loading || !config?.roles?.regular}
-              className="flex items-center justify-center gap-2 px-4 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold shadow-sm transition disabled:opacity-50 text-xs"
-              title={!config?.roles?.regular ? "先にロールを作成してください" : ""}
-            >
-              <RefreshCw className={`h-4 w-4 ${acting ? "animate-spin" : ""}`} />
-              {acting ? "同期実行中..." : "🔄 全員のロールを一括同期"}
-            </button>
-          </div>
+              <button
+                onClick={handleSyncAll}
+                disabled={acting || loading || !config?.roles?.regular}
+                className="flex items-center justify-center gap-2 px-4 py-3 bg-danger-100 hover:bg-danger-200 text-danger-700 border border-danger-edge rounded-xl font-bold shadow-sm transition disabled:opacity-50 text-xs whitespace-nowrap"
+                title={!config?.roles?.regular ? "先にロールを作成してください" : ""}
+              >
+                <RefreshCw className={`h-4 w-4 ${acting ? "animate-spin" : ""}`} />
+                {acting ? "同期実行中..." : `🔄 全員のロールを一括同期（対象${playerCount}名）`}
+              </button>
+            </div>
+          </fieldset>
 
           {/* ロール設定カード一覧 */}
           <div className="space-y-4">

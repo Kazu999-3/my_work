@@ -6,9 +6,12 @@ export interface PlayerStat {
   raw_ocr_name?: string; // OCRが抽出した元の名前（学習用）
   team: 'BLUE' | 'RED';
   currentRole: Role;
-  kills: number;
-  deaths: number;
-  assists: number;
+  /** K/D/A は「未入力（空欄 ''）」と「本当に0」を区別する。保存時は空欄を0として送る */
+  kills: number | '';
+  deaths: number | '';
+  assists: number | '';
+  /** OCRで反映された項目名（'name' | 'champion_name' | 'kills' 等）。色付けして保存前確認を促す。手で直すと外れる */
+  ocr_filled_fields?: string[];
   vision: number;
   champion_name: string;
   damage_dealt: number;

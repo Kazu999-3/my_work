@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpDown, RefreshCw, Shield, TrendingUp } from "lucide-react";
+import { ArrowLeft, RefreshCw, Search, Shield, TrendingUp, X } from "lucide-react";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { Spinner, SkeletonList } from "../../../components/Feedback";
 import { LaneBadge } from "../../balancer/_parts/helpers";
@@ -39,6 +39,7 @@ export default function WeeklyStatsAdminPage() {
   const [data, setData] = useState<WeeklyStatsResponse | null>(null);
   const [sortBy, setSortBy] = useState<WeeklySortKey>("mmr_delta_desc");
   const [periodDays, setPeriodDays] = useState<PeriodDays>(7);
+  const [nameQuery, setNameQuery] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/verify", { method: "POST", credentials: "include" })
@@ -73,13 +74,21 @@ export default function WeeklyStatsAdminPage() {
     }
   }, [authLoading, isAdmin, periodDays]);
 
+  const periodLabel =
+    PERIOD_OPTIONS.find((opt) => opt.days === periodDays)?.label ?? `${periodDays}日間`;
+  const trimmedQuery = nameQuery.trim().toLowerCase();
+
+  // 期間内の出場者（名前検索の分母）と、検索・並び替え後の表示対象を分ける
+  const periodMembers = useMemo(
+    () => (data?.members ?? []).filter((m) => m.hasData),
+    [data]
+  );
   const sortedMembers = useMemo(() => {
-    if (!data?.members) return [];
-    return sortWeeklyMemberStats(
-      data.members.filter((m) => m.hasData),
-      sortBy
-    );
-  }, [data, sortBy]);
+    const filtered = trimmedQuery
+      ? periodMembers.filter((m) => m.name.toLowerCase().includes(trimmedQuery))
+      : periodMembers;
+    return sortWeeklyMemberStats(filtered, sortBy);
+  }, [periodMembers, sortBy, trimmedQuery]);
 
   if (authLoading) {
     return (
@@ -121,59 +130,80 @@ export default function WeeklyStatsAdminPage() {
           </Link>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <TrendingUp className="w-6 h-6 text-primary-500" />
-            直近{data?.periodDays ?? periodDays}日間のメンバー成績・MMR増減
+            直近{periodLabel}（{periodDays}日間）のメンバー成績・MMR増減
           </h1>
           {data && (
             <p className="text-xs text-foreground-muted">
-              対象メンバー: {sortedMembers.length}名（直近{data.periodDays}日間の出場あり）
+              {trimmedQuery
+                ? `「${nameQuery.trim()}」の検索結果: ${sortedMembers.length}名（直近${periodLabel}の出場者${periodMembers.length}名中）`
+                : `対象メンバー: ${sortedMembers.length}名（直近${periodLabel}の出場あり）`}
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
-            {PERIOD_OPTIONS.map((opt) => (
-              <button
-                key={opt.days}
-                type="button"
-                onClick={() => setPeriodDays(opt.days)}
-                disabled={loading}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors disabled:opacity-50 ${
-                  periodDays === opt.days
-                    ? "bg-primary-600 text-white"
-                    : "text-foreground-muted hover:text-foreground"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          {/* 期間切替: 下線タブ */}
+          <div>
+            <span className="block text-[11px] font-medium text-foreground-muted mb-1">集計期間</span>
+            <div role="tablist" aria-label="集計期間" className="flex border-b border-border">
+              {PERIOD_OPTIONS.map((opt) => (
+                <button
+                  key={opt.days}
+                  type="button"
+                  role="tab"
+                  aria-selected={periodDays === opt.days}
+                  onClick={() => setPeriodDays(opt.days)}
+                  disabled={loading}
+                  className={`px-3 py-1.5 -mb-px text-xs font-medium border-b-2 transition-colors disabled:opacity-50 ${
+                    periodDays === opt.days
+                      ? "border-primary-600 text-primary-600 font-bold"
+                      : "border-transparent text-foreground-muted hover:text-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
-            <button
-              type="button"
-              onClick={() => setSortBy("mmr_delta_desc")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-colors ${
-                sortBy === "mmr_delta_desc"
-                  ? "bg-primary-600 text-white"
-                  : "text-foreground-muted hover:text-foreground"
-              }`}
+
+          {/* 並び替え: プルダウン（期間タブとデザインを分離） */}
+          <label className="block">
+            <span className="block text-[11px] font-medium text-foreground-muted mb-1">並び替え</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as WeeklySortKey)}
+              className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-foreground focus:outline-none focus:border-primary-500 cursor-pointer"
             >
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              MMR増減の大きい順
-            </button>
-            <button
-              type="button"
-              onClick={() => setSortBy("games_desc")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-colors ${
-                sortBy === "games_desc"
-                  ? "bg-primary-600 text-white"
-                  : "text-foreground-muted hover:text-foreground"
-              }`}
-            >
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              試合数の多い順
-            </button>
-          </div>
+              <option value="mmr_delta_desc">MMR増減の大きい順</option>
+              <option value="games_desc">試合数の多い順</option>
+            </select>
+          </label>
+
+          {/* 名前検索 */}
+          <label className="block">
+            <span className="block text-[11px] font-medium text-foreground-muted mb-1">名前検索</span>
+            <span className="relative block">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-foreground-muted pointer-events-none" />
+              <input
+                type="search"
+                value={nameQuery}
+                onChange={(e) => setNameQuery(e.target.value)}
+                placeholder="メンバー名で絞り込み"
+                aria-label="メンバー名で検索"
+                className="w-44 pl-8 pr-7 py-1.5 rounded-lg border border-border bg-surface text-xs text-foreground placeholder:text-foreground-muted focus:outline-none focus:border-primary-500"
+              />
+              {nameQuery && (
+                <button
+                  type="button"
+                  onClick={() => setNameQuery("")}
+                  aria-label="名前検索をクリア"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-foreground-muted hover:text-foreground"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </span>
+          </label>
 
           <button
             type="button"
@@ -202,7 +232,9 @@ export default function WeeklyStatsAdminPage() {
           </div>
         ) : sortedMembers.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface py-8 text-center text-foreground-muted text-sm">
-            メンバーが見つかりません
+            {trimmedQuery
+              ? `「${nameQuery.trim()}」に一致するメンバーが見つかりません`
+              : "メンバーが見つかりません"}
           </div>
         ) : (
           sortedMembers.map((m) => {
@@ -282,7 +314,9 @@ export default function WeeklyStatsAdminPage() {
             ) : sortedMembers.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-foreground-muted">
-                  メンバーが見つかりません
+                  {trimmedQuery
+                    ? `「${nameQuery.trim()}」に一致するメンバーが見つかりません`
+                    : "メンバーが見つかりません"}
                 </td>
               </tr>
             ) : (

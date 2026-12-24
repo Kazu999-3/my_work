@@ -126,13 +126,16 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
               canBalance ? 'bg-success-100 border-success-edge/60 text-success-700 shadow-[0_0_12px_rgba(16,185,129,0.15)]' : 'bg-primary-100 border-primary-edge/60 text-primary-700'
             }`}>
               <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${canBalance ? 'bg-success-400' : 'bg-primary-400 animate-pulse'}`}></span>
-              <span className="text-xs">参加</span>
-              <span className={`text-2xl font-black leading-none ${canBalance ? 'text-success-700' : 'text-primary-700'}`}>{activeCount}</span>
-              <span className="text-xs opacity-60">人</span>
+              {/* 参加状況は圧縮表記にせず「参加希望／出場／待機」に分解して表示する（UX改善第2弾） */}
+              <span className="text-xs">参加希望 <span className={`text-2xl font-black leading-none ${canBalance ? 'text-success-700' : 'text-primary-700'}`}>{activeCount}</span>名</span>
+              <span className="text-xs opacity-60">／</span>
+              <span className="text-xs">出場 <span className="text-lg font-black leading-none">{Math.min(activeCount, 10)}</span>名</span>
+              <span className="text-xs opacity-60">／</span>
+              <span className="text-xs">待機 <span className="text-lg font-black leading-none">{Math.max(activeCount - 10, 0)}</span>名</span>
               {activeCount === 10 ? (
                 <span className="text-xs text-success-700 font-black border-l border-success-edge pl-2">✅ 準備完了！</span>
               ) : activeCount > 10 ? (
-                <span className="text-xs text-success-700 font-black border-l border-success-edge pl-2">✅ 実行可（待機 {activeCount - 10}名）</span>
+                <span className="text-xs text-success-700 font-black border-l border-success-edge pl-2">✅ 実行可</span>
               ) : (
                 <span className="text-xs text-primary-700 font-bold border-l border-primary-edge pl-2">あと {10 - activeCount} 人必要</span>
               )}
@@ -151,6 +154,20 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
               <span className="text-xl font-black text-faint">{inactiveCount}</span>
               <span className="text-xs opacity-60">人</span>
             </div>
+
+            {/* 待機の決め方（実装: /api/balancer の選抜。固定・初参加を最優先し、
+                fair=待機優先度Pity順→同点ランダム / low・high=MMR順） */}
+            {activeCount > 10 && (
+              <p className="w-full text-[11px] text-muted-strong font-medium">
+                待機の決め方: 通常のチーム分けでは固定メンバーと初参加の方を優先して出場枠に入れ、残りは
+                {selectionMode === 'low'
+                  ? 'MMRの低い順（「出る人: 低レート優先」選択中）'
+                  : selectionMode === 'high'
+                    ? 'MMRの高い順（「出る人: 高レート優先」選択中）'
+                    : '待機優先度（前回待機した人ほど優先、同点の場合はランダム）順'}
+                に選出します。待機になった人には次回優先されるポイントが付きます。
+              </p>
+            )}
 
             {/* 🏆 BO3 シリーズ進行状況バナー (アクティブ時) */}
             {bo3State && (
@@ -242,7 +259,7 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
               {selectedTable && (
                 <span className="text-xs font-black px-3 py-2 rounded-lg bg-primary-100 text-primary-700 border border-primary-edge-soft flex items-center gap-1.5">
                   {selectedTable.label}でチーム分け
-                  <button onClick={() => setSelectedTable(null)} className="text-primary-700/70 hover:text-foreground">✕</button>
+                  <button onClick={() => setSelectedTable(null)} className="text-primary-700/70 hover:text-foreground min-h-[44px] px-2 font-bold cursor-pointer" title="卓の選択を解除">✕ 解除</button>
                 </span>
               )}
 

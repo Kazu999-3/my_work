@@ -29,25 +29,37 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
             }
             handleRunAnalysis();
           }}
-          className="flex flex-col md:flex-row items-stretch md:items-center gap-3"
+          className="flex flex-col md:flex-row items-stretch md:items-end gap-3"
         >
-          <div className="relative flex-1">
+          <div className="flex-1 space-y-1">
+            {/* 入力後も残る常時ラベル＋入力例・用語説明（プレースホルダーだけに頼らない） */}
+            <label htmlFor="analyzer-riot-id" className="block text-[11px] font-black text-foreground">
+              Riot ID（名前#タグ）
+            </label>
+            <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-faint">
               <Search size={16} />
             </div>
             <input
+              id="analyzer-riot-id"
               type="text"
               value={summonerInput}
               onChange={(e) => setSummonerInput(e.target.value)}
-              placeholder="サモナー名#タグ (例: Kazurin#4036, yukizo#7867)"
+              placeholder="例：名前#JP1"
+              aria-describedby="analyzer-riot-id-help"
               className="w-full pl-10 pr-3 py-2.5 bg-background border border-border rounded-2xl text-xs font-bold text-foreground placeholder:text-faint focus:outline-none focus:border-primary-edge-strong focus:bg-surface transition"
             />
+            </div>
+            <p id="analyzer-riot-id-help" className="text-[11px] text-faint font-medium">
+              入力例：名前#JP1（「#」の前が名前、後ろがタグ。タグを省略するとJP1として検索します）
+            </p>
           </div>
 
           {/* 目標ランクセレクター */}
           <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-2xl border border-border shrink-0">
-            <span className="text-[11px] font-bold text-faint">目標:</span>
+            <label htmlFor="analyzer-target-tier" className="text-[11px] font-bold text-faint">目標ランク:</label>
             <select
+              id="analyzer-target-tier"
               value={targetTier}
               onChange={(e) => {
                 setTargetTier(e.target.value);
@@ -71,12 +83,12 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
             {loading ? (
               <>
                 <RefreshCw size={13} className="animate-spin" />
-                <span>実測解析中...</span>
+                <span>分析中...</span>
               </>
             ) : (
               <>
                 <Sparkles size={13} />
-                <span>⚡ 実行</span>
+                <span>⚡ 分析する</span>
               </>
             )}
           </button>

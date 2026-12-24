@@ -59,9 +59,9 @@ function CustomRecordPageContent() {
           name: '',
           team,
           currentRole: role,
-          kills: 0,
-          deaths: 0,
-          assists: 0,
+          kills: '',
+          deaths: '',
+          assists: '',
           vision: 0,
           champion_name: '',
           damage_dealt: 0,
@@ -79,6 +79,8 @@ function CustomRecordPageContent() {
   const {
     analyzing,
     isDragging,
+    ocrApplied,
+    clearOcrApplied,
     handleImageUpload,
     handleDragOver,
     handleDragLeave,
@@ -118,10 +120,18 @@ function CustomRecordPageContent() {
       const next = [...prev];
       const target = { ...next[index] };
 
-      if (['kills', 'deaths', 'assists', 'vision', 'damage_dealt', 'damage_taken', 'heal_shield', 'objective_damage', 'cs', 'gold', 'penta_kills'].includes(field)) {
+      if (['kills', 'deaths', 'assists'].includes(field)) {
+        // 空欄は「未入力」のまま保持（保存時に0として送る）。0を入力したら0として保持
+        (target as any)[field] = value === '' ? '' : Number(value) || 0;
+      } else if (['vision', 'damage_dealt', 'damage_taken', 'heal_shield', 'objective_damage', 'cs', 'gold', 'penta_kills'].includes(field)) {
         (target as any)[field] = Number(value) || 0;
       } else {
         (target as any)[field] = value;
+      }
+
+      // 手で直した項目はOCR反映の色付けを外す
+      if (target.ocr_filled_fields?.includes(field)) {
+        target.ocr_filled_fields = target.ocr_filled_fields.filter((f) => f !== field);
       }
 
       // OCR修正の自動学習
@@ -174,9 +184,9 @@ function CustomRecordPageContent() {
           name: pb ? pb.name : '',
           team: 'BLUE',
           currentRole: role,
-          kills: 0,
-          deaths: 0,
-          assists: 0,
+          kills: '',
+          deaths: '',
+          assists: '',
           vision: 0,
           champion_name: '',
           damage_dealt: 0,
@@ -192,9 +202,9 @@ function CustomRecordPageContent() {
           name: pr ? pr.name : '',
           team: 'RED',
           currentRole: role,
-          kills: 0,
-          deaths: 0,
-          assists: 0,
+          kills: '',
+          deaths: '',
+          assists: '',
           vision: 0,
           champion_name: '',
           damage_dealt: 0,
@@ -258,6 +268,7 @@ function CustomRecordPageContent() {
       return next;
     });
     setWinningTeam((prev) => (prev === 'BLUE' ? 'RED' : prev === 'RED' ? 'BLUE' : null));
+    clearOcrApplied('winner');
     setMessage({ type: 'success', text: '🔁 BLUE陣営とRED陣営を反転しました！' });
   };
 
@@ -315,9 +326,9 @@ function CustomRecordPageContent() {
             name: s.name,
             team: s.team,
             role: s.currentRole,
-            kills: s.kills,
-            deaths: s.deaths,
-            assists: s.assists,
+            kills: Number(s.kills) || 0,
+            deaths: Number(s.deaths) || 0,
+            assists: Number(s.assists) || 0,
             vision_score: s.vision,
             champion_name: s.champion_name,
             damage_dealt: s.damage_dealt,
@@ -386,15 +397,26 @@ function CustomRecordPageContent() {
 
         {/* ヘッダー */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <h1 className="text-2xl md:text-3xl font-extrabold text-foreground flex items-center gap-3">
-            <Trophy className="h-7 w-7 md:h-8 md:w-8 text-success-600" />
-            カスタム試合を手動記録
-          </h1>
+          <div>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-foreground flex items-center gap-3">
+              <Trophy className="h-7 w-7 md:h-8 md:w-8 text-success-600" />
+              カスタム試合を手動記録
+            </h1>
+            <p className="text-xs font-bold text-muted-strong mt-1.5">
+              <span className="text-danger-600 dark:text-danger-400">必須: 勝者・プレイヤー10名</span>
+              <span className="mx-1.5 opacity-50">／</span>
+              任意: チャンピオン・K/D/A・試合時間など（K/D/Aの空欄は0として保存されます）
+            </p>
+            <p className="text-xs font-bold text-muted-strong mt-0.5">
+              <span className="inline-block w-3 h-3 rounded-sm bg-amber-100 dark:bg-amber-950/40 border border-amber-400 align-[-2px] mr-1" />
+              黄色の項目はスクショOCRで反映された箇所です。保存前に内容を確認してください（手で直すと色が外れます）。
+            </p>
+          </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={handleSwapTeams}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover text-foreground-soft font-bold text-xs border border-border transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover text-foreground-soft font-bold text-xs border border-border transition cursor-pointer"
               title="Blue側5人とRed側5人のプレイヤー・スコア・勝敗選択を丸ごと反転します"
             >
               <ArrowLeftRight className="h-3.5 w-3.5 text-primary-600" />
@@ -403,7 +425,7 @@ function CustomRecordPageContent() {
             <button
               type="button"
               onClick={handleRestoreCachedBalancer}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
               title="直前にバランサーで決定した10人の編成を一括自動入力します"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -464,7 +486,7 @@ function CustomRecordPageContent() {
                   💡 対戦後リザルト画面のほか、インゲーム観戦スコアボード（TAB画面）のスクショもそのまま貼り付け可能です
                 </p>
                 <p className="text-[10px] text-muted-strong mt-1">
-                  ※ スクショから読み取れない項目（視界スコア・詳細ダメージ等）は未入力（0）のまま記録されます。試合識別用の試合IDは保存時に自動発行されます。
+                  ※ スクショから読み取れない項目は空欄のままになり、保存時に0として記録されます。OCRで反映された項目は黄色で表示されます。試合識別用の試合IDは保存時に自動発行されます。
                 </p>
               </div>
             )}
@@ -495,13 +517,29 @@ function CustomRecordPageContent() {
           {/* 試合結果コントロール（勝敗・時間・最終戦・送信） */}
           <MatchSummaryControls
             winningTeam={winningTeam}
-            onSelectWinningTeam={setWinningTeam}
+            onSelectWinningTeam={(team) => {
+              setWinningTeam(team);
+              clearOcrApplied('winner');
+            }}
             durationText={durationText}
-            onChangeDurationText={setDurationText}
+            onChangeDurationText={(text) => {
+              setDurationText(text);
+              clearOcrApplied('duration');
+            }}
             isFinalMatch={isFinalMatch}
             onChangeIsFinalMatch={setIsFinalMatch}
             submitting={submitting}
             missingNamesCount={stats.filter((s) => !s.name?.trim()).length}
+            enteredCount={stats.filter((s) => s.name?.trim()).length}
+            blueKills={stats.filter((s) => s.team === 'BLUE').reduce((sum, s) => sum + (Number(s.kills) || 0), 0)}
+            redKills={stats.filter((s) => s.team === 'RED').reduce((sum, s) => sum + (Number(s.kills) || 0), 0)}
+            kdaMissingCount={stats.filter((s) => s.kills === '' || s.deaths === '' || s.assists === '').length}
+            duplicateCount={(() => {
+              const names = stats.map((s) => s.name?.trim()).filter(Boolean) as string[];
+              return names.length - new Set(names).size;
+            })()}
+            ocrWinnerApplied={ocrApplied.winner}
+            ocrDurationApplied={ocrApplied.duration}
             onSubmit={handleSubmit}
           />
         </div>

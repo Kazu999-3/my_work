@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from '../../components/Toaster';
-import { History, Swords, Trophy, Calendar, RefreshCw, Edit, Trash2, Search, AlertCircle, X, Target, GripVertical, PartyPopper } from 'lucide-react';
+import { History, Swords, Trophy, Calendar, RefreshCw, Edit, Trash2, Search, AlertCircle, X, Target, GripVertical, PartyPopper, MoreVertical } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getItemIcon, getSummonerSpellIcon } from '../../lib/ddragonClient';
@@ -220,6 +220,8 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
   }, []);
 
   const [togglingMatchId, setTogglingMatchId] = useState<string | null>(null);
+  // 削除は編集と隣接させず、このメニュー内へ移す（UX改善第2弾）
+  const [openMenuMatchId, setOpenMenuMatchId] = useState<string | null>(null);
 
   const handleToggleMatchType = async (match: Match) => {
     const isCurrentlyEvent = isEventMatch(match);
@@ -253,8 +255,9 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
     }
   };
 
-  const handleDeleteMatch = async (matchId: string) => {
-    if (!confirm(`本当にこの試合 (Match #${matchId}) を削除しますか？\n(※削除後、自動でMMRが再計算されます)`)) return;
+  const handleDeleteMatch = async (match: Match) => {
+    const matchId = match.id;
+    if (!confirm(`本当にこの試合 (Match #${matchId}／参加${match.participants.length}名の記録) を削除しますか？\n(※削除後、自動でMMRが再計算されます)`)) return;
     
     try {
       const res = await fetch(`/api/admin/match/${matchId}`, {
@@ -846,18 +849,43 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                         </button>
                         <button
                           onClick={() => { setTapSwapIndex(null); setEditingMatch(JSON.parse(JSON.stringify(match))); }}
-                          className="p-1.5 bg-black/10 hover:bg-black/20 border border-border text-primary-600 rounded-lg transition cursor-pointer"
+                          className="px-2 py-1 bg-black/10 hover:bg-black/20 border border-border text-primary-600 rounded-lg transition cursor-pointer flex items-center gap-1 text-[11px] font-bold whitespace-nowrap"
                           title="試合履歴を編集"
                         >
                           <Edit className="h-3.5 w-3.5" />
+                          <span>編集</span>
                         </button>
-                        <button
-                          onClick={() => handleDeleteMatch(match.id)}
-                          className="p-1.5 bg-black/10 hover:bg-danger-100 border border-border text-danger-600 rounded-lg transition cursor-pointer"
-                          title="試合履歴を削除"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {/* 削除は編集と隣接させずメニュー内へ（誤タップ防止） */}
+                        <div className="relative">
+                          <button
+                            onClick={() => setOpenMenuMatchId(openMenuMatchId === match.id ? null : match.id)}
+                            className="px-2 py-1 bg-black/10 hover:bg-black/20 border border-border text-faint hover:text-foreground rounded-lg transition cursor-pointer flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap"
+                            title="その他の操作（削除など）"
+                            aria-haspopup="menu"
+                            aria-expanded={openMenuMatchId === match.id}
+                          >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                            <span>メニュー</span>
+                          </button>
+                          {openMenuMatchId === match.id && (
+                            <div role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[180px] rounded-xl border border-danger-edge-soft bg-surface shadow-2xl p-1.5 space-y-1">
+                              <button
+                                onClick={() => { setOpenMenuMatchId(null); handleDeleteMatch(match); }}
+                                className="w-full px-2.5 py-2 bg-danger-100 hover:bg-danger-200 border border-danger-edge text-danger-700 rounded-lg transition cursor-pointer flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"
+                                title="試合履歴を削除（実行前に確認ダイアログを表示します）"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>この試合を削除（参加{match.participants.length}名）</span>
+                              </button>
+                              <button
+                                onClick={() => setOpenMenuMatchId(null)}
+                                className="w-full px-2.5 py-1.5 hover:bg-black/5 text-muted-strong rounded-lg transition cursor-pointer text-xs font-bold whitespace-nowrap"
+                              >
+                                閉じる
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
 

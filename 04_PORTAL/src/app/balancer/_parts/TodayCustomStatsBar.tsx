@@ -80,10 +80,10 @@ export default function TodayCustomStatsBar({ currentUserName }: { currentUserNa
             type="button"
             onClick={fetchTodayStats}
             disabled={loading}
-            className="p-1 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition cursor-pointer"
+            className="px-2 min-h-[44px] rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition cursor-pointer inline-flex items-center gap-1 text-[11px] font-bold"
             title="本日の戦績を更新"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />更新
           </button>
           {stats.length > 0 && (
             <button

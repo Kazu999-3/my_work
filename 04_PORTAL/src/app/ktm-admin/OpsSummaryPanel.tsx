@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RefreshCw, Users, TrendingUp, AlertCircle, ChevronDown, MessageCircle, BarChart2, CheckCircle2 } from "lucide-react";
 
 // 管理画面「運営」タブ（2026-10-20）。Bot の定期実行の記録・週ごとの数字・最高ランクとメインレーンの分布。
@@ -60,6 +60,15 @@ function statusBadge(r: Run) {
   if (action === 'posted') return { text: '投稿', cls: 'bg-success-100 text-success-700 border-success-edge' };
   if (action === 'skipped') return { text: '飛ばした', cls: 'bg-black/5 text-muted-strong border-border' };
   return { text: '完了', cls: 'bg-success-100 text-success-700 border-success-edge' };
+}
+
+/** 集計期間の統一表記（UX改善第2弾）: 全カード・セクションで「期間：〜」バッジに揃える */
+function PeriodBadge({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-700 font-bold whitespace-nowrap shrink-0">
+      期間：{children}
+    </span>
+  );
 }
 
 function Bars({ items, labelOf }: { items: { key: string; count: number }[]; labelOf?: (k: string) => string }) {
@@ -136,29 +145,42 @@ export default function OpsSummaryPanel() {
         <>
           {/* ① 【健康状態サマリー（今週の勢い）】 */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* カード1: 今週の活気 */}
+            {/* カード1: 今週の活気（0件なら1行に畳む） */}
+            {(latestWeek?.people ?? 0) === 0 && (latestWeek?.matches ?? 0) === 0 ? (
+              <div className="px-4 py-2.5 rounded-2xl bg-surface border border-border shadow-xs flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="font-black text-foreground flex items-center gap-1.5"><Users className="w-4 h-4 text-primary-600" /> 今週のアクティブ 0名</span>
+                <PeriodBadge>最新週{latestWeek ? `（${latestWeek.label}〜・月曜はじまり）` : ''}</PeriodBadge>
+                <span className="text-muted-strong">試合もまだありません（期間：直近60日に出た人は{data.distribution.active.total}名）</span>
+              </div>
+            ) : (
             <div className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-strong font-bold">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-strong font-bold">
                 <span className="flex items-center gap-1.5"><Users className="w-4 h-4 text-primary-600" /> 今週のアクティブ</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary-500/10 text-primary-700 font-bold">最新週</span>
+                <PeriodBadge>最新週{latestWeek ? `（${latestWeek.label}〜・月曜はじまり）` : ''}</PeriodBadge>
               </div>
               <div className="text-3xl font-black text-foreground pt-1">
                 {latestWeek?.people ?? 0} <span className="text-sm font-normal text-muted-strong">名参加</span>
               </div>
-              <div className="text-xs text-muted-strong flex items-center gap-2 pt-1 border-t border-border/40">
+              <div className="text-xs text-muted-strong flex flex-wrap items-center gap-2 pt-1 border-t border-border/40">
                 <span>試合数: <b className="text-foreground">{latestWeek?.matches ?? 0}</b> 試合</span>
                 <span className="text-faint">|</span>
-                <span>直近60日計: <b className="text-foreground">{data.distribution.active.total}</b> 名</span>
+                <span>期間：直近60日に出た人 <b className="text-foreground">{data.distribution.active.total}</b> 名</span>
               </div>
             </div>
+            )}
 
-            {/* カード2: 新規リピート定着率 */}
+            {/* カード2: 新規リピート定着率（初参加0名なら1行に畳む） */}
+            {(currentMonthly?.firstTime ?? 0) === 0 ? (
+              <div className="px-4 py-2.5 rounded-2xl bg-surface border border-border shadow-xs flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="font-black text-foreground flex items-center gap-1.5"><TrendingUp className="w-4 h-4 text-emerald-600" /> 新規定着率（2回目参加）</span>
+                <PeriodBadge>{currentMonth.replace('-', '年')}月に初参加した人</PeriodBadge>
+                <span className="text-muted-strong">初参加はまだ0名です</span>
+              </div>
+            ) : (
             <div className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-strong font-bold">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-strong font-bold">
                 <span className="flex items-center gap-1.5"><TrendingUp className="w-4 h-4 text-emerald-600" /> 新規定着率（2回目参加）</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${retentionPct >= 50 ? 'bg-emerald-500/10 text-emerald-700' : 'bg-primary-500/10 text-primary-700'}`}>
-                  {`${currentMonth.replace('-', '/')}月期`}
-                </span>
+                <PeriodBadge>{currentMonth.replace('-', '年')}月に初参加した人</PeriodBadge>
               </div>
               <div className="flex items-baseline justify-between pt-1">
                 <span className="text-3xl font-black text-emerald-600">{retentionPct}%</span>
@@ -170,40 +192,49 @@ export default function OpsSummaryPanel() {
                 <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${Math.min(retentionPct, 100)}%` }} />
               </div>
             </div>
+            )}
 
-            {/* カード3: 声かけ対象（来なくなった常連） */}
+            {/* カード3: 声かけ対象（来なくなった常連。0名なら1行に畳む） */}
+            {data.lapsed.length === 0 ? (
+              <div className="px-4 py-2.5 rounded-2xl bg-surface border border-border shadow-xs flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="font-black text-foreground flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-amber-600" /> 要フォロー常連 0名</span>
+                <PeriodBadge>30日以上未参加</PeriodBadge>
+                <span className="text-muted-strong">全員定期的に参加しています</span>
+              </div>
+            ) : (
             <div className="p-4 rounded-2xl bg-surface border border-border shadow-xs space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-strong font-bold">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-strong font-bold">
                 <span className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-amber-600" /> 要フォロー常連</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 font-bold">30日以上未参加</span>
+                <PeriodBadge>30日以上未参加</PeriodBadge>
               </div>
               <div className="text-3xl font-black text-amber-600 pt-1">
                 {data.lapsed.length} <span className="text-sm font-normal text-muted-strong">名</span>
               </div>
               <p className="text-[11px] text-muted-strong pt-1 border-t border-border/40 truncate">
-                {data.lapsed.length > 0 ? '個別案内で「ひさしぶりにどう？」を送信可能' : '全員定期的に参加しています'}
+                個別案内で「ひさしぶりにどう？」を送信可能
               </p>
             </div>
+            )}
           </div>
 
           {/* ② 【声かけ ＆ 参加者の動き（アクション）】 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* 来なくなった常連さんリスト */}
-            <section className="bg-surface border border-border rounded-2xl p-4 space-y-3 shadow-xs">
-              <div className="flex items-center justify-between">
+            <section className={`bg-surface border border-border rounded-2xl shadow-xs ${data.lapsed.length === 0 ? 'px-4 py-2.5' : 'p-4 space-y-3'}`}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
                   <span className="text-amber-500">⏳</span>
                   <span>最近顔を出していない常連さん（{data.lapsed.length}名）</span>
                 </h3>
+                <PeriodBadge>30日以上未参加</PeriodBadge>
+                {data.lapsed.length === 0 && <span className="text-xs text-muted-strong">現在、参加が途絶えている常連はいません</span>}
               </div>
-              <p className="text-xs text-muted-strong">
-                以前よく出ていたが30日以上空いているメンバーです。「個別案内」タブで定型文「ひさしぶりにどう？」を送って気軽に誘えます。
-              </p>
-              {data.lapsed.length === 0 ? (
-                <div className="text-xs text-muted-strong p-4 text-center border border-dashed border-border rounded-xl">
-                  現在、30日以上参加が途絶えている常連はいません。
-                </div>
-              ) : (
+              {data.lapsed.length > 0 && (
+                <p className="text-xs text-muted-strong">
+                  以前よく出ていたが30日以上空いているメンバーです。「個別案内」タブで定型文「ひさしぶりにどう？」を送って気軽に誘えます。
+                </p>
+              )}
+              {data.lapsed.length === 0 ? null : (
                 <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1">
                   {data.lapsed.map((p) => (
                     <span key={p.name} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-xl border border-border bg-black/3 shadow-2xs">
@@ -216,16 +247,16 @@ export default function OpsSummaryPanel() {
             </section>
 
             {/* カスタム募集の直近の動き */}
-            <section className="bg-surface border border-border rounded-2xl p-4 space-y-3 shadow-xs">
-              <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
-                <span>⚡</span>
-                <span>カスタム参加・辞退の動き（最新10件）</span>
-              </h3>
-              {data.recruitLogs.length === 0 ? (
-                <div className="text-xs text-muted-strong p-4 text-center border border-dashed border-border rounded-xl">
-                  記録がありません。
-                </div>
-              ) : (
+            <section className={`bg-surface border border-border rounded-2xl shadow-xs ${data.recruitLogs.length === 0 ? 'px-4 py-2.5' : 'p-4 space-y-3'}`}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
+                  <span>⚡</span>
+                  <span>カスタム参加・辞退の動き</span>
+                </h3>
+                <PeriodBadge>最新10件</PeriodBadge>
+                {data.recruitLogs.length === 0 && <span className="text-xs text-muted-strong">記録がありません</span>}
+              </div>
+              {data.recruitLogs.length === 0 ? null : (
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                   {data.recruitLogs.slice(0, 10).map((l) => {
                     const a = ACTION_LABELS[l.action] || { text: l.action, cls: 'bg-black/5 text-muted-strong border-border' };
@@ -248,18 +279,16 @@ export default function OpsSummaryPanel() {
           </div>
 
           {/* ②-1.5 【初参加1回きり・早期フォロー（14〜28日未参加）】 */}
-          <section className="bg-surface border border-border rounded-2xl p-4 space-y-2.5 shadow-xs">
-            <div className="flex items-center justify-between">
+          <section className={`bg-surface border border-border rounded-2xl shadow-xs ${!data.oneTimeFollowups || data.oneTimeFollowups.length === 0 ? 'px-4 py-2.5' : 'p-4 space-y-2.5'}`}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
                 <span>🌱</span>
-                <span>初参加1回きり・早期フォロー（{(data.oneTimeFollowups || []).length}名 / 14〜28日未参加）</span>
+                <span>初参加1回きり・早期フォロー（{(data.oneTimeFollowups || []).length}名）</span>
               </h3>
+              <PeriodBadge>14〜28日未参加</PeriodBadge>
+              {(!data.oneTimeFollowups || data.oneTimeFollowups.length === 0) && <span className="text-xs text-muted-strong">現在、該当メンバーはいません</span>}
             </div>
-            {!data.oneTimeFollowups || data.oneTimeFollowups.length === 0 ? (
-              <div className="text-xs text-muted-strong p-3 text-center border border-dashed border-border rounded-xl">
-                現在、14〜28日空いている初参加1回きりのメンバーはいません。
-              </div>
-            ) : (
+            {!data.oneTimeFollowups || data.oneTimeFollowups.length === 0 ? null : (
               <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
                 {data.oneTimeFollowups.map((p) => (
                   <span key={p.name} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-xl border border-border bg-black/3 shadow-2xs">
@@ -272,12 +301,14 @@ export default function OpsSummaryPanel() {
           </section>
 
           {/* ②-2 【合同卓繰り上げ参加者・4週間以内再参加フォロー】 */}
-          <section className="bg-surface border border-border rounded-2xl p-4 space-y-3 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <section className={`bg-surface border border-border rounded-2xl shadow-xs ${!data.combinedPromotions || data.combinedPromotions.items.length === 0 ? 'px-4 py-2.5' : 'p-4 space-y-3'}`}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="text-sm font-black text-foreground flex items-center gap-1.5">
                 <span>🛡️</span>
-                <span>合同卓繰り上げ参加者（4週間以内の再参加追跡）</span>
+                <span>合同卓繰り上げ参加者</span>
               </h3>
+              <PeriodBadge>繰上後4週間以内の再参加</PeriodBadge>
+              {(!data.combinedPromotions || data.combinedPromotions.items.length === 0) && <span className="text-xs text-muted-strong">まだ繰り上げ参加記録がありません</span>}
               {data.combinedPromotions && data.combinedPromotions.total > 0 && (
                 <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                   data.combinedPromotions.retentionPct >= 50
@@ -288,11 +319,7 @@ export default function OpsSummaryPanel() {
                 </span>
               )}
             </div>
-            {!data.combinedPromotions || data.combinedPromotions.items.length === 0 ? (
-              <div className="text-xs text-muted-strong p-4 text-center border border-dashed border-border rounded-xl">
-                まだ合同卓（上位ベース）への繰り上げ参加記録がありません。
-              </div>
-            ) : (
+            {!data.combinedPromotions || data.combinedPromotions.items.length === 0 ? null : (
               <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                 {data.combinedPromotions.items.map((item) => (
                   <div key={item.id} className="flex items-center justify-between text-xs p-2 rounded-lg border border-border/60 bg-black/2 gap-2">
@@ -340,9 +367,13 @@ export default function OpsSummaryPanel() {
             {showDetailSection && (
               <div className="space-y-6 pt-4 animate-fade-in">
                 {/* 最高ランクとメインレーンの分布 */}
-                <section className="bg-surface border border-border rounded-2xl p-4 space-y-4 shadow-xs">
+                <section className={`bg-surface border border-border rounded-2xl shadow-xs ${dist && dist.total === 0 ? 'px-4 py-2.5' : 'p-4 space-y-4'}`}>
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <h3 className="text-sm font-black text-foreground">最高ランクとメインレーンの分布</h3>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h3 className="text-sm font-black text-foreground">最高ランクとメインレーンの分布</h3>
+                      <PeriodBadge>{scope === 'active' ? '直近60日に出た人' : '名簿全員（全期間）'}</PeriodBadge>
+                      {dist && dist.total === 0 && <span className="text-xs text-muted-strong">対象は0名です</span>}
+                    </div>
                     <div className="flex gap-1 text-xs">
                       <button onClick={() => setScope('active')} className={`px-2.5 py-1 rounded-full border cursor-pointer ${scope === 'active' ? 'bg-primary-500 text-white border-primary-edge-strong font-bold' : 'border-border hover:bg-black/5'}`}>
                         直近60日に出た人（{data.distribution.active.total}名）
@@ -352,7 +383,7 @@ export default function OpsSummaryPanel() {
                       </button>
                     </div>
                   </div>
-                  {dist && (
+                  {dist && dist.total > 0 && (
                     <div className="grid gap-5 md:grid-cols-2">
                       <div className="space-y-2">
                         <div className="text-xs font-bold text-muted-strong">最高ランク</div>
@@ -366,9 +397,12 @@ export default function OpsSummaryPanel() {
                   )}
                 </section>
 
-                {/* 週ごとの全履歴テーブル */}
+                {/* 週ごとの詳細数字テーブル（APIは直近8週分） */}
                 <section className="bg-surface border border-border rounded-2xl p-4 space-y-3 shadow-xs">
-                  <h3 className="text-sm font-black text-foreground">週ごとの詳細数字（月曜はじまり・全期間）</h3>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 className="text-sm font-black text-foreground">週ごとの詳細数字</h3>
+                    <PeriodBadge>直近{data.weeks.length}週（月曜はじまり）</PeriodBadge>
+                  </div>
                   <div className="overflow-x-auto max-h-72">
                     <table className="w-full text-xs">
                       <thead className="text-muted-strong bg-black/5 rounded sticky top-0">
@@ -402,9 +436,10 @@ export default function OpsSummaryPanel() {
 
                 {/* 中初級ベース合同卓の上位帯候補提示 */}
                 {data.lowerBaseCandidates && (
-                  <section className="bg-surface border border-border rounded-2xl p-4 space-y-2 shadow-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <section className={`bg-surface border border-border rounded-2xl shadow-xs ${data.lowerBaseCandidates.candidates.length === 0 ? 'px-4 py-2.5' : 'p-4 space-y-2'}`}>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <h3 className="text-sm font-black text-foreground">中初級ベース合同卓・上位帯候補（MMR低い順・最大5名）</h3>
+                      <PeriodBadge>今週土曜の参加表明時点</PeriodBadge>
                       <span className="text-[11px] text-muted-strong">
                         中初級参加 {data.lowerBaseCandidates.lowParticipantCount}名
                         {data.lowerBaseCandidates.shortageLanes.length > 0
@@ -413,9 +448,9 @@ export default function OpsSummaryPanel() {
                       </span>
                     </div>
                     {data.lowerBaseCandidates.shortageLanes.length === 0 ? (
-                      <div className="text-xs text-muted-strong">中初級帯の希望レーンは全レーン2枠以上揃っています。</div>
+                      <span className="text-xs text-muted-strong">中初級帯の希望レーンは全レーン2枠以上揃っています</span>
                     ) : data.lowerBaseCandidates.candidates.length === 0 ? (
-                      <div className="text-xs text-muted-strong">条件に合う上位帯の未参加候補が見つかりませんでした。</div>
+                      <span className="text-xs text-muted-strong">条件に合う上位帯の未参加候補は0名でした</span>
                     ) : (
                       <div className="divide-y divide-border/60">
                         {data.lowerBaseCandidates.candidates.map((c) => (
@@ -436,10 +471,13 @@ export default function OpsSummaryPanel() {
                 )}
 
                 {/* Bot の定期実行ログ */}
-                <section className="bg-surface border border-border rounded-2xl p-4 space-y-2 shadow-xs">
-                  <h3 className="text-sm font-black text-foreground">Bot の定期実行（新しい順）</h3>
+                <section className={`bg-surface border border-border rounded-2xl shadow-xs ${data.botRuns.length === 0 && !data.botRunsError ? 'px-4 py-2.5' : 'p-4 space-y-2'}`}>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 className="text-sm font-black text-foreground">Bot の定期実行</h3>
+                    <PeriodBadge>最新30件（新しい順）</PeriodBadge>
+                    {data.botRuns.length === 0 && !data.botRunsError && <span className="text-xs text-muted-strong">まだ記録がありません</span>}
+                  </div>
                   {data.botRunsError && <div className="text-xs text-danger-700">記録の読み込みに失敗: {data.botRunsError}</div>}
-                  {data.botRuns.length === 0 && !data.botRunsError && <div className="text-xs text-muted-strong">まだ記録がありません。</div>}
                   <div className="space-y-1.5 max-h-60 overflow-y-auto">
                     {data.botRuns.map((r) => {
                       const b = statusBadge(r);
