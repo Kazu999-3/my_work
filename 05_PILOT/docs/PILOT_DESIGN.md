@@ -261,7 +261,7 @@ flowchart LR
 - **再設計パイプライン（`VOD_ANALYSIS_REDESIGN_SPEC.md`・実装済み純粋関数基盤）**:
   - **Phase 1（`src/lib/vodChunker.ts`）**: 1時間未満は単一チャンク互換、1時間以上は **30分（1,800秒）チャンク＋前後2分（120秒）オーバーラップ** で分割。ローカル複合シグナル（因果・条件構文、15字以上発話密度、序盤/終盤ベースライン）で無言・キュー待ち等を足切り（理由コード・スコア内訳・先頭140字スニペットの監査ログ付き）。1動画1実行あたりの消費上限 **Budget Cap = 最大4チャンク（2時間分相当）**（超過分は `budget_paused` 保持）。
   - **Phase 2（`src/lib/vodPhase2.ts`）**: 原文字幕＋翻訳字幕の併記プロンプトで誤訳を補正し、3カテゴリ（`build` / `matchup` / `decision_reason`）＋固定10語彙 `situation_tag`（新概念は `proposed_tag` へ分離）を抽出。隣接チャンク境界（120秒以内・同カテゴリ・同 `situation_tag`・`target_entities` 重複、空時は60秒以内）を追加APIコスト0で決定論的に統合（情報量が濃い方を正とし補足条件をマージ）。承認・却下ログ集計（30件以上で閾値調整準備完了）を装備。
-  - **実行オーケストレータ（`src/lib/vodPipeline.ts`）**: 純粋関数＋テスト基盤のみで本番経路未接続（SPEC 57でPython一本化決定・意図的）。本番は `scripts/article_pipeline.py` → `personal_knowledge` → `scripts/ingest_knowledge_cards.py`。2026-12-24に `analysis_meta.role/champion` 保存漏れ（カード0件の原因）を修正（SPEC 59）。既存記事への遡及はSPEC 59 §7で判定済み（2026-12-24）: championは補完可能、roleは一括補完不可（タグ候補提示のみ）。補完スクリプト `scripts/backfill_article_role_champion.py`（dryRun既定）を実装。実測後に再解析／新規分の本人判断待ち。
+  - **実行オーケストレータ（`src/lib/vodPipeline.ts`）**: 純粋関数＋テスト基盤のみで本番経路未接続（SPEC 57でPython一本化決定・意図的）。本番は `scripts/article_pipeline.py` → `personal_knowledge` → `scripts/ingest_knowledge_cards.py`。2026-12-24に `analysis_meta.role/champion` 保存漏れ（カード0件の原因）を修正（SPEC 59）。既存記事への遡及はSPEC 59 §7で判定済み（2026-12-24）: championは補完可能、roleは一括補完不可（タグ候補提示のみ）。補完スクリプト `scripts/backfill_article_role_champion.py`（dryRun既定）を実装。2026-12-25 本人決定: 既存記事の再解析はせず**新規記事から Knowledge Card を積む**（SPEC 59 §7.4）。既存記事の role不明スキップは許容し、補完スクリプトは実行しない。
 
 ### 3.6 Knowledge Card（知識活用の単一共通スキーマ）
 
