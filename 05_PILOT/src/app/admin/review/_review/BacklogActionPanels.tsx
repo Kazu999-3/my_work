@@ -233,6 +233,97 @@ export interface AutoDecomposePreview {
   };
 }
 
+export interface AutoDecomposeResultItem {
+  id: number;
+  title?: string;
+  status: 'decomposed' | 'failed' | 'skipped' | string;
+  reason?: string;
+  message?: string;
+  childCount?: number;
+  skippedLowQuality?: number;
+  integratedChamps?: string[];
+  integratedMatchups?: string[];
+}
+
+const DECOMPOSE_RESULT_REASON_LABELS: Record<string, string> = {
+  quality_gate_all_skipped: '品質ゲート全落ち（子知見がすべて薄口除外）',
+  llm_error: 'LLM分解エラー',
+  save_error: '保存エラー',
+  not_found: '記事が見つからない',
+  not_pending: '承認待ちではない',
+};
+
+const DECOMPOSE_RESULT_STATUS_LABELS: Record<string, string> = {
+  decomposed: '分解済み',
+  failed: '失敗（承認待ちのまま）',
+  skipped: '見送り（承認待ちのまま）',
+};
+
+/**
+ * 自動分解の実行結果（SPEC 58 §3.6）。API の reason/message/skippedLowQuality を
+ * IDごとに表示し、閉じるか次の dryRun まで消えないパネルとして残す。
+ */
+export function AutoDecomposeResultsPanel({
+  results,
+  onClose,
+}: {
+  results: AutoDecomposeResultItem[];
+  onClose: () => void;
+}) {
+  if (results.length === 0) return null;
+  const decomposed = results.filter((r) => r.status === 'decomposed').length;
+  const failed = results.filter((r) => r.status === 'failed').length;
+  const skipped = results.filter((r) => r.status === 'skipped').length;
+  return (
+    <div className="p-4 rounded-2xl bg-zinc-900/80 border border-purple-800/60 space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="font-black text-purple-200 flex items-center gap-2">
+          <Scissors className="w-4 h-4 text-purple-300" />
+          複数チャンプ自動分解の実行結果: 分解済み {decomposed}件 / 失敗 {failed}件 / 見送り {skipped}件
+        </div>
+        <button onClick={onClose} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <ul className="text-xs space-y-1.5 max-h-80 overflow-y-auto pr-1">
+        {results.map((r) => {
+          const reasonLabel = r.reason
+            ? DECOMPOSE_RESULT_REASON_LABELS[r.reason] || SKIPPED_REASON_LABELS[r.reason] || r.reason
+            : '';
+          const detail = [
+            r.status === 'decomposed' && typeof r.childCount === 'number' ? `子知見${r.childCount}件を統合` : '',
+            typeof r.skippedLowQuality === 'number' && r.skippedLowQuality > 0
+              ? `薄口除外${r.skippedLowQuality}件`
+              : '',
+            r.integratedChamps && r.integratedChamps.length > 0 ? `統合: ${r.integratedChamps.join('、')}` : '',
+            r.integratedMatchups && r.integratedMatchups.length > 0 ? `対面: ${r.integratedMatchups.join('、')}` : '',
+          ].filter(Boolean).join(' / ');
+          return (
+            <li
+              key={r.id}
+              className={
+                r.status === 'decomposed'
+                  ? 'text-emerald-200/90'
+                  : r.status === 'failed'
+                    ? 'text-red-200/90'
+                    : 'text-amber-200/90'
+              }
+            >
+              #{r.id} {r.title || '(無題)'} — {DECOMPOSE_RESULT_STATUS_LABELS[r.status] || r.status}
+              {reasonLabel && <>（理由: {reasonLabel}）</>}
+              {detail && <>（{detail}）</>}
+              {r.message && <div className="text-zinc-400 break-words">{r.message}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="text-xs text-zinc-400">
+        この一覧は閉じるか、次のdryRunを実行するまで残ります。失敗・見送りの記事は承認待ちのままです。
+      </div>
+    </div>
+  );
+}
+
 const DECOMPOSE_SOURCE_LABELS: Record<string, string> = {
   column: '欄指定',
   title_summary: '検出',

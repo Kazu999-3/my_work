@@ -11,7 +11,7 @@ import {
   type ReviewBacklogSummaryData,
 } from './_review/backlogSummary';
 import ReviewControlBar from './_review/ReviewControlBar';
-import { AutoPassPreviewPanel, AutoArchivePanel, AutoDecomposePanel, type AutoPassPreview, type AutoArchivePreview, type AutoDecomposePreview } from './_review/BacklogActionPanels';
+import { AutoPassPreviewPanel, AutoArchivePanel, AutoDecomposePanel, AutoDecomposeResultsPanel, type AutoPassPreview, type AutoArchivePreview, type AutoDecomposePreview, type AutoDecomposeResultItem } from './_review/BacklogActionPanels';
 import RecentAutoApprovedPanel from './_review/RecentAutoApprovedPanel';
 import ReviewItemCard from './_review/ReviewItemCard';
 import PreviewModal from './_review/PreviewModal';
@@ -534,11 +534,14 @@ export default function ReviewPage() {
   const [autoDecomposeRunning, setAutoDecomposeRunning] = useState(false);
   const [autoDecomposePreview, setAutoDecomposePreview] = useState<AutoDecomposePreview | null>(null);
   const [autoDecomposeProgress, setAutoDecomposeProgress] = useState('');
+  // 実行結果は理由付きで消えないパネルに残す（SPEC 58 §3.6）。次のdryRunでクリアする
+  const [autoDecomposeResults, setAutoDecomposeResults] = useState<AutoDecomposeResultItem[]>([]);
   const handleAutoDecompose = async () => {
     if (autoDecomposeRunning) return;
     try {
       setAutoDecomposeRunning(true);
       setAutoDecomposeProgress('');
+      setAutoDecomposeResults([]);
       const res = await fetch('/api/knowledge/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -573,8 +576,10 @@ export default function ReviewPage() {
     if (!confirm(`表示中の分解案の先頭${ids.length}件を自動分解しますか？（LLM呼び出しは最大${ids.length}回。子知見は品質ゲート通過分だけ教本へ統合し、失敗した記事は承認待ちのまま残ります）`)) {
       return;
     }
+    const allResults: AutoDecomposeResultItem[] = [];
     try {
       setAutoDecomposeRunning(true);
+      setAutoDecomposeResults([]);
       let decomposed = 0;
       const failedIds: number[] = [];
       const skippedIds: number[] = [];
@@ -590,17 +595,20 @@ export default function ReviewPage() {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || '自動分解処理中にエラーが発生しました');
         for (const r of json.results || []) {
+          // reason/message/skippedLowQuality を捨てず、IDごとの結果一覧に残す
+          allResults.push(r as AutoDecomposeResultItem);
           if (r.status === 'decomposed') decomposed++;
           else if (r.status === 'failed') failedIds.push(r.id);
           else skippedIds.push(r.id);
         }
+        setAutoDecomposeResults([...allResults]);
       }
       const detail = [
         failedIds.length > 0 ? `失敗ID: ${failedIds.join(', ')}` : '',
         skippedIds.length > 0 ? `見送りID: ${skippedIds.join(', ')}` : '',
       ].filter(Boolean).join(' / ');
       showMessage(
-        `🧩 ${decomposed}件を自動分解して統合しました（失敗${failedIds.length}件・見送り${skippedIds.length}件は承認待ちのまま${detail ? `。${detail}` : ''}）`,
+        `🧩 ${decomposed}件を自動分解して統合しました（失敗${failedIds.length}件・見送り${skippedIds.length}件は承認待ちのまま${detail ? `。${detail}` : ''}。理由は実行結果パネルに表示しています）`,
         failedIds.length > 0 ? 'error' : 'success'
       );
       setAutoDecomposePreview(null);
@@ -608,6 +616,8 @@ export default function ReviewPage() {
       setRecentAutoRefresh((n) => n + 1);
       load();
     } catch (e: any) {
+      // 途中まで終わった分の結果・理由はパネルに残す
+      if (allResults.length > 0) setAutoDecomposeResults([...allResults]);
       showMessage(userErrorMessage(e, '複数チャンプ自動分解'), 'error');
       load({ silent: true });
     } finally {
@@ -957,6 +967,12 @@ export default function ReviewPage() {
             progress={autoDecomposeProgress}
             onExecute={executeAutoDecompose}
             onClose={() => setAutoDecomposePreview(null)}
+          />
+        )}
+        {autoDecomposeResults.length > 0 && (
+          <AutoDecomposeResultsPanel
+            results={autoDecomposeResults}
+            onClose={() => setAutoDecomposeResults([])}
           />
         )}
         {autoArchivePreview && (

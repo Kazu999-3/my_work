@@ -36,13 +36,16 @@ export interface InsightQualityDecision {
   reason?: string;
 }
 
+/** 子知見品質ゲートの最低文字数（SPEC 58 §3.6: 試行実測162〜331字・中央240字前後を受け350→250） */
+export const DECOMPOSED_INSIGHT_MIN_CHARS = 250;
+
 /**
  * 分解後の子知見（DecomposedInsight）を教本へ自動統合してよいか判定する個別 Quality Gate。
  * ティアリスト等で15秒だけ触れられた薄い言及が教本・対面DBを汚すのを防ぐ。
  */
 export function evaluateDecomposedInsightQuality(
   insight: Pick<DecomposedInsight, 'title' | 'content' | 'champion'>,
-  minChars: number = 350,
+  minChars: number = DECOMPOSED_INSIGHT_MIN_CHARS,
 ): InsightQualityDecision {
   const body = String(insight.content || '').trim();
   if (body.length < minChars) {
@@ -144,7 +147,12 @@ ${primaryEvidenceBlock}
 3. **アイテム・全体マクロの抽出（該当する場合）**:
    - 特定チャンピオンに限らないアイテム調整や、レーン全体のメタがあれば、scope="lane_general", champion="Unknown" として抽出してください。
 
-4. **出力フォーマット**:
+4. **子知見1件あたりの分量（厳守）**:
+   - 各知見の content は **400字以上**で記述してください。短い要約や一言メモは品質ゲートで除外されます。
+   - 分量は水増しや一般論の繰り返しではなく、発動条件・具体的な手順・数値やタイミング・理由（Why）・例外や失敗パターンまで具体化して満たしてください。
+   - 入力記事・一次情報に根拠がない内容は創作しないでください。根拠が薄く400字に届かない話題は、無理に独立した知見にせず、関連する知見へ統合してください。
+
+5. **出力フォーマット**:
    必ず以下のJSONフォーマットのみを返却してください（Markdownのコードブロック等は含めない、純粋なJSON）。
 
 {
@@ -155,7 +163,7 @@ ${primaryEvidenceBlock}
       "scope": "champion_specific または lane_general",
       "targetLane": "TOP または JG または MID または ADC または SUP または COMMON",
       "title": "具体的でわかりやすい日本語タイトル (例: 【対面対策】ジャーヴァンIV vs ポッピーの立ち回り)",
-      "content": "詳細なMarkdown戦術本文 (スキル運用、立ち回り、意識すべきWhy&When)",
+      "content": "詳細なMarkdown戦術本文・400字以上 (スキル運用、立ち回り、意識すべきWhy&When、条件・手順・例外)",
       "tags": ["Patch26.20", "JG", "JarvanIV", "vs_Poppy"]
     }
   ]

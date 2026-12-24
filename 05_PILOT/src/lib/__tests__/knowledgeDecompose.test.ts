@@ -1,12 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DECOMPOSED_INSIGHT_MIN_CHARS,
   evaluateDecomposedInsightQuality,
   linkInsightTimestamps,
 } from '../knowledgeDecompose';
 
 describe('knowledgeDecompose v2', () => {
-  it('evaluateDecomposedInsightQuality: 350字未満や具体性のない薄口知見を除外する', () => {
+  it('evaluateDecomposedInsightQuality: 250字未満や具体性のない薄口知見を除外する', () => {
+    assert.equal(DECOMPOSED_INSIGHT_MIN_CHARS, 250);
     const tooShort = evaluateDecomposedInsightQuality({
       champion: 'LeeSin',
       title: '短い知見',
@@ -30,6 +32,22 @@ describe('knowledgeDecompose v2', () => {
       content: richBody,
     });
     assert.equal(rich.eligible, true);
+
+    // SPEC 58 §3.6: 250〜349字（旧350字ゲートでは全落ちした実測帯）は通過する
+    const midBody =
+      'Lv3到達後は02:55のスカトル前に川へ合流し、HP80%以上を保ってガンクかインベードを選ぶ。' +
+      '敵ジャングラーが反対側で姿を見せたら即座に敵陣へ入り、青バフとグロンプを奪ってリードを作る。' +
+      'Q1命中後はすぐQ2で飛ばず、Eと通常攻撃を2回挟んでHP50%以下まで削ってから仕留める。' +
+      'フラッシュが落ちている5分間はリガンクが確定キルラインになるため、視界を取って再訪する。' +
+      '逆に味方レーンが押し込まれて主導権がない場合は無理に川へ入らず、自分のキャンプを回してLv4を先に取り、' +
+      'オブジェクト湧きの60秒前にリコールを済ませてから合流する方が安定する。';
+    assert.ok(midBody.length >= 250 && midBody.length < 350, `midBody=${midBody.length}字`);
+    const mid = evaluateDecomposedInsightQuality({
+      champion: 'LeeSin',
+      title: 'リーシン Lv3 序盤運用（250字台）',
+      content: midBody,
+    });
+    assert.equal(mid.eligible, true);
   });
 
   it('linkInsightTimestamps: [MM:SS] と [実演 MM:SS] を YouTube 秒数リンクに変換し二重変換しない', () => {
