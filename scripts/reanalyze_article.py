@@ -53,8 +53,12 @@ def strip_header(content):
 def load_transcript(row):
     """(字幕, 由来) を返す。全文が無ければ (None, 理由)"""
     t = (row.get("transcript") or "").strip()
-    if t:
+    if t and len(t) != 30000:
         return t, "保存済みの字幕（全文）"
+    if t and len(t) == 30000:
+        # 旧仕様で先頭30,000字に切り詰められて保存された可能性が高い。
+        # 全文とみなさず、呼び出し側で字幕を取り直させる。
+        return None, "保存済み字幕が30,000字ちょうどで切り詰めの可能性"
     raw = (row.get("raw_content") or "").strip()
     if raw and not raw.startswith("映像直接解析") and len(raw) < RAW_CONTENT_LIMIT - 10:
         # 8,000字未満なら切れていない＝全文
