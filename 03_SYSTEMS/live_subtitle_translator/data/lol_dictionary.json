@@ -340,14 +340,14 @@
     {
       "term": "Paranoia",
       "translation": "パラノイア (ノクターンR)",
-      "verified": false,
+      "verified": true,
       "category": "skill",
       "note": "ノクターンR 視界遮断＋突進"
     },
     {
       "term": "Aatrox",
       "translation": "エイトロックス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -389,7 +389,7 @@
     {
       "term": "Ahri",
       "translation": "アーリ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -431,7 +431,7 @@
     {
       "term": "Akali",
       "translation": "アカリ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -473,7 +473,7 @@
     {
       "term": "Akshan",
       "translation": "アクシャン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -515,7 +515,7 @@
     {
       "term": "Alistar",
       "translation": "アリスター",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -557,7 +557,7 @@
     {
       "term": "Ambessa",
       "translation": "アンベッサ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -599,7 +599,7 @@
     {
       "term": "Amumu",
       "translation": "アムム",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -641,7 +641,7 @@
     {
       "term": "Anivia",
       "translation": "アニビア",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -683,7 +683,7 @@
     {
       "term": "Annie",
       "translation": "アニー",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -858,7 +858,7 @@
     {
       "term": "Aurora",
       "translation": "オーロラ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -900,7 +900,7 @@
     {
       "term": "Azir",
       "translation": "アジール",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -942,7 +942,7 @@
     {
       "term": "Bard",
       "translation": "バード",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1075,7 +1075,7 @@
     {
       "term": "Brand",
       "translation": "ブランド",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1117,7 +1117,7 @@
     {
       "term": "Braum",
       "translation": "ブラウム",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1243,7 +1243,7 @@
     {
       "term": "Camille",
       "translation": "カミール",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1285,7 +1285,7 @@
     {
       "term": "Cassiopeia",
       "translation": "カシオペア",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1327,14 +1327,14 @@
     {
       "term": "Chogath",
       "translation": "チョ＝ガス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
     {
       "term": "Cho'Gath",
       "translation": "チョ＝ガス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1376,7 +1376,7 @@
     {
       "term": "Corki",
       "translation": "コーキ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1418,7 +1418,7 @@
     {
       "term": "Darius",
       "translation": "ダリウス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1460,7 +1460,7 @@
     {
       "term": "Diana",
       "translation": "ダイアナ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1502,7 +1502,7 @@
     {
       "term": "Draven",
       "translation": "ドレイヴン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1544,14 +1544,14 @@
     {
       "term": "DrMundo",
       "translation": "ドクター・ムンド",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
     {
       "term": "Dr. Mundo",
       "translation": "ドクター・ムンド",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1593,7 +1593,7 @@
     {
       "term": "Ekko",
       "translation": "エコー",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1635,7 +1635,7 @@
     {
       "term": "Elise",
       "translation": "エリス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1677,7 +1677,7 @@
     {
       "term": "Evelynn",
       "translation": "イブリン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1719,7 +1719,7 @@
     {
       "term": "Ezreal",
       "translation": "エズリアル",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1761,7 +1761,7 @@
     {
       "term": "Fiddlesticks",
       "translation": "フィドルスティックス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1803,7 +1803,7 @@
     {
       "term": "Fiora",
       "translation": "フィオラ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1845,7 +1845,7 @@
     {
       "term": "Fizz",
       "translation": "フィズ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1887,7 +1887,7 @@
     {
       "term": "Galio",
       "translation": "ガリオ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1929,7 +1929,7 @@
     {
       "term": "Gangplank",
       "translation": "ガングプランク",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -1971,7 +1971,7 @@
     {
       "term": "Garen",
       "translation": "ガレン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2013,7 +2013,7 @@
     {
       "term": "Gnar",
       "translation": "ナー",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2055,7 +2055,7 @@
     {
       "term": "Gragas",
       "translation": "グラガス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2097,7 +2097,7 @@
     {
       "term": "Graves",
       "translation": "グレイブス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2139,7 +2139,7 @@
     {
       "term": "Gwen",
       "translation": "グウェン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2181,7 +2181,7 @@
     {
       "term": "Hecarim",
       "translation": "ヘカリム",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2223,7 +2223,7 @@
     {
       "term": "Heimerdinger",
       "translation": "ハイマーディンガー",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2265,7 +2265,7 @@
     {
       "term": "Hwei",
       "translation": "フェイ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2349,7 +2349,7 @@
     {
       "term": "Irelia",
       "translation": "イレリア",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2391,7 +2391,7 @@
     {
       "term": "Ivern",
       "translation": "アイバーン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2433,7 +2433,7 @@
     {
       "term": "Janna",
       "translation": "ジャンナ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2475,7 +2475,7 @@
     {
       "term": "Jarvan IV",
       "translation": "ジャーヴァンⅣ",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2503,7 +2503,7 @@
     {
       "term": "Jax",
       "translation": "ジャックス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2545,7 +2545,7 @@
     {
       "term": "Jayce",
       "translation": "ジェイス",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -2587,7 +2587,7 @@
     {
       "term": "Jhin",
       "translation": "ジン",
-      "verified": false,
+      "verified": true,
       "category": "champion",
       "note": "DDragon 16.24.1"
     },
@@ -7628,8 +7628,8 @@
       "term": "Raptors",
       "translation": "ラプター",
       "verified": true,
-      "category": "camp",
-      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+      "category": "lol",
+      "note": "未知語候補から一括承認"
     },
     {
       "term": "Krugs",
@@ -7642,8 +7642,8 @@
       "term": "Gromp",
       "translation": "グロンプ",
       "verified": true,
-      "category": "camp",
-      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+      "category": "lol",
+      "note": "未知語候補から一括承認"
     },
     {
       "term": "Scuttle Crab",
@@ -7663,8 +7663,8 @@
       "term": "Rift Herald",
       "translation": "リフトヘラルド",
       "verified": true,
-      "category": "objective",
-      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+      "category": "lol",
+      "note": "未知語候補から一括承認"
     },
     {
       "term": "Voidgrubs",
@@ -7677,15 +7677,15 @@
       "term": "Dragon",
       "translation": "ドラゴン",
       "verified": true,
-      "category": "objective",
-      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+      "category": "lol",
+      "note": "未知語候補から一括承認"
     },
     {
       "term": "Elder Dragon",
       "translation": "エルダードラゴン",
       "verified": true,
-      "category": "objective",
-      "note": "ジャングル/オブジェクト定番語・略称 (2026-12-22追加)"
+      "category": "lol",
+      "note": "未知語候補から一括承認"
     },
     {
       "term": "Baron Nashor",
@@ -7819,6 +7819,293 @@
       "verified": true,
       "category": "camp",
       "note": "ジャングル定番語 (2026-12-22追加)"
+    },
+    {
+      "term": "leash",
+      "translation": "リーシュ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "proxy",
+      "translation": "プロキシ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "シバナ",
+      "translation": "シヴァーナ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "OP",
+      "translation": "OP",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Top",
+      "translation": "TOP",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "HP",
+      "translation": "HP",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Tower",
+      "translation": "タワー",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Challenger",
+      "translation": "チャレンジャー",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Tempo",
+      "translation": "テンポ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "XP",
+      "translation": "経験値",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Lane",
+      "translation": "レーン",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Platinum",
+      "translation": "プラチナ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Elder",
+      "translation": "エルダー",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Games",
+      "translation": "ゲーム",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "End",
+      "translation": "エンド",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "CS",
+      "translation": "CS",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Level",
+      "translation": "レベル",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "LP",
+      "translation": "LP",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Push",
+      "translation": "プッシュ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Gold",
+      "translation": "ゴールド",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Mid",
+      "translation": "Mid",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "AD",
+      "translation": "AD",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Emerald",
+      "translation": "エメラルド",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Camps",
+      "translation": "チャンプ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "GG",
+      "translation": "GG",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "League of Legends",
+      "translation": "LoL",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Rift Maker",
+      "translation": "リフトメイカー",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Liandry's Torment",
+      "translation": "ライアンドリーの仮面",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Split Push",
+      "translation": "スプリットプッシュ",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Lilia",
+      "translation": "リリア",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Reptors",
+      "translation": "ラプター",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Smulder",
+      "translation": "スモルダー",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "NA",
+      "translation": "NA",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Evelyn",
+      "translation": "イブリン",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Drake's",
+      "translation": "ドラゴン",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "YouTube",
+      "translation": "YouTube",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Topside",
+      "translation": "トップサイド",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Nexus",
+      "translation": "ネクサス",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "CC",
+      "translation": "CC",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "AP",
+      "translation": "AP",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
+    },
+    {
+      "term": "Home Guards",
+      "translation": "ホームガード",
+      "verified": true,
+      "category": "lol",
+      "note": "未知語候補から一括承認"
     }
   ]
 }

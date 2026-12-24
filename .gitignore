@@ -118,3 +118,12 @@ scripts/matches/
 
 # 字幕翻訳ツールの初期辞書（*.jsonに巻き込まれると辞書データがリポジトリに入らない）
 !03_SYSTEMS/live_subtitle_translator/data/lol_dictionary.json
+
+# 閾値較正の出力・実行ログ・一時状態ファイル
+05_PILOT/calibration-report.txt
+05_PILOT/calibration.csv
+02_FACTORY/_LOL/champion_update_queue.json
+03_SYSTEMS/live_subtitle_translator/data/unknown_logs.json
+03_SYSTEMS/live_subtitle_translator/subtitle_logs.jsonl
+03_SYSTEMS/live_subtitle_translator/unknown_terms.jsonl
+03_SYSTEMS/logs/
