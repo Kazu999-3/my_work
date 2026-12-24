@@ -47,7 +47,7 @@ export async function GET() {
       hud: {
         active: hudActive,
         lastSeenSec: hudDiff,
-        lastSeenIso: workerRow?.updated_at || null,
+        lastSeenIso: hudRow?.updated_at || null,
         status: hudActive ? '稼働中' : '未起動',
       },
       worker: {

@@ -22,10 +22,15 @@ export function compileNoteDrafts() {
 
   if (!fs.existsSync(DRAFTS_DIR)) {
     console.log(`⚠️ ドラフトディレクトリが見つかりません: ${DRAFTS_DIR}`);
+    const emptyJson = JSON.stringify({ drafts: [], updatedAt: new Date().toISOString() }, null, 2);
     if (!fs.existsSync(path.dirname(OUT_FILE))) {
       fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
     }
-    fs.writeFileSync(OUT_FILE, JSON.stringify({ drafts: [], updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+    if (!fs.existsSync(path.dirname(PUBLIC_OUT_FILE))) {
+      fs.mkdirSync(path.dirname(PUBLIC_OUT_FILE), { recursive: true });
+    }
+    fs.writeFileSync(OUT_FILE, emptyJson, 'utf8');
+    fs.writeFileSync(PUBLIC_OUT_FILE, emptyJson, 'utf8');
     return;
   }
 

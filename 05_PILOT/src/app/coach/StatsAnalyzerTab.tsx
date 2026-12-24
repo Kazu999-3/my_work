@@ -17,6 +17,7 @@ import PsychologyTab from './_analyzer/PsychologyTab';
 import PlayRecommendationCard from './PlayRecommendationCard';
 import TimingHeatmapCard from './TimingHeatmapCard';
 import RankGoalCard from './RankGoalCard';
+import LossStreakStatsCard from './LossStreakStatsCard';
 import { formatRankJa } from '@/lib/rankDisplay';
 import { aggregateEnemyJgMatchups } from '@/lib/matchupJgStats';
 import { buildObjectiveConversionTrend } from '@/lib/objectiveConversion';
@@ -418,6 +419,9 @@ export default function StatsAnalyzerTab() {
           {activeTab === 'psychology' && report.sessionAnalytics?.playstyleMbti && <PsychologyTab report={report} />}
         </div>
       )}
+
+      {/* 連敗別勝率（95%信頼区間）＆ 連敗ストッパー（2026-12-24 試合後折りたたみから移設） */}
+      <LossStreakStatsCard riotId={riotId} />
 
       {/* 週間サマリー（解析本体の下へ配置） */}
       <WeeklyReportCard riotId={riotId} />

@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
 
 const RECENT_MATCHES = 10;
-/** 3分未満の試合（リメイク）は判定に使わない */
+/** 5分（300秒）未満の試合（リメイク・極端な早期終了）は判定に使わない */
 const REMAKE_SEC = 300;
 
 type MatchDetail = Awaited<ReturnType<typeof fetchMatchDetails>>;

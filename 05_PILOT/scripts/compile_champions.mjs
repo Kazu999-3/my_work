@@ -381,9 +381,19 @@ function syncCurrentPatch() {
   }
 }
 
+function runCompileNoteDraftsSafe() {
+  // 📝 note ドラフトの事前生成（完全ローカル処理・Egress 0MB のため Zero Egress 早期 return 前でも毎回実行する）
+  try {
+    compileNoteDrafts();
+  } catch (draftErr) {
+    console.warn('⚠️ note ドラフトの事前生成をスキップ:', draftErr);
+  }
+}
+
 async function main() {
-  // 現行パッチ情報は常に 01_INTEL/_LOL/current_patch.json から同期（Egress 0MB）
+  // 現行パッチ情報および note ドラフトは常にローカルから同期（Egress 0MB）
   syncCurrentPatch();
+  runCompileNoteDraftsSafe();
 
   // 🛡️ Egress防衛（Zero Egress Policy）:
   // 事前生成済みデータ（champions_summary.json, champions_detail_map.json）が存在し、
@@ -434,11 +444,6 @@ async function main() {
 
   if (hasLocalCache && !forceSupabase) {
     console.log('🛡️ [憲法防衛: Egress 0MB] ローカルキャッシュ(champions_summary.json / details)が存在するため、Supabase全件フェッチをスキップします (--force-supabase で強制更新可能)');
-    try {
-      compileNoteDrafts();
-    } catch (draftErr) {
-      console.warn('⚠️ note ドラフトの事前生成をスキップ:', draftErr);
-    }
     return;
   }
 
@@ -989,13 +994,6 @@ async function main() {
   console.log(`✅ [Success] 2段階コンパイル完了:`);
   console.log(`   ・一覧用サマリー: ${SUMMARY_FILE} (${summaries.length}体)`);
   console.log(`   ・詳細マップ: ${DETAILS_FILE} (Facts:${Object.keys(factsMap).length}件, Matchups:${Object.keys(matchupsMap).length}チャンプ)`);
-
-  // 📝 note ドラフトの事前生成
-  try {
-    compileNoteDrafts();
-  } catch (draftErr) {
-    console.warn('⚠️ note ドラフトの事前生成をスキップ:', draftErr);
-  }
 }
 
 main().catch(console.error);

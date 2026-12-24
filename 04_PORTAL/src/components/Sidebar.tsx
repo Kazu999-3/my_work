@@ -30,8 +30,7 @@ import {
   Library,
   Download,
   Inbox,
-  Sparkles,
-  Map
+  Sparkles
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import PushOptIn from './PushOptIn';
@@ -237,7 +236,6 @@ const GENERAL_MENU_ITEMS: MenuItem[] = [
 // 🛡️ 管理者向け。
 const ADMIN_EXTRA_ITEMS: MenuItem[] = [
   { id: 'ktm-admin', label: '管理画面', shortLabel: '管理画面', icon: Shield, href: '/ktm-admin', color: 'text-primary-600', activeBg: 'bg-primary-500/15', group: 'admin', activePrefixes: ['/admin'] },
-  { id: 'replay-paths', label: 'リプレイ道筋マップ', shortLabel: '道筋マップ', icon: Map, href: '/replay-paths', color: 'text-secondary-600', activeBg: 'bg-secondary-500/15', group: 'admin' },
   { id: 'analyzer', label: 'LoLディープアナライザー', shortLabel: '個人分析', icon: TrendingUp, href: '/analyzer', color: 'text-primary-600', activeBg: 'bg-primary-500/15', group: 'admin' },
 ];
 

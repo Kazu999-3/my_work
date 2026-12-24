@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useCoachRiotId } from './riotIdContext';
-import type { LossStreakStatsResult, ConditionWinRate } from '@/lib/lossStreakStats';
 
 interface SoloQReflection {
   id: string;
@@ -30,7 +30,6 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
   // 実試合履歴から別途正しく集計し直す。取得できない間は手動記録側の値を暫定表示する。
   const [realRecord, setRealRecord] = useState<{ totalMatches: number; wins: number; lossStreak: number } | null>(null);
   const [realRecordError, setRealRecordError] = useState(false);
-  const [lossStreakStats, setLossStreakStats] = useState<LossStreakStatsResult | null>(null);
 
   const fetchAllReflections = async () => {
     setLoading(true);
@@ -69,29 +68,9 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
     }
   };
 
-  const fetchLossStreakStats = async () => {
-    if (!ownRiotId) {
-      setLossStreakStats(null);
-      return;
-    }
-    try {
-      const res = await fetch(`/api/soloq/loss-streak?riotId=${encodeURIComponent(ownRiotId)}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && typeof data.totalGames === 'number' && data.after2Losses) {
-        setLossStreakStats(data as LossStreakStatsResult);
-      }
-    } catch {
-      // 取得失敗時は非表示のままにする
-    }
-  };
-
   useEffect(() => {
     fetchAllReflections();
     fetchRealRecord();
-    fetchLossStreakStats();
     // refreshSignalは振り返り保存完了時にインクリメントされる。このダッシュボードは
     // 常時マウントのため、保存後も再fetchせず「保存したのに一覧が更新されない」状態に
     // なっていた(2026-08-05発覚)。自分のRiot IDの読み込み・変更時も取り直す。
@@ -118,96 +97,22 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
       ? (reflections.reduce((acc, r) => acc + (r.mental_rating || 3), 0) / totalMatches).toFixed(1)
       : '3.0';
 
-  // 直近の連敗数。Riot API の実戦績を優先し、取れない時だけ手動の振り返り記録から数える
-  // （振り返り記録だけだと、記録し忘れた勝ち試合を挟んでも連敗に見えてしまう。2026-10-05）
-  const reflectionLossStreak = (() => {
-    const sorted = [...reflections].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-    let count = 0;
-    for (const r of sorted) {
-      if (!r.win) count++;
-      else break;
-    }
-    return count;
-  })();
-  const consecutiveLosses = realRecord ? realRecord.lossStreak : reflectionLossStreak;
-
-  // クールダウンタイマー状態 (秒)
-  const [dashboardCooldownSec, setDashboardCooldownSec] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (dashboardCooldownSec === null || dashboardCooldownSec <= 0) return;
-    const timer = setInterval(() => {
-      setDashboardCooldownSec((prev) => (prev === null || prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [dashboardCooldownSec]);
-
-  const startCooldown = (mins: number) => {
-    setDashboardCooldownSec(mins * 60);
-  };
-
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m}分${s < 10 ? '0' : ''}${s}秒`;
-  };
-
   return (
     <div className="space-y-4">
       {/* SPEC 27: 2026-08-25で止まって見える旧自己記録パネルへの一本化注記（撤去はしない） */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
-        ℹ️ <strong>この履歴は 2026-08-25 以前の自己記録です。</strong>
-        現在は試合後の<strong>自動振り返り</strong>に一本化されています（上部の自動振り返り一覧から各対面のひとことメモを残せます）。
-      </div>
-
-      {/* 🛑 連敗検知時のAI連敗ストッパー安全装置 */}
-      {consecutiveLosses >= 2 && (
-        <div
-          className={`rounded-2xl p-4.5 text-zinc-100 shadow-lg border-2 transition-all ${
-            consecutiveLosses >= 3
-              ? 'bg-rose-950/30 border-rose-700 shadow-rose-500/10 animate-pulse'
-              : 'bg-amber-950/30 border-amber-700 shadow-amber-500/10'
-          }`}
-        >
-          <div className="flex items-start justify-between flex-wrap gap-3">
-            <div className="flex items-start gap-3">
-              <span className="text-3xl">{consecutiveLosses >= 3 ? '🛑' : '⚠️'}</span>
-              <div>
-                <div className={`font-black text-sm flex items-center gap-2 ${consecutiveLosses >= 3 ? 'text-rose-300' : 'text-amber-300'}`}>
-                  <span>{consecutiveLosses >= 3 ? `現在 ${consecutiveLosses} 連敗中！ 本日はここでランク終了を推奨` : '現在 2連敗中！ 15分間のクールダウン推奨'}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-stone-900/60 border">
-                    {realRecord ? 'Riot APIの戦績' : '振り返り記録'}より
-                  </span>
-                </div>
-                <p className={`text-xs mt-1 leading-relaxed ${consecutiveLosses >= 3 ? 'text-rose-300' : 'text-amber-300'}`}>
-                  {consecutiveLosses >= 3 ? '本日のランク戦はここで終了し、リプレイ確認かノーマルに切り替えてください。' : '最低15分はキューを入れず、水分補給か散歩を挟みましょう。'}
-                </p>
-              </div>
-            </div>
-
-            {/* タイマー操作ボタン */}
-            <div className="flex items-center gap-2">
-              {dashboardCooldownSec !== null ? (
-                <div className="bg-stone-900 text-white px-3.5 py-1.5 rounded-xl font-mono text-xs font-bold flex items-center gap-1.5 shadow">
-                  <span>⏱️ 休憩残:</span>
-                  <span className="text-amber-400 font-black">{dashboardCooldownSec > 0 ? formatTimer(dashboardCooldownSec) : '✅ 休憩完了！'}</span>
-                </div>
-              ) : (
-                <button
-                  onClick={() => startCooldown(consecutiveLosses >= 3 ? 30 : 15)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold text-white transition shadow-sm ${
-                    consecutiveLosses >= 3 ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
-                  }`}
-                >
-                  ⏱️ {consecutiveLosses >= 3 ? '30分' : '15分'} クールダウン開始
-                </button>
-              )}
-            </div>
-          </div>
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed space-y-1">
+        <div>
+          ℹ️ <strong>この履歴は 2026-08-25 以前の自己記録です。</strong>
+          現在は試合後の<strong>自動振り返り</strong>に一本化されています（上部の自動振り返り一覧から各対面のひとことメモを残せます）。
         </div>
-      )}
+        <div className="text-[11px] text-amber-100/90">
+          📉 現役の「同一セッション内の連敗別勝率（95%信頼区間）」および連敗ストッパーは{' '}
+          <Link href="/coach?tab=analyzer" className="underline font-bold text-amber-300 hover:text-white">
+            スタッツ分析タブ
+          </Link>{' '}
+          へ移設しました。
+        </div>
+      </div>
 
       {/* スタッツハイライト */}
       <div className="grid grid-cols-3 gap-3">
@@ -234,49 +139,6 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
           <span className="text-xl font-extrabold text-amber-300">{avgMental} <span className="text-xs font-normal text-zinc-400">/ 5</span></span>
         </div>
       </div>
-
-      {/* 📊 同一セッション内の連敗別勝率（95%信頼区間・Wilson区間） */}
-      {lossStreakStats && lossStreakStats.totalGames > 0 && (() => {
-        const formatConditionWinRate = (stat: ConditionWinRate) => {
-          if (stat.winRate === null || stat.games === 0) {
-            return 'データなし（0試合）';
-          }
-          if (stat.ciLow !== null && stat.ciHigh !== null) {
-            return `勝率${stat.winRate}%（${stat.games}試合、幅${Math.round(stat.ciLow)}〜${Math.round(stat.ciHigh)}%）`;
-          }
-          return `勝率${stat.winRate}%（${stat.games}試合）`;
-        };
-        const rows: { label: string; stat: ConditionWinRate; highlight?: boolean }[] = [
-          { label: '1敗直後', stat: lossStreakStats.after1Loss },
-          { label: '2連敗直後', stat: lossStreakStats.after2Losses, highlight: true },
-          { label: '3連敗以上直後', stat: lossStreakStats.after3PlusLosses, highlight: true },
-          { label: '2連敗直後以外', stat: lossStreakStats.notAfter2Losses },
-          { label: '負け→勝ち→負け直後', stat: lossStreakStats.afterLWL },
-        ];
-        return (
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 shadow-sm">
-            <div className="text-xs font-black text-zinc-200 mb-2.5 flex items-center justify-between">
-              <span>📉 同一セッション内の連敗別勝率（95%信頼区間）</span>
-              <span className="text-[10px] text-zinc-400 font-normal">全{lossStreakStats.totalGames}戦の履歴より</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {rows.map(({ label, stat, highlight }) => (
-                <div
-                  key={label}
-                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
-                    highlight
-                      ? 'bg-rose-950/20 border-rose-800/50 text-rose-200'
-                      : 'bg-zinc-950/50 border-zinc-800/80 text-zinc-300'
-                  }`}
-                >
-                  <span className="font-bold shrink-0">{label}</span>
-                  <span className="font-mono text-[11px] text-right">{formatConditionWinRate(stat)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
 
       {/* 検索バー */}
       <div className="flex justify-between items-center bg-black/5 p-3 rounded-xl border border-black/10">
