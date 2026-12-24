@@ -298,3 +298,75 @@ export function saveKnowledgeCardsToStorage(cards: KnowledgeCard[]): void {
     window.localStorage.setItem(KNOWLEDGE_CARDS_STORAGE_KEY, JSON.stringify(cards));
   } catch {}
 }
+
+/** knowledge_cards テーブルの行（snake_case）→ KnowledgeCard */
+export interface KnowledgeCardRow {
+  id: string;
+  category: KnowledgeCard['category'];
+  champion_id: string;
+  enemy_champion_id: string | null;
+  role: KnowledgeCard['role'];
+  situation_tag: KnowledgeCard['situationTag'];
+  target_entities: string[] | null;
+  time_phase: TimePhase;
+  rule_summary: string;
+  condition: string;
+  exception: string | null;
+  action_trigger: string;
+  source: KnowledgeCardSource;
+  metrics: KnowledgeCardMetrics;
+  status: KnowledgeCardStatus;
+  updated_at: string;
+}
+
+export function knowledgeCardFromRow(row: KnowledgeCardRow): KnowledgeCard {
+  return {
+    id: row.id,
+    category: row.category,
+    championId: row.champion_id,
+    enemyChampionId: row.enemy_champion_id,
+    role: row.role,
+    situationTag: row.situation_tag,
+    targetEntities: row.target_entities ?? [],
+    timePhase: row.time_phase,
+    ruleSummary: row.rule_summary,
+    condition: row.condition,
+    exception: row.exception,
+    actionTrigger: row.action_trigger,
+    source: row.source,
+    metrics: row.metrics,
+    status: row.status,
+    updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * APIからカードを取得し localStorage にキャッシュする。
+ * 取得失敗時はキャッシュへフォールバック（2026-12-24 決定: localStorageは残す）。
+ */
+export async function fetchKnowledgeCardsCached(championId?: string): Promise<KnowledgeCard[]> {
+  try {
+    const qs = championId ? `?championId=${encodeURIComponent(championId)}` : '';
+    const res = await fetch(`/api/knowledge-cards${qs}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { cards?: KnowledgeCard[] };
+    const cards = Array.isArray(data.cards) ? data.cards : [];
+    if (cards.length > 0) saveKnowledgeCardsToStorage(cards);
+    return cards.length > 0 ? cards : loadKnowledgeCardsFromStorage();
+  } catch {
+    return loadKnowledgeCardsFromStorage();
+  }
+}
+
+/** 評価をサーバーへ送る（失敗してもローカル適用は維持される想定で握りつぶす） */
+export function postKnowledgeCardFeedback(
+  cardId: string,
+  feedbackType: KnowledgeFeedbackType,
+  matchId?: string
+): void {
+  fetch('/api/knowledge-cards/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cardId, feedbackType, matchId }),
+  }).catch(() => {});
+}

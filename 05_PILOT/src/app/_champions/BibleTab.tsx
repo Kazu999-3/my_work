@@ -11,6 +11,8 @@ import KnowledgeCardStrip from "@/components/KnowledgeCardStrip";
 import {
   applyKnowledgeCardFeedback,
   loadKnowledgeCardsFromStorage,
+  fetchKnowledgeCardsCached,
+  postKnowledgeCardFeedback,
   queryBibleCards,
   saveKnowledgeCardsToStorage,
   type KnowledgeCard,
@@ -35,6 +37,7 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
 
   useEffect(() => {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+    fetchKnowledgeCardsCached().then(setAllKnowledgeCards);
   }, [selectedDetail.id]);
 
   const bibleKnowledge = useMemo(
@@ -48,6 +51,7 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
     );
     setAllKnowledgeCards(next);
     saveKnowledgeCardsToStorage(next);
+    postKnowledgeCardFeedback(cardId, feedbackType);
   };
 
   useEffect(() => {

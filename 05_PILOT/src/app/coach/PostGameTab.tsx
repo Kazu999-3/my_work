@@ -13,6 +13,8 @@ import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
 import {
   applyKnowledgeCardFeedback,
   loadKnowledgeCardsFromStorage,
+  fetchKnowledgeCardsCached,
+  postKnowledgeCardFeedback,
   queryPostGameCards,
   saveKnowledgeCardsToStorage,
   type KnowledgeCard,
@@ -81,6 +83,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
 
   useEffect(() => {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+    fetchKnowledgeCardsCached().then(setAllKnowledgeCards);
     setSelectedClassification(null);
     setKnowledgeContext(null);
   }, [riotId]);
@@ -101,6 +104,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
     );
     setAllKnowledgeCards(next);
     saveKnowledgeCardsToStorage(next);
+    postKnowledgeCardFeedback(cardId, feedbackType);
   };
 
   useEffect(() => {

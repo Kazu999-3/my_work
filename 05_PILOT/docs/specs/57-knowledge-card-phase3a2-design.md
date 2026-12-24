@@ -1,7 +1,7 @@
 # SPEC 57: Knowledge Card Phase 3a-2 前提設計（facts→カード変換・永続化）
 
 - 日付: 2026-12-24
-- 状態: 設計のみ（DBマイグレーションは案。実装は別途承認後）
+- 状態: 実装済み（2026-12-24。マイグレーション151はプッシュで自動適用、未プッシュ時点では未適用）
 - 前提: Phase 3a-1（`src/lib/knowledgeCard.ts` 型・スコア・localStorage・4画面＋オーバーレイ配線）完了。
   Python一本化により `scripts/article_pipeline.py` の facts に `situation_tag`（固定10語彙）/
   `action_trigger`（1行）が入る（コミット 5d04768、実データ生成確認はPC側待ち＝タスク5）。
@@ -106,10 +106,15 @@ REVOKE ALL ON TABLE public.knowledge_card_feedback FROM anon, authenticated;
 - 30〜50件蓄積後、品質ゲート閾値（confidence初期値・降格条件）を逆流調整（3a-4）。
 - ピン留め前後の再発率（recurrenceBefore/After）はミッション連動（3a-2後半）で計測。
 
-## 7. 未決事項
+## 7. 未決事項（2026-12-24 決定済み）
 
-1. uncertain fact の初期 status（active / demoted）
-2. localStorage キャッシュの存廃（オーバーレイの軽量取得と両立するか）
-3. role が取れない記事の扱い（取り込まない / 汎用ロール新設）
-4. 取り込み実行タイミング（記事承認時フック / 日次バッチ）
-5. タスク5（実データ生成確認）の結果次第で変換条件を調整する
+1. uncertain fact の初期 status: demoted（評価で昇格可能）
+2. localStorage キャッシュ: 残す（DB取得失敗時のフォールバック）
+3. role が取れない記事: 取り込まない（汎用ロールは新設しない）
+4. 取り込み実行タイミング: 日次バッチ（knowledge-auto-approve.yml に相乗り）
+5. 実データ生成確認は合格済みのため変換条件は設計書通り
+
+実装メモ:
+- Python側カテゴリ9種→TS側3種は決定的マッピング（build→build、matchup→matchup、他→decision_reason）
+- 取り込み: scripts/ingest_knowledge_cards.py（既存カードの metrics/status は不変）
+- API: GET /api/knowledge-cards、POST /api/knowledge-cards/feedback

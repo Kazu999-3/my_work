@@ -17,6 +17,8 @@ import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
 import {
   applyKnowledgeCardFeedback,
   loadKnowledgeCardsFromStorage,
+  fetchKnowledgeCardsCached,
+  postKnowledgeCardFeedback,
   saveKnowledgeCardsToStorage,
   selectMissionKnowledgeCard,
   type KnowledgeCard,
@@ -81,6 +83,7 @@ export default function MissionCard({ riotId }: { riotId: string }) {
 
   useEffect(() => {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+    fetchKnowledgeCardsCached().then(setAllKnowledgeCards);
   }, [riotId]);
 
   // ミッション対象チャンピオンが判明している場合はそのチャンピオンのカードのみ。
@@ -95,6 +98,7 @@ export default function MissionCard({ riotId }: { riotId: string }) {
     );
     setAllKnowledgeCards(next);
     saveKnowledgeCardsToStorage(next);
+    postKnowledgeCardFeedback(cardId, feedbackType);
   };
 
   const load = useCallback(async () => {
