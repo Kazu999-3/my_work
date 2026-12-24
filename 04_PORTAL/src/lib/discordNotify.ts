@@ -63,23 +63,6 @@ export async function sendShopNotification(payload: {
   return false;
 }
 
-export const DEFAULT_RANK_CHANNEL_ID = '1485995428548972595';
-
-/**
- * 🏆 最高ランク更新（昇格）時の祝賀通知をDiscordへ送信
- * 通知先: チャンネルID 1485995428548972595
- */
-export async function sendRankUpgradeNotification(_params: {
-  playerName: string;
-  discordId?: string | null;
-  oldRank?: string | null;
-  newRank: string;
-  ign?: string | null;
-}): Promise<boolean> {
-  // ユーザー方針（2026-10-20）: 昇格時の通知・ボーナス挙動は不要のため常時スキップ
-  return false;
-}
-
 export const DEFAULT_ERROR_LOG_CHANNEL_ID = '1550118540038774865';
 
 // エラーログ(#エラーログ)は失敗だけを集める場所（2026-10-08 ユーザー判断: 成功報告は流さない）。
@@ -320,66 +303,6 @@ export async function notifyHealthReport(params: HealthReportParams): Promise<bo
 
 // 互換エイリアス
 export const sendErrorNotification = notifyPortalError;
-
-/**
- * 📩 Discord Bot Token を使用して対象ユーザーへ個別ダイレクトメッセージ (DM) を送信
- */
-export async function sendDiscordDirectMessage(
-  discordId: string,
-  payload: {
-    content?: string;
-    embeds?: any[];
-    components?: any[];
-  }
-): Promise<boolean> {
-  const botToken = process.env.DISCORD_BOT_TOKEN;
-  if (!botToken || !discordId) {
-    console.warn('[discordNotify] Bot token or target discordId is missing for DM.');
-    return false;
-  }
-
-  try {
-    // 1. 対象ユーザーとのDMチャンネルを作成/取得
-    const dmChannelRes = await discordFetch('https://discord.com/api/v10/users/@me/channels', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bot ${botToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ recipient_id: discordId }),
-    });
-
-    if (!dmChannelRes.ok) {
-      const errText = await dmChannelRes.text();
-      console.warn(`[discordNotify] Failed to open DM channel with ${discordId} (${dmChannelRes.status}):`, errText);
-      return false;
-    }
-
-    const dmChannel = await dmChannelRes.json();
-    const channelId = dmChannel.id;
-
-    // 2. DMチャンネルへメッセージを送信
-    const sendRes = await discordFetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bot ${botToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (sendRes.ok) {
-      return true;
-    } else {
-      const sendErrText = await sendRes.text();
-      console.warn(`[discordNotify] DM message send failed (${sendRes.status}):`, sendErrText);
-      return false;
-    }
-  } catch (err) {
-    console.warn('[discordNotify] Exception during sendDiscordDirectMessage:', err);
-    return false;
-  }
-}
 
 /**
  * カスタムの試合進行状況に合わせて、ボイスチャット（TEAM-BLUE / RED）のボイスステータス（吹き出し）を自動更新する

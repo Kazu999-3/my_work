@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { fetchPuuidByRiotId, fetchLeagueByPuuid } from '../../../../lib/riot';
 import { higherRank, rankScore } from '../../../../lib/mmr';
-import { sendRankUpgradeNotification } from '../../../../lib/discordNotify';
 import { updateMemberDiscordRankRole } from '../../../../lib/discordRoleSync';
 import { verifyBotSecret } from '../../../../lib/botAuth';
 
@@ -57,17 +56,6 @@ export async function POST(req: Request) {
       .eq('id', player.id);
 
     if (updateError) throw new Error(`DB Update failed: ${updateError.message}`);
-
-    // 🏆 最高ランク昇格または初回ランク認定通知を送信
-    if (isPromoted) {
-      sendRankUpgradeNotification({
-        playerName: player.name || discordName,
-        discordId: player.discord_id,
-        oldRank,
-        newRank: rankStr,
-        ign: player.ign,
-      }).catch((e) => console.warn('[sync-ranks] Notification send failed:', e));
-    }
 
     // 🎖️ Discordのランクロールを最新ランクに合わせて全自動付与・剥奪！
     if (player.discord_id && rankStr !== 'UNRANKED') {

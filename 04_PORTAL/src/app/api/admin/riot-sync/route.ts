@@ -4,7 +4,6 @@ import { fetchPuuidByRiotId, fetchChampionMasteryByPuuid, fetchRiotIdByPuuid, fe
 import { verifyAdminSession } from '../../../../lib/adminAuth';
 import { verifyBotSecretStrict } from '../../../../lib/botAuth';
 import { higherRank, rankScore } from '../../../../lib/mmr';
-import { sendRankUpgradeNotification } from '../../../../lib/discordNotify';
 import { updateMemberDiscordRankRole } from '../../../../lib/discordRoleSync';
 
 export async function POST(request: Request) {
@@ -96,7 +95,7 @@ export async function POST(request: Request) {
           console.warn(`[Riot Sync] ランク取得に失敗しました (${currentIgn}): ${rankErr.message}`);
         }
 
-        // 🏆 最高ランクの更新（昇格）または初回ランク認定を検知してDiscordに速報通知！
+        // 🏆 最高ランクの更新（昇格）または初回ランク認定を検知（祝賀通知は2026-12-24削除）
         const oldRank = player.highest_rank || 'UNRANKED';
         const isUpgraded = oldRank !== 'UNRANKED' && highestRank !== 'UNRANKED' && rankScore(highestRank) > rankScore(oldRank);
         const isFirstRank = oldRank === 'UNRANKED' && highestRank !== 'UNRANKED';
@@ -108,13 +107,6 @@ export async function POST(request: Request) {
             newRank: highestRank,
             ign: currentIgn,
           });
-          sendRankUpgradeNotification({
-            playerName: player.name,
-            discordId: player.discord_id,
-            oldRank,
-            newRank: highestRank,
-            ign: currentIgn,
-          }).catch((notifyErr) => console.warn('[Riot Sync] Rank upgrade notify error:', notifyErr));
         }
 
         // 🎖️ Discordのランクロールを最新ランクに合わせて全自動付与・剥奪！

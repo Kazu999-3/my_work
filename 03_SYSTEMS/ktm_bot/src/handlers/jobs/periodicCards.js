@@ -1,6 +1,6 @@
 import { CONFIG, getPortalUrl } from '../../config.js';
 import { fetchSupabase } from '../../utils/supabase.js';
-import { fetchWithRetry, fetchPortalAPI } from '../../utils/api.js';
+import { fetchWithRetry } from '../../utils/api.js';
 import { buildDayRecruitEmbed, buildDayRecruitComponents, applyDayCardState } from '../../ui/embeds.js';
 import { createRecruitment, markRecruitmentStatus } from '../../utils/recruitPermission.js';
 import { notifyAdminError } from '../../utils/alert.js';
@@ -51,13 +51,6 @@ export async function postWeeklyRecruitment(env, options = {}) {
     }
     console.log(`[WeeklyRecruit] 定期カスタム募集カードを ${posted}/${targets.length} 件投稿しました`);
     await syncPeriodicChannelTopic(env).catch(() => {});
-    const satTarget = targets.find((t) => t.dayKey === 'sat');
-    if (satTarget) {
-      const { ensureAndSyncLowbandPollOnWeeklyRecruit } = await import('../lowbandPoll.js');
-      await ensureAndSyncLowbandPollOnWeeklyRecruit(env, satTarget).catch((e) =>
-        console.warn('[WeeklyRecruit] lowband_poll 自動同期エラー:', e),
-      );
-    }
     const failed = targets.length - posted - existing;
 
     if (posted > 0 && options.isBackupKick) {
@@ -376,13 +369,6 @@ async function postDayRecruitmentCard(env, channelId, target, options = {}) {
     startAt: startAtIso,
   }).catch((e) => console.error(`[WeeklyRecruit] ${label} のrecruitments登録に失敗（カード投稿は成功）:`, e));
   console.log(`[WeeklyRecruit] ${def.name} ${label} の募集を投稿しました (msg ${sent.id})`);
-
-  try {
-    await fetchPortalAPI(env, '/api/push/notify-recruit', {
-      mode: '定期カスタム',
-      time: `${label} 21:00`,
-    }).catch(() => {});
-  } catch (e) {}
 
   return true;
 }

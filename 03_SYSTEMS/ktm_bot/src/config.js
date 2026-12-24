@@ -17,8 +17,6 @@ export const CONFIG = {
   NOTIFICATION_ROLE_ID: "1513531261950492833",
   GUILD_ID: "1485636149379858567",
   ERROR_LOG_CHANNEL_ID: "1550118540038774865",
-  // 初中級チャット用チャンネルID（新設後に設定すると水曜12:00等に仮押さえアンケートを自動投稿）
-  LOWBAND_CHAT_CHANNEL_ID: "",
   // ポータルURLのフォールバック値。以前は複数ファイルにバラバラの値
   // (my-work-8jbd.vercel.app / ktm-portal.vercel.app) がハードコードされており、
   // env.PORTAL_API_URL未設定時にファイルごとに違うドメインへ飛ぶ不整合があった。

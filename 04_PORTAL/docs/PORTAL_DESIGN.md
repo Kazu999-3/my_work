@@ -189,7 +189,7 @@ flowchart TD
 - **マッチング＆シークレットお見合い便**:
   - 後輩からの申請・先輩からの引き受けに加え、管理者限定の相性マッチング「シークレットお見合い便」（`/api/mentorship/matchmaker`）を提供。片方が見送っても相手に通知されない非公開ルールを採用。
   - ペア成立時に Discord フォーラム専用スレッドを作成可能。師弟・お見合い通知はDMではなく本人の **個別案内チャンネル** へ送信する。
-- **継続支援＆バッジ**: 結成から7日経過またはカスタム3戦消化で中間チェックイン（成長カルテ）を記録。サイドバーは5分おきに未マッチ後輩数（`status=OPEN&roleType=PUPIL`）をポーリングしてバッジ表示する。
+- **バッジ**: サイドバーは5分おきに未マッチ後輩数（`status=OPEN&roleType=PUPIL`）をポーリングしてバッジ表示する。
 
 ### 3.5 メンバー成績（`/ktm-admin/weekly-stats`）
 
@@ -260,7 +260,7 @@ flowchart LR
 | **カジノ** | `/api/bet/tip` | `POST` | 本人 | メンバー間コインチップ送金 |
 | **カジノ** | `/api/bet/slot` 等 | `POST` | 本人 | スロット等のカジノミニゲーム抽選・精算 |
 | **師弟** | `/api/mentorship/profiles` | `GET` / `POST` 等 | 書込: 本人/Bot/管理者 | 後輩・先輩プロフィール一覧・登録・期限更新 |
-| **師弟** | `/api/mentorship/matches` | `GET` / `POST` 等 | 書込: 本人/Bot/管理者 | 申請・承諾・引き受け・チェックイン・フォーラムスレッド作成 |
+| **師弟** | `/api/mentorship/matches` | `GET` / `POST` 等 | 書込: 本人/Bot/管理者 | 申請・承諾・引き受け・フォーラムスレッド作成 |
 | **師弟** | `/api/mentorship/matchmaker` | `GET` / `POST` | 候補閲覧・送信: 管理者 / 回答: 本人 | シークレットお見合い便の生成・送信・承諾/見送り回答 |
 | **管理・同期** | `/api/admin/players/list` | `GET` | 管理者 | 名簿全件取得 |
 | **管理・同期** | `/api/admin/players/save` | `POST` | 管理者 | `save_ktm_players_batch` RPCによる名簿フルカラム一括更新（トランザクション） |
@@ -302,7 +302,7 @@ flowchart LR
 | **`edge_tasks`** | 汎用タスク＆短期永続ストア。Portalでは `task_type='balancer_pending'`（進行中試合・3時間TTL）および `task_type='custom_bet'`（未精算勝敗予想ベット）に利用 | `/api/balancer/pending`, `/api/bet`, `/api/match/record` |
 | **`balancer_predictions`** | チーム分け予測勝率および試合結果DiscordメッセージIDの記録 | `/api/balancer/pending`, `/api/admin/match/[id]` |
 | **`mentorship_profiles`** | 教えて先輩の先輩（`MENTOR`）・後輩（`PUPIL`）募集プロフィール | `/api/mentorship/profiles`, `/api/mentorship/matchmaker` |
-| **`mentorship_matches`** | 師弟申請・お見合い便オファー・成立ペア・チェックイン成長カルテ（`notes` JSON内） | `/api/mentorship/matches`, `/api/mentorship/matchmaker` |
+| **`mentorship_matches`** | 師弟申請・お見合い便オファー・成立ペア | `/api/mentorship/matches`, `/api/mentorship/matchmaker` |
 | **`onboarding_channel_state`** | 個別案内チャンネルごとの最終発言ID/時刻/発言者種別・既読ID・通知済みID・最終募集案内日時（`last_custom_nudge_at`） | `src/lib/onboardingChannels.ts`, `/api/admin/onboarding-channels` |
 | **`bot_cron_runs`** | `ktm_bot` 定期実行（水曜募集・リマインド・20:00判定等）の実行結果履歴 | `/api/admin/ops-summary` |
 | **`recruitment_activity_logs`** | カスタム募集の参加・辞退・スタイル変更・合同卓繰上履歴 | `/api/admin/ops-summary`（Botが書き込み、Portal管理画面が可視化） |
@@ -450,7 +450,7 @@ sequenceDiagram
 > **設計書先行（2026-12-24確定）**: 実装の前に設計書を先に直し、設計書から実装に写る順序で進める。変更したら同日中に設計書へ反映し、設計書と実装の食い違いを残さない。
 
 
-> **2026-12-24棚卸し注記**: 実APIルートは111件（`src/app/api/**/route.ts`）。第4章一覧は主要約35件のみで、管理系・同期系を中心に約76件が未掲載。網羅一覧化は第8.2節の未決に含める。参照が見つからなかったAPI 4件（`/api/coach/custom`、`/api/discord/proposals`、`/api/mentorship/checkin`、`/api/mentorship/reviews`）はリポジトリ全体検索でも呼び出し元なし（外部手動呼び出しの可能性は残るため削除は未判断）。
+> **2026-12-24棚卸し注記**: 実APIルートは111件（`src/app/api/**/route.ts`）。第4章一覧は主要約35件のみで、管理系・同期系を中心に約76件が未掲載。網羅一覧化は第8.2節の未決に含める。参照が見つからなかったAPI 4件（`/api/coach/custom`、`/api/discord/proposals`、`/api/mentorship/checkin`、`/api/mentorship/reviews`）はリポジトリ全体検索でも呼び出し元なし。うち `/api/discord/proposals`（無認証公開API）と `/api/mentorship/checkin`（410スタブ）は2026-12-24に本人確認のうえ削除済み。残り2件は削除未判断。あわせて同日、呼び出し元ゼロだったポータルDM送信関数 `sendDiscordDirectMessage`、ランク昇格祝賀 `sendRankUpgradeNotification`（昇格検知・ロール付与は残す）、先輩スカウト `notifySeniorScout`・`findBestSeniorMentor`、Web Push `/api/push/notify-recruit` も削除済み。
 > **cron系API判定（2026-12-24）**: `lottery`・`sync-matches` は `portal-weekly-crons.yml` からPortal側を継続呼び出し。`bot-backup` は pg_cron ウォッチドッグ経由で現役。`freshness-check`・`soloq-trends`・`soloq-coach` はPilotへ移管済みでPortal側は互換残置。
 > **マイグレーション（2026-12-24）**: 149（`gemini_response_cache`/`champion_power_spikes` RLS有効化）、150（孤児テーブル整理：4件削除・5件削除済み確認）、151（`knowledge_cards`/`knowledge_card_feedback`、RLS有効化・service_roleのみ）を本番適用済み。
 > **使用頻度要確認**: `/analyzer`（管理者専用、deep-intel/compare API参照あり）と `/festival/pick`（導線あり、日曜お題API参照あり）は実利用頻度の計測手段がなく要確認のまま。

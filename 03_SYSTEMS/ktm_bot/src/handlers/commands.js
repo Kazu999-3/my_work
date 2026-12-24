@@ -1,5 +1,5 @@
 import { CONFIG, getPortalUrl } from '../config.js';
-import { patchInteractionResponse, sendDiscordMessage, fetchPortalAPI } from '../utils/api.js';
+import { patchInteractionResponse, sendDiscordMessage } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
 import { getPlayersByNames, fetchSupabase } from '../utils/supabase.js';
 import { parseMessageData, parseStartTime, parseSmartRecruitInput } from '../utils/helpers.js';
@@ -149,8 +149,6 @@ export function handleRecruitDirect(interaction, env, ctx) {
             console.warn('Initial badges patch error:', bErr);
           }
         }
-        // Web Push通知(#54)。失敗しても無視。
-        try { await fetchPortalAPI(env, '/api/push/notify-recruit', { mode, time }); } catch (e) { /* noop */ }
       } catch (e) {
         console.error("recruit(slash) の recruitments 記録に失敗:", e);
       }
@@ -162,7 +160,9 @@ export function handleRecruitDirect(interaction, env, ctx) {
     data: {
       content: createMessageContent(metadata),
       embeds: [createRecruitEmbed(metadata)],
-      components: createRecruitButtons(metadata, getPortalUrl(env))
+      components: createRecruitButtons(metadata, getPortalUrl(env)),
+      // Interaction応答は未指定だとロールメンションが鳴らないため明示（@everyone誤爆封じ兼用。2026-12-24）
+      allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] }
     }
   });
 }

@@ -1,5 +1,5 @@
 import { CONFIG, getPortalUrl } from '../config.js';
-import { sendDiscordMessage, fetchPortalAPI } from './api.js';
+import { sendDiscordMessage } from './api.js';
 import { fetchSupabase } from './supabase.js';
 import { parseStartTime } from './helpers.js';
 import { createRecruitment } from './recruitPermission.js';
@@ -337,6 +337,8 @@ export async function postAdhocRecruitmentCard(env, {
     content: createMessageContent(metadata),
     embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
     components: createRecruitButtons(metadata, getPortalUrl(env)),
+    // 通知ロールだけ鳴らす（メモ欄の@everyone誤爆封じ。2026-12-24）
+    allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] },
   });
 
   if (!res.ok) {
@@ -373,10 +375,6 @@ export async function postAdhocRecruitmentCard(env, {
   } catch (e) {
     console.error('recruitments テーブルへの記録に失敗しました（埋め込みメタデータ側は投稿済み）:', e);
   }
-
-  try {
-    await fetchPortalAPI(env, '/api/push/notify-recruit', { mode: normalizedMode, time: metadata.time });
-  } catch {}
 
   return { ok: true, messageId: sentMessage?.id || null, metadata };
 }

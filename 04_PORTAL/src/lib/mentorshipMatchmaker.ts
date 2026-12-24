@@ -5,7 +5,6 @@
 import { supabaseAdmin as supabase } from './supabaseAdmin';
 import { getPlayerTier, ExperienceTier } from './playerTier';
 import { fetchAllRows } from './fetchAll';
-import { normalizeRole } from './roleUtils';
 
 export const RANK_ORDER: Record<string, number> = {
   IRON: 1,
@@ -162,113 +161,6 @@ export async function findBestMentorshipMatch(
   }
 
   return null;
-}
-
-/**
- * 🌟 弟子がエントリーした際、師匠登録がない場合でも ktm_players から最適な先輩（指導者候補）をスカウト
- */
-export async function findBestSeniorMentor(
-  pupilProfile: any
-): Promise<{ seniorPlayer: any; reasons: string[]; rankDiff: number } | null> {
-  try {
-    const pupilRankKey = (pupilProfile.current_rank || 'UNRANKED').toUpperCase().split(' ')[0];
-    const pupilTier = RANK_ORDER[pupilRankKey] || 3;
-    const pupilLanes: string[] = Array.isArray(pupilProfile.lanes) ? pupilProfile.lanes : [];
-
-    // 1. 候補: 「直近60日以内にカスタムに出た人」または「今回のカスタムに参加予定（is_active）の人」。
-    // 2026-10-17: 以前は is_active（今回の参加予定）だけで、73人中約19人からしか選んでいなかった（ユーザー判断で拡大）。
-    // 名簿にはサーバーを抜けた人も残っており印も無いため、全員ではなく最近の参加で絞って DM が届かない事故を避ける。
-    const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: recentMatches } = await supabase.from('ktm_matches').select('id').gte('created_at', since);
-    const recentIds = (recentMatches || []).map((m: any) => m.id);
-    const recentParts = recentIds.length
-      ? (await supabase.from('ktm_match_participants').select('discord_id, player_name').in('match_id', recentIds)).data || []
-      : [];
-    const recentDiscord = new Set(recentParts.map((p: any) => p.discord_id).filter(Boolean));
-    const recentNames = new Set(recentParts.map((p: any) => p.player_name).filter(Boolean));
-
-    const { data: allPlayers, error } = await supabase
-      .from('ktm_players')
-      .select('id, name, ign, discord_id, highest_rank, is_active, role_preferences')
-      .neq('discord_id', pupilProfile.discord_id);
-
-    if (error || !allPlayers) return null;
-    const players = allPlayers.filter((p: any) =>
-      p.is_active === true || (p.discord_id && recentDiscord.has(p.discord_id)) || recentNames.has(p.name)
-    );
-    if (players.length === 0) return null;
-
-    let bestSenior: any = null;
-    let bestScore = -1;
-    let bestReasons: string[] = [];
-    let bestRankDiff = 0;
-
-    for (const player of players) {
-      if (!player.discord_id) continue;
-
-      const playerRankKey = (player.highest_rank || 'UNRANKED').toUpperCase().split(' ')[0];
-      const playerTier = RANK_ORDER[playerRankKey] || 3;
-
-      // 弟子よりランクが高い先輩（1〜4ティア上）
-      const tierDiff = playerTier - pupilTier;
-      if (tierDiff < 1) continue;
-
-      let score = 0;
-      const reasons: string[] = [];
-
-      // ランク差（1〜3ティア上が最高）
-      if (tierDiff >= 1 && tierDiff <= 3) {
-        score += 40;
-        reasons.push(`実力差最適（${player.highest_rank || '上位ランク'} / +${tierDiff}ティア）`);
-      } else {
-        score += 25;
-        reasons.push(`上位プレイヤー（${player.highest_rank}）`);
-      }
-
-      // レーン一致（role_preferences の main/sub チェック）
-      // 名簿の項目名は primary / secondary（2026-10-17: main / sub を見ていたためレーン一致が一度も効いていなかった）
-      const mainLane = (player.role_preferences?.primary || player.role_preferences?.main || '').toUpperCase();
-      const subLane = (player.role_preferences?.secondary || player.role_preferences?.sub || '').toUpperCase();
-      // 後輩のプロフィールは "SUPPORT" / "JUNGLE"、名簿は "SUP" / "JG" と書き方が違うので揃えてから比べる
-      const playerLanes = [mainLane, subLane].map((l) => normalizeRole(l)).filter(Boolean);
-
-      const isPupilSpecificLane = pupilLanes.length > 0 && !pupilLanes.some((pl) => pl.toUpperCase() === 'ALL');
-      const hasSharedLane = pupilLanes.some((pl) => pl.toUpperCase() === 'ALL' || playerLanes.includes(normalizeRole(pl)));
-
-      // 弟子が特定レーンを希望している場合、レーンが不一致の先輩にはスカウト打診しない
-      if (isPupilSpecificLane && !hasSharedLane) {
-        continue;
-      }
-
-      if (hasSharedLane) {
-        score += 35;
-        const matchedLane = playerLanes.find((l) => pupilLanes.map(normalizeRole).includes(l)) || mainLane || subLane;
-        reasons.push(`メイン/得意レーン一致（${matchedLane}）`);
-      } else {
-        score += 5;
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestSenior = player;
-        bestReasons = reasons;
-        bestRankDiff = tierDiff;
-      }
-    }
-
-    if (bestSenior && bestScore >= 50) {
-      return {
-        seniorPlayer: bestSenior,
-        reasons: bestReasons,
-        rankDiff: bestRankDiff,
-      };
-    }
-
-    return null;
-  } catch (err) {
-    console.error('[mentorshipMatchmaker] findBestSeniorMentor error:', err);
-    return null;
-  }
 }
 
 export interface SecretMatchProposal {

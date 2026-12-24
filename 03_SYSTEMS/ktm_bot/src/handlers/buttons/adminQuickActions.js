@@ -88,7 +88,8 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
       try {
         const emojiMap = await fetchGuildEmojiMap(env);
         const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, botToken, "POST", {
-          content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata, getPortalUrl(env))
+          content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata, getPortalUrl(env)),
+          allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] }
         });
 
         // ⚠️ 2026-09-29 是正: 以前は成否を確認せず、無条件に「⚡ 投下しました！」を返していた。
@@ -117,8 +118,6 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
           messageId: sentMessage.id, channelId: CONFIG.RECRUIT_CHANNEL_ID,
           ownerDiscordId: userId, mode: qMode, maxCount: parseInt(qMax) || 10,
         });
-        const { fetchPortalAPI } = await import('../../utils/api.js');
-        await fetchPortalAPI(env, '/api/push/notify-recruit', { mode: qMode, time: '' }).catch(() => {});
       } catch (e) {
         console.error("quick_recruit error:", e);
         await patchInteractionResponse(quickAppId, quickToken, {

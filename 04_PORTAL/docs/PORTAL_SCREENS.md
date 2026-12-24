@@ -333,8 +333,8 @@ flowchart TD
 
 **参照なしAPI 4件の判定（削除は本人の判断待ち）**
 - `/api/coach/custom`: 呼び出し元なし。ただし「専属AIコーチ先行テスト（KAZUKI限定）」として意図的に残されたAPIで、削除すると機能自体が消える。**削除不可（保留）**。使うなら画面導線の追加が先。
-- `/api/discord/proposals`: 呼び出し元なし（チーム分け4案のDiscord投票投稿）。現行のチーム分け結果モーダルからは呼ばれていない。無認証公開APIのため、使わないなら**削除候補（優先度高）**。ただし手動・外部スクリプトからの呼び出し可能性は否定できないため、削除前に本人の確認を要する。
-- `/api/mentorship/checkin`: 2026-11-05撤廃済み機能の410スタブ。古いキャッシュ対策の互換用。**削除候補**（撤廃から十分経過し、410を返すだけ）。
+- `/api/discord/proposals`: **2026-12-24削除済み**（本人確認のうえ削除。呼び出し元なし・無認証公開APIだった。チーム分け4案のDiscord投票投稿は廃止）。
+- `/api/mentorship/checkin`: **2026-12-24削除済み**（2026-11-05撤廃済み機能の410スタブだった）。
 - `/api/mentorship/reviews`: 旧APIの互換スタブ（空配列返却）。古いJSキャッシュ対策で、アクセスがゼロになった段階で完全撤去する方針が既に記録されている。**削除候補だが、アクセス有無を確認してから**。
 
 ---
@@ -504,7 +504,7 @@ flowchart TD
   - モーダル群：`MentorshipProfileModal`（登録/編集）、`MentorshipRequestModal`（相談申請）、先輩引き受け確認モーダル、`MentorshipKickoffModal`（キックオフガイド）、`MentorshipGuidelinesModal`（心得）、`SecretMatchmakerModal`（管理者向けお見合い便作成）
 - **操作**:
   - 後輩/先輩プロフィール登録・編集（`POST /api/mentorship/profiles`、初回ボーナス進呈・紙吹雪演出）
-  - 相談申請・先輩引き受け・承諾・チェックイン・専用Discordフォーラムスレッド作成（`POST /api/mentorship/matches`）
+  - 相談申請・先輩引き受け・承諾・専用Discordフォーラムスレッド作成（`POST /api/mentorship/matches`）
   - シークレットお見合い便への回答（`POST /api/mentorship/matchmaker` `action: 'RESPOND_OFFER'`、見送り時は相手へ非通知）
   - （管理者）お見合い便の生成送信、Discord募集板同期（`POST /api/mentorship/sync-discord`）、任意マッチ/申請の強制削除（`DELETE /api/mentorship/matches?id=...`）
 - **表示データ**: `GET /api/mentorship/profiles?status=ALL`、`GET /api/mentorship/matches`、`GET /api/mentorship/matchmaker`（自分宛てオファー・先輩資格・ユーザーティア情報）。

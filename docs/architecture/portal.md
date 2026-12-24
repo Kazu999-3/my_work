@@ -85,11 +85,11 @@ League of Legends（LoL）コミュニティ「KTM」の運営ポータル。主
 | match | `match/record`、`match/history`、`match/simulate`、`match/analyze-image`（結果画像のOCR解析と推定） |
 | mmr | `mmr/rebuild`、`mmr/check-integrity` |
 | bet/casino | `bet`（勝敗予想）、`bet/slot`、`bet/baccarat`、`bet/mines`、`bet/plinko`、`bet/scratch`、`bet/shop`、`bet/tip`、`bet/recruit-reward`、`casino/profit-ranking` |
-| mentorship | `mentorship/profiles`、`mentorship/matchmaker`、`mentorship/matches`、`mentorship/reviews`、`mentorship/checkin`、`mentorship/sync-discord` |
+| mentorship | `mentorship/profiles`、`mentorship/matchmaker`、`mentorship/matches`、`mentorship/reviews`、`mentorship/sync-discord`（`mentorship/checkin` は2026-12-24削除） |
 | festival | `festival/theme` |
 | onboarding | `onboarding/channels`、`onboarding/channels/poll`、`onboarding/process-intro`（自己紹介の処理） |
-| push | `push/subscribe`、`push/send`、`push/notify-recruit`、`push/notify-admin` |
-| discord | `discord/members`、`discord/announce-stats`、`discord/proposals`、`discord/role-sync`、`discord/vc-status` |
+| push | `push/subscribe`、`push/send`、`push/notify-admin`（`push/notify-recruit` は2026-12-24削除） |
+| discord | `discord/members`、`discord/announce-stats`、`discord/role-sync`、`discord/vc-status`（`discord/proposals` は2026-12-24削除） |
 | riot | `riot/sync-ranks`、`riot/champions` |
 | soloq/stats | `soloq/history-sync`、`stats/winrates`、`leaderboard`、`leaderboard/coins`、`leaderboard/meta`、`synergy`、`analyzer/compare`、`analyzer/deep-intel` |
 | coach | `coach/custom`（カスタムコーチ。Pilot のコーチとは別物） |
@@ -116,7 +116,7 @@ League of Legends（LoL）コミュニティ「KTM」の運営ポータル。主
 | プレイヤー分析 | `src/lib/playerTier.ts`、`playerStyleProfile.ts`、`playstyle.ts`、`sessionAnalyticsCalculator.ts`、`rankBenchmarks.ts`、`nemesisClash.ts`（天敵/相性） |
 | チャンピオン知識 | `src/lib/championKnowledge.ts`、`championMetadata.ts`、`championNames.ts`、`championConstants.ts`、`championFactClaims.ts`、`dictFactCheck.ts`、`knowledgeRevisions.ts`、`knowledgeFreshness.ts`、`laneMeta.ts`、`data/lolalyticsLaneMeta.ts` |
 | コーチ（Portal内） | `src/lib/customCoach.ts`、`coachPostGame.ts`、`coachTrends.ts`、`coachSettings.ts`、`tacticalBriefingRAG.ts` |
-| Discord 連携部品 | `src/lib/discordFetch.ts`、`discordNotify.ts`（チャンネル投稿・DM・VCステータス）、`discordRoleSync.ts`、`discordName.ts`、`discordMentorship.ts` |
+| Discord 連携部品 | `src/lib/discordFetch.ts`、`discordNotify.ts`（チャンネル投稿・VCステータス。DM送信関数は2026-12-24削除）、`discordRoleSync.ts`、`discordName.ts`、`discordMentorship.ts` |
 | 基盤 | `supabaseClient.ts` / `supabaseAdmin.ts`、`apiHandler.ts`、`apiCache.ts`、`authGuard.ts`、`adminAuth.ts`、`adminSession.ts`、`botAuth.ts`、`edgeTask.ts`（`edge_tasks` への投入）、`fetchAll.ts`、`geminiClient.ts`、`riot.ts`、`ddragonClient.ts` / `dataDragonMaster.ts`、`notify.ts`、`constants/rewards.ts` |
 | 共有データ | `src/shared/ktm_tiers.json`（ティア定義。Bot からも import される） |
 
@@ -142,14 +142,14 @@ League of Legends（LoL）コミュニティ「KTM」の運営ポータル。主
 
 ### Discord API（Bot トークン / Webhook）
 
-- `src/lib/discordFetch.ts` を経由して Discord REST API v10 を使用: チャンネル投稿、DM 作成・送信、VC ステータス（`src/lib/discordNotify.ts`）、ギルドメンバーのロール付け外し（`src/lib/discordRoleSync.ts`、`/guilds/{id}/members/{user}/roles/{role}`）
+- `src/lib/discordFetch.ts` を経由して Discord REST API v10 を使用: チャンネル投稿、VC ステータス（`src/lib/discordNotify.ts`）、ギルドメンバーのロール付け外し（`src/lib/discordRoleSync.ts`、`/guilds/{id}/members/{user}/roles/{role}`）
 - Webhook 送信先は用途別に環境変数で分離（`DISCORD_WEBHOOK_URL`、`DISCORD_KTM_WEBHOOK_URL`、`DISCORD_RECRUIT_WEBHOOK_URL`、`DISCORD_RESULTS_WEBHOOK_URL`、`DISCORD_SHOP_WEBHOOK_URL`、`DISCORD_ERROR_LOG_WEBHOOK_URL`）
 - OAuth ログインも Discord（§2）
 
 ### KTM Bot（03_SYSTEMS/ktm_bot、Cloudflare Workers）との接続点
 
 - Bot→Portal: 共有シークレット認証（`src/lib/botAuth.ts`）を使うルート群が接続点。`verifyBotSecret` を参照するルート:
-  `player/update-puuid`、`player/update-lane`、`riot/sync-ranks`、`match/record`、`bot/member-channel-message`、`push/notify-recruit`、`push/notify-admin`、`mentorship/profiles`、`mentorship/matches`、`mentorship/matchmaker`、`mentorship/sync-discord`、`onboarding/process-intro`、`discord/role-sync`、`bet`、`bet/tip`、`bet/recruit-reward`、`admin/adjust-mmr`、`admin/fix-match`、`admin/init-mmr`、`admin/riot-sync`
+  `player/update-puuid`、`player/update-lane`、`riot/sync-ranks`、`match/record`、`bot/member-channel-message`、`push/notify-admin`、`mentorship/profiles`、`mentorship/matches`、`mentorship/matchmaker`、`mentorship/sync-discord`、`onboarding/process-intro`、`discord/role-sync`、`bet`、`bet/tip`、`bet/recruit-reward`、`admin/adjust-mmr`、`admin/fix-match`、`admin/init-mmr`、`admin/riot-sync`
 - Portal→Bot: `/api/cron/bot-backup` が Bot の `/trigger-scheduled` を叩く（Bot の Cloudflare Cron が発火しなかった場合の保険。§7）。Bot の Worker URL は環境変数 `BOT_WORKER_URL`、起動キーは `BOT_TRIGGER_KEY`
 - Bot の実行記録テーブル `bot_cron_runs` を Portal が参照し、未実行を検知する
 

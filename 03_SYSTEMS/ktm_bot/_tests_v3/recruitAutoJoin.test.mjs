@@ -76,9 +76,6 @@ test('portal_recruit_modal: 募集作成時に募集主が初期参加かつDB�
       insertedParticipants.push(body);
       return makeJsonResponse([body]);
     }
-    if (u.includes('/api/push/notify-recruit')) {
-      return makeJsonResponse({ ok: true });
-    }
     return makeJsonResponse({});
   };
 
@@ -155,9 +152,6 @@ test('/recruit: 募集主と初期指定メンバー(player1)がカード表示�
       return makeJsonResponse([body]);
     }
     if (u.includes('discord.com/api/v10/channels/') && method === 'PATCH') {
-      return makeJsonResponse({ ok: true });
-    }
-    if (u.includes('/api/push/notify-recruit')) {
       return makeJsonResponse({ ok: true });
     }
     return makeJsonResponse({});
