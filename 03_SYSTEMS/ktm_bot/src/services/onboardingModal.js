@@ -21,7 +21,7 @@ export function buildOnboardingEntryComponents() {
           type: 2, // Button
           style: 1, // Primary
           custom_id: ONBOARDING_BUTTON_CUSTOM_ID,
-          label: '参加登録（IGN・レーン設定）',
+          label: 'Riot ID・希望レーンを登録',
         },
       ],
     },
