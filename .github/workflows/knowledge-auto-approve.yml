@@ -219,6 +219,36 @@ jobs:
           CODE=$(echo "$RES" | tail -n 1)
           echo "daily digest pre-generate HTTP $CODE"
 
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --quiet --upgrade pip
+          pip install --quiet requests
+
+      - name: Ingest Knowledge Cards (SPEC 57 Phase 3a-2)
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::warning::SUPABASE_URL / SUPABASE_KEY が未設定のため knowledge_cards 取り込みをスキップします"
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 scripts/ingest_knowledge_cards.py --dry-run
+          else
+            python3 scripts/ingest_knowledge_cards.py
+          fi
+
       - name: 失敗をIssueで通知
         if: failure()
         env:
