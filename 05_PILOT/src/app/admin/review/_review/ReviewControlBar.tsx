@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, ChevronUp, Zap, Archive } from 'lucide-react';
+import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, ChevronUp, Zap, Archive, Scissors } from 'lucide-react';
 import { LANE_OPTIONS, type LaneKey } from './types';
 
 // 種別タブ・チャンネル・並び替え・検索・レーン絞り込み・件数
-export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning }: {
+export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning, onAutoDecompose, autoDecomposeRunning }: {
   type: '' | 'video' | 'atomic';
   setType: (v: '' | 'video' | 'atomic') => void;
   channel: string;
@@ -29,6 +29,8 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
   autoPassRunning?: boolean;
   onAutoArchive?: () => void;
   autoArchiveRunning?: boolean;
+  onAutoDecompose?: () => void;
+  autoDecomposeRunning?: boolean;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const hasAdvancedFilter = Boolean(type || quality === 'thin' || quality === 'reanalyzed' || quality === 'reanalyzing');
@@ -111,6 +113,18 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             >
               <Zap className={`w-3.5 h-3.5 text-amber-300 ${autoPassRunning ? 'animate-bounce' : ''}`} />
               <span>{autoPassRunning ? '⚡ 確認中...' : '⚡ オートパス一括承認'}</span>
+            </button>
+          )}
+
+          {onAutoDecompose && (
+            <button
+              onClick={onAutoDecompose}
+              disabled={autoDecomposeRunning || loading}
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white shadow-md shadow-purple-950/40 disabled:opacity-50 min-h-[44px]"
+              title="複数チャンプ記事の分解案（どの記事をどのチャンプへ分解するか）と未特定記事の推定候補をdryRunで確認してから一括自動分解します"
+            >
+              <Scissors className={`w-3.5 h-3.5 text-purple-200 ${autoDecomposeRunning ? 'animate-bounce' : ''}`} />
+              <span>{autoDecomposeRunning ? '🧩 確認中...' : '🧩 複数チャンプ自動分解の確認'}</span>
             </button>
           )}
 

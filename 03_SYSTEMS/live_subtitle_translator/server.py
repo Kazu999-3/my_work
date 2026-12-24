@@ -5,7 +5,8 @@ LoL海外配信リアルタイム日本語字幕サーバー (完全ローカル
 概要:
 - Chrome拡張 (tabCapture + Offscreen Web Audio) から WebSocket 経由で 16kHz モノラル PCM 音声を受信
 - faster-whisper (既定: small / CPU int8) で英語音声をリアルタイム文字起こし
-- glossary.json (LoL用語集) で翻訳前の用語正規化・プレースホルダ保護を実施
+- glossary.json (LoL用語集) と data/lol_dictionary.json (画面サーバーと共通の辞書1,087件) を
+  統合して翻訳前の用語正規化・プレースホルダ保護を実施（同じ英語表記は glossary.json 優先）
 - Argos Translate でローカル英→日翻訳を実行し、翻訳後に用語復元・誤訳補正を適用
 - 原文 (original) と訳文 (translated) を JSON でクライアントへ返却
 """
@@ -145,9 +146,18 @@ class GlossaryProcessor:
        - post_replacements による表記揺れ・誤訳補正（例: ライアンドリーの苦悶 -> ライアンドリーの仮面）を適用
     """
 
-    def __init__(self, glossary_path: Path) -> None:
+    def __init__(
+        self, glossary_path: Path, dictionary_path: Optional[Path] = None
+    ) -> None:
         self.glossary_path = glossary_path
+        # 画面サーバー (server.mjs) と共通の辞書。既定は glossary.json と同じフォルダの data/ 配下。
+        self.dictionary_path = (
+            dictionary_path
+            if dictionary_path is not None
+            else glossary_path.parent / "data" / "lol_dictionary.json"
+        )
         self.en_to_ja: Dict[str, str] = {}
+        self.dictionary_entry_count = 0
         self.pre_aliases: Dict[str, str] = {}
         self.post_replacements: Dict[str, str] = {}
         self._compiled_pre_patterns: List[Tuple[re.Pattern[str], str]] = []
@@ -160,19 +170,51 @@ class GlossaryProcessor:
         escaped = re.escape(term)
         return re.compile(rf"(?<![A-Za-z0-9_]){escaped}(?![A-Za-z0-9_])", re.IGNORECASE)
 
+    def _load_dictionary_entries(self) -> Dict[str, Tuple[str, str]]:
+        """data/lol_dictionary.json の entries を {小文字キー: (英語表記, 日本語訳)} で返す。
+
+        スキル訳語の末尾補足（例: "茨の絞首台 (ザイラR)"）は字幕表示では落とす。
+        ファイルが無い・壊れている場合は警告して空を返し、glossary.json のみで続行する。
+        """
+        if not self.dictionary_path.exists():
+            logger.warning("辞書ファイルが見つかりません: %s", self.dictionary_path)
+            return {}
+        try:
+            with self.dictionary_path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning("辞書ファイルを読めませんでした: %s (%s)", self.dictionary_path, exc)
+            return {}
+        result: Dict[str, Tuple[str, str]] = {}
+        for entry in data.get("entries", []) if isinstance(data, dict) else []:
+            if not isinstance(entry, dict):
+                continue
+            en_term = str(entry.get("term", "")).strip()
+            ja_term = re.sub(r"\s*\([^)]*\)\s*$", "", str(entry.get("translation", ""))).strip()
+            if en_term and ja_term:
+                result[en_term.lower()] = (en_term, ja_term)
+        return result
+
     def _load(self) -> None:
         if not self.glossary_path.exists():
             logger.warning("用語集ファイルが見つかりません: %s", self.glossary_path)
-            return
+            data: Dict[str, Any] = {}
+        else:
+            with self.glossary_path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
 
-        with self.glossary_path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-
+        # 辞書ファイル (1,087件) を土台にし、同じ英語表記は glossary.json を優先する
+        merged = self._load_dictionary_entries()
+        self.dictionary_entry_count = len(merged)
         for section in ("champions", "items", "terms"):
             entries = data.get(section, {})
             if isinstance(entries, dict):
                 for en_term, ja_term in entries.items():
-                    self.en_to_ja[str(en_term).strip()] = str(ja_term).strip()
+                    en_clean = str(en_term).strip()
+                    ja_clean = str(ja_term).strip()
+                    if en_clean and ja_clean:
+                        merged[en_clean.lower()] = (en_clean, ja_clean)
+        self.en_to_ja = {en: ja for en, ja in merged.values()}
 
         raw_aliases = data.get("pre_aliases", {})
         if isinstance(raw_aliases, dict):
@@ -210,8 +252,10 @@ class GlossaryProcessor:
         )
 
         logger.info(
-            "LoL用語集をロードしました: 基本用語 %d件 / エイリアス %d件 / 翻訳後補正 %d件",
+            "LoL用語集をロードしました: 基本用語 %d件（うち辞書ファイル %d件）"
+            " / エイリアス %d件 / 翻訳後補正 %d件",
             len(self.en_to_ja),
+            self.dictionary_entry_count,
             len(self.pre_aliases),
             len(self.post_replacements),
         )
@@ -922,6 +966,9 @@ def main() -> int:
     glossary_path = (
         glossary_rel if glossary_rel.is_absolute() else (config_path.parent / glossary_rel).resolve()
     )
+    if not glossary_path.exists() and (BASE_DIR / glossary_rel).exists():
+        # config.json が無いまま別フォルダから起動した場合の保険（辞書が空になるのを防ぐ）
+        glossary_path = (BASE_DIR / glossary_rel).resolve()
 
     glossary = GlossaryProcessor(glossary_path)
     engine = LocalTranslatorEngine(config, glossary)

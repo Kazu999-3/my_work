@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { loadNextMatchRule, syncNextMatchRuleFromCloud, type NextMatchRule } from "@/lib/nextMatchRule";
-import { loadKnowledgeCardsFromStorage, selectMissionKnowledgeCard, type KnowledgeCard } from "@/lib/knowledgeCard";
+import { loadKnowledgeCardsFromStorage, selectMissionKnowledgeCard } from "@/lib/knowledgeCard";
 import { buildOverlayMissionLine } from "@/lib/overlayMission";
 import Image from "next/image";
 import { formatChampId, getChampIcon } from "@/lib/ddragonClient";
@@ -80,7 +80,7 @@ export default function OverlayPage() {
     mission?: { metric: string; target: number; action_rule?: string | null } | null;
     stats?: { total: number; achieved: number } | null;
   } | null>(null);
-  const [pinnedMissionCard, setPinnedMissionCard] = useState<KnowledgeCard | null>(null);
+  const [pinnedMissionCard, setPinnedMissionCard] = useState<{ actionTrigger: string } | null>(null);
   const missionFetchedForRef = useRef<string | null>(null);
   const [flashEndGameTimeSec, setFlashEndGameTimeSec] = useState<number | null>(null);
   const [wardEndGameTimeSec, setWardEndGameTimeSec] = useState<number | null>(null);
@@ -102,11 +102,29 @@ export default function OverlayPage() {
       setPinnedMissionCard(null);
       return;
     }
+    const championId = formatChampId(overlayChampionName);
+    // SPEC 62 §5.2: localStorage で即時選定し、軽量取得（view=overlay）で置換する。
+    // 取得失敗・0件時は localStorage 選定を維持する。
     setPinnedMissionCard(
-      selectMissionKnowledgeCard(loadKnowledgeCardsFromStorage(), {
-        championId: formatChampId(overlayChampionName),
-      }),
+      selectMissionKnowledgeCard(loadKnowledgeCardsFromStorage(), { championId }),
     );
+    let cancelled = false;
+    fetch(
+      `/api/knowledge-cards?view=overlay&championId=${encodeURIComponent(championId)}&limit=1`,
+      { cache: 'no-store' },
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const card = json?.cards?.[0];
+        if (card?.actionTrigger) {
+          setPinnedMissionCard({ actionTrigger: card.actionTrigger });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [overlayChampionName]);
 
   // ミッション台帳（/api/coach/mission）を試合中に1回取得

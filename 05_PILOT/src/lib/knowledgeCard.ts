@@ -108,13 +108,204 @@ export function computeEffectiveScore(metrics: Omit<KnowledgeCardMetrics, 'effec
 }
 
 /**
+ * SPEC 62 §3.1: 品質ゲート閾値（初期値。評価ログ30件到達後に分布を見て調整する。
+ * 閾値そのものをデータから自動で書き換える仕組みは作らない）
+ */
+export const KNOWLEDGE_CARD_QUALITY_GATE = {
+  demoteMinMissCount: 3,
+  demoteMaxHelpfulRate: 0.2,
+  promoteMinHelpfulCount: 2,
+  promoteMinEffectiveScore: 0.5,
+  archiveCandidateMinMissCount: 5,
+  feedbackLogReadyCount: 30,
+} as const;
+
+/**
  * 自動降格ルール: missCount >= 3 かつ helpful率 < 20% の場合は demoted へ降格
  */
-export function shouldDemoteKnowledgeCard(metrics: KnowledgeCardMetrics): boolean {
-  if (metrics.missCount < 3) return false;
+export function shouldDemoteKnowledgeCard(
+  metrics: Pick<KnowledgeCardMetrics, 'helpfulCount' | 'missCount'>
+): boolean {
+  if (metrics.missCount < KNOWLEDGE_CARD_QUALITY_GATE.demoteMinMissCount) return false;
   const total = metrics.helpfulCount + metrics.missCount;
   if (total === 0) return false;
-  return metrics.helpfulCount / total < 0.2;
+  return metrics.helpfulCount / total < KNOWLEDGE_CARD_QUALITY_GATE.demoteMaxHelpfulRate;
+}
+
+export interface KnowledgeCardFeedbackCounts {
+  helpfulCount: number;
+  missCount: number;
+  knownCount: number;
+}
+
+export interface KnowledgeCardQualityGateResult {
+  nextStatus: KnowledgeCardStatus;
+  nextMetrics: KnowledgeCardMetrics;
+  reasons: string[];
+  countsReconciled: boolean;
+  archiveCandidate: boolean;
+  changed: boolean;
+}
+
+/**
+ * SPEC 62 §3.2: 品質ゲート判定。入力カードは変更しない。
+ * logCounts（knowledge_card_feedback の集計）が渡され総数1件以上ならログを正として
+ * カウントを是正する。ログ0件で metrics にカウントがある場合は判別できないため
+ * 是正せず counts_drift_unexplained を付ける。
+ * demoted→active の昇格には helpful 2件以上＋effectiveScore 0.5 以上の根拠が要り、
+ * miss / known だけでは昇格しない。archived は不変。
+ */
+export function evaluateKnowledgeCardQualityGate(
+  card: KnowledgeCard,
+  logCounts?: KnowledgeCardFeedbackCounts | null
+): KnowledgeCardQualityGateResult {
+  const reasons: string[] = [];
+  if (card.status === 'archived') {
+    return {
+      nextStatus: 'archived',
+      nextMetrics: card.metrics,
+      reasons: ['archived_immutable'],
+      countsReconciled: false,
+      archiveCandidate: false,
+      changed: false,
+    };
+  }
+
+  let counts: KnowledgeCardFeedbackCounts = {
+    helpfulCount: card.metrics.helpfulCount,
+    missCount: card.metrics.missCount,
+    knownCount: card.metrics.knownCount,
+  };
+  let countsReconciled = false;
+  if (logCounts) {
+    const logTotal = logCounts.helpfulCount + logCounts.missCount + logCounts.knownCount;
+    const metricsTotal = counts.helpfulCount + counts.missCount + counts.knownCount;
+    if (logTotal > 0) {
+      if (
+        logCounts.helpfulCount !== counts.helpfulCount ||
+        logCounts.missCount !== counts.missCount ||
+        logCounts.knownCount !== counts.knownCount
+      ) {
+        counts = { ...logCounts };
+        countsReconciled = true;
+        reasons.push('counts_reconciled_from_log');
+      }
+    } else if (metricsTotal > 0) {
+      reasons.push('counts_drift_unexplained');
+    }
+  }
+
+  const nextMetricsBase = { ...card.metrics, ...counts };
+  const nextMetrics: KnowledgeCardMetrics = {
+    ...nextMetricsBase,
+    effectiveScore: computeEffectiveScore(nextMetricsBase),
+  };
+
+  let nextStatus: KnowledgeCardStatus;
+  if (shouldDemoteKnowledgeCard(counts)) {
+    nextStatus = 'demoted';
+    reasons.push('demote_miss_rate');
+  } else if (card.status === 'demoted') {
+    const promotable =
+      counts.helpfulCount >= KNOWLEDGE_CARD_QUALITY_GATE.promoteMinHelpfulCount &&
+      counts.helpfulCount > counts.missCount &&
+      nextMetrics.effectiveScore >= KNOWLEDGE_CARD_QUALITY_GATE.promoteMinEffectiveScore;
+    nextStatus = promotable ? 'active' : 'demoted';
+    reasons.push(
+      promotable ? 'promote_helpful_evidence' : 'stay_demoted_insufficient_evidence'
+    );
+  } else {
+    nextStatus = 'active';
+  }
+
+  const archiveCandidate =
+    counts.missCount >= KNOWLEDGE_CARD_QUALITY_GATE.archiveCandidateMinMissCount &&
+    counts.helpfulCount === 0;
+  if (archiveCandidate) reasons.push('archive_candidate');
+
+  const changed =
+    nextStatus !== card.status ||
+    countsReconciled ||
+    nextMetrics.effectiveScore !== card.metrics.effectiveScore;
+
+  return { nextStatus, nextMetrics, reasons, countsReconciled, archiveCandidate, changed };
+}
+
+export interface KnowledgeCardQualitySummary {
+  totalCards: number;
+  statusCounts: Record<KnowledgeCardStatus, number>;
+  feedbackLogTotal: number;
+  feedbackLogCounts: KnowledgeCardFeedbackCounts;
+  /** 評価ログ30件到達＝閾値逆流調整の開始条件（SPEC 62 §6） */
+  feedbackLogReady: boolean;
+  changes: { cardId: string; fromStatus: KnowledgeCardStatus; result: KnowledgeCardQualityGateResult }[];
+  driftUnexplainedCount: number;
+  archiveCandidateCount: number;
+}
+
+/**
+ * SPEC 62 §3.4: バッチ報告用の集計。logs は knowledge_card_feedback の
+ * { card_id, feedback_type } 相当（camelCase 化済み）を渡す。
+ */
+export function summarizeKnowledgeCardQuality(
+  cards: KnowledgeCard[],
+  logs: { cardId: string; feedbackType: KnowledgeFeedbackType }[]
+): KnowledgeCardQualitySummary {
+  const countsByCard = new Map<string, KnowledgeCardFeedbackCounts>();
+  const feedbackLogCounts: KnowledgeCardFeedbackCounts = {
+    helpfulCount: 0,
+    missCount: 0,
+    knownCount: 0,
+  };
+  for (const log of logs) {
+    const counts =
+      countsByCard.get(log.cardId) ??
+      { helpfulCount: 0, missCount: 0, knownCount: 0 };
+    if (log.feedbackType === 'helpful') {
+      counts.helpfulCount++;
+      feedbackLogCounts.helpfulCount++;
+    } else if (log.feedbackType === 'miss') {
+      counts.missCount++;
+      feedbackLogCounts.missCount++;
+    } else if (log.feedbackType === 'known') {
+      counts.knownCount++;
+      feedbackLogCounts.knownCount++;
+    }
+    countsByCard.set(log.cardId, counts);
+  }
+
+  const statusCounts: Record<KnowledgeCardStatus, number> = {
+    active: 0,
+    demoted: 0,
+    archived: 0,
+  };
+  const changes: KnowledgeCardQualitySummary['changes'] = [];
+  let driftUnexplainedCount = 0;
+  let archiveCandidateCount = 0;
+  for (const card of cards) {
+    statusCounts[card.status]++;
+    const result = evaluateKnowledgeCardQualityGate(
+      card,
+      countsByCard.get(card.id) ?? { helpfulCount: 0, missCount: 0, knownCount: 0 }
+    );
+    if (result.reasons.includes('counts_drift_unexplained')) driftUnexplainedCount++;
+    if (result.archiveCandidate) archiveCandidateCount++;
+    if (result.changed) {
+      changes.push({ cardId: card.id, fromStatus: card.status, result });
+    }
+  }
+
+  return {
+    totalCards: cards.length,
+    statusCounts,
+    feedbackLogTotal: logs.length,
+    feedbackLogCounts,
+    feedbackLogReady:
+      logs.length >= KNOWLEDGE_CARD_QUALITY_GATE.feedbackLogReadyCount,
+    changes,
+    driftUnexplainedCount,
+    archiveCandidateCount,
+  };
 }
 
 /**
@@ -131,22 +322,17 @@ export function applyKnowledgeCardFeedback(
     missCount: card.metrics.missCount + (feedbackType === 'miss' ? 1 : 0),
     knownCount: card.metrics.knownCount + (feedbackType === 'known' ? 1 : 0),
   };
-  const effectiveScore = computeEffectiveScore(nextMetricsBase);
-  const nextMetrics: KnowledgeCardMetrics = {
-    ...nextMetricsBase,
-    effectiveScore,
-  };
-  const nextStatus: KnowledgeCardStatus =
-    card.status === 'archived'
-      ? 'archived'
-      : shouldDemoteKnowledgeCard(nextMetrics)
-        ? 'demoted'
-        : 'active';
+  // SPEC 62 §3.3: status 決定は品質ゲートに委ねる。
+  // demoted カードは miss / known では昇格せず、helpful の根拠が要る。
+  const gate = evaluateKnowledgeCardQualityGate({
+    ...card,
+    metrics: { ...nextMetricsBase, effectiveScore: card.metrics.effectiveScore },
+  });
 
   return {
     ...card,
-    metrics: nextMetrics,
-    status: nextStatus,
+    metrics: gate.nextMetrics,
+    status: gate.nextStatus,
     updatedAt: nowIso,
   };
 }

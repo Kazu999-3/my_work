@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Zap, Archive, RotateCcw, X } from 'lucide-react';
+import { Zap, Archive, RotateCcw, X, Scissors } from 'lucide-react';
 
 // SPEC 58: オートパス／自動アーカイブの dryRun 結果（件数・内訳・候補）を表示し、
 // 確認後にだけ実行できるようにするパネル。実行そのものは page.tsx のハンドラが持つ。
@@ -38,6 +38,8 @@ const SKIPPED_REASON_LABELS: Record<string, string> = {
   too_short: '文字数不足（第二パス条件も未達）',
   old_patch: '旧パッチ',
   already_archived: 'アーカイブ済み',
+  not_multi_champion: '複数チャンプ指定ではない（確定・未特定）',
+  multi_champions_unidentified: '複数指定だが分解先を2体以上特定できない',
   not_old_enough: '作成90日以内',
   no_archive_reason: '古いが見送り候補でも旧パッチでもない',
   empty_row: '空データ',
@@ -105,7 +107,7 @@ export function AutoPassPreviewPanel({
       <SkippedReasonsList skippedReasons={preview.skippedReasons} />
       {preview.multiCandidates.length > 0 && (
         <div className="text-xs text-purple-200">
-          <span className="font-bold">複数チャンプ自動分解候補（今回は自動分解しません）:</span>
+          <span className="font-bold">複数チャンプ自動分解候補（分解案の全件確認は「複数チャンプ自動分解の確認」から）:</span>
           <ul className="list-disc list-inside text-purple-300/90">
             {preview.multiCandidates.map((c) => (
               <li key={c.id}>{c.title}</li>
@@ -202,6 +204,130 @@ export function AutoArchivePanel({
           {restoring ? '復元中...' : '承認待ちへ戻す'}
         </button>
       </div>
+    </div>
+  );
+}
+
+export interface AutoDecomposePreview {
+  totalEligible: number;
+  passBreakdown: { pass1: number; pass2: number };
+  skippedReasons: Record<string, number>;
+  plan: {
+    id: number;
+    title: string;
+    length: number;
+    pass: number;
+    champions: { id: string; nameJa: string; factCount: number; sources: string[] }[];
+  }[];
+  unknown: {
+    total: number;
+    breakdown: { singleCandidate: number; multiCandidate: number; unidentified: number };
+    singleCandidateAutoPassReady: number;
+    sample: {
+      id: number;
+      title: string;
+      classification: string;
+      candidates: { id: string; nameJa: string; factCount: number; mentionCount: number }[];
+      autoPassReady: boolean;
+    }[];
+  };
+}
+
+const DECOMPOSE_SOURCE_LABELS: Record<string, string> = {
+  column: '欄指定',
+  title_summary: '検出',
+  facts: '事実',
+};
+
+const UNKNOWN_CLASSIFICATION_LABELS: Record<string, string> = {
+  single_candidate: '1体推定',
+  multi_candidate: '複数候補',
+  unidentified: '推定不可',
+};
+
+function formatPlanChampion(c: { nameJa: string; factCount: number; sources: string[] }): string {
+  const evidence =
+    c.factCount > 0
+      ? `事実${c.factCount}件`
+      : c.sources.map((s) => DECOMPOSE_SOURCE_LABELS[s] || s).join('・');
+  return `${c.nameJa}（${evidence}）`;
+}
+
+export function AutoDecomposePanel({
+  preview,
+  running,
+  progress,
+  onExecute,
+  onClose,
+}: {
+  preview: AutoDecomposePreview;
+  running: boolean;
+  progress?: string;
+  onExecute: () => void;
+  onClose: () => void;
+}) {
+  const { unknown } = preview;
+  return (
+    <div className="p-4 rounded-2xl bg-purple-950/30 border border-purple-800/60 space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="font-black text-purple-200 flex items-center gap-2">
+          <Scissors className="w-4 h-4 text-purple-300" />
+          複数チャンプ自動分解の確認（dryRun）: 対象 {preview.totalEligible}件
+        </div>
+        <button onClick={onClose} disabled={running} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="text-xs text-zinc-300 space-y-1">
+        <div>
+          第一パス（800字以上）{preview.passBreakdown.pass1}件 / 第二パス（400字以上＋事実8件以上）{preview.passBreakdown.pass2}件。
+          分解先チャンプを2体以上特定できた記事だけが対象です。実行すると1件につきLLMを最大1回呼び、
+          子知見を品質ゲート通過分だけ教本へ統合します。失敗した記事は承認待ちのまま残ります。
+        </div>
+        {preview.plan.length > 0 && (
+          <ul className="list-disc list-inside text-zinc-400 max-h-64 overflow-y-auto pr-1">
+            {preview.plan.map((p) => (
+              <li key={p.id}>
+                #{p.id} {p.title}（{p.length}字 / 第{p.pass}パス）→ {p.champions.map(formatPlanChampion).join('、')}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <SkippedReasonsList skippedReasons={preview.skippedReasons} />
+      {unknown.total > 0 && (
+        <div className="text-xs text-amber-200/90 space-y-1">
+          <div>
+            <span className="font-bold">チャンプ未特定 {unknown.total}件の推定（表示のみ・今回は実行しません）:</span>{' '}
+            1体推定 {unknown.breakdown.singleCandidate}件（うちオートパス品質条件を満たすもの {unknown.singleCandidateAutoPassReady}件）/
+            複数候補 {unknown.breakdown.multiCandidate}件 / 推定不可 {unknown.breakdown.unidentified}件
+          </div>
+          {unknown.sample.length > 0 && (
+            <ul className="list-disc list-inside text-amber-200/70">
+              {unknown.sample.map((s) => (
+                <li key={s.id}>
+                  #{s.id} {s.title}（{UNKNOWN_CLASSIFICATION_LABELS[s.classification] || s.classification}
+                  {s.candidates.length > 0 &&
+                    `: ${s.candidates.map((c) => `${c.nameJa} 事実${c.factCount}・言及${c.mentionCount}`).join('、')}`}
+                  {s.autoPassReady ? ' / オートパス品質OK' : ''}）
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {progress && <div className="text-xs font-bold text-purple-200">{progress}</div>}
+      {preview.totalEligible > 0 ? (
+        <button
+          onClick={onExecute}
+          disabled={running}
+          className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-sm font-black cursor-pointer disabled:opacity-50 min-h-[44px]"
+        >
+          {running ? '自動分解中...' : `この${preview.totalEligible}件を自動分解する（LLM最大${preview.totalEligible}回）`}
+        </button>
+      ) : (
+        <div className="text-xs text-zinc-400">自動分解の対象はありませんでした。上の内訳が対象外の理由です。</div>
+      )}
     </div>
   );
 }

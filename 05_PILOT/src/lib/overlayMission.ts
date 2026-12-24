@@ -8,7 +8,8 @@ import type { KnowledgeCard } from './knowledgeCard';
 import type { NextMatchRule } from './nextMatchRule';
 
 export interface OverlayMissionSource {
-  pinnedCard?: KnowledgeCard | null;
+  // SPEC 62 §5.2: 軽量取得（actionTriggerのみ）でも渡せるよう Pick に緩める
+  pinnedCard?: Pick<KnowledgeCard, 'actionTrigger'> | null;
   missionActionRule?: string | null;
   nextRule?: NextMatchRule | null;
 }

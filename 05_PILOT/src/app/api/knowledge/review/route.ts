@@ -16,7 +16,11 @@ import { summarizeReviewBacklog } from '@/app/admin/review/_review/backlogSummar
 import {
   evaluateAutoArchiveEligibility,
   computeReviewPriority,
+  planAutoDecompose,
+  estimateUnknownChampion,
   AUTO_ARCHIVED_TAG,
+  AUTO_DECOMPOSED_TAG,
+  AUTO_DECOMPOSE_MAX_BATCH,
   ARCHIVE_REASON_TAGS,
   AUTO_ARCHIVE_MIN_AGE_DAYS,
 } from '@/lib/reviewBacklogPolicy';
@@ -1014,7 +1018,7 @@ export async function POST(req: NextRequest) {
           skippedReasons[reasonKey] = (skippedReasons[reasonKey] || 0) + 1;
 
           // 複数チャンピオン記事で品質条件を満たすものは自動分解候補として記録（最大5件）。
-          // 自動分解パス自体は SPEC 58 未決のため、ここでは候補の可視化まで。
+          // 分解案の全件確認と実行は auto_decompose（SPEC 58 §3.6）で行う。
           if (
             (reasonKey === 'multi_champion_tag' || reasonKey === 'multiple_champions' || detectedMulti) &&
             multiCandidates.length < 5
@@ -1354,6 +1358,246 @@ export async function POST(req: NextRequest) {
         message: targets.length > 0
           ? `↩ ${targets.length}件をアーカイブから承認待ちへ戻しました`
           : '復元できる記事がありませんでした（自動アーカイブ済みの記事IDを指定してください）',
+      });
+    }
+
+    // ──────────────────────────────────────────
+    // 0-D. 複数チャンプ自動分解（SPEC 58 §3.6）: 分解案を dryRun で全件確認してから、
+    // 確認済みIDだけを一括分解する。dryRun既定で、dryRunでは LLM・書き込みを一切しない。
+    // 失敗・品質ゲート全落ちは pending のまま残し、通常承認へフォールバックしない。
+    // ──────────────────────────────────────────
+    if (action === 'auto_decompose') {
+      const isDryRun = body.dryRun !== false;
+      const excludeOldPatch = body.excludeOldPatch !== false;
+      const minLength = typeof body.minLength === 'number' ? Math.max(300, body.minLength) : 800;
+      const planOptions = { minLength, excludeOldPatch };
+
+      if (isDryRun) {
+        // pending の記事を取得（最大1000件走査。滞留の古いものから分解案に載せる）
+        const { data: pendingRows, error: fetchErr } = await db
+          .from('personal_knowledge')
+          .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of, is_atomic, analysis_meta, created_at')
+          .eq('review_status', 'pending')
+          .order('created_at', { ascending: true })
+          .limit(1000);
+        if (fetchErr) throw fetchErr;
+
+        const draftOriginalIds = draftOriginalIdSet(pendingRows || []);
+        const runningReanalysisIds = await fetchRunningReanalysisIds(db);
+
+        const plan: any[] = [];
+        const skippedReasons: Record<string, number> = {};
+        const unknownEntries: any[] = [];
+        for (const row of pendingRows || []) {
+          const exclusion = backlogExclusionReason(row, draftOriginalIds, runningReanalysisIds);
+          if (exclusion) {
+            skippedReasons[exclusion] = (skippedReasons[exclusion] || 0) + 1;
+            continue;
+          }
+          const decision = planAutoDecompose(row, planOptions);
+          if (decision.eligible) {
+            plan.push({
+              id: row.id,
+              title: row.title || '(無題)',
+              length: decision.bodyLength,
+              pass: decision.pass ?? 1,
+              champions: decision.champions,
+            });
+          } else {
+            const reasonKey = decision.skipReason || 'other';
+            skippedReasons[reasonKey] = (skippedReasons[reasonKey] || 0) + 1;
+          }
+          // 未特定記事は推定候補を dryRun 表示するだけ（実行対象にはしない。SPEC 58 §3.6）
+          if (!decision.isMultiChampion) {
+            const estimate = estimateUnknownChampion(row, planOptions);
+            if (estimate.isUnknown) {
+              unknownEntries.push({
+                id: row.id,
+                title: row.title || '(無題)',
+                classification: estimate.classification,
+                candidates: estimate.candidates.slice(0, 3),
+                autoPassReady: !!estimate.autoPassReady,
+              });
+            }
+          }
+        }
+
+        const unknownByClass = (cls: string) => unknownEntries.filter((e) => e.classification === cls);
+        return NextResponse.json({
+          success: true,
+          dryRun: true,
+          excludeOldPatch,
+          totalEligible: plan.length,
+          passBreakdown: {
+            pass1: plan.filter((p) => p.pass === 1).length,
+            pass2: plan.filter((p) => p.pass === 2).length,
+          },
+          plan,
+          skippedReasons,
+          unknown: {
+            total: unknownEntries.length,
+            breakdown: {
+              singleCandidate: unknownByClass('single_candidate').length,
+              multiCandidate: unknownByClass('multi_candidate').length,
+              unidentified: unknownByClass('unidentified').length,
+            },
+            singleCandidateAutoPassReady: unknownEntries.filter(
+              (e) => e.classification === 'single_candidate' && e.autoPassReady
+            ).length,
+            sample: [
+              ...unknownByClass('single_candidate').slice(0, 4),
+              ...unknownByClass('multi_candidate').slice(0, 3),
+              ...unknownByClass('unidentified').slice(0, 3),
+            ],
+          },
+        });
+      }
+
+      // 実行: dryRun で確認したIDが必須（画面に見えていない記事を裏で分解しない）
+      const rawIds = Array.isArray(body.ids) ? body.ids : [];
+      const ids: number[] = Array.from(
+        new Set(rawIds.map((v: any) => Number(v)).filter((n: number) => Number.isFinite(n) && n > 0))
+      );
+      if (ids.length === 0) {
+        return NextResponse.json(
+          { error: '実行対象の記事ID（ids）が必要です。先に dryRun で分解案を確認してください' },
+          { status: 400 }
+        );
+      }
+      if (ids.length > AUTO_DECOMPOSE_MAX_BATCH) {
+        return NextResponse.json(
+          { error: `1回の実行は最大${AUTO_DECOMPOSE_MAX_BATCH}件までです（${ids.length}件指定）` },
+          { status: 400 }
+        );
+      }
+
+      const { data: targetRows, error: fetchErr } = await db
+        .from('personal_knowledge')
+        .select('id, title, content, raw_content, champion, tags, source_url, reanalysis_of, is_atomic, analysis_meta, created_at, transcript, review_status')
+        .in('id', ids);
+      if (fetchErr) throw fetchErr;
+      const rowById = new Map((targetRows || []).map((r: any) => [r.id, r]));
+
+      // 再解析版のある元記事・再解析進行中の除外（dryRun と同じ条件で再判定する）
+      const { data: draftRows } = await db
+        .from('personal_knowledge')
+        .select('reanalysis_of')
+        .eq('review_status', 'pending')
+        .in('reanalysis_of', ids);
+      const draftOriginalIds = new Set((draftRows || []).map((r: any) => r.reanalysis_of));
+      const runningReanalysisIds = await fetchRunningReanalysisIds(db);
+
+      const results: any[] = [];
+      for (const id of ids) {
+        const row = rowById.get(id);
+        if (!row) {
+          results.push({ id, status: 'skipped', reason: 'not_found' });
+          continue;
+        }
+        if (row.review_status !== 'pending') {
+          results.push({ id, title: row.title || '(無題)', status: 'skipped', reason: 'not_pending' });
+          continue;
+        }
+        const exclusion = backlogExclusionReason(row, draftOriginalIds, runningReanalysisIds);
+        if (exclusion) {
+          results.push({ id, title: row.title || '(無題)', status: 'skipped', reason: exclusion });
+          continue;
+        }
+        const decision = planAutoDecompose(row, planOptions);
+        if (!decision.eligible) {
+          results.push({ id, title: row.title || '(無題)', status: 'skipped', reason: decision.skipReason || 'other' });
+          continue;
+        }
+
+        // 1件＝LLM 1回。失敗しても pending のまま残し、次の記事へ進む（リトライしない）
+        let insights: DecomposedInsight[];
+        try {
+          insights = await decomposeArticle({
+            id: row.id,
+            title: row.title,
+            content: row.content || row.raw_content || '',
+            source_url: row.source_url,
+            champion: row.champion,
+            transcript: row.transcript,
+            analysis_meta: row.analysis_meta,
+          });
+        } catch (decErr: any) {
+          console.warn(`[auto_decompose] #${id} 分解エラー（pendingのまま）:`, decErr);
+          results.push({
+            id,
+            title: row.title || '(無題)',
+            status: 'failed',
+            reason: 'llm_error',
+            message: String(decErr?.message || decErr).slice(0, 200),
+          });
+          continue;
+        }
+
+        try {
+          const saveRes = await saveDecomposedInsights(db, id, insights, row.source_url, {
+            autoApprove: true,
+            extraTags: [AUTO_APPROVED_TAG, AUTO_DECOMPOSED_TAG],
+          });
+          if (saveRes.count === 0) {
+            // 全て品質ゲート落ち。親は pending のまま（saveDecomposedInsights が親を更新しない）
+            results.push({
+              id,
+              title: row.title || '(無題)',
+              status: 'failed',
+              reason: 'quality_gate_all_skipped',
+              skippedLowQuality: saveRes.skippedLowQuality,
+            });
+            continue;
+          }
+          // 親記事にも監査タグを付け、「最近の自動承認」から rollback_auto で戻せるようにする
+          try {
+            const { data: parent } = await db
+              .from('personal_knowledge')
+              .select('tags')
+              .eq('id', id)
+              .maybeSingle();
+            if (parent) {
+              await db
+                .from('personal_knowledge')
+                .update({ tags: withTags(parent.tags, [AUTO_APPROVED_TAG, AUTO_DECOMPOSED_TAG]) })
+                .eq('id', id);
+            }
+          } catch (tagErr) {
+            console.warn(`[auto_decompose] #${id} 親記事タグ付け警告:`, tagErr);
+          }
+          results.push({
+            id,
+            title: row.title || '(無題)',
+            status: 'decomposed',
+            childCount: saveRes.count,
+            skippedLowQuality: saveRes.skippedLowQuality,
+            integratedChamps: saveRes.integratedChamps,
+            integratedMatchups: saveRes.integratedMatchups,
+          });
+        } catch (saveErr: any) {
+          console.warn(`[auto_decompose] #${id} 保存エラー（pendingのまま）:`, saveErr);
+          results.push({
+            id,
+            title: row.title || '(無題)',
+            status: 'failed',
+            reason: 'save_error',
+            message: String(saveErr?.message || saveErr).slice(0, 200),
+          });
+        }
+      }
+      if (results.some((r) => r.status === 'decomposed')) invalidateReviewCache();
+
+      const decomposedCount = results.filter((r) => r.status === 'decomposed').length;
+      const failedCount = results.filter((r) => r.status === 'failed').length;
+      const skippedCount = results.filter((r) => r.status === 'skipped').length;
+      return NextResponse.json({
+        success: true,
+        dryRun: false,
+        decomposedCount,
+        failedCount,
+        skippedCount,
+        results,
+        message: `🧩 ${decomposedCount}件を自動分解して統合しました（失敗${failedCount}件・見送り${skippedCount}件は承認待ちのまま）`,
       });
     }
 

@@ -257,11 +257,11 @@ flowchart LR
 - **既存稼働パイプライン（`/admin/youtube` ＋ `/admin/review`）**:
   - **投入経路**: ① `/admin/youtube` の手動URL追加・監視チャンネル/プレイリスト自動巡回、② `src/app/admin/youtube/ChampionScoutPanel.tsx`（`/api/youtube/scout-champion` で記事0件チャンプを `yt-dlp` 検索し `priority: 'high'` 投入）、③ `src/app/admin/youtube/DeepDivePanel.tsx`（`/api/admin/video-analysis/deep-dive` → `edge_tasks` `video_deep_dive` で対面・マクロ・ビルド3観点深掘り）、④ PWA `/share-target` ＆ PCブックマークレット（単体／プレイリスト最大200本一括登録）。
   - **実行基盤**: PC エッジワーカー（`edge_worker_daemon.py`、ハートビート `…0005` を5秒おき更新・120秒途絶で停止判定）が `youtube_queue`（`pending` を `high → medium → low` 順）を処理し、`personal_knowledge` に未承認記事（`review_status: 'pending'`）を生成。解析不可動画は OAuth 経由で手動確認プレイリストへ送致し `manually_closed` 隔離。
-  - **審査・統合（`/admin/review` ＋ `/api/knowledge/review`）**: 単一チャンプ記事のオートパス一括自動承認（SPEC 58: triage=skip除外、第二パス400字以上＋事実8件以上、検出1体の救済、dryRun内訳表示、90日超の自動アーカイブ仕組み、優先度ソート）、複数チャンプ記事の分解（`decompose_preview` / `decompose_save` / `decompose_auto`）、プレビューでの文単位宛先振分（辞典 / レーンガイド / スキップ）、再解析依頼（`article_reanalyze`）と新旧ハイブリッド比較（`src/app/admin/review/_review/CompareModal.tsx`）、自動承認1クリックロールバック。
+  - **審査・統合（`/admin/review` ＋ `/api/knowledge/review`）**: 単一チャンプ記事のオートパス一括自動承認（SPEC 58: triage=skip除外、第二パス400字以上＋事実8件以上、検出1体の救済、dryRun内訳表示、90日超の自動アーカイブ仕組み、優先度ソート）、複数チャンプ記事の分解（`decompose_preview` / `decompose_save` / `decompose_auto`、自動分解パス `auto_decompose` はSPEC 58 §3.6: dryRunで分解案全件表示、実行は確認済みids必須・最大5件、未特定は推定分類の表示のみ）、プレビューでの文単位宛先振分（辞典 / レーンガイド / スキップ）、再解析依頼（`article_reanalyze`）と新旧ハイブリッド比較（`src/app/admin/review/_review/CompareModal.tsx`）、自動承認1クリックロールバック。
 - **再設計パイプライン（`VOD_ANALYSIS_REDESIGN_SPEC.md`・実装済み純粋関数基盤）**:
   - **Phase 1（`src/lib/vodChunker.ts`）**: 1時間未満は単一チャンク互換、1時間以上は **30分（1,800秒）チャンク＋前後2分（120秒）オーバーラップ** で分割。ローカル複合シグナル（因果・条件構文、15字以上発話密度、序盤/終盤ベースライン）で無言・キュー待ち等を足切り（理由コード・スコア内訳・先頭140字スニペットの監査ログ付き）。1動画1実行あたりの消費上限 **Budget Cap = 最大4チャンク（2時間分相当）**（超過分は `budget_paused` 保持）。
   - **Phase 2（`src/lib/vodPhase2.ts`）**: 原文字幕＋翻訳字幕の併記プロンプトで誤訳を補正し、3カテゴリ（`build` / `matchup` / `decision_reason`）＋固定10語彙 `situation_tag`（新概念は `proposed_tag` へ分離）を抽出。隣接チャンク境界（120秒以内・同カテゴリ・同 `situation_tag`・`target_entities` 重複、空時は60秒以内）を追加APIコスト0で決定論的に統合（情報量が濃い方を正とし補足条件をマージ）。承認・却下ログ集計（30件以上で閾値調整準備完了）を装備。
-  - **実行オーケストレータ（`src/lib/vodPipeline.ts`）**: 純粋関数＋テスト基盤のみで本番経路未接続（SPEC 57でPython一本化決定・意図的）。本番は `scripts/article_pipeline.py` → `personal_knowledge` → `scripts/ingest_knowledge_cards.py`。2026-12-24に `analysis_meta.role/champion` 保存漏れ（カード0件の原因）を修正（SPEC 59）。既存記事への遡及は未決。
+  - **実行オーケストレータ（`src/lib/vodPipeline.ts`）**: 純粋関数＋テスト基盤のみで本番経路未接続（SPEC 57でPython一本化決定・意図的）。本番は `scripts/article_pipeline.py` → `personal_knowledge` → `scripts/ingest_knowledge_cards.py`。2026-12-24に `analysis_meta.role/champion` 保存漏れ（カード0件の原因）を修正（SPEC 59）。既存記事への遡及はSPEC 59 §7で判定済み（2026-12-24）: championは補完可能、roleは一括補完不可（タグ候補提示のみ）。補完スクリプト `scripts/backfill_article_role_champion.py`（dryRun既定）を実装。実測後に再解析／新規分の本人判断待ち。
 
 ### 3.6 Knowledge Card（知識活用の単一共通スキーマ）
 
@@ -284,7 +284,7 @@ flowchart LR
     `((clamp((beforeRate - afterRate) / max(beforeRate, 0.1), -1.0, 1.0)) + 1.0) / 2.0`
   - 逆流統合スコア: `effectiveScore = 0.25 * confidenceScore + 0.50 * feedbackScore + 0.25 * normalizedImprovement`
   - **自動降格**: `missCount >= 3` かつ `helpfulCount / (helpfulCount + missCount) < 0.2` で `status = 'demoted'` へ自動降格。
-- **現状の永続化**: Phase 3a-2まで実装済み（2026-12-24）。`knowledge_cards`/`knowledge_card_feedback`（migration 151、RLS有効化・service_roleのみ）へDB永続化し、`scripts/ingest_knowledge_cards.py` が日次バッチでfacts→カード変換・upsert（uncertainはdemoted開始、role不明は取り込まない）。Pilot API取得＋localStorageフォールバック、評価POST配線済み。表示フィルタは厳格AND検索（`queryPostGameCards`）を試合後タブ・ミッション・オーバーレイへ配線済み。3a-3実装済み（2026-12-24、SPEC 60: 試合前チェック本番接続・辞典表示時集約・demoted折りたたみ）。3a-4は未完。
+- **現状の永続化**: Phase 3a-2まで実装済み（2026-12-24）。`knowledge_cards`/`knowledge_card_feedback`（migration 151、RLS有効化・service_roleのみ）へDB永続化し、`scripts/ingest_knowledge_cards.py` が日次バッチでfacts→カード変換・upsert（uncertainはdemoted開始、role不明は取り込まない）。Pilot API取得＋localStorageフォールバック、評価POST配線済み。表示フィルタは厳格AND検索（`queryPostGameCards`）を試合後タブ・ミッション・オーバーレイへ配線済み。3a-3実装済み（2026-12-24、SPEC 60: 試合前チェック本番接続・辞典表示時集約・demoted折りたたみ）。3a-4実装済み（2026-12-24、SPEC 62: 昇格ゲート厳格化・集計是正バッチdryRun既定・オーバーレイ軽量取得。閾値逆流は評価ログ30件到達後）。
 
 ### 3.7 辞典・レーン攻略バイブル（`/`・`/lane-guides`・`/admin/dict-*`）
 
@@ -642,7 +642,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | **高** | **UX改善（2026-12-24実画面棚卸し）の実装** | 優先6件（404画面追加、数字の母数・期間・根拠明記と矛盾解消、管理系底上げと内部用語言い換え、「その他」の日常／管理分離と教本エディタ導線統一・ヘッダーラベル、空表示に次の行動、ログイン状態明示と管理画面認証要否確認）と画面別指摘は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.6節に記録済み。実装は未着手で、設計書先行で同節を正として進める。 |
 | **高** | **長尺動画（1時間以上）のVOD解析実戦試行** | `src/lib/vodChunker.ts`（Phase 1）・`src/lib/vodPhase2.ts`（Phase 2）・`src/lib/vodPipeline.ts` の純粋関数・テスト基盤は実装済みだが、実際の1時間超配信アーカイブに対するエンドツーエンド試行（チャンク分割→Budget Cap 4チャンク停止→`budget_paused` 再開→足切り監査ログ確認＆1クリック救済）が未実施。 |
-| **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: 実装済み（2026-12-24、DB永続化・厳格AND突合・評価POST）。ピン留め連動は残件<br/>・**3a-3**: 実装済み（2026-12-24、SPEC 60）<br/>・**3a-4**: 評価ログ30〜50件蓄積後の品質ゲート閾値逆流自動化、およびオーバーレイ向け軽量エンドポイント/キャッシュ仕様確定 |
+| **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: 実装済み（2026-12-24、DB永続化・厳格AND突合・評価POST）。ピン留め連動は残件<br/>・**3a-3**: 実装済み（2026-12-24、SPEC 60）<br/>・**3a-4**: 実装済み（2026-12-24、SPEC 62）。残件は評価ログ30件到達後の閾値逆流判断のみ |
 | **高** | **効果測定（先行指標・遅行指標）の運用検証** | 1クリック評価（`helpful` / `known` / `miss`）のDB永続化と、ピン留め前後5〜10試合の同 `situation_tag` 再発率比較、および `evaluateMissionBeforeAfter` による実戦改善効果の計測・検証が未完了。 |
 | **高** | **オーバーレイ（`/overlay`）の試合中実機表示確認** | 透過HUD画面・`/api/overlay/live-client-data`・`/api/overlay/heartbeat`・1行ミッション表示（`src/lib/overlayMission.ts`）のコードは実装済みだが、**実際の LoL 試合中における実機描画・`127.0.0.1:2999` 接続・透過/最前面表示・視認性の動作確認が未確認**。 |
 | **高** | **単体テスト・型チェックの実行検証（シェル解禁後）** | シェル禁止制約下で追加・修正された `src/lib/lossStreakStats.ts`（Wilson信頼区間）、`src/app/coach/LossStreakStatsCard.tsx`、`src/app/coach/StatsAnalyzerTab.tsx`、`src/app/coach/MySoloQDashboard.tsx`、`src/lib/vodPipeline.ts`、`src/lib/vodPhase2.ts`、`src/lib/knowledgeCard.ts`、`src/lib/overlayMission.ts`、`src/app/api/cron/freshness-check/route.ts`、`src/app/api/cron/soloq-trends/route.ts`、`src/app/api/push/notify-admin/route.ts` について `cd 05_PILOT && npm test && npx tsc --noEmit` の実測確認が必要。 |

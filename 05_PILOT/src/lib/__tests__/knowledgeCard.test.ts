@@ -4,9 +4,11 @@ import {
   aggregateBibleCards,
   applyKnowledgeCardFeedback,
   computeEffectiveScore,
+  evaluateKnowledgeCardQualityGate,
   mergeKnowledgeCardCache,
   queryPostGameCards,
   queryPreGameCards,
+  summarizeKnowledgeCardQuality,
   type KnowledgeCard,
 } from '../knowledgeCard';
 
@@ -252,5 +254,96 @@ describe('knowledgeCard', () => {
       mergedBible.map((c) => c.id).sort(),
       ['j4-active-new', 'j4-active-old', 'lee-active', 'lee-demoted']
     );
+  });
+
+  // SPEC 62 §3: 品質ゲート
+  function demotedUncertainCard(): KnowledgeCard {
+    const base = makeCard({ status: 'demoted' });
+    const metrics = { ...base.metrics, confidenceScore: 0.3 };
+    return { ...base, metrics: { ...metrics, effectiveScore: computeEffectiveScore(metrics) } };
+  }
+
+  it('demoted カードは miss / known では昇格しない', () => {
+    assert.equal(applyKnowledgeCardFeedback(demotedUncertainCard(), 'miss').status, 'demoted');
+    assert.equal(applyKnowledgeCardFeedback(demotedUncertainCard(), 'known').status, 'demoted');
+    // helpful 1回でも最小サンプル2件に届かず昇格しない
+    assert.equal(applyKnowledgeCardFeedback(demotedUncertainCard(), 'helpful').status, 'demoted');
+  });
+
+  it('demoted カードは helpful 2件で昇格する', () => {
+    let card = demotedUncertainCard();
+    card = applyKnowledgeCardFeedback(card, 'helpful');
+    card = applyKnowledgeCardFeedback(card, 'helpful');
+    assert.equal(card.status, 'active');
+    assert.ok(card.metrics.effectiveScore >= 0.5);
+  });
+
+  it('品質ゲートはログ基準でカウントを是正し降格判定する', () => {
+    const card = makeCard();
+    const result = evaluateKnowledgeCardQualityGate(card, {
+      helpfulCount: 0,
+      missCount: 3,
+      knownCount: 1,
+    });
+    assert.equal(result.countsReconciled, true);
+    assert.equal(result.nextStatus, 'demoted');
+    assert.ok(result.reasons.includes('counts_reconciled_from_log'));
+    assert.ok(result.reasons.includes('demote_miss_rate'));
+    // 入力カードは変更しない
+    assert.equal(card.metrics.missCount, 0);
+    assert.equal(card.status, 'active');
+  });
+
+  it('ログ0件で metrics にカウントがある場合は是正しない', () => {
+    const base = makeCard();
+    const card = { ...base, metrics: { ...base.metrics, helpfulCount: 2 } };
+    const result = evaluateKnowledgeCardQualityGate(card, {
+      helpfulCount: 0,
+      missCount: 0,
+      knownCount: 0,
+    });
+    assert.equal(result.countsReconciled, false);
+    assert.equal(result.nextMetrics.helpfulCount, 2);
+    assert.ok(result.reasons.includes('counts_drift_unexplained'));
+  });
+
+  it('archived は不変、アーカイブ候補は報告のみ', () => {
+    const archived = makeCard({ status: 'archived' });
+    const archivedResult = evaluateKnowledgeCardQualityGate(archived, {
+      helpfulCount: 5,
+      missCount: 0,
+      knownCount: 0,
+    });
+    assert.equal(archivedResult.nextStatus, 'archived');
+    assert.equal(archivedResult.changed, false);
+
+    const result = evaluateKnowledgeCardQualityGate(makeCard(), {
+      helpfulCount: 0,
+      missCount: 5,
+      knownCount: 0,
+    });
+    assert.equal(result.archiveCandidate, true);
+    assert.equal(result.nextStatus, 'demoted'); // archived にはしない
+  });
+
+  it('summarizeKnowledgeCardQuality は蓄積30件到達と変更内訳を返す', () => {
+    const cards = [makeCard({ id: 'a' }), demotedUncertainCard()];
+    cards[1] = { ...cards[1], id: 'b' };
+    const logs = [
+      ...Array.from({ length: 3 }, () => ({ cardId: 'a', feedbackType: 'miss' as const })),
+      ...Array.from({ length: 2 }, () => ({ cardId: 'b', feedbackType: 'helpful' as const })),
+    ];
+    const summary = summarizeKnowledgeCardQuality(cards, logs);
+    assert.equal(summary.feedbackLogTotal, 5);
+    assert.equal(summary.feedbackLogReady, false);
+    assert.equal(summary.changes.length, 2);
+    assert.equal(summary.changes.find((c) => c.cardId === 'a')?.result.nextStatus, 'demoted');
+    assert.equal(summary.changes.find((c) => c.cardId === 'b')?.result.nextStatus, 'active');
+
+    const ready = summarizeKnowledgeCardQuality(
+      cards,
+      Array.from({ length: 30 }, () => ({ cardId: 'a', feedbackType: 'known' as const }))
+    );
+    assert.equal(ready.feedbackLogReady, true);
   });
 });

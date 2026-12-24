@@ -301,6 +301,31 @@ function scanChampions(text: string): MatchCandidate[] {
   return filtered.sort((a, b) => a.index - b.index);
 }
 
+export interface ChampionMentionCount {
+  id: string;
+  nameJa: string;
+  count: number;
+}
+
+/**
+ * テキスト中のチャンピオン言及回数を数える（SPEC 58 §3.6 未特定記事の推定順位付け用）。
+ * 誤爆防止ガードは scanChampions と共通。回数の多い順（同数は初出順）で返す。
+ */
+export function countChampionMentions(text: string): ChampionMentionCount[] {
+  const byId = new Map<string, ChampionMentionCount & { firstIndex: number }>();
+  for (const m of scanChampions(text || '')) {
+    const entry = byId.get(m.id);
+    if (entry) {
+      entry.count++;
+    } else {
+      byId.set(m.id, { id: m.id, nameJa: m.nameJa, count: 1, firstIndex: m.index });
+    }
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => b.count - a.count || a.firstIndex - b.firstIndex)
+    .map(({ id, nameJa, count }) => ({ id, nameJa, count }));
+}
+
 /** タイトルおよび要約テキストから主役チャンプ、対面チャンプ、および複数チャンプ対象かを高精度に判定する */
 export function detectChampionsFromText(title: string, summary?: string): DetectionResult {
   const titleMatches = scanChampions(title || '');

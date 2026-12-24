@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test translator.test.mjs",
+    "test": "node --test translator.test.mjs extensionLogBridge.test.mjs knowledgeCollector.test.mjs",
     "init-dict": "node scripts/fetch_ddragon_dictionary.mjs"
   }
 }

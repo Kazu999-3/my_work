@@ -228,9 +228,9 @@
     "Etrox": "エイトロックス"
   },
   "items": {
-    "<rarityLegendary>Death's Daughter</rarityLegendary><br><subtitleLeft><silver>500 Silver Serpents</silver></subtitleLeft>": "<rarityLegendary>死の女神</rarityLegendary><br><subtitleLeft><silver>500シルバーサーペント</silver></subtitleLeft>",
-    "<rarityLegendary>Fire at Will</rarityLegendary><br><subtitleLeft><silver>500 Silver Serpents</silver></subtitleLeft>": "<rarityLegendary>乱れ撃ち</rarityLegendary><br><subtitleLeft><silver>500シルバーサーペント</silver></subtitleLeft>",
-    "<rarityLegendary>Raise Morale</rarityLegendary><br><subtitleLeft><silver>500 Silver Serpents</silver></subtitleLeft>": "<rarityLegendary>士気上昇</rarityLegendary><br><subtitleLeft><silver>500シルバーサーペント</silver></subtitleLeft>",
+    "Death's Daughter": "死の女神",
+    "Fire at Will": "乱れ撃ち",
+    "Raise Morale": "士気上昇",
     "Abyssal Mask": "アビサル マスク",
     "Abyssal Scepter": "アビサルセプター",
     "Actualizer": "アクチュアライザー",
