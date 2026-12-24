@@ -121,7 +121,7 @@ export default {
       }
       const description = (
         url.searchParams.get('description')
-        || 'KTM LoL部の公式Bot。週末定期・都度募集・MMR戦績・ランキング・コイン/カジノ。コマンド: /welcome /ign /lane /recruit /stats /ranking /coins /casino /tip'
+        || 'KTM LoL部の公式Bot。週末定期・都度募集・MMR戦績・ランキング・コイン/カジノ。コマンド: /welcome /ign /lane /recruit /stats /ranking /coins /casino'
       ).trim();
       try {
         const res = await fetch('https://discord.com/api/v10/applications/@me', {
@@ -256,14 +256,15 @@ export default {
       if (interaction.type === 2) {
         const name = interaction.data.name;
         const context = { ...env, DISCORD_TOKEN }; // トークンを注入
-        // ⚠️ コマンド構成（9コマンドが現行、エイリアスは廃止済み）：
-        //   現行9件: /ign, /recruit, /stats, /lane, /ranking, /coins, /casino, /tip, /welcome
+        // ⚠️ コマンド構成（8コマンドが現行、エイリアスは廃止済み）：
+        //   現行8件: /ign, /recruit, /stats, /lane, /ranking, /coins, /casino, /welcome
+        //   （2026-12-24: /tip は停止。チップ贈呈はPortalからのみ）
         //
         // 【過去の整理経緯】
         //   ・1機能に複数名称を登録していたエイリアス群を廃止し主名称に統一:
         //       /bet        → /coins    （/bet は「賭ける」と誤解されるのに残高表示だった）
         //       /rich       → /casino
-        //       /send-coins → /tip
+        //       /send-coins → /tip（/tip 自体も2026-12-24に停止しPortalへ一本化）
         //       /award      → /ranking
         //   ・不要となったコマンド（/roulette, /memo, /patch 等）は削除済み。
         //   ・/welcome（ウェルカムパネル表示）は現役コマンドとして稼働中。
@@ -286,10 +287,6 @@ export default {
         if (name === 'casino') {
           const { handleCasinoCommand } = await import('./handlers/bet.js');
           return await handleCasinoCommand(interaction, context, ctx);
-        }
-        if (name === 'tip') {
-          const { handleTipCommand } = await import('./handlers/bet.js');
-          return await handleTipCommand(interaction, context, ctx);
         }
         if (name === 'welcome') {
           return await handleWelcomeCommand(interaction, context, ctx);

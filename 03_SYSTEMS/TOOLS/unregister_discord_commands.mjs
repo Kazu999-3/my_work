@@ -29,8 +29,9 @@ import path from 'path';
 
 // ── 2026-09-29 の整理で不要になったコマンド名 ──────────────────────────
 // 「機能ごと削除」したもの（/portal と /roles は /welcome に統合されたため削除）
-const REMOVED_FEATURES = ['portal', 'roles', 'welcome-panel', 'roulette', 'memo', 'patch', 'balance', 'forge'];
-// 「エイリアス廃止」で主名称へ統合したもの（残すのは coins / casino / tip / ranking）
+// 2026-12-24: /tip は停止（チップ贈呈はPortalからのみ）。Discord側登録が残ると幽霊コマンドになるため削除対象。
+const REMOVED_FEATURES = ['portal', 'roles', 'welcome-panel', 'roulette', 'memo', 'patch', 'balance', 'forge', 'tip'];
+// 「エイリアス廃止」で主名称へ統合したもの（残すのは coins / casino / ranking）
 const REMOVED_ALIASES = ['panel', 'command', 'ktm_portal', 'bet', 'rich', 'send-coins', 'award'];
 // 実装が存在しない幽霊コマンド（99_ARCHIVE に登録スクリプトだけ残っていた）
 const GHOST_COMMANDS = ['anchan_chat'];
@@ -38,7 +39,7 @@ const GHOST_COMMANDS = ['anchan_chat'];
 const TARGETS = [...REMOVED_FEATURES, ...REMOVED_ALIASES, ...GHOST_COMMANDS];
 
 /** 現在も使うコマンド。誤って消さないための安全ネット。 */
-const KEEP = ['ign', 'lane', 'recruit', 'stats', 'ranking', 'coins', 'casino', 'tip', 'welcome'];
+const KEEP = ['ign', 'lane', 'recruit', 'stats', 'ranking', 'coins', 'casino', 'welcome'];
 
 function readTokenFromFile(file, keys) {
   try {

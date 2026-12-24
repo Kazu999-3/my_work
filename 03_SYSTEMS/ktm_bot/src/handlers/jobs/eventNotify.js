@@ -1,5 +1,5 @@
 import { CONFIG, getPortalUrl } from '../../config.js';
-import { fetchWithRetry, sendDirectMessage } from '../../utils/api.js';
+import { fetchWithRetry, sendDirectMessage, fetchPortalAPI } from '../../utils/api.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
@@ -14,6 +14,22 @@ import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
 // 2026-10-07: handlers/scheduled.js（1,441行）から分割。処理は分割前と同じ。
 
 export const INVITE_ME_NOTIFY_KEY = 'invite_me_weekly_notify';
+
+/**
+ * 20:00判定の二重投稿チェックで「既に判定済み」とみなす文言。
+ * evaluateLobbyDecision / 合同卓分岐が実際に出す文言と対応させること
+ * （開催確定・第2戦確定・観戦依頼・助っ人募集・ロビー別中止・合同卓中止・日曜中止）。
+ */
+export const CHECK_2000_DUPLICATE_PHRASES = [
+  '本日20:00 判定',
+  '【参加のお願い】',
+  '助っ人をピンポイント募集中',
+  '上位帯ロビーは中止とします',
+  '中初級帯ロビーは中止とします',
+  '定期カスタムは中止とします',
+  // 日曜（ロビー名なし）中止: 「本日の{def.name}は中止とします」
+  'は中止です】',
+];
 
 /**
  * 20:00 観戦枠合流ボタンの custom_id を生成する。
@@ -101,6 +117,59 @@ export function buildCombinedPromoteDmContent() {
   ].join('\n');
 }
 
+
+/**
+ * 個別通知を DM 優先で送り、DM拒否・失敗時は本人の個別案内チャンネル
+ * （Portal /api/bot/member-channel-message）へフォールバックする（2026-12-24 決定事項10）。
+ * 両方失敗した場合は管理者へアラートし delivered:false を返す。
+ * 呼び出し側は delivered:true のときだけ送信済み記録を残すこと
+ * （記録を先に書くと、届いていないのに再送もされない「無言欠落」になる）。
+ * @returns {Promise<{delivered: boolean, via: 'dm'|'member-channel'|null}>}
+ */
+export async function deliverDmOrMemberChannel(env, {
+  userId,
+  payload,
+  actionLabel,
+  sendDmFn = sendDirectMessage,
+  fetchPortalApiFn = fetchPortalAPI,
+  notifyAdminErrorFn = notifyAdminError,
+}) {
+  const body = typeof payload === 'string' ? { content: payload } : (payload || {});
+  let dmError = null;
+  try {
+    // sendDirectMessage は DM拒否時に throw せず false を返す
+    const dmOk = await sendDmFn(env?.DISCORD_TOKEN, userId, body);
+    if (dmOk) return { delivered: true, via: 'dm' };
+    dmError = new Error('DM送信が拒否されました（DM受付OFF等）');
+  } catch (e) {
+    dmError = e;
+  }
+  console.warn(`[EventNotify] ${actionLabel} DM送信失敗 (${userId})、個別案内チャンネルへフォールバック:`, dmError?.message || dmError);
+
+  try {
+    const result = await fetchPortalApiFn(env, '/api/bot/member-channel-message', {
+      discordId: String(userId),
+      content: body.content,
+      // 感想DMのワンクリックボタン等、components がある場合はそのまま送る
+      ...(body.components ? { components: body.components } : {}),
+    });
+    // Portal応答は { ok: true, sent: boolean } で、ok はAPI受付成功の意味しかない。
+    // 実際に届いたかは sent のみで判定する（sent:false を成功と誤認しない）
+    if (result?.sent === true) {
+      return { delivered: true, via: 'member-channel' };
+    }
+    throw new Error(`個別案内チャンネル送信が成功応答ではありませんでした: ${JSON.stringify(result)?.slice(0, 200)}`);
+  } catch (fallbackErr) {
+    console.warn(`[EventNotify] ${actionLabel} 個別案内チャンネル送信も失敗 (${userId}):`, fallbackErr?.message || fallbackErr);
+    await notifyAdminErrorFn(
+      env,
+      new Error(`${actionLabel}のDM・個別案内チャンネル送信に両方失敗しました (userId: ${userId}): ${fallbackErr?.message || fallbackErr}`),
+      { action: `${actionLabel}:dm_fallback_failed`, userId: String(userId) },
+    ).catch(() => {});
+    return { delivered: false, via: null };
+  }
+}
+
 /**
  * 合同卓（上位ベース）確定時、繰り上げ対象の中初級参加者へ個別DM送信＆監査ログ記録を行う。
  * recruitment_activity_logs の COMBINED_PROMOTE 記録で冪等に重複防止する。
@@ -113,6 +182,8 @@ export async function notifyAndLogCombinedPromotions(env, {
   fetchSupabaseFn = fetchSupabase,
   sendDmFn = sendDirectMessage,
   recordActivityFn = recordRecruitmentActivity,
+  fetchPortalApiFn = fetchPortalAPI,
+  notifyAdminErrorFn = notifyAdminError,
 }) {
   const targets = extractCombinedPromotedTargets(combined, playerMap);
   if (targets.length === 0) return { notified: 0, skipped: 0 };
@@ -147,7 +218,18 @@ export async function notifyAndLogCombinedPromotions(env, {
       continue;
     }
 
-    // 先に記録（またはDMと対で記録）し、再実行時の二重送信を防ぐ
+    // 送信成功後に記録する（先に記録するとDM拒否時に無言欠落になる）。
+    // 両方失敗した場合は記録せず、次回再送可能にする（アラートは helper 側）。
+    const delivery = await deliverDmOrMemberChannel(env, {
+      userId: target.userId,
+      payload: dmContent,
+      actionLabel: '合同卓繰り上げ通知',
+      sendDmFn,
+      fetchPortalApiFn,
+      notifyAdminErrorFn,
+    });
+    if (!delivery.delivered) continue;
+
     await recordActivityFn(env, {
       messageId: msgKey || 'unknown',
       recruitmentType: 'periodic_sat',
@@ -159,15 +241,10 @@ export async function notifyAndLogCombinedPromotions(env, {
       metadata: {
         mode: combined.mode,
         promoted: true,
-        dm_notified: true,
+        dm_notified: delivery.via === 'dm',
+        delivery_via: delivery.via,
       },
     });
-
-    try {
-      await sendDmFn(env?.DISCORD_TOKEN, target.userId, dmContent);
-    } catch (dmErr) {
-      console.warn(`[Check2000] 繰り上げDM送信失敗 (${target.userId}):`, dmErr);
-    }
     notified++;
   }
 
@@ -204,6 +281,8 @@ export async function runCombinedFollowupDmJob(env, {
   fetchSupabaseFn = fetchSupabase,
   sendDmFn = sendDirectMessage,
   recordActivityFn = recordRecruitmentActivity,
+  fetchPortalApiFn = fetchPortalAPI,
+  notifyAdminErrorFn = notifyAdminError,
 } = {}) {
   const jstNow = new Date(nowMs + 9 * 60 * 60 * 1000);
   if (!ignoreWindow && (jstNow.getUTCDay() !== 0 || jstNow.getUTCHours() !== 11)) {
@@ -254,6 +333,18 @@ export async function runCombinedFollowupDmJob(env, {
     }
     seenTarget.add(key);
 
+    // 送信成功後に記録する。DM失敗時は個別案内チャンネルへ
+    // components（感想ワンクリックボタン）ごとフォールバックする。
+    const delivery = await deliverDmOrMemberChannel(env, {
+      userId,
+      payload: buildCombinedFollowupDmPayload(msgId),
+      actionLabel: '合同卓感想DM',
+      sendDmFn,
+      fetchPortalApiFn,
+      notifyAdminErrorFn,
+    });
+    if (!delivery.delivered) continue;
+
     await recordActivityFn(env, {
       messageId: msgId,
       recruitmentType: 'periodic_sat',
@@ -262,14 +353,8 @@ export async function runCombinedFollowupDmJob(env, {
       userName: row.user_name || 'Unknown',
       action: 'COMBINED_FEEDBACK_SENT',
       style: null,
-      metadata: { followup_dm: true },
+      metadata: { followup_dm: delivery.via === 'dm', delivery_via: delivery.via },
     });
-
-    try {
-      await sendDmFn(env?.DISCORD_TOKEN, userId, buildCombinedFollowupDmPayload(msgId));
-    } catch (dmErr) {
-      console.warn(`[CombinedFollowup] DM送信失敗 (${userId}):`, dmErr);
-    }
     sent++;
   }
 
@@ -298,6 +383,8 @@ export async function notifyAndLogCombinedExclusions(env, {
   fetchSupabaseFn = fetchSupabase,
   sendDmFn = sendDirectMessage,
   recordActivityFn = recordRecruitmentActivity,
+  fetchPortalApiFn = fetchPortalAPI,
+  notifyAdminErrorFn = notifyAdminError,
 }) {
   const uniqueIds = [...new Set((excludedIds || []).filter(Boolean).map(String))];
   if (uniqueIds.length === 0) return { notified: 0, skipped: 0 };
@@ -332,6 +419,17 @@ export async function notifyAndLogCombinedExclusions(env, {
       continue;
     }
     const p = playerMap ? (typeof playerMap.get === 'function' ? playerMap.get(userId) : playerMap[userId]) : null;
+    // 送信成功後に記録する（両方失敗時は記録せず次回再送可能にする）
+    const delivery = await deliverDmOrMemberChannel(env, {
+      userId,
+      payload: dmContent,
+      actionLabel: '合同卓見送り通知',
+      sendDmFn,
+      fetchPortalApiFn,
+      notifyAdminErrorFn,
+    });
+    if (!delivery.delivered) continue;
+
     await recordActivityFn(env, {
       messageId: msgKey || 'unknown',
       recruitmentType: 'periodic_sat',
@@ -340,13 +438,8 @@ export async function notifyAndLogCombinedExclusions(env, {
       userName: p?.name || 'Unknown',
       action: 'COMBINED_EXCLUDED_NOTIFIED',
       style: null,
-      metadata: { mode: combined?.mode || 'COMBINED_UPPER' },
+      metadata: { mode: combined?.mode || 'COMBINED_UPPER', delivery_via: delivery.via },
     });
-    try {
-      await sendDmFn(env?.DISCORD_TOKEN, userId, dmContent);
-    } catch (dmErr) {
-      console.warn(`[Check2000] 上の帯NG見送りDM送信失敗 (${userId}):`, dmErr);
-    }
     notified++;
   }
 
@@ -654,7 +747,7 @@ export async function checkCustomStatusAt2000(env) {
     // 判定メッセージが2回投稿される。直近30分以内に同種の投稿が無いか確認する。
     try {
       const recentRes = await fetchWithRetry(
-        `https://discord.com/api/v10/channels/${channelId}/messages?limit=10`,
+        `https://discord.com/api/v10/channels/${channelId}/messages?limit=50`,
         { headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}` } }
       );
       if (recentRes.ok) {
@@ -664,9 +757,12 @@ export async function checkCustomStatusAt2000(env) {
           m.author?.bot &&
           new Date(m.timestamp).getTime() > thirtyMinAgo &&
           // 中止の告知も含める（2026-10-03まで中止側の文言がここに無く、Cloudflare 20:00 と
-          // GitHub Actions 20:09 の両方が中止告知を投稿しうる状態だった）
-          (m.content?.includes('本日20:00 判定') || m.content?.includes('助っ人をピンポイント募集中') ||
-            m.content?.includes('定期カスタムは中止とします'))
+          // GitHub Actions 20:09 の両方が中止告知を投稿しうる状態だった）。
+          // 2026-12-24: 観戦依頼（【参加のお願い】）とロビー別中止の実文言も追加。
+          // ロビー別中止は「本日の上位帯ロビーは中止とします」等の形で、
+          // 旧文言「定期カスタムは中止とします」には一致しなかった（合同卓中止のみ一致）。
+          // 走査は直近50件（判定後に他投稿が挟まっても拾えるように）。
+          CHECK_2000_DUPLICATE_PHRASES.some((phrase) => m.content?.includes(phrase))
         );
         if (isDuplicate) {
           console.log('[Check2000] 直近30分以内に同種の判定メッセージがあるためスキップ（二重発火防止）');

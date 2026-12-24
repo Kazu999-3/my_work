@@ -25,6 +25,7 @@ import {
   toggleInterestedUser,
   removeInterestedUser,
   markInterestedNotified,
+  clearInterestedNotified,
   PLAYER_SELECT,
 } from '../../utils/recruitmentLedger.js';
 
@@ -52,6 +53,9 @@ export function getInterestedNotifyRemaining(dayKey, status) {
 /**
  * 「⭐ 気になる」登録者へ開催確定間近の通知を送る。
  * 各登録者へまず DM を送信し、DM 送信に失敗した人だけをチャンネルメンションへフォールバックする。
+ * @returns {Promise<{dmSentIds: string[], fallbackIds: string[]}>}
+ *   fallbackIds はフォールバック投稿で実際に届いた人（投稿失敗時は空）。
+ *   どちらにも入っていない登録者は未達なので、呼び出し側で全滅判定に使う。
  */
 export async function notifyInterestedUsers({
   botToken,
@@ -77,16 +81,27 @@ export async function notifyInterestedUsers({
   const dmSentIds = dmResults.filter((r) => r.ok).map((r) => r.id);
   const fallbackIds = dmResults.filter((r) => !r.ok).map((r) => r.id);
 
+  let fallbackSentIds = [];
   if (fallbackIds.length > 0) {
     const mentions = fallbackIds.map((id) => `<@${id}>`).join(' ');
-    await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
+    // フォールバック投稿の成否（res.ok）まで確認する。確認しないと
+    // DM拒否＋投稿失敗でも「通知済み」扱いになり無言欠落する（2026-12-24）。
+    const fallbackRes = await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
       content: `⭐ ${mentions}\n${prefix}あと${notifyRemaining}名で開催確定です！参加できそうならボタンをどうぞ⭐`,
       allowed_mentions: { users: fallbackIds },
       message_reference: { message_id: msgId, fail_if_not_exists: false },
-    }).catch((e) => console.warn('気になる通知の送信失敗:', e));
+    }).catch((e) => {
+      console.warn('気になる通知のフォールバック投稿失敗:', e);
+      return null;
+    });
+    if (fallbackRes?.ok) {
+      fallbackSentIds = fallbackIds;
+    } else {
+      console.warn(`気になる通知のフォールバック投稿が失敗しました (status: ${fallbackRes?.status ?? 'exception'})`);
+    }
   }
 
-  return { dmSentIds, fallbackIds };
+  return { dmSentIds, fallbackIds: fallbackSentIds };
 }
 
 // 定期募集（土日カード）への参加・代理追加
@@ -832,14 +847,46 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             if (notifyRemaining !== null) {
               const acquired = await markInterestedNotified(env, recruitment.id).catch(() => false);
               if (acquired) {
-                await notifyInterestedUsers({
-                  botToken,
-                  channelId,
-                  msgId,
-                  shortName: def.shortName,
-                  notifyRemaining,
-                  interestedUsers: interestedAfter,
-                }).catch((e) => console.warn('気になる通知の送信失敗:', e));
+                try {
+                  const notifyResult = await notifyInterestedUsers({
+                    botToken,
+                    channelId,
+                    msgId,
+                    shortName: def.shortName,
+                    notifyRemaining,
+                    interestedUsers: interestedAfter,
+                  });
+                  const deliveredIds = new Set([
+                    ...(notifyResult?.dmSentIds || []),
+                    ...(notifyResult?.fallbackIds || []),
+                  ]);
+                  const failedIds = interestedAfter
+                    .map((u) => u?.discord_id)
+                    .filter((id) => id && !deliveredIds.has(id));
+                  if (failedIds.length > 0 && deliveredIds.size === 0) {
+                    // 全滅: 送信済みフラグを戻して次回の参加表明時に再送可能にし、管理者へ知らせる
+                    await clearInterestedNotified(env, recruitment.id)
+                      .catch((e) => console.warn('気になる通知フラグの解除に失敗:', e));
+                    await notifyAdminError(
+                      env,
+                      new Error(`「⭐気になる」通知が全滅しました（DM・フォールバック投稿とも失敗、対象${failedIds.length}名）。送信済みフラグは解除済みです`),
+                      { action: 'interested_notify:all_failed', msgId },
+                    ).catch(() => {});
+                  } else if (failedIds.length > 0) {
+                    // 一部未達: フラグを戻すと届いた人へ再送になるため戻さず、アラートだけ出す
+                    await notifyAdminError(
+                      env,
+                      new Error(`「⭐気になる」通知で一部未達です（未達${failedIds.length}名／対象${interestedAfter.length}名）`),
+                      { action: 'interested_notify:partial_failed', msgId },
+                    ).catch(() => {});
+                  }
+                } catch (e) {
+                  console.warn('気になる通知の送信失敗:', e);
+                  // 例外時は到達状況が不明なため、フラグを戻して再送可能にし管理者へ知らせる
+                  await clearInterestedNotified(env, recruitment.id)
+                    .catch((clearErr) => console.warn('気になる通知フラグの解除に失敗:', clearErr));
+                  await notifyAdminError(env, e, { action: 'interested_notify:exception', msgId }).catch(() => {});
+                }
               }
             }
           }

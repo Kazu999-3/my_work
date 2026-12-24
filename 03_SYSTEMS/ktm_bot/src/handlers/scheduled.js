@@ -716,6 +716,29 @@ export async function handleScheduledEvent(event, env, ctx) {
   const mode = event.mode || "";
   const job = scheduledJobName(cronExpression, mode);
   const source = cronExpression === "manual" ? (event.source || "manual") : "cloudflare";
+  // 2026-12-24: mode=check_2000 手動キックも bot_cron_runs 当日冪等を通す。
+  // 親側で先に running 行を作ると、相乗り冪等チェックが自分の running を
+  // 「当日実行済み」と誤認して常にスキップするため、この mode だけ親記録をせず、
+  // runPeriodicCustomPiggybackJob 側の記録（running→success/error）に一本化する。
+  if (mode === "check_2000") {
+    const result = await runScheduledJob(event, env, ctx);
+    if (result?.reason === 'already_ran_today' && result?.existingStatus === 'success') {
+      // 当日 success 済みでスキップした手動キック自体も履歴に残す
+      // （判定は当日分が完了しているので status は success、detail で区別する。
+      //   existing が running の場合は、その実行が error で終わったときの
+      //   再実行をこの行で止めないよう記録しない）
+      await recordCronRun(env, {
+        job,
+        source,
+        status: 'success',
+        cron: cronExpression || null,
+        mode,
+        finished_at: new Date().toISOString(),
+        detail: result,
+      });
+    }
+    return result;
+  }
   const runId = await recordCronRun(env, { job, source, status: 'running', cron: cronExpression || null, mode: mode || null });
   try {
     // 各処理は { action: 'posted' | 'skipped' | 'error', reason } を返す（返さない処理は記録だけ成功にする）。
@@ -770,12 +793,38 @@ async function runScheduledJob(event, env, ctx) {
     // 放置された古いアドホック募集（6時間以上経過）も静かに受付終了にする
     await cleanupStaleAdhocRecruitments(env);
     return { action: 'closed', reason: '前週末カード受付終了' };
+  } else if (mode === "check_2000") {
+    // 手動キック（pg_cron 保険含む）も相乗りジョブと同じ当日冪等を通す（2026-12-24）。
+    // 当日 running/success 済みはスキップ、error 時は再実行可。記録もヘルパー側で残す。
+    // 時刻窓は相乗り側（20:00〜20:09）ではなく判定本体の窓（土日19:50〜21:00）に委ねるため
+    // ignoreWindow: true（保険キックが20:10以降に来ても判定できるように）。
+    console.log("[Scheduled] Executing 20:00 Custom Check (manual, idempotent)...");
+    const jobDef = PERIODIC_CUSTOM_PIGGYBACK_JOBS.find((def) => def.job === 'check_2000');
+    return await runPeriodicCustomPiggybackJob(env, jobDef, {
+      source: event.source || "manual",
+      cron: cronExpression || "manual",
+      mode,
+      ignoreWindow: true,
+      skipDedupe: false,
+      recordRun: true,
+      runner: async (runnerEnv) => {
+        const result = await checkCustomStatusAt2000(runnerEnv);
+        // 枠外・平日・カード無し等の skipped を success 記録すると、
+        // 本来の20:00判定（相乗り）まで当日冪等で止めてしまう。
+        // そのため再実行可能な error として記録する（detail に元の skipped 理由を残す）。
+        // 例外は「直近30分に判定メッセージがある」= 判定投稿済みなので success 扱い。
+        if (result?.action === 'skipped' && result.reason !== '直近30分に判定メッセージがある') {
+          return { ...result, action: 'error', skippedReason: result.reason };
+        }
+        return result;
+      },
+    });
   } else if (
     cronExpression.includes("0 11 * * 7,1") || cronExpression.includes("0 11 * * 7") ||
-    cronExpression.includes("0 11 * * 1") ||
-    mode === "check_2000"
+    cronExpression.includes("0 11 * * 1")
   ) {
     // 毎週土日 20:00 JST (UTC 11:00 土日 / CF dow=7,1): 開催可否判定 ＆ 中止時クイック代替募集
+    // （現行 wrangler は */5 相乗りのみでこの cron は来ないが、旧経路として残す）
     console.log("[Scheduled] Executing 20:00 Custom Check & Substitute Handler...");
     return await checkCustomStatusAt2000(env);
   } else if (

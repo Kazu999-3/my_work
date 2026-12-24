@@ -1,16 +1,156 @@
 import { sendDiscordMessage } from './api.js';
 import { CONFIG } from '../config.js';
 
+// ============================================================
+// Botエラーアラートの集約（2026-12-24 決定事項10）
+//
+// - 同一キー（context＋エラーメッセージ正規化）につき30分クールダウンし、
+//   抑制した件数は次回通知のEmbedに併記する。
+// - 通知済み（またはクールダウンで抑制済み）のエラーオブジェクトには印を付け、
+//   内側で通知して throw したものを外側（index.js 等）で再通知しない。
+//   呼び出し側43箇所は原則そのままで、この印だけで二重通知を止める。
+// - 自己診断（context が selftest 系）はクールダウン・印付けの対象外
+//   （診断は毎回実際に届くことを確認するのが目的のため）。
+//
+// ⚠️ 状態はインメモリMapのみ。Cloudflare Workers の isolate は揮発するため、
+// コールドスタートや別 isolate への振り分けでクールダウン状態は消える。
+// つまり「30分に1回まで」は同一 isolate 内での目安であり、厳密な保証ではない
+// （厳密にやるなら DB が要るが、アラート経路に DB 依存を持ち込むと
+//   DB障害時にアラート自体が死ぬため、ここは揮発を許容する）。
+// ============================================================
+
+export const ADMIN_ALERT_COOLDOWN_MS = 30 * 60 * 1000;
+const ADMIN_ALERT_MAX_KEYS = 200;
+const NOTIFIED_MARK = Symbol('ktmAdminAlertNotified');
+
+/** key -> { lastSentAt: number, suppressed: number, pending: boolean } */
+const alertCooldownState = new Map();
+
+/**
+ * エラーメッセージ・context値を集約キー用に正規化する。
+ * ID・件数・ステータスコード等の可変部分を潰し、同じ障害が
+ * 「数字が違うだけ」で別キーになって連投されるのを防ぐ。
+ */
+export function normalizeAlertText(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, '<url>')
+    .replace(/<@[!&]?\d+>/g, '<@id>')
+    .replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/g, '<uuid>')
+    .replace(/\b[0-9a-f]{16,}\b/g, '<hex>')
+    .replace(/\d+/g, '#')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+}
+
+/**
+ * 集約キーを作る。context は発生箇所を表す安定した項目
+ * （action / command / customId / cron / source / workflow）だけを使い、
+ * userId・msgId 等の「誰が・どのカードで」は含めない
+ * （含めると同じ障害でもユーザーごとに別キーになり集約できない）。
+ */
+export function buildAdminAlertKey(context, errMsg) {
+  const ctx = context || {};
+  const contextPart = [ctx.action, ctx.command, ctx.customId, ctx.cron, ctx.source, ctx.workflow]
+    .filter((v) => v !== undefined && v !== null && v !== '')
+    .map((v) => normalizeAlertText(v))
+    .join('|');
+  return `${contextPart}::${normalizeAlertText(errMsg)}`;
+}
+
+function isSelftestContext(context) {
+  const ctx = context || {};
+  return [ctx.action, ctx.command, ctx.customId, ctx.source]
+    .some((v) => typeof v === 'string' && v.toLowerCase().includes('selftest'));
+}
+
+function markAsNotified(error) {
+  if (!error || (typeof error !== 'object' && typeof error !== 'function')) return;
+  try {
+    Object.defineProperty(error, NOTIFIED_MARK, {
+      value: true,
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
+  } catch {
+    try { error[NOTIFIED_MARK] = true; } catch { /* frozen等は諦める（クールダウン側で止まる） */ }
+  }
+}
+
+function isMarkedAsNotified(error) {
+  return Boolean(error && (typeof error === 'object' || typeof error === 'function') && error[NOTIFIED_MARK]);
+}
+
+function pruneCooldownState(now) {
+  if (alertCooldownState.size < ADMIN_ALERT_MAX_KEYS) return;
+  // まずクールダウン切れを落とし、それでも上限なら古い順に落とす
+  for (const [key, entry] of alertCooldownState) {
+    if (!entry.pending && now - entry.lastSentAt >= ADMIN_ALERT_COOLDOWN_MS) {
+      alertCooldownState.delete(key);
+    }
+  }
+  while (alertCooldownState.size >= ADMIN_ALERT_MAX_KEYS) {
+    const oldestKey = alertCooldownState.keys().next().value;
+    if (oldestKey === undefined) break;
+    alertCooldownState.delete(oldestKey);
+  }
+}
+
 /**
  * KTM Botの例外や非同期処理の失敗を管理者に通知するヘルパー
  * @param {object} env - Cloudflare Workers 環境オブジェクト
  * @param {Error|string} error - 発生したエラー
  * @param {object} [context] - エラー発生時のコンテキスト情報 (command, userId, customId など)
+ * @returns {Promise<{delivered: boolean, via: string, suppressed?: boolean, reason?: string, suppressedCount?: number}>}
+ *   クールダウン／通知済み印で送らなかった場合は delivered:false, via:'suppressed'。
  */
 export async function notifyAdminError(env, error, context = {}) {
+  context = context || {};
   const errMsg = error?.message || String(error);
   const errStack = error?.stack ? error.stack.slice(0, 1000) : 'No stack trace';
   const timestamp = new Date().toISOString();
+  const selftest = isSelftestContext(context);
+
+  // 内側で通知済みの同一エラーオブジェクトは、外側で再通知しない
+  if (!selftest && isMarkedAsNotified(error)) {
+    console.error('[ADMIN_ALERT] 通知済みエラーのため再通知を抑制:', errMsg.slice(0, 200));
+    return { delivered: false, via: 'suppressed', suppressed: true, reason: 'already_notified' };
+  }
+
+  // 同一キーの30分クールダウン（送信中 pending も含め、同時多発で連投しない）
+  let cooldownEntry = null;
+  let suppressedToReport = 0;
+  if (!selftest) {
+    const now = Date.now();
+    const key = buildAdminAlertKey(context, errMsg);
+    cooldownEntry = alertCooldownState.get(key) || null;
+    if (cooldownEntry && (cooldownEntry.pending || now - cooldownEntry.lastSentAt < ADMIN_ALERT_COOLDOWN_MS)) {
+      cooldownEntry.suppressed += 1;
+      // 外側の再通知でクールダウンをすり抜けないよう、このオブジェクトにも印を付ける
+      markAsNotified(error);
+      console.error(
+        `[ADMIN_ALERT] クールダウン中のため抑制（同一キー ${cooldownEntry.suppressed}件目）:`,
+        errMsg.slice(0, 200),
+      );
+      return {
+        delivered: false,
+        via: 'suppressed',
+        suppressed: true,
+        reason: 'cooldown',
+        suppressedCount: cooldownEntry.suppressed,
+      };
+    }
+    if (!cooldownEntry) {
+      pruneCooldownState(now);
+      cooldownEntry = { lastSentAt: 0, suppressed: 0, pending: false };
+      alertCooldownState.set(key, cooldownEntry);
+    }
+    // 送信前に枠を押さえる（await中に来た同一キーは上の分岐で抑制される）
+    cooldownEntry.pending = true;
+    suppressedToReport = cooldownEntry.suppressed;
+  }
 
   // 構造化ログを出力
   console.error('[ADMIN_ALERT]', JSON.stringify({
@@ -35,6 +175,13 @@ export async function notifyAdminError(env, error, context = {}) {
   if (context.userId) {
     fields.push({ name: '👤 実行ユーザー', value: `<@${context.userId}> (\`${context.userId}\`)`, inline: true });
   }
+  if (suppressedToReport > 0) {
+    fields.push({
+      name: '🔕 抑制件数',
+      value: `前回通知後30分のクールダウン中に、同一エラーを ${suppressedToReport} 件抑制しました`,
+      inline: false,
+    });
+  }
 
   fields.push({
     name: '📜 スタックトレース',
@@ -50,12 +197,29 @@ export async function notifyAdminError(env, error, context = {}) {
     timestamp
   };
 
-  // ⚠️ 2026-09-29: 配送結果を返すようにした。
-  // 以前は成功/失敗を一切返さず、送信に失敗しても console.error だけが残っていた。
-  // エラー管理チャンネルが消えていた・Botに投稿権限が無かった場合、**アラート経路自体が
-  // 壊れていることに誰も気づけない**（アラートを頼りにしている以上、ここが最後の砦になる）。
-  // 呼び出し元は戻り値を無視してもよいが、自己診断（/trigger-scheduled?mode=selftest_alert）
-  // はこの結果を使って「実際に届いたか」を報告する。
+  const result = await deliverAdminAlert(env, embed);
+
+  if (cooldownEntry) {
+    cooldownEntry.pending = false;
+    if (result.delivered) {
+      // 届いたときだけクールダウン開始＋抑制件数リセット。
+      // 届かなかった場合は次回（外側の再通知含む）で再試行できるよう印も付けない。
+      cooldownEntry.lastSentAt = Date.now();
+      cooldownEntry.suppressed = 0;
+      markAsNotified(error);
+    }
+  }
+
+  return suppressedToReport > 0 ? { ...result, suppressedCount: suppressedToReport } : result;
+}
+
+// ⚠️ 2026-09-29: 配送結果を返すようにした。
+// 以前は成功/失敗を一切返さず、送信に失敗しても console.error だけが残っていた。
+// エラー管理チャンネルが消えていた・Botに投稿権限が無かった場合、**アラート経路自体が
+// 壊れていることに誰も気づけない**（アラートを頼りにしている以上、ここが最後の砦になる）。
+// 呼び出し元は戻り値を無視してもよいが、自己診断（/trigger-scheduled?mode=selftest_alert）
+// はこの結果を使って「実際に届いたか」を報告する。
+async function deliverAdminAlert(env, embed) {
   try {
     // 1. Webhook が設定されている場合は優先して送信
     if (env?.ADMIN_WEBHOOK_URL) {

@@ -147,6 +147,15 @@ interface UnmatchedProfileItem {
   lanes: string[];
   rank: string;
   updatedAt: string | null;
+  lastUnmatchedNudgeAt: string | null;
+}
+
+/** 未マッチ催促の7日制限内か（サーバー側 NUDGE_UNMATCHED のスキップ判定と同条件） */
+function isNudgeCoolingDown(profile: UnmatchedProfileItem): boolean {
+  if (!profile.lastUnmatchedNudgeAt) return false;
+  const t = new Date(profile.lastUnmatchedNudgeAt).getTime();
+  if (isNaN(t)) return false;
+  return Date.now() < t + 7 * 24 * 60 * 60 * 1000;
 }
 
 export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModalProps) {
@@ -184,11 +193,17 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
     }
   }, [isOpen]);
 
-  // 未マッチ希望者への声かけ送信
+  // 未マッチ希望者への声かけ送信（7日以内に催促済みの人は一括送信から除外する）
   const handleNudgeUnmatched = async (targets: UnmatchedProfileItem[]) => {
-    if (targets.length === 0) return;
-    const label = targets.length === 1 ? `${targets[0].name} さん` : `未マッチ希望者 ${targets.length}名`;
-    if (!confirm(`${label} の個別案内チャンネルへ声かけメッセージを送信しますか？`)) return;
+    const eligible = targets.filter((t) => !isNudgeCoolingDown(t));
+    const excludedCount = targets.length - eligible.length;
+    if (eligible.length === 0) {
+      toast.info('7日以内に催促済みのため、送信できる対象がいません');
+      return;
+    }
+    const label = eligible.length === 1 ? `${eligible[0].name} さん` : `未マッチ希望者 ${eligible.length}名`;
+    const excludedNote = excludedCount > 0 ? `\n（7日以内に催促済みの ${excludedCount}名 は除外します）` : '';
+    if (!confirm(`${label} の個別案内チャンネルへ声かけメッセージを送信しますか？${excludedNote}`)) return;
 
     setIsNudging(true);
     try {
@@ -197,7 +212,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'NUDGE_UNMATCHED',
-          targets: targets.map((t) => ({
+          targets: eligible.map((t) => ({
             discordId: t.discordId,
             name: t.name,
             roleType: t.roleType,
@@ -207,6 +222,16 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
       const data = await res.json();
       if (data.ok) {
         toast.success(`💬 ${data.sentCount}/${data.totalCount}名へ声かけを送信しました`);
+        if (Array.isArray(data.skipped) && data.skipped.length > 0) {
+          toast.error(
+            `⏳ 7日以内のためスキップ: ${data.skipped.map((s: any) => `${s.name} さん（${s.reason}）`).join(' / ')}`
+          );
+        }
+        if (Array.isArray(data.failedNames) && data.failedNames.length > 0) {
+          toast.error(`届かなかった人: ${data.failedNames.join('、')}`);
+        }
+        // 催促済みバッジ・ボタン無効化を最新化する
+        fetchProposals();
       } else {
         toast.error(data.error || '声かけ送信に失敗しました');
       }
@@ -223,9 +248,9 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
     let warningPrefix = '';
     if (offerDate?.isRecent) {
       warningPrefix =
-        `⚠️【連投注意】\n` +
+        `⚠️【再送制限】\n` +
         `このペアには ${offerDate.text} (${offerDate.relative}) に送信済みです。\n` +
-        `短期間での再送信（同じ案内の2通目）となりますが、本当に送信しますか？\n\n`;
+        `同一後輩への48時間以内の再送はサーバー側で拒否されます。送信を試みますか？\n\n`;
     }
 
     const confirmMsg =
@@ -261,7 +286,9 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
           )
         );
       } else {
+        // 48時間再送制限の409もここで理由ごと表示し、送信履歴バッジを最新化する
         toast.error(data.error || '送信に失敗しました');
+        if (res.status === 409) fetchProposals();
       }
     } catch {
       toast.error('通信エラーが発生しました');
@@ -276,9 +303,9 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
     let warningPrefix = '';
     if (offerDate?.isRecent) {
       warningPrefix =
-        `⚠️【連投注意】\n` +
+        `⚠️【再送制限】\n` +
         `この後輩（${batch.pupil.name} さん）には ${offerDate.text} (${offerDate.relative}) に送信済みです。\n` +
-        `短期間での再送信（同じ案内の2通目）となりますが、本当に送信しますか？\n\n`;
+        `同一後輩への48時間以内の再送はサーバー側でスキップされます。送信を試みますか？\n\n`;
     }
 
     const mentorNames = batch.mentors.map((m, i) => `${i + 1}. ${m.name} (${m.lanes.join('/')} / ★${m.matchScore}%)`).join('\n');
@@ -303,9 +330,20 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
         }),
       });
       const data = await res.json();
-      if (data.ok) {
+      if (data.ok && Array.isArray(data.skipped) && data.skipped.length > 0 && data.matchCount === 0) {
+        // 48時間再送制限でスキップされた後輩と理由を表示する
+        toast.error(
+          `⏳ 48時間以内のためスキップ: ${data.skipped.map((s: any) => `${s.name} さん（${s.reason}）`).join(' / ')}`
+        );
+        fetchProposals();
+      } else if (data.ok) {
         if (data.pupilDmSent) toast.success(`💌 ${batch.pupil.name} さんの個別案内チャンネルへ、先輩${batch.mentors.length}名のまとめ便を届けました！`);
         else toast.error(`${batch.pupil.name} さんに個別案内チャンネルが無いため、届いていません（お見合いの記録は保存済み）`);
+        if (Array.isArray(data.skipped) && data.skipped.length > 0) {
+          toast.error(
+            `⏳ 48時間以内のためスキップ: ${data.skipped.map((s: any) => `${s.name} さん（${s.reason}）`).join(' / ')}`
+          );
+        }
         const nowIso = new Date().toISOString();
         setBatches((prev) =>
           prev.map((b) =>
@@ -543,17 +581,26 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                 <span>
                   未マッチ希望者（OPEN・成立ペアなし）: <strong>{unmatchedProfiles.length}名</strong>
                 </span>
-                {unmatchedProfiles.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={isNudging}
-                    onClick={() => handleNudgeUnmatched(unmatchedProfiles)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Send size={12} />
-                    <span>{isNudging ? '送信中...' : `全員に一括声かけ (${unmatchedProfiles.length}名)`}</span>
-                  </button>
-                )}
+                {unmatchedProfiles.length > 0 && (() => {
+                  const eligibleCount = unmatchedProfiles.filter((p) => !isNudgeCoolingDown(p)).length;
+                  const coolingCount = unmatchedProfiles.length - eligibleCount;
+                  return (
+                    <button
+                      type="button"
+                      disabled={isNudging || eligibleCount === 0}
+                      onClick={() => handleNudgeUnmatched(unmatchedProfiles)}
+                      title={coolingCount > 0 ? `7日以内に催促済みの ${coolingCount}名 は一括送信から除外されます` : undefined}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Send size={12} />
+                      <span>
+                        {isNudging
+                          ? '送信中...'
+                          : `一括声かけ (${eligibleCount}名${coolingCount > 0 ? `・催促済み${coolingCount}名除外` : ''})`}
+                      </span>
+                    </button>
+                  );
+                })()}
               </div>
 
               {unmatchedProfiles.length === 0 ? (
@@ -582,6 +629,22 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface-subtle text-foreground-subtle">
                             {profile.rank}
                           </span>
+                          {profile.lastUnmatchedNudgeAt && formatOfferDate(profile.lastUnmatchedNudgeAt) && (
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                                isNudgeCoolingDown(profile)
+                                  ? 'bg-amber-500/20 text-amber-800 border-amber-500/40'
+                                  : 'bg-surface-subtle text-foreground-subtle border-border/60'
+                              }`}
+                              title={
+                                isNudgeCoolingDown(profile)
+                                  ? '7日以内に催促済みのため再送できません'
+                                  : '前回の催促日時'
+                              }
+                            >
+                              催促済み（{formatOfferDate(profile.lastUnmatchedNudgeAt)?.text}）
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-foreground-subtle flex items-center gap-1.5 flex-wrap">
                           <span>レーン: {profile.lanes.length > 0 ? profile.lanes.join('/') : '未設定'}</span>
@@ -589,12 +652,13 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                       </div>
                       <button
                         type="button"
-                        disabled={isNudging}
+                        disabled={isNudging || isNudgeCoolingDown(profile)}
                         onClick={() => handleNudgeUnmatched([profile])}
-                        className="shrink-0 px-2.5 py-1.5 rounded-lg bg-surface-subtle hover:bg-emerald-600 hover:text-white border border-border text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        title={isNudgeCoolingDown(profile) ? '7日以内に催促済みのため再送できません' : undefined}
+                        className="shrink-0 px-2.5 py-1.5 rounded-lg bg-surface-subtle hover:bg-emerald-600 hover:text-white border border-border text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Send size={11} />
-                        <span>声かけ</span>
+                        <span>{isNudgeCoolingDown(profile) ? '催促済み' : '声かけ'}</span>
                       </button>
                     </div>
                   ))}
@@ -687,7 +751,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                                     ? 'bg-amber-500/20 text-amber-800 border-amber-500/40'
                                     : 'bg-surface-subtle text-foreground-subtle border-border/60'
                                 }`}
-                                title={offerDate.isRecent ? '48時間以内に送信済みです（連投にご注意ください）' : '過去の送信履歴'}
+                                title={offerDate.isRecent ? '48時間以内に送信済みです（再送はサーバー側で制限されます）' : '過去の送信履歴'}
                               >
                                 <Send size={10} className={offerDate.isRecent ? 'text-amber-600' : 'text-foreground-subtle'} />
                                 <span>{offerDate.isRecent ? '⚠️ 直近送信: ' : '📨 送信済: '}{offerDate.text} ({offerDate.relative})</span>
@@ -990,7 +1054,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                                           ? 'bg-amber-500/20 text-amber-800 border-amber-500/40'
                                           : 'bg-surface-subtle text-foreground-subtle border-border/60'
                                       }`}
-                                      title={pairDate.isRecent ? '48時間以内に送信済みです（連投注意）' : '過去の送信履歴'}
+                                      title={pairDate.isRecent ? '48時間以内に送信済みです（再送はサーバー側で制限されます）' : '過去の送信履歴'}
                                     >
                                       <Send size={9} className={pairDate.isRecent ? 'text-amber-600' : 'text-foreground-subtle'} />
                                       <span>{pairDate.isRecent ? '⚠️ 直近送信: ' : '📨 送信済: '}{pairDate.text} ({pairDate.relative})</span>

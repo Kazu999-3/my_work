@@ -40,6 +40,62 @@ async function resolveProfileId(
   return data?.id ?? null;
 }
 
+// 通知の再送制限（BOT_DESIGN.md 決定事項10）
+// お見合い便は同一後輩へ48時間以内、未マッチ催促は同一人へ7日以内の再送をサーバー側で止める。
+// UI側の48時間警告（SecretMatchmakerModal）だけでは直接APIを叩かれた場合に素通りするため。
+const OFFER_RESEND_LIMIT_MS = 48 * 60 * 60 * 1000;
+const NUDGE_RESEND_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
+
+function formatJst(iso: string): string {
+  return new Date(iso).toLocaleString('ja-JP', {
+    timeZone: 'Asia/Tokyo',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/**
+ * 後輩の全マッチ行の notes.proposedAt の最大値（＝その後輩へ最後にお見合い便を送った日時）。
+ * 取得に失敗したら例外を投げて送信自体を止める（制限を確認できないまま送らない）。
+ */
+async function latestProposedAtForPupil(pupilDiscordId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('mentorship_matches')
+    .select('notes')
+    .eq('pupil_discord_id', pupilDiscordId);
+  if (error) throw new Error('再送制限の確認に失敗しました: ' + error.message);
+
+  let latest: string | null = null;
+  for (const row of data || []) {
+    try {
+      const proposedAt = JSON.parse(row.notes || '{}')?.proposedAt;
+      if (typeof proposedAt !== 'string') continue;
+      const t = new Date(proposedAt).getTime();
+      if (isNaN(t)) continue;
+      if (!latest || t > new Date(latest).getTime()) latest = proposedAt;
+    } catch (_) {}
+  }
+  return latest;
+}
+
+/** 48時間制限に当たる場合は理由文と再送可能日時を、当たらなければ null を返す */
+async function offerResendBlock(pupilDiscordId: string, pupilName?: string) {
+  const lastOfferedAt = await latestProposedAtForPupil(pupilDiscordId);
+  if (!lastOfferedAt) return null;
+  const retryAtMs = new Date(lastOfferedAt).getTime() + OFFER_RESEND_LIMIT_MS;
+  if (Date.now() >= retryAtMs) return null;
+  const retryAt = new Date(retryAtMs).toISOString();
+  return {
+    lastOfferedAt,
+    retryAt,
+    reason:
+      `${pupilName ? `${pupilName} さんへの` : ''}お見合い便は48時間以内に再送できません` +
+      `（前回送信: ${formatJst(lastOfferedAt)}、再送可能: ${formatJst(retryAt)}）`,
+  };
+}
+
 /**
  * 【後輩ファースト】後輩が「話す」を選んだ際、指名された先輩へリクエストを送信
  */
@@ -479,16 +535,25 @@ export async function GET(req: Request) {
     const batches = await generateSecretMatchmakerBatches();
 
     // 未マッチ希望者（OPENかつACTIVEなマッチが存在しないメンバー）を抽出
-    const [{ data: openProfiles }, { data: activeMatches }] = await Promise.all([
-      supabase
-        .from('mentorship_profiles')
-        .select('id, discord_id, role_type, lanes, current_rank, updated_at, created_at')
-        .eq('status', 'OPEN'),
+    // last_unmatched_nudge_at は migration 152 で追加。未適用のDBでも一覧自体は出せるよう、
+    // 列が無ければその列なしで取り直す（催促済み表示だけ欠ける）。
+    const openProfilesQuery = (columns: string) =>
+      supabase.from('mentorship_profiles').select(columns).eq('status', 'OPEN');
+    const [{ data: openProfilesWithNudge, error: openProfilesError }, { data: activeMatches }] = await Promise.all([
+      openProfilesQuery('id, discord_id, role_type, lanes, current_rank, updated_at, created_at, last_unmatched_nudge_at'),
       supabase
         .from('mentorship_matches')
         .select('mentor_discord_id, pupil_discord_id')
         .eq('status', 'ACTIVE'),
     ]);
+    let openProfiles: any[] | null = openProfilesWithNudge as any[] | null;
+    if (openProfilesError) {
+      console.warn('[matchmaker GET] last_unmatched_nudge_at 取得失敗（migration 152 未適用?）:', openProfilesError.message);
+      const { data: fallback } = await openProfilesQuery(
+        'id, discord_id, role_type, lanes, current_rank, updated_at, created_at'
+      );
+      openProfiles = fallback as any[] | null;
+    }
 
     const activeMentorIds = new Set((activeMatches || []).map((m: any) => m.mentor_discord_id).filter(Boolean));
     const activePupilIds = new Set((activeMatches || []).map((m: any) => m.pupil_discord_id).filter(Boolean));
@@ -518,6 +583,7 @@ export async function GET(req: Request) {
         lanes: Array.isArray(p.lanes) ? p.lanes : [],
         rank: p.current_rank || 'UNRANKED',
         updatedAt: p.updated_at || p.created_at || null,
+        lastUnmatchedNudgeAt: p.last_unmatched_nudge_at || null,
       }));
 
     return NextResponse.json({ ok: true, proposals, batches, unmatchedProfiles, myProposal, myProposals });
@@ -574,6 +640,24 @@ export async function POST(req: Request) {
 
       const mentorDiscordId = proposal.mentor.discordId;
       const pupilDiscordId = proposal.pupil.discordId;
+
+      // 同一後輩への48時間以内の再送はサーバー側で拒否（決定事項10）
+      const resendBlock = pupilDiscordId
+        ? await offerResendBlock(pupilDiscordId, proposal.pupil.name)
+        : null;
+      if (resendBlock) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: resendBlock.reason,
+            code: 'OFFER_RESEND_LIMIT',
+            pupilName: proposal.pupil.name,
+            lastOfferedAt: resendBlock.lastOfferedAt,
+            retryAt: resendBlock.retryAt,
+          },
+          { status: 409 }
+        );
+      }
 
       // 既存のオファーをチェック
       const { data: existing } = await supabase
@@ -717,6 +801,33 @@ export async function POST(req: Request) {
       const pupil = batch.pupil;
       const mentors = batch.mentors;
       const createdMatches: Array<{ matchId: string; mentor: any }> = [];
+
+      // 同一後輩への48時間以内の再送はスキップし、スキップ者と理由をレスポンスに含める（決定事項10）
+      const skipped: Array<{
+        discordId: string;
+        name: string;
+        reason: string;
+        lastOfferedAt: string;
+        retryAt: string;
+      }> = [];
+      const batchResendBlock = pupil.discordId
+        ? await offerResendBlock(pupil.discordId, pupil.name)
+        : null;
+      if (batchResendBlock) {
+        skipped.push({
+          discordId: pupil.discordId,
+          name: pupil.name,
+          reason: batchResendBlock.reason,
+          lastOfferedAt: batchResendBlock.lastOfferedAt,
+          retryAt: batchResendBlock.retryAt,
+        });
+        return NextResponse.json({
+          ok: true,
+          pupilDmSent: false,
+          matchCount: 0,
+          skipped,
+        });
+      }
 
       for (const mentor of mentors) {
         const mentorDiscordId = mentor.discordId;
@@ -867,6 +978,7 @@ export async function POST(req: Request) {
         ok: true,
         pupilDmSent,
         matchCount: createdMatches.length,
+        skipped,
       });
     }
 
@@ -879,11 +991,58 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: '声かけ対象が指定されていません' }, { status: 400 });
       }
 
+      // 同一人（プロフィール）への7日以内の催促はスキップ（決定事項10）。
+      // 判定・記録は mentorship_profiles.last_unmatched_nudge_at（migration 152）。
+      // 列が無いDB（未適用）では制限なしで送る従来動作に落とし、送信自体は止めない。
+      const profileByKey = new Map<string, { id: string; lastNudgedAt: string | null }>();
+      const targetDiscordIds = Array.from(new Set(targets.map((t) => t?.discordId).filter(Boolean)));
+      if (targetDiscordIds.length > 0) {
+        const { data: profiles, error: profilesError } = await supabase
+          .from('mentorship_profiles')
+          .select('id, discord_id, role_type, last_unmatched_nudge_at')
+          .in('discord_id', targetDiscordIds);
+        if (profilesError) {
+          console.warn('[NUDGE_UNMATCHED] last_unmatched_nudge_at 取得失敗（migration 152 未適用?）:', profilesError.message);
+        } else {
+          for (const p of profiles || []) {
+            profileByKey.set(`${p.discord_id}:${p.role_type}`, {
+              id: p.id,
+              lastNudgedAt: p.last_unmatched_nudge_at || null,
+            });
+          }
+        }
+      }
+
       let sentCount = 0;
       const failedNames: string[] = [];
+      const skipped: Array<{
+        discordId: string;
+        name: string;
+        reason: string;
+        lastNudgedAt: string;
+        retryAt: string;
+      }> = [];
 
       for (const target of targets) {
         if (!target?.discordId) continue;
+
+        const profile = profileByKey.get(`${target.discordId}:${target.roleType}`);
+        if (profile?.lastNudgedAt) {
+          const retryAtMs = new Date(profile.lastNudgedAt).getTime() + NUDGE_RESEND_LIMIT_MS;
+          if (!isNaN(retryAtMs) && Date.now() < retryAtMs) {
+            const retryAt = new Date(retryAtMs).toISOString();
+            skipped.push({
+              discordId: target.discordId,
+              name: target.name || target.discordId,
+              reason:
+                `${target.name || target.discordId} さんへの催促は7日以内に再送できません` +
+                `（前回催促: ${formatJst(profile.lastNudgedAt)}、再送可能: ${formatJst(retryAt)}）`,
+              lastNudgedAt: profile.lastNudgedAt,
+              retryAt,
+            });
+            continue;
+          }
+        }
         const isMentor = target.roleType === 'MENTOR';
         const embed = {
           title: isMentor
@@ -922,6 +1081,18 @@ export async function POST(req: Request) {
         });
         if (ok) {
           sentCount += 1;
+          // 送信成功後に最終催促日時を更新（同一リクエスト内の重複対象もこれで弾く）
+          const sentAt = new Date().toISOString();
+          if (profile) {
+            profile.lastNudgedAt = sentAt;
+            const { error: updErr } = await supabase
+              .from('mentorship_profiles')
+              .update({ last_unmatched_nudge_at: sentAt })
+              .eq('id', profile.id);
+            if (updErr) {
+              console.warn('[NUDGE_UNMATCHED] last_unmatched_nudge_at 更新失敗:', updErr.message);
+            }
+          }
         } else {
           failedNames.push(target.name || target.discordId);
         }
@@ -932,6 +1103,8 @@ export async function POST(req: Request) {
         sentCount,
         totalCount: targets.length,
         failedNames,
+        skippedNames: skipped.map((s) => s.name),
+        skipped,
       });
     }
 

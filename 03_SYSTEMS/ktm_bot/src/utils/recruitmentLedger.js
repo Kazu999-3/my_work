@@ -484,5 +484,27 @@ export async function markInterestedNotified(env, recruitmentId) {
   return Array.isArray(updated) && updated.length > 0;
 }
 
+/**
+ * 「あと2名以下」通知が全滅したときに送信済みフラグを戻し、再送可能にする
+ * （2026-12-24 決定事項10。markInterestedNotified の逆操作）。
+ * @returns {Promise<boolean>} フラグを解除できた場合 true
+ */
+export async function clearInterestedNotified(env, recruitmentId) {
+  if (!recruitmentId) return false;
+  const now = new Date().toISOString();
+  const updated = await fetchSupabase(
+    env,
+    'recruitments',
+    `id=eq.${recruitmentId}`,
+    'PATCH',
+    {
+      interested_notified_at: null,
+      updated_at: now,
+    }
+  );
+  return Array.isArray(updated) && updated.length > 0;
+}
+
+
 
 

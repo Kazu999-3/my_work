@@ -30,7 +30,7 @@ tags: [KTM, Bot, Discord, CloudflareWorkers, Supabase, Architecture, Design, SSo
   1. **週末定期カスタム運用**: 土日 21:00〜 の定期カスタム募集カード（土曜・日曜の2枚分離）の自動投稿、参加・辞退・スタイル切替・気になる通知、中間リマインド、当日 20:00 の開催可否判定と代替導線、月曜朝の自動締切。
   2. **都度募集運用**: `#募集` チャンネルの入口パネル・プリセット募集・`/recruit` スマート入力・募集カード操作・満員成立時のコイン報酬連携・3時間経過の自動消灯。
   3. **オンボーディング ＆ ロール操作**: `/welcome` パネル（通知ロール・プレイスタイル6種トグル。参加登録ボタンは2026-12-24撤去）、および5分間隔の `#📝自己紹介` 監視による自動登録（登録は自己紹介自動取得に一本化）。
-  4. **戦績・経済・師弟のDiscord入口**: `/stats`・`/ranking`・`/coins`・`/casino`・`/tip`、師弟（教えて先輩）の登録・引き受け・シークレットお見合い便回答、カジノ勝敗ベット。
+  4. **戦績・経済・師弟のDiscord入口**: `/stats`・`/ranking`・`/coins`・`/casino`（チップ贈呈はPortalのみ、`/tip`は2026-12-24停止）、師弟（教えて先輩）の登録・引き受け・シークレットお見合い便回答、カジノ勝敗ベット。
   5. **定刻オーケストレーション**: Cloudflare Workers の正確な Cron を起点に、Portal の SoloQ Coach Daily・Pilot 毎朝ダイジェストDM・GitHub Actions 定期ワークフロー5本を相乗りで定刻起動する。
 
 ### 1.2 技術構成と対象Discordリソース
@@ -90,7 +90,7 @@ flowchart LR
 | | `src/config.js` | Discord ID群（サーバー・チャンネル・ロール・オーナー）・Portal / Pilot 既定URL定義、`getPortalUrl()` |
 | **コマンド / 入口ハンドラ**<br>(`src/handlers/`) | `src/handlers/commands.js` | コア5コマンド（`/recruit`, `/stats`, `/lane`, `/ign`, `/welcome`）処理（※未配線 `handleRolesCommand` 残存） |
 | | `src/handlers/ranking.js` | `/ranking` リーダーボード（最多勝利・最高勝率・最多参戦）集計および Embed 応答 |
-| | `src/handlers/bet.js` | コイン・カジノ3コマンド（`/coins`, `/casino`, `/tip`）および勝敗ベット（`bet_team:*` / `bet_modal:*`） |
+| | `src/handlers/bet.js` | コイン・カジノ2コマンド（`/coins`, `/casino`）および勝敗ベット（`bet_team:*` / `bet_modal:*`） |
 | | `src/handlers/onboarding.js` | `/welcome` Row 3 簡易参加登録ボタン・Modal 送信（`onboarding_open_modal` / `onboarding_submit_modal`） |
 | | `src/handlers/components.js` | Message Component（ボタン・セレクト）のセレクトID読替、7グループ順次ルーティング、`executeMentorshipClaim()` |
 | | `src/handlers/modals.js` | Modal Submit 振り分け（都度募集・一括登録・IGN・レーン・管理者・師弟・募集編集） |
@@ -230,11 +230,11 @@ flowchart TD
 
 ### 2.1 コマンド運用方針
 
-- **現行9コマンド固定（増やさない）**: コマンド乱立によるメンバーの迷いを防ぐため、新規のスラッシュコマンドは原則追加しない。
+- **現行8コマンド固定（増やさない。2026-12-24に`/tip`を停止し9→8）**: コマンド乱立によるメンバーの迷いを防ぐため、新規のスラッシュコマンドは原則追加しない。
 - **既存コマンド・パネルへの相乗り**: 新機能は既存コマンドの出力パネルやボタンUIへ統合する（例：参加登録機能は新設案 `/setup-onboarding` を撤回し、`/welcome` の Row 3 ボタンへ相乗り）。
 - **幽霊コマンド防止**: コードからコマンドを削除しただけでは Discord 側登録が残り無反応の幽霊コマンドになるため、削除時は必ず [`03_SYSTEMS/TOOLS/unregister_discord_commands.mjs`](../../TOOLS/unregister_discord_commands.mjs)（`--list` → ドライラン → `--apply`）でグローバルおよび全ギルドの登録を個別 `DELETE` する。
 
-### 2.2 現行9コマンド一覧（`src/index.js` 実コード準拠）
+### 2.2 現行8コマンド一覧（`src/index.js` 実コード準拠）
 
 | # | コマンド | ハンドラ | 応答形式 | 主なオプション・挙動 | 連携先 |
 | :-: | :--- | :--- | :--- | :--- | :--- |
@@ -246,13 +246,12 @@ flowchart TD
 | 6 | **`/ranking`** | `handleRankingCommand` (`src/handlers/ranking.js`) | Deferred（公開） | 最多勝利TOP5・最高勝率（3戦以上）TOP5・最多参戦TOP3を集計表示＋Portal リンク・マイ戦績ボタン（2026-12-24 `fetchSupabaseAll` による全件取得・`getPortalUrl(env)` へ修正済み） | Supabase（`ktm_players`, `ktm_matches`, `ktm_match_participants`） |
 | 7 | **`/coins`** | `handleCoinsCommand` (`src/handlers/bet.js`) | Deferred（Ephemeral） | 所持KTMコイン残高とコインの貯め方一覧＋Webカジノリンクを表示（取得失敗時は推測値1000を出さずエラー表示） | Portal `GET /api/bet` |
 | 8 | **`/casino`** | `handleCasinoCommand` (`src/handlers/bet.js`) | Deferred（公開） | コイン長者番付 TOP10＋Webカジノリンクを表示 | Portal `GET /api/bet` |
-| 9 | **`/tip`** | `handleTipCommand` (`src/handlers/bet.js`) | Deferred（公開） | `user`, `amount`（既定100）, `message` で仲間へコイン送金（自分宛ては拒否） | Portal `POST /api/bet/tip` |
 
 ### 2.3 廃止・統合済みコマンドの記録
 
 | 区分 | 対象コマンド | 処置・理由 |
 | :--- | :--- | :--- |
-| **エイリアス廃止** | `/bet`, `/rich`, `/send-coins`, `/award`, `/panel`, `/command`, `/ktm_portal` | 1機能複数名称の混乱解消のため主名称（`/coins`, `/casino`, `/tip`, `/ranking`, `/welcome`）へ統一 |
+| **エイリアス廃止** | `/bet`, `/rich`, `/send-coins`, `/award`, `/panel`, `/command`, `/ktm_portal` | 1機能複数名称の混乱解消のため主名称（`/coins`, `/casino`, `/ranking`, `/welcome`。`/tip`は2026-12-24に停止しPortalのチップ贈呈へ一本化）へ統一 |
 | **機能廃止・統合** | `/portal`, `/roles`, `/welcome-panel`, `/roulette`, `/memo`, `/patch`, `/balance`, `/forge` | `/welcome` への統合、Webバランサー移行、利用実績なし等による削除（※`src/handlers/commands.js` に未配線の `handleRolesCommand` が残存。第8章参照） |
 | **撤回案** | `/setup-onboarding` | コマンド増加を避けるため撤回し、`/welcome` の Row 3 へ相乗り |
 | **幽霊コマンド除去** | `/anchan_chat` | 実装不在の残骸登録を `unregister_discord_commands.mjs` 対象へ追加 |
@@ -267,7 +266,7 @@ flowchart TD
 flowchart TD
     Post["POST / (Ed25519署名検証通過)"]
     Post --> T1["type=1: Ping -> { type: 1 }"]
-    Post --> T2["type=2: Application Command -> 9コマンド振り分け"]
+    Post --> T2["type=2: Application Command -> 8コマンド振り分け"]
     Post --> T3["type=3: Message Component"]
     Post --> T5["type=5: Modal Submit"]
 
@@ -405,7 +404,7 @@ flowchart LR
 | **Portal** | `/api/player/update-lane` | `POST` | `X-Bot-Secret` | `/lane`, `portal_lane_modal` | 希望/NGレーン・こだわり度・`allow_higher` 更新 |
 | **Portal** | `/api/player/stats` | `POST` | `X-Bot-Secret` | `/stats`, `portal_stats` | 個人カスタム戦績・ロール別MMR・Pity取得 |
 | **Portal** | `/api/bet` | `GET` / `POST` | `X-Bot-Secret` | `/coins`, `/casino`, `bet_modal:*` | コイン残高・長者番付取得、勝敗ベット実行 |
-| **Portal** | `/api/bet/tip` | `POST` | `X-Bot-Secret` | `/tip` | メンバー間チップ送金 |
+| **Portal** | `/api/bet/tip` | `POST` | Portalセッション | Portal画面 | メンバー間チップ送金（`/tip`停止後はPortalのみ） |
 | **Portal** | `/api/bet/recruit-reward` | `POST` | `X-Bot-Secret`（厳格） | `src/handlers/buttons/recruitCard.js`（満員成立時） | 募集成立コイン報酬付与（`recruitmentMessageId` でDB冪等） |
 | **Portal** | `/api/mentorship/profiles` | `POST` | `X-Bot-Secret` | `mentorship_pupil_modal`, `mentorship_mentor_modal` | 後輩・先輩プロフィール登録 |
 | **Portal** | `/api/mentorship/matches` | `POST` | `X-Bot-Secret` | `executeMentorshipClaim` (`src/handlers/components.js`) | `CLAIM_MENTOR`（引き受け→ペア結成＋両名+300コイン）。`fetchPortalAPI()` 経由で URL解決・`X-Bot-Secret`・15秒タイムアウト統一済み（2026-12-24） |
@@ -544,7 +543,7 @@ sequenceDiagram
 1. **週間レポート自動配信は停止済みであり、復活させない**
    - 実装実態: `src/handlers/jobs/weeklyReports.js` の `sendWeeklyReports()` は冒頭で即 `return` し、`wrangler.toml` からも `0 0 * * 2` を除外済み（前週末カードの月曜締切のみ `*/5` 相乗りへ移設）。
    - 理由: メンバーへの自動通知不要との運用判断。成績確認は Portal の `/ktm-admin/weekly-stats`（期間選択可能）で代替する。
-2. **スラッシュコマンドは現行9コマンドから増やさない（新機能は既存コマンド・パネルに相乗りする）**
+2. **スラッシュコマンドは現行8コマンドから増やさない（新機能は既存コマンド・パネルに相乗りする）**
    - 捨てた案: `/setup-onboarding` の新設（実装後に撤回）、および `/bet`・`/rich`・`/send-coins`・`/award` 等のエイリアス重複登録。
    - 理由: コマンド数増加によるメンバーの認知負荷・混乱を防ぐため。参加登録は `/welcome` Row 3 へ相乗りし、削除コマンドは `unregister_discord_commands.mjs` で幽霊登録まで根絶する。
 3. **募集文面・ルール定数は正本に固定する（二重管理・部分置換の禁止）**
@@ -563,6 +562,14 @@ sequenceDiagram
    - 実装実態: 週末定期カスタム4枠（水12:00 / 金19:00 / 土日17:00 / 土日20:00）を `PERIODIC_CUSTOM_PIGGYBACK_JOBS` として5分毎相乗りへ統合し、`bot_cron_runs` 当日冪等＋`pg_cron` 保険互換を維持。
 9. **格下サポート（中初級ベース卓の上位補充）はフラグ関係なく上位帯全員を候補とし、オフレーン制限を維持（2026-12-24 確定）**
    - 実装実態: `recruitmentStatus.js`（`evaluateCombinedStatus`）・`eventNotify.js`（`specForLower`）および Portal 側 `tierBand.ts` / `balancer` UI をすべて現行実装（上位帯全員候補）へ統一。
+
+
+10. **通知の重複・無言欠落防止（2026-12-24確定）**
+    - `/tip` は停止し、チップ贈呈はPortalからのみとする（実行chと#ショップ通知の二重投稿解消）。Discord側登録は `unregister_discord_commands.mjs` で個別DELETEするまで幽霊コマンドとして残るため、解除は `--list` 確認後に `--apply` する。
+    - Botエラーアラート（`notifyAdminError`）は同一エラー（context＋メッセージ正規化キー）につき30分クールダウンし、抑制件数を次回通知に併記する。通知済みエラーオブジェクトには印を付け、内側で通知してthrowしたものを外側で再通知しない。自己診断（`selftest_alert`）はクールダウン対象外。
+    - お見合い便（単発／まとめ便）は同一後輩へ48時間以内の再送をサーバー側で拒否（単発は409、まとめ便は対象者をスキップして結果に明示）。未マッチ催促は `mentorship_profiles.last_unmatched_nudge_at`（migration 152）で同一人へ7日以内の再送をスキップする。
+    - 20:00判定の重複チェックは観戦依頼・ロビー別中止の文言も対象に含め、手動キック（`mode=check_2000`）も `bot_cron_runs` 当日冪等を通す（当日success済みはスキップ、error時は再実行可）。
+    - 合同卓繰り上げ・見送り・感想DMは「送信成功後に記録」へ順序を改め、DM拒否時は本人の個別案内チャンネル（Portal `/api/bot/member-channel-message`、components対応）へフォールバックする。両方失敗した場合は記録せず次回再送可能とし、管理者へアラートする。「⭐気になる」通知もフォールバック投稿の成否を確認し、全滅時は送信済みフラグを戻して再送可能にする。
 
 ---
 

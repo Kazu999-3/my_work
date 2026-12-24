@@ -10,8 +10,9 @@ import {
 } from '../src/handlers/lowbandPoll.js';
 import { validateCommandDefinitions, COMMAND_DEFINITIONS } from '../src/commandDefinitions.js';
 
-test('COMMAND_DEFINITIONS: 現行9コマンド定義が Discord 制約を満たす', () => {
-  assert.equal(COMMAND_DEFINITIONS.length, 9);
+test('COMMAND_DEFINITIONS: 現行8コマンド定義が Discord 制約を満たす（/tip は2026-12-24停止）', () => {
+  assert.equal(COMMAND_DEFINITIONS.length, 8);
+  assert.ok(!COMMAND_DEFINITIONS.some((d) => d.name === 'tip'));
   assert.doesNotThrow(() => validateCommandDefinitions(COMMAND_DEFINITIONS));
 });
 
