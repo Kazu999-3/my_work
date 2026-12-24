@@ -6,10 +6,9 @@ import OnboardingChannelsPanel from "./OnboardingChannelsPanel";
 import MentorSettingsSection from "./_admin/MentorSettingsSection";
 import MatchmakerSection from "./_admin/MatchmakerSection";
 import OpsSummaryPanel from "./OpsSummaryPanel";
-import ReplayPathsPanel from "./ReplayPathsPanel";
 import ProfileModal from "./ProfileModal";
 import DiscordRoleSyncModal from "./DiscordRoleSyncModal";
-import { Users, RefreshCw, AlertCircle, History, Shield, MessageCircle, BarChart3, Map as MapIcon, ExternalLink } from "lucide-react";
+import { Users, RefreshCw, AlertCircle, History, Shield, MessageCircle, BarChart3, ExternalLink } from "lucide-react";
 import { useAdminRoster, type AdminMessage } from "./_admin/useAdminRoster";
 import { useRosterSync } from "./_admin/useRosterSync";
 import AdminToolbar from "./_admin/AdminToolbar";
@@ -99,12 +98,12 @@ export default function KtmAdminPage() {
   };
 
   // タブ（URLクエリ ?tab=history / ?tab=players と同期）
-  const [activeTab, setActiveTab] = useState<'players' | 'history' | 'onboarding' | 'ops' | 'analyzer' | 'paths'>('players');
+  const [activeTab, setActiveTab] = useState<'players' | 'history' | 'onboarding' | 'ops' | 'analyzer'>('players');
   useEffect(() => {
     const tabParam = new URLSearchParams(window.location.search).get('tab');
-    if (tabParam === 'history' || tabParam === 'players' || tabParam === 'onboarding' || tabParam === 'ops' || tabParam === 'analyzer' || tabParam === 'paths') setActiveTab(tabParam);
+    if (tabParam === 'history' || tabParam === 'players' || tabParam === 'onboarding' || tabParam === 'ops' || tabParam === 'analyzer') setActiveTab(tabParam);
   }, []);
-  const handleTabChange = (tab: 'players' | 'history' | 'onboarding' | 'ops' | 'analyzer' | 'paths') => {
+  const handleTabChange = (tab: 'players' | 'history' | 'onboarding' | 'ops' | 'analyzer') => {
     setActiveTab(tab);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', tab);
@@ -148,10 +147,6 @@ export default function KtmAdminPage() {
       if (sortConfig.key === "primary_role") {
         aVal = a.role_preferences?.primary || "ALL";
         bVal = b.role_preferences?.primary || "ALL";
-      }
-      if (sortConfig.key === "allow_lower_support") {
-        aVal = a.allow_lower_support ? 1 : 0;
-        bVal = b.allow_lower_support ? 1 : 0;
       }
       if (sortConfig.key === "mmr" || sortConfig.key.startsWith("mmr_") || sortConfig.key === "no") {
         aVal = parseInt(aVal) || 0;
@@ -279,21 +274,10 @@ export default function KtmAdminPage() {
           >
             <BarChart3 className="h-4 w-4" /> 運営
           </button>
-          <button
-            onClick={() => handleTabChange('paths')}
-            className={`px-3 sm:px-6 py-3 font-bold text-sm flex items-center gap-2 transition border-b-2 cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'paths'
-                ? 'border-primary-edge-strong text-primary-700 bg-primary-500/5'
-                : 'border-transparent text-muted-strong hover:text-foreground-subtle hover:bg-black/5'
-            }`}
-          >
-            <MapIcon className="h-4 w-4" /> 道筋<span className="hidden sm:inline">（試作）</span>
-          </button>
         </div>
 
         {activeTab === 'history' && <MatchHistoryPanel />}
         {activeTab === 'ops' && <OpsSummaryPanel />}
-        {activeTab === 'paths' && <ReplayPathsPanel />}
         {activeTab === 'onboarding' && (
           <div className="space-y-6">
             <OnboardingChannelsPanel />

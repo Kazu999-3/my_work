@@ -4,6 +4,9 @@ import { checkKnowledgeFreshness } from '../../../../lib/knowledgeFreshness';
 import { createAdminNotification } from '../../../../lib/notify';
 
 // ============================================================
+// [2026-12-24 05_PILOT へ移設済み・移行互換のため残置]
+// 現行の本番呼び出し元（portal-weekly-crons.yml）は
+// https://ktm-pilot.vercel.app/api/cron/freshness-check へ移行済み。
 // ナレッジ関連テーブルの鮮度監視・日次自動アラート (2026-08-03 追加)
 //
 // /admin/knowledge の鮮度モニター(FreshnessPanel)はプル型(見に行かないと

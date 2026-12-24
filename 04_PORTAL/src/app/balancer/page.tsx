@@ -67,9 +67,9 @@ function buildParticipantPayloads({
     const customH = p.customHandicap || p.role_preferences?.customHandicap;
     const isHandicapped = handicapIds.includes(p.id) || Boolean(customH);
     const fixedRole = p.is_fixed && pref1 && pref1 !== 'ALL' && pref1 !== '-' ? pref1 : null;
+    // 2026-12-24 統一仕様: フラグに関係なく上位帯全員を中初級帯の補充候補とし、オフレーン制限を維持
     const forceOffroleForLowerBand =
       selectedBand === 'LOWER' &&
-      Boolean(p.allow_lower_support) &&
       getPlayerTierBand(p.mmr) === 'UPPER';
 
     return {
@@ -238,7 +238,7 @@ export default function BalancerPage() {
     const allActive = (players as BalancerPlayer[]).filter((p) => p.is_active);
     if (!selectedTable && !manualFlatOverride && tableSplit?.recommendedMode === 'SHORTAGE') {
       const proceedFlat = confirm(
-        `厳格保護（上の帯NG / サポ許可限定）により、上位ベース（${tableSplit.upper.members.length}名）・中初級ベース（${tableSplit.lower.members.length}名）とも10名未満です。\n` +
+        `厳格保護（上の帯NG）により、上位ベース（${tableSplit.upper.members.length}名）・中初級ベース（${tableSplit.lower.members.length}名）とも10名未満です。\n` +
         `このまま帯分けを無視して全員フラット（${allActive.filter((p) => !p.is_spectator_fixed).length}名）でチーム分けしますか？\n` +
         `（[キャンセル] を押すと内訳を確認できます）`
       );

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Swords, Shuffle, Info, ChevronDown } from "lucide-react";
 import { getPlayerTier } from "../../../lib/playerTier";
-import { KTM_RULE_CONSTANTS, KTM_RULE_COPY } from "../../../lib/ktm_rules_copy.mjs";
 
 // 内戦バランサー画面の小さな表示部品。
 // 2026-10-07: app/balancer/page.tsx から分離（表示内容は分離前と同じ）。
@@ -69,7 +68,7 @@ export function UsageGuide() {
           <p>② 希望レーン（TOP/JG/MID/ADC/SUP）やNGレーンを確認する</p>
           <p>③ 画面下の「⚔️ チーム分け実行」を押すだけ！</p>
           <p className="text-[11px] font-medium text-muted-strong pt-1 border-t border-primary-edge/30">
-            💡 <strong>帯分けの仕組み:</strong> 定期カスタムは実力（Portal MMR {KTM_RULE_CONSTANTS.TIER_BOUNDARY_MMR}）を基準に「上位帯」と「中初級帯」に分かれます。{KTM_RULE_COPY.guidePortalCombinedLobbyNote}
+            💡 <strong>帯分けの仕組み:</strong> 定期カスタムは実力（Portal MMR 1450）を基準に「上位帯」と「中初級帯」に分かれます。上位帯が10人未満の時は、マイページで繰り上げ許可しているメンバーから自動で補充されます。
           </p>
         </div>
       )}
@@ -184,7 +183,7 @@ export function MatchingGlossary() {
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">
           <span className="font-black text-secondary-700 block">🔽 中初級帯サポート（格下参加）</span>
           <p className="text-muted leading-relaxed">
-            責任者が許可した上位帯の特定メンバーのみ、人手不足時などに中初級帯へ参加できます。その際は希望レーンを外したオフレーン限定（MMR 1550以上は第1・第2希望とも除外）となります。
+            中初級帯が人手不足の時は、上位帯メンバー全員が補充候補（MMRが近い順）となります。その際は希望レーンを外したオフレーン限定（MMR 1550以上は第1・第2希望とも除外）となります。
           </p>
         </div>
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">

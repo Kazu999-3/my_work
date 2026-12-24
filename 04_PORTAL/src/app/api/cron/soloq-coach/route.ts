@@ -17,6 +17,9 @@ import {
 } from '../../../../lib/coachQueueHelper';
 
 // ============================================================
+// [2026-12-24 05_PILOT へ移設済み・移行互換のため残置]
+// 現行の本番呼び出し元（ktm_bot runCoachDailyJob / soloq-coach-poll.yml）は
+// https://ktm-pilot.vercel.app/api/cron/soloq-coach へ移行済み。
 // ソロQ試合後の自動分析 (課題#47)
 //
 // Vercel Cron(日次)が叩く。オーナーの最新ランク戦が前回分析済みと違えば、

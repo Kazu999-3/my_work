@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
+import { verifyAdminSession } from '../../../../lib/adminAuth';
 
-// ブラウザのプッシュ購読を保存/削除する (課題#52)。誰でも自分のブラウザを購読できる。
+// ブラウザのプッシュ購読を保存/削除する (課題#52)。
+// 一般通知(general)は誰でも購読可能だが、admin等の特権scopeは管理者認証を必須とする。
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
@@ -10,7 +12,16 @@ export async function POST(req: Request) {
     if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
       return NextResponse.json({ error: '購読情報が不正です。' }, { status: 400 });
     }
-    const requestedScope = scope || 'general';
+    const requestedScope = typeof scope === 'string' && scope.trim() ? scope.trim() : 'general';
+    if (requestedScope !== 'general') {
+      const auth = await verifyAdminSession(req);
+      if (!auth.ok) {
+        return NextResponse.json(
+          { error: auth.error || '管理者認証が必要です。' },
+          { status: 401 }
+        );
+      }
+    }
 
     // ブラウザごとにWeb Push購読は1本しか持てない。異なるscope(例: coach)から
     // 同じブラウザで購読すると、既存のscopesを上書きせず追加(和集合)する。

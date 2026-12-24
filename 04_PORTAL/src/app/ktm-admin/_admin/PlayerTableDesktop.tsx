@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { Info, ChevronDown, Settings, RefreshCw } from "lucide-react";
 import { HIGHEST_RANK_OPTIONS, getColorFromRankName } from "../../../lib/mmr";
-import { getPlayerTierBand } from "../../../lib/balancer/tierBand";
 import { RoleIcon, MmrBadgeInput, getColorFromRole, getPlayerExperienceBadge, getRankFromMMR } from "./adminUtils";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 
@@ -63,7 +62,6 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                       <SortableHeader label="最高Rank" sortKey="highest_rank" sortConfig={sortConfig} requestSort={requestSort} />
                       <SortableHeader label="第1希望" sortKey="primary_role" sortConfig={sortConfig} requestSort={requestSort} />
                       <th className="px-3 py-2 text-xs text-faint font-semibold text-center whitespace-nowrap">サブ ＆ 回避</th>
-                      <SortableHeader label="初中級サポ" sortKey="allow_lower_support" sortConfig={sortConfig} requestSort={requestSort} />
                       <SortableHeader label="平均MMR" sortKey="mmr" sortConfig={sortConfig} requestSort={requestSort} />
                       <th className="px-3 py-2 text-xs text-faint font-semibold text-center whitespace-nowrap">詳細設定</th>
                     </tr>
@@ -166,24 +164,6 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                             </div>
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center align-middle">
-                          {getPlayerTierBand(p.mmr) === 'UPPER' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleInputSave(uid, "allow_lower_support", !p.allow_lower_support)}
-                              className={`px-2 py-1 rounded text-xs font-bold border transition cursor-pointer ${
-                                p.allow_lower_support
-                                  ? 'bg-secondary-600 text-white border-secondary-edge shadow-xs'
-                                  : 'bg-black/5 hover:bg-black/10 text-muted-strong border-border'
-                              }`}
-                              title={p.allow_lower_support ? '初中級帯サポート参加: 許可中（クリックで不可に切替）' : '初中級帯サポート参加: 不可（クリックで許可に切替）'}
-                            >
-                              {p.allow_lower_support ? '🔽 許可中' : '不可'}
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-faint" title="中初級帯プレイヤー">-</span>
-                          )}
-                        </td>
                         <td className="px-2 py-1.5 text-center text-xs font-bold align-middle">
                           <div className="flex items-center justify-center gap-1.5">
                             {(() => {
@@ -219,7 +199,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                       </tr>
                       {expandedPlayerIds.includes(uid) && (
                         <tr key={`${uid}-mmr-details`} className="bg-black/3 border-b border-border">
-                          <td colSpan={9} className="p-3">
+                          <td colSpan={8} className="p-3">
                             <div className="space-y-2.5 pl-12">
                               {/* 第2希望・回避レーン・最高Rank設定 */}
                               <div className="flex flex-wrap items-center gap-3 text-xs bg-surface/60 p-2 rounded-lg border border-border/80">
@@ -386,7 +366,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                     
                     {playerCount === 0 && !loading && (
                       <tr>
-                        <td colSpan={9} className="px-6 py-12 text-center text-muted-strong">
+                        <td colSpan={8} className="px-6 py-12 text-center text-muted-strong">
                           プレイヤーが登録されていません。Discord & Riot同期を実行して登録してください。
                         </td>
                       </tr>

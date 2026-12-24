@@ -5,6 +5,9 @@ import { callGeminiWithRetry } from '../../../../lib/geminiClient';
 import { computeTrendAggregates, formatMainRoleLine, formatDeathContextBlock } from '../../../../lib/coachTrends';
 
 // ============================================================
+// [2026-12-24 05_PILOT へ移設済み・移行互換のため残置]
+// 現行の本番呼び出し元（portal-weekly-crons.yml）は
+// https://ktm-pilot.vercel.app/api/cron/soloq-trends へ移行済み。
 // 週次「傾向」ダイジェストDM
 //
 // coach_analyses（soloq-coach Cronが試合ごとに自動で貯めている構造化ログ）を

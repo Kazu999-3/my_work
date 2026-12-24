@@ -56,7 +56,7 @@ export default function TableSplitPanel({
               🏟️ 帯分けロビー編成（参加 {tableSplit.total}人 / 代表MMR {TIER_BAND_THRESHOLD}基準）
             </span>
             <span className="text-[10px] text-muted-strong">
-              上位帯不足時は上の帯OK優先で繰り上げ ／ 中初級サポ許可はオフレーン制限
+              上位帯不足時は上の帯OK優先で繰り上げ ／ 中初級帯への上位補充はオフレーン制限
             </span>
           </div>
           <div className="text-[11px] font-bold text-foreground-soft">

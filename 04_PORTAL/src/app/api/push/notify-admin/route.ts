@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyBotSecret } from '../../../../lib/botAuth';
 import { createAdminNotification } from '../../../../lib/notify';
 
+// [2026-12-24 05_PILOT へ移設済み・移行互換のため残置]
+// 現行の本番呼び出し元（edge_cloud_worker.py / herald.py）は
+// https://ktm-pilot.vercel.app/api/push/notify-admin へ移行済み。
 // ローカルのPython自動化(herald.py)から呼ばれるエンドポイント。
 // 辞典更新・YouTube解析完了など、これまでDiscordのみに届いていた通知を
 // ポータルの通知履歴＋プッシュ通知にも流す。認証はktm_bot(Cloudflare Workers)と
