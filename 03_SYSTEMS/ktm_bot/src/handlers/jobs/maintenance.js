@@ -1,4 +1,4 @@
-import { CONFIG } from '../../config.js';
+import { CONFIG, getPortalUrl } from '../../config.js';
 import { fetchWithRetry } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { parseMessageData, parseStartTime } from '../../utils/helpers.js';
@@ -178,7 +178,7 @@ export async function reopenAdhocRecruitment(env, { messageId = null } = {}) {
     body: JSON.stringify({
       content: createMessageContent(metadata),
       embeds: [createRecruitEmbed(metadata)],
-      components: createRecruitButtons(metadata),
+      components: createRecruitButtons(metadata, getPortalUrl(env)),
     }),
   });
 

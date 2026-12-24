@@ -69,7 +69,9 @@ export function handleRecruitDirect(interaction, env, ctx) {
         // 投稿直後は @original が未反映のことがあるので軽くリトライ
         for (let i = 0; i < 4 && !messageId; i++) {
           await new Promise((r) => setTimeout(r, 700));
-          const res = await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`);
+          const res = await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`, {
+            signal: AbortSignal.timeout(8_000),
+          });
           if (res.ok) { const m = await res.json(); messageId = m.id; }
         }
         if (messageId) {
@@ -160,7 +162,7 @@ export function handleRecruitDirect(interaction, env, ctx) {
     data: {
       content: createMessageContent(metadata),
       embeds: [createRecruitEmbed(metadata)],
-      components: createRecruitButtons(metadata)
+      components: createRecruitButtons(metadata, getPortalUrl(env))
     }
   });
 }

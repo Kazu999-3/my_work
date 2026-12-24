@@ -30,5 +30,10 @@ export const CONFIG = {
 
 /** env.PORTAL_API_URL があればそれを優先し、なければCONFIG.PORTAL_URLにフォールバックする */
 export function getPortalUrl(env) {
-  return (env && (env.PORTAL_API_URL || env.LOCAL_API_URL)) || CONFIG.PORTAL_URL;
+  return ((env && (env.PORTAL_API_URL || env.LOCAL_API_URL)) || CONFIG.PORTAL_URL).replace(/\/+$/, '');
+}
+
+/** env.PILOT_API_URL があればそれを優先し、なければCONFIG.PILOT_URLにフォールバックする */
+export function getPilotUrl(env) {
+  return ((env && env.PILOT_API_URL) || CONFIG.PILOT_URL).replace(/\/+$/, '');
 }

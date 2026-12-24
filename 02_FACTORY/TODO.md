@@ -48,19 +48,9 @@
 
 ---
 
-## 🚚 04の役目終了前に05へ移す裏方（低優先・04停止時に着手）
-
-- `soloq-coach-poll.yml` → 04 `/api/cron/soloq-coach`
-- `soloq-history-sync.yml` → 04
-- 04のVercel Cron `soloq-trends` `freshness-check`
-- ワーカー通知の送り先 04 `/api/push/notify-admin`
-
----
-
 ## 意図的に放置しているもの（再調査不要）
 
 - `wrangler` 由来の moderate 3件（`undici`）: npm の提案は破壊的ダウングレード。本番Workerには含まれない。上流が `undici` を上げたら `npm update wrangler` で解消。`npm audit fix --force` は実行しないこと。
-- Cloudflare無料プランのcron上限（5本）に到達済み: 新しい定期処理が必要になったら有料プラン移行か既存cronへの相乗りを判断する。
 - `/api/riot/live-game` 等のオーナー決め打ち（`KAZURIN_PUUID` / `name='かずき'`）: 旧ポータル(04)にのみ残存。05には無いため、旧ポータルの役目終了と一緒に消える。
 - DDragonバージョンの決め打ち: `ddragon_resolver.py` に集約済み。残るのは取得失敗時の予備値だけ。
 

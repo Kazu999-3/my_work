@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, getPortalUrl } from '../config.js';
 import { sendDiscordMessage, fetchPortalAPI } from './api.js';
 import { fetchSupabase } from './supabase.js';
 import { parseStartTime } from './helpers.js';
@@ -336,7 +336,7 @@ export async function postAdhocRecruitmentCard(env, {
   const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, botToken, 'POST', {
     content: createMessageContent(metadata),
     embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
-    components: createRecruitButtons(metadata),
+    components: createRecruitButtons(metadata, getPortalUrl(env)),
   });
 
   if (!res.ok) {

@@ -391,6 +391,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           if (recruitment) {
             const msgRes = await fetch(`https://discord.com/api/v10/channels/${interaction.channel_id}/messages/${targetMsgId}`, {
               headers: { Authorization: `Bot ${botToken}` },
+              signal: AbortSignal.timeout(10_000),
             }).catch(() => null);
             if (msgRes?.ok) {
               const msg = await msgRes.json();
@@ -476,7 +477,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
         const [msgRes, playerRow, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
-            headers: { "Authorization": `Bot ${botToken}` }
+            headers: { "Authorization": `Bot ${botToken}` },
+            signal: AbortSignal.timeout(10_000),
           }),
           fetchPlayerRow(env, userId).catch(() => null),
           getRecruitmentByMessageId(env, msgId).catch(() => null),
@@ -587,7 +589,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
         if (lobbyReady) {
           const recent = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages?limit=10`, {
-            headers: { "Authorization": `Bot ${botToken}` }
+            headers: { "Authorization": `Bot ${botToken}` },
+            signal: AbortSignal.timeout(10_000),
           }).then(r => r.json()).catch(() => []);
           const alreadyAnnounced = (recent || []).some(m => m.content?.includes(`${lobbyName} 開催確定！`) || m.content?.includes('合同1卓 開催確定！'));
           if (!alreadyAnnounced) {
@@ -669,7 +672,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
         const [msgRes, playerRow, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
-            headers: { "Authorization": `Bot ${botToken}` }
+            headers: { "Authorization": `Bot ${botToken}` },
+            signal: AbortSignal.timeout(10_000),
           }),
           fetchPlayerRow(env, userId)
             // 読み込み失敗は undefined（未登録の null と区別し、🔰 を書き込まない）
@@ -906,7 +910,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
 
           const fetchCard = async () => {
             const r = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${msgId}`, {
-              headers: { "Authorization": `Bot ${botToken}` }
+              headers: { "Authorization": `Bot ${botToken}` },
+              signal: AbortSignal.timeout(10_000),
             });
             if (!r.ok) throw new Error("メッセージ取得失敗");
             const m = await r.json();
@@ -1090,7 +1095,8 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
       try {
         const [msgRes, recruitment, emojiMap] = await Promise.all([
           fetch(`https://discord.com/api/v10/channels/${interaction.channel_id}/messages/${origMsgId}`, {
-            headers: { "Authorization": `Bot ${botToken}` }
+            headers: { "Authorization": `Bot ${botToken}` },
+            signal: AbortSignal.timeout(10_000),
           }),
           getRecruitmentByMessageId(env, origMsgId).catch(() => null),
           fetchGuildEmojiMap(env),
@@ -1168,7 +1174,7 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
         await sendDiscordMessage(`channels/${interaction.channel_id}/messages/${origMsgId}`, botToken, "PATCH", {
           content: createMessageContent(metadata) + closingMessage,
           embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
-          components: createRecruitButtons(metadata),
+          components: createRecruitButtons(metadata, getPortalUrl(env)),
         });
 
         // 代理追加ログの記録（実際に追加されたメンバーのみ）

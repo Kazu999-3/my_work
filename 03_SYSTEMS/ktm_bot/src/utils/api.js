@@ -55,7 +55,8 @@ export async function patchInteractionResponse(appId, token, bodyJSON) {
   const res = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(bodyJSON)
+    body: JSON.stringify(bodyJSON),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     const errorText = await res.text();
@@ -71,7 +72,8 @@ export async function sendInteractionFollowup(appId, token, bodyJSON) {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(bodyJSON)
+    body: JSON.stringify(bodyJSON),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     const errorText = await res.text();

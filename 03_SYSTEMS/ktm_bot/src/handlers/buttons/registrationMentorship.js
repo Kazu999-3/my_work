@@ -247,119 +247,74 @@ export async function handleRegistrationMentorshipButtons(interaction, env, ctx,
   }
 
 
-  // 💌 シークレットお見合い便：話してみたい（承諾）
-  if (customId.startsWith('secret_match_accept:')) {
-    const matchId = customId.split(':')[1];
+  // 💌 シークレットお見合い便：話してみたい（承諾）/ 一括見送り / 単一見送り
+  // 非同期API成功を確認してから元メッセージを更新・ボタン撤去する（Deferred化: type 6）。
+  // 失敗時はボタンを撤去せず再試行可能に保ち、本人にのみEphemeral通知＋管理者アラートを送る。
+  if (
+    customId.startsWith('secret_match_accept:') ||
+    customId.startsWith('secret_match_decline_all:') ||
+    customId.startsWith('secret_match_decline:')
+  ) {
+    const isAccept = customId.startsWith('secret_match_accept:');
+    const isDeclineAll = customId.startsWith('secret_match_decline_all:');
+    const decision = isAccept ? 'ACCEPT' : isDeclineAll ? 'DECLINE_ALL' : 'DECLINE';
+    const matchId = isDeclineAll ? undefined : customId.split(':')[1];
+
     ctx.waitUntil((async () => {
+      const { fetchPortalAPI, patchInteractionResponse, sendInteractionFollowup } = await import('../../utils/api.js');
       try {
-        const { fetchPortalAPI } = await import('../../utils/api.js');
-        await fetchPortalAPI(env, '/api/mentorship/matchmaker', {
+        const payload = {
           action: 'RESPOND_OFFER_BOT',
-          matchId,
-          decision: 'ACCEPT',
+          decision,
           userDiscordId: userId,
+          ...(matchId ? { matchId } : {}),
+        };
+        const res = await fetchPortalAPI(env, '/api/mentorship/matchmaker', payload);
+        if (res?.ok === false) {
+          throw new Error(res.error || '回答の記録に失敗しました');
+        }
+
+        let statusText;
+        if (isAccept) {
+          const threadLine = res?.threadUrl ? `\n💬 **[🎓 専用指導チャットはこちら](${res.threadUrl})**` : '';
+          statusText = (res?.status === 'MATCHED' || res?.status === 'ALREADY_ACTIVE') && threadLine
+            ? `🤝 **「話してみたい」を選択し、師弟ペアが成立しました！**${threadLine}`
+            : '🤝 **「話してみたい」を選択しました！**\nお相手もOKされた場合、自動的に専用スレッドが作成されます✨\n（※相手が見送った場合や辞退された場合でも何も通知されませんのでご安心ください）';
+        } else if (isDeclineAll) {
+          statusText = '🍃 **見送りを記録しました（クローズ完了）**\n相手には一切通知されませんのでご安心ください。また次回良いタイミングがあればお届けします！';
+        } else {
+          statusText = '🍃 **見送りを記録しました（クローズ完了）**\n相手には一切通知されませんのでご安心ください。';
+        }
+
+        const oldEmbeds = interaction.message?.embeds || [];
+        const updatedEmbeds = oldEmbeds.map((e) => ({
+          ...e,
+          fields: [
+            ...(e.fields || []),
+            {
+              name: '📋 回答ステータス',
+              value: statusText,
+              inline: false,
+            },
+          ],
+        }));
+
+        await patchInteractionResponse(appId, token, {
+          embeds: updatedEmbeds.length > 0 ? updatedEmbeds : undefined,
+          components: [], // API成功確定後のみボタンを撤去してクローズ
         });
       } catch (err) {
-        console.error('[secret_match_accept] error:', err);
+        console.error(`[secret_match:${decision}] error:`, err);
+        await sendInteractionFollowup(appId, token, {
+          content: `❌ **回答の記録に失敗しました**: ${err?.message || '通信エラー'}\nボタンはそのまま残っていますので、時間をおいて再度お試しください。`,
+          flags: 64,
+        }).catch((followupErr) => console.error('[secret_match] followup failed:', followupErr));
+        const { notifyAdminError } = await import('../../utils/alert.js');
+        await notifyAdminError(env, err, { action: `secret_match(${decision})`, customId, userId });
       }
     })());
 
-    const oldEmbeds = interaction.message?.embeds || [];
-    const updatedEmbeds = oldEmbeds.map((e) => ({
-      ...e,
-      fields: [
-        ...(e.fields || []),
-        {
-          name: '📋 回答ステータス',
-          value: '🤝 **「話してみたい」を選択しました！**\nお相手もOKされた場合、自動的に専用スレッドが作成されます✨\n（※相手が見送った場合や辞退された場合でも何も通知されませんのでご安心ください）',
-          inline: false,
-        },
-      ],
-    }));
-
-    return Response.json({
-      type: 7, // UPDATE_MESSAGE（元のメッセージを更新してボタンをクローズ）
-      data: {
-        embeds: updatedEmbeds.length > 0 ? updatedEmbeds : undefined,
-        components: [], // ボタンを撤去してクローズ
-      },
-    });
-  }
-
-  // 🍃 シークレットお見合い便：今回はすべて見送る（一括見送り）
-  if (customId.startsWith('secret_match_decline_all:')) {
-    ctx.waitUntil((async () => {
-      try {
-        const { fetchPortalAPI } = await import('../../utils/api.js');
-        await fetchPortalAPI(env, '/api/mentorship/matchmaker', {
-          action: 'RESPOND_OFFER_BOT',
-          decision: 'DECLINE_ALL',
-          userDiscordId: userId,
-        });
-      } catch (err) {
-        console.error('[secret_match_decline_all] error:', err);
-      }
-    })());
-
-    const oldEmbeds = interaction.message?.embeds || [];
-    const updatedEmbeds = oldEmbeds.map((e) => ({
-      ...e,
-      fields: [
-        ...(e.fields || []),
-        {
-          name: '📋 回答ステータス',
-          value: '🍃 **見送りを記録しました（クローズ完了）**\n相手には一切通知されませんのでご安心ください。また次回良いタイミングがあればお届けします！',
-          inline: false,
-        },
-      ],
-    }));
-
-    return Response.json({
-      type: 7, // UPDATE_MESSAGE（元のメッセージを更新してボタンをクローズ）
-      data: {
-        embeds: updatedEmbeds.length > 0 ? updatedEmbeds : undefined,
-        components: [], // ボタンを撤去してクローズ
-      },
-    });
-  }
-
-  // 🍃 シークレットお見合い便：単一見送り（先輩側）
-  if (customId.startsWith('secret_match_decline:')) {
-    const matchId = customId.split(':')[1];
-    ctx.waitUntil((async () => {
-      try {
-        const { fetchPortalAPI } = await import('../../utils/api.js');
-        await fetchPortalAPI(env, '/api/mentorship/matchmaker', {
-          action: 'RESPOND_OFFER_BOT',
-          matchId,
-          decision: 'DECLINE',
-          userDiscordId: userId,
-        });
-      } catch (err) {
-        console.error('[secret_match_decline] error:', err);
-      }
-    })());
-
-    const oldEmbeds = interaction.message?.embeds || [];
-    const updatedEmbeds = oldEmbeds.map((e) => ({
-      ...e,
-      fields: [
-        ...(e.fields || []),
-        {
-          name: '📋 回答ステータス',
-          value: '🍃 **見送りを記録しました（クローズ完了）**\n相手には一切通知されませんのでご安心ください。',
-          inline: false,
-        },
-      ],
-    }));
-
-    return Response.json({
-      type: 7, // UPDATE_MESSAGE（元のメッセージを更新してボタンをクローズ）
-      data: {
-        embeds: updatedEmbeds.length > 0 ? updatedEmbeds : undefined,
-        components: [], // ボタンを撤去してクローズ
-      },
-    });
+    return Response.json({ type: 6 }); // DEFERRED_UPDATE_MESSAGE（結果確定後に元メッセージを更新）
   }
 
   // 🎒 師弟中間チェックイン（成長カルテ撤廃ガード）

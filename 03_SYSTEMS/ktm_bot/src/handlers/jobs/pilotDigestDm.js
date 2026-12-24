@@ -1,4 +1,4 @@
-import { CONFIG } from '../../config.js';
+import { CONFIG, getPilotUrl } from '../../config.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { fetchWithRetry } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
@@ -447,7 +447,7 @@ export async function runPilotDigestDmJob(env, options = {}) {
       throw new Error('DISCORD_TOKEN が未設定です');
     }
 
-    const pilotBase = (env?.PILOT_API_URL || CONFIG.PILOT_URL).replace(/\/+$/, '');
+    const pilotBase = getPilotUrl(env);
     const endpoint = `${pilotBase}/api/digest?date=${encodeURIComponent(digestDate)}`;
 
     const controller = new AbortController();

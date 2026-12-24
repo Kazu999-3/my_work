@@ -9,7 +9,8 @@ const memberRoleUrl = (guildId, userId, roleId) =>
 export async function addMemberRole(guildId, userId, roleId, botToken) {
   const res = await fetch(memberRoleUrl(guildId, userId, roleId), {
     method: "PUT",
-    headers: { "Authorization": `Bot ${botToken}`, "Content-Length": "0" }
+    headers: { "Authorization": `Bot ${botToken}`, "Content-Length": "0" },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Role assignment failed: ${res.status} ${await res.text()}`);
 }
@@ -18,7 +19,8 @@ export async function addMemberRole(guildId, userId, roleId, botToken) {
 export async function removeMemberRole(guildId, userId, roleId, botToken) {
   const res = await fetch(memberRoleUrl(guildId, userId, roleId), {
     method: "DELETE",
-    headers: { "Authorization": `Bot ${botToken}` }
+    headers: { "Authorization": `Bot ${botToken}` },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Role removal failed: ${res.status} ${await res.text()}`);
 }

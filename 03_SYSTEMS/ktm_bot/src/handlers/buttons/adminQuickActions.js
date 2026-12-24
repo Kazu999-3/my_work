@@ -1,4 +1,4 @@
-import { CONFIG } from '../../config.js';
+import { CONFIG, getPortalUrl } from '../../config.js';
 import { patchInteractionResponse, sendDiscordMessage, sendInteractionFollowup } from '../../utils/api.js';
 import { handleLaneCommand, handleStatsCommand } from '../commands.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
@@ -44,7 +44,10 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
           const gasData = await fetchPortalAPI(env, '/api/riot/sync-ranks', { discordName });
           await patchInteractionResponse(appId, token, { content: `✅ **同期完了**: ${gasData.message}`, components: [] });
         } catch (err) {
-          await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`, { method: "DELETE" });
+          await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`, {
+            method: "DELETE",
+            signal: AbortSignal.timeout(10_000),
+          });
           await sendInteractionFollowup(appId, token, { content: `❌ **同期エラー**: ${err.message}`, flags: 64 });
         }
       })());
@@ -85,7 +88,7 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
       try {
         const emojiMap = await fetchGuildEmojiMap(env);
         const res = await sendDiscordMessage(`channels/${CONFIG.RECRUIT_CHANNEL_ID}/messages`, botToken, "POST", {
-          content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata)
+          content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata, getPortalUrl(env))
         });
 
         // ⚠️ 2026-09-29 是正: 以前は成否を確認せず、無条件に「⚡ 投下しました！」を返していた。
@@ -139,7 +142,10 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
         const gasData = await fetchPortalAPI(env, '/api/admin/init-mmr', { isOverwriteAll });
         await patchInteractionResponse(appId, token, { content: `✅ **実行完了**: ${gasData.message}`, components: [] });
       } catch (err) {
-        await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`, { method: "DELETE" });
+        await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`, {
+          method: "DELETE",
+          signal: AbortSignal.timeout(10_000),
+        });
         await sendInteractionFollowup(appId, token, { content: `❌ **エラー**: ${err.message}`, flags: 64 });
       }
     })());

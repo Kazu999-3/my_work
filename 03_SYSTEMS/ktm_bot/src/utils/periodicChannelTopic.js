@@ -126,6 +126,7 @@ export async function syncPeriodicChannelTopic(env, { summaries = null, force = 
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ topic }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (res.status === 429) {

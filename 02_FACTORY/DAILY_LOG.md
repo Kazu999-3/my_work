@@ -1,5 +1,114 @@
 ## 📅 2026-12-24（木）
 
+### ✅ 【横断】判断確定済み7件の一括実装 ＆ 設計書同期（03:15 JST）
+
+- **実施内容**:
+  - サブエージェント禁止・シェル禁止・コミット/プッシュ禁止・カジノ供給は保留（未着手）の制約下で、判断確定済み7件を実コード・テスト・設計書（`PORTAL_DESIGN.md` / `PILOT_DESIGN.md` / `BOT_DESIGN.md` / `KTM_DESIGN.md` / `TODO.md`）へ一括反映した。
+  - **1. 格下サポート（現行実装へ仕様コメント・UIフラグ・Bot判定を統一）**:
+    - [`04_PORTAL/src/lib/balancer/tierBand.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/lib/balancer/tierBand.ts#L1-L15): 冒頭仕様コメントを「フラグ設定に関係なく上位帯全員を中初級帯補充候補、オフレーン制限（`NON_PRIMARY` / `STRICT_OFFROLE`）維持」へ統一。
+    - [`04_PORTAL/src/app/balancer/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/page.tsx#L73-L79): `forceOffroleForLowerBand` の `Boolean(p.allow_lower_support)` 依存を撤去し、中初級帯へ入る上位帯全員へオフレーン制限が確実に適用されるよう統一（確認ダイアログ文言も更新）。
+    - UIフラグ撤去・文言統一: [`PlayerListTable.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/PlayerListTable.tsx)（`🔽 サポ可` バッジ・`🔽 中初級サポ許可` チェックボックス撤去）、[`TableSplitPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/TableSplitPanel.tsx)、[`PageSections.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/balancer/_parts/PageSections.tsx)、[`PlayerTableDesktop.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/_admin/PlayerTableDesktop.tsx)（`初中級サポ` 列撤去・`colSpan` 9→8修正）、[`ktm-admin/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/page.tsx)。
+    - Bot 側統一: [`recruitmentStatus.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js#L549-L561)（`evaluateCombinedStatus`）・[`eventNotify.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L934-L936)（`specForLower`）の `allow_lower_support` 絞り込みを撤去し、[`dry_run_recruitment_status.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/scripts/dry_run_recruitment_status.mjs) および [`bot_bugfixes.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs) を統一仕様へ更新。
+  - **2. 自己紹介取り込み（維持確定・設計書記録）**:
+    - `/api/onboarding/process-intro`・管理画面手動取り込み・Bot `intro_watch` を `/welcome` 登録ボタンのフォールバックとして残す決定を [`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md) 第7章・第8章および [`KTM_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/KTM_DESIGN.md) 第5章・第6章へ記録。
+  - **3. `REMAKE_SEC`（5分＝300秒を正としてコメント修正）**:
+    - [`05_PILOT/src/app/api/coach/mission/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/coach/mission/route.ts#L21-L22) のコメント「3分未満」を「5分（300秒）未満の試合（リメイク・極端な早期終了）は判定に使わない」へ修正し、[`PILOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_DESIGN.md) へ確定反映。
+  - **4. 連敗集計UI（スタッツ分析タブへ移設）**:
+    - [`05_PILOT/src/app/coach/LossStreakStatsCard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/LossStreakStatsCard.tsx) を新設し、現役の「同一セッション内の連敗別勝率（95%信頼区間・Wilson区間）」と「連敗ストッパー安全装置（2連敗15分 / 3連敗以上30分タイマー）」を独立コンポーネント化。
+    - [`StatsAnalyzerTab.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/StatsAnalyzerTab.tsx)（`/coach?tab=analyzer`）へ常時配置し、旧自己記録折りたたみ内の [`MySoloQDashboard.tsx`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/coach/MySoloQDashboard.tsx) から重複ブロックを除去して移設案内リンクを追加。
+  - **5. Bot Cron 統合（5分毎相乗りへ1本化し4枠を解放）**:
+    - [`03_SYSTEMS/ktm_bot/wrangler.toml`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/wrangler.toml) の `[triggers] crons` を `"*/5 * * * *"` の1本へ統合（Workers Free 5本上限のうち4枠を解放）。
+    - [`03_SYSTEMS/ktm_bot/src/handlers/scheduled.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/scheduled.js) に `PERIODIC_CUSTOM_PIGGYBACK_JOBS` / `runPeriodicCustomPiggybackJob` / `runAllPeriodicCustomPiggybackJobs` を追加し、水12:00（`weekly_recruit`）・金19:00＆土日17:00（`event_notify`）・土日20:00（`check_2000`）を JST 10分窓＋`bot_cron_runs` 当日冪等（`status=in.(running,success)` スキップ、`error` 時のみ次ティック再試行）＋`pg_cron` 保険/見張り互換の個別記録付きで `*/5` 相乗りへ配線。回帰テストを [`bot_bugfixes.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs) に追加。
+  - **6. 裏方API移設（ポータル側裏方ジョブをパイロットへ移設）**:
+    - `05_PILOT` 側へ [`knowledgeFreshness.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/knowledgeFreshness.ts)・[`adminNotify.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/lib/adminNotify.ts)・[`/api/cron/freshness-check`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/cron/freshness-check/route.ts)・[`/api/cron/soloq-trends`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/cron/soloq-trends/route.ts)・[`/api/push/notify-admin`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/push/notify-admin/route.ts) を新設し、[`05_PILOT/src/proxy.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/proxy.ts) の `BEARER_ALLOWED_PATHS`（`PILOT_SECRET_TOKEN` / `CRON_SECRET` / `SUPABASE_SERVICE_ROLE_KEY` 定数時間比較、および `/api/push/notify-admin` 移行互換 `x-bot-secret`）へ登録。
+    - 全呼び出し元を `05_PILOT` へ切替：Bot [`config.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/config.js)（`getPilotUrl` 新設）・[`pilotDigestDm.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/pilotDigestDm.js)・[`scheduled.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/scheduled.js)（`runCoachDailyJob` → `05_PILOT /api/cron/soloq-coach`）、[`.github/workflows/portal-weekly-crons.yml`](file:///home/hatch/workspace/ktm-clean/.github/workflows/portal-weekly-crons.yml)（`freshness-check` / `soloq-trends` → `05_PILOT`）、[`.github/workflows/edge-cloud-worker.yml`](file:///home/hatch/workspace/ktm-clean/.github/workflows/edge-cloud-worker.yml)・[`scripts/edge_cloud_worker.py`](file:///home/hatch/workspace/ktm-clean/scripts/edge_cloud_worker.py)・[`03_SYSTEMS/v2_CORE/_LOL/herald.py`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/v2_CORE/_LOL/herald.py)（ワーカー通知 → `05_PILOT /api/push/notify-admin`）。既存移設済みの `soloq-coach-poll.yml`・`soloq-history-sync.yml` も含め4系統すべて `05_PILOT` 完結を確認し、旧04ルート4件には移設済み注記を付与、[`TODO.md`](file:///home/hatch/workspace/ktm-clean/02_FACTORY/TODO.md) を同期。
+  - **7. リプレイ道筋（ルート・メニュー・パネル撤去）**:
+    - [`Sidebar.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/components/Sidebar.tsx) から `replay-paths` 項目削除、[`ktm-admin/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/page.tsx) から `paths` タブと `ReplayPathsPanel` 参照を全撤去。
+    - シェル禁止のため物理ファイル削除の代替として、[`replay-paths/page.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/replay-paths/page.tsx) を `notFound()` 化、[`api/replay-paths/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/replay-paths/route.ts)・[`api/admin/replay-paths/queue/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/admin/replay-paths/queue/route.ts) を `410 Gone` 化、[`ReplayPathsPanel.tsx`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/ktm-admin/ReplayPathsPanel.tsx) を未使用空スタブへ縮退。
+- **捨てた案**:
+  - 格下サポートを `allow_lower_support` フラグ必須へ巻き戻す案 → バランサー本体（`tierBand.ts`）が既に上位全員候補＋オフレーン制限で実運用されており、フラグ管理の運用負担が増えるため現行実装へ統一する案を採用。
+  - `04_PORTAL` 側の旧裏方APIルート（`soloq-coach` / `soloq-trends` / `freshness-check` / `push/notify-admin`）を即座に410化する案 → ローカル `.env` やデプロイ時間差による一時的な通知欠落を防ぐため、全呼び出し元を `05_PILOT` へ切り替えた上で旧04ルートは移設済み注記付きで互換残置する案を採用。
+  - Bot の `*/5` 相乗り冪等ガードで `status` を問わず当日レコードがあればスキップする案 → 12:00 ティックで一時エラーになった場合に 12:05 ティックで自動救済できなくなるため、`status=in.(running,success)` のみスキップする方式を採用。
+- **再利用可能な3行ナレッジ**:
+  - バランサー仕様（フラグ廃止＋上位全員補充候補）を統一するときは、UIバッジや `tierBand.ts` だけでなく、APIペイロードの `forceOffroleForLowerBand` 計算と Bot 側 `recruitmentStatus.js` / `eventNotify.js` まで横串で揃えないと、オフレーン制限漏れや合同卓判定ズレが残る。
+  - Cloudflare Cron を `*/5` の1本へ相乗り統合する際は、各ジョブを独立 `try/catch` と `bot_cron_runs` の個別 `job` 名記録（`running`/`success` 冪等）で包むことで、既存の `pg_cron` 保険・見張り機構を無改造のまま維持しつつ Cron 枠を解放できる。
+  - 複数環境（Bot / GitHub Actions / ローカルPython）が叩く裏方APIを別アプリへ移設するときは、移行先ゲート（`05_PILOT/src/proxy.ts`）側で新旧トークン（`PILOT_SECRET_TOKEN` / `CRON_SECRET` / `SERVICE_ROLE_KEY` / `x-bot-secret`）を定数時間比較で並列受理すると、シークレット設定タイミングのズレによる無停止障害を防げる。
+- `[要検証]`: シェル解禁後に以下を実行し全パス＆不要ファイル物理削除を完了すること：
+  - リプレイ道筋の物理ファイル削除: `rm -rf 04_PORTAL/src/app/replay-paths 04_PORTAL/src/app/api/replay-paths 04_PORTAL/src/app/api/admin/replay-paths 04_PORTAL/src/app/ktm-admin/ReplayPathsPanel.tsx`
+  - Portal 検証: `cd 04_PORTAL && npx tsc --noEmit && npm test`
+  - Pilot 検証: `cd 05_PILOT && npx tsc --noEmit && npm test`
+  - Bot 検証: `cd 03_SYSTEMS/ktm_bot && node --check src/config.js src/handlers/scheduled.js src/handlers/jobs/pilotDigestDm.js src/handlers/jobs/eventNotify.js src/utils/recruitmentStatus.js && npm run dryrun:recruitment && node --test tests/bot_bugfixes.test.mjs && npx wrangler deploy --dry-run --outdir=/tmp/bot_bundle`
+  - Python 構文検証: `python3 -m py_compile scripts/edge_cloud_worker.py 03_SYSTEMS/v2_CORE/_LOL/herald.py`
+- `[継続ウォッチ]`: カジノ・コイン供給バランスの見直しは保留（今回未変更）。また `05_PILOT` の Vercel 環境変数に `CRON_SECRET` / `PORTAL_BOT_SECRET`（または各呼び出し元の `PILOT_SECRET_TOKEN`）が揃っているかデプロイ時に確認し、完全移行後に旧 `04_PORTAL` 側裏方4ルートの撤去を検討する。
+- `[発信候補]`: なし（システム横断の仕様統一・アーキテクチャ整理）。
+
+### 🛠️ 【横断】判断不要のバグ修正9項目（Portal / Pilot / Bot）の一括対応 ＆ 設計書同期（02:55 JST）
+
+- **実施内容**:
+  - 範囲限定（判断不要の9項目＋該当設計書＋回帰テスト＋本ログのみ）・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、ポータル・パイロット・Bot の全9項目を一括修正・棚卸しした（判断が必要な8領域：格下サポート・自己紹介取り込み・`REMAKE_SEC`・連敗UI・cron・カジノ・裏方移設・リプレイ削除には一切未着手）。
+  - **ポータル（`04_PORTAL`）**:
+    1. **ログアウト時 `admin_session` 同時破棄（[`logout/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/auth/logout/route.ts)）**: `USER_SESSION_COOKIE`（`ktm_user_session`）と `ADMIN_SESSION_COOKIE`（`admin_session`）の両方を `cookieStore.delete` および `maxAge: 0`（`httpOnly: true`, `sameSite: 'lax'`, 本番 `secure: true`, `path: '/'`）で同時破棄するよう修正（相対パスインポート厳守）。
+    2. **`/api/push/subscribe` 管理者認証必須化（[`push/subscribe/route.ts`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/src/app/api/push/subscribe/route.ts)）**: `scope` をトリム正規化し、`"general"` 以外の特権スコープ（`"admin"` 等）指定時は `verifyAdminSession(req)` を必須化、未認証時は `401` 拒否へ是正。
+    3. **SPEC 01 ファイルパス特定 ＆ 設計書突合（[`PORTAL_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/PORTAL_DESIGN.md)）**: 正本パスを [`04_PORTAL/docs/specs/01-numbers-and-labels-SPEC.md`](file:///home/hatch/workspace/ktm-clean/04_PORTAL/docs/specs/01-numbers-and-labels-SPEC.md) と特定し実コードと全4課題突合（①`rewards.ts` SSoT 定数化済※`GuidePortalTab.tsx` L167 に `+600pt` 1箇所残存を注記、②`roleUtils.ts` `JG` 統一済、③`MatchHistoryPanel.tsx` 初期50件/+50件一致、④`championMetadata.ts` 全173体確定）。項目1〜3の反映と第8.2節の未決整理を実施。
+  - **パイロット（`05_PILOT`）**:
+    4. **`hud.lastSeenIso` 誤参照修正（[`api/system/status/route.ts`](file:///home/hatch/workspace/ktm-clean/05_PILOT/src/app/api/system/status/route.ts#L47-L53)）**: `workerRow?.updated_at || null` → `hudRow?.updated_at || null` へ修正。
+    5. **`note_drafts` 未生成修正（[`compile_champions.mjs`](file:///home/hatch/workspace/ktm-clean/05_PILOT/scripts/compile_champions.mjs#L384-L404)・[`compile_note_drafts.mjs`](file:///home/hatch/workspace/ktm-clean/05_PILOT/scripts/compile_note_drafts.mjs#L23-L35)）**: `main()` 冒頭（`syncCurrentPatch()` 直後、Zero Egress 早期 `return` より前）へ `runCompileNoteDraftsSafe()` を配置し、事前生成済みキャッシュ存在時や早期 `return` 時でも Egress 0MB のまま `note_drafts.json` が毎回生成されるよう修正（重複呼出を除去し、`DRAFTS_DIR` 不在時フォールバックでも `public/data/note_drafts.json` へ同時出力するよう統一）。
+    6. **`/tools/*` 棚卸し ＆ 設計書更新（[`PILOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/05_PILOT/docs/PILOT_DESIGN.md)）**: `DAILY_LOG.md`（2026-11-15）より `05_PILOT/src/proxy.ts` の `/tools/*` 除外は削除済み `05_PILOT/public/tools/career-tracker.html` の残骸であることを特定。`05_PILOT` 内の候補ファイル不在・ナビ参照ゼロを確認（`logic-simulator.html` は `04_PORTAL` 側のみ）し、シェル解禁後の `find 05_PILOT -path '*/tools*'` 機械確認→`proxy.ts` 除外撤去の方針および項目4・5の解消を設計書へ反映。
+  - **Bot（`03_SYSTEMS/ktm_bot`）**:
+    7. **`/ranking` 全件取得化（[`ranking.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/ranking.js#L18-L24)）**: `ktm_players` の `limit=50` を撤去し `fetchSupabaseAll` へ変更（98名中51位以下の中初級層脱落を解消）。
+    8. **`secret_match_*` の Deferred 化（[`registrationMentorship.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/buttons/registrationMentorship.js#L250-L317)）**: 3分岐（`accept`/`decline_all`/`decline`）を同期 `type: 7` 成功断定から Deferred（`type: 6`）へ統一。`fetchPortalAPI` 成功確定後のみ `patchInteractionResponse` で結果反映（成立時はスレッドURL表示）＆ボタン撤去、失敗時はボタン温存＋本人 Ephemeral 通知＋`notifyAdminError` を送信。
+    9. **URL解決 ＆ タイムアウト統一**: `executeMentorshipClaim`（[`components.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/components.js#L79-L137)）を `fetchPortalAPI` へ統一し、[`ranking.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/ranking.js)・[`bet.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/bet.js)・[`embeds.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/ui/embeds.js)（`createRecruitButtons(metadata, portalUrl)` ＆ 全呼出元 `commands.js`/`components.js`/`modals.js`/`adminQuickActions.js`/`recruitCard.js`/`periodicRecruit.js`/`recruitEntryPanel.js`/`maintenance.js`）を `getPortalUrl(env)` へ統一。さらに生 `fetch()` 抜け箇所全件（`api.js`, `discordRoles.js`, `alert.js`, `periodicChannelTopic.js`, `introWatcher.js`, `index.js`, `commands.js`, `adminQuickActions.js`, `recruitCard.js`, `periodicRecruit.js`）へ `AbortSignal.timeout` を付与。[`BOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md) 同期および [`tests/bot_bugfixes.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs) への回帰テスト追記を実施。
+- **捨てた案**:
+  - `05_PILOT/src/proxy.ts` から今すぐ `/tools/` 除外コードまで削除する案 → シェル禁止環境ではディレクトリ機械走査による0件証明ができず、想定外の静的ファイルが隠れていた場合に破損するリスクがあるため不採用とし、今回は根拠付き棚卸しと設計書反映にとどめた。
+  - `05_PILOT/scripts/compile_champions.mjs` の各早期 `return` 直前（4箇所）へ `compileNoteDrafts()` を個別コピー配置する案 → 将来の早期 `return` 追加時に再発するため、`syncCurrentPatch()` と同じ `main()` 冒頭へ1箇所集約する案を採用。
+  - `/api/push/subscribe` で `scope === 'admin'` のみを厳密一致ガードする案 → 大文字・前後空白や将来の特権スコープ抜け道を塞ぐため、`scope` トリム後の `requestedScope !== 'general'` で統一的に `verifyAdminSession(req)` を要求する案を採用。
+- **再利用可能な3行ナレッジ**:
+  - Zero Egress ガードのように冒頭で早期 `return` するビルド前処理スクリプトに、Supabase 非依存のローカル生成処理（`compileNoteDrafts` 等）を末尾配置すると常にスキップされるため、ローカル完結処理は必ず早期 `return` より前の冒頭に集約すべき。
+  - Discord Interaction ボタンで外部 API を呼ぶ場合、同期 `type: 7` で成功断定＆ボタン撤去すると失敗時に再試行不能になるため、`type: 6`（Deferred）→ 成否確認 → 成功時のみ `PATCH` でボタン撤去、失敗時はボタン温存＋Ephemeral 通知＋管理者アラートを標準型とする。
+  - URL 解決ヘルパー（`getPortalUrl(env)`）や API ラッパー（`fetchPortalAPI`）を導入した際は、ボタン用リンク生成や単発 `fetch()` の例外箇所が残らないよう横串で統一しておくと、ステージング切替や上流ハング耐性が崩れない。
+- `[要検証]`: シェル解禁後に以下を実行し全パスを確認すること：
+  - `cd 04_PORTAL && npx tsc --noEmit`
+  - `cd 05_PILOT && npm run compile:note && node scripts/compile_champions.mjs && npx tsc --noEmit && npm test`
+  - `find 05_PILOT -path '*/tools*'`（0件確認後に `05_PILOT/src/proxy.ts` から `/tools/` 認証除外を撤去）
+  - `cd 03_SYSTEMS/ktm_bot && node --check src/index.js src/handlers/ranking.js src/handlers/bet.js src/handlers/components.js src/handlers/commands.js src/handlers/modals.js src/handlers/buttons/registrationMentorship.js src/handlers/buttons/adminQuickActions.js src/handlers/buttons/recruitCard.js src/handlers/buttons/periodicRecruit.js src/handlers/jobs/introWatcher.js src/handlers/jobs/maintenance.js src/ui/embeds.js src/utils/api.js src/utils/discordRoles.js src/utils/alert.js src/utils/periodicChannelTopic.js src/utils/recruitEntryPanel.js && node --test tests/bot_bugfixes.test.mjs && npx wrangler deploy --dry-run --outdir=/tmp/bot_bundle`
+- `[継続ウォッチ]`: `04_PORTAL/src/app/guide/tabs/GuidePortalTab.tsx` L167 の「カスタム勝利時+600ptへ爆増」表記（SPEC 01 突合で検出した軽微残存1箇所）を次回のガイド文言整理時に `コイン` 表記へ揃えるか確認する。
+- `[発信候補]`: なし（内部バグ修正・セキュリティ是正・設計書同期のため）。
+
+### 🛠️ 【03_SYSTEMS/ktm_bot】Bot確定バグ6件の一括修正 ＆ 回帰テスト追加（02:35 JST）
+
+- **実施内容**:
+  - 範囲限定（`03_SYSTEMS/ktm_bot` のみ）・サブエージェント禁止・シェル禁止・コミット/プッシュ禁止の制約下で、[`BOT_DESIGN.md`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md) 第8章の確定バグ6件を修正し、ドライラン検証の拡張およびユニットテストを新設した。
+  - 1. **未定義変数 `now` 参照の修正（[`eventNotify.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L1125-L1135)）**:
+    - `checkCustomStatusAt2000()` 末尾の `syncPeriodicChannelTopic(env, { summaries: [summary], force: true, now })` で未定義変数 `now` が同期 `ReferenceError` を投げていた箇所を `now: new Date()` へ修正（`nowJst` ではなく UTC エポック基準の通常 `Date` を渡し二重+9h加算を防止）。
+  - 2. **`isAllCancelled` 誤クローズの修正（[`eventNotify.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L36-L46)）**:
+    - `!d.isReady` 短絡判定を廃止し、純粋関数 `resolveCheck2000CardAction(decisions)` を追加。全決定が `type === 'CANCEL'` の場合のみ `'close'`（カード締切）、1つでも `isReady === true` があれば `'redraw_confirmed'`（LoL ID表示再描画）、`SPECTATOR_REQUEST` / `HELP_RECRUIT` 等の継続募集状態や空配列は `'keep_open'` として誤クローズおよび未確定時IGN表示を防止。
+  - 3. **月曜締切と水曜前回カード削除の競合解消（[`periodicCards.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/periodicCards.js#L136-L250)・[`scheduled.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/scheduled.js#L597-L666)）**:
+    - `periodicCards.js` に `isPeriodicCardEmbed` / `filterOpenPeriodicCards` / `filterStalePeriodicCards` / `closeOpenPeriodicCards` を追加し、`closePeriodicCard(env, channelId, messageId, existingMessage)` を既存メッセージ受領・DB冪等同期対応に拡張。
+    - `scheduled.js` の月曜 09:00〜09:09 相乗り枠および `weekly_report` 分岐の自前 `PATCH`（DB 未更新＆フィルタ前4件切り捨て）を `closeOpenPeriodicCards(env)` へ統一し、月曜時点で確実に Discord クローズ＋DB `recruitments.status = 'closed'` 化されるよう修正。
+    - 水曜 12:00 の `closePreviousPeriodicRecruitments()` を `filterStalePeriodicCards(recent, targets)` へ切り替え、`isClosedCard(m)` による過去週カード除外を撤廃（月曜締切済み・土日20:00中止済みの先週カードも確実に物理削除＋DBクローズ、今週分日付ラベルを持つカードは保持）。
+  - 4. **`spectator_accept` カードID誤参照の修正（[`eventNotify.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L18-L25)・[`periodicRecruit.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L298-L558)）**:
+    - `buildSpectatorAcceptCustomId(dayKey, lobbyKey, cardMessageId)` で 20:00 観戦依頼ボタンの `custom_id` 末尾へ親定期募集カードID（`summary.messageId`）を埋め込むよう変更（ロビー別・合同1卓の両経路）。
+    - `resolveTargetCardMessageId({ customIdCardId, message })` を追加し、埋め込みID → Embed付き本体カードID → 返信通知の `message_reference.message_id`（旧ボタン後方互換）の順で対象カードを解決。カード未特定・Embed欠損・`isClosedCard(msg)` ガードおよびエラー時 `notifyAdminError`＋Ephemeral 通知を追加。
+  - 5. **`HELP_RECRUIT` カードID誤参照の修正（[`eventNotify.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js#L27-L34)・[`periodicRecruit.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L560-L635)）**:
+    - `buildHelpRecruitCustomId(joinPrefix, cardMessageId)` で 20:00 助っ人急募ボタンに `${joinPrefix}:single:${cardMessageId}` を生成（ロビー別・合同1卓の両経路）。
+    - `join_periodic` ハンドラ側も `resolveTargetCardMessageId` で親定期募集カード本体を解決し、`isLegacyPeriodicCard(msg)` / `isClosedCard(msg)` ガードを追加。別メッセージ（助っ人急募通知）経由でエントリーした場合は完了 Ephemeral フィードバックを返すよう改善。
+  - 6. **`proxy_add_submit` DB未同期の修正（[`periodicRecruit.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L315-L330)・[`periodicRecruit.js`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js#L1055-L1200)）**:
+    - `selectProxyAddTargets(targetUserIds, existingJoinedIds, maxCount)` を追加。DB駆動時は `getRecruitmentByMessageId` → `fetchActiveParticipants` → 追加対象ごとに `recordParticipant(..., { style: 'full', dayKey: 'all', lobby: 'all', primaryLane: null })` を実行し、`rebuildAdhocMetadataFromDb` で最新状態を再構築してカード `PATCH` するよう修正（次回ボタン押下での代理追加者消失を解消）。
+    - 監査ログ `PROXY_ADD` を実際に追加されたメンバーのみへ絞り込み、0名追加時の Ephemeral 通知、および代理追加による満員成立時の報酬API・DB `closed` 化（ノーマル/ARAM）・確定メンション・末尾パネル再投稿まで整合。
+  - 7. **テスト追加・更新**:
+    - 既存ドライラン [`dry_run_recruitment_status.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/scripts/dry_run_recruitment_status.mjs) にセクション8（確定バグ6件の回帰検証）を追加。
+    - `node:test` 単体・結合テスト [`tests/bot_bugfixes.test.mjs`](file:///home/hatch/workspace/ktm-clean/03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs) を新規作成（6件すべての純粋ロジック＋`fetch` スタブ経由の非同期ハンドラ挙動検証）。
+- **捨てた案**:
+  - `HELP_RECRUIT` や `spectator_accept` をカード本体への URL リンクボタンのみへ退行させる案 → 20:00 通知からワンタップで第1戦へ合流できる体験を損なうため不採用とし、`custom_id` へのカードID埋め込み＋旧ボタン `message_reference` フォールバック＋`isClosedCard` ガードでワンタップ体験を維持したまま根治した。
+  - 月曜 09:00 締切で過去カードを物理削除する案 → 月曜に週末の結果・参加者を振り返る視認性が失われるため、月曜は `closePeriodicCard()` で灰色化＆DB `closed` 化にとどめ、翌水曜 12:00 の新カード投稿時に過去週カードを物理削除する既存ライフサイクルを正しく成立させる方式を採用。
+- **再利用可能な3行ナレッジ**:
+  - 返信通知など別メッセージへ本体カード操作ボタンを載せる場合、ハンドラで `interaction.message.id` を決め打ちすると 100% 誤参照するため、`custom_id` へのカードID埋め込み＋`embeds.length > 0` 判定＋`message_reference.message_id` フォールバックの3段解決＋`isClosedCard` ガードをセットで入れるべき。
+  - 前段ジョブ（月曜締切）と後段ジョブ（水曜削除）が同じカードへ作用するときは、後段の対象抽出に前段が付与した状態フラグ（`isClosedCard`）の除外条件を入れず、週次識別子（今週分の日付ラベル保持）で切り分けるのが安全。
+  - DB 台帳を SSoT とする募集カードでは、通常参加だけでなく代理追加（`proxy_add_submit`）などの補助導線も必ず `recordParticipant` → `rebuildAdhocMetadataFromDb` を通さないと、次回操作時に静かにロールバックされる。
+- `[要検証]`: シェル解禁後に `cd 03_SYSTEMS/ktm_bot && node --check src/handlers/jobs/eventNotify.js src/handlers/jobs/periodicCards.js src/handlers/scheduled.js src/handlers/buttons/periodicRecruit.js && npm run dryrun:recruitment && node --test tests/bot_bugfixes.test.mjs` および `npx wrangler deploy --dry-run --outdir=/tmp/bot_bundle` を実行して全検証パスを確認する。
+- `[継続ウォッチ]`: `BOT_DESIGN.md` 第8章の残り中優先度バグ（`/ranking` の `ktm_players` `limit=50`、`secret_match_*` の Deferred 化、`getPortalUrl(env)` / 生 `fetch` タイムアウト統一）を次バッチで対応し、設計書第8章のステータスも合わせて更新する。
+- `[発信候補]`: なし（Bot 内部確定バグ修正のため）。
+
 ### 🧪 【05_PILOT】`matchClassification.test.ts` テスト失敗（`actual -1300 expected -200`）の修正（00:05 JST）
 
 - **実施内容**:

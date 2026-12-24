@@ -1,5 +1,5 @@
-import { CONFIG } from '../config.js';
-import { patchInteractionResponse } from '../utils/api.js';
+import { getPortalUrl } from '../config.js';
+import { fetchPortalAPI, patchInteractionResponse } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
 import { parseMessageData } from '../utils/helpers.js';
 import { notifyAdminError } from '../utils/alert.js';
@@ -32,7 +32,7 @@ export async function handleButtonInteraction(interaction, env, ctx) {
   } else if (customId.startsWith('recruit_manage:')) {
     // 何も選ばれずに閉じられた場合は募集メッセージをそのまま維持
     const metadata = parseMessageData(interaction.message);
-    return Response.json({ type: 7, data: { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata) } });
+    return Response.json({ type: 7, data: { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata, getPortalUrl(env)) } });
   }
 
   // ロール選択セレクト（旧: Top/Jg/Mid/Adc/Sup の5ボタン）を、既存の join_role:role:owner
@@ -44,7 +44,7 @@ export async function handleButtonInteraction(interaction, env, ctx) {
   } else if (customId.startsWith('join_role_select:')) {
     // 何も選ばれずに閉じられた場合は募集メッセージをそのまま維持
     const metadata = parseMessageData(interaction.message);
-    return Response.json({ type: 7, data: { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata) } });
+    return Response.json({ type: 7, data: { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata)], components: createRecruitButtons(metadata, getPortalUrl(env)) } });
   }
   const appId = interaction.application_id;
   const token = interaction.token;
@@ -83,45 +83,49 @@ export async function executeMentorshipClaim(interaction, env, ctx, pupilProfile
   const appId = interaction.application_id;
   const token = interaction.token;
   const userId = interaction.member?.user?.id || interaction.user?.id;
-  const portalUrl = CONFIG.PORTAL_URL;
   const userName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || '先輩';
 
   ctx.waitUntil((async () => {
     try {
-      const res = await fetch(`${portalUrl}/api/mentorship/matches`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          // サーバーサイド・ボット実行用の認証ヘッダー。ポータルは SYSTEM_SYNC_KEY か Bot の合言葉（X-Bot-Secret）を受け付ける。
-          // 2026-10-19: 以前は SYSTEM_SYNC_KEY / SUPABASE_SERVICE_ROLE_KEY だけを送っていたが、どちらも Bot にもポータルにも
-          // 未設定で、Discord の「弟子カードを引き受ける」ボタンは毎回 401 で失敗していた。ほかの呼び出し（fetchPortalAPI）と同じ合言葉を送る
-          'X-Bot-Secret': env.PORTAL_BOT_SECRET || '',
+      // URL解決(getPortalUrl)・X-Bot-Secret・タイムアウト(15s)を fetchPortalAPI に統一
+      const data = await fetchPortalAPI(env, '/api/mentorship/matches', {
+        action: 'CLAIM_MENTOR',
+        targetProfileId: pupilProfileId,
+        message: (message || '').trim(),
+        sessionUser: {
+          discordId: userId,
+          displayName: userName,
+          username: interaction.member?.user?.username,
         },
-        body: JSON.stringify({
-          action: 'CLAIM_MENTOR',
-          targetProfileId: pupilProfileId,
-          message: (message || '').trim(),
-          sessionUser: {
-            discordId: userId,
-            displayName: userName,
-            username: interaction.member?.user?.username,
-          },
-        }),
       });
 
-      const data = await res.json();
-      if (data.ok) {
+      if (data?.ok) {
         const threadMsg = data.threadUrl ? `\n\n💬 **[🎓 専用指導チャットはこちら](${data.threadUrl})**` : '';
         await patchInteractionResponse(appId, token, {
           content: `🎉 **【師弟ペア結成完了！】**\n指導を引き受けていただきありがとうございます！✨\n両名にボーナス **+300コイン** を進呈しました！🪙${threadMsg}`,
         });
       } else {
         await patchInteractionResponse(appId, token, {
-          content: `⚠️ ペア結成に失敗しました: ${data.error || '不明なエラー'}`,
+          content: `⚠️ ペア結成に失敗しました: ${data?.error || '不明なエラー'}`,
         });
       }
     } catch (err) {
       console.error('[mentorship_claim] error:', err);
+      const portalErrMatch = String(err?.message || '').match(/^Portal API Error \((\d+)\): ([\s\S]*)$/);
+      if (portalErrMatch) {
+        const status = Number(portalErrMatch[1]);
+        let detail = portalErrMatch[2];
+        try {
+          const parsed = JSON.parse(detail);
+          if (parsed?.error) detail = parsed.error;
+        } catch {}
+        if (status >= 400 && status < 500) {
+          await patchInteractionResponse(appId, token, {
+            content: `⚠️ ペア結成に失敗しました: ${detail || '不明なエラー'}`,
+          });
+          return;
+        }
+      }
       await patchInteractionResponse(appId, token, {
         content: `❌ 通信エラーが発生しました。時間をおいて再試行してください。`,
       });

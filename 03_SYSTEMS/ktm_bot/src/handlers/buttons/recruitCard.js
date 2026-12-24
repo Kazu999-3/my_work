@@ -1,3 +1,4 @@
+import { getPortalUrl } from '../../config.js';
 import { sendDiscordMessage, sendInteractionFollowup } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
@@ -246,7 +247,8 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
     const refreshJoinMetadata = async () => {
       try {
         const freshRes = await fetch(`https://discord.com/api/v10/channels/${interaction.channel_id}/messages/${interaction.message.id}`, {
-          headers: { "Authorization": `Bot ${botToken}` }
+          headers: { "Authorization": `Bot ${botToken}` },
+          signal: AbortSignal.timeout(10_000),
         });
         if (freshRes.ok) {
           Object.assign(metadata, parseMessageData(await freshRes.json()));
@@ -528,7 +530,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       ? "\n🚨 **定員に達しました。対戦準備を開始してください！**" 
       : "\n🚨 **定員に達したため締め切りました。ポータル画面からチーム分けを行ってください。**";
       
-    return Response.json({ type: 7, data: { content: createMessageContent(metadata) + closingMessage, embeds: [createRecruitEmbed(metadata, undefined, await fetchGuildEmojiMap(env))], components: createRecruitButtons(metadata) } });
+    return Response.json({ type: 7, data: { content: createMessageContent(metadata) + closingMessage, embeds: [createRecruitEmbed(metadata, undefined, await fetchGuildEmojiMap(env))], components: createRecruitButtons(metadata, getPortalUrl(env)) } });
   }
 
   // ★ あと1名になった瞬間にラストワン促進の返信を自動投稿（ノーマル/カスタム共用）
@@ -586,7 +588,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
 
   const emojiMap = await fetchGuildEmojiMap(env);
   // ランク帯の内訳表示は定期募集のみに限定するため、都度募集のここでは付与しない(#③)
-  return Response.json({ type: 7, data: { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata) } });
+  return Response.json({ type: 7, data: { content: createMessageContent(metadata), embeds: [createRecruitEmbed(metadata, undefined, emojiMap)], components: createRecruitButtons(metadata, getPortalUrl(env)) } });
 }
 
 /**

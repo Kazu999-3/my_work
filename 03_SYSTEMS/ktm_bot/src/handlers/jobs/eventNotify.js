@@ -931,12 +931,8 @@ export async function checkCustomStatusAt2000(env) {
           if (isUpper) return true;
           return normalizeTierPromotionPref(p?.tier_promotion_pref) !== 'never';
         });
-        const specForLower = specM1Lines.filter((l) => {
-          const p = getSpecPlayer(l);
-          const isUpper = p && p.mmr != null ? Number(p.mmr) >= BAND_BOUNDARY_MMR : /【プラ|【エメ|【ダイヤ|【マス|【グラマス|【チャレ/.test(l);
-          if (!isUpper) return true;
-          return Boolean(p?.allow_lower_support);
-        });
+        // 2026-12-24 統一仕様: フラグに関係なく上位帯全員を中初級ベース卓の補充候補とする（オフレーン制限維持）
+        const specForLower = [...specM1Lines];
 
         const lowerReach = (combined?.lowerBaseM1Count ?? 0) + specForLower.length >= DAY_CAPACITY;
         const upperReach = (combined?.upperBaseM1Count ?? 0) + specForUpper.length >= DAY_CAPACITY;

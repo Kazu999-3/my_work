@@ -114,7 +114,7 @@ const cases = [
     expectedHeaderSnippet: '募集中',
   },
   {
-    label: '土日差異検証: 厳格保護あり混在計10名 (上位5非サポ・中初級5うちnever2)',
+    label: '統一仕様検証: 上位5(フラグOFF)＋中初級5(うちnever2) ➔ 上位全員候補のため中初級ベース開催確定',
     input: [
       ...Array.from({ length: 5 }, (_, i) => `- <@HS${i}> 🟢フル 【プラチナ】`),
       ...Array.from({ length: 5 }, (_, i) => `- <@LS${i}> 🟢フル 【シルバー】`),
@@ -123,17 +123,18 @@ const cases = [
       ...Array.from({ length: 5 }, (_, i) => [`HS${i}`, { mmr: 1550, allow_lower_support: false }]),
       ...Array.from({ length: 5 }, (_, i) => [`LS${i}`, { mmr: 1300, tier_promotion_pref: i < 2 ? 'never' : 'fill_only' }]),
     ]),
-    // 土曜は厳格保護により上位ベース8名・中初級ベース5名で両方未達 (isReady: false)
+    // 上位ベースはnever保護で8名止まりだが、中初級ベースは上位全員が補充候補（オフレーン制限）となり10名成立
     expectedHighReady: false,
     expectedLowReady: false,
     expectedBothReady: false,
-    expectedCombinedMode: 'RECRUITING',
-    expectedHeaderSnippet: '募集中',
+    expectedCombinedReady: true,
+    expectedCombinedMode: 'COMBINED_LOWER',
+    expectedHeaderSnippet: '合同1卓 開催確定！',
     // 日曜は帯を分けず全体10名で定員到達 (isReady: true)
     expectedSunReady: true,
   },
   {
-    label: '案A合同1卓: 上位4(サポ4)＋中初級6 ➔ 中初級ベース開催確定',
+    label: '案A合同1卓: 上位4(フラグON)＋中初級6 ➔ 中初級ベース開催確定',
     input: [
       ...Array.from({ length: 4 }, (_, i) => `- <@CUH${i}> 🟢フル 【プラチナ】`),
       ...Array.from({ length: 6 }, (_, i) => `- <@CUL${i}> 🟢フル 【シルバー】`),
@@ -151,7 +152,7 @@ const cases = [
     expectedSunReady: true,
   },
   {
-    label: '案A合同1卓: 上位6(非サポ)＋中初級4(繰上OK) ➔ 上位ベース開催確定',
+    label: '案A合同1卓: 上位6(フラグOFF)＋中初級4(繰上OK) ➔ 上位多のため上位ベース開催確定',
     input: [
       ...Array.from({ length: 6 }, (_, i) => `- <@CH${i}> 🟢フル 【プラチナ】`),
       ...Array.from({ length: 4 }, (_, i) => `- <@CL${i}> 🟢フル 【ゴールド】`),
@@ -169,7 +170,7 @@ const cases = [
     expectedSunReady: true,
   },
   {
-    label: '厳格保護②: 上位6(サポ2)＋中初級4(never 2) ➔ 不成立(募集中)',
+    label: '厳格保護②: 上位6＋中初級4(never 2) ➔ 上位ベース8名止まり・中初級ベースで合同1卓確定',
     input: [
       ...Array.from({ length: 6 }, (_, i) => `- <@NH${i}> 🟢フル 【プラチナ】`),
       ...Array.from({ length: 4 }, (_, i) => `- <@NL${i}> 🟢フル 【シルバー】`),
@@ -181,9 +182,9 @@ const cases = [
     expectedHighReady: false,
     expectedLowReady: false,
     expectedBothReady: false,
-    expectedCombinedReady: false,
-    expectedCombinedMode: 'RECRUITING',
-    expectedHeaderSnippet: '募集中',
+    expectedCombinedReady: true,
+    expectedCombinedMode: 'COMBINED_LOWER',
+    expectedHeaderSnippet: '合同1卓 開催確定！',
     expectedSunReady: true,
   },
 ];
@@ -708,7 +709,7 @@ if (lineSunLowNever.includes('（上の帯NG）')) {
 }
 
 // (2) バナーの合同行の内訳表示検証
-// ケースA: 上位7名 ＋ 中初級3名（うち1名がnever）➔ 募集中、あと1名、内訳付き
+// ケースA: 上位7名 ＋ 中初級3名（うち1名がnever）➔ 上位ベース9名止まり、中初級ベース10名（上位全員補充候補）で合同1卓確定
 const mockInput7_3 = [
   ...Array.from({ length: 7 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
   `- <@L_ok1> 🟢フル 【シルバー】`,
@@ -723,11 +724,11 @@ const mockPlayerMap7_3 = new Map([
 ]);
 const status7_3 = computeDayStatus(mockInput7_3, DAY_CAPACITY, 'sat', { playerMap: mockPlayerMap7_3 });
 const banner7_3 = buildDayBanner('sat', status7_3);
-const expectedSnippet7_3 = '🔥 **募集中**（合同1卓まであと1名／対象9名：上位7名＋中初級・繰上可2名）';
+const expectedSnippet7_3 = '✅ **合同1卓 開催確定！**（計10名・中初級ベース ／ 各帯10名で2部屋開催）';
 if (!banner7_3.includes(expectedSnippet7_3)) {
-  fail(`[BannerMismatch] NGあり募集中バナー不正: 期待="${expectedSnippet7_3}", 実際="${banner7_3.split('\n')[0]}"`);
+  fail(`[BannerMismatch] 統一仕様・中初級ベース確定バナー不正: 期待="${expectedSnippet7_3}", 実際="${banner7_3.split('\n')[0]}"`);
 } else {
-  console.log(`  ✓ 募集中（NGあり）バナー内訳表示確認: ${expectedSnippet7_3}`);
+  console.log(`  ✓ 統一仕様・中初級ベース確定バナー表示確認: ${expectedSnippet7_3}`);
 }
 
 // ケースB: 上位8名 ＋ 中初級3名（うち1名がnever）➔ 合同1卓確定（計10名）、内訳付き

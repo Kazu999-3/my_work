@@ -29,6 +29,7 @@ export async function checkPendingIntros(env) {
 
   const res = await fetch(`https://discord.com/api/v10/channels/${CONFIG.INTRO_CHANNEL_ID}/messages?limit=15`, {
     headers: { Authorization: `Bot ${token}` },
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!res.ok) {

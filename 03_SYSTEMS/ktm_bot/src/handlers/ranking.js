@@ -2,8 +2,8 @@
 // KTM Bot: ランキング ＆ 月次アワード機能 (/ranking, /award)
 // ============================================================
 
-import { CONFIG } from '../config.js';
-import { fetchSupabase, fetchSupabaseAll } from '../utils/supabase.js';
+import { getPortalUrl } from '../config.js';
+import { fetchSupabaseAll } from '../utils/supabase.js';
 import { getTierEmoji } from '../utils/ktmRank.js';
 
 /**
@@ -17,7 +17,7 @@ export async function handleRankingCommand(interaction, env, ctx) {
     try {
       // プレイヤーデータと試合参加者データを取得
       const [players, participants, matches] = await Promise.all([
-        fetchSupabase(env, 'ktm_players', 'select=discord_id,name,mmr,mmr_top,mmr_jg,mmr_mid,mmr_adc,mmr_sup&order=mmr.desc&limit=50'),
+        fetchSupabaseAll(env, 'ktm_players', 'select=discord_id,name,mmr,mmr_top,mmr_jg,mmr_mid,mmr_adc,mmr_sup&order=mmr.desc'),
         fetchSupabaseAll(env, 'ktm_match_participants', 'select=player_name,discord_id,role,team,match_id&order=id.asc'),
         fetchSupabaseAll(env, 'ktm_matches', 'select=id,winning_team,created_at&order=id.asc')
       ]);
@@ -116,7 +116,7 @@ export async function handleRankingCommand(interaction, env, ctx) {
               type: 2,
               label: "🌐 Webポータルで全ランキングを見る",
               style: 5,
-              url: `${CONFIG.PORTAL_URL}/leaderboard`
+              url: `${getPortalUrl(env)}/leaderboard`
             },
             {
               type: 2,

@@ -131,6 +131,7 @@ export default {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({ description }),
+          signal: AbortSignal.timeout(10_000),
         });
         const bodyText = await res.text();
         return new Response(JSON.stringify({ ok: res.ok, status: res.status, description, detail: bodyText.slice(0, 300) }, null, 2), {

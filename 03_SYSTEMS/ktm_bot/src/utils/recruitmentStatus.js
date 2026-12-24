@@ -546,18 +546,15 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
       return b.mmr - a.mmr;
     });
 
+    // 2026-12-24 統一仕様: allow_lower_support フラグに関係なく上位帯全員を中初級ベース卓の補充候補とする（オフレーン制限はバランサー側で維持）
     const supportHigh = [];
     const nonSupportHigh = [];
     for (const line of highLines || []) {
       const p = getPlayerFromMap(playerMap, extractDiscordId(line));
-      if (p?.allow_lower_support) {
-        supportHigh.push({
-          line,
-          mmr: p?.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : BAND_BOUNDARY_MMR,
-        });
-      } else {
-        nonSupportHigh.push(line);
-      }
+      supportHigh.push({
+        line,
+        mmr: p?.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : BAND_BOUNDARY_MMR,
+      });
     }
     supportHigh.sort((a, b) => a.mmr - b.mmr);
 

@@ -2,7 +2,7 @@
 // KTM Bot: 勝敗ベット ＆ KTMコインハンドラー
 // ============================================================
 
-import { CONFIG } from '../config.js';
+import { getPortalUrl } from '../config.js';
 import { fetchPortalAPI, patchInteractionResponse } from '../utils/api.js';
 
 /**
@@ -67,7 +67,7 @@ export async function handleCoinsCommand(interaction, env, ctx) {
               type: 2,
               label: "🎲 Webポータルでベット・長者番付を見る",
               style: 5,
-              url: `${CONFIG.PORTAL_URL}/casino`
+              url: `${getPortalUrl(env)}/casino`
             }
           ]
         }
@@ -125,7 +125,7 @@ export async function handleCasinoCommand(interaction, env, ctx) {
               type: 2,
               label: "🎲 Webカジノへアクセス",
               style: 5,
-              url: `${CONFIG.PORTAL_URL}/casino`
+              url: `${getPortalUrl(env)}/casino`
             }
           ]
         }

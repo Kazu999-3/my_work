@@ -448,7 +448,7 @@ export async function handleModalSubmit(interaction, env, ctx) {
       data: {
         content: createMessageContent(metadata),
         embeds: [createRecruitEmbed(metadata, undefined, emojiMap)],
-        components: createRecruitButtons(metadata)
+        components: createRecruitButtons(metadata, getPortalUrl(env))
       }
     });
   }

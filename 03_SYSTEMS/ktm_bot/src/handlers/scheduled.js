@@ -1,4 +1,4 @@
-import { CONFIG, getPortalUrl } from '../config.js';
+import { CONFIG, getPortalUrl, getPilotUrl } from '../config.js';
 import { notifyAdminError } from '../utils/alert.js';
 import { fetchSupabase } from '../utils/supabase.js';
 import { sendEventUsersNotification, checkCustomStatusAt2000, runCombinedFollowupDmJob } from './jobs/eventNotify.js';
@@ -152,8 +152,15 @@ export async function runCoachDailyJob(env, options = {}) {
       });
     }
 
-    const endpoint = `${getPortalUrl(env)}/api/cron/soloq-coach`;
-    const secret = env?.CRON_SECRET || '';
+    // 2026-12-24: 裏方API移設により、送信先を 04_PORTAL から 05_PILOT へ移行
+    const endpoint = `${getPilotUrl(env)}/api/cron/soloq-coach`;
+    const secret = (
+      env?.PILOT_SECRET_TOKEN ||
+      env?.CRON_SECRET ||
+      env?.SUPABASE_SERVICE_ROLE_KEY ||
+      env?.SUPABASE_KEY ||
+      ''
+    ).trim();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -235,7 +242,9 @@ export async function runCoachDailyJob(env, options = {}) {
       jstDate: jst.dateStr,
       jstTime: jst.timeStr,
       durationMs,
-      secretConfigured: Boolean(env?.CRON_SECRET),
+      secretConfigured: Boolean(
+        env?.PILOT_SECRET_TOKEN || env?.CRON_SECRET || env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_KEY
+      ),
       error: errMsg.slice(0, 500),
     };
     if (recordRun) {
@@ -547,6 +556,161 @@ export async function runAllGitHubDispatchJobs(env, options = {}) {
   return results;
 }
 
+// 2026-12-24 確定判断（Bot cron統合）:
+// 週末定期カスタム4枠（水12:00 / 金19:00 / 土日17:00 / 土日20:00）を 5分間隔（*/5 * * * *）の
+// 相乗りへ統合し Cloudflare Cron 枠を空ける。
+// 各ジョブは JST 10分窓（XX:00〜XX:09）＋ bot_cron_runs の当日冪等（running/success 済みスキップ）
+// により1回のみ実行し、pg_cron 保険・見張り互換の job 名で bot_cron_runs へ個別記録する。
+export const PERIODIC_CUSTOM_PIGGYBACK_JOBS = [
+  {
+    job: 'weekly_recruit',
+    // 毎週水曜 12:00〜12:09 JST（JST dayOfWeek: 3=水曜）
+    isWindow: (jst) => jst.dayOfWeek === 3 && jst.hour === 12 && jst.minute >= 0 && jst.minute <= 9,
+    run: (env) => postWeeklyRecruitment(env, { isBackupKick: false }),
+  },
+  {
+    job: 'event_notify',
+    // 毎週金曜 19:00〜19:09 JST（dayOfWeek: 5）または 毎週土日 17:00〜17:09 JST（dayOfWeek: 6, 0）
+    isWindow: (jst) =>
+      (jst.dayOfWeek === 5 && jst.hour === 19 && jst.minute >= 0 && jst.minute <= 9) ||
+      ((jst.dayOfWeek === 6 || jst.dayOfWeek === 0) && jst.hour === 17 && jst.minute >= 0 && jst.minute <= 9),
+    run: (env) => sendEventUsersNotification(env, { lookaheadHours: 72 }),
+  },
+  {
+    job: 'check_2000',
+    // 毎週土日 20:00〜20:09 JST（dayOfWeek: 6=土曜, 0=日曜）
+    isWindow: (jst) =>
+      (jst.dayOfWeek === 6 || jst.dayOfWeek === 0) && jst.hour === 20 && jst.minute >= 0 && jst.minute <= 9,
+    run: (env) => checkCustomStatusAt2000(env),
+  },
+];
+
+/**
+ * 週末定期カスタムの相乗りジョブ1件を評価・実行し、bot_cron_runs へ個別記録する。
+ * 失敗・例外はすべて捕捉して記録＆管理者通知し、intro_watch 本体および他の相乗りジョブを止めない。
+ */
+export async function runPeriodicCustomPiggybackJob(env, jobDef, options = {}) {
+  const {
+    source = 'cloudflare',
+    cron = '*/5 * * * *',
+    mode = null,
+    now = new Date(),
+    ignoreWindow = false,
+    skipDedupe = false,
+    recordRun = true,
+    supabaseFetch = fetchSupabase,
+    notifyError = notifyAdminError,
+    runner = jobDef.run,
+  } = options;
+
+  const jst = getJstClock(now);
+  if (!ignoreWindow && !jobDef.isWindow(jst)) {
+    return {
+      action: 'skipped',
+      reason: 'outside_window',
+      job: jobDef.job,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+    };
+  }
+
+  let runId = null;
+  try {
+    // 二重実行防止: 当日（JST 00:00以降）に running または success が既にあればスキップ。
+    // ※ 前回が error だった場合は同一10分窓内の次ティック（+5分）で自動リトライできるようスキップしない。
+    if (!skipDedupe) {
+      const existing = await supabaseFetch(
+        env,
+        'bot_cron_runs',
+        `job=eq.${encodeURIComponent(jobDef.job)}&status=in.(running,success)&started_at=gte.${encodeURIComponent(jst.dayStartIso)}&select=id,status,started_at&limit=1`,
+        'GET'
+      );
+      if (Array.isArray(existing) && existing.length > 0) {
+        return {
+          action: 'skipped',
+          reason: 'already_ran_today',
+          job: jobDef.job,
+          jstDate: jst.dateStr,
+          jstTime: jst.timeStr,
+          existingId: existing[0]?.id ?? null,
+          existingStatus: existing[0]?.status ?? null,
+        };
+      }
+    }
+
+    if (recordRun) {
+      runId = await recordCronRunWith(supabaseFetch, env, {
+        job: jobDef.job,
+        source,
+        status: 'running',
+        cron: cron || null,
+        mode: mode || null,
+      });
+    }
+
+    const result = await runner(env);
+    const finalStatus = result?.action === 'error' ? 'error' : 'success';
+    if (recordRun) {
+      await recordCronRunWith(
+        supabaseFetch,
+        env,
+        {
+          status: finalStatus,
+          finished_at: new Date().toISOString(),
+          detail: result || null,
+        },
+        runId
+      );
+    }
+    return {
+      job: jobDef.job,
+      jstDate: jst.dateStr,
+      jstTime: jst.timeStr,
+      ...(result || { action: 'success' }),
+    };
+  } catch (err) {
+    const errMsg = String(err?.message || err).slice(0, 500);
+    if (recordRun) {
+      if (runId) {
+        await recordCronRunWith(
+          supabaseFetch,
+          env,
+          {
+            status: 'error',
+            finished_at: new Date().toISOString(),
+            detail: { message: errMsg, jstDate: jst.dateStr, jstTime: jst.timeStr },
+          },
+          runId
+        );
+      } else {
+        await recordCronRunWith(supabaseFetch, env, {
+          job: jobDef.job,
+          source,
+          status: 'error',
+          cron: cron || null,
+          mode: mode || null,
+          finished_at: new Date().toISOString(),
+          detail: { message: errMsg, jstDate: jst.dateStr, jstTime: jst.timeStr },
+        });
+      }
+    }
+    await notifyError(env, err, { action: jobDef.job, jstDate: jst.dateStr, jstTime: jst.timeStr }).catch(() => {});
+    return { action: 'error', job: jobDef.job, reason: errMsg, jstDate: jst.dateStr, jstTime: jst.timeStr };
+  }
+}
+
+/**
+ * 週末定期カスタム3ジョブ（4時刻枠）を順に評価・実行する
+ */
+export async function runAllPeriodicCustomPiggybackJobs(env, options = {}) {
+  const results = [];
+  for (const jobDef of PERIODIC_CUSTOM_PIGGYBACK_JOBS) {
+    const res = await runPeriodicCustomPiggybackJob(env, jobDef, options);
+    results.push(res);
+  }
+  return results;
+}
+
 export async function handleScheduledEvent(event, env, ctx) {
   const cronExpression = (event.cron || "").trim();
   const mode = event.mode || "";
@@ -621,9 +785,20 @@ async function runScheduledJob(event, env, ctx) {
     // 5分間隔: 自己紹介ウォッチャー (新着自己紹介の検知とオンボーディング自動処理)
     console.log("[Scheduled] Executing intro watcher (5min check)...");
     const introResult = await watchPendingIntros(env);
-    // Pilot 指示文44: Cloudflare Free 5本上限のため、*/5 の intro_watch に相乗りして
-    // JST 05:20〜05:29 の回だけ SoloQ Coach Daily を試みる（失敗しても intro_watch 本体は止めない）
+    // Pilot 指示文44 & 2026-12-24 Bot cron統合:
+    // Cloudflare Cron を */5 * * * * の1本に統合（残り4枠を解放）し、
+    // 週末定期カスタム4枠・SoloQ Coach Daily・Pilot Digest DM・GitHub dispatch 等を JST 時刻窓＋冪等ガードで相乗り実行する。
     if (cronExpression.includes("*/5 * * * *")) {
+      // 週末定期カスタム4枠（水12:00 weekly_recruit / 金19:00・土日17:00 event_notify / 土日20:00 check_2000）
+      await runAllPeriodicCustomPiggybackJobs(env, {
+        source: "cloudflare",
+        cron: cronExpression,
+        mode: null,
+        ignoreWindow: false,
+        skipDedupe: false,
+        recordRun: true,
+      });
+      // JST 05:20〜05:29 の回だけ SoloQ Coach Daily（05_PILOT）を実行
       await runCoachDailyJob(env, {
         source: "cloudflare",
         cron: cronExpression,

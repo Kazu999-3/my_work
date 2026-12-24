@@ -185,8 +185,14 @@ class SovereignHerald:
         if any(kw in (title or "").lower() for kw in low_priority_keywords):
             return
 
-        portal_url = os.environ.get("PORTAL_URL", "http://localhost:5173").rstrip("/")
-        bot_secret = os.environ.get("PORTAL_BOT_SECRET", "")
+        # 2026-12-24: ワーカー通知の送り先を 05_PILOT（PILOT_URL 既定 https://ktm-pilot.vercel.app）へ移設
+        target_base_url = (
+            os.environ.get("PILOT_URL")
+            or os.environ.get("PORTAL_URL")
+            or "https://ktm-pilot.vercel.app"
+        ).rstrip("/")
+        pilot_token = os.environ.get("PILOT_SECRET_TOKEN", "").strip()
+        bot_secret = os.environ.get("PORTAL_BOT_SECRET", "").strip()
         path_mapping = {
             "champdb": "champions", "champdb_bulk": "admin/dict-health",
             "drafts": "library", "publish": "library",
@@ -196,16 +202,18 @@ class SovereignHerald:
         url = f"/{target_path}".rstrip("/") or "/"
         try:
             headers = {"Content-Type": "application/json"}
-            if bot_secret:
+            if pilot_token:
+                headers["Authorization"] = f"Bearer {pilot_token}"
+            elif bot_secret:
                 headers["x-bot-secret"] = bot_secret
             requests.post(
-                f"{portal_url}/api/push/notify-admin",
+                f"{target_base_url}/api/push/notify-admin",
                 headers=headers,
                 json={"type": "system_progress", "title": title[:200], "url": url},
                 timeout=5,
             )
         except Exception as e:
-            logger.warning(f"⚠️ [Herald] ポータル通知の送信に失敗しました（Discordのみ継続）: {e}")
+            logger.warning(f"⚠️ [Herald] 通知ベル送信に失敗しました（Discordのみ継続）: {e}")
 
     def notify_progress(self, msg, portal_link=False, page: str = None, discord: bool = True):
         """システム進捗を王へ報告する

@@ -142,7 +142,8 @@ export function renderRoles(data, emojiMap = null) {
   return lines.join('\n');
 }
 
-export function createRecruitButtons(metadata) {
+export function createRecruitButtons(metadata, portalUrl = CONFIG.PORTAL_URL) {
+  const basePortalUrl = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
   const isCustom = metadata.mode === 'カスタム';
   const currentCount = metadata.joined.length;
   const maxCount = metadata.maxCount || (isCustom ? 10 : 5);
@@ -183,7 +184,7 @@ export function createRecruitButtons(metadata) {
           type: 2,
           label: "🌐 Webバランサーでチーム分け",
           style: 5, // リンク
-          url: `${CONFIG.PORTAL_URL}/balancer`,
+          url: `${basePortalUrl}/balancer`,
         },
         {
           type: 2,

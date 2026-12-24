@@ -62,7 +62,8 @@ export async function notifyAdminError(env, error, context = {}) {
       const res = await fetch(env.ADMIN_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ embeds: [embed] })
+        body: JSON.stringify({ embeds: [embed] }),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {
         console.error(`[ADMIN_ALERT] Webhook送信に失敗: HTTP ${res.status}`);
