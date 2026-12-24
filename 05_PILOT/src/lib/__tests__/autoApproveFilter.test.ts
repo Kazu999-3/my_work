@@ -83,4 +83,93 @@ describe('autoApproveFilter（安全自動承認の判定）', () => {
       'superseded_or_deleted'
     );
   });
+
+  it('triage=skip（事実不足）は文字数・密度を通っても自動承認から除外する（SPEC 58）', () => {
+    const res = evaluateAutoApproveEligibility(
+      {
+        id: 7,
+        title: 'パッチ26.23対応：ナミの序盤トレード',
+        content: DENSE_BODY,
+        champion: 'Nami',
+        tags: [],
+        analysis_meta: { fact_count: 1 },
+        created_at: '2026-12-10T00:00:00Z',
+      },
+      'Nami',
+      { minLength: 800, currentCalendarPatch: '26.23' }
+    );
+    assert.equal(res.eligible, false);
+    assert.equal(res.reason, 'triage_skip');
+  });
+
+  it('第二パス: 400字以上かつ事実8件以上なら800字未満でも対象になる（SPEC 58）', () => {
+    const shortDense = DENSE_BODY.slice(0, DENSE_BODY.length / 5 * 2); // 2ブロック分=530字、文末で終わる
+    assert.ok(shortDense.trim().length >= 400 && shortDense.trim().length < 800);
+    const res = evaluateAutoApproveEligibility(
+      {
+        id: 8,
+        title: 'パッチ26.23対応：ナミの序盤トレード',
+        content: shortDense,
+        champion: 'Nami',
+        tags: [],
+        analysis_meta: { fact_count: 8 },
+        created_at: '2026-12-10T00:00:00Z',
+      },
+      'Nami',
+      { minLength: 800, currentCalendarPatch: '26.23' }
+    );
+    assert.equal(res.eligible, true);
+    assert.equal(res.pass, 2);
+
+    // 事実7件では第二パスに入らない
+    const res7 = evaluateAutoApproveEligibility(
+      {
+        id: 9,
+        title: 'パッチ26.23対応：ナミの序盤トレード',
+        content: shortDense,
+        champion: 'Nami',
+        tags: [],
+        analysis_meta: { fact_count: 7 },
+        created_at: '2026-12-10T00:00:00Z',
+      },
+      'Nami',
+      { minLength: 800, currentCalendarPatch: '26.23' }
+    );
+    assert.equal(res7.eligible, false);
+    assert.equal(res7.reason, 'too_short');
+
+    // 400字未満は事実が多くても対象外
+    const resShort = evaluateAutoApproveEligibility(
+      {
+        id: 10,
+        title: 'パッチ26.23対応：ナミの序盤トレード',
+        content: DENSE_BODY.slice(0, DENSE_BODY.length / 5), // 1ブロック分=264字
+        champion: 'Nami',
+        tags: [],
+        analysis_meta: { fact_count: 12 },
+        created_at: '2026-12-10T00:00:00Z',
+      },
+      'Nami',
+      { minLength: 800, currentCalendarPatch: '26.23' }
+    );
+    assert.equal(resShort.eligible, false);
+    assert.equal(resShort.reason, 'too_short');
+  });
+
+  it('champion欄がUnknownでも本文検出で1体に特定できていれば対象になる（SPEC 58）', () => {
+    const res = evaluateAutoApproveEligibility(
+      {
+        id: 11,
+        title: 'パッチ26.23対応：ナミの序盤トレード完全ガイド',
+        content: DENSE_BODY,
+        champion: 'Unknown',
+        tags: [],
+        created_at: '2026-12-10T00:00:00Z',
+      },
+      'Nami',
+      { minLength: 800, currentCalendarPatch: '26.23' }
+    );
+    assert.equal(res.eligible, true);
+    assert.equal(res.pass, 1);
+  });
 });

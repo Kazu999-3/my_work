@@ -11,6 +11,7 @@ import {
   type ReviewBacklogSummaryData,
 } from './_review/backlogSummary';
 import ReviewControlBar from './_review/ReviewControlBar';
+import { AutoPassPreviewPanel, AutoArchivePanel, type AutoPassPreview, type AutoArchivePreview } from './_review/BacklogActionPanels';
 import RecentAutoApprovedPanel from './_review/RecentAutoApprovedPanel';
 import ReviewItemCard from './_review/ReviewItemCard';
 import PreviewModal from './_review/PreviewModal';
@@ -377,56 +378,61 @@ export default function ReviewPage() {
     }
   };
 
-  // ⚡ オートパス一括自動承認（良質記事の自動承認）
+  // ⚡ オートパス一括自動承認（良質記事の自動承認・SPEC 58: dryRun内訳を表示してから確認実行）
   const [autoPassRunning, setAutoPassRunning] = useState(false);
+  const [autoPassPreview, setAutoPassPreview] = useState<AutoPassPreview | null>(null);
   const handleAutoPass = async () => {
     if (autoPassRunning) return;
     try {
       setAutoPassRunning(true);
-      // 1. 事前に対象件数をチェック
       const checkRes = await fetch('/api/knowledge/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'auto_pass', dryRun: true, minLength: 800 }),
+        body: JSON.stringify({ action: 'auto_pass', dryRun: true }),
       });
       const checkJson = await checkRes.json();
       if (!checkRes.ok) throw new Error(checkJson.error || '事前チェックに失敗しました');
+      setAutoPassPreview({
+        totalEligible: checkJson.totalEligible || 0,
+        passBreakdown: checkJson.passBreakdown || { pass1: 0, pass2: 0 },
+        championWriteBackCount: checkJson.championWriteBackCount || 0,
+        skippedReasons: checkJson.skippedReasons || {},
+        multiCandidates: checkJson.multiCandidates || [],
+        topEligibleChampions: checkJson.topEligibleChampions || [],
+        sample: checkJson.sample || [],
+      });
+    } catch (e: any) {
+      showMessage(userErrorMessage(e, '一括自動承認（オートパス）の事前確認'), 'error');
+    } finally {
+      setAutoPassRunning(false);
+    }
+  };
 
-      const eligible = checkJson.totalEligible || 0;
-      if (eligible === 0) {
-        showMessage('一括自動承認（オートパス）の安全基準（チャンピオンが1体に特定でき、800文字以上）を満たす記事はありませんでした。対象が増えるまで待つか、個別に承認してください。', 'error');
-        return;
-      }
-
-      const sampleNames = (checkJson.sample || []).map((s: any) => `・${s.title} (${s.champion})`).join('\n');
-      const topChamps = (checkJson.topEligibleChampions || []).join('、');
-      const confirmMsg = `安全基準（チャンピオンが1体に特定でき、800字以上で、情報量のチェックに合格）を満たす良質記事が【${eligible}件】あります。\n\n【主な対象チャンピオン】:\n${topChamps}\n\n【サンプル記事】:\n${sampleNames}\n\nこれらを自動で教本・レーンガイド・対面情報へ一括承認して統合しますか？`;
-
-      if (!confirm(confirmMsg)) {
-        return;
-      }
-
-      // 2. バッチで順次自動承認（30件ずつ）
-      let remaining = eligible;
+  const executeAutoPass = async () => {
+    if (!autoPassPreview || autoPassPreview.totalEligible === 0 || autoPassRunning) return;
+    if (!confirm(`表示中の${autoPassPreview.totalEligible}件（第一パス${autoPassPreview.passBreakdown.pass1}件・第二パス${autoPassPreview.passBreakdown.pass2}件）を自動で教本・レーンガイド・対面情報へ一括承認して統合しますか？`)) {
+      return;
+    }
+    try {
+      setAutoPassRunning(true);
+      let remaining = autoPassPreview.totalEligible;
       let totalProcessed = 0;
       while (remaining > 0) {
         const execRes = await fetch('/api/knowledge/review', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'auto_pass', limit: 30, minLength: 800 }),
+          body: JSON.stringify({ action: 'auto_pass', dryRun: false, limit: 30 }),
         });
         const execJson = await execRes.json();
         if (!execRes.ok) throw new Error(execJson.error || '自動承認処理中にエラーが発生しました');
-
         const count = execJson.processedCount || 0;
         totalProcessed += count;
         remaining = execJson.remainingCount ?? 0;
-
         showMessage(`⚡ 自動承認中... 計${totalProcessed}件統合完了（残り対象: ${remaining}件）`, 'success');
         if (count === 0) break;
       }
-
       showMessage(`🎉 合計${totalProcessed}件の良質記事を教本・レーンガイドへ自動統合しました！`, 'success');
+      setAutoPassPreview(null);
       setRecentAutoRefresh((n) => n + 1);
       load();
     } catch (e: any) {
@@ -434,6 +440,93 @@ export default function ReviewPage() {
       load({ silent: true });
     } finally {
       setAutoPassRunning(false);
+    }
+  };
+
+  // 🗄️ 自動アーカイブ（SPEC 58: 作成90日超かつ見送り候補/旧パッチ。dryRun内訳→確認→実行、復元付き）
+  const [autoArchiveRunning, setAutoArchiveRunning] = useState(false);
+  const [autoArchivePreview, setAutoArchivePreview] = useState<AutoArchivePreview | null>(null);
+  const [restoreArchiveId, setRestoreArchiveId] = useState('');
+  const [restoreArchiveRunning, setRestoreArchiveRunning] = useState(false);
+  const handleAutoArchive = async () => {
+    if (autoArchiveRunning) return;
+    try {
+      setAutoArchiveRunning(true);
+      const res = await fetch('/api/knowledge/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'auto_archive', dryRun: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'アーカイブ対象の確認に失敗しました');
+      setAutoArchivePreview({
+        totalEligible: json.totalEligible || 0,
+        minAgeDays: json.minAgeDays ?? 90,
+        reasonBreakdown: json.reasonBreakdown || { triageSkipOnly: 0, oldPatchOnly: 0, both: 0 },
+        skippedReasons: json.skippedReasons || {},
+        sample: json.sample || [],
+      });
+    } catch (e: any) {
+      showMessage(userErrorMessage(e, '自動アーカイブの事前確認'), 'error');
+    } finally {
+      setAutoArchiveRunning(false);
+    }
+  };
+
+  const executeAutoArchive = async () => {
+    if (!autoArchivePreview || autoArchivePreview.totalEligible === 0 || autoArchiveRunning) return;
+    if (!confirm(`表示中の${autoArchivePreview.totalEligible}件をアーカイブしますか？（行は消さず不採用＋タグ付けし、ID指定で復元できます）`)) {
+      return;
+    }
+    try {
+      setAutoArchiveRunning(true);
+      let remaining = autoArchivePreview.totalEligible;
+      let totalProcessed = 0;
+      while (remaining > 0) {
+        const res = await fetch('/api/knowledge/review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'auto_archive', dryRun: false, limit: 100 }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'アーカイブ処理中にエラーが発生しました');
+        const count = json.processedCount || 0;
+        totalProcessed += count;
+        remaining = json.remainingCount ?? 0;
+        if (count === 0) break;
+      }
+      showMessage(`🗄️ 合計${totalProcessed}件をアーカイブしました（復元可能）`, 'success');
+      setAutoArchivePreview(null);
+      load();
+    } catch (e: any) {
+      showMessage(userErrorMessage(e, '自動アーカイブ'), 'error');
+      load({ silent: true });
+    } finally {
+      setAutoArchiveRunning(false);
+    }
+  };
+
+  const handleRestoreArchive = async () => {
+    const ids = restoreArchiveId.split(/[,、\s]+/).map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0);
+    if (ids.length === 0 || restoreArchiveRunning) return;
+    try {
+      setRestoreArchiveRunning(true);
+      const res = await fetch('/api/knowledge/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restore_archive', ids }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || '復元に失敗しました');
+      showMessage(json.message || '復元しました', json.restoredCount > 0 ? 'success' : 'error');
+      if (json.restoredCount > 0) {
+        setRestoreArchiveId('');
+        load({ silent: true, bypassCache: true });
+      }
+    } catch (e: any) {
+      showMessage(userErrorMessage(e, 'アーカイブからの復元'), 'error');
+    } finally {
+      setRestoreArchiveRunning(false);
     }
   };
 
@@ -736,6 +829,7 @@ export default function ReviewPage() {
           onSelectQuality={setQuality}
           sortLabel={
             ({
+              priority: '優先度順（承認候補・鮮度・古さ）',
               facts_desc: '事実・知見数順',
               created_asc: '登録古い順',
               created_desc: '登録新しい順',
@@ -759,7 +853,29 @@ export default function ReviewPage() {
           lane={lane} setLane={setLane} laneCounts={laneCounts} loading={loading} onReload={() => load()}
           quality={quality} setQuality={setQuality} qualityCounts={qualityCounts}
           onAutoPass={handleAutoPass} autoPassRunning={autoPassRunning}
+          onAutoArchive={handleAutoArchive} autoArchiveRunning={autoArchiveRunning}
         />
+
+        {autoPassPreview && (
+          <AutoPassPreviewPanel
+            preview={autoPassPreview}
+            running={autoPassRunning}
+            onExecute={executeAutoPass}
+            onClose={() => setAutoPassPreview(null)}
+          />
+        )}
+        {autoArchivePreview && (
+          <AutoArchivePanel
+            preview={autoArchivePreview}
+            running={autoArchiveRunning}
+            onExecute={executeAutoArchive}
+            onClose={() => setAutoArchivePreview(null)}
+            restoreId={restoreArchiveId}
+            setRestoreId={setRestoreArchiveId}
+            onRestore={handleRestoreArchive}
+            restoring={restoreArchiveRunning}
+          />
+        )}
 
         {/* 一括操作バー ＆ キーボードショートカットガイド */}
         {items.length > 0 && (

@@ -255,6 +255,128 @@ export function queryBibleCards(
   };
 }
 
+/** 集約グループの根拠1件（どの動画の何分何秒か） */
+export interface KnowledgeCardEvidence {
+  cardId: string;
+  videoId: string;
+  timestampSec: number;
+  timestampLabel: string; // "MM:SS"
+}
+
+/** SPEC 60: 辞典の表示時集約グループ。代表カードを表示・評価対象とし、根拠は全件残す */
+export interface AggregatedKnowledgeCard {
+  representative: KnowledgeCard;
+  members: KnowledgeCard[];
+  evidence: KnowledgeCardEvidence[];
+}
+
+// article_pipeline.py:_norm_compare_text と同じ正規化（小文字化＋空白・句読点・記号除去）
+function normalizeCompareText(text: string): string {
+  return (text || '')
+    .toLowerCase()
+    .replace(/[\s。、,.・!！?？「」『』（）()[\]【】→➔>:/\-_]+/g, '');
+}
+
+function charBigrams(text: string): Set<string> {
+  const s = normalizeCompareText(text);
+  if (s.length < 2) return s ? new Set([s]) : new Set();
+  const out = new Set<string>();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+}
+
+function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let intersection = 0;
+  for (const v of a) if (b.has(v)) intersection++;
+  const union = a.size + b.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+
+/**
+ * SPEC 60 §4.2: 辞典集約の類似判定。
+ * 同一 championId × situationTag × status（archived 除外）が前提。
+ * 時刻条件（120秒以内）は同一動画内のみ。別動画・videoId 欠落時は時刻で弾かない。
+ */
+function isSimilarBibleCard(a: KnowledgeCard, b: KnowledgeCard): boolean {
+  if (a.championId !== b.championId) return false;
+  if (a.situationTag !== b.situationTag) return false;
+  if (a.status !== b.status || a.status === 'archived') return false;
+
+  const videoA = a.source.videoId;
+  const videoB = b.source.videoId;
+  if (videoA && videoB && videoA === videoB) {
+    if (Math.abs(a.source.timestampSec - b.source.timestampSec) > 120) return false;
+  }
+
+  const claimA = normalizeCompareText(a.ruleSummary);
+  const claimB = normalizeCompareText(b.ruleSummary);
+  if (claimA && claimB) {
+    if (claimA === claimB) return true;
+    const [shorter, longer] =
+      claimA.length <= claimB.length ? [claimA, claimB] : [claimB, claimA];
+    if (shorter.length >= 12 && longer.includes(shorter)) return true;
+  }
+  if (jaccardSimilarity(charBigrams(a.ruleSummary), charBigrams(b.ruleSummary)) >= 0.45) {
+    return true;
+  }
+  if (jaccardSimilarity(charBigrams(a.actionTrigger), charBigrams(b.actionTrigger)) >= 0.55) {
+    return true;
+  }
+  return false;
+}
+
+function compareRepresentativeOrder(a: KnowledgeCard, b: KnowledgeCard): number {
+  if (b.metrics.effectiveScore !== a.metrics.effectiveScore) {
+    return b.metrics.effectiveScore - a.metrics.effectiveScore;
+  }
+  const netA = a.metrics.helpfulCount - a.metrics.missCount;
+  const netB = b.metrics.helpfulCount - b.metrics.missCount;
+  if (netB !== netA) return netB - netA;
+  if (a.source.timestampSec !== b.source.timestampSec) {
+    return a.source.timestampSec - b.source.timestampSec;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * SPEC 60 §4: 辞典向け表示時集約（B1、DB変更なし）。
+ * 代表（effectiveScore 最高）との類似判定のみでグループ化し、推移的連鎖を防ぐ。
+ * 入力配列は変更しない。
+ */
+export function aggregateBibleCards(cards: KnowledgeCard[]): AggregatedKnowledgeCard[] {
+  const candidates = cards
+    .filter((c) => c.status !== 'archived')
+    .sort(compareRepresentativeOrder);
+
+  const groups: { representative: KnowledgeCard; members: KnowledgeCard[] }[] = [];
+  for (const card of candidates) {
+    const group = groups.find((g) => isSimilarBibleCard(g.representative, card));
+    if (group) {
+      group.members.push(card);
+    } else {
+      groups.push({ representative: card, members: [card] });
+    }
+  }
+
+  return groups.map((g) => ({
+    representative: g.representative,
+    members: g.members,
+    evidence: g.members
+      .map((m) => ({
+        cardId: m.id,
+        videoId: m.source.videoId,
+        timestampSec: m.source.timestampSec,
+        timestampLabel: m.source.timestampLabel,
+      }))
+      .sort((a, b) => {
+        if (a.videoId !== b.videoId) return a.videoId < b.videoId ? -1 : 1;
+        if (a.timestampSec !== b.timestampSec) return a.timestampSec - b.timestampSec;
+        return a.cardId < b.cardId ? -1 : a.cardId > b.cardId ? 1 : 0;
+      }),
+  }));
+}
+
 /**
  * ② ミッション（次戦1件）向け選定:
  * active なカードから最も有効スコアが高い1件を返す。対象がなければ null（出さない勇気）。
@@ -341,18 +463,56 @@ export function knowledgeCardFromRow(row: KnowledgeCardRow): KnowledgeCard {
 }
 
 /**
+ * SPEC 60 §6: 取得範囲（championId × statuses）だけを置換するスコープ付きマージ。
+ * スコープ外のキャッシュ（他チャンピオン・要求外status）は保持し、
+ * スコープ内で取得結果に無いカードは除去する。入力配列は変更しない。
+ */
+export function mergeKnowledgeCardCache(
+  cached: KnowledgeCard[],
+  fetched: KnowledgeCard[],
+  scope: { championId?: string; statuses: KnowledgeCardStatus[] }
+): KnowledgeCard[] {
+  const fetchedById = new Map(fetched.map((c) => [c.id, c]));
+  const statusSet = new Set(scope.statuses);
+  const kept = cached.filter((c) => {
+    if (fetchedById.has(c.id)) return false;
+    const inScope =
+      (!scope.championId || c.championId === scope.championId) && statusSet.has(c.status);
+    return !inScope;
+  });
+  return [...kept, ...fetchedById.values()];
+}
+
+/**
  * APIからカードを取得し localStorage にキャッシュする。
  * 取得失敗時はキャッシュへフォールバック（2026-12-24 決定: localStorageは残す）。
+ * championId 指定時は部分集合で全体を上書きせず、取得範囲だけをマージ置換する（SPEC 60 §6）。
+ * statuses 既定は ['active']。辞典は ['active', 'demoted'] を指定する。
  */
-export async function fetchKnowledgeCardsCached(championId?: string): Promise<KnowledgeCard[]> {
+export async function fetchKnowledgeCardsCached(
+  championId?: string,
+  options?: { statuses?: KnowledgeCardStatus[] }
+): Promise<KnowledgeCard[]> {
+  const statuses = options?.statuses?.length ? options.statuses : ['active' as const];
   try {
-    const qs = championId ? `?championId=${encodeURIComponent(championId)}` : '';
-    const res = await fetch(`/api/knowledge-cards${qs}`);
+    const params = new URLSearchParams();
+    if (championId) params.set('championId', championId);
+    if (!(statuses.length === 1 && statuses[0] === 'active')) {
+      params.set('status', statuses.join(','));
+    }
+    const qs = params.toString();
+    const res = await fetch(`/api/knowledge-cards${qs ? `?${qs}` : ''}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as { cards?: KnowledgeCard[] };
     const cards = Array.isArray(data.cards) ? data.cards : [];
-    if (cards.length > 0) saveKnowledgeCardsToStorage(cards);
-    return cards.length > 0 ? cards : loadKnowledgeCardsFromStorage();
+    // 空応答でキャッシュを消さない（Supabase未設定時も 200 {cards: []} のため）
+    if (cards.length === 0) return loadKnowledgeCardsFromStorage();
+    const merged = mergeKnowledgeCardCache(loadKnowledgeCardsFromStorage(), cards, {
+      championId,
+      statuses: [...statuses],
+    });
+    saveKnowledgeCardsToStorage(merged);
+    return merged;
   } catch {
     return loadKnowledgeCardsFromStorage();
   }

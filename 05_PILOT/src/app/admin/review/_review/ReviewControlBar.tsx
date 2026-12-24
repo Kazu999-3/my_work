@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, ChevronUp, Zap, Archive } from 'lucide-react';
 import { LANE_OPTIONS, type LaneKey } from './types';
 
 // 種別タブ・チャンネル・並び替え・検索・レーン絞り込み・件数
-export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning }: {
+export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning }: {
   type: '' | 'video' | 'atomic';
   setType: (v: '' | 'video' | 'atomic') => void;
   channel: string;
@@ -27,6 +27,8 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
   qualityCounts: { thin?: number; reanalyzed?: number; reanalyzing?: number; multi?: number; determined?: number; unknown?: number; approve?: number; check?: number; skip?: number };
   onAutoPass?: () => void;
   autoPassRunning?: boolean;
+  onAutoArchive?: () => void;
+  autoArchiveRunning?: boolean;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const hasAdvancedFilter = Boolean(type || quality === 'thin' || quality === 'reanalyzed' || quality === 'reanalyzing');
@@ -105,10 +107,22 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               onClick={onAutoPass}
               disabled={autoPassRunning || loading}
               className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/40 disabled:opacity-50 ml-1 min-h-[44px]"
-              title="単一チャンプ特定 & 濃厚（800文字以上）の安全な良質記事を一括自動承認して教本へ統合します"
+              title="単一チャンプ特定の安全な良質記事（第一パス800字以上／第二パス400字以上＋事実8件以上）を、dryRunで内訳を確認してから一括自動承認します"
             >
               <Zap className={`w-3.5 h-3.5 text-amber-300 ${autoPassRunning ? 'animate-bounce' : ''}`} />
-              <span>{autoPassRunning ? '⚡ 自動承認中...' : '⚡ オートパス一括承認'}</span>
+              <span>{autoPassRunning ? '⚡ 確認中...' : '⚡ オートパス一括承認'}</span>
+            </button>
+          )}
+
+          {onAutoArchive && (
+            <button
+              onClick={onAutoArchive}
+              disabled={autoArchiveRunning || loading}
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border-zinc-600 text-zinc-100 disabled:opacity-50 min-h-[44px]"
+              title="作成90日超かつ見送り候補または旧パッチの記事を、dryRunで件数・内訳を確認してからアーカイブします（行は残り復元可能）"
+            >
+              <Archive className="w-3.5 h-3.5 text-amber-300" />
+              <span>{autoArchiveRunning ? '🗄️ 確認中...' : '🗄️ 古い記事のアーカイブ確認'}</span>
             </button>
           )}
         </div>
@@ -261,6 +275,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               className="pl-8 pr-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 font-medium hover:border-zinc-700 transition appearance-none cursor-pointer min-h-[44px]"
               aria-label="並び替え"
             >
+              <option value="priority">優先度順（承認候補・鮮度・古さ）</option>
               <option value="facts_desc">事実・知見数順（高密度優先）</option>
               <option value="created_asc">登録古い順</option>
               <option value="created_desc">登録新しい順</option>

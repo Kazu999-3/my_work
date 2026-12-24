@@ -2,7 +2,11 @@
 
 import React from 'react';
 import { BookOpen, ThumbsUp, Check, X } from 'lucide-react';
-import type { KnowledgeCard, KnowledgeFeedbackType } from '@/lib/knowledgeCard';
+import type {
+  KnowledgeCard,
+  KnowledgeCardEvidence,
+  KnowledgeFeedbackType,
+} from '@/lib/knowledgeCard';
 
 const CATEGORY_LABEL: Record<KnowledgeCard['category'], string> = {
   build: 'ビルド',
@@ -14,13 +18,20 @@ interface KnowledgeCardStripProps {
   title: string;
   cards: KnowledgeCard[];
   onFeedback?: (cardId: string, feedbackType: KnowledgeFeedbackType) => void;
+  /** SPEC 60: 辞典集約時の根拠一覧（代表カードID → 全メンバーの videoId + MM:SS）。2件以上で表示 */
+  evidenceByCardId?: Record<string, KnowledgeCardEvidence[]>;
 }
 
 /**
  * Knowledge Card 共通表示コンポーネント。
  * データがない場合（cards.length === 0）は何も表示しない（出さない勇気）。
  */
-export default function KnowledgeCardStrip({ title, cards, onFeedback }: KnowledgeCardStripProps) {
+export default function KnowledgeCardStrip({
+  title,
+  cards,
+  onFeedback,
+  evidenceByCardId,
+}: KnowledgeCardStripProps) {
   if (!cards || cards.length === 0) return null;
 
   return (
@@ -80,6 +91,14 @@ export default function KnowledgeCardStrip({ title, cards, onFeedback }: Knowled
             <p className="text-amber-300/90 text-[11px] font-medium">
               ▶ {card.actionTrigger}
             </p>
+            {evidenceByCardId?.[card.id] && evidenceByCardId[card.id].length >= 2 && (
+              <p className="text-stone-500 text-[10px] font-mono leading-relaxed">
+                根拠 {evidenceByCardId[card.id].length}件:{' '}
+                {evidenceByCardId[card.id]
+                  .map((e) => (e.videoId ? `${e.videoId} ${e.timestampLabel}` : e.timestampLabel))
+                  .join('、')}
+              </p>
+            )}
           </div>
         ))}
       </div>

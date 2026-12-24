@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { 
-  Zap, Shield, Sparkles, AlertTriangle, CheckCircle2, Swords, Eye, Compass, Target, Clock, BookOpen, ChevronDown, ChevronUp
+import {
+  Shield, Sparkles, AlertTriangle, CheckCircle2, Swords, Target, BookOpen, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
@@ -17,7 +17,9 @@ import { suggestPregameMissionFromWeaknesses } from '@/lib/missionLoop';
 import KnowledgeCardStrip from '@/components/KnowledgeCardStrip';
 import {
   applyKnowledgeCardFeedback,
+  fetchKnowledgeCardsCached,
   loadKnowledgeCardsFromStorage,
+  postKnowledgeCardFeedback,
   queryPreGameCards,
   saveKnowledgeCardsToStorage,
   type KnowledgeCard,
@@ -121,6 +123,7 @@ export default function MatchupBlueprintCard({
   const [showAllWeakness, setShowAllWeakness] = useState(false);
   const [data, setData] = useState<BlueprintResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
 
   useEffect(() => {
     if (initialMyChampion) setMyChamp(initialMyChampion);
@@ -172,6 +175,26 @@ export default function MatchupBlueprintCard({
       });
     return () => { cancelled = true; };
   }, [myChamp, enemyChamp, currentLane]);
+
+  // SPEC 60: 試合前30秒チェック本接続。他画面と同型に localStorage 即時表示→API取得で置換
+  useEffect(() => {
+    if (!myChamp) return;
+    setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
+    let cancelled = false;
+    fetchKnowledgeCardsCached(myChamp).then((cards) => {
+      if (!cancelled) setAllKnowledgeCards(cards);
+    });
+    return () => { cancelled = true; };
+  }, [myChamp]);
+
+  const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
+    const next = allKnowledgeCards.map((c) =>
+      c.id === cardId ? applyKnowledgeCardFeedback(c, feedbackType) : c
+    );
+    setAllKnowledgeCards(next);
+    saveKnowledgeCardsToStorage(next);
+    postKnowledgeCardFeedback(cardId, feedbackType);
+  };
 
   if (loading && !data) {
     return (
@@ -237,10 +260,11 @@ export default function MatchupBlueprintCard({
       {/* Knowledge Card 試合前30秒チェック（0件時は非表示） */}
       <KnowledgeCardStrip
         title="⚡ 試合前30秒チェック（Knowledge Card）"
-        cards={queryPreGameCards(loadKnowledgeCardsFromStorage(), {
+        cards={queryPreGameCards(allKnowledgeCards, {
           championId: myChamp,
           enemyChampionId: enemyChamp || null,
         })}
+        onFeedback={handleKnowledgeFeedback}
       />
 
       {/* 1. 対面セレクター ＆ キルライン判定バナー */}

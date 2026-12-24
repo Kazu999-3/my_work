@@ -1,0 +1,207 @@
+'use client';
+
+import React from 'react';
+import { Zap, Archive, RotateCcw, X } from 'lucide-react';
+
+// SPEC 58: オートパス／自動アーカイブの dryRun 結果（件数・内訳・候補）を表示し、
+// 確認後にだけ実行できるようにするパネル。実行そのものは page.tsx のハンドラが持つ。
+
+export interface AutoPassPreview {
+  totalEligible: number;
+  passBreakdown: { pass1: number; pass2: number };
+  championWriteBackCount: number;
+  skippedReasons: Record<string, number>;
+  multiCandidates: { id: number; title: string }[];
+  topEligibleChampions: string[];
+  sample: { id: number; title: string; champion: string; length: number; pass: number; championWriteBack: boolean }[];
+}
+
+export interface AutoArchivePreview {
+  totalEligible: number;
+  minAgeDays: number;
+  reasonBreakdown: { triageSkipOnly: number; oldPatchOnly: number; both: number };
+  skippedReasons: Record<string, number>;
+  sample: { id: number; title: string; ageDays: number; reasons: string[] }[];
+}
+
+const SKIPPED_REASON_LABELS: Record<string, string> = {
+  superseded_or_deleted: '削除・旧版・分解済みタグ付き',
+  has_reanalysis_draft: '再解析版がある元記事',
+  reanalysis_in_progress: '再解析進行中',
+  atomic_item: '分割知見',
+  multi_champion_tag: '複数チャンピオン／ティアリストタグ',
+  multiple_champions: 'チャンピオン欄が複数指定',
+  unknown_champion: 'チャンピオン未特定（欄も本文検出も不可）',
+  unresolved_champion: 'チャンピオン名を解決できない',
+  triage_skip: '見送り候補（triage=skip）',
+  thin_density: '内容が薄い可能性',
+  too_short: '文字数不足（第二パス条件も未達）',
+  old_patch: '旧パッチ',
+  already_archived: 'アーカイブ済み',
+  not_old_enough: '作成90日以内',
+  no_archive_reason: '古いが見送り候補でも旧パッチでもない',
+  empty_row: '空データ',
+  other: 'その他',
+};
+
+const ARCHIVE_REASON_LABELS: Record<string, string> = {
+  triage_skip: '見送り候補',
+  old_patch: '旧パッチ',
+};
+
+function SkippedReasonsList({ skippedReasons }: { skippedReasons: Record<string, number> }) {
+  const entries = Object.entries(skippedReasons).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return null;
+  return (
+    <div className="text-xs text-zinc-400">
+      <span className="font-bold text-zinc-300">対象外の内訳:</span>{' '}
+      {entries.map(([key, count]) => `${SKIPPED_REASON_LABELS[key] || key} ${count}件`).join(' / ')}
+    </div>
+  );
+}
+
+export function AutoPassPreviewPanel({
+  preview,
+  running,
+  onExecute,
+  onClose,
+}: {
+  preview: AutoPassPreview;
+  running: boolean;
+  onExecute: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-800/60 space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="font-black text-emerald-200 flex items-center gap-2">
+          <Zap className="w-4 h-4 text-amber-300" />
+          オートパス確認（dryRun）: 対象 {preview.totalEligible}件
+        </div>
+        <button onClick={onClose} disabled={running} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="text-xs text-zinc-300 space-y-1">
+        <div>
+          第一パス（800字以上）{preview.passBreakdown.pass1}件 / 第二パス（400字以上＋事実8件以上）{preview.passBreakdown.pass2}件
+          {preview.championWriteBackCount > 0 && (
+            <> / うち本文検出でチャンピオンを特定し書き戻すもの {preview.championWriteBackCount}件</>
+          )}
+        </div>
+        {preview.topEligibleChampions.length > 0 && (
+          <div>主な対象チャンピオン: {preview.topEligibleChampions.join('、')}</div>
+        )}
+        {preview.sample.length > 0 && (
+          <ul className="list-disc list-inside text-zinc-400">
+            {preview.sample.map((s) => (
+              <li key={s.id}>
+                {s.title}（{s.champion} / {s.length}字 / 第{s.pass}パス{s.championWriteBack ? ' / チャンプ書き戻し' : ''}）
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <SkippedReasonsList skippedReasons={preview.skippedReasons} />
+      {preview.multiCandidates.length > 0 && (
+        <div className="text-xs text-purple-200">
+          <span className="font-bold">複数チャンプ自動分解候補（今回は自動分解しません）:</span>
+          <ul className="list-disc list-inside text-purple-300/90">
+            {preview.multiCandidates.map((c) => (
+              <li key={c.id}>{c.title}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {preview.totalEligible > 0 ? (
+        <button
+          onClick={onExecute}
+          disabled={running}
+          className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black cursor-pointer disabled:opacity-50 min-h-[44px]"
+        >
+          {running ? '自動承認中...' : `この${preview.totalEligible}件を自動承認して統合する`}
+        </button>
+      ) : (
+        <div className="text-xs text-zinc-400">安全基準を満たす記事はありませんでした。上の内訳が対象外の理由です。</div>
+      )}
+    </div>
+  );
+}
+
+export function AutoArchivePanel({
+  preview,
+  running,
+  onExecute,
+  onClose,
+  restoreId,
+  setRestoreId,
+  onRestore,
+  restoring,
+}: {
+  preview: AutoArchivePreview;
+  running: boolean;
+  onExecute: () => void;
+  onClose: () => void;
+  restoreId: string;
+  setRestoreId: (v: string) => void;
+  onRestore: () => void;
+  restoring: boolean;
+}) {
+  return (
+    <div className="p-4 rounded-2xl bg-zinc-900/90 border border-zinc-700 space-y-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="font-black text-zinc-100 flex items-center gap-2">
+          <Archive className="w-4 h-4 text-amber-300" />
+          自動アーカイブ確認（dryRun）: 対象 {preview.totalEligible}件
+        </div>
+        <button onClick={onClose} disabled={running} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="text-xs text-zinc-300 space-y-1">
+        <div>
+          作成{preview.minAgeDays}日超のうち、見送り候補のみ {preview.reasonBreakdown.triageSkipOnly}件 /
+          旧パッチのみ {preview.reasonBreakdown.oldPatchOnly}件 / 両方 {preview.reasonBreakdown.both}件。
+          行は消さずに不採用＋タグ付けし、あとから復元できます。
+        </div>
+        {preview.sample.length > 0 && (
+          <ul className="list-disc list-inside text-zinc-400">
+            {preview.sample.map((s) => (
+              <li key={s.id}>
+                #{s.id} {s.title}（{s.ageDays}日前 / {s.reasons.map((r) => ARCHIVE_REASON_LABELS[r] || r).join('・')}）
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <SkippedReasonsList skippedReasons={preview.skippedReasons} />
+      {preview.totalEligible > 0 && (
+        <button
+          onClick={onExecute}
+          disabled={running}
+          className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-black cursor-pointer disabled:opacity-50 min-h-[44px]"
+        >
+          {running ? 'アーカイブ中...' : `この${preview.totalEligible}件をアーカイブする`}
+        </button>
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800">
+        <span className="text-xs text-zinc-400 font-bold">アーカイブから復元:</span>
+        <input
+          value={restoreId}
+          onChange={(e) => setRestoreId(e.target.value)}
+          placeholder="記事ID（カンマ区切り可）"
+          inputMode="numeric"
+          className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-amber-500/60 min-h-[44px]"
+        />
+        <button
+          onClick={onRestore}
+          disabled={restoring || !restoreId.trim()}
+          className="px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 min-h-[44px]"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          {restoring ? '復元中...' : '承認待ちへ戻す'}
+        </button>
+      </div>
+    </div>
+  );
+}

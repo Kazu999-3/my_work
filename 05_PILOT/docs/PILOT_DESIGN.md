@@ -231,7 +231,7 @@ flowchart LR
   - Match-V5 詳細＋タイムライン実測値のみを使用。直近6試合から選択可能。
   - **常時表示の要点カード**: 味方トロール・事故マッチ検知（`src/lib/trollDetector.ts`）、AI自動振り返り、What-If 敗因分岐点（最大3件・20秒/近距離戦闘集約＋直後75秒オブジェクト紐づけ＋重み付け根拠）、キル後オブジェクト接続率（`src/lib/objectiveConversion.ts`）、オブジェクト争奪可否の決定的判定＋15分味方デス集計（`src/lib/coachReviewGrounding.ts`）。
   - **小タブ4種（SPEC 53集約）**: `⚔️ 対面・テンポ・ビルド`（15分対面比較・ゴールド推移・ビルド順・目標ランク比較・15分テンポ逆再生）、`🎬 ファイト・VOD・動線`（`src/app/coach/FightVerificationCard.tsx`・`src/app/coach/PathMapCard.tsx`・`src/app/coach/JgRelativeTrackerCard.tsx`・`src/app/coach/VodReviewPointsCard.tsx`）、`📘 戦術バイブル`（`src/lib/postgameBibleAudit.ts`）、`📝 振り返りメモ`。
-  - **心構え表示（SPEC 55）**: 30/30/40 ルール（個別試合の断定分類はしない）を常設。
+  - **心構え表示・試合分類（SPEC 55・61）**: 30/30/40の心構えに加え、数値根拠（15分チームG差・他レーンG差・自分対面G差・事故検知）併記の決定的分類（拾い勝ち／不可抗力負け／勝負試合）のみ可。閾値は `src/lib/matchClassification.ts` の `MATCH_CLASSIFICATION_THRESHOLDS`（チーム±3,500G・他レーン±3,000G・自分ガード-1,500G・他味方デス8・弱点重み0.35）。実データ較正は `scripts/calibrate_match_classification.ts`（SPEC 61）で実施予定・未実施。
 - **詳細スコア（初期折りたたみ）**: 0〜14分レーン差（`src/app/coach/LaneDiffCard.tsx`）・定石遵守スコア（`src/app/coach/TacticScoreCard.tsx`）。
 
 ### 3.3 試合前（`/pregame`・`/coach?tab=blueprint`・`/mypool`）
@@ -257,11 +257,11 @@ flowchart LR
 - **既存稼働パイプライン（`/admin/youtube` ＋ `/admin/review`）**:
   - **投入経路**: ① `/admin/youtube` の手動URL追加・監視チャンネル/プレイリスト自動巡回、② `src/app/admin/youtube/ChampionScoutPanel.tsx`（`/api/youtube/scout-champion` で記事0件チャンプを `yt-dlp` 検索し `priority: 'high'` 投入）、③ `src/app/admin/youtube/DeepDivePanel.tsx`（`/api/admin/video-analysis/deep-dive` → `edge_tasks` `video_deep_dive` で対面・マクロ・ビルド3観点深掘り）、④ PWA `/share-target` ＆ PCブックマークレット（単体／プレイリスト最大200本一括登録）。
   - **実行基盤**: PC エッジワーカー（`edge_worker_daemon.py`、ハートビート `…0005` を5秒おき更新・120秒途絶で停止判定）が `youtube_queue`（`pending` を `high → medium → low` 順）を処理し、`personal_knowledge` に未承認記事（`review_status: 'pending'`）を生成。解析不可動画は OAuth 経由で手動確認プレイリストへ送致し `manually_closed` 隔離。
-  - **審査・統合（`/admin/review` ＋ `/api/knowledge/review`）**: 単一チャンプ記事のオートパス一括自動承認（800字以上・密度チェック合格）、複数チャンプ記事の分解（`decompose_preview` / `decompose_save` / `decompose_auto`）、プレビューでの文単位宛先振分（辞典 / レーンガイド / スキップ）、再解析依頼（`article_reanalyze`）と新旧ハイブリッド比較（`src/app/admin/review/_review/CompareModal.tsx`）、自動承認1クリックロールバック。
+  - **審査・統合（`/admin/review` ＋ `/api/knowledge/review`）**: 単一チャンプ記事のオートパス一括自動承認（SPEC 58: triage=skip除外、第二パス400字以上＋事実8件以上、検出1体の救済、dryRun内訳表示、90日超の自動アーカイブ仕組み、優先度ソート）、複数チャンプ記事の分解（`decompose_preview` / `decompose_save` / `decompose_auto`）、プレビューでの文単位宛先振分（辞典 / レーンガイド / スキップ）、再解析依頼（`article_reanalyze`）と新旧ハイブリッド比較（`src/app/admin/review/_review/CompareModal.tsx`）、自動承認1クリックロールバック。
 - **再設計パイプライン（`VOD_ANALYSIS_REDESIGN_SPEC.md`・実装済み純粋関数基盤）**:
   - **Phase 1（`src/lib/vodChunker.ts`）**: 1時間未満は単一チャンク互換、1時間以上は **30分（1,800秒）チャンク＋前後2分（120秒）オーバーラップ** で分割。ローカル複合シグナル（因果・条件構文、15字以上発話密度、序盤/終盤ベースライン）で無言・キュー待ち等を足切り（理由コード・スコア内訳・先頭140字スニペットの監査ログ付き）。1動画1実行あたりの消費上限 **Budget Cap = 最大4チャンク（2時間分相当）**（超過分は `budget_paused` 保持）。
   - **Phase 2（`src/lib/vodPhase2.ts`）**: 原文字幕＋翻訳字幕の併記プロンプトで誤訳を補正し、3カテゴリ（`build` / `matchup` / `decision_reason`）＋固定10語彙 `situation_tag`（新概念は `proposed_tag` へ分離）を抽出。隣接チャンク境界（120秒以内・同カテゴリ・同 `situation_tag`・`target_entities` 重複、空時は60秒以内）を追加APIコスト0で決定論的に統合（情報量が濃い方を正とし補足条件をマージ）。承認・却下ログ集計（30件以上で閾値調整準備完了）を装備。
-  - **実行オーケストレータ（`src/lib/vodPipeline.ts`）**: Phase 1 → Phase 2 → `KnowledgeCard` 変換（`toKnowledgeCard`）を一気通貫で接続。
+  - **実行オーケストレータ（`src/lib/vodPipeline.ts`）**: 純粋関数＋テスト基盤のみで本番経路未接続（SPEC 57でPython一本化決定・意図的）。本番は `scripts/article_pipeline.py` → `personal_knowledge` → `scripts/ingest_knowledge_cards.py`。2026-12-24に `analysis_meta.role/champion` 保存漏れ（カード0件の原因）を修正（SPEC 59）。既存記事への遡及は未決。
 
 ### 3.6 Knowledge Card（知識活用の単一共通スキーマ）
 
@@ -284,7 +284,7 @@ flowchart LR
     `((clamp((beforeRate - afterRate) / max(beforeRate, 0.1), -1.0, 1.0)) + 1.0) / 2.0`
   - 逆流統合スコア: `effectiveScore = 0.25 * confidenceScore + 0.50 * feedbackScore + 0.25 * normalizedImprovement`
   - **自動降格**: `missCount >= 3` かつ `helpfulCount / (helpfulCount + missCount) < 0.2` で `status = 'demoted'` へ自動降格。
-- **現状の永続化**: Phase 3a-2まで実装済み（2026-12-24）。`knowledge_cards`/`knowledge_card_feedback`（migration 151、RLS有効化・service_roleのみ）へDB永続化し、`scripts/ingest_knowledge_cards.py` が日次バッチでfacts→カード変換・upsert（uncertainはdemoted開始、role不明は取り込まない）。Pilot API取得＋localStorageフォールバック、評価POST配線済み。表示フィルタは厳格AND検索（`queryPostGameCards`）を試合後タブ・ミッション・オーバーレイへ配線済み。3a-3〜4は未完。
+- **現状の永続化**: Phase 3a-2まで実装済み（2026-12-24）。`knowledge_cards`/`knowledge_card_feedback`（migration 151、RLS有効化・service_roleのみ）へDB永続化し、`scripts/ingest_knowledge_cards.py` が日次バッチでfacts→カード変換・upsert（uncertainはdemoted開始、role不明は取り込まない）。Pilot API取得＋localStorageフォールバック、評価POST配線済み。表示フィルタは厳格AND検索（`queryPostGameCards`）を試合後タブ・ミッション・オーバーレイへ配線済み。3a-3実装済み（2026-12-24、SPEC 60: 試合前チェック本番接続・辞典表示時集約・demoted折りたたみ）。3a-4は未完。
 
 ### 3.7 辞典・レーン攻略バイブル（`/`・`/lane-guides`・`/admin/dict-*`）
 
@@ -642,7 +642,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | **高** | **UX改善（2026-12-24実画面棚卸し）の実装** | 優先6件（404画面追加、数字の母数・期間・根拠明記と矛盾解消、管理系底上げと内部用語言い換え、「その他」の日常／管理分離と教本エディタ導線統一・ヘッダーラベル、空表示に次の行動、ログイン状態明示と管理画面認証要否確認）と画面別指摘は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.6節に記録済み。実装は未着手で、設計書先行で同節を正として進める。 |
 | **高** | **長尺動画（1時間以上）のVOD解析実戦試行** | `src/lib/vodChunker.ts`（Phase 1）・`src/lib/vodPhase2.ts`（Phase 2）・`src/lib/vodPipeline.ts` の純粋関数・テスト基盤は実装済みだが、実際の1時間超配信アーカイブに対するエンドツーエンド試行（チャンク分割→Budget Cap 4チャンク停止→`budget_paused` 再開→足切り監査ログ確認＆1クリック救済）が未実施。 |
-| **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: 実装済み（2026-12-24、DB永続化・厳格AND突合・評価POST）。ピン留め連動は残件<br/>・**3a-3**: 試合前30秒チェック・辞典での重複集約（根拠 `MM:SS` 追記）の本番データ接続<br/>・**3a-4**: 評価ログ30〜50件蓄積後の品質ゲート閾値逆流自動化、およびオーバーレイ向け軽量エンドポイント/キャッシュ仕様確定 |
+| **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: 実装済み（2026-12-24、DB永続化・厳格AND突合・評価POST）。ピン留め連動は残件<br/>・**3a-3**: 実装済み（2026-12-24、SPEC 60）<br/>・**3a-4**: 評価ログ30〜50件蓄積後の品質ゲート閾値逆流自動化、およびオーバーレイ向け軽量エンドポイント/キャッシュ仕様確定 |
 | **高** | **効果測定（先行指標・遅行指標）の運用検証** | 1クリック評価（`helpful` / `known` / `miss`）のDB永続化と、ピン留め前後5〜10試合の同 `situation_tag` 再発率比較、および `evaluateMissionBeforeAfter` による実戦改善効果の計測・検証が未完了。 |
 | **高** | **オーバーレイ（`/overlay`）の試合中実機表示確認** | 透過HUD画面・`/api/overlay/live-client-data`・`/api/overlay/heartbeat`・1行ミッション表示（`src/lib/overlayMission.ts`）のコードは実装済みだが、**実際の LoL 試合中における実機描画・`127.0.0.1:2999` 接続・透過/最前面表示・視認性の動作確認が未確認**。 |
 | **高** | **単体テスト・型チェックの実行検証（シェル解禁後）** | シェル禁止制約下で追加・修正された `src/lib/lossStreakStats.ts`（Wilson信頼区間）、`src/app/coach/LossStreakStatsCard.tsx`、`src/app/coach/StatsAnalyzerTab.tsx`、`src/app/coach/MySoloQDashboard.tsx`、`src/lib/vodPipeline.ts`、`src/lib/vodPhase2.ts`、`src/lib/knowledgeCard.ts`、`src/lib/overlayMission.ts`、`src/app/api/cron/freshness-check/route.ts`、`src/app/api/cron/soloq-trends/route.ts`、`src/app/api/push/notify-admin/route.ts` について `cd 05_PILOT && npm test && npx tsc --noEmit` の実測確認が必要。 |

@@ -7,6 +7,8 @@
 - 語彙外 situation_tag / チャンピオン正規化失敗 / 逃げ言葉 / role不明 は取り込まない
 - uncertain fact は status='demoted' で開始（2026-12-24 決定）
 - 日次バッチ（knowledge-auto-approve.yml）に相乗り。新規cronは作らない
+- SPEC 59: analysis_meta.role/champion 前提。subject欠落時は単一チャンプ記事のみ
+  記事championへフォールバック。スキップ理由の内訳と変換0件警告を標準出力に出す
 
 使い方: python3 scripts/ingest_knowledge_cards.py [--dry-run] [--limit N]
 環境変数: SUPABASE_URL, SUPABASE_KEY（または SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SERVICE_KEY）
@@ -102,6 +104,52 @@ def _one_line(text, limit=300):
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
+def _clamp(value, lo, hi):
+    return min(hi, max(lo, value))
+
+
+def compute_effective_score(confidence_score, helpful_count=0, known_count=0,
+                            miss_count=0, recurrence_before_rate=None,
+                            recurrence_after_rate=None):
+    """SPEC 60 §7: TS knowledgeCard.ts computeEffectiveScore と同一計算。
+
+    初期値（カウント0・再発率なし）では confidence 0.6→0.525 / 0.3→0.45。
+    既存カードの metrics は不変のため、この値は新規取り込み分にのみ入る。
+    """
+    feedback_score = _clamp(
+        (helpful_count * 1.0 + known_count * 0.3 - miss_count * 1.5 + 2.0)
+        / (helpful_count + known_count + miss_count + 4.0),
+        0, 1,
+    )
+    if recurrence_before_rate is None or recurrence_after_rate is None:
+        normalized_improvement = 0.5
+    else:
+        improvement = _clamp(
+            (recurrence_before_rate - recurrence_after_rate)
+            / max(recurrence_before_rate, 0.1),
+            -1.0, 1.0,
+        )
+        normalized_improvement = (improvement + 1.0) / 2.0
+    score = (
+        0.25 * _clamp(confidence_score, 0, 1)
+        + 0.5 * feedback_score
+        + 0.25 * normalized_improvement
+    )
+    return round(_clamp(score, 0, 1), 4)
+
+
+def _single_champion(value):
+    """単一チャンピオンのときだけ値を返す。複数（カンマ区切り）・Unknown・空は None。
+
+    SPEC 59: 複数チャンプ記事の一般論 fact を特定チャンプへ誤帰属させないため、
+    フォールバックは単一チャンピオン記事に限る。
+    """
+    s = str(value or "").strip()
+    if not s or "," in s or s.lower() == "unknown":
+        return None
+    return s
+
+
 def convert_fact(article, index, fact):
     """(row, skip_reason) を返す。取り込まない場合は row=None。"""
     meta = article.get("analysis_meta") or {}
@@ -117,11 +165,21 @@ def convert_fact(article, index, fact):
     claim = _one_line(fact.get("claim"))
     condition = _one_line(fact.get("condition"))
     trigger = _one_line(fact.get("action_trigger"), 200)
-    if not claim or not condition or not trigger:
-        return None, "claim/condition/action_trigger欠落"
+    # SPEC 59: 欠落理由を区別して数える。condition は抽出側 null 可・取り込み必須の
+    # 不整合があるが、捏造せずスキップを維持し、内訳で実測できるようにする。
+    if not claim:
+        return None, "claim欠落"
+    if not condition:
+        return None, "condition欠落"
+    if not trigger:
+        return None, "action_trigger欠落"
     if any(p in trigger for p in FORBIDDEN_VAGUE_PHRASES):
         return None, "逃げ言葉"
-    subject = fact.get("subject_champion") or meta.get("champion")
+    # subject 決定順: fact → analysis_meta.champion → 記事 champion 列。
+    # フォールバックは単一チャンピオン記事のみ（is_multi_champion 時は使わない）。
+    subject = fact.get("subject_champion")
+    if not subject and not meta.get("is_multi_champion"):
+        subject = _single_champion(meta.get("champion")) or _single_champion(article.get("champion"))
     champion_id = resolve_roster_champion(subject) if subject else None
     if not champion_id:
         return None, "champion正規化失敗"
@@ -159,7 +217,7 @@ def convert_fact(article, index, fact):
             "knownCount": 0,
             "recurrenceBeforeRate": None,
             "recurrenceAfterRate": None,
-            "effectiveScore": 0.3 if uncertain else 0.6,
+            "effectiveScore": compute_effective_score(0.3 if uncertain else 0.6),
         },
         "status": "demoted" if uncertain else "active",
         "knowledge_id": article["id"],
@@ -188,15 +246,18 @@ def main():
     articles = sb(
         "GET",
         "personal_knowledge?review_status=eq.approved"
-        "&select=id,source_url,analysis_meta"
+        "&select=id,source_url,champion,analysis_meta"
         f"&order=id.desc&limit={args.limit}",
     ) or []
 
     rows, skipped = [], {}
+    total_facts = 0
     for article in articles:
         facts = (article.get("analysis_meta") or {}).get("facts") or []
         for i, fact in enumerate(facts):
+            total_facts += 1
             if not isinstance(fact, dict):
+                skipped["fact形式不正"] = skipped.get("fact形式不正", 0) + 1
                 continue
             row, reason = convert_fact(article, i, fact)
             if row:
@@ -204,7 +265,14 @@ def main():
             else:
                 skipped[reason] = skipped.get(reason, 0) + 1
 
-    print(f"対象記事 {len(articles)}件 / 変換成功 {len(rows)}件 / スキップ {skipped}")
+    # SPEC 59: スキップ理由の内訳を標準出力に集計表示する。
+    # ワークフローが continue-on-error で0件でも成功扱いになるため、
+    # 変換0件は警告として分かる行を出す（終了コードは変えない）。
+    print(f"対象記事 {len(articles)}件 / 対象fact {total_facts}件 / 変換成功 {len(rows)}件 / スキップ {sum(skipped.values())}件")
+    for reason, count in sorted(skipped.items(), key=lambda kv: -kv[1]):
+        print(f"  スキップ内訳: {reason} {count}件")
+    if total_facts > 0 and not rows:
+        print(f"⚠️ 警告: 対象fact {total_facts}件あるのに変換成功0件です（knowledge_cardsへ1件も取り込まれません）。スキップ内訳を確認してください")
     if args.dry_run:
         for r in rows[:5]:
             print(json.dumps(r, ensure_ascii=False)[:300])

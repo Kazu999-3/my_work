@@ -9,15 +9,24 @@ import ChampionOptimizeModal from "./ChampionOptimizeModal";
 import LiteMarkdown from "@/components/LiteMarkdown";
 import KnowledgeCardStrip from "@/components/KnowledgeCardStrip";
 import {
+  aggregateBibleCards,
   applyKnowledgeCardFeedback,
   loadKnowledgeCardsFromStorage,
   fetchKnowledgeCardsCached,
   postKnowledgeCardFeedback,
   queryBibleCards,
   saveKnowledgeCardsToStorage,
+  type AggregatedKnowledgeCard,
   type KnowledgeCard,
+  type KnowledgeCardEvidence,
   type KnowledgeFeedbackType,
 } from "@/lib/knowledgeCard";
+
+function evidenceMap(
+  groups: AggregatedKnowledgeCard[]
+): Record<string, KnowledgeCardEvidence[]> {
+  return Object.fromEntries(groups.map((g) => [g.representative.id, g.evidence]));
+}
 
 // タブ3: 実戦バイブル ＆ 統合マスター戦術書
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -35,14 +44,31 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
   const [selectedSectionIdx, setSelectedSectionIdx] = useState<number | null>(null);
   const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
 
+  // SPEC 60: チャンピオン絞り込み＋active/demoted 取得（demoted を辞典で到達可能にする）
   useEffect(() => {
     setAllKnowledgeCards(loadKnowledgeCardsFromStorage());
-    fetchKnowledgeCardsCached().then(setAllKnowledgeCards);
+    let cancelled = false;
+    fetchKnowledgeCardsCached(selectedDetail.id, {
+      statuses: ['active', 'demoted'],
+    }).then((cards) => {
+      if (!cancelled) setAllKnowledgeCards(cards);
+    });
+    return () => { cancelled = true; };
   }, [selectedDetail.id]);
 
   const bibleKnowledge = useMemo(
     () => queryBibleCards(allKnowledgeCards, selectedDetail.id),
     [allKnowledgeCards, selectedDetail.id]
+  );
+
+  // SPEC 60: 表示時集約（B1）。代表カード＋根拠一覧で描画する
+  const bibleActiveGroups = useMemo(
+    () => aggregateBibleCards(bibleKnowledge.active),
+    [bibleKnowledge.active]
+  );
+  const bibleDemotedGroups = useMemo(
+    () => aggregateBibleCards(bibleKnowledge.demoted),
+    [bibleKnowledge.demoted]
   );
 
   const handleKnowledgeFeedback = (cardId: string, feedbackType: KnowledgeFeedbackType) => {
@@ -542,12 +568,32 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                   </div>
                 )}
 
-                {/* Knowledge Card（activeのみ表示・0件時は非表示） */}
+                {/* Knowledge Card（SPEC 60: 表示時集約。active表示・demoted折りたたみ・0件時は非表示） */}
                 <KnowledgeCardStrip
-                  title="📚 抽出済み Knowledge Card"
-                  cards={bibleKnowledge.active}
+                  title={
+                    bibleActiveGroups.length === bibleKnowledge.active.length
+                      ? "📚 抽出済み Knowledge Card"
+                      : `📚 抽出済み Knowledge Card（集約後${bibleActiveGroups.length}件 / 元${bibleKnowledge.active.length}件）`
+                  }
+                  cards={bibleActiveGroups.map((g) => g.representative)}
                   onFeedback={handleKnowledgeFeedback}
+                  evidenceByCardId={evidenceMap(bibleActiveGroups)}
                 />
+                {bibleDemotedGroups.length > 0 && (
+                  <details className="rounded-2xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5">
+                    <summary className="cursor-pointer text-xs font-bold text-zinc-400 hover:text-zinc-200 select-none">
+                      降格中 Knowledge Card（集約後{bibleDemotedGroups.length}件 / 元{bibleKnowledge.demoted.length}件）を開く
+                    </summary>
+                    <div className="pt-3">
+                      <KnowledgeCardStrip
+                        title="降格中（評価で昇格可能）"
+                        cards={bibleDemotedGroups.map((g) => g.representative)}
+                        onFeedback={handleKnowledgeFeedback}
+                        evidenceByCardId={evidenceMap(bibleDemotedGroups)}
+                      />
+                    </div>
+                  </details>
+                )}
 
                 {/* Markdown戦術バイブル全文 */}
                 {selectedDetail.bible?.rawMarkdown && (

@@ -1204,6 +1204,11 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
         "prompt_version": PROMPT_VERSION,
         "model": model,
         "video_type": extraction.get("video_type"),
+        # SPEC 59: ingest_knowledge_cards.convert_fact が role 必須・champion を
+        # subject フォールバックに使う。書かないと全 fact がスキップされカード0件になる。
+        # 取れなかった場合は null / "Unknown" のまま残し、推測で埋めない。
+        "role": extraction.get("role"),
+        "champion": article.get("champion"),
         "is_multi_champion": is_multi,
         "chunk_count": len(chunks),
         "transcript_chars": len(transcript or ""),
