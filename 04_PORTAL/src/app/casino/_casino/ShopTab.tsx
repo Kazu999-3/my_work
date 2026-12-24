@@ -19,7 +19,7 @@ export default function ShopTab({ shopMessage, handleBuyItem, inventory = [] }: 
                   <ShoppingBag size={20} />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black text-foreground">KTMショップ</h2>
+                  <h2 className="text-lg font-black text-foreground whitespace-nowrap">KTMショップ</h2>
                   <p className="text-xs text-muted-strong">貯めたコインで、宝くじ・スクラッチくじ・全損保険・激闘チケットと交換できます</p>
                 </div>
               </div>

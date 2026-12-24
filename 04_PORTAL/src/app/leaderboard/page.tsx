@@ -165,11 +165,11 @@ function LeaderboardContent() {
               <Trophy size={24} />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground dark:text-stone-100">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-base sm:text-lg font-black tracking-tight text-foreground dark:text-stone-100 min-w-0">
                   KTM 順位表 ＆ コミュニティ名簿
                 </h1>
-                <span className="px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/40 border border-primary-edge dark:border-primary-edge-strong text-primary-800 dark:text-primary-300 text-[10px] font-extrabold">
+                <span className="px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/40 border border-primary-edge dark:border-primary-edge-strong text-primary-800 dark:text-primary-300 text-[10px] font-extrabold whitespace-nowrap shrink-0">
                   コミュニティ
                 </span>
               </div>
@@ -521,7 +521,7 @@ function LeaderboardContent() {
             </div>
 
             {/* 5レーングリッド */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
               {ROLES.filter((role) => mobileRole === 'ALL' || mobileRole === role).map((role) => {
                 const rows = getSortedRows(data[role] || []);
                 return (
@@ -569,8 +569,8 @@ function LeaderboardContent() {
                                 <div className="text-xs sm:text-sm font-black text-foreground truncate group-hover:text-primary-700 transition">
                                   {player.name}
                                 </div>
-                                <div className="text-[10px] text-muted-strong font-medium flex items-center gap-1.5">
-                                  <span className="font-mono">{player.games}戦</span>
+                                <div className="text-[10px] text-muted-strong font-medium flex items-center gap-1.5 whitespace-nowrap">
+                                  <span className="font-mono whitespace-nowrap">{player.games}戦</span>
                                   <span className={`font-bold font-mono ${
                                     winRateNum >= 60 ? 'text-success-600' : winRateNum <= 40 ? 'text-danger-600' : 'text-muted'
                                   }`}>

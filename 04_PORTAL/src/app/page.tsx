@@ -48,10 +48,10 @@ export default function HomePage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Link
               href="/guide"
-              className="px-3.5 py-2 bg-surface-subtle hover:bg-surface-hover dark:bg-background text-foreground-subtle dark:text-stone-200 border border-border rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+              className="px-3.5 py-2 bg-surface-subtle hover:bg-surface-hover dark:bg-background text-foreground-subtle dark:text-stone-200 border border-border rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 text-success-600 dark:text-success-400" />
-              <span>利用ガイド</span>
+              <span className="whitespace-nowrap">利用ガイド</span>
             </Link>
           </div>
         </header>

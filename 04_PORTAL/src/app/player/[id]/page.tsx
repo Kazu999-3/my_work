@@ -954,8 +954,8 @@ export default function PlayerMyPage() {
           <div className="absolute inset-0 bg-gradient-to-r from-stone-900/92 via-stone-900/80 to-stone-800/55 z-0"></div>
           <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-br from-primary-500/20 to-primary-600/20 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
           
-          <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 md:gap-6">
-            <div className="flex items-center gap-4 sm:gap-5 min-w-0 w-full xl:w-auto">
+          <div className="relative z-10 flex flex-col 2xl:flex-row justify-between items-start 2xl:items-center gap-4 md:gap-6">
+            <div className="flex items-center gap-4 sm:gap-5 min-w-0 w-full 2xl:w-auto">
               <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-black border-2 border-black/15 shadow-md shrink-0">
                 {player.ign ? player.ign.charAt(0).toUpperCase() : player.name.charAt(0)}
               </div>
@@ -1026,7 +1026,7 @@ export default function PlayerMyPage() {
             </div>
 
             {/* Participation Status & Recent Form */}
-            <div className="bg-surface/70 border border-black/10 backdrop-blur-md rounded-2xl p-3 sm:p-4 w-full xl:w-auto flex items-center justify-between xl:justify-start gap-x-4 gap-y-3 sm:gap-6 shadow-xl flex-wrap shrink-0">
+            <div className="bg-surface/70 border border-black/10 backdrop-blur-md rounded-2xl p-3 sm:p-4 w-full 2xl:w-auto min-w-0 flex items-center justify-between 2xl:justify-start gap-x-4 gap-y-3 sm:gap-6 shadow-xl flex-wrap">
               <div className="space-y-1">
                 <div className="text-[10px] text-faint font-black tracking-wider uppercase">直近コンディション</div>
                 <div className="flex items-center gap-1.5">

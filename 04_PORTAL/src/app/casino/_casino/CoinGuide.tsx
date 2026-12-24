@@ -19,9 +19,9 @@ export default function CoinGuide() {
             🪙
           </div>
           <div>
-            <h3 className="text-sm md:text-base font-black text-foreground flex items-center gap-2">
-              <span>コインを自動で貯める 5つの方法</span>
-              <span className="text-[10px] font-bold text-muted bg-surface-subtle px-2 py-0.5 rounded-full border border-border">
+            <h3 className="text-sm md:text-base font-black text-foreground flex items-center gap-2 flex-wrap">
+              <span className="min-w-0">コインを自動で貯める 5つの方法</span>
+              <span className="text-[10px] font-bold text-muted bg-surface-subtle px-2 py-0.5 rounded-full border border-border whitespace-nowrap shrink-0">
                 {isOpen ? '▲ 閉じる' : '▼ 詳細ガイドを見る'}
               </span>
             </h3>
