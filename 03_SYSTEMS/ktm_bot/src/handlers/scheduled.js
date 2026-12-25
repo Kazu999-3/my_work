@@ -1,5 +1,5 @@
 import { CONFIG, getPortalUrl, getPilotUrl } from '../config.js';
-import { notifyAdminError } from '../utils/alert.js';
+import { notifyAdminError, notifyAdminNotice, normalizeAlertText } from '../utils/alert.js';
 import { fetchSupabase } from '../utils/supabase.js';
 import { sendEventUsersNotification, checkCustomStatusAt2000, runCombinedFollowupDmJob } from './jobs/eventNotify.js';
 import { cleanupStaleAdhocRecruitments } from './jobs/maintenance.js';
@@ -78,6 +78,83 @@ export function isCoachDailyWindow(jstClock) {
   return jstClock.hour === 5 && jstClock.minute >= 20 && jstClock.minute <= 29;
 }
 
+/**
+ * Pilot へ送る Bearer 鍵の選択（指示文47）。
+ * Pilot proxy.ts が受け付けるのは PILOT_SECRET_TOKEN / Pilot の CRON_SECRET /
+ * SUPABASE_SERVICE_ROLE_KEY。Cloudflare 側の CRON_SECRET は Portal 用の値で
+ * Pilot には無いため、後回しにする（先に選ぶと移設先で 401 になる）。
+ * 返すのは値と「環境変数名」だけ。名前は記録・アラートに出してよいが値は出さない。
+ */
+export function selectPilotBearerSecret(env) {
+  const candidates = [
+    'PILOT_SECRET_TOKEN',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'SUPABASE_KEY',
+    'CRON_SECRET',
+  ];
+  for (const name of candidates) {
+    const value = String(env?.[name] || '').trim();
+    if (value) return { secret: value, source: name };
+  }
+  return { secret: '', source: null };
+}
+
+/**
+ * 前日以前の coach_daily 実行記録から、同一エラーの連続日数（今日を含まない）を数える。
+ * 記録が読めない場合は null を返し、呼び出し側は抑制せずアラートする（見落とし防止）。
+ */
+export async function countCoachDailyErrorStreak(supabaseFetch, env, dayStartIso, errMsg) {
+  try {
+    const rows = await supabaseFetch(
+      env,
+      'bot_cron_runs',
+      `job=eq.coach_daily&started_at=lt.${encodeURIComponent(dayStartIso)}&select=status,detail,started_at&order=started_at.desc&limit=14`,
+      'GET'
+    );
+    if (!Array.isArray(rows)) return null;
+    const target = normalizeAlertText(errMsg);
+    let streak = 0;
+    for (const row of rows) {
+      if (row?.status !== 'error') break;
+      const prevError = row?.detail?.error || '';
+      // 記録側は "HTTP 401: ..." 形式、アラート側は "coach_daily failed: HTTP 401: ..." 形式。
+      // どちらで渡されても比べられるよう、接頭辞を落として正規化する。
+      const normalizedPrev = normalizeAlertText(String(prevError).replace(/^coach_daily failed:\s*/i, ''));
+      const normalizedTarget = target.replace(/^coach_daily failed:\s*/i, '');
+      if (normalizedPrev !== normalizedTarget) break;
+      streak += 1;
+    }
+    return streak;
+  } catch (e) {
+    console.warn('[Scheduled] coach_daily 継続判定の記録読み取りに失敗（抑制せず通知）:', e?.message || e);
+    return null;
+  }
+}
+
+/**
+ * 前回の coach_daily が失敗だったか（解消通知の判定用）。読めなければ null。
+ */
+export async function previousCoachDailyRun(supabaseFetch, env, dayStartIso) {
+  try {
+    const rows = await supabaseFetch(
+      env,
+      'bot_cron_runs',
+      `job=eq.coach_daily&started_at=lt.${encodeURIComponent(dayStartIso)}&select=status,detail,started_at&order=started_at.desc&limit=14`,
+      'GET'
+    );
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    let errorStreak = 0;
+    for (const row of rows) {
+      if (row?.status !== 'error') break;
+      errorStreak += 1;
+    }
+    return { status: rows[0]?.status ?? null, errorStreak };
+  } catch (e) {
+    console.warn('[Scheduled] coach_daily 前回記録の読み取りに失敗:', e?.message || e);
+    return null;
+  }
+}
+
 async function recordCronRunWith(supabaseFetch, env, row, id = null) {
   try {
     if (id) {
@@ -110,6 +187,7 @@ export async function runCoachDailyJob(env, options = {}) {
     fetchImpl = fetch,
     supabaseFetch = fetchSupabase,
     notifyError = notifyAdminError,
+    notifyNotice = notifyAdminNotice,
     timeoutMs = COACH_DAILY_TIMEOUT_MS,
   } = options;
 
@@ -120,6 +198,7 @@ export async function runCoachDailyJob(env, options = {}) {
 
   const startedAtMs = Date.now();
   let runId = null;
+  let secretSource = null;
 
   try {
     // 二重実行防止: 当日（JST 00:00以降）の coach_daily レコードが既にあればスキップ
@@ -153,14 +232,11 @@ export async function runCoachDailyJob(env, options = {}) {
     }
 
     // 2026-12-24: 裏方API移設により、送信先を 04_PORTAL から 05_PILOT へ移行
+    // 2026-12-26: 鍵は Pilot が受け付ける順で選ぶ（Portal用 CRON_SECRET を先に選ぶと 401。指示文47）
     const endpoint = `${getPilotUrl(env)}/api/cron/soloq-coach`;
-    const secret = (
-      env?.PILOT_SECRET_TOKEN ||
-      env?.CRON_SECRET ||
-      env?.SUPABASE_SERVICE_ROLE_KEY ||
-      env?.SUPABASE_KEY ||
-      ''
-    ).trim();
+    const selected = selectPilotBearerSecret(env);
+    const secret = selected.secret;
+    secretSource = selected.source;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -194,6 +270,7 @@ export async function runCoachDailyJob(env, options = {}) {
         jstDate: jst.dateStr,
         jstTime: jst.timeStr,
         durationMs,
+        secretSource,
         response: parsedBody,
       };
       if (recordRun) {
@@ -203,6 +280,17 @@ export async function runCoachDailyJob(env, options = {}) {
           { status: 'success', finished_at: new Date().toISOString(), detail },
           runId
         );
+      }
+      // 前回まで失敗が続いていたら解消を1回だけ知らせる（指示文47）
+      const previous = await previousCoachDailyRun(supabaseFetch, env, jst.dayStartIso);
+      if (previous?.status === 'error' && previous.errorStreak > 0) {
+        await notifyNotice(
+          env,
+          'coach_daily が解消しました',
+          `SoloQ Coach Daily（Pilot /api/cron/soloq-coach）が成功しました。前回まで ${previous.errorStreak} 日連続で失敗していました。`,
+          { action: 'coach_daily', streakDays: previous.errorStreak }
+        ).catch(() => {});
+        detail.recoveredFromStreakDays = previous.errorStreak;
       }
       return { action: 'success', ...detail };
     }
@@ -215,8 +303,17 @@ export async function runCoachDailyJob(env, options = {}) {
       jstTime: jst.timeStr,
       durationMs,
       secretConfigured: Boolean(secret),
+      secretSource,
       error: errMsg.slice(0, 500),
     };
+    // 同一エラーの継続中は毎日アラートしない。初回と7日ごとのみ通知（指示文47）
+    const streakBefore = skipDedupe
+      ? 0
+      : await countCoachDailyErrorStreak(supabaseFetch, env, jst.dayStartIso, errMsg);
+    const streakDays = streakBefore === null ? 1 : streakBefore + 1;
+    detail.streakDays = streakDays;
+    const shouldAlert = streakBefore === null || streakDays === 1 || streakDays % 7 === 0;
+    if (!shouldAlert) detail.alertSuppressed = 'same_error_streak';
     if (recordRun) {
       await recordCronRunWith(
         supabaseFetch,
@@ -225,11 +322,13 @@ export async function runCoachDailyJob(env, options = {}) {
         runId
       );
     }
-    await notifyError(
-      env,
-      new Error(`coach_daily failed: ${errMsg}`),
-      { action: 'coach_daily', httpStatus: res.status, jstDate: jst.dateStr, jstTime: jst.timeStr }
-    ).catch(() => {});
+    if (shouldAlert) {
+      await notifyError(
+        env,
+        new Error(`coach_daily failed: ${errMsg}`),
+        { action: 'coach_daily', httpStatus: res.status, jstDate: jst.dateStr, jstTime: jst.timeStr, secretSource, streakDays }
+      ).catch(() => {});
+    }
     return { action: 'error', ...detail };
   } catch (err) {
     const durationMs = Date.now() - startedAtMs;
@@ -242,11 +341,18 @@ export async function runCoachDailyJob(env, options = {}) {
       jstDate: jst.dateStr,
       jstTime: jst.timeStr,
       durationMs,
-      secretConfigured: Boolean(
-        env?.PILOT_SECRET_TOKEN || env?.CRON_SECRET || env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_KEY
-      ),
+      secretConfigured: Boolean(selectPilotBearerSecret(env).secret),
+      secretSource,
       error: errMsg.slice(0, 500),
     };
+    // 同一エラーの継続中は毎日アラートしない。初回と7日ごとのみ通知（指示文47）
+    const streakBefore = skipDedupe
+      ? 0
+      : await countCoachDailyErrorStreak(supabaseFetch, env, jst.dayStartIso, errMsg);
+    const streakDays = streakBefore === null ? 1 : streakBefore + 1;
+    detail.streakDays = streakDays;
+    const shouldAlert = streakBefore === null || streakDays === 1 || streakDays % 7 === 0;
+    if (!shouldAlert) detail.alertSuppressed = 'same_error_streak';
     if (recordRun) {
       if (runId) {
         await recordCronRunWith(
@@ -267,11 +373,13 @@ export async function runCoachDailyJob(env, options = {}) {
         });
       }
     }
-    await notifyError(
-      env,
-      err,
-      { action: 'coach_daily', jstDate: jst.dateStr, jstTime: jst.timeStr }
-    ).catch(() => {});
+    if (shouldAlert) {
+      await notifyError(
+        env,
+        new Error(`coach_daily failed: ${errMsg}`, { cause: err }),
+        { action: 'coach_daily', jstDate: jst.dateStr, jstTime: jst.timeStr, secretSource, streakDays }
+      ).catch(() => {});
+    }
     return { action: 'error', ...detail };
   }
 }

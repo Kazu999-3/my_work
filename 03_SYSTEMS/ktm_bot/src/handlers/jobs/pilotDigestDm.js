@@ -558,6 +558,12 @@ export async function runPilotDigestDmJob(env, options = {}) {
       ? `Pilot /api/digest timed out after ${timeoutMs}ms`
       : String(err?.message || err);
 
+    // 再試行で回復しうる失敗は最終再試行枠（08:55以降）までアラートしない。
+    // 設定不備は再試行で直らないため即アラート（指示文47）。
+    const isConfigError = /PILOT_DIGEST_SECRET|DISCORD_TOKEN/.test(errMsg) && /未設定/.test(errMsg);
+    const isFinalRetryWindow = jst.hour === 8 && jst.minute >= 55;
+    const shouldAlert = isConfigError || isFinalRetryWindow || ignoreWindow;
+
     const detail = {
       jstDate: jst.dateStr,
       jstTime: jst.timeStr,
@@ -565,6 +571,7 @@ export async function runPilotDigestDmJob(env, options = {}) {
       durationMs,
       secretConfigured: Boolean(env?.PILOT_DIGEST_SECRET),
       error: errMsg.slice(0, 500),
+      ...(shouldAlert ? {} : { alertSuppressed: 'retry_pending' }),
     };
 
     if (recordRun) {
@@ -588,11 +595,14 @@ export async function runPilotDigestDmJob(env, options = {}) {
       }
     }
 
-    await notifyError(
-      env,
-      err,
-      { action: 'pilot_digest_dm', jstDate: jst.dateStr, jstTime: jst.timeStr, digestDate }
-    ).catch(() => {});
+    if (shouldAlert) {
+      // 生の AbortError（"The operation was aborted"）ではなく意味のある文面で通知する
+      await notifyError(
+        env,
+        new Error(`pilot_digest_dm failed: ${errMsg}`, { cause: err }),
+        { action: 'pilot_digest_dm', jstDate: jst.dateStr, jstTime: jst.timeStr, digestDate }
+      ).catch(() => {});
+    }
 
     return { action: 'error', ...detail };
   }

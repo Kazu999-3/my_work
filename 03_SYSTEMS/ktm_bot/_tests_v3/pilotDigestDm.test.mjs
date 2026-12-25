@@ -225,7 +225,7 @@ test('0件日は「◯月◯日のパイロット新着はありません」の1
   assert.equal(sentBodies[0].content, '12月4日のパイロット新着はありません');
 });
 
-test('取得失敗時は error を記録して管理者通知し、JST 09:00 前なら次の回で再試行できる', async () => {
+test('取得失敗時は error を記録し（再試行枠内はアラート抑制・指示文47）、JST 09:00 前なら次の回で再試行できる', async () => {
   const cronRows = [];
   const notifyCalls = [];
   let attempt = 0;
@@ -277,7 +277,9 @@ test('取得失敗時は error を記録して管理者通知し、JST 09:00 前
     notifyError: async (...args) => notifyCalls.push(args),
   });
   assert.equal(res1.action, 'error');
-  assert.equal(notifyCalls.length, 1);
+  // 指示文47: 再試行で回復しうる失敗は最終枠までアラートしない
+  assert.equal(res1.alertSuppressed, 'retry_pending');
+  assert.equal(notifyCalls.length, 0);
   assert.equal(cronRows[0].status, 'error');
 
   // 2回目（JST 06:05）: error のみなので再試行が走り成功

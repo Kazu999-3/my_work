@@ -196,7 +196,7 @@ flowchart LR
 | **`weekly_recruit`** | 毎週水曜 12:00〜12:09 | `bot_cron_runs` 当日 `running`/`success` 1回（`error` 時は次ティック再試行） | 前回定期カード（月曜締切/20:00中止済み含む）物理削除・DB `closed` 化・期限切れ都度募集掃除・今週の土曜/日曜カード2枚独立投稿・トピック更新・初中級仮押さえ同期（`LOWBAND_CHAT_CHANNEL_ID` 未設定時はスキップ） |
 | **`event_notify`** | 毎週金曜 19:00〜19:09<br/>毎週土日 17:00〜17:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 残り枠お知らせ投稿（土曜中初級不足時は「🎯 誘ってほしい」ロールへ週1回メンション）・旧リマインドメッセージ自浄・トピック更新 |
 | **`check_2000`** | 毎週土日 20:00〜20:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 当日分の開催可否判定（開催確定 / 第2戦確定 / 観戦枠依頼 / 助っ人急募 / 中止＋カード締切）、合同卓繰上・上の帯NG見送り個別DM、開催確定時の LoL ID 再描画 |
-| **`coach_daily`** | 毎日 05:20〜05:29 | `bot_cron_runs` 当日1回 | **Pilot** `GET /api/cron/soloq-coach`（`Bearer <PILOT_SECRET_TOKEN \| CRON_SECRET \| SUPABASE_SERVICE_ROLE_KEY>`、270秒タイムアウト。2026-12-24 04→05 移設済み） |
+| **`coach_daily`** | 毎日 05:20〜05:29 | `bot_cron_runs` 当日1回 | **Pilot** `GET /api/cron/soloq-coach`（`Bearer <PILOT_SECRET_TOKEN \| SUPABASE_SERVICE_ROLE_KEY \| SUPABASE_KEY \| CRON_SECRET>`、270秒タイムアウト。2026-12-24 04→05 移設済み） |
 | **`pilot_digest_dm`** | 毎日 06:00〜08:59 | 当日 `success` 済スキップ / `running` 3分ロック（失敗時は09:00まで再試行） | Pilot `GET /api/digest?date=昨日`（`x-digest-secret`）取得 → オーナー（`CONFIG.ADMIN_ID`）へDM配信 |
 | **`health_report_dispatch`** | 毎日 06:25〜06:34 | `bot_cron_runs` 当日1回 | GitHub Actions `health-report.yml` を `workflow_dispatch` 起動（30秒タイムアウト） |
 | **`portal_onboarding_dispatch`** | 毎日 20:00〜20:09 | `bot_cron_runs` 当日1回 | GitHub Actions `portal-weekly-crons.yml`（`job: onboarding-daily`）起動（30秒タイムアウト） |
@@ -411,7 +411,7 @@ flowchart LR
 | **Portal** | `/api/mentorship/matchmaker` | `POST` | `X-Bot-Secret` | `secret_match_*` ボタン | シークレットお見合い便の承諾/見送り回答 |
 | **Portal** | `/api/onboarding/process-intro` | `POST` | `X-Bot-Secret` | `src/handlers/jobs/introWatcher.js`（未処理検知時のみ） | `#📝自己紹介` の名簿登録・ロール付与・個別案内チャンネル開通（45秒タイムアウト） |
 | **Portal** | `/api/bot/member-channel-message` | `POST` | `X-Bot-Secret`（厳格） | `src/handlers/buttons/recruitCard.js`（初参加者設定案内） | 本人の個別案内チャンネルへメンション付き送信（旧DMから移行） |
-| **Pilot** | `/api/cron/soloq-coach` | `GET` | `Authorization: Bearer <PILOT_SECRET_TOKEN \| CRON_SECRET \| SERVICE_ROLE_KEY>` | `runCoachDailyJob`（毎日 05:20〜05:29 相乗り） | SoloQ Coach Daily 実行（270秒タイムアウト。2026-12-24 04_PORTAL から 05_PILOT へ移設） |
+| **Pilot** | `/api/cron/soloq-coach` | `GET` | `Authorization: Bearer <PILOT_SECRET_TOKEN \| SUPABASE_SERVICE_ROLE_KEY \| SUPABASE_KEY \| CRON_SECRET>` | `runCoachDailyJob`（毎日 05:20〜05:29 相乗り） | SoloQ Coach Daily 実行（270秒タイムアウト。2026-12-24 04_PORTAL から 05_PILOT へ移設） |
 | **Portal** | `/api/admin/fix-match`<br>`/api/admin/adjust-mmr`<br>`/api/admin/init-mmr`<br>`/api/riot/sync-ranks` | `POST` | `X-Bot-Secret` | `src/handlers/buttons/adminQuickActions.js`, `src/handlers/modals.js` | 管理者クイック操作（※`/api/admin/*` は Portal `src/proxy.ts` で `X-Bot-Secret` 非許可のため要精査。第8章参照） |
 | **Pilot** | `/api/digest?date=YYYY-MM-DD` | `GET` | `x-digest-secret: <PILOT_DIGEST_SECRET>` | `runPilotDigestDmJob`（毎日 06:00〜08:59 相乗り） | 前日分の Pilot 新着ダイジェスト取得（65秒タイムアウト）。保存済みを優先取得、未生成時のみシークレット一致で生成→`daily_digests` 永続化 |
 | **GitHub** | `/repos/Kazu999-3/my_work/actions/workflows/<file>/dispatches` | `POST` | `Authorization: Bearer <GITHUB_ACTIONS_TOKEN>` | `runAllGitHubDispatchJobs`（`*/5` 相乗り） | `health-report.yml` および `portal-weekly-crons.yml` 4ジョブの定刻起動（HTTP 204 成功判定、30秒タイムアウト） |
@@ -527,7 +527,7 @@ sequenceDiagram
 | `SUPABASE_SERVICE_ROLE_KEY` *(旧 `SUPABASE_KEY` フォールバック)* | **必須** | Supabase RLS バイパス読み書き |
 | `BOT_TRIGGER_KEY` | **必須** | `/trigger-scheduled` ほか全管理HTTPエンドポイントの認証鍵 |
 | `PORTAL_BOT_SECRET` | **必須** | Bot → Portal API の `X-Bot-Secret` 認証 |
-| `CRON_SECRET` | **必須** | `coach_daily` → Portal `/api/cron/soloq-coach` の `Authorization: Bearer` 認証 |
+| `CRON_SECRET` | 任意 | Portal 用の値。Pilot には無いため `coach_daily` の鍵としては最後の候補（指示文47）。`PILOT_SECRET_TOKEN` も任意で、置けば最優先される |
 | `PILOT_DIGEST_SECRET` | **必須** | `pilot_digest_dm` → Pilot `/api/digest` の `x-digest-secret` 認証 |
 | `GITHUB_ACTIONS_TOKEN` | **必須** | `*/5` 相乗りからの GitHub Actions `workflow_dispatch` 5ジョブ起動 |
 | `ADMIN_DISCORD_IDS` | 推奨 | 日常運用モデレーターの Discord ID（カンマ区切り） |
@@ -574,6 +574,12 @@ sequenceDiagram
     - 削除: Web Push `notify-recruit`（Portal `/api/push/notify-recruit` とBot側の空振り呼び出し4箇所）、ランク昇格祝賀（Portal `sendRankUpgradeNotification` スタブと呼び出し3箇所。昇格検知・ロール付与は現役のため残す）、先輩スカウト（Portal `notifySeniorScout`・`findBestSeniorMentor` とガイド案内文）、師弟チェックイン（Portal `/api/mentorship/checkin` 410スタブ）。
     - lowbandPoll（初中級仮押さえ）は同日の削除後、2026-12-25に本人指示で復元した（`src/handlers/lowbandPoll.js`・ボタン振り分け・水曜自動連動・`LOWBAND_CHAT_CHANNEL_ID` 設定・テスト・TODO項目）。投稿先チャンネル・投稿タイミング・文面など詳細は本人が決めるため、決定までは `LOWBAND_CHAT_CHANNEL_ID` 未設定のままとして自動投稿を開始しない。
     - 都度募集の初回投稿3経路（入口パネル・プリセット／モーダル経由の `recruitEntryPanel.js`、クイック即募集 `adminQuickActions.js`、`/recruit` スラッシュ `commands.js`）は `allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] }` を明示する。Interaction応答は未指定だとロールメンションがパースされず鳴らないためで、メモ欄の `@everyone` 誤爆封じも兼ねる。
+
+12. **例外アラート・健康診断は「初回は届く／継続中は静か／解消したら分かる」（2026-12-26確定、指示文47）**
+    - `coach_daily` の Bearer 鍵は Pilot が受け付ける順（`PILOT_SECRET_TOKEN` → `SUPABASE_SERVICE_ROLE_KEY` → `SUPABASE_KEY` → `CRON_SECRET`）で選ぶ。Cloudflare の `CRON_SECRET` は Portal 用で Pilot に無く、先に選ぶと移設先で 401 になる（2026-12-25・26 実測）。使った鍵の名前（値ではない）を記録とアラートに残す。
+    - 日次ジョブの同一エラー継続は `bot_cron_runs` の記録で判定し、初回と7日ごとのみアラート、解消時に解消通知を1回送る。30分クールダウン（決定事項10）は日次ジョブに効かないため、この継続判定が補う。アラート経路全体への DB 依存は持ち込まない。
+    - 再試行前提のジョブ（ダイジェストDM）は、最終再試行枠の失敗か設定不備でのみアラートする。生の `AbortError` ではなく意味のある文面で通知する。
+    - 健康診断の DB容量注意は「85%以上／70%初超え／上限到達まで30日未満」のときだけ。70〜85%の継続日は正常扱いで、増加ペース・到達見込み・上位テーブルを本文に出す。
 
 ---
 

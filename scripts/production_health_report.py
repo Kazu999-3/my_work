@@ -427,6 +427,56 @@ def check_pg_cron(r: Report, cur):
         r.add(OK, "DBの定期実行（pg_cron）", f"{len(EXPECTED_CRON_JOBS)}本とも稼働・直近の呼び出し {total_http}件すべて正常")
 
 
+def db_size_status(pct, prev_pct, days_to_limit):
+    """DB容量の判定（指示文47）。
+
+    70%を超えた日から毎日注意にすると見出しが形骸化するため、
+    注意は「85%以上」「70%を初めて超えた日」「上限到達まで30日未満」のときだけ。
+    70〜85%の継続日は正常扱い（数値とペースは本文に毎日出す）。
+    異常（90%以上）は従来どおり毎日。
+    """
+    if pct >= 90:
+        return FAIL
+    if pct >= 85:
+        return WARN
+    if pct >= 70 and (prev_pct is None or prev_pct < 70):
+        return WARN
+    if days_to_limit is not None and days_to_limit < 30:
+        return WARN
+    return OK
+
+
+def db_growth_pace(past_entries, today_str, size_mb):
+    """履歴から増加ペース（MB/日）と上限到達までの日数を出す。
+
+    直近14日に最も近い過去記録を基準にし、3日未満の間隔では推定しない。
+    戻り値: (pace_mb_per_day or None, days_to_limit or None)
+    """
+    if not past_entries:
+        return None, None
+    today = datetime.strptime(today_str, "%Y-%m-%d").date()
+    best = None
+    for entry in past_entries:
+        try:
+            d = datetime.strptime(str(entry["date"]), "%Y-%m-%d").date()
+        except (ValueError, KeyError):
+            continue
+        span = (today - d).days
+        if span < 3:
+            continue
+        # 14日に近いものを優先（同点なら古い方）
+        score = abs(span - 14)
+        if best is None or score < best[0]:
+            best = (score, span, float(entry["size_mb"]))
+    if best is None:
+        return None, None
+    _, span, past_size = best
+    pace = (size_mb - past_size) / span
+    if pace <= 0:
+        return pace, None
+    return pace, (DB_LIMIT_MB - size_mb) / pace
+
+
 def check_db_size(r: Report, cur, dry_run: bool = False):
     raw_size = q1(cur, "select pg_database_size(current_database()) / 1048576.0")[0]
     raw_rev = q1(cur, "select pg_total_relation_size('public.knowledge_revisions') / 1048576.0")[0]
@@ -452,13 +502,43 @@ def check_db_size(r: Report, cur, dry_run: bool = False):
     past_entries.sort(key=lambda x: x["date"])
 
     diff_str = ""
+    prev_pct = None
     if past_entries:
         last = past_entries[-1]
         diff_size = size_mb - float(last.get("size_mb", 0.0))
         diff_str = f" / 前日比 {diff_size:+.1f}MB"
+        prev_pct = float(last.get("size_mb", 0.0)) / DB_LIMIT_MB * 100
 
-    status = FAIL if pct >= 90 else WARN if pct >= 70 else OK
-    r.add(status, "DB容量", f"{size_mb:.0f}MB / {DB_LIMIT_MB}MB（{pct:.0f}%{diff_str}）・うち変更履歴 {rev_mb:.0f}MB")
+    pace, days_to_limit = db_growth_pace(past_entries, today_str, size_mb)
+    pace_str = ""
+    if pace is not None:
+        pace_str = f"・増加ペース {pace:+.1f}MB/日"
+        if days_to_limit is not None:
+            pace_str += f"・上限到達まで約{days_to_limit:.0f}日"
+
+    status = db_size_status(pct, prev_pct, days_to_limit)
+    # 70〜85%の継続日は見出しを注意にしない代わりに、継続中であることを本文に明記する
+    continuing_str = "（注意継続中）" if pct >= 70 and status == OK else ""
+
+    top_tables_str = ""
+    if pct >= 70:
+        try:
+            cur.execute("""
+                select relname, pg_total_relation_size(oid) / 1048576.0
+                from pg_class
+                where relkind = 'r' and relnamespace = 'public'::regnamespace
+                order by pg_total_relation_size(oid) desc
+                limit 5
+            """)
+            rows = cur.fetchall()
+            if rows:
+                top_tables_str = "・上位: " + "、".join(
+                    f"{name} {float(mb):.0f}MB" for name, mb in rows
+                )
+        except Exception:
+            top_tables_str = ""
+
+    r.add(status, "DB容量", f"{size_mb:.0f}MB / {DB_LIMIT_MB}MB（{pct:.0f}%{diff_str}）{continuing_str}・うち変更履歴 {rev_mb:.0f}MB{pace_str}{top_tables_str}")
 
     if not dry_run:
         new_history = [h for h in history if isinstance(h, dict) and h.get("date") != today_str]

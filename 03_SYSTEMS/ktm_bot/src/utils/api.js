@@ -22,6 +22,8 @@ export async function fetchWithRetry(url, options = {}, retries = 3, baseDelayMs
       }
       return res; // 成功 or 4xx(リトライ不要)
     } catch (e) {
+      // 呼び出し側の signal が abort 済みなら、同じ signal での再試行は即 abort して無意味（指示文47）
+      if (options.signal?.aborted) throw e;
       // ネットワーク例外・タイムアウト → 少し待って再試行
       if (attempt < retries - 1) { await new Promise(r => setTimeout(r, baseDelayMs * (attempt + 1))); continue; }
       throw e;

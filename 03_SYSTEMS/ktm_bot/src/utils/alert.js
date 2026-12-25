@@ -175,6 +175,20 @@ export async function notifyAdminError(env, error, context = {}) {
   if (context.userId) {
     fields.push({ name: '👤 実行ユーザー', value: `<@${context.userId}> (\`${context.userId}\`)`, inline: true });
   }
+  if (context.action) {
+    fields.push({ name: '🧭 発生箇所', value: `\`${context.action}\``, inline: true });
+  }
+  // 鍵の「名前」だけを出す（値は絶対に出さない）。401 の原因特定用（指示文47）
+  if (context.secretSource) {
+    fields.push({ name: '🔑 使用した鍵', value: `\`${context.secretSource}\``, inline: true });
+  }
+  if (Number(context.streakDays) > 1) {
+    fields.push({
+      name: '📅 継続日数',
+      value: `同一エラーが ${context.streakDays} 日連続しています（継続中は7日ごとに再通知）`,
+      inline: false,
+    });
+  }
   if (suppressedToReport > 0) {
     fields.push({
       name: '🔕 抑制件数',
@@ -211,6 +225,38 @@ export async function notifyAdminError(env, error, context = {}) {
   }
 
   return suppressedToReport > 0 ? { ...result, suppressedCount: suppressedToReport } : result;
+}
+
+/**
+ * 解消・回復などの「良い知らせ」を管理者チャンネルへ送る（指示文47）。
+ * 継続抑制で静かになった障害が直ったことを知らせるためのもので、
+ * クールダウンや印付けは行わない（呼び出し側が1回だけ送る前提）。
+ */
+export async function notifyAdminNotice(env, title, message, context = {}) {
+  const timestamp = new Date().toISOString();
+  const fields = [
+    { name: '⏰ 時刻', value: `<t:${Math.floor(Date.now() / 1000)}:F>`, inline: true },
+  ];
+  if (context.action) {
+    fields.push({ name: '🧭 対象', value: `\`${context.action}\``, inline: true });
+  }
+  if (Number(context.streakDays) > 0) {
+    fields.push({
+      name: '📅 継続していた日数',
+      value: `${context.streakDays} 日`,
+      inline: true,
+    });
+  }
+  const embed = {
+    title: `✅ 【KTM Bot】${title}`,
+    description: String(message || '').slice(0, 2000),
+    color: 0x2ecc71, // 緑色
+    fields,
+    footer: { text: `KTM Bot SRE Watcher | env: ${env?.ENVIRONMENT || 'production'}` },
+    timestamp,
+  };
+  console.log('[ADMIN_NOTICE]', JSON.stringify({ timestamp, title, message, context }));
+  return deliverAdminAlert(env, embed);
 }
 
 // ⚠️ 2026-09-29: 配送結果を返すようにした。
