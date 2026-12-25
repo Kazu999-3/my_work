@@ -80,7 +80,7 @@ function truncateText(text, maxLen) {
 }
 
 /**
- * アイテム一覧を「注目（featured・件数上限なし）」と「その他（other）」に振り分ける。
+ * アイテム一覧を「注目（featured・最大5本）」と「その他（other）」に振り分ける。
  * priority 未付与の旧ペイロードでも全件を注目として安全にフォールバックする。
  */
 export function splitDigestItems(items) {
@@ -173,15 +173,35 @@ function extractOneLiner(item) {
 }
 
 /**
- * レーン／チャンピオンの短縮ラベルを組み立てる
+ * レーン／チャンピオン／対面の短縮ラベルを組み立てる
  */
 function formatItemTag(item) {
   const lane = String(item?.lane || '').trim();
   const champ = String(item?.champion || '').trim();
-  if (lane && champ) return `${lane} / ${champ}`;
+  const enemy = String(item?.enemy_champion || '').trim();
+  const champLabel = champ && enemy ? `${champ} vs ${enemy}` : champ;
+  if (lane && champLabel) return `${lane} / ${champLabel}`;
   if (lane) return lane;
-  if (champ) return champ;
+  if (champLabel) return champLabel;
   return '';
+}
+
+/**
+ * 出典メタ（チャンネル名・投稿日・解析経路）の短縮ラベルを組み立てる。
+ * 取れていない項目は出さない（SPEC 50 改善 2026-12-25）。
+ */
+export function formatSourceMeta(item) {
+  const parts = [];
+  const channel = String(item?.channel_name || '').trim();
+  if (channel) parts.push(truncateText(channel, 40));
+  const published = String(item?.published_at || '').trim();
+  if (published) {
+    const m = published.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    parts.push(m ? `投稿${Number(m[2])}月${Number(m[3])}日` : `投稿${truncateText(published, 20)}`);
+  }
+  const origin = String(item?.origin_label || '').trim();
+  if (origin) parts.push(origin);
+  return parts.join(' ｜ ');
 }
 
 /**
@@ -204,7 +224,9 @@ export function buildDigestHeaderMessage(payload, fallbackDateStr) {
     parts.push(featured.length > 0 ? `その他${other.length}本` : `新着${other.length}本`);
   }
   const mergeSuffix = merged > 0 ? `（重複統合${merged}本）` : '';
-  return `パイロット新着 ${dateLabel} — ${parts.join('・')}${mergeSuffix}`;
+  const knownOmitted = Number.isFinite(Number(meta.known_omitted)) ? Number(meta.known_omitted) : 0;
+  const knownSuffix = knownOmitted > 0 ? `（既出${knownOmitted}本除外）` : '';
+  return `パイロット新着 ${dateLabel} — ${parts.join('・')}${mergeSuffix}${knownSuffix}`;
 }
 
 /**
@@ -222,11 +244,20 @@ export function buildDigestItemEmbed(item) {
   if (item?.source_url) {
     links.push(`[元動画を開く](${item.source_url})`);
   }
+  // facts の該当時刻リンク（最大3件）
+  const evidenceLinks = Array.isArray(item?.evidence_links) ? item.evidence_links.slice(0, 3) : [];
+  for (const ev of evidenceLinks) {
+    if (ev?.url && ev?.ts) links.push(`[▶ ${ev.ts}](${ev.url})`);
+  }
 
+  const featuredReason = String(item?.featured_reason || '').trim();
   const gist = truncateText(item?.gist || '（要点なし）', 3600);
+  const description = featuredReason
+    ? truncateText(`⭐ なぜ注目: ${featuredReason}\n${gist}`, 3600)
+    : gist;
   const embed = {
     title: truncateText(titleWithMerge, 256),
-    description: gist,
+    description,
     color: 0x2dd4bf,
   };
 
@@ -243,8 +274,12 @@ export function buildDigestItemEmbed(item) {
     ];
   }
   const tag = formatItemTag(item);
+  const sourceMeta = formatSourceMeta(item);
+  const footerParts = ['🔥 注目'];
+  if (tag) footerParts.push(truncateText(tag, 60));
+  if (sourceMeta) footerParts.push(sourceMeta);
   embed.footer = {
-    text: tag ? `🔥 注目 ｜ ${truncateText(tag, 90)}` : '🔥 注目',
+    text: truncateText(footerParts.join(' ｜ '), 180),
   };
 
   return embed;
@@ -269,8 +304,10 @@ export function buildOtherItemsEmbeds(otherItems) {
     if (item?.article_url) links.push(`[記事](${item.article_url})`);
     if (item?.source_url) links.push(`[動画](${item.source_url})`);
     const linkPart = links.length > 0 ? `（${links.join('｜')}）` : '';
+    const sourceMeta = formatSourceMeta(item);
+    const sourcePart = sourceMeta ? `［${sourceMeta}］` : '';
 
-    return `・${prefix}**${title}**${mergeNote}\n　${oneLiner} ${linkPart}`.trimEnd();
+    return `・${prefix}**${title}**${mergeNote}\n　${oneLiner} ${linkPart}${sourcePart}`.trimEnd();
   });
 
   const chunks = [];
@@ -481,7 +518,7 @@ export async function runPilotDigestDmJob(env, options = {}) {
     const headerContent = buildDigestHeaderMessage(payload, digestDate);
     await postDmMessage(env, dmChannelId, { content: headerContent }, fetchImpl);
 
-    // 2. 注目（featured・件数上限なし）は複数枚を1通（最大5枚・合計5,500字以内）にまとめて送信
+    // 2. 注目（featured・最大5本）は複数枚を1通（最大5枚・合計5,500字以内）にまとめて送信
     const { featured, other } = splitDigestItems(items);
     const featuredBatches = chunkFeaturedEmbeds(featured.map((item) => buildDigestItemEmbed(item)));
     for (const embeds of featuredBatches) {

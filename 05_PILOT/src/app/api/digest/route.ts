@@ -6,6 +6,8 @@ import {
   getJstDayUtcRange,
   getJstYesterdayDateString,
   isValidDateString,
+  NOVELTY_LOOKBACK_DAYS,
+  type PastDigestItemSummary,
   type PersonalKnowledgeDigestRow,
 } from '@/lib/dailyDigest';
 
@@ -71,10 +73,13 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. 対象日（JST暦日）の personal_knowledge を全件取得してダイジェスト生成
+    //    SPEC 50 改善（2026-12-25）: analysis_meta（facts）と author も取得する
     const { startIso, endIso } = getJstDayUtcRange(date);
     const { data: rows, error: pkErr } = await supabase
       .from('personal_knowledge')
-      .select('id, title, content, champion, source_url, tags, genre, created_at, reanalysis_of, review_status')
+      .select(
+        'id, title, content, champion, source_url, tags, genre, created_at, reanalysis_of, review_status, analysis_meta, author',
+      )
       .gte('created_at', startIso)
       .lt('created_at', endIso)
       .order('created_at', { ascending: true })
@@ -85,7 +90,66 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: `対象記事の取得に失敗しました: ${pkErr.message}` }, { status: 500 });
     }
 
-    const payload = await generateDailyDigest(date, (rows || []) as PersonalKnowledgeDigestRow[]);
+    const digestRows = (rows || []) as PersonalKnowledgeDigestRow[];
+
+    // 3a. 出典メタ補完: youtube_queue からチャンネル名・投稿日を引く（失敗しても生成は続ける）
+    const sourceUrls = Array.from(
+      new Set(digestRows.map((r) => (r.source_url || '').trim()).filter((u) => /^https?:\/\//i.test(u))),
+    );
+    if (sourceUrls.length > 0) {
+      const { data: queueRows, error: queueErr } = await supabase
+        .from('youtube_queue')
+        .select('url, channel_name, published_at')
+        .in('url', sourceUrls);
+      if (queueErr) {
+        console.error('[api/digest] youtube_queue lookup error:', queueErr.message);
+      } else if (Array.isArray(queueRows)) {
+        const byUrl = new Map<string, { channel_name?: string | null; published_at?: string | null }>();
+        for (const q of queueRows as Array<{ url?: string; channel_name?: string | null; published_at?: string | null }>) {
+          if (q?.url) byUrl.set(q.url, q);
+        }
+        for (const row of digestRows) {
+          const hit = byUrl.get((row.source_url || '').trim());
+          if (hit) {
+            row.channel_name = hit.channel_name || null;
+            row.published_at = hit.published_at || null;
+          }
+        }
+      }
+    }
+
+    // 3b. 新規性判定用に直近14日分の保存済みダイジェスト項目を集める（失敗しても生成は続ける）
+    const pastItems: PastDigestItemSummary[] = [];
+    const [ly, lm, ld] = date.split('-').map(Number);
+    const lookbackStartStr = new Date(Date.UTC(ly, lm - 1, ld - NOVELTY_LOOKBACK_DAYS))
+      .toISOString()
+      .slice(0, 10);
+    const { data: pastDigests, error: pastErr } = await supabase
+      .from('daily_digests')
+      .select('date, payload')
+      .gte('date', lookbackStartStr)
+      .lt('date', date)
+      .order('date', { ascending: false })
+      .limit(NOVELTY_LOOKBACK_DAYS);
+    if (pastErr) {
+      console.error('[api/digest] past daily_digests lookup error:', pastErr.message);
+    } else if (Array.isArray(pastDigests)) {
+      for (const past of pastDigests as Array<{ date?: string; payload?: { items?: unknown } }>) {
+        const items = Array.isArray(past?.payload?.items) ? past.payload.items : [];
+        for (const item of items as Array<Record<string, unknown>>) {
+          const title = typeof item?.title === 'string' ? item.title.trim() : '';
+          if (!title) continue;
+          pastItems.push({
+            date: String(past.date || ''),
+            title,
+            one_liner: typeof item?.one_liner === 'string' ? item.one_liner.trim() : '',
+            champion: typeof item?.champion === 'string' ? item.champion : null,
+          });
+        }
+      }
+    }
+
+    const payload = await generateDailyDigest(date, digestRows, { pastItems });
 
     // 4. daily_digests へ保存（初回生成結果を永続化）
     const { error: saveErr } = await supabase

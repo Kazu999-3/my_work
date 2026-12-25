@@ -349,3 +349,50 @@ test('buildDigestHeaderMessage / buildDigestItemEmbed / splitDigestItems / build
   assert.match(otherEmbeds[0].description, /\[MACRO\]/);
   assert.match(otherEmbeds[0].description, /新しいマクロ判断の要点/);
 });
+
+test('SPEC 50 改善: なぜ注目・対面・時刻リンク・出典メタ・既出件数を表示する', () => {
+  const header = buildDigestHeaderMessage(
+    {
+      date: '2026-12-24',
+      items: [{ priority: 'featured' }, { priority: 'other' }],
+      meta: { total: 5, merged: 0, omitted: 3, known_omitted: 2 },
+    },
+    '2026-12-24'
+  );
+  assert.equal(header, 'パイロット新着 12月24日 — 注目1本・その他1本（既出2本除外）');
+
+  const embed = buildDigestItemEmbed({
+    title: 'ザイラJG対ヴァイ',
+    gist: '・敵JGが反対サイドなら2:55に川へ先入りする（理由: スカトル確保）',
+    featured_reason: 'メインピックの対面別判断基準',
+    article_url: 'https://ktm-pilot.vercel.app/library?id=301',
+    source_url: 'https://youtu.be/abcdefghijk',
+    evidence_links: [{ ts: '02:40', url: 'https://youtu.be/abcdefghijk?t=160' }],
+    lane: 'JG',
+    champion: 'Zyra',
+    enemy_champion: 'Vi',
+    channel_name: 'テストチャンネル',
+    published_at: '2026-12-20',
+    origin_label: 'YouTube解析',
+    merged_count: 0,
+  });
+  assert.match(embed.description, /^⭐ なぜ注目: メインピックの対面別判断基準\n/);
+  assert.match(embed.fields[0].value, /\[▶ 02:40\]\(https:\/\/youtu\.be\/abcdefghijk\?t=160\)/);
+  assert.equal(embed.footer.text, '🔥 注目 ｜ JG / Zyra vs Vi ｜ テストチャンネル ｜ 投稿12月20日 ｜ YouTube解析');
+
+  const otherEmbeds = buildOtherItemsEmbeds([
+    {
+      title: 'その他記事',
+      one_liner: '具体的な判断基準の要点',
+      lane: 'MID',
+      champion: 'Ahri',
+      channel_name: '別チャンネル',
+      published_at: '2026-12-21',
+      origin_label: '再解析',
+      article_url: 'https://ktm-pilot.vercel.app/library?id=302',
+      source_url: null,
+      merged_count: 0,
+    },
+  ]);
+  assert.match(otherEmbeds[0].description, /［別チャンネル ｜ 投稿12月21日 ｜ 再解析］/);
+});
