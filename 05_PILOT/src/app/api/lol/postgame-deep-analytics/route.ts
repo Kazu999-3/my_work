@@ -88,8 +88,8 @@ export async function GET(request: NextRequest) {
         const enemyTrollAnalysis = detectEnemyTroll(d.participants, puuid, d.gameDuration);
         const quickClassification: {
           category: MatchClassificationCategory;
-          label: '拾い勝ち' | '不可抗力負け' | '勝負試合';
-          shortLabel: '拾い勝ち' | '不可抗力' | '勝負試合';
+          label: '拾い勝ち' | '不可抗力負け' | '勝負勝ち' | '勝負負け' | '勝負試合';
+          shortLabel: '拾い勝ち' | '不可抗力' | '勝負勝ち' | '勝負負け' | '勝負試合';
         } | null =
           !me.win && trollAnalysis.detected
             ? { category: 'unavoidable_loss', label: '不可抗力負け', shortLabel: '不可抗力' }

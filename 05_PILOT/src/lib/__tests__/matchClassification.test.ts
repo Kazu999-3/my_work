@@ -8,6 +8,7 @@ import {
 import {
   MATCH_CLASSIFICATION_THRESHOLDS,
   MATCH_CLASSIFICATION_WEIGHTS,
+  classificationLabel,
   classifyMatch,
   classifyMatchFromMatchData,
   extractTeamGoldDiffsAtMinute,
@@ -143,7 +144,7 @@ describe('matchClassification: 決定的分類ロジック', () => {
     });
 
     assert.equal(res.category, 'contested');
-    assert.equal(res.label, '勝負試合');
+    assert.equal(res.label, '勝負負け');
     assert.equal(res.weaknessWeight, 1.0);
     assert.ok(res.reasons[0].includes('-1,800G'));
     assert.ok(res.reasons[0].includes('75%'));
@@ -304,7 +305,7 @@ describe('matchClassification: 決定的分類ロジック', () => {
     });
 
     assert.equal(res.category, 'contested');
-    assert.equal(res.label, '勝負試合');
+    assert.equal(res.label, '勝負勝ち');
     assert.ok(res.reasons[0].includes('+1,400G'));
   });
 
@@ -393,6 +394,27 @@ describe('matchClassification: 決定的分類ロジック', () => {
     assert.equal(dist.ratesPct.free_win, 25);
     assert.equal(dist.ratesPct.unavoidable_loss, 25);
     assert.equal(dist.ratesPct.contested, 50);
+    // 勝負試合2件の勝敗内訳（SPEC 61・2026-12-25本人指摘）
+    assert.equal(dist.contestedWin, 1);
+    assert.equal(dist.contestedLoss, 1);
+    assert.equal(dist.contestedUnknown, 0);
+    assert.match(dist.summaryLine, /勝負試合2戦\(50%\)（勝ち1・負け1）/);
+  });
+
+  it('classificationLabel: 勝負試合だけ勝敗で分け、勝敗不明は断定しない', () => {
+    assert.equal(classificationLabel('contested', true).label, '勝負勝ち');
+    assert.equal(classificationLabel('contested', false).label, '勝負負け');
+    assert.equal(classificationLabel('contested', null).label, '勝負試合');
+    assert.equal(classificationLabel('contested').label, '勝負試合');
+    assert.equal(classificationLabel('free_win', true).label, '拾い勝ち');
+    assert.equal(classificationLabel('unavoidable_loss', false).label, '不可抗力負け');
+    const dist = summarizeClassificationDistribution([
+      { category: 'contested', win: true },
+      { category: 'contested' },
+    ]);
+    assert.equal(dist.contestedWin, 1);
+    assert.equal(dist.contestedUnknown, 1);
+    assert.match(dist.summaryLine, /勝敗不明1/);
   });
 });
 
@@ -432,6 +454,8 @@ describe('弱点集計の重み付け（coachTrends & coachTimelineAudit）', ()
     const agg = computeTrendAggregates(analyses);
     assert.equal(agg.classificationBreakdown.unavoidableLoss, 2);
     assert.equal(agg.classificationBreakdown.contested, 1);
+    assert.equal(agg.classificationBreakdown.contestedWin, 0);
+    assert.equal(agg.classificationBreakdown.contestedLoss, 1);
     assert.equal(agg.classificationBreakdown.freeWin, 0);
 
     // 視界不足: 重み1.0 (生1回) > 低CS: 重み0.7 (生2回)
@@ -443,6 +467,7 @@ describe('弱点集計の重み付け（coachTrends & coachTimelineAudit）', ()
     assert.equal(agg.topWeaknesses[1].rawCount, 2);
 
     const block = formatMatchClassificationBlock(agg);
+    assert.match(block, /勝負試合1戦（勝ち0・負け1）/);
     assert.match(block, /不可抗力負け2戦/);
     assert.match(block, /×0\.35/);
   });

@@ -61,6 +61,8 @@ export default function CoachReviewPanel({
     freeWin: number;
     unavoidableLoss: number;
     contested: number;
+    contestedWin?: number;
+    contestedLoss?: number;
     unavoidableLossWeight: number;
   } | null>(null);
   const [trendLoading, setTrendLoading] = useState(false);
@@ -260,7 +262,7 @@ export default function CoachReviewPanel({
               )}
               {trendBreakdown && (
                 <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-950/80 text-zinc-300 border border-zinc-700/70">
-                  試合分類: 勝負{trendBreakdown.contested} / 拾い勝ち{trendBreakdown.freeWin} / 不可抗力負け{trendBreakdown.unavoidableLoss}（弱点重み×{trendBreakdown.unavoidableLossWeight}）
+                  試合分類: 勝負{trendBreakdown.contested}（勝ち{trendBreakdown.contestedWin ?? '-'}・負け{trendBreakdown.contestedLoss ?? '-'}） / 拾い勝ち{trendBreakdown.freeWin} / 不可抗力負け{trendBreakdown.unavoidableLoss}（弱点重み×{trendBreakdown.unavoidableLossWeight}）
                 </span>
               )}
             </div>

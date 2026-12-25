@@ -12,7 +12,7 @@ import { auditPlayerHabits, DeathEvent } from '@/lib/coachHabitBreaker';
 import { runPostGameReview } from '@/lib/coachPostGame';
 import { parseRegenerateMatchId, formatRegeneratedAnalysis } from '@/lib/coachReviewRegenerate';
 import {
-  MATCH_CLASSIFICATION_LABELS,
+  classificationLabel,
   resolveClassificationForAnalysisRow,
 } from '@/lib/matchClassification';
 import { detectAlliesTroll, detectEnemyTroll } from '@/lib/trollDetector';
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
           alliesTroll: detail ? detectAlliesTroll(detail.participants, puuid, detail.gameDuration) : null,
           enemyTroll: detail ? detectEnemyTroll(detail.participants, puuid, detail.gameDuration) : null,
         });
-        const clsLabels = MATCH_CLASSIFICATION_LABELS[resolvedCls.category];
+        const clsLabels = classificationLabel(resolvedCls.category, row.win);
         return {
           matchId: row.match_id,
           queueId: resolvedQueueId,

@@ -27,7 +27,7 @@ import {
   isSelfCarriedInWin,
   summarizeClassificationDistribution,
   MATCH_CLASSIFICATION_THRESHOLDS,
-  MATCH_CLASSIFICATION_LABELS,
+  classificationLabel,
   type MatchClassificationCategory,
   type MatchClassificationEvidence,
 } from '../src/lib/matchClassification';
@@ -269,7 +269,7 @@ function buildCsv(rows: MatchRow[]): string {
     const ev = r.evidence;
     return [
       r.matchId, r.gameStartIso, r.champion, r.role, ev.win, r.category,
-      MATCH_CLASSIFICATION_LABELS[r.category].label, ev.snapshotMinute,
+      classificationLabel(r.category, r.evidence.win).label, ev.snapshotMinute,
       ev.teamGoldDiff15m, ev.otherLanesGoldDiff15m, ev.selfGoldDiff15m,
       ev.earlyAllyNonSelfDeaths15m, ev.selfKillParticipationPct,
       ev.selfDamageSharePct, ev.allyTrollSeverity, ev.enemyTrollSeverity,
@@ -412,7 +412,7 @@ async function main(): Promise<void> {
   );
   for (const variant of buildVariants()) {
     const cats = rows.map((r) => classifyWithParams(r.evidence, variant.params));
-    const dist = summarizeClassificationDistribution(cats.map((category) => ({ category })));
+    const dist = summarizeClassificationDistribution(cats.map((category, i) => ({ category, win: rows[i].evidence.win })));
     const changed = cats.filter((c, i) => c !== baselineCats[i]).length;
     out.push(`- ${variant.label}: ${dist.summaryLine} / 現行から変更 ${changed}試合`);
   }

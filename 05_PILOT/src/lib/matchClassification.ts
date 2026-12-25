@@ -33,6 +33,32 @@ export const MATCH_CLASSIFICATION_LABELS: Record<
   contested: { label: '勝負試合', shortLabel: '勝負試合' },
 };
 
+/** 勝敗まで含めた表示ラベル。カテゴリは3分類のまま、勝負試合だけ勝敗で分ける（SPEC 61・2026-12-25本人指摘）。 */
+export type MatchClassificationDisplayLabel =
+  | '拾い勝ち'
+  | '不可抗力負け'
+  | '勝負勝ち'
+  | '勝負負け'
+  | '勝負試合';
+export type MatchClassificationDisplayShortLabel =
+  | '拾い勝ち'
+  | '不可抗力'
+  | '勝負勝ち'
+  | '勝負負け'
+  | '勝負試合';
+
+/** カテゴリ＋勝敗から表示ラベルを返す。勝敗不明の勝負試合は「勝負試合」のまま断定しない。 */
+export function classificationLabel(
+  category: MatchClassificationCategory,
+  win?: boolean | null,
+): { label: MatchClassificationDisplayLabel; shortLabel: MatchClassificationDisplayShortLabel } {
+  if (category === 'contested' && typeof win === 'boolean') {
+    const label = win ? '勝負勝ち' : '勝負負け';
+    return { label, shortLabel: label };
+  }
+  return MATCH_CLASSIFICATION_LABELS[category];
+}
+
 /**
  * 弱点集計における試合分類ごとの重み。
  *
@@ -123,8 +149,8 @@ export interface MatchClassificationEvidence {
 
 export interface MatchClassificationResult {
   category: MatchClassificationCategory;
-  label: '拾い勝ち' | '不可抗力負け' | '勝負試合';
-  shortLabel: '拾い勝ち' | '不可抗力' | '勝負試合';
+  label: MatchClassificationDisplayLabel;
+  shortLabel: MatchClassificationDisplayShortLabel;
   weaknessWeight: number;
   reasons: string[];
   evidenceBadges: string[];
@@ -448,7 +474,7 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
     }
   }
 
-  const meta = MATCH_CLASSIFICATION_LABELS[category];
+  const meta = classificationLabel(category, evidence.win);
   const weaknessWeight = MATCH_CLASSIFICATION_WEIGHTS[category];
   const evidenceBadges = buildEvidenceBadges(evidence);
   const summaryLine = `【${meta.label}】（弱点集計重み×${weaknessWeight}）${reasons.join(' / ')}`;
@@ -467,8 +493,8 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
 
 export interface MatchClassificationBadgeInfo {
   category: MatchClassificationCategory;
-  label: '拾い勝ち' | '不可抗力負け' | '勝負試合';
-  shortLabel: '拾い勝ち' | '不可抗力' | '勝負試合';
+  label: MatchClassificationDisplayLabel;
+  shortLabel: MatchClassificationDisplayShortLabel;
   weaknessWeight: number;
   evidenceBadges?: string[];
   summaryLine?: string;
@@ -494,7 +520,9 @@ export function toClassificationBadgeInfo(
  * AIレビュー生成・試合後カード向けの分類別振り返り指針を返す。
  */
 export function getClassificationReviewGuidance(
-  result: Pick<MatchClassificationResult, 'category' | 'weaknessWeight'>,
+  result: Pick<MatchClassificationResult, 'category' | 'weaknessWeight'> & {
+    evidence?: Pick<MatchClassificationEvidence, 'win'>;
+  },
 ): string {
   switch (result.category) {
     case 'unavoidable_loss':
@@ -502,8 +530,10 @@ export function getClassificationReviewGuidance(
     case 'free_win':
       return `拾い勝ち（弱点集計重み×${result.weaknessWeight}）：敵事故または他4レーン主導で勝勢になった試合。勝ち結果だけで過信せず、再現性を高めるための自分の序盤関与・ファーム維持を確認すること。`;
     case 'contested':
-    default:
-      return `勝負試合（弱点集計重み×${result.weaknessWeight}）：自分の判断が勝敗に直結した試合。勝敗分岐点・オブジェクト判断・デスの質を重点的に振り返ること。`;
+    default: {
+      const label = classificationLabel('contested', result.evidence?.win).label;
+      return `${label}（弱点集計重み×${result.weaknessWeight}）：自分の判断が勝敗に直結した試合。勝敗分岐点・オブジェクト判断・デスの質を重点的に振り返ること。`;
+    }
   }
 }
 
@@ -511,7 +541,9 @@ export function getClassificationReviewGuidance(
  * VODタブ（ファイト検証・対面JGトラッカー・VODピンポイント抽出）向けの分類別確認観点を返す。
  */
 export function getClassificationVodGuidance(
-  result: Pick<MatchClassificationResult, 'category' | 'weaknessWeight'>,
+  result: Pick<MatchClassificationResult, 'category' | 'weaknessWeight'> & {
+    evidence?: Pick<MatchClassificationEvidence, 'win'>;
+  },
 ): string {
   switch (result.category) {
     case 'unavoidable_loss':
@@ -519,8 +551,10 @@ export function getClassificationVodGuidance(
     case 'free_win':
       return `拾い勝ち（弱点集計重み×${result.weaknessWeight}）：チーム有利に頼らず再現できる初動クリア・オブジェクト変換・デス回避ができたかを確認してください。`;
     case 'contested':
-    default:
-      return `勝負試合（弱点集計重み×${result.weaknessWeight}）：高重要度ポイントと分かれ目直前の30秒（視界・味方距離・寄りの判断）を最優先で検証してください。`;
+    default: {
+      const label = classificationLabel('contested', result.evidence?.win).label;
+      return `${label}（弱点集計重み×${result.weaknessWeight}）：高重要度ポイントと分かれ目直前の30秒（視界・味方距離・寄りの判断）を最優先で検証してください。`;
+    }
   }
 }
 
@@ -872,23 +906,43 @@ export function resolveClassificationForAnalysisRow(
 export interface ClassificationDistributionSummary {
   total: number;
   counts: Record<MatchClassificationCategory, number>;
+  /** 勝負試合の勝敗内訳（勝敗不明は contestedUnknown） */
+  contestedWin: number;
+  contestedLoss: number;
+  contestedUnknown: number;
   ratesPct: Record<MatchClassificationCategory, number>;
   summaryLine: string;
 }
 
 /**
  * 複数試合の分類結果から実測分布（件数・割合%）を集計する較正ヘルパー。
+ * 勝負試合は勝ち/負けの内訳も併記する（SPEC 61・2026-12-25本人指摘）。
+ * 勝敗は `win` または `evidence.win` から取る。どちらも無ければ不明として数える。
  */
 export function summarizeClassificationDistribution(
-  results: Pick<MatchClassificationResult, 'category'>[],
+  results: Array<
+    Pick<MatchClassificationResult, 'category'> & {
+      win?: boolean | null;
+      evidence?: Pick<MatchClassificationEvidence, 'win'>;
+    }
+  >,
 ): ClassificationDistributionSummary {
   const counts: Record<MatchClassificationCategory, number> = {
     free_win: 0,
     unavoidable_loss: 0,
     contested: 0,
   };
+  let contestedWin = 0;
+  let contestedLoss = 0;
+  let contestedUnknown = 0;
   for (const r of results) {
     if (r.category in counts) counts[r.category]++;
+    if (r.category === 'contested') {
+      const win = typeof r.win === 'boolean' ? r.win : r.evidence?.win;
+      if (win === true) contestedWin++;
+      else if (win === false) contestedLoss++;
+      else contestedUnknown++;
+    }
   }
   const total = results.length;
   const pct = (c: number) => (total > 0 ? Math.round((c / total) * 1000) / 10 : 0);
@@ -897,13 +951,22 @@ export function summarizeClassificationDistribution(
     unavoidable_loss: pct(counts.unavoidable_loss),
     contested: pct(counts.contested),
   };
+  const contestedDetail =
+    counts.contested === 0
+      ? ''
+      : contestedUnknown > 0
+        ? `（勝ち${contestedWin}・負け${contestedLoss}・勝敗不明${contestedUnknown}）`
+        : `（勝ち${contestedWin}・負け${contestedLoss}）`;
   return {
     total,
     counts,
+    contestedWin,
+    contestedLoss,
+    contestedUnknown,
     ratesPct,
     summaryLine:
       total === 0
         ? '試合分類分布: データなし'
-        : `計${total}戦: 拾い勝ち${counts.free_win}戦(${ratesPct.free_win}%) / 不可抗力負け${counts.unavoidable_loss}戦(${ratesPct.unavoidable_loss}%) / 勝負試合${counts.contested}戦(${ratesPct.contested}%)`,
+        : `計${total}戦: 拾い勝ち${counts.free_win}戦(${ratesPct.free_win}%) / 不可抗力負け${counts.unavoidable_loss}戦(${ratesPct.unavoidable_loss}%) / 勝負試合${counts.contested}戦(${ratesPct.contested}%)${contestedDetail}`,
   };
 }

@@ -23,6 +23,9 @@ export interface TrendClassificationBreakdown {
   freeWin: number;
   unavoidableLoss: number;
   contested: number;
+  /** 勝負試合の勝敗内訳（SPEC 61・2026-12-25本人指摘） */
+  contestedWin: number;
+  contestedLoss: number;
   unavoidableLossWeight: number;
 }
 
@@ -83,13 +86,19 @@ export function computeTrendAggregates(analyses: any[]): TrendAggregates {
     freeWin: 0,
     unavoidableLoss: 0,
     contested: 0,
+    contestedWin: 0,
+    contestedLoss: 0,
     unavoidableLossWeight: MATCH_CLASSIFICATION_WEIGHTS.unavoidable_loss,
   };
   for (const a of analyses) {
     const { category, weaknessWeight } = resolveClassificationForAnalysisRow(a);
     if (category === 'free_win') classificationBreakdown.freeWin++;
     else if (category === 'unavoidable_loss') classificationBreakdown.unavoidableLoss++;
-    else classificationBreakdown.contested++;
+    else {
+      classificationBreakdown.contested++;
+      if (a.win) classificationBreakdown.contestedWin++;
+      else classificationBreakdown.contestedLoss++;
+    }
 
     const seenInMatch = new Set<string>();
     for (const w of (a.weaknesses || []) as string[]) {
@@ -173,7 +182,7 @@ export function formatMainRoleLine(agg: TrendAggregates): string {
 /** プロンプトに埋め込む試合分類内訳と弱点重み付けの説明テキスト。 */
 export function formatMatchClassificationBlock(agg: TrendAggregates): string {
   const b = agg.classificationBreakdown;
-  return `試合分類の内訳（数値根拠に基づく決定的分類）: 勝負試合${b.contested}戦 / 拾い勝ち${b.freeWin}戦 / 不可抗力負け${b.unavoidableLoss}戦（不可抗力負けは弱点集計の重みを×${b.unavoidableLossWeight}へ軽減済み）`;
+  return `試合分類の内訳（数値根拠に基づく決定的分類）: 勝負試合${b.contested}戦（勝ち${b.contestedWin}・負け${b.contestedLoss}） / 拾い勝ち${b.freeWin}戦 / 不可抗力負け${b.unavoidableLoss}戦（不可抗力負けは弱点集計の重みを×${b.unavoidableLossWeight}へ軽減済み）`;
 }
 
 /** プロンプトに埋め込む「デスが起きた時の試合展開」の内訳テキストと、因果関係の誤読を防ぐ指示。 */

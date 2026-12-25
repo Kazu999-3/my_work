@@ -59,8 +59,8 @@ interface RecentMatchMeta {
   } | null;
   classification?: {
     category: 'free_win' | 'unavoidable_loss' | 'contested';
-    label: '拾い勝ち' | '不可抗力負け' | '勝負試合';
-    shortLabel: '拾い勝ち' | '不可抗力' | '勝負試合';
+    label: '拾い勝ち' | '不可抗力負け' | '勝負勝ち' | '勝負負け' | '勝負試合';
+    shortLabel: '拾い勝ち' | '不可抗力' | '勝負勝ち' | '勝負負け' | '勝負試合';
   } | null;
 }
 
