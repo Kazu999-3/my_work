@@ -89,6 +89,15 @@ export const MATCH_CLASSIFICATION_THRESHOLDS = {
   /** 拾い勝ちガード（低関与）: KPがこの値以下かつ与ダメ割合が閾値以下 */
   FREE_WIN_LOW_KP_PCT: 40,
   FREE_WIN_LOW_DAMAGE_SHARE_PCT: 15,
+  /**
+   * 拾い勝ち高関与ガード（SPEC 61・2026-12-25本人判断）:
+   * KPがこの値以上なら、自分対面G差が負けていても拾い勝ちにしない。
+   * JG/SUPはガンク・ロームで他レーンのリードを作っても自分のゴールド差に出にくく、
+   * KP55%・自分-492Gの実試合（JP1_608006396）が拾い勝ちになっていた。
+   * 50%はチームキルの過半数に関与という線（勝利43件のKP中央値49.5%）。
+   * 敵事故経路には適用しない。
+   */
+  FREE_WIN_HIGH_KP_PCT: 50,
   /** coach_analyses フォールバック: 15分以内デス時のチームG差がこの値以下の敗北を不可抗力負け扱い */
   FALLBACK_EARLY_DEATH_TEAM_GOLD_DIFF: -3500,
   FALLBACK_EARLY_DEATH_MAX_MINUTE: 15,
@@ -158,6 +167,31 @@ export function isSelfNotMainCauseOfLoss(
   if (selfGoldDiff15m == null || selfGoldDiff15m >= 0) return true;
   if (otherLanesGoldDiff15m == null || otherLanesGoldDiff15m >= 0) return false;
   return -selfGoldDiff15m <= -otherLanesGoldDiff15m * maxRatio;
+}
+
+/**
+ * 拾い勝ちの関与ガード: 他レーン主導の大差勝ちで「自分は運ばれた」と言えるかを判定する。
+ * - 自分対面0G以下、または低関与（KP40%以下かつ与ダメ割合15%以下）なら運ばれた扱い。
+ * - ただしKP50%以上（チームキルの過半数に関与）は高関与として、自分ゴールドが
+ *   負けていても運ばれたとは断定しない（SPEC 61・2026-12-25本人判断）。
+ *   JG/SUPの関与は自分のゴールド差に出にくく、KPが実態を表すため。
+ * - KP不明の場合は高関与を証明できないため、従来どおり自分ゴールドのみで判定する。
+ */
+export function isSelfCarriedInWin(
+  selfGoldDiff15m: number | null,
+  selfKillParticipationPct: number | null,
+  selfDamageSharePct: number | null,
+  highKpPct: number = MATCH_CLASSIFICATION_THRESHOLDS.FREE_WIN_HIGH_KP_PCT,
+): boolean {
+  const T = MATCH_CLASSIFICATION_THRESHOLDS;
+  if (selfKillParticipationPct != null && selfKillParticipationPct >= highKpPct) return false;
+  return (
+    (selfGoldDiff15m != null && selfGoldDiff15m <= T.FREE_WIN_SELF_GOLD_MAX) ||
+    (selfKillParticipationPct != null &&
+      selfDamageSharePct != null &&
+      selfKillParticipationPct <= T.FREE_WIN_LOW_KP_PCT &&
+      selfDamageSharePct <= T.FREE_WIN_LOW_DAMAGE_SHARE_PCT)
+  );
 }
 
 /** 自分の負け分が他4レーン負け分の何%か（両方ビハインド時のみ。それ以外は null）。 */
@@ -368,12 +402,11 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
       otherLanesGoldDiff15m != null &&
       otherLanesGoldDiff15m >= T.FREE_WIN_OTHER_LANES_GOLD_DIFF;
 
-    const selfWasCarried =
-      (selfGoldDiff15m != null && selfGoldDiff15m <= T.FREE_WIN_SELF_GOLD_MAX) ||
-      (selfKillParticipationPct != null &&
-        selfDamageSharePct != null &&
-        selfKillParticipationPct <= T.FREE_WIN_LOW_KP_PCT &&
-        selfDamageSharePct <= T.FREE_WIN_LOW_DAMAGE_SHARE_PCT);
+    const selfWasCarried = isSelfCarriedInWin(
+      selfGoldDiff15m,
+      selfKillParticipationPct,
+      selfDamageSharePct,
+    );
 
     if (otherLanesDominated && selfWasCarried) {
       category = 'free_win';
@@ -393,10 +426,17 @@ export function classifyMatch(input: MatchClassificationInput): MatchClassificat
       if (!hasTimelineData) {
         reasons.push('敵事故検知なし（15分タイムライン未取得のため勝負試合扱い）');
       } else if (otherLanesDominated && !selfWasCarried) {
+        const highKpCarried =
+          selfGoldDiff15m != null &&
+          selfGoldDiff15m <= T.FREE_WIN_SELF_GOLD_MAX &&
+          selfKillParticipationPct != null &&
+          selfKillParticipationPct >= T.FREE_WIN_HIGH_KP_PCT;
         reasons.push(
           `${minTag}チームG差${fmtSignedGold(teamGoldDiff15m!)}の大幅リードかつ自分対面${
             selfGoldDiff15m != null ? fmtSignedGold(selfGoldDiff15m) : '優位'
-          }${selfKillParticipationPct != null ? `・KP ${selfKillParticipationPct}%` : ''}で自ら主導した勝負試合`,
+          }${selfKillParticipationPct != null ? `・KP ${selfKillParticipationPct}%` : ''}${
+            highKpCarried ? 'と高関与のため拾い勝ちにしない勝負試合' : 'で自ら主導した勝負試合'
+          }`,
         );
       } else {
         reasons.push(

@@ -24,6 +24,7 @@ import {
 import {
   classifyMatchFromMatchData,
   isSelfNotMainCauseOfLoss,
+  isSelfCarriedInWin,
   summarizeClassificationDistribution,
   MATCH_CLASSIFICATION_THRESHOLDS,
   MATCH_CLASSIFICATION_LABELS,
@@ -110,6 +111,7 @@ interface ThresholdParams {
   selfDeficitMaxRatio: number;
   freeWinTeamGold: number;
   freeWinOtherLanesGold: number;
+  freeWinHighKpPct: number;
   moderateCountsAsTroll: boolean;
 }
 
@@ -122,6 +124,7 @@ export const BASE_PARAMS: ThresholdParams = {
   selfDeficitMaxRatio: T.UNAVOIDABLE_LOSS_SELF_DEFICIT_MAX_RATIO_TO_OTHER,
   freeWinTeamGold: T.FREE_WIN_TEAM_GOLD_DIFF,
   freeWinOtherLanesGold: T.FREE_WIN_OTHER_LANES_GOLD_DIFF,
+  freeWinHighKpPct: T.FREE_WIN_HIGH_KP_PCT,
   moderateCountsAsTroll: true,
 };
 
@@ -163,12 +166,12 @@ export function classifyWithParams(
   if (enemyTroll) return 'free_win';
   const otherLanesDominated =
     team != null && team >= p.freeWinTeamGold && other != null && other >= p.freeWinOtherLanesGold;
-  const selfWasCarried =
-    (self != null && self <= T.FREE_WIN_SELF_GOLD_MAX) ||
-    (ev.selfKillParticipationPct != null &&
-      ev.selfDamageSharePct != null &&
-      ev.selfKillParticipationPct <= T.FREE_WIN_LOW_KP_PCT &&
-      ev.selfDamageSharePct <= T.FREE_WIN_LOW_DAMAGE_SHARE_PCT);
+  const selfWasCarried = isSelfCarriedInWin(
+    self,
+    ev.selfKillParticipationPct,
+    ev.selfDamageSharePct,
+    p.freeWinHighKpPct,
+  );
   return otherLanesDominated && selfWasCarried ? 'free_win' : 'contested';
 }
 
@@ -205,6 +208,14 @@ function buildVariants(): Variant[] {
     {
       label: `自己ガード割合 0.8 (現行${BASE_PARAMS.selfDeficitMaxRatio.toFixed(2)})`,
       params: { ...BASE_PARAMS, selfDeficitMaxRatio: 0.8 },
+    },
+    {
+      label: `高関与KP ${BASE_PARAMS.freeWinHighKpPct - 5}% (現行${BASE_PARAMS.freeWinHighKpPct}%)`,
+      params: { ...BASE_PARAMS, freeWinHighKpPct: BASE_PARAMS.freeWinHighKpPct - 5 },
+    },
+    {
+      label: `高関与KP ${BASE_PARAMS.freeWinHighKpPct + 5}% (現行${BASE_PARAMS.freeWinHighKpPct}%)`,
+      params: { ...BASE_PARAMS, freeWinHighKpPct: BASE_PARAMS.freeWinHighKpPct + 5 },
     },
     { label: '事故moderate除外 (severeのみ)', params: { ...BASE_PARAMS, moderateCountsAsTroll: false } },
   ];

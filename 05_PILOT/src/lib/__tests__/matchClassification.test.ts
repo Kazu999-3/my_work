@@ -236,6 +236,62 @@ describe('matchClassification: 決定的分類ロジック', () => {
     assert.equal(res.category, 'free_win');
   });
 
+  it('自分ゴールド負けでもKP50%以上なら拾い勝ちにしない（2026-12-25本人判断の実試合）', () => {
+    // JP1_608006396: JarvanIV JG、チーム+4337/他+4829・自分-492・KP55%・与ダメ11%（SPEC 61）
+    const res = classifyMatch({
+      win: true,
+      snapshotMinute: 15,
+      teamGoldDiff15m: 4337,
+      otherLanesGoldDiff15m: 4829,
+      selfGoldDiff15m: -492,
+      selfKillParticipationPct: 55,
+      selfDamageSharePct: 11,
+    });
+
+    assert.equal(res.category, 'contested');
+    assert.ok(res.reasons[0].includes('KP 55%'));
+    assert.ok(res.reasons[0].includes('高関与'));
+  });
+
+  it('KP41%・与ダメ3%・自分-972GのSUPは拾い勝ちのまま（高関与50%未満）', () => {
+    // JP1_607019163: Leona SUP、チーム+4710/他+5682（SPEC 61）
+    const res = classifyMatch({
+      win: true,
+      snapshotMinute: 15,
+      teamGoldDiff15m: 4710,
+      otherLanesGoldDiff15m: 5682,
+      selfGoldDiff15m: -972,
+      selfKillParticipationPct: 41,
+      selfDamageSharePct: 3,
+    });
+
+    assert.equal(res.category, 'free_win');
+  });
+
+  it('高関与ガードの境界はKP50%ちょうどから効く', () => {
+    const base = {
+      win: true,
+      snapshotMinute: 15,
+      teamGoldDiff15m: 4337,
+      otherLanesGoldDiff15m: 4829,
+      selfGoldDiff15m: -492,
+      selfDamageSharePct: 11,
+    };
+    assert.equal(
+      classifyMatch({ ...base, selfKillParticipationPct: 49 }).category,
+      'free_win',
+    );
+    assert.equal(
+      classifyMatch({ ...base, selfKillParticipationPct: 50 }).category,
+      'contested',
+    );
+    // KP不明なら高関与を証明できないため従来どおり自分ゴールドのみで判定
+    assert.equal(
+      classifyMatch({ ...base, selfKillParticipationPct: null }).category,
+      'free_win',
+    );
+  });
+
   it('大差勝ちでも自分が対面リードかつ高関与で主導した場合は拾い勝ちにせず勝負試合になる', () => {
     const res = classifyMatch({
       win: true,
