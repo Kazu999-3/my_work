@@ -292,7 +292,8 @@ export default function GlobalNavbar() {
           </nav>
 
           {/* 右端アクション（ログイン状態 ＋ クイックジャンプ ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+          {/* スマホ幅では合計が画面幅を超えるため折り返し可能にし、ラベルは sm 以上で表示（2026-12-25 横スクロール対策） */}
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full ml-auto">
             {/* ログイン状態: 緑ドット＋Riot ID。クリックで初期設定（プロフィール変更） */}
             <button
               type="button"
@@ -304,7 +305,7 @@ export default function GlobalNavbar() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
               <UserCheck className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden lg:inline">ログイン中</span>
-              <span className="max-w-[110px] truncate text-emerald-100">
+              <span className="max-w-[72px] sm:max-w-[110px] truncate text-emerald-100">
                 {profileLoaded ? (riotId ? <><span className="lg:hidden">{riotName}</span><span className="hidden lg:inline">{riotId}</span></> : 'Riot ID未設定') : '確認中…'}
               </span>
             </button>
@@ -313,9 +314,10 @@ export default function GlobalNavbar() {
               onClick={() => setIsQuickJumpOpen(true)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
               title="チャンピオン・対面へ0msジャンプ (Ctrl+K)"
+              aria-label="検索（チャンピオン・対面へジャンプ）"
             >
               <Search className="w-3.5 h-3.5 text-amber-400" />
-              <span>検索</span>
+              <span className="hidden sm:inline">検索</span>
               <span className="hidden xl:inline text-[11px] text-zinc-400 font-mono">Ctrl+K</span>
             </button>
             <SystemStatusBadge />
@@ -325,10 +327,11 @@ export default function GlobalNavbar() {
               onClick={() => setIsIngestModalOpen(true)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
               title="URLやメモから攻略ライブラリへ記事・動画を取り込む"
+              aria-label="記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden lg:inline">記事・動画を取り込む</span>
-              <span className="lg:hidden">取り込む</span>
+              <span className="hidden sm:inline lg:hidden">取り込む</span>
             </button>
           </div>
         </div>

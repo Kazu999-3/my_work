@@ -71,6 +71,7 @@ export default function SystemStatusBadge() {
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
           }`}
           title="Overwolf HUDオーバーレイの接続状況"
+          aria-label={`HUD接続状況: ${hudActive ? '接続中' : '待機中'}`}
         >
           {/* ランプ */}
           <span className="relative flex h-2 w-2">
@@ -85,8 +86,8 @@ export default function SystemStatusBadge() {
           </span>
 
           <Gamepad2 size={13} className={hudActive ? 'text-emerald-400' : 'text-zinc-500'} />
-          {/* 短縮ラベルは常時表示、広い画面では状態まで出す */}
-          <span className="xl:hidden">HUD</span>
+          {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策） */}
+          <span className="hidden sm:inline xl:hidden">HUD</span>
           <span className="hidden xl:inline">{!status ? 'HUD' : hudActive ? 'HUD接続中' : 'HUD待機中'}</span>
         </button>
 
@@ -140,6 +141,7 @@ export default function SystemStatusBadge() {
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
           }`}
           title="YouTube動画の自動解析ツールの稼働状況"
+          aria-label={`動画解析の稼働状況: ${workerActive ? '稼働中' : '停止中'}`}
         >
           {/* ランプ */}
           <span className="relative flex h-2 w-2">
@@ -154,8 +156,8 @@ export default function SystemStatusBadge() {
           </span>
 
           <Video size={13} className={workerActive ? 'text-purple-400' : 'text-zinc-500'} />
-          {/* 短縮ラベルは常時表示、広い画面では状態まで出す */}
-          <span className="xl:hidden">解析</span>
+          {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策） */}
+          <span className="hidden sm:inline xl:hidden">解析</span>
           <span className="hidden xl:inline">{!status ? '解析' : workerActive ? '動画解析中' : '動画解析停止'}</span>
         </button>
 
