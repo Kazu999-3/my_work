@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { 
   Activity, CheckCircle2, AlertTriangle, RefreshCw, Search, ShieldCheck, 
-  Sparkles, Filter, ExternalLink, ArrowLeft, Play, ShieldAlert, Award, Pencil, ChevronDown, ChevronUp
+  Sparkles, Filter, ExternalLink, ArrowLeft, Play, ShieldAlert, Award, Pencil, ChevronDown, ChevronUp, Eye
 } from 'lucide-react';
 import AdminNavHeader from '@/components/AdminNavHeader';
 import ChampAvatar from '@/components/ChampAvatar';
@@ -139,6 +139,8 @@ function DictHealthDashboardContent() {
   const [openChamp, setOpenChamp] = useState<string | null>(searchParams.get('open'));
   const [sortMode, setSortMode] = useState<'priority' | 'name'>('priority');
   const [selectedChamps, setSelectedChamps] = useState<string[]>([]);
+  // SPEC 69 #263: 一括確認は、状態別内訳と対象一覧を見せる確認画面を挟んでから実行する
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const tableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -323,10 +325,37 @@ function DictHealthDashboardContent() {
     }
   };
 
-  // 選択したチャンピオンを一括で確認済みにする
+  // SPEC 69 #263: 一括確認の対象を、現在の状態と表示名つきで引く（確認画面の内訳・一覧用）
+  const selectedDetails = useMemo(() => {
+    const byChampion = new Map((data?.champions ?? []).map((c) => [c.champion.toLowerCase(), c] as const));
+    return selectedChamps.map((champion) => {
+      const found = byChampion.get(champion.toLowerCase());
+      return {
+        champion,
+        displayName:
+          found?.jpName && found.jpName.toLowerCase() !== found.champion.toLowerCase()
+            ? `${found.jpName} (${found.champion})`
+            : champion,
+        status: (found?.status ?? 'unknown') as ChampHealth['status'] | 'unknown',
+      };
+    });
+  }, [data, selectedChamps]);
+  const bulkCounts = {
+    verified: selectedDetails.filter((d) => d.status === 'verified').length,
+    aiGenerated: selectedDetails.filter((d) => d.status === 'ai_generated').length,
+    stale: selectedDetails.filter((d) => d.status === 'stale').length,
+  };
+  const bulkStatusGroups: { status: ChampHealth['status'] | 'unknown'; label: string; className: string }[] = [
+    { status: 'verified', label: '🟢 確認済み', className: 'text-emerald-300' },
+    { status: 'ai_generated', label: '🟡 AI生成・未確認', className: 'text-amber-300' },
+    { status: 'stale', label: '🔴 要対応', className: 'text-rose-300' },
+    { status: 'unknown', label: '状態不明', className: 'text-zinc-300' },
+  ];
+
+  // 選択したチャンピオンを一括で確認済みにする（内訳・一覧の確認画面で承認されてから呼ばれる）
   const handleBulkVerify = async () => {
     if (selectedChamps.length === 0) return;
-    if (!confirm(`選択中の ${selectedChamps.length} 体のチャンピオンを一括で「確認済み」にしますか？`)) return;
+    setShowBulkConfirm(false);
     setActionLoading('bulk_verify');
     try {
       const res = await fetch('/api/admin/dict-health/verify', {
@@ -499,6 +528,9 @@ function DictHealthDashboardContent() {
               </span>
               <span className="text-xs text-zinc-500">旧パッチや知見不足のチャンプ</span>
             </div>
+            <p className="text-xs text-zinc-400">
+              「中身を見る」で詳細を開き、内容を確認してから、開いた詳細の「確認済みにして次の未確認を開く」で確認済みにしてください。
+            </p>
             <div className="flex flex-wrap gap-2">
               {data.priorityChampions.map((c) => (
                 <div 
@@ -524,13 +556,15 @@ function DictHealthDashboardContent() {
                       </span>
                     )}
                   </div>
+                  {/* SPEC 69 #262: ランキング内の主操作は「中身を見る」。確認済みにする操作は、詳細を開いた後の詳細パネル内に残す */}
                   <button
-                    onClick={() => handleVerify(c.champion, 'verify')}
-                    disabled={actionLoading === c.champion + '_verify'}
-                    title="確認済みに変更"
-                    className="p-1 rounded text-emerald-400 hover:bg-emerald-950/60 transition-colors min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                    type="button"
+                    onClick={() => focusChampion(c.champion)}
+                    title="中身を見てから確認済みにしてください"
+                    className="flex items-center gap-1 px-3 py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-black text-xs font-bold transition-colors min-h-[44px]"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <Eye className="w-3.5 h-3.5" />
+                    中身を見る
                   </button>
                 </div>
               ))}
@@ -622,13 +656,82 @@ function DictHealthDashboardContent() {
           <button
             type="button"
             disabled={selectedChamps.length === 0 || actionLoading === 'bulk_verify'}
-            onClick={handleBulkVerify}
+            onClick={() => setShowBulkConfirm(true)}
             className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-bold transition-colors min-h-[44px]"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             選択した {selectedChamps.length} 件を一括確認済みにする
           </button>
         </div>
+
+        {/* SPEC 69 #263: 一括確認の実行前確認（状態別内訳と対象一覧） */}
+        {showBulkConfirm && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+            onClick={() => setShowBulkConfirm(false)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setShowBulkConfirm(false); }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="bulk-verify-title"
+              className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-zinc-900 border border-zinc-700 p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div>
+                <h2 id="bulk-verify-title" className="text-base font-black text-white">一括で確認済みにしますか？</h2>
+                <p className="mt-1 text-sm text-zinc-300">
+                  対象 {selectedDetails.length}体（確認済み {bulkCounts.verified}体／AI生成・未確認 {bulkCounts.aiGenerated}体／要対応 {bulkCounts.stale}体）
+                </p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  実行すると、AI生成・未確認や要対応も含めて全て「確認済み」になります。中身を確認済みのものだけが対象か、以下の一覧で確かめてください。
+                </p>
+              </div>
+              <div className="space-y-3">
+                {bulkStatusGroups
+                  .filter((group) => group.status !== 'unknown' || selectedDetails.some((d) => d.status === 'unknown'))
+                  .map((group) => {
+                    const targets = selectedDetails.filter((d) => d.status === group.status);
+                    return (
+                      <div key={group.status} className="rounded-lg bg-zinc-950 border border-zinc-800 p-3 space-y-2">
+                        <div className={`text-sm font-bold ${group.className}`}>{group.label}: {targets.length}体</div>
+                        {targets.length === 0 ? (
+                          <p className="text-xs text-zinc-500">対象なし</p>
+                        ) : (
+                          <ul className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                            {targets.map((d) => (
+                              <li key={d.champion} className="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-xs text-zinc-200">
+                                {d.displayName}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setShowBulkConfirm(false)}
+                  className="px-4 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-bold transition-colors min-h-[44px]"
+                >
+                  やめる
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedDetails.length === 0 || actionLoading === 'bulk_verify'}
+                  onClick={handleBulkVerify}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white text-sm font-bold transition-colors min-h-[44px]"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {selectedDetails.length}体を一括確認済みにする
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* チャンピオン一覧テーブル */}
         <div ref={tableRef} className="bg-zinc-900/80 rounded-xl border border-zinc-800 overflow-hidden shadow-sm scroll-mt-4">

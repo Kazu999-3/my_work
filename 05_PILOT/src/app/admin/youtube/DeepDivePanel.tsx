@@ -2,6 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Microscope, Send, Loader2 } from 'lucide-react';
+import ChampSelect from '../../coach/ChampSelect';
+import championsSummary from '@/data/champions_summary.json';
+
+// 確認ダイアログで対象チャンピオンを日本語名でも示すための対応表（値は ChampSelect が返すID）
+const CHAMPION_JA = new Map(
+  (championsSummary as any[]).map((c) => [String(c.id), String(c.jpName || c.name || c.id)])
+);
 
 // 動画深掘りモード（旧ポータル /admin/knowledge の VideoDeepDiveRequestPanel の移植）。2026-10-04
 // 通常の解析キューとは別に、1本の動画を対面・マクロ・ビルドの3観点で解析して教本へ追記する。
@@ -67,6 +74,21 @@ export default function DeepDivePanel() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!videoUrl.trim()) return;
+    // SPEC 69-233: 教本へ直接追記されるため、実行前に確認を挟む
+    const championLabel = champion
+      ? `${CHAMPION_JA.get(champion) ?? champion}（${champion}）`
+      : '（自動判定: 動画の内容から判定します）';
+    if (
+      !confirm(
+        '深掘り解析を依頼しますか？\n\n' +
+          `対象チャンピオン: ${championLabel}\n` +
+          `動画: ${videoUrl.trim()}\n\n` +
+          '解析結果は通常の解析待ち（キュー）を通らず、対象チャンピオンの教本へ直接追記されます。\n' +
+          '追記後にこの画面から取り消すことはできません。戻す場合は、教本ファイルからこの動画の「参考動画」リンクを含む追記部分を手で削除してください。'
+      )
+    ) {
+      return;
+    }
     setSubmitting(true);
     setMessage(null);
     try {
@@ -95,7 +117,7 @@ export default function DeepDivePanel() {
           <Microscope className="w-4 h-4 text-amber-400" /> 動画深掘りモード
         </h2>
         <p className="text-xs text-zinc-400 mt-0.5">
-          1本の動画を「対面相性」「マクロ判断」「ビルド」の3観点で解析し、対象チャンピオンの教本（教本）へ追記します。実行はPCで動く解析プログラムが行うため、PCが起動していないと進みません。
+          1本の動画を「対面相性」「マクロ判断」「ビルド」の3観点で解析し、通常の解析待ちを通らず対象チャンピオンの教本へ直接追記します（追記後の取り消しはこの画面ではできません）。実行はPCで動く解析プログラムが行うため、PCが起動していないと進みません。
         </p>
       </div>
 
@@ -113,13 +135,23 @@ export default function DeepDivePanel() {
           placeholder="YouTube URL または動画ID"
           className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 min-h-[44px]"
         />
-        <input
-          type="text"
-          value={champion}
-          onChange={(e) => setChampion(e.target.value)}
-          placeholder="対象チャンピオン（省略時は自動判定）"
-          className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 min-h-[44px]"
-        />
+        <div className="space-y-1">
+          <ChampSelect
+            value={champion}
+            onChange={setChampion}
+            placeholder="対象チャンピオン（候補から選択・省略時は自動判定）"
+            className="text-sm min-h-[44px]"
+          />
+          {champion && (
+            <button
+              type="button"
+              onClick={() => setChampion('')}
+              className="px-2 py-1 rounded-lg border border-zinc-800 text-xs font-bold text-zinc-400 hover:text-white cursor-pointer min-h-[44px]"
+            >
+              選択を消して自動判定に戻す
+            </button>
+          )}
+        </div>
         <button
           type="submit"
           disabled={submitting || !videoUrl.trim()}

@@ -100,7 +100,7 @@ export default function ChampionScoutPanel() {
       if (!res.ok || !json.success) throw new Error(json.error || json.message || '解説動画の検索に失敗しました');
 
       showMsg(
-        `🎯 【${champ.jpName}】の解説動画を ${json.addedCount} 本、⚡ 優先度: 高（先頭割り込み）で解析待ちリスト（キュー）に追加しました！`,
+        `🎯 【${champ.jpName}】の解説動画を ${json.addedCount} 本、優先度: 低で解析待ちリスト（キュー）に追加しました！`,
         true
       );
       fetchData();
@@ -111,8 +111,26 @@ export default function ChampionScoutPanel() {
     }
   };
 
-  // 一括補給
+  const filteredChamps = (data?.zeroArticles || []).filter((c) => {
+    if (activeRole === 'ALL') return true;
+    return c.roles.includes(activeRole);
+  });
+
+  // 一括補給（SPEC 69-230: 本数・優先度を明記し、実行前に確認を挟む）
+  // 実態: 未開拓（記事0本）のうち最大3体 × 1体あたり最大2本、優先度は既定の「低」
+  const batchTargetCount = Math.min(3, filteredChamps.length);
   const handleBatchScout = async () => {
+    const roleLabel = ROLE_ITEMS.find((r) => r.key === activeRole)?.label ?? activeRole;
+    if (
+      !confirm(
+        `未開拓チャンピオン（${roleLabel}）のうち最大${batchTargetCount}体分の解説動画をまとめて探して、解析待ちリスト（キュー）に追加しますか？\n` +
+          `・1体あたり最大2本、合計で最大${batchTargetCount * 2}本の解析待ちが増えます\n` +
+          '・優先度: 低（通常の解析待ちより後に処理されます）\n' +
+          '・登録済みの動画は飛ばすため、実際に増える本数はこれより少ない場合があります'
+      )
+    ) {
+      return;
+    }
     setBatchLoading(true);
     setMessage(null);
     try {
@@ -132,11 +150,6 @@ export default function ChampionScoutPanel() {
       setBatchLoading(false);
     }
   };
-
-  const filteredChamps = (data?.zeroArticles || []).filter((c) => {
-    if (activeRole === 'ALL') return true;
-    return c.roles.includes(activeRole);
-  });
 
   return (
     <div className="bg-gradient-to-r from-amber-950/30 via-zinc-900 to-zinc-950 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden">
@@ -254,12 +267,18 @@ export default function ChampionScoutPanel() {
               onClick={handleBatchScout}
               disabled={batchLoading || filteredChamps.length === 0}
               className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-zinc-950 font-black text-sm shadow-md transition disabled:opacity-50 cursor-pointer shrink-0 min-h-[44px]"
-              title="選択中のロールから未開拓チャンプ上位3体分の解説動画を一括検索して、解析待ちリスト（キュー）に追加"
+              title="選択中のロールから未開拓チャンプ最大3体分の解説動画を一括検索して、優先度: 低で解析待ちリスト（キュー）に追加"
             >
               <Sparkles size={13} className={batchLoading ? 'animate-spin' : ''} />
-              <span>{batchLoading ? '動画を探し中...' : `⚡ ${activeRole} 未開拓上位3体分をまとめて追加`}</span>
+              <span>{batchLoading ? '動画を探し中...' : `⚡ ${activeRole} 未開拓最大${batchTargetCount}体分をまとめて追加（最大${batchTargetCount * 2}本・優先度: 低）`}</span>
             </button>
           </div>
+          <p className="text-xs text-zinc-400">
+            {batchTargetCount === 0
+              ? '一括追加の対象（未開拓チャンピオン）は現在ありません。'
+              : <>一括追加の内容: 未開拓（記事0本）のうち最大{batchTargetCount}体（どのチャンピオンかは自動で選ばれます）について、1体あたり最大2本・合計最大{batchTargetCount * 2}本を
+            <b className="text-zinc-200">優先度: 低</b>で解析待ちリスト（キュー）へ追加します。登録済みの動画は飛ばすため、実際に増える本数はこれより少ない場合があります。押すと実行前に確認が出ます。</>}
+          </p>
 
           {/* チャンピオン一覧グリッド */}
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-72 overflow-y-auto pr-1">
@@ -288,7 +307,7 @@ export default function ChampionScoutPanel() {
                       onClick={() => handleScout(champ)}
                       disabled={isBusy || batchLoading}
                       className="px-3 py-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition disabled:opacity-50 cursor-pointer flex items-center gap-1 min-h-[44px]"
-                      title="このチャンピオンの解説動画をYouTubeから検索して、解析待ちリスト（キュー）へ追加"
+                      title="このチャンピオンの解説動画をYouTubeから最大2本検索して、優先度: 低で解析待ちリスト（キュー）へ追加"
                     >
                       {isBusy ? <RefreshCw size={10} className="animate-spin" /> : <span>動画を追加 +</span>}
                     </button>

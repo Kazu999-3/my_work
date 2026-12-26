@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useVisiblePolling } from '../../../lib/useVisiblePolling';
 import Link from 'next/link';
 import { Shield, RefreshCw, ShieldAlert, Cloud, Trophy, Coins, Database, ExternalLink, Users, UserX, UserCheck } from 'lucide-react';
@@ -44,6 +44,27 @@ interface Stats {
   generatedAt: string;
 }
 
+// SPEC 69-248: 「要対応」一覧とヘルススコアの「要対応アラート」で数え方を1つに統一する。
+// 従来は一覧だけ辞典の要更新が1体でもあれば1行出し、スコア側は要更新率50%以上だけを数えていたため
+// 件数が食い違っていた。スコア側の定義（SPEC 56）に一覧を合わせ、配点・閾値は変えていない。
+// 要更新率50%未満の辞典は要対応に数えず、上部のショートカットと「辞典の鮮度」で確認する。
+const NEEDS_ATTENTION_DEFINITION =
+  '要対応の数え方（ヘルススコアの「要対応アラート」と共通）：失敗タスクは1件ずつ数え、YouTubeエラー・未承認記事は実件数によらず各1件、辞典は要更新率50%以上のときだけ1件として数えます。行内の数字は内訳の実数です。要更新率50%未満の辞典は要対応に数えず、上部の「辞書メンテナンス」と「辞典の鮮度」で確認します。';
+
+function dictStalePct(stats: Stats): number {
+  const totalDict = stats.dictHealth.verified + stats.dictHealth.aiGenerated + stats.dictHealth.stale;
+  return totalDict > 0 ? (stats.dictHealth.stale / totalDict) * 100 : 0;
+}
+
+function needsAttentionCount(stats: Stats): number {
+  return (
+    stats.needsAttention.failedTasks.length +
+    (stats.needsAttention.youtubeErrorCount > 0 ? 1 : 0) +
+    ((stats.pendingReviews ?? 0) > 0 ? 1 : 0) +
+    (dictStalePct(stats) >= 50 ? 1 : 0)
+  );
+}
+
 function calculateOverallHealth(stats: Stats): {
   score: number;
   status: 'optimal' | 'healthy' | 'attention' | 'critical';
@@ -54,17 +75,11 @@ function calculateOverallHealth(stats: Stats): {
 } {
   const failed24h = stats.tasks24h.failed;
   const taskScore = failed24h === 0 ? 25 : failed24h <= 2 ? 18 : failed24h <= 5 ? 10 : 0;
-  const totalDict = stats.dictHealth.verified + stats.dictHealth.aiGenerated + stats.dictHealth.stale;
-  const stalePct = totalDict > 0 ? (stats.dictHealth.stale / totalDict) * 100 : 0;
+  const stalePct = dictStalePct(stats);
   // SPEC 56 (×2): 未承認記事・辞典メンテナンス（要更新50%以上）も要対応アラートに含め、
   // 総合スコア＝内訳4項目の厳密合計とする（キャップによる不一致を根絶）
-  const pendingCount = stats.pendingReviews ?? 0;
-  const hasDictMaintenanceAlert = stalePct >= 50;
-  const naCount =
-    stats.needsAttention.failedTasks.length +
-    (stats.needsAttention.youtubeErrorCount > 0 ? 1 : 0) +
-    (pendingCount > 0 ? 1 : 0) +
-    (hasDictMaintenanceAlert ? 1 : 0);
+  // SPEC 69-248: 件数は「要対応」一覧と共通の needsAttentionCount で数える（配点・閾値は従来どおり）
+  const naCount = needsAttentionCount(stats);
   const errorScore = naCount === 0 ? 25 : naCount === 1 ? 15 : naCount === 2 ? 10 : naCount <= 4 ? 5 : 0;
   const dictScore = stalePct <= 5 ? 25 : stalePct <= 20 ? 20 : stalePct <= 40 ? 12 : stalePct < 80 ? 5 : 0;
   const libCount = stats.knowledge.library;
@@ -73,7 +88,7 @@ function calculateOverallHealth(stats: Stats): {
 
   const breakdown = [
     { label: 'タスク実績', score: taskScore, max: 25, desc: failed24h === 0 ? '直近24h失敗なし' : `${failed24h}件失敗` },
-    { label: '要対応アラート', score: errorScore, max: 25, desc: naCount === 0 ? 'アラートゼロ' : `${naCount}件の要対応（失敗/未承認/辞典）` },
+    { label: '要対応アラート', score: errorScore, max: 25, desc: naCount === 0 ? '要対応0件（一覧と同定義）' : `要対応${naCount}件（一覧と同定義）` },
     { label: '辞典の鮮度', score: dictScore, max: 25, desc: `要更新率 ${Math.round(stalePct)}%` },
     { label: '攻略メモの保管庫', score: kbScore, max: 25, desc: `${libCount}記事蓄積中` },
   ];
@@ -159,7 +174,26 @@ export default function OpsDashboardPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [retryMessage, setRetryMessage] = useState('');
+  // SPEC 69-251: 再実行の結果は「要対応」カードの外に残す（成功でカードが消えても結果が残る）。
+  // SPEC 66-27方針: 失敗は自動で消さず「閉じる」まで表示し、成功だけ一定時間で消す。
+  const [retryMessage, setRetryMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const retryMessageTimerRef = useRef<number | null>(null);
+  const showRetryMessage = (text: string, type: 'success' | 'error') => {
+    if (retryMessageTimerRef.current !== null) window.clearTimeout(retryMessageTimerRef.current);
+    retryMessageTimerRef.current = null;
+    setRetryMessage({ text, type });
+    if (type === 'success') {
+      retryMessageTimerRef.current = window.setTimeout(() => setRetryMessage(null), 7000);
+    }
+  };
+  const closeRetryMessage = () => {
+    if (retryMessageTimerRef.current !== null) window.clearTimeout(retryMessageTimerRef.current);
+    retryMessageTimerRef.current = null;
+    setRetryMessage(null);
+  };
+  useEffect(() => () => {
+    if (retryMessageTimerRef.current !== null) window.clearTimeout(retryMessageTimerRef.current);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -189,7 +223,7 @@ export default function OpsDashboardPage() {
       return;
     }
     setRetrying(true);
-    setRetryMessage('');
+    closeRetryMessage();
     try {
       const res = await fetch('/api/admin/tasks/retry-all', {
         method: 'POST',
@@ -198,27 +232,27 @@ export default function OpsDashboardPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || '再実行に失敗しました');
-      setRetryMessage(
+      // 一部失敗（errors）がある場合は失敗として扱い、閉じるまで残す
+      showRetryMessage(
         `${json.retried}件を再起票しました` +
         (json.skipped ? `（${json.skipped}件は対象外または待機中のため見送り）` : '') +
         (json.retried > 0 ? (json.dispatched ? '。クラウドワーカーを即時起動しました。' : '。次の定期実行で処理されます。') : '') +
         (json.errors?.length ? ` / 失敗: ${json.errors.join(', ')}` : ''),
+        json.errors?.length ? 'error' : 'success',
       );
       load();
     } catch (e: any) {
-      setRetryMessage(`❌ ${e.message}`);
+      showRetryMessage(`❌ ${e.message}`, 'error');
     } finally {
       setRetrying(false);
     }
   };
 
   const na = stats?.needsAttention;
-  const hasAttention =
-    !!na &&
-    (na.failedTasks.length > 0 ||
-      na.youtubeErrorCount > 0 ||
-      (stats?.pendingReviews ?? 0) > 0 ||
-      (stats?.dictHealth?.stale ?? 0) > 0);
+  // SPEC 69-248: 一覧の表示条件・件数もヘルススコアと同じ定義（needsAttentionCount）で判定する
+  const attentionCount = stats ? needsAttentionCount(stats) : 0;
+  const hasAttention = attentionCount > 0;
+  const stalePct = stats ? dictStalePct(stats) : 0;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
@@ -335,7 +369,7 @@ export default function OpsDashboardPage() {
                 </summary>
                 <ul className="mt-2 space-y-1 list-disc pl-4 leading-relaxed">
                   <li>タスク実績（25点）：直近24時間のタスク失敗数。0件＝25点／1〜2件＝18点／3〜5件＝10点／6件以上＝0点。</li>
-                  <li>要対応アラート（25点）：失敗タスク件数＋YouTubeエラー有無＋未承認記事有無＋辞典の要更新率50%以上、の合計件数。0件＝25点／1件＝15点／2件＝10点／3〜4件＝5点／5件以上＝0点。</li>
+                  <li>要対応アラート（25点）：{NEEDS_ATTENTION_DEFINITION}合計0件＝25点／1件＝15点／2件＝10点／3〜4件＝5点／5件以上＝0点（配点・閾値は従来どおりで、一覧側の数え方をこの定義に合わせました）。</li>
                   <li>辞典の鮮度（25点）：辞典全レコード中の要更新（旧パッチ・空）割合。5%以下＝25点／20%以下＝20点／40%以下＝12点／80%未満＝5点／80%以上＝0点。</li>
                   <li>攻略メモの保管庫（25点）：攻略メモの蓄積数。50件以上＝25点／20件以上＝20点／5件以上＝15点／5件未満＝10点。</li>
                 </ul>
@@ -344,11 +378,36 @@ export default function OpsDashboardPage() {
           );
         })()}
 
+        {/* SPEC 69-251: 再実行の結果はカードの外（操作場所の近く）に残す。失敗は閉じるまで表示 */}
+        {retryMessage && (
+          <div
+            role={retryMessage.type === 'error' ? 'alert' : 'status'}
+            aria-live={retryMessage.type === 'error' ? 'assertive' : 'polite'}
+            className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+              retryMessage.type === 'error'
+                ? 'bg-rose-950/30 text-rose-300 border-rose-800/60'
+                : 'bg-emerald-950/30 text-emerald-300 border-emerald-800/60'
+            }`}
+          >
+            <span className="break-all">{retryMessage.text}</span>
+            <button
+              type="button"
+              onClick={closeRetryMessage}
+              aria-label="再実行の結果を閉じる"
+              className={`ml-auto shrink-0 px-2 py-1 rounded-lg border text-xs font-bold opacity-80 hover:opacity-100 cursor-pointer ${
+                retryMessage.type === 'error' ? 'border-rose-800/60' : 'border-emerald-800/60'
+              }`}
+            >
+              閉じる
+            </button>
+          </div>
+        )}
+
         {/* 要対応 */}
         {stats && (
           hasAttention ? (
             <Card
-              title="要対応"
+              title={`要対応（${attentionCount}件）`}
               icon={<ShieldAlert className="w-4 h-4 text-rose-400" />}
               action={na!.failedTasks.length > 0 && (
                 <button
@@ -361,7 +420,7 @@ export default function OpsDashboardPage() {
                 </button>
               )}
             >
-              {retryMessage && <p className="text-[11px] text-zinc-300">{retryMessage}</p>}
+              <p className="text-[10px] text-zinc-500 leading-relaxed">{NEEDS_ATTENTION_DEFINITION}</p>
               <div className="space-y-2">
                 {na!.failedTasks.map((t) => (
                   <div key={t.id} className="p-2.5 rounded-xl bg-zinc-950 border border-rose-800/40">
@@ -388,17 +447,18 @@ export default function OpsDashboardPage() {
                     <span className="font-bold text-amber-400">記事承認へ →</span>
                   </Link>
                 )}
-                {stats.dictHealth.stale > 0 && (
+                {stalePct >= 50 && (
                   <Link href="/admin/dict-maintenance" className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-amber-800/50 hover:border-amber-600 text-xs">
-                    <span className="font-bold text-white">辞典メンテナンス：要更新データ（{stats.dictHealth.stale}体）</span>
+                    <span className="font-bold text-white">辞典メンテナンス：要更新データ（{stats.dictHealth.stale}体・要更新率{Math.round(stalePct)}%）</span>
                     <span className="font-bold text-amber-400">辞書メンテナンスへ →</span>
                   </Link>
                 )}
               </div>
             </Card>
           ) : (
-            <div className="p-3 rounded-xl bg-emerald-950/30 text-emerald-400 border border-emerald-800/60 text-xs font-bold">
-              要対応のタスクはありません（Gemini利用枠切れ等、時間で解消する失敗は除外しています）
+            <div className="p-3 rounded-xl bg-emerald-950/30 text-emerald-400 border border-emerald-800/60 text-xs font-bold space-y-1">
+              <p>要対応はありません（0件。Gemini利用枠切れ等、時間で解消する失敗は除外しています）</p>
+              <p className="text-[10px] font-normal text-emerald-400/80 leading-relaxed">{NEEDS_ATTENTION_DEFINITION}</p>
             </div>
           )
         )}
@@ -406,7 +466,7 @@ export default function OpsDashboardPage() {
         {/* SPEC 53: 要対応以外は折りたたみセクションへ分離 */}
         <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-4">
           <summary className="cursor-pointer text-xs font-black text-zinc-200 hover:text-white select-none">
-            詳しい状態を開く（解析プログラム / 定期カスタム・カジノ / 辞典の充実度）
+            詳しい状態を開く（解析プログラム{stats ? ' / クラウドワーカーとタスク実績' : ''}{stats?.loopSummary ? ' / 自動化ループ' : ''}{stats ? ' / 攻略メモと辞典' : ''}）
           </summary>
           <div className="pt-3 space-y-4">
         {/* PCワーカー */}

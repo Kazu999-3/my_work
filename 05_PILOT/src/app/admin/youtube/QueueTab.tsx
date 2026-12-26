@@ -79,7 +79,8 @@ function userErrorMessage(raw: unknown, action: string): string {
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
 }
 
-export default function QueueTab() {
+// children は通常解析の入口（ブックマークレット）の折りたたみを、追加フォームの直下に差し込むための受け口
+export default function QueueTab({ children }: { children?: React.ReactNode }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -272,9 +273,13 @@ export default function QueueTab() {
         </div>
       )}
 
-      <p className="text-xs text-zinc-400">
-        キューは解析待ちの順番リストです。追加した動画は、PCで動く解析プログラムが順番に処理します（PCが起動していないと進みません）。
-      </p>
+      {/* SPEC 69-224: 入口の3分類のうち「通常解析」 */}
+      <div>
+        <h2 className="text-sm font-black text-white">通常解析（1本ずつ入れる）</h2>
+        <p className="text-xs text-zinc-400 mt-0.5">
+          YouTubeのURLを1本ずつ登録すると解析待ち（キュー）に入り、PCで動く解析プログラムが順番に処理します（PCが起動していないと進みません）。ブックマークレットから入れても同じ解析待ちに入ります。
+        </p>
+      </div>
 
       {/* 追加フォーム */}
       <form onSubmit={handleAdd} className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col sm:flex-row gap-2">
@@ -294,6 +299,15 @@ export default function QueueTab() {
           解析待ちに追加（キュー）
         </button>
       </form>
+
+      {children}
+
+      <div>
+        <h2 className="text-sm font-black text-white">解析待ち一覧（キュー）</h2>
+        <p className="text-xs text-zinc-400 mt-0.5">
+          解析待ちの順番リストです。状態の絞り込み、優先度の変更、失敗した動画の再試行や対象外（クローズ）ができます。
+        </p>
+      </div>
 
       {/* ステータス絞り込み */}
       <div className="flex gap-2 overflow-x-auto pb-1">
