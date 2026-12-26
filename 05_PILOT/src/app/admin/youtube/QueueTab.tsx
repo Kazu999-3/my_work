@@ -79,7 +79,7 @@ function userErrorMessage(raw: unknown, action: string): string {
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
 }
 
-// children は通常解析の入口（ブックマークレット）の折りたたみを、追加フォームの直下に差し込むための受け口
+// children は通常解析の入口（ブックマークレット）の折りたたみを、一覧の下の追加フォームの直下に差し込むための受け口（SPEC 69 §5.1）
 export default function QueueTab({ children }: { children?: React.ReactNode }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -273,35 +273,6 @@ export default function QueueTab({ children }: { children?: React.ReactNode }) {
         </div>
       )}
 
-      {/* SPEC 69-224: 入口の3分類のうち「通常解析」 */}
-      <div>
-        <h2 className="text-sm font-black text-white">通常解析（1本ずつ入れる）</h2>
-        <p className="text-xs text-zinc-400 mt-0.5">
-          YouTubeのURLを1本ずつ登録すると解析待ち（キュー）に入り、PCで動く解析プログラムが順番に処理します（PCが起動していないと進みません）。ブックマークレットから入れても同じ解析待ちに入ります。
-        </p>
-      </div>
-
-      {/* 追加フォーム */}
-      <form onSubmit={handleAdd} className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col sm:flex-row gap-2">
-        <input
-          type="text"
-          placeholder="YouTube URL（通常・Shorts・ライブ・youtu.be に対応）"
-          value={newUrl}
-          onChange={(e) => setNewUrl(e.target.value)}
-          className="flex-1 px-3 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 min-h-[44px]"
-        />
-        <button
-          type="submit"
-          disabled={submitting || !newUrl.trim()}
-          className="px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-sm font-bold text-white flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
-        >
-          {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-          解析待ちに追加（キュー）
-        </button>
-      </form>
-
-      {children}
-
       <div>
         <h2 className="text-sm font-black text-white">解析待ち一覧（キュー）</h2>
         <p className="text-xs text-zinc-400 mt-0.5">
@@ -431,7 +402,7 @@ export default function QueueTab({ children }: { children?: React.ReactNode }) {
           <div className="py-12 text-center text-zinc-500 text-sm">解析待ちリスト（キュー）を取得中...</div>
         ) : items.length === 0 ? (
           <div className="py-10 px-4 text-center text-zinc-400 text-sm bg-zinc-900/40 border border-zinc-800 rounded-xl leading-relaxed">
-            対象の動画はありません。上の登録欄にYouTubeのURLを入れて解析待ちに追加するか、状態の絞り込みを「全件」に戻してください。
+            対象の動画はありません。一覧の下の「通常解析」の登録欄にYouTubeのURLを入れて解析待ちに追加するか、状態の絞り込みを「全件」に戻してください。
           </div>
         ) : (
           items.map((item) => {
@@ -606,6 +577,36 @@ export default function QueueTab({ children }: { children?: React.ReactNode }) {
           {loadingMore ? '読み込み中...' : `さらに表示（${items.length} / ${total}件）`}
         </button>
       )}
+
+      {/* SPEC 69-224 / §5.1: 通常解析の入口は解析待ち一覧の下に置く */}
+      {/* SPEC 69-224: 入口の3分類のうち「通常解析」 */}
+      <div>
+        <h2 className="text-sm font-black text-white">通常解析（1本ずつ入れる）</h2>
+        <p className="text-xs text-zinc-400 mt-0.5">
+          YouTubeのURLを1本ずつ登録すると解析待ち（キュー）に入り、PCで動く解析プログラムが順番に処理します（PCが起動していないと進みません）。ブックマークレットから入れても同じ解析待ちに入ります。
+        </p>
+      </div>
+
+      {/* 追加フォーム */}
+      <form onSubmit={handleAdd} className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-col sm:flex-row gap-2">
+        <input
+          type="text"
+          placeholder="YouTube URL（通常・Shorts・ライブ・youtu.be に対応）"
+          value={newUrl}
+          onChange={(e) => setNewUrl(e.target.value)}
+          className="flex-1 px-3 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 min-h-[44px]"
+        />
+        <button
+          type="submit"
+          disabled={submitting || !newUrl.trim()}
+          className="px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-sm font-bold text-white flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
+        >
+          {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+          解析待ちに追加（キュー）
+        </button>
+      </form>
+
+      {children}
     </div>
   );
 }

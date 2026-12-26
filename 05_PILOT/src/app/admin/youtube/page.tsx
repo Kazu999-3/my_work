@@ -88,7 +88,7 @@ function YoutubeAdminContent() {
 
         {tab === 'queue' && (
           <div className="space-y-4">
-            {/* 通常解析（URL手入力＋ブックマークレット）と解析待ち一覧 */}
+            {/* 解析待ち一覧が先頭、通常解析（URL手入力＋ブックマークレット）は一覧の下（SPEC 69 §5.1） */}
             <QueueTab>
               <FoldSection
                 icon={<Bookmark className="w-4 h-4" />}

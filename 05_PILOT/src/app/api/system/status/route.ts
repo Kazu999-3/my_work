@@ -14,8 +14,8 @@ export async function GET() {
     if (!supabase) {
       return NextResponse.json({
         success: true,
-        hud: { active: false, lastSeenSec: null, status: 'オフライン' },
-        worker: { active: false, lastSeenSec: null, status: 'オフライン' },
+        hud: { active: false, lastSeenSec: null, status: '状態は確認できません' },
+        worker: { active: false, lastSeenSec: null, status: '状態は確認できません' },
       });
     }
 
@@ -48,21 +48,21 @@ export async function GET() {
         active: hudActive,
         lastSeenSec: hudDiff,
         lastSeenIso: hudRow?.updated_at || null,
-        status: hudActive ? '稼働中' : '未起動',
+        status: hudDiff === null ? '応答の記録なし' : hudActive ? '応答あり' : '応答なし', // SPEC 69 §5.2 実測表記
       },
       worker: {
         active: workerActive,
         lastSeenSec: workerDiff,
         lastSeenIso: workerRow?.updated_at || null,
-        status: workerActive ? '稼働中' : '停止中',
+        status: workerDiff === null ? '応答の記録なし' : workerActive ? '応答あり' : '応答なし', // SPEC 69 §5.2 実測表記
       },
     });
   } catch (err: any) {
     return NextResponse.json({
       success: false,
       error: err.message,
-      hud: { active: false, lastSeenSec: null, status: 'エラー' },
-      worker: { active: false, lastSeenSec: null, status: 'エラー' },
+      hud: { active: false, lastSeenSec: null, status: '状態は確認できません' },
+      worker: { active: false, lastSeenSec: null, status: '状態は確認できません' },
     }, { status: 500 });
   }
 }

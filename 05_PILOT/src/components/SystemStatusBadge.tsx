@@ -10,10 +10,19 @@ interface SystemStatus {
 }
 
 function formatSec(sec: number | null): string {
-  if (sec === null) return '未検出';
+  if (sec === null) return '記録なし';
   if (sec < 60) return `${sec}秒前`;
   if (sec < 3600) return `${Math.floor(sec / 60)}分前`;
   return `${Math.floor(sec / 3600)}時間前`;
+}
+
+// SPEC 69 §5.2: ヘッダーバッジもページ内と同じ実測表記にする。
+// 判定はAPI側の閾値（動画解析2分以内・HUD1分以内）のままで、表示だけを「応答あり／なし・最終応答○前」に統一する。
+// 取得できていないときは止まっていると断定せず「状態は確認できません」、記録自体が無ければ「応答の記録なし」と書く。
+function measuredLabel(name: string, entry: { active: boolean; lastSeenSec: number | null } | null | undefined): string {
+  if (!entry) return `${name}: 状態は確認できません`;
+  if (entry.lastSeenSec === null) return `${name}: 応答の記録なし`;
+  return `${name}: ${entry.active ? '応答あり' : '応答なし'}・最終応答${formatSec(entry.lastSeenSec)}`;
 }
 
 export default function SystemStatusBadge() {
@@ -70,8 +79,8 @@ export default function SystemStatusBadge() {
               ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
           }`}
-          title="Overwolf HUDオーバーレイの接続状況"
-          aria-label={`HUD接続状況: ${hudActive ? '接続中' : '待機中'}`}
+          title="試合中の画面表示（HUD）の応答状況（最終応答から1分以内を「応答あり」とします）"
+          aria-label={measuredLabel('HUD', status?.hud)}
         >
           {/* ランプ */}
           <span className="relative flex h-2 w-2">
@@ -88,7 +97,7 @@ export default function SystemStatusBadge() {
           <Gamepad2 size={13} className={hudActive ? 'text-emerald-400' : 'text-zinc-500'} />
           {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策） */}
           <span className="hidden sm:inline xl:hidden">HUD</span>
-          <span className="hidden xl:inline">{!status ? 'HUD' : hudActive ? 'HUD接続中' : 'HUD待機中'}</span>
+          <span className="hidden xl:inline">{!status ? 'HUD' : measuredLabel('HUD', status.hud)}</span>
         </button>
 
         {/* HUD 詳細ポップオーバー */}
@@ -111,15 +120,15 @@ export default function SystemStatusBadge() {
 
             <div className="p-2 rounded-xl bg-zinc-950/70 border border-zinc-850 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-zinc-400">稼働ステータス:</span>
+                <span className="text-[11px] text-zinc-400">応答:</span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                   hudActive ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/60' : 'bg-zinc-800 text-zinc-400'
                 }`}>
-                  {hudActive ? '🟢 稼働中' : '⚪ 未起動'}
+                  {!status ? '状態は確認できません' : status.hud.lastSeenSec === null ? '⚪ 応答の記録なし' : hudActive ? '🟢 応答あり' : '⚪ 応答なし'}
                 </span>
               </div>
               <div className="text-[10px] text-zinc-500">
-                最終通信: {formatSec(status?.hud?.lastSeenSec ?? null)}
+                最終応答: {formatSec(status?.hud?.lastSeenSec ?? null)}（1分以内を「応答あり」と判定）
               </div>
             </div>
 
@@ -140,8 +149,8 @@ export default function SystemStatusBadge() {
               ? 'bg-purple-950/40 border-purple-500/50 text-purple-300 hover:bg-purple-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
           }`}
-          title="YouTube動画の自動解析ツールの稼働状況"
-          aria-label={`動画解析の稼働状況: ${workerActive ? '稼働中' : '停止中'}`}
+          title="動画解析（PCの解析プログラム）の応答状況（最終応答から2分以内を「応答あり」とします）"
+          aria-label={measuredLabel('動画解析', status?.worker)}
         >
           {/* ランプ */}
           <span className="relative flex h-2 w-2">
@@ -158,7 +167,7 @@ export default function SystemStatusBadge() {
           <Video size={13} className={workerActive ? 'text-purple-400' : 'text-zinc-500'} />
           {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策） */}
           <span className="hidden sm:inline xl:hidden">解析</span>
-          <span className="hidden xl:inline">{!status ? '解析' : workerActive ? '動画解析中' : '動画解析停止'}</span>
+          <span className="hidden xl:inline">{!status ? '解析' : measuredLabel('動画解析', status.worker)}</span>
         </button>
 
         {/* 動画解析 詳細ポップオーバー */}
@@ -181,15 +190,15 @@ export default function SystemStatusBadge() {
 
             <div className="p-2 rounded-xl bg-zinc-950/70 border border-zinc-850 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-zinc-400">稼働ステータス:</span>
+                <span className="text-[11px] text-zinc-400">応答:</span>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                   workerActive ? 'bg-purple-950 text-purple-300 border border-purple-800/60' : 'bg-zinc-800 text-zinc-400'
                 }`}>
-                  {workerActive ? '🟢 稼働中' : '⚪ 停止中'}
+                  {!status ? '状態は確認できません' : status.worker.lastSeenSec === null ? '⚪ 応答の記録なし' : workerActive ? '🟢 応答あり' : '⚪ 応答なし'}
                 </span>
               </div>
               <div className="text-[10px] text-zinc-500">
-                最終通信: {formatSec(status?.worker?.lastSeenSec ?? null)}
+                最終応答: {formatSec(status?.worker?.lastSeenSec ?? null)}（2分以内を「応答あり」と判定）
               </div>
             </div>
 
