@@ -12,11 +12,14 @@ import {
   AUTO_APPROVE_SECOND_PASS_MIN_LENGTH,
   evaluateAutoApproveEligibility,
 } from './autoApproveFilter';
+import { detectOtherGameArticle } from './otherGameFilter';
 
 export const AUTO_ARCHIVED_TAG = '__AUTO_ARCHIVED__';
 export const ARCHIVE_REASON_TAGS = {
   triage_skip: '__ARCHIVE_REASON_TRIAGE_SKIP__',
   old_patch: '__ARCHIVE_REASON_OLD_PATCH__',
+  // SPEC 63: 別ゲーム（TFT等）。経過日数を問わずアーカイブ対象にする
+  other_game: '__ARCHIVE_REASON_OTHER_GAME__',
 } as const;
 export type ArchiveReason = keyof typeof ARCHIVE_REASON_TAGS;
 
@@ -75,6 +78,11 @@ export function evaluateAutoArchiveEligibility(
   }
   if (row.is_atomic) {
     return { eligible: false, reasons: [], skipReason: 'atomic_item', ageDays };
+  }
+  // SPEC 63: 別ゲーム（TFT等）は LoL 知見として使えないことが確定しているため、
+  // 90日待ちにせず即アーカイブ対象にする（既存 pending の掃除経路）
+  if (detectOtherGameArticle(row)) {
+    return { eligible: true, reasons: ['other_game'], ageDays };
   }
   const minAgeDays = typeof options.minAgeDays === 'number' ? options.minAgeDays : AUTO_ARCHIVE_MIN_AGE_DAYS;
   if (ageDays <= minAgeDays) {
@@ -288,6 +296,10 @@ export function planAutoDecompose(
   }
   if (row.is_atomic) {
     return { ...base, eligible: false, skipReason: 'atomic_item' };
+  }
+  // SPEC 63: 別ゲーム（TFT等）はチャンプ名が共通でも分解・統合しない
+  if (detectOtherGameArticle(row)) {
+    return { ...base, eligible: false, skipReason: 'other_game' };
   }
   if (!isMultiChampion) {
     return { ...base, eligible: false, skipReason: 'not_multi_champion' };

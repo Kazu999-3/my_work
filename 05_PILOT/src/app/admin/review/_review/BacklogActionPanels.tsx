@@ -21,7 +21,7 @@ export interface AutoPassPreview {
 export interface AutoArchivePreview {
   totalEligible: number;
   minAgeDays: number;
-  reasonBreakdown: { triageSkipOnly: number; oldPatchOnly: number; both: number };
+  reasonBreakdown: { triageSkipOnly: number; oldPatchOnly: number; both: number; otherGame?: number };
   skippedReasons: Record<string, number>;
   sample: { id: number; title: string; ageDays: number; reasons: string[] }[];
   // SPEC 58 §3.7: 対象全件（どの記事がなぜアーカイブされるか）
@@ -75,6 +75,7 @@ const SKIPPED_REASON_LABELS: Record<string, string> = {
   already_archived: 'アーカイブ済み',
   not_multi_champion: '複数チャンプ指定ではない（確定・未特定）',
   multi_champions_unidentified: '複数指定だが分解先を2体以上特定できない',
+  other_game: '別ゲーム（TFT等）',
   not_old_enough: '作成90日以内',
   no_archive_reason: '古いが見送り候補でも旧パッチでもない',
   empty_row: '空データ',
@@ -84,6 +85,7 @@ const SKIPPED_REASON_LABELS: Record<string, string> = {
 const ARCHIVE_REASON_LABELS: Record<string, string> = {
   triage_skip: '見送り候補',
   old_patch: '旧パッチ',
+  other_game: '別ゲーム（TFT等）',
 };
 
 function SkippedReasonsList({ skippedReasons }: { skippedReasons: Record<string, number> }) {
@@ -316,6 +318,7 @@ export function AutoArchivePanel({
         <div>
           作成{preview.minAgeDays}日超のうち、見送り候補のみ {preview.reasonBreakdown.triageSkipOnly}件 /
           旧パッチのみ {preview.reasonBreakdown.oldPatchOnly}件 / 両方 {preview.reasonBreakdown.both}件。
+          別ゲーム（TFT等、日数問わず） {preview.reasonBreakdown.otherGame ?? 0}件。
           行は消さずに不採用＋タグ付けし、あとから復元できます。
         </div>
         {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).length > 0 && (

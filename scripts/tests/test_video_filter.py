@@ -6,6 +6,7 @@ import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from video_filter import (
+    detect_other_game_title,
     is_blacklisted_title,
     is_valid_guide_title,
     is_valid_duration,
@@ -65,6 +66,36 @@ class TestVideoFilter(unittest.TestCase):
         ]:
             is_bad, kw = is_blacklisted_title(title, allow_shorts=True)
             self.assertTrue(is_bad, f"Wild Rift動画が通過しました: {title}")
+
+    def test_TFT等別ゲームは登録チャンネルからでも除外される(self):
+        # SPEC 63: #40489「【TFT Season 18】…」が自動分解でLoL教本へ統合された再発防止
+        for title in [
+            "【TFT Season 18】全シナジー・特性完全網羅！最強戦術バイブル",
+            "TFT攻略 初心者向け構成ガイド",
+            "Teamfight Tactics Set 18 Tier List Guide",
+            "チームファイトタクティクス シーズン18解説",
+            "VALORANT エイム講座",
+            "【ヴァロラント】立ち回り解説",
+            "Legends of Runeterra デッキガイド",
+            "Dota 2 ジャングル講座",
+            "モバレジェ ヒーロー解説",
+            "ポケモンユナイト 立ち回り講座",
+        ]:
+            is_bad, kw = is_blacklisted_title(title, allow_shorts=True)
+            self.assertTrue(is_bad, f"別ゲーム動画が通過しました: {title}")
+            self.assertTrue(detect_other_game_title(title), f"別ゲーム判定が空です: {title}")
+
+    def test_LoL用語は別ゲームと誤判定しない(self):
+        for title in [
+            "How to NEVER Lose Teamfights as AKALI | Complete Guide",  # teamfight単体は集団戦
+            "【LoL】チームファイトの勝ち方 徹底解説",
+            "Smiteの使い方 ジャングル講座",  # LoLのサモナースペル名
+            "バロンの取り方とバロンバフの活かし方",  # バロラントではない
+            "Ahri Full Guide - How to Play Mid Lane",
+        ]:
+            self.assertEqual(detect_other_game_title(title), "", f"LoL動画を誤判定しました: {title}")
+            is_bad, kw = is_blacklisted_title(title, allow_shorts=True)
+            self.assertFalse(is_bad, f"LoL解説動画が除外されました: {title} (kw: {kw})")
 
     def test_is_shorts_videoの判定(self):
         self.assertTrue(is_shorts_video("小技解説 #shorts"))

@@ -12,6 +12,7 @@ import { decomposeArticle, saveDecomposedInsights, DecomposedInsight } from '@/l
 import { assessArticleDensity, extractArticleSummary, detectIsShortVideo } from '@/lib/articleDensity';
 import { calculateFreshness } from '@/lib/patchFreshness';
 import { detectChampionsFromText } from '@/lib/championDetector';
+import { detectOtherGameArticle } from '@/lib/otherGameFilter';
 import { summarizeReviewBacklog } from '@/app/admin/review/_review/backlogSummary';
 import {
   evaluateAutoArchiveEligibility,
@@ -117,11 +118,17 @@ export async function GET(req: NextRequest) {
     // 🤖 最近の自動承認一覧（1クリック取り消し画面用・2026-12-12）
     if (searchParams.get('mode') === 'recent_auto') {
       const recentLimit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '30', 10) || 30));
-      const { data: rows, error: recErr } = await supabase
+      // SPEC 63: ID指定検索。一括分解の後など直近一覧に載らない記事も取り消せるようにする
+      const searchId = Number(searchParams.get('id'));
+      let recentQuery = supabase
         .from('personal_knowledge')
         .select('id, title, champion, source_url, tags, created_at, review_status')
         .eq('review_status', 'approved')
-        .contains('tags', [AUTO_APPROVED_TAG])
+        .contains('tags', [AUTO_APPROVED_TAG]);
+      if (Number.isFinite(searchId) && searchId > 0) {
+        recentQuery = recentQuery.eq('id', searchId);
+      }
+      const { data: rows, error: recErr } = await recentQuery
         .order('id', { ascending: false })
         .limit(recentLimit);
       if (recErr) throw recErr;
@@ -764,6 +771,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: '記事の取得に失敗しました' }, { status: 404 });
       }
 
+      // SPEC 63: 別ゲーム（TFT等）は分解も通常承認フォールバックもしない
+      const otherGame = detectOtherGameArticle(row);
+      if (otherGame) {
+        return NextResponse.json({
+          success: false,
+          decomposed: false,
+          reason: 'other_game',
+          message: `別ゲーム（${otherGame.game}）の記事のため自動分解しません。承認待ちのまま残します（自動アーカイブで掃除できます）`,
+        });
+      }
+
       const targetTitle = row.title;
       const targetContent = row.content || row.raw_content || '';
       const targetUrl = row.source_url;
@@ -1283,6 +1301,8 @@ export async function POST(req: NextRequest) {
         triageSkipOnly: eligibleRows.filter((r) => r.archiveReasons.length === 1 && r.archiveReasons[0] === 'triage_skip').length,
         oldPatchOnly: eligibleRows.filter((r) => r.archiveReasons.length === 1 && r.archiveReasons[0] === 'old_patch').length,
         both: eligibleRows.filter((r) => r.archiveReasons.length >= 2).length,
+        // SPEC 63: 別ゲームは日数問わず対象
+        otherGame: eligibleRows.filter((r) => r.archiveReasons.includes('other_game')).length,
       };
       const sample = eligibleRows.slice(0, 5).map((r) => ({
         id: r.id,

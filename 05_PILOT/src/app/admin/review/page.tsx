@@ -575,7 +575,8 @@ export default function ReviewPage() {
       let remaining = autoArchivePreview.totalEligible;
       let totalProcessed = 0;
       const archivedLines: ActionResultLine[] = [];
-      const archiveReasonLabel = (r: string) => (r === 'triage_skip' ? '見送り候補' : r === 'old_patch' ? '旧パッチ' : r);
+      const archiveReasonLabel = (r: string) =>
+        r === 'triage_skip' ? '見送り候補' : r === 'old_patch' ? '旧パッチ' : r === 'other_game' ? '別ゲーム（TFT等）' : r;
       while (remaining > 0) {
         const res = await fetch('/api/knowledge/review', {
           method: 'POST',

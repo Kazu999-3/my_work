@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { detectOtherGameTitle } from '@/lib/otherGameFilter';
 
 export const dynamic = 'force-dynamic';
 
@@ -207,20 +208,29 @@ async function addMany(rawIds: unknown[], priority: string, source: string) {
 
   // oEmbed は1本ずつなので8件ずつ並行で取る
   const rows: any[] = [];
+  let otherGameSkipped = 0;
   const now = Math.floor(Date.now() / 1000);
   for (let i = 0; i < fresh.length; i += 8) {
     const chunk = fresh.slice(i, i + 8);
     const metas = await Promise.all(chunk.map(fetchOEmbed));
-    chunk.forEach((id, j) => rows.push({
-      id,
-      url: `https://www.youtube.com/watch?v=${id}`,
-      title: metas[j].title || `YouTube Video (${id})`,
-      channel_name: metas[j].channel || (source ? `[PL] ${source}` : 'Unknown'),
-      status: 'pending',
-      priority,
-      retry_count: 0,
-      date_added: now,
-    }));
+    chunk.forEach((id, j) => {
+      const title = metas[j].title || `YouTube Video (${id})`;
+      // SPEC 63: 別ゲーム（TFT等）は解析キューに入れない
+      if (detectOtherGameTitle(title)) {
+        otherGameSkipped++;
+        return;
+      }
+      rows.push({
+        id,
+        url: `https://www.youtube.com/watch?v=${id}`,
+        title,
+        channel_name: metas[j].channel || (source ? `[PL] ${source}` : 'Unknown'),
+        status: 'pending',
+        priority,
+        retry_count: 0,
+        date_added: now,
+      });
+    });
   }
 
   if (rows.length > 0) {
@@ -229,11 +239,13 @@ async function addMany(rawIds: unknown[], priority: string, source: string) {
     if (error) throw error;
   }
 
+  const alreadyKnown = ids.length - rows.length - otherGameSkipped;
   return NextResponse.json({
     success: true,
     added: rows.length,
     skipped: ids.length - rows.length,
-    message: `${rows.length}本を解析キューに追加しました${ids.length - rows.length ? `（登録済み${ids.length - rows.length}本は飛ばしました）` : ''}。`,
+    otherGameSkipped,
+    message: `${rows.length}本を解析キューに追加しました${alreadyKnown > 0 ? `（登録済み${alreadyKnown}本は飛ばしました）` : ''}${otherGameSkipped > 0 ? `（別ゲーム${otherGameSkipped}本は除外しました）` : ''}。`,
   });
 }
 
@@ -306,6 +318,14 @@ export async function POST(req: NextRequest) {
       }
     } catch (err) {
       console.warn('[youtube/queue] oEmbed取得に失敗:', err);
+    }
+
+    // SPEC 63: 別ゲーム（TFT等）は解析しない。その場で理由を返す
+    const otherGame = detectOtherGameTitle(resolvedTitle);
+    if (otherGame) {
+      return NextResponse.json({
+        error: `別ゲーム（${otherGame.game}）の動画のため解析キューに追加しません: 「${resolvedTitle}」`,
+      }, { status: 400 });
     }
 
     // date_added は bigint(UNIX秒)。ISO文字列を入れると insert 自体が型エラーで失敗する

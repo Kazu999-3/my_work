@@ -1,5 +1,6 @@
 import { assessArticleDensity } from './articleDensity';
 import { calculateFreshness } from './patchFreshness';
+import { detectOtherGameArticle } from './otherGameFilter';
 
 export const AUTO_APPROVED_TAG = '__AUTO_APPROVED__';
 export const ROLLED_BACK_TAG = '__ROLLED_BACK__';
@@ -61,6 +62,8 @@ export function evaluateAutoApproveEligibility(
     return { eligible: false, reason: 'superseded_or_deleted' };
   }
   if (row.is_atomic) return { eligible: false, reason: 'atomic_item' };
+  // SPEC 63: 別ゲーム（TFT等）はチャンプ名が共通でも自動承認しない
+  if (detectOtherGameArticle(row)) return { eligible: false, reason: 'other_game' };
   if (tags.includes('複数チャンピオン') || tags.includes('ティアリスト')) {
     return { eligible: false, reason: 'multi_champion_tag' };
   }

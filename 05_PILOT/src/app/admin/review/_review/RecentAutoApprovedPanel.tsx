@@ -26,6 +26,9 @@ export default function RecentAutoApprovedPanel({
   const [loading, setLoading] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  // SPEC 63: 直近一覧に載らない自動承認記事をIDで引いて取り消す
+  const [searchId, setSearchId] = useState('');
+  const [searching, setSearching] = useState(false);
 
   const loadRecent = useCallback(async () => {
     setLoading(true);
@@ -45,6 +48,31 @@ export default function RecentAutoApprovedPanel({
   useEffect(() => {
     loadRecent();
   }, [loadRecent, refreshSignal]);
+
+  const handleSearchById = async () => {
+    const id = Number(searchId.trim());
+    if (!Number.isFinite(id) || id <= 0) {
+      onNotify('記事IDを数字で入力してください（例: 40489）', 'error');
+      return;
+    }
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/knowledge/review?mode=recent_auto&id=${id}&t=${Date.now()}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || '検索に失敗しました');
+      const found = Array.isArray(json.items) ? json.items[0] : null;
+      if (!found) {
+        onNotify(`#${id} は自動承認済み記事として見つかりませんでした（未承認・取り消し済みの可能性があります）`, 'error');
+        return;
+      }
+      // 検索結果を一覧の先頭に出し、既存の取り消しボタンで操作できるようにする
+      setItems((prev) => [found, ...prev.filter((x) => x.id !== found.id)]);
+    } catch (e: any) {
+      onNotify('ID検索に失敗しました。時間をおいてもう一度お試しください。', 'error');
+    } finally {
+      setSearching(false);
+    }
+  };
 
   const handleRollback = async (item: RecentAutoItem, nextStatus: 'rejected' | 'pending') => {
     const label = nextStatus === 'rejected' ? '取り消して不採用にする' : '取り消して未承認一覧へ戻す';
@@ -98,6 +126,31 @@ export default function RecentAutoApprovedPanel({
           >
             <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
             <span>更新</span>
+          </button>
+        </div>
+
+        {/* SPEC 63: 直近一覧に載らない記事もIDで引いて取り消せるようにする */}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+          <span>一覧にない記事はIDで検索:</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            value={searchId}
+            onChange={(e) => setSearchId(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSearchById();
+            }}
+            placeholder="例: 40489"
+            className="w-28 px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs min-h-[44px]"
+            aria-label="取り消したい記事のID"
+          />
+          <button
+            type="button"
+            onClick={handleSearchById}
+            disabled={searching}
+            className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 hover:border-emerald-500/60 text-zinc-300 hover:text-white text-xs font-bold cursor-pointer shrink-0 disabled:opacity-50 min-h-[44px]"
+          >
+            {searching ? '検索中...' : 'IDで検索'}
           </button>
         </div>
 

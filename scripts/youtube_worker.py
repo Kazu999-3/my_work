@@ -72,7 +72,7 @@ except ImportError:
     pass  # GitHub Actions では python-dotenv が無くても環境変数が直接入っている
 
 from notify import notify, COLOR_OK, COLOR_WARN
-from video_filter import is_shorts_video
+from video_filter import is_shorts_video, detect_other_game_title
 from resource_guard import check_heavy_task_allowed, unload_ollama_models
 # 字幕→記事の2段階パイプライン（2026-10-19。旧 gemini_summarize の「7章固定・5,000字以上」を置き換え）
 from article_pipeline import (generate_article, vtt_to_timestamped_text, link_timestamps,
@@ -909,6 +909,21 @@ def main():
         # 'processing' は許可されていないため、着手中フラグは立てない。
         # （立てようとすると 400 で落ち、しかも try の外だったため全体が停止していた）
         try:
+            # SPEC 63: 別ゲーム（TFT等）は解析しない。入口（巡回・発掘・キュー追加API）を
+            # すり抜けた分・手動投入・旧キュー残りもここで止める。行は消さず
+            # manually_closed で閉じ、再検出で再投入されないようにする。
+            other_game_kw = detect_other_game_title(it.get("title") or "")
+            if other_game_kw:
+                clean_title = re.sub(r"\s*\[(?:エラー|スキップ):.*\]", "", it.get("title") or "").strip()
+                skip_note = f"[スキップ: 別ゲーム（{other_game_kw}）]"
+                sb("PATCH", f"youtube_queue?id=eq.{vid}", {
+                    "status": "manually_closed",
+                    "title": f"{clean_title} {skip_note}".strip()[:250],
+                })
+                print(f"  🚫 別ゲームガードにより除外 ({other_game_kw}): {clean_title}")
+                _clear_inflight()
+                continue
+
             # 前回の実行で要約の保存(POST)自体は成功したが、直後の
             # youtube_queue へのPATCH(completed)だけがネットワーク障害等で失敗していた
             # 場合の救済。無条件に再生成すると Gemini呼び出しの二重コストと

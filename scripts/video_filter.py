@@ -28,11 +28,53 @@ NOISE_KEYWORDS = [
     "skin spotlight", "skin review", "teaser", "cinematic", "trailer",
 ]
 
-# PC版LoL以外のタイトル（2026-10-04 ユーザー判断: Wild Rift は不要）。
-# スマホ版はマップ・アイテム・チャンピオン性能が別物で、辞典やレーンガイドに混ざると誤情報になる。
+# PC版LoL以外のタイトル（SPEC 63）。
+# Wild Rift は 2026-10-04 ユーザー判断で不要。2026-12-26 に TFT 記事が自動分解で
+# LoL 教本へ統合されたため、チャンピオン名・チャンネルが LoL と重なり混入しやすい
+# Riot 系＋MOBA/オートチェス近縁まで広げた。
+# TS 側 05_PILOT/src/lib/otherGameFilter.ts と同じ判定表を持つ。片方だけ直さないこと。
+# 部分一致でよいもの（日本語・複数単語の固有名詞）。
 OTHER_GAME_KEYWORDS = [
+    # TFT（チームファイトタクティクス）。"teamfight" 単体は LoL の集団戦用語なので入れない
+    "teamfight tactics", "チームファイトタクティクス", "チームファイト・タクティクス",
+    "オートチェス", "auto chess",
+    # Wild Rift（スマホ版はマップ・アイテム・性能が別物）
     "wild rift", "wildrift", "ワイルドリフト", "ワイリフ",
+    # Riot 系の他タイトル
+    "valorant", "ヴァロラント", "バロラント",
+    "legends of runeterra", "ルーンテラ",
+    "2xko",
+    # MOBA 近縁
+    "mobile legends", "モバイルレジェンド", "モバレジェ",
+    "honor of kings", "オナーオブキングス",
+    "pokemon unite", "ポケモンユナイト", "ポケユナ",
+    "arena of valor", "伝説対決",
 ]
+
+# 単語境界が要る略称（別単語の一部では弾かない。"smite" は LoL のスペル名と同名のため入れない）。
+# Python の \b は日本語も単語文字扱いで「TFT攻略」に当たらないため、ASCII 英数字だけを境界にする。
+OTHER_GAME_WORD_PATTERNS = [
+    r"(?<![a-z0-9_])tft(?![a-z0-9_])",
+    r"(?<![a-z0-9_])dota(?![a-z0-9_])",
+]
+
+
+def detect_other_game_title(title: str) -> str:
+    """
+    タイトルが PC版LoL以外のゲームのものなら、ヒットしたキーワードを返す（SPEC 63）。
+    別ゲームでなければ空文字。タイトルだけを見る（本文中の言及では弾かない）。
+    """
+    if not title:
+        return ""
+    lower = title.lower()
+    for kw in OTHER_GAME_KEYWORDS:
+        if kw in lower:
+            return kw
+    for pattern in OTHER_GAME_WORD_PATTERNS:
+        m = re.search(pattern, lower)
+        if m:
+            return m.group(0)
+    return ""
 
 # 解説・戦術を示すポジティブキーワード（prospector等の外部検索用）
 GUIDE_KEYWORDS = [
@@ -85,10 +127,10 @@ def is_blacklisted_title(title: str, allow_shorts: bool = False) -> Tuple[bool, 
         if kw in lower:
             return True, kw
 
-    # 1b. PC版LoL以外（Wild Rift 等）は登録チャンネルからでも常に除外
-    for kw in OTHER_GAME_KEYWORDS:
-        if kw in lower:
-            return True, kw
+    # 1b. PC版LoL以外（TFT・Wild Rift 等、SPEC 63）は登録チャンネルからでも常に除外
+    other_game_kw = detect_other_game_title(title)
+    if other_game_kw:
+        return True, other_game_kw
 
     # 2. Shortsキーワードの判定（allow_shorts=False の時のみ除外）
     if not allow_shorts:

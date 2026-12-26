@@ -3,6 +3,7 @@ import { execFile } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { supabase } from '@/lib/supabaseClient';
+import { detectOtherGameTitle } from '@/lib/otherGameFilter';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -202,6 +203,8 @@ export async function POST(req: NextRequest) {
         for (const v of videos) {
           const videoId = v.id;
           if (!videoId) continue;
+      if (detectOtherGameTitle(v.title)) continue; // SPEC 63: 別ゲームは入れない
+          if (detectOtherGameTitle(v.title)) continue; // SPEC 63: 別ゲームは入れない
           const url = v.url || v.webpage_url || `https://www.youtube.com/watch?v=${videoId}`;
 
           // 重複チェック
