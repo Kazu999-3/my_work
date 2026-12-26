@@ -62,11 +62,12 @@ function LaneGuidesApp() {
           setActiveLaneState(hasJg ? 'JG' : data.guides[0].lane);
         }
       } else {
-        setFetchError(data?.error || `レーンガイドの取得に失敗しました（HTTP ${res.status}）`);
+        // 生の例外文・サーバー応答文は画面に出さない（SPEC 73共通条件）
+        setFetchError('レーン別の基本を取得できませんでした。時間をおいて再試行してください。');
       }
     } catch (e: any) {
       console.error('レーンガイド取得エラー:', e);
-      setFetchError(`通信エラーによりレーンガイドを取得できませんでした: ${e?.message || ''}`);
+      setFetchError('通信エラーによりレーン別の基本を取得できませんでした。通信状態を確認して再試行してください。');
     } finally {
       setLoading(false);
     }
@@ -159,6 +160,19 @@ function LaneGuidesApp() {
     return list;
   }, [sections, activeSectionFilter, chapterQuery]);
 
+  // 目次から章へ飛ぶ。章の絞り込み中は従来どおりその章だけの表示に切り替え、
+  // 章内検索で隠れている場合に備えて検索語だけ解除してから開いて移動する。
+  const jumpToChapter = (id: string) => {
+    if (activeSectionFilter !== 'ALL') setActiveSectionFilter(id);
+    setChapterQuery('');
+    setOpenChapterIds((prev) => new Set(prev).add(id));
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  };
+
   return (
     <div className="min-h-screen bg-[#101012] text-zinc-100 flex flex-col font-sans">
 
@@ -248,6 +262,9 @@ function LaneGuidesApp() {
                 )}
               </div>
 
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                読み方：初めてのレーンは序章・第1章から順に、特定のテーマだけ知りたいときは目次か章内検索から直接その章へ進んでください。章名を押すとその章が開いて移動します。
+              </p>
               <ul className="space-y-1">
                 {headings.map((h) => {
                   const isFiltered = activeSectionFilter === h.id;
@@ -256,10 +273,8 @@ function LaneGuidesApp() {
                       <a
                         href={`#${h.id}`}
                         onClick={(e) => {
-                          if (activeSectionFilter !== 'ALL') {
-                            e.preventDefault();
-                            setActiveSectionFilter(h.id);
-                          }
+                          e.preventDefault();
+                          jumpToChapter(h.id);
                         }}
                         className={`block px-2 py-1.5 rounded-lg transition text-xs font-semibold truncate ${
                           isFiltered
@@ -369,6 +384,34 @@ function LaneGuidesApp() {
                     </button>
                   )}
                 </div>
+
+                {/* 読み進め案内＋目次（スマホ幅では左カラム目次が隠れるためここに出す） */}
+                <p className="mt-3 text-[11px] text-zinc-400 leading-relaxed">
+                  読み方：初めてのレーンは序章・第1章から順に読み進め、特定のテーマだけ知りたいときは目次か上の章内検索から直接その章へ進んでください。閉じている章はタイトルを押すと開きます（最初は先頭の章だけ開いています）。
+                </p>
+                {headings.length > 0 && (
+                  <details className="mt-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 lg:hidden">
+                    <summary className="cursor-pointer text-xs font-black text-amber-300 select-none">
+                      目次（全{headings.length}章）
+                    </summary>
+                    <ul className="mt-2 space-y-1">
+                      {headings.map((h) => (
+                        <li key={h.id}>
+                          <a
+                            href={`#${h.id}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              jumpToChapter(h.id);
+                            }}
+                            className="block px-2 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800/60 break-words"
+                          >
+                            {h.text}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
 
               {/* 章ごとのアコーディオンカード一覧 */}

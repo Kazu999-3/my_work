@@ -207,10 +207,10 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                 </span>
                 <span className="text-zinc-600">|</span>
                 <span>
-                  勝率: <strong className="text-emerald-400">50%以上=緑</strong> / <strong className="text-rose-400">未満=赤</strong>
+                  勝率: <strong className="text-emerald-400">50.0%以上=緑</strong> / <strong className="text-rose-400">50.0%未満=赤</strong> / <strong className="text-zinc-400">データなし=灰</strong>
                 </span>
                 <span className="text-zinc-600">|</span>
-                <span>★ お気に入り / レーン札＝所属レーン（先頭が主レーン・押すと編集） / 🤖 AIコーチへ直行 / <span className="text-amber-400">●</span> 実戦メモあり</span>
+                <span>★ お気に入り＝よく使うキャラ（押すと追加／もう一度押すと解除。「よく使うキャラの対策」と「お気に入りのみ」表示に連動） / レーン札＝所属レーン（先頭が主レーン・押すと編集） / 🤖 AIコーチへ直行 / <span className="text-amber-400">●</span> 実戦メモあり</span>
               </div>
               <div className="flex items-center gap-1 flex-wrap">
                 <span className="text-[10px] text-zinc-500">ティア凡例:</span>
@@ -237,7 +237,8 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   {statsFetchedAt && <> ／ データ取得日: {statsFetchedAt}</>}
                   <span className="text-zinc-600">（各カードの勝率にマウスを合わせると、そのチャンピオンの試合数＝母数が表示されます）</span>
                 </p>
-                <p>ティア対応: T1=S+・S / T2=A / T3=B / T4=C / T5=D。「試合数不足」は統計の試合数が基準未満のためティア未算出という意味です</p>
+                <p>ティアの意味: 出典統計でのそのレーン内順位をもとにした強さの目安で、自分の得意度ではありません。カードの表示はT1が最上位でT5が最下位、OPはT1より上の最上位扱いです。凡例との対応は T1=S+・S / T2=A / T3=B / T4=C / T5=D。「試合数不足」は統計の試合数が基準未満のためティア未算出という意味です</p>
+                <p>勝率の色分け: 50.0%以上が緑、50.0%未満が赤、データなしが灰色です。色は勝率の数値だけで決まり、母数（試合数）の大きさは色に反映されません</p>
                 <p>※各詳細画面で辞典の更新パッチ鮮度を確認できます</p>
               </div>
             </details>
@@ -325,7 +326,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         }}
                         aria-label={isFav ? `${c.jpName}のお気に入りを解除` : `${c.jpName}をお気に入りに追加`}
                         aria-pressed={isFav}
-                        title={isFav ? "お気に入りを解除" : "お気に入りに追加"}
+                        title={isFav ? "★お気に入り（よく使うキャラ）を解除" : "★お気に入り（よく使うキャラ）に追加。「よく使うキャラの対策」画面に連動します"}
                         className={`relative z-10 min-w-[36px] min-h-[36px] -my-1 -mr-1 flex items-center justify-center rounded-lg hover:bg-zinc-800 transition shrink-0 cursor-pointer ${
                           isFav ? "text-amber-400" : "text-zinc-500 hover:text-zinc-300"
                         }`}

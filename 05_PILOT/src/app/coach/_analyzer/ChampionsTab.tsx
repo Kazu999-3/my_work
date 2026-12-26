@@ -54,6 +54,9 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                       実戦サンプル: {selectedChampion.gamesCount}試合 | 分間CS: {selectedChampion.csPerMin} | 平均K/D/A:{' '}
                       {selectedChampion.avgKills} / {selectedChampion.avgDeaths} / {selectedChampion.avgAssists}
                     </p>
+                    <p className="text-[11px] text-muted-strong mt-0.5">
+                      勝率の分母はこの{selectedChampion.gamesCount}試合です。{selectedChampion.gamesCount < 10 ? '10試合未満のため、勝率・KDAは1試合で大きく振れる参考値として読んでください。' : 'KDAは（キル＋アシスト）÷デスです。'}
+                    </p>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -227,7 +230,7 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                         title={`AP比率: ${report.sessionAnalytics.championPoolDiagnosis.apRatioPercent}%`}
                       />
                       <div
-                        className="h-full bg-primary-500"
+                        className="h-full bg-secondary-500"
                         style={{ width: `${report.sessionAnalytics.championPoolDiagnosis.adRatioPercent}%` }}
                         title={`AD比率: ${report.sessionAnalytics.championPoolDiagnosis.adRatioPercent}%`}
                       />
@@ -236,6 +239,13 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                         style={{ width: `${report.sessionAnalytics.championPoolDiagnosis.tankRatioPercent}%` }}
                         title={`タンク比率: ${report.sessionAnalytics.championPoolDiagnosis.tankRatioPercent}%`}
                       />
+                    </div>
+                    {/* SPEC 73-126: 横棒の凡例（左からAP・AD・タンク。色は属性の区別で良し悪しではない） */}
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold text-muted-strong">
+                      <span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-primary-500 align-middle mr-1" />AP {report.sessionAnalytics.championPoolDiagnosis.apRatioPercent}%</span>
+                      <span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-secondary-500 align-middle mr-1" />AD {report.sessionAnalytics.championPoolDiagnosis.adRatioPercent}%</span>
+                      <span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-success-500 align-middle mr-1" />タンク {report.sessionAnalytics.championPoolDiagnosis.tankRatioPercent}%</span>
+                      <span className="font-medium">（左からこの順。色は属性の区別です）</span>
                     </div>
                   </div>
 

@@ -13,21 +13,25 @@ interface AdminTab {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
+  // SPEC 73-5/28: 項目名は平易なまま、何をする画面かを補足で示す
+  desc: string;
 }
 
 const KNOWLEDGE_TABS: AdminTab[] = [
-  { name: '記事の承認', href: '/admin/review', icon: ClipboardCheck },
-  { name: 'YouTube解析', href: '/admin/youtube', icon: Video },
+  { name: '記事の承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析した攻略メモを確認して承認する' },
+  { name: 'YouTube解析', href: '/admin/youtube', icon: Video, desc: '動画の解析待ちと進み具合を確認する' },
 ];
 
 const DICT_TABS: AdminTab[] = [
-  { name: '辞典の点検', href: '/admin/dict-health', icon: Activity },
-  { name: '教本の編集', href: '/admin/dict-maintenance', icon: Edit3 },
+  { name: '辞典の点検', href: '/admin/dict-health', icon: Activity, desc: '辞典の古い情報・足りない情報を点検する' },
+  { name: '教本の編集', href: '/admin/dict-maintenance', icon: Edit3, desc: 'キャラごとの教本を直接書き換える' },
 ];
 
 const SYSTEM_TABS: AdminTab[] = [
-  { name: '運用の状態', href: '/admin/dashboard', icon: Shield },
+  { name: '運用の状態', href: '/admin/dashboard', icon: Shield, desc: '解析プログラムやBotが動いているか確認する' },
 ];
+
+const ALL_ADMIN_TABS: AdminTab[] = [...KNOWLEDGE_TABS, ...DICT_TABS, ...SYSTEM_TABS];
 
 
 // SPEC 64: 管理画面ごとの案内（目的・どこに何があるか・用語メモ）
@@ -102,6 +106,7 @@ interface AdminNavHeaderProps {
 
 export default function AdminNavHeader({ title, subtitle, action, onNavigate }: AdminNavHeaderProps) {
   const pathname = usePathname();
+  const currentTab = ALL_ADMIN_TABS.find((tab) => pathname === tab.href);
 
   const handleNavClick = (href: string, name: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
     // 新しいタブで開く操作（修飾キー付き・中クリック）は今の画面が残るので確認しない
@@ -113,8 +118,15 @@ export default function AdminNavHeader({ title, subtitle, action, onNavigate }: 
 
   return (
     <div className="mb-6 space-y-4">
+      {/* SPEC 73-28: 現在画面と管理メニューの使い方 */}
+      <p className="text-[11px] leading-relaxed text-zinc-400 px-1">
+        現在地：<span className="font-bold text-zinc-200">管理{currentTab ? ` ＞ ${currentTab.name}` : ''}</span>
+        {currentTab && <span>（{currentTab.desc}画面です）</span>}
+        <span className="block sm:inline"> 下の管理メニューで画面を切り替えられます。未保存の変更がある場合は、移動前に確認が出る画面もあります。</span>
+      </p>
+
       {/* 🧭 管理エリア共通サブナビゲーションバー */}
-      <div className="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-2 shadow-lg backdrop-blur-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <nav aria-label="管理メニュー" className="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-2 shadow-lg backdrop-blur-md flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* 左側：戻るボタン ＆ 各タブグループ */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           <Link
@@ -122,6 +134,7 @@ export default function AdminNavHeader({ title, subtitle, action, onNavigate }: 
             onClick={handleNavClick('/', '辞典')}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-zinc-950/80 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-bold transition border border-zinc-800 shrink-0"
             title="チャンピオン辞典へ戻る"
+            aria-label="チャンピオン辞典へ戻る"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">辞典へ</span>
@@ -140,6 +153,9 @@ export default function AdminNavHeader({ title, subtitle, action, onNavigate }: 
                   key={tab.href}
                   href={tab.href}
                   onClick={handleNavClick(tab.href, tab.name)}
+                  title={`${tab.name}：${tab.desc}`}
+                  aria-label={`${tab.name}：${tab.desc}`}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
@@ -164,6 +180,9 @@ export default function AdminNavHeader({ title, subtitle, action, onNavigate }: 
                   key={tab.href}
                   href={tab.href}
                   onClick={handleNavClick(tab.href, tab.name)}
+                  title={`${tab.name}：${tab.desc}`}
+                  aria-label={`${tab.name}：${tab.desc}`}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
@@ -188,6 +207,9 @@ export default function AdminNavHeader({ title, subtitle, action, onNavigate }: 
                   key={tab.href}
                   href={tab.href}
                   onClick={handleNavClick(tab.href, tab.name)}
+                  title={`${tab.name}：${tab.desc}`}
+                  aria-label={`${tab.name}：${tab.desc}`}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
@@ -204,7 +226,7 @@ export default function AdminNavHeader({ title, subtitle, action, onNavigate }: 
 
         {/* 右側アクション（各画面固有の追加ボタン等があれば配置） */}
         {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
-      </div>
+      </nav>
 
       {/* 画面タイトル ＆ 概要（指定がある場合） */}
       {(title || subtitle) && (

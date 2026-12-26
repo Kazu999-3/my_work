@@ -157,6 +157,7 @@ export default function GlobalNavbar() {
                   key={item.href}
                   href={item.href}
                   title={item.desc}
+                  aria-label={`${item.name}：${item.desc ?? ''}`}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-1.5 px-1.5 xl:px-2.5 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 ${
                     isActive
@@ -177,6 +178,8 @@ export default function GlobalNavbar() {
                 type="button"
                 onClick={() => setIsOtherDropdownOpen((v) => !v)}
                 aria-expanded={isOtherDropdownOpen}
+                aria-label={activeOtherItem ? `その他メニュー（現在の画面：${activeOtherItem.name}）` : 'その他メニュー'}
+                title={activeOtherItem ? `現在の画面：${activeOtherItem.name}（${activeOtherItem.desc ?? ''}）` : 'その他の画面を開く'}
                 className={`flex items-center gap-1.5 px-2 xl:px-3 py-1.5 rounded-xl transition-all whitespace-nowrap border cursor-pointer ${
                   activeOtherItem
                     ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 font-black shadow-sm'
@@ -205,6 +208,9 @@ export default function GlobalNavbar() {
                           : '表示プロフィール: Riot ID 未設定'
                         : '表示プロフィールを確認中…'}
                     </span>
+                    <span className="block mt-1 text-[10px] leading-relaxed text-zinc-500">
+                      緑の丸は合言葉でログイン中という意味です。Riot IDはログイン名ではなく、成績やよく使うキャラを表示するためのプロフィールで、下の初期設定から変えられます。
+                    </span>
                   </div>
                   <div className="rounded-xl border-l-2 border-amber-500/60 pl-1">
                     <div className="px-2.5 py-1 text-[10px] font-extrabold text-amber-400/90 tracking-wider">
@@ -228,7 +234,12 @@ export default function GlobalNavbar() {
                           >
                             <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-zinc-950' : 'text-amber-400/80'}`} />
                             <div className="min-w-0">
-                              <div className="font-bold leading-tight">{item.name}</div>
+                              <div className="font-bold leading-tight flex items-center gap-1.5">
+                                <span className="truncate">{item.name}</span>
+                                {isActive && (
+                                  <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>
+                                )}
+                              </div>
                               {item.desc && (
                                 <div className={`text-[10px] truncate ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>
                                   {item.desc}
@@ -278,7 +289,12 @@ export default function GlobalNavbar() {
                           >
                             <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-zinc-950' : 'text-zinc-400'}`} />
                             <div className="min-w-0">
-                              <div className="font-bold leading-tight">{item.name}</div>
+                              <div className="font-bold leading-tight flex items-center gap-1.5">
+                                <span className="truncate">{item.name}</span>
+                                {isActive && (
+                                  <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>
+                                )}
+                              </div>
                               {item.desc && (
                                 <div className={`text-[10px] truncate ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>
                                   {item.desc}
@@ -335,8 +351,8 @@ export default function GlobalNavbar() {
               type="button"
               onClick={() => setIsIngestModalOpen(true)}
               className="hidden lg:flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
-              title="URLやメモから攻略メモの保管庫へ記事・動画を取り込む"
-              aria-label="記事・動画を取り込む"
+              title="取り込み画面を開く：URL・メモ・DiscordログをAIで整理し、確認後に辞典の対面メモへ保存します。YouTube動画は解析待ちリストにも登録できます"
+              aria-label="記事・動画を取り込む（取り込み画面を開く）"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">記事・動画を取り込む</span>
@@ -350,7 +366,7 @@ export default function GlobalNavbar() {
       {isOtherDrawerOpen && (
         <div className="lg:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-20 px-4 pb-24 space-y-4 overflow-y-auto">
           <div className="flex items-center justify-between px-1">
-            <span className="text-sm font-black text-white">その他の画面</span>
+            <span className="text-sm font-black text-white">メニュー（画面一覧と説明）</span>
             <button
               type="button"
               onClick={() => setIsOtherDrawerOpen(false)}
@@ -376,6 +392,9 @@ export default function GlobalNavbar() {
                   : '表示プロフィール: Riot ID 未設定（下の初期設定から登録）'
                 : '表示プロフィールを確認中…'}
             </span>
+            <span className="block mt-1 text-[10px] leading-relaxed text-zinc-500">
+              緑の丸は合言葉でログイン中という意味です。Riot IDはログイン名ではなく表示用プロフィールで、下の初期設定から変えられます。
+            </span>
           </div>
 
           {/* SPEC 70-20: スマホ幅でヘッダーから移した稼働状態と取り込み */}
@@ -394,11 +413,49 @@ export default function GlobalNavbar() {
                 <Plus className="w-4 h-4 shrink-0" />
                 <div className="text-left min-w-0">
                   <div className="text-xs font-bold">記事・動画を取り込む</div>
-                  <div className="text-[10px] text-zinc-400">URLやメモから攻略メモの保管庫へ取り込む</div>
+                  <div className="text-[10px] text-zinc-400">URL・メモ・DiscordログをAIで整理し、確認後に辞典の対面メモへ保存（動画は解析待ち登録も可）</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
             </button>
+          </div>
+
+          {/* SPEC 73-3/4: 下部ナビの短い名前だけでは役割が分からないため、ドロワーで日常4画面の説明を見せる */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2">
+            <div className="text-[11px] font-extrabold text-zinc-300 px-2 mb-2 tracking-wider">日常の4画面（下のボタン）</div>
+            <div className="space-y-1.5">
+              {CORE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = isPathActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setIsOtherDrawerOpen(false)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex items-center justify-between p-3 rounded-2xl transition-all ${
+                      isActive
+                        ? 'bg-amber-500 text-zinc-950 font-black'
+                        : 'bg-zinc-900/80 border border-zinc-800 text-zinc-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold flex items-center gap-1.5">
+                          <span className="truncate">{item.name}</span>
+                          {isActive && <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>}
+                        </div>
+                        {item.desc && (
+                          <div className={`text-[10px] ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>{item.desc}</div>
+                        )}
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+                  </Link>
+                );
+              })}
+            </div>
           </div>
 
           <div className="rounded-2xl border-l-2 border-amber-500/60 pl-2">
@@ -421,7 +478,10 @@ export default function GlobalNavbar() {
                     <div className="flex items-center gap-3 min-w-0">
                       <Icon className="w-4 h-4 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-bold">{item.name}</div>
+                        <div className="text-xs font-bold flex items-center gap-1.5">
+                          <span className="truncate">{item.name}</span>
+                          {isActive && <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>}
+                        </div>
                         {item.desc && (
                           <div className={`text-[10px] truncate ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>
                             {item.desc}
@@ -476,7 +536,10 @@ export default function GlobalNavbar() {
                     <div className="flex items-center gap-3 min-w-0">
                       <Icon className="w-4 h-4 shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-xs font-bold">{item.name}</div>
+                        <div className="text-xs font-bold flex items-center gap-1.5">
+                          <span className="truncate">{item.name}</span>
+                          {isActive && <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>}
+                        </div>
                         {item.desc && (
                           <div className={`text-[10px] truncate ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>
                             {item.desc}
@@ -506,6 +569,8 @@ export default function GlobalNavbar() {
               key={item.href}
               href={item.href}
               onClick={() => setIsOtherDrawerOpen(false)}
+              title={`${item.name}：${item.desc ?? ''}`}
+              aria-label={`${item.name}：${item.desc ?? ''}`}
               aria-current={isActive ? 'page' : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-bold transition-colors ${
                 isActive
@@ -522,6 +587,9 @@ export default function GlobalNavbar() {
         <button
           type="button"
           onClick={() => setIsOtherDrawerOpen((v) => !v)}
+          aria-expanded={isOtherDrawerOpen}
+          aria-label={activeOtherItem ? `その他メニュー（現在の画面：${activeOtherItem.name}）` : 'その他メニュー'}
+          title={activeOtherItem ? `現在の画面：${activeOtherItem.name}。押すとその他の画面一覧を開きます` : 'その他の画面一覧を開く'}
           className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-bold transition-colors ${
             isOtherDrawerOpen || activeOtherItem
               ? 'bg-amber-500/15 text-amber-300 font-black border border-amber-500/40'
@@ -529,7 +597,7 @@ export default function GlobalNavbar() {
           }`}
         >
           <Menu className="w-4 h-4" />
-          <span>その他</span>
+          <span className="max-w-full truncate">{activeOtherItem ? activeOtherItem.shortName : 'その他'}</span>
         </button>
       </nav>
 

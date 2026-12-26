@@ -101,8 +101,13 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, detai
                     ARTICLE DETAIL
                   </span>
                   {detailArticle?.patch && (
-                    <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-amber-300 font-mono text-[10px] font-bold border border-zinc-700">
-                      🏷️ パッチ {String(detailArticle.patch).replace(/^1(\d)\./, '2$1.')}
+                    <span
+                      className="px-2 py-0.5 rounded-md bg-zinc-800 text-amber-300 font-mono text-[10px] font-bold border border-zinc-700"
+                      title={detailArticle.is_explicit_patch
+                        ? 'タイトル・本文に明記されていたパッチです'
+                        : 'パッチ表記が無いため、公開日（無ければ取込日）から推定したパッチです'}
+                    >
+                      🏷️ パッチ {String(detailArticle.patch).replace(/^1(\d)\./, '2$1.')}{detailArticle.is_explicit_patch ? '' : '（推定）'}
                     </span>
                   )}
                   <FreshnessBadge isOldPatch={detailArticle?.is_old_patch} daysAgo={detailArticle?.days_ago} freshness={detailArticle?.freshness} />
@@ -119,8 +124,8 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, detai
                     </span>
                   )}
                   {detailArticle?.published_at && (
-                    <span className="text-[10px] text-zinc-400 font-mono">
-                      📺 {detailArticle.published_at} 公開
+                    <span className="text-[10px] text-zinc-400 font-mono" title="元動画・記事の公開日です。公開日が記録されていない記事では取込日を表示します">
+                      📺 公開日（無ければ取込日）: {detailArticle.published_at}
                     </span>
                   )}
                 </div>
@@ -219,6 +224,73 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, detai
                       </Link>
                     </div>
                   )}
+
+                  {/* 出典・日付・状態（信頼度の目安。実態どおりの区分のみ表示） */}
+                  <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] space-y-1.5">
+                    <div className="font-bold text-zinc-200">出典・日付・状態</div>
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-zinc-400">
+                      <div className="min-w-0 break-words">
+                        <dt className="inline font-bold text-zinc-300">出典: </dt>
+                        <dd className="inline">{detailArticle.author || (detailArticle.source_url ? '元ソース（下のリンク）' : '未記録')}</dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-bold text-zinc-300">公開日: </dt>
+                        <dd className="inline font-mono">{detailArticle.published_at || '未記録'}</dd>
+                        <span className="text-zinc-500">（記録が無い記事は取込日を表示）</span>
+                      </div>
+                      <div>
+                        <dt className="inline font-bold text-zinc-300">取込日: </dt>
+                        <dd className="inline font-mono">{detailArticle.created_at ? detailArticle.created_at.split('T')[0] : '未記録'}</dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-bold text-zinc-300">対象パッチ: </dt>
+                        <dd className="inline font-mono">
+                          {detailArticle.patch ? `${String(detailArticle.patch).replace(/^1(\d)\./, '2$1.')}${detailArticle.is_explicit_patch ? '（本文等に明記）' : '（日付からの推定）'}` : '未判定'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-bold text-zinc-300">レビュー状態: </dt>
+                        <dd className="inline">
+                          {detailArticle.review_status === 'approved'
+                            ? '確認済み（承認済み）'
+                            : detailArticle.review_status === 'pending'
+                              ? '確認待ち（承認前）'
+                              : detailArticle.review_status === 'rejected'
+                                ? '却下済み'
+                                : '未記録（この区分では判定できません）'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-bold text-zinc-300">統合状態: </dt>
+                        <dd className="inline">
+                          {(detailArticle.tags || []).includes('__INTEGRATED__')
+                            ? 'レーンガイド・チャンピオン辞典へ統合済み'
+                            : '統合済み表示なし'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="text-zinc-500 leading-relaxed">
+                      鮮度バッジ（現行メタ／1〜2パッチ前／旧パッチ）は対象パッチと現行パッチの差から判定します。レビュー状態は内容の正確さを保証するものではなく、古いパッチの記事は数値仕様が現在と違う可能性があります。
+                    </p>
+                    {(() => {
+                      const visibleTags = (detailArticle.tags || []).filter(
+                        (t) => !/^__.+__$/.test(t) && !/^reference:/i.test(t)
+                      );
+                      return visibleTags.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-zinc-800/80">
+                          <span className="font-bold text-zinc-300">タグ:</span>
+                          {visibleTags.map((t) => (
+                            <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-300 border border-zinc-800 text-[10px]">
+                              {t}
+                            </span>
+                          ))}
+                          <span className="text-zinc-500">（分類ラベル。検索・絞り込みの直接対象ではなく、カテゴリ・レーン・対面(VS)の自動判定に使われます）</span>
+                        </div>
+                      ) : (
+                        <p className="text-zinc-500 pt-1 border-t border-zinc-800/80">タグ: なし（分類ラベルが付いていない記事です）</p>
+                      );
+                    })()}
+                  </div>
 
                   {detailArticle.source_url && (
                     <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] flex items-center justify-between gap-2">

@@ -140,8 +140,9 @@ export default function StatsAnalyzerTab() {
       setReport(data.report);
       saveRecentSearch(`${name}#${tag}`);
       if (data.report?.championProfiles?.length > 0) setSelectedChampId(data.report.championProfiles[0].id);
-    } catch (err: any) {
-      setError(err.message || 'データ解析の取得中にエラーが発生しました');
+    } catch {
+      // SPEC 73: 生の例外文は画面に出さない
+      setError('解析に失敗しました。Riot ID（名前#タグ）を確認し、時間をおいて再度お試しください。');
     } finally {
       setLoading(false);
     }
@@ -167,13 +168,25 @@ export default function StatsAnalyzerTab() {
         )}
       </div>
 
-      {/* 数字の母数・期間の定義（カードごとに集計範囲が違うため、勝率等が一致しない理由を明記） */}
-      <div className="px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 leading-relaxed">
-        <strong className="text-zinc-200">数字の集計範囲：</strong>
-        総合診断＝直近最大35戦のソロキュー（期間の区切りなし。ソロ履歴が無い場合のみ全キュー最大30戦）／
-        連敗カードの「直近◯戦」＝直近最大20戦、連敗別勝率＝同期済みソロ履歴全体／
-        週間レポート＝今週月〜日（日本時間）にプレイした同期済みソロキュー全試合（先週比は前週月〜日）。
-        集計範囲が違うため、カード間で試合数・勝率が一致しないことがあります。
+      {/* SPEC 73-120/24: 数字の母数・期間の定義（カードごとに集計範囲が違うため、勝率等が一致しない理由を明記） */}
+      <div className="px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 leading-relaxed space-y-1">
+        <p>
+          <strong className="text-zinc-200">数字の集計範囲（期間）：</strong>
+          総合診断＝直近最大35戦のソロキュー（日付の区切りなし。ソロ履歴が無い場合のみ全キュー最大30戦）
+          {report?.summoner?.sampleMatchesCount != null && (
+            <>で、今回の解析対象は<strong className="text-zinc-200">{report.summoner.sampleMatchesCount}試合</strong></>
+          )}
+          ／成長判定＝直近10試合とその前10試合／推移グラフ＝デスの質・オブジェクト接続率は直近最大5試合のタイムライン、視界内訳は直近最大10試合、対面JG別は解析対象全体／
+          連敗カードの「直近◯戦」＝直近最大20戦、連敗別勝率＝同期済みソロ履歴全体／
+          週間レポート＝今週月〜日（日本時間）にプレイした同期済みソロキュー全試合（先週比は前週月〜日）。
+          集計範囲が違うため、カード間で試合数・勝率が一致しないことがあります。
+        </p>
+        <p>
+          <strong className="text-zinc-200">指標の読み方：</strong>
+          勝率＝勝ち試合÷対象試合数／KDA＝（キル＋アシスト）÷デス／分間CS＝CS合計÷試合時間（分）／
+          キル関与率＝各試合の（キル＋アシスト）÷味方キル数の平均／分間視界スコア＝視界スコア合計÷試合時間（分）。
+          母数が小さい（目安として10試合未満）指標は、1試合の結果で大きく振れるため参考程度に読んでください。各カードの試合数が母数です。
+        </p>
       </div>
 
       {/* SPEC 53: 解析本体を週間サマリーより上に配置 */}
@@ -282,7 +295,10 @@ export default function StatsAnalyzerTab() {
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  根拠：{sampleMatchesCount !== null ? `直近${sampleMatchesCount}試合の実測平均` : '実測平均'}と、目標ランク平均（{gap.benchmark.sampleCount}試合分{gap.lowSample ? '・試合数が少ないため参考値' : ''}）との比較です。
+                  根拠：{sampleMatchesCount !== null ? `直近${sampleMatchesCount}試合（日付の区切りなし・最大35戦）の実測平均` : '実測平均'}と、
+                  目標ランク【{formatRankJa(gap.benchmark.tierName)}】・同ロールの実測平均（直近30日・{gap.benchmark.sampleCount}試合分{gap.lowSample ? '・試合数が少ないため参考値' : ''}）との比較です。
+                  比べているのは平均デス・分間CS・キル関与率・分間視界スコアの{gap.totalCount}項目で、「適合度」はそのうち平均以上だった項目数（{gap.passedCount}/{gap.totalCount}）です。
+                  {sampleMatchesCount !== null && sampleMatchesCount < 10 && '解析対象が10試合未満のため、結論は参考程度に読んでください。'}
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
@@ -314,16 +330,17 @@ export default function StatsAnalyzerTab() {
             );
           })()}
 
-          {/* 結論の詳細（旧 OverviewTab の「3大強み／最大のボトルネック／決定版アクション」を移設。情報は落とさない） */}
+          {/* SPEC 73-116: 結論の詳細は正本（上の総合診断サマリー）と重なるため再掲として折りたたむ。情報は落とさない */}
           {report.analysis && (report.analysis.strengths?.length > 0 || report.analysis.coreBottleNeck || report.analysis.actionPlan) && (
-            <div className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-lg space-y-3">
-              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2.5 flex-wrap">
-                <h3 className="text-sm font-black text-white tracking-wide">結論の詳細（AI総合診断）</h3>
+            <details className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-lg">
+              <summary className="cursor-pointer flex items-center gap-2 flex-wrap select-none">
+                <h3 className="text-sm font-black text-white tracking-wide inline">結論の詳細（AI総合診断・再掲）</h3>
                 <span className="text-[10px] text-zinc-400">
-                  結論は上の総合診断サマリーが正本で、ここはその根拠の詳細です。
+                  結論は上の総合診断サマリーが正本で、ここはその根拠の詳細です（クリックで開閉）。
                   {!report.sessionAnalytics?.targetRankGap && '比較基準が不足しているため、以下は参考表示です。'}
                 </span>
-              </div>
+              </summary>
+              <div className="pt-3">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <div className="p-3 rounded-xl bg-zinc-950/70 border border-emerald-900/40 space-y-1.5">
                   <span className="font-bold text-emerald-400 text-[11px]">🌟 実測データから導かれた「3大強み」</span>
@@ -352,7 +369,8 @@ export default function StatsAnalyzerTab() {
                   )}
                 </div>
               </div>
-            </div>
+              </div>
+            </details>
           )}
           </div>
 
@@ -407,6 +425,7 @@ export default function StatsAnalyzerTab() {
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-200">{deathTrend.summaryLine}</p>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">棒1本＝1試合（左が最新）。高さ＝孤立デス＋連続デス（150秒以内）の回数。色は緑＝0回／黄＝1〜2回／赤＝3回以上で、低いほど良い指標です。対象は直近最大5試合です。</p>
                   {deathTrend.hasData && deathTrend.entries.length > 0 && (
                     <div className="flex items-end gap-1.5 h-16 pt-2">
                       {deathTrend.entries.map((pt, i) => {
@@ -418,7 +437,7 @@ export default function StatsAnalyzerTab() {
                             <div className="w-full bg-slate-800 rounded-t h-12 flex items-end overflow-hidden">
                               <div className={`w-full ${barColor} rounded-t`} style={{ height: `${heightPct}%` }} />
                             </div>
-                            <span className="text-[9px] text-slate-400">{i + 1}戦</span>
+                            <span className="text-[9px] text-slate-400">{i === 0 ? '最新' : `${i}戦前`}</span>
                           </div>
                         );
                       })}
@@ -441,6 +460,7 @@ export default function StatsAnalyzerTab() {
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-200">{objTrend.summaryLine}</p>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">棒1本＝1試合（左が最新）、高さと下の数字＝その試合の接続率（%）。色は緑＝目標35%以上／黄＝20〜34%／赤＝20%未満で、高いほど良い指標です。対象は直近最大5試合です。</p>
                   {objTrend.hasData && objTrend.entries.length > 0 && (
                     <div className="flex items-end gap-1.5 h-16 pt-2">
                       {objTrend.entries.map((pt, i) => {
@@ -469,6 +489,7 @@ export default function StatsAnalyzerTab() {
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-200">{jgReport.summaryLine}</p>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">横棒の長さ＝その敵JGとの対戦勝率（%、右の勝敗数が母数）。色は緑＝55%以上／黄＝45〜54%／赤＝45%未満です。対戦数が少ない相手は1試合で大きく振れます。</p>
                   {jgReport.hasData && (
                     <div className="space-y-1.5 pt-1">
                       {jgReport.stats.slice(0, 4).map((s) => {
@@ -504,6 +525,7 @@ export default function StatsAnalyzerTab() {
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-200">{visionTrend.summaryLine}</p>
+                  <p className="text-[10px] text-slate-400 leading-relaxed">棒1本＝1試合（左が最新）、高さと下の数字＝分間視界スコア。色は緑＝1.0/分以上／黄＝0.7〜0.99/分／赤＝0.7/分未満で、高いほど良い指標です。対象は直近最大10試合です。</p>
                   {visionTrend.hasData && visionTrend.entries.length > 0 && (
                     <div className="flex items-end gap-1.5 h-16 pt-2">
                       {visionTrend.entries.map((pt, i) => {

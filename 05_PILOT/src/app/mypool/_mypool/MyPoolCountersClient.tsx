@@ -88,11 +88,12 @@ export default function MyPoolCountersClient() {
       const res = await fetch(`/api/mypool/counters${qs}`, { credentials: 'include' });
       const json: ApiResponse = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'よく使うキャラの対策データの取得に失敗しました');
+        throw new Error('よく使うキャラの対策データの取得に失敗しました');
       }
       setData(json);
-    } catch (e: any) {
-      setError(e?.message || '通信エラーが発生しました');
+    } catch {
+      // 生の例外文・サーバー応答文は画面に出さない（SPEC 73共通条件）
+      setError('対策データを取得できませんでした。通信状態を確認して「再試行」を押してください。');
     } finally {
       setLoading(false);
     }
@@ -165,17 +166,19 @@ export default function MyPoolCountersClient() {
               <dl className="mt-1.5 space-y-1 leading-relaxed">
                 <div><dt className="inline font-bold text-zinc-200">プール：</dt><dd className="inline">よく使うチャンピオンの集まり（持ちキャラ一覧）。「JG固定6体」はメインJG 6体、「お気に入り連動」は辞典で★登録したチャンピオン（最大12体）が対象です。</dd></div>
                 <div><dt className="inline font-bold text-zinc-200">苦手対面トップ3：</dt><dd className="inline">その敵JGと当たった時の勝率が50.0%未満で、母数（試合数）が80戦以上ある相手のうち、勝率が低い順の上位3体。該当が3体未満なら該当分だけ表示します。</dd></div>
-                <div><dt className="inline font-bold text-zinc-200">勝率・○○戦：</dt><dd className="inline">統計上の対面勝率と、その母数（試合数）。出典と対象期間は下の「出典」行に表示します（例：Emerald+＝エメラルド以上のランク帯）。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">勝率・○○戦：</dt><dd className="inline">統計上の対面勝率と、その母数（試合数）。出典と対象期間は下の「出典」行に表示します（例：Emerald+＝エメラルド以上のランク帯）。勝率の色は50.0%以上が緑、50.0%未満が赤、データなしが灰色です（この画面の苦手対面は定義上すべて50.0%未満のため赤で表示されます）。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">★（お気に入り）：</dt><dd className="inline">チャンピオン辞典で登録する「よく使うキャラ」の印です。辞典のカードや詳細画面の★を押すと追加、もう一度押すと削除できます。登録はこの端末とPilot側の設定に保存され、端末間で同期されます。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">並び順：</dt><dd className="inline">「JG固定6体」は固定の順番、「お気に入り連動」は★登録した順番（先に登録したキャラが先）で表示します。並び替え専用の操作はありません。順番を変えたい場合は辞典で★を一度外して登録し直すと末尾へ移動します。お気に入り連動で表示されるのは登録順の先頭12体までです。</dd></div>
                 <div><dt className="inline font-bold text-zinc-200">個人戦績：</dt><dd className="inline">自分の試合の自動振り返りから集計した、その相手との勝敗。ソロキュー／フレックス／ノーマルは試合の種類（キュー）ごとの内訳です。Riot ID未登録・対戦記録なしの場合は表示されません。</dd></div>
                 <div><dt className="inline font-bold text-zinc-200">対策要点（対面メモ）：</dt><dd className="inline">その対面について蓄積された対策メモの要点。「あなたのメモ」は自分で残したメモです。</dd></div>
                 <div><dt className="inline font-bold text-zinc-200">Riot ID：</dt><dd className="inline">「名前#タグ」形式の自分のID。コーチ・試合前の要点と共通で保存され、個人戦績の集計対象になります。</dd></div>
               </dl>
             </details>
             {favorites.length === 0 && (
-              <p className="text-[11px] text-zinc-500 mt-2">
-                現在はJG固定6体を表示中です。
+              <p className="text-[11px] text-zinc-500 mt-2 leading-relaxed">
+                現在はJG固定6体（固定の並び順）を表示中です。
                 <Link href="/" className="text-amber-300 hover:underline font-bold">チャンピオン辞典</Link>
-                で★お気に入り登録すると、自分のよく使うキャラ（最大12体）に切り替えられるようになります。
+                のカードや詳細画面で★を押すと「よく使うキャラ」として追加でき（もう一度押すと削除）、登録順の先頭12体までをこの画面に切り替えて表示できます。登録はこの端末とPilot側の設定に保存され、端末間で同期されます。
               </p>
             )}
             {favorites.length > 0 && (
@@ -206,10 +209,16 @@ export default function MyPoolCountersClient() {
                     ⭐ 辞典のお気に入り連動 ({Math.min(favorites.length, 12)}体)
                   </button>
                 </div>
-                <p className="text-[10px] text-zinc-500">
+                <p className="text-[10px] text-zinc-500 leading-relaxed">
                   {poolMode === 'default'
-                    ? '固定6体：メインJG 6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）を表示中'
-                    : 'お気に入り連動：チャンピオン辞典で★登録したチャンピオン（最大12体）のJG苦手対面を表示中'}
+                    ? '固定6体：メインJG 6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）を固定の並び順で表示中'
+                    : 'お気に入り連動：チャンピオン辞典で★登録したチャンピオンを登録順に表示中（先頭12体まで）'}
+                  。追加・削除は辞典の★（もう一度押すと削除）で行い、登録はこの端末とPilot側の設定に保存・同期されます。並び替え専用の操作はなく、★を外して登録し直すと末尾へ移動します。
+                  {favorites.length > 12 && (
+                    <span className="text-amber-300 font-bold">
+                      現在{favorites.length}体登録されていますが、13体目以降（{favorites.length - 12}体）はこの画面に表示されません。
+                    </span>
+                  )}
                 </p>
               </div>
             )}
@@ -365,6 +374,9 @@ export default function MyPoolCountersClient() {
                   </div>
                 ) : (
                   <div className="space-y-2.5">
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    <span className="font-bold text-rose-300">#1が最も苦手</span>な相手で、#2・#3の順に勝率が上がります。選定と順序は統計（対面勝率50.0%未満・80戦以上）だけで決まり、各カードの個人戦績・対策要点・あなたのメモは参考情報で、順序には影響しません。
+                  </p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                     {champ.counters.map((counter, idx) => (
                       <div

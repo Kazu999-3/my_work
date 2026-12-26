@@ -16,10 +16,10 @@ export default function TargetGapCard({ report, targetTier }: {
           {report.sessionAnalytics?.targetRankGap ? (() => {
             const g = report.sessionAnalytics.targetRankGap;
             const items = [
-              { key: 'deaths', title: '① 平均デス', gap: g.gaps.deathsDiff, actual: g.currentActual.avgDeaths, avg: g.benchmark.avgDeaths, unit: '' },
-              { key: 'cs', title: '② 分間CS', gap: g.gaps.csDiff, actual: g.currentActual.csPerMin, avg: g.benchmark.csPerMin, unit: '' },
-              { key: 'kp', title: '③ キル関与率', gap: g.gaps.kpDiff, actual: g.currentActual.killParticipation, avg: g.benchmark.killParticipation, unit: '%' },
-              { key: 'vision', title: '④ 分間視界スコア', gap: g.gaps.visionDiff, actual: g.currentActual.visionScorePerMin, avg: g.benchmark.visionScorePerMin, unit: '' },
+              { key: 'deaths', title: '① 平均デス', meaning: '1試合あたりのデス数（低いほど良い）', gap: g.gaps.deathsDiff, actual: g.currentActual.avgDeaths, avg: g.benchmark.avgDeaths, unit: '' },
+              { key: 'cs', title: '② 分間CS', meaning: '1分あたりのCS数（高いほど良い）', gap: g.gaps.csDiff, actual: g.currentActual.csPerMin, avg: g.benchmark.csPerMin, unit: '' },
+              { key: 'kp', title: '③ キル関与率', meaning: '味方キルのうち自分が関わった割合（高いほど良い）', gap: g.gaps.kpDiff, actual: g.currentActual.killParticipation, avg: g.benchmark.killParticipation, unit: '%' },
+              { key: 'vision', title: '④ 分間視界スコア', meaning: '1分あたりの視界スコア（高いほど良い）', gap: g.gaps.visionDiff, actual: g.currentActual.visionScorePerMin, avg: g.benchmark.visionScorePerMin, unit: '' },
             ];
             return (
               <div className="rounded-3xl border border-success-edge bg-gradient-to-br from-success-50/90 via-surface to-secondary-50/70 p-6 md:p-8 shadow-xs space-y-6">
@@ -36,7 +36,7 @@ export default function TargetGapCard({ report, targetTier }: {
                         <h3 className="text-lg font-black text-foreground">目標ランク平均との比較</h3>
                       </div>
                       <p className="text-xs text-muted font-medium mt-0.5">
-                        {formatRankJa(g.benchmark.tierName)} のプレイヤー本人の直近ソロキュー {g.benchmark.sampleCount}試合（直近30日）の平均と、現在の実測値を比べています
+                        {formatRankJa(g.benchmark.tierName)} のプレイヤー本人の直近ソロキュー {g.benchmark.sampleCount}試合（直近30日）の平均と、あなたの解析対象{report.summoner?.sampleMatchesCount != null ? `${report.summoner.sampleMatchesCount}試合` : ''}の実測平均を比べています。「平均以上／平均未満」の文字が判定で、色だけでは判断しません
                         {g.lowSample && <span className="block text-[10px] text-danger-700 font-bold">※試合数が少ないため参考値です</span>}
                       </p>
                     </div>
@@ -62,6 +62,7 @@ export default function TargetGapCard({ report, targetTier }: {
                       <div className="text-foreground font-black font-mono">
                         実測 {it.unit === '%' ? Math.round(it.actual) : it.actual}{it.unit} / 平均 {it.unit === '%' ? Math.round(it.avg) : it.avg}{it.unit}
                       </div>
+                      <div className="text-[10px] text-muted-strong">{it.meaning}</div>
                       <div className="text-[10px] text-muted-strong">{localizeCoachText(it.gap.label)}</div>
                     </div>
                   ))}

@@ -394,6 +394,45 @@ export default function OverlayPage() {
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" />未接続</span>
           </div>
 
+          {/* 小窓の設定項目の説明（試合中HUDのボタンと同じ設定をここでも変更できる） */}
+          <div className="w-full rounded-xl bg-zinc-950/80 border border-zinc-800 px-3.5 py-3 text-left space-y-2.5">
+            <p className="text-[11px] font-black text-zinc-100">小窓（HUD）の設定</p>
+            <ul className="space-y-2 text-[11px] text-zinc-300 leading-relaxed">
+              <li className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 flex-1">
+                  <strong className="text-zinc-100">位置</strong>：対面パネル（対面の傾向・タイマー）の置き場所を右上→左上→左下→右下の順に切り替えます。レーン主導権など他のパネルは動きません（左上にしたときだけ重なり回避で右上へ逃げます）。
+                </span>
+                <button
+                  type="button"
+                  onClick={changeHudPosition}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 hover:border-cyan-400 font-bold cursor-pointer shrink-0"
+                  title="対面パネルの表示位置を切り替え（右上→左上→左下→右下）。この端末のブラウザに保存されます"
+                >
+                  位置:{hudPosition === 'top-right' ? '右上' : hudPosition === 'top-left' ? '左上' : hudPosition === 'bottom-left' ? '左下' : '右下'}
+                </button>
+              </li>
+              <li className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 flex-1">
+                  <strong className="text-zinc-100">大きさ</strong>：HUD全体の拡大率を中（標準）→大→小の順に切り替えます。表示内容や判定は変わりません。
+                </span>
+                <button
+                  type="button"
+                  onClick={changeHudScale}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 hover:border-cyan-400 font-bold cursor-pointer shrink-0"
+                  title="HUD全体の大きさを切り替え（中→大→小）。この端末のブラウザに保存されます"
+                >
+                  大きさ:{hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
+                </button>
+              </li>
+              <li>
+                <strong className="text-zinc-100">ミニモード</strong>：試合中に M キー（またはパネルの最小化ボタン）で対面パネルを小さなピル表示に切り替えます。もう一度 M キーかピルを押すと戻ります。
+              </li>
+            </ul>
+            <p className="text-[11px] text-zinc-400 leading-relaxed border-t border-zinc-800 pt-2">
+              保存先：位置と大きさはこの端末のブラウザ内（localStorage）に保存され、次回この画面を開いたときも引き継がれます。別の端末・ブラウザには同期されません。ミニモードは保存されず、画面を開き直すと通常表示に戻ります。
+            </p>
+          </div>
+
           {/* 表示プレビュー（サンプルHUD）トグル */}
           <button
             type="button"
@@ -597,7 +636,7 @@ export default function OverlayPage() {
               type="button"
               onClick={changeHudPosition}
               className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
-              title="対面パネルの表示位置を切り替え（右上→左上→左下→右下）"
+              title="対面パネルの表示位置を切り替え（右上→左上→左下→右下）。この端末のブラウザに保存されます"
             >
               位置:{hudPosition === 'top-right' ? '右上' : hudPosition === 'top-left' ? '左上' : hudPosition === 'bottom-left' ? '左下' : '右下'}
             </button>
@@ -605,7 +644,7 @@ export default function OverlayPage() {
               type="button"
               onClick={changeHudScale}
               className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
-              title="HUD全体の大きさを切り替え（中→大→小）"
+              title="HUD全体の大きさを切り替え（中→大→小）。この端末のブラウザに保存されます"
             >
               大きさ:{hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
             </button>
@@ -788,7 +827,7 @@ export default function OverlayPage() {
                   type="button"
                   onClick={() => setCompact(true)}
                   className="text-slate-400 hover:text-white p-0.5 rounded hover:bg-white/10 transition cursor-pointer"
-                  title="ミニモードに最小化 [M]"
+                  title="ミニモードに最小化 [M]（保存されず、画面を開き直すと通常表示に戻ります）"
                 >
                   <Minimize2 className="h-3 w-3" />
                 </button>

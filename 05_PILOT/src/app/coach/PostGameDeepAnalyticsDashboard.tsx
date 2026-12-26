@@ -782,9 +782,14 @@ export default function PostGameDeepAnalyticsDashboard({
         </div>
       )}
 
+      {/* SPEC 73-116: 詳細タブの読む順（番号順）と、結論の正本の場所 */}
+      <p className="text-[11px] text-stone-400 leading-relaxed">
+        詳細タブの読む順：1 対面・テンポ・ビルド → 2 ファイト・VOD・動線{data.tactical_bible_audit ? ' → 3 教本 → 4 振り返りメモ' : ' → 3 振り返りメモ'}。
+        この試合の結論は上の「この試合の要点」が正本で、詳細タブはその根拠を見る場所です（②自動振り返り一覧は最新履歴が対象で、選択中の試合と違う場合があります）。
+      </p>
       {/* 詳細は小タブで切り替える */}
       <div className="flex gap-1.5 overflow-x-auto border-b border-stone-800 pb-2 -mx-1 px-1">
-        {detailTabs.map((t) => (
+        {detailTabs.map((t, tabIdx) => (
           <button
             key={t.key}
             type="button"
@@ -795,7 +800,7 @@ export default function PostGameDeepAnalyticsDashboard({
                 : 'text-stone-400 border border-transparent hover:text-stone-100 hover:bg-stone-800'
             }`}
           >
-            {t.label}
+            {tabIdx + 1}. {t.label}
           </button>
         ))}
       </div>

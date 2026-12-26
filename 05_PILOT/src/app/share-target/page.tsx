@@ -74,7 +74,7 @@ function ShareTargetContent() {
 
   const submitSingle = async (url: string, title?: string) => {
     setStatus('processing');
-    setMessage('解析キューへ登録中...');
+    setMessage('解析待ちリストへ登録中...');
     setCancelError('');
 
     try {
@@ -94,15 +94,15 @@ function ShareTargetContent() {
           alreadyExisted,
         });
         setStatus('success');
-        setMessage(data.message || '解析キューに追加しました。');
+        setMessage(data.message || '解析待ちリストに追加しました。');
       } else {
         setStatus('error');
-        setMessage(data.error || 'キューへの登録に失敗しました');
+        setMessage('解析待ちリストへの登録に失敗しました。URLを確認して、もう一度お試しください。');
         setManualUrl(url);
       }
-    } catch (e: any) {
+    } catch {
       setStatus('error');
-      setMessage(e.message || '通信エラーが発生しました');
+      setMessage('通信エラーで登録できませんでした。通信を確認して、もう一度お試しください。');
       setManualUrl(url);
     }
   };
@@ -118,15 +118,15 @@ function ShareTargetContent() {
         body: JSON.stringify({ videoIds, source: playlistTitle }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'まとめて登録に失敗しました');
+      if (!res.ok || !data.success) throw new Error('bulk');
       // まとめて登録は「今回追加された分」をAPIが返さないため、取り消しは出さない
       // （既に登録済みだった動画まで巻き込んで取り消してしまうため）
       setRegistered(null);
       setStatus('success');
       setMessage(data.message);
-    } catch (e: any) {
+    } catch {
       setStatus('error');
-      setMessage(e.message || '通信エラーが発生しました');
+      setMessage('まとめて登録できませんでした。通信を確認して、もう一度お試しください。');
     }
   };
 
@@ -153,11 +153,11 @@ function ShareTargetContent() {
         method: 'DELETE',
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || '取り消しに失敗しました');
+      if (!res.ok || !data.success) throw new Error('cancel');
       setStatus('cancelled');
       setMessage('登録を取り消しました。この動画は解析されません。');
-    } catch (e: any) {
-      setCancelError(e.message || '通信エラーが発生しました。もう一度お試しください。');
+    } catch {
+      setCancelError('取り消しできませんでした。通信を確認して、もう一度お試しください。');
     } finally {
       setCancelling(false);
     }
@@ -175,12 +175,12 @@ function ShareTargetContent() {
         body: JSON.stringify({ id: registered.id, status: 'pending' }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || '登録し直しに失敗しました');
+      if (!res.ok || !data.success) throw new Error('restore');
       setRegistered({ ...registered, canCancel: true, alreadyExisted: false });
       setStatus('success');
-      setMessage('解析キューに登録し直しました。');
-    } catch (e: any) {
-      setCancelError(e.message || '通信エラーが発生しました。もう一度お試しください。');
+      setMessage('解析待ちリストに登録し直しました。');
+    } catch {
+      setCancelError('登録し直しできませんでした。通信を確認して、もう一度お試しください。');
     } finally {
       setCancelling(false);
     }
@@ -214,10 +214,12 @@ function ShareTargetContent() {
             <Share2 className="w-5 h-5 animate-pulse" />
           </div>
           <div>
-            <h1 className="text-sm font-black tracking-wide text-white uppercase">
-              戦術インポート・クイック投函
+            <h1 className="text-sm font-black tracking-wide text-white">
+              共有された動画の受け取り
             </h1>
-            <p className="text-[11px] text-zinc-400">YouTube動画を解析キューへ登録</p>
+            <p className="text-[11px] leading-relaxed text-zinc-400">
+              共有されたYouTube動画を受け取る画面です。この画面を開いただけでは登録されず、下で確認してボタンを押したときだけ解析待ちリストに入ります。
+            </p>
           </div>
         </div>
 
@@ -227,8 +229,12 @@ function ShareTargetContent() {
             <div className="space-y-4">
               <p className="text-xs font-bold text-zinc-200">
                 {pending.kind === 'bulk'
-                  ? `プレイリストの動画${pending.videoIds.length}本を、解析キューに登録しますか？`
-                  : 'この動画を解析キューに登録しますか？'}
+                  ? `プレイリストの動画${pending.videoIds.length}本を、解析待ちリストに登録しますか？`
+                  : 'この動画を解析待ちリストに登録しますか？'}
+              </p>
+              <p className="text-[11px] leading-relaxed text-zinc-400">
+                登録すると解析待ちリストに入り、PCの解析プログラムが順番に処理します。すぐには反映されず、解析が終わると攻略メモの保管庫で見られるようになります。
+                「登録しない」を押した場合や、この画面を閉じた場合は何も保存されません。
               </p>
               <div className="p-3 rounded-xl bg-[#101014] border border-zinc-700 space-y-1.5">
                 {confirmTitle ? (
@@ -253,7 +259,7 @@ function ShareTargetContent() {
                 className="w-full bg-amber-600 hover:bg-amber-500 text-white rounded-xl py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-lg shadow-amber-600/20"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {pending.kind === 'bulk' ? `${pending.videoIds.length}本を登録する` : 'この動画を登録する'}
+                {pending.kind === 'bulk' ? `${pending.videoIds.length}本を解析待ちリストに登録する` : 'この動画を解析待ちリストに登録する'}
               </button>
               <button
                 type="button"
@@ -293,6 +299,11 @@ function ShareTargetContent() {
               >
                 {message}
               </p>
+              {status === 'success' && (
+                <p className="text-[11px] leading-relaxed text-zinc-400 px-2">
+                  解析が終わると、攻略メモの保管庫で見られるようになります。進み具合は管理メニューの「YouTube解析」で確認できます。
+                </p>
+              )}
               {registered?.alreadyExisted && status === 'success' && (
                 <p className="text-[11px] text-zinc-400 px-2">
                   今回新たに登録したわけではないため、ここでは取り消しません。
@@ -376,6 +387,10 @@ function ShareTargetContent() {
               )}
 
               <form onSubmit={handleManualSubmit} className="space-y-3">
+                <p className="text-[11px] leading-relaxed text-zinc-400">
+                  共有からURLを受け取れなかったときは、ここにYouTube動画のURLを貼ってください。
+                  ボタンを押すと、そのまま解析待ちリストに登録されます（解析後は攻略メモの保管庫へ保存されます）。
+                </p>
                 <label className="block text-[11px] font-bold text-zinc-300">
                   YouTube動画のURL
                 </label>
@@ -391,7 +406,7 @@ function ShareTargetContent() {
                   type="submit"
                   className="w-full bg-amber-600 hover:bg-amber-500 text-white rounded-xl py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-lg shadow-amber-600/20"
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> 解析キューに登録する
+                  <Sparkles className="w-3.5 h-3.5" /> 解析待ちリストに登録する
                 </button>
               </form>
 

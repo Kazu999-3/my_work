@@ -24,7 +24,7 @@ export default function OverviewTab({ report, targetTier }: {
                         <span>⚖️ 試合展開4タイプ自動分類 (Carry vs ACE Loss Index)</span>
                       </h3>
                       <p className="text-[11px] text-muted-strong font-medium mt-0.5">
-                        直近の全試合を「自力勝利」「味方連携」「不運な負け」「防げた負け」の4パターンに客観分類
+                        解析対象の試合を「自力勝利」「味方連携」「不運な負け」「防げた負け」の4パターンに客観分類（％の分母は右の実戦試合数です。母数が小さいと1試合で％が大きく動きます）
                       </p>
                     </div>
                     <span className="text-[11px] font-black text-primary-800 bg-primary-100/80 px-2.5 py-1 rounded-xl font-mono self-start sm:self-auto">
@@ -161,6 +161,11 @@ export default function OverviewTab({ report, targetTier }: {
                         Riot API実測値 ＆ 目標【{formatRankJa(targetTier)}】基準
                       </span>
                     </div>
+                    {/* SPEC 73-120/126: 点数・棒・色の意味と母数。色は項目ごとの区別で、良し悪しは点数と括弧内の実測値で読む */}
+                    <p className="text-[11px] text-muted-strong leading-relaxed">
+                      各項目の点数（0〜100点目安）と棒の長さは、括弧内の実測値を換算したものです。棒の色は項目の区別で、緑＝良い／赤＝悪いという意味ではありません。
+                      母数は解析対象{report.summoner.sampleMatchesCount || 0}試合{(report.summoner.sampleMatchesCount || 0) < 10 ? '（10試合未満のため、点数は参考程度に読んでください）' : ''}です。
+                    </p>
 
                     <div className="space-y-3.5">
                       {(() => {
@@ -255,7 +260,7 @@ export default function OverviewTab({ report, targetTier }: {
                               icon: Zap,
                             },
                             {
-                              label: '③ 15分キル関与 (KP@15)',
+                              label: '③ キル関与率（試合全体）',
                               score: report.metrics.combat.score,
                               valueText: `キル関与率 ${report.metrics.combat.kpPercent}%`,
                               barBg: 'bg-danger-500',

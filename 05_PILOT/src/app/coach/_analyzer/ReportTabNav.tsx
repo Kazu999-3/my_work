@@ -64,6 +64,11 @@ export default function ReportTabNav({ activeTab, setActiveTab }: {
               <span>4. 🧬 プレイスタイル特性タイプ診断（独自成績の分析）</span>
             </button>
           </div>
+          {/* SPEC 73-116: 詳細タブの読む順と、結論の正本の場所 */}
+          <p className="text-[11px] text-muted leading-relaxed pt-1.5">
+            詳細タブの読む順：1 全体の傾向 → 2 チャンピオン別 → 3 時間帯・連戦 → 4 タイプ診断。
+            結論（強み・ボトルネック・次にやること）は画面上部の総合診断サマリーが正本で、このタブ群はその根拠の詳細です。
+          </p>
     </>
   );
 }

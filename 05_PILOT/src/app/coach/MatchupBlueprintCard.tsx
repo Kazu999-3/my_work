@@ -445,6 +445,12 @@ export default function MatchupBlueprintCard({
             </div>
             <span className="text-xs text-slate-400">要点・結論3点・警戒をここに集約（詳細は下の折りたたみ）</span>
           </div>
+          {/* SPEC 73-22: 結論の根拠（登録済み対面データと定型方針。直近試合の統計ではない） */}
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            根拠：結論3点・相性・警戒は登録済みの対面データ{rejected?.source_patch ? `（出典パッチ ${rejected.source_patch}）` : ''}{blueprint.phases_are_generic ? 'とレーン共通フロー' : ''}、
+            狙うオブジェクトはレーン別の定型方針をもとにしています。あなたの直近試合の統計から作った結論ではありません。
+            {rejected?.confidence ? `登録データの確度表示：${rejected.confidence}。` : ''}
+          </p>
 
           {/* 要点3ボックス（狙うオブジェクト・ミッション提案・警戒） */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import GlobalNavbar from '@/components/GlobalNavbar';
+import SiteFooter from '@/components/SiteFooter';
 
 export const metadata: Metadata = {
   title: 'KTM PILOT | LoLの対策と振り返り',
@@ -42,6 +43,7 @@ export default function RootLayout({
         <div className="flex-1">
           {children}
         </div>
+        <SiteFooter />
       </body>
     </html>
   );

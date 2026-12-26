@@ -95,6 +95,10 @@ function WeeklyLpSparkline({ points }: { points: DailyLpPoint[] }) {
         <span>今週のLP推移（月〜日・未プレイ日は線なし）</span>
         <span className="font-mono text-zinc-500">記録 {recorded.length}/7日</span>
       </div>
+      {/* SPEC 73-126: 軸の意味（横＝曜日、縦＝LP換算ランクで上ほど高い。点が記録日、破線が未記録日） */}
+      <p className="text-[10px] text-zinc-500 leading-relaxed">
+        横軸は曜日（月→日）、縦軸はLP換算のランクで上ほど高い位置です。点のある日だけ記録があり、縦の破線の日は未記録（線でつながりません）。下の文字がその日のランクです。
+      </p>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16 overflow-visible">
         {/* 欠損日の縦破線ガイド */}
         {points.map((p, idx) =>
@@ -310,6 +314,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                   <div className={`text-[11px] font-bold ${formatDiff(data.matchSummary.diff.winRate, 'pt').tone}`}>
                     {formatDiff(data.matchSummary.diff.winRate, 'pt').text}
                   </div>
+                  <div className="text-[10px] text-zinc-500">分母は今週の{data.matchSummary.thisWeek.games}戦。色は緑＝50%以上／赤＝50%未満です。</div>
                   {data.matchSummary.thisWeek.winRate < 50 && (
                     <div className="text-[10px] text-amber-300/90 pt-0.5">
                       次アクション：連敗時は2戦区切りで休憩し、試合後タブで1敗ずつ振り返る
@@ -504,6 +509,10 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                     </span>
                   )}
                 </div>
+                {/* SPEC 73-129: 「あと◯LP」と到達見込みの計算根拠（達成率%の表示は無い） */}
+                <p className="text-[10px] text-zinc-500 leading-relaxed">
+                  根拠：「あと◯LP」は目標ランク（{formatRankJa(data.rankProgress.targetTierLabel)}）と現在ランクをLP換算（1ディビジョン＝100LP）した差です。到達見込みは、LP記録の最古日と最新日から出した1日あたりの平均の伸びで差を割った試算です。
+                </p>
                 {data.rankProgress.projection && !data.rankProgress.projection.reached && (
                   <div className="text-[11px] text-zinc-400">
                     {data.rankProgress.projection.days !== null && data.rankProgress.projection.reachDate ? (

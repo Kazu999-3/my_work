@@ -88,6 +88,9 @@ export default function LolalyticsBuildCard({
           </span>
         ) : null}
       </div>
+      <p className="text-[10px] text-zinc-500 -mt-2">
+        勝率の色分け: <span className="text-emerald-400 font-bold">50.0%以上=緑</span> / <span className="text-rose-400 font-bold">50.0%未満=赤</span> / <span className="text-zinc-400 font-bold">データなし=灰</span>（母数の大きさは色に反映されません）
+      </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* おすすめアイテム（1手目・2手目） */}

@@ -8,6 +8,10 @@ export interface ArticleItem {
   title: string;
   champion?: string;
   channel?: string;
+  /** 出典の著者・投稿者（APIが返す場合のみ） */
+  author?: string | null;
+  /** レビュー状態（approved / pending / rejected 等、未記録は null） */
+  review_status?: string | null;
   char_count?: number;
   source_url?: string;
   tags?: string[];
@@ -37,6 +41,10 @@ export interface ArticleDetail {
   id: number | string;
   title: string;
   champion?: string;
+  /** 出典の著者・投稿者（APIが返す場合のみ） */
+  author?: string | null;
+  /** レビュー状態（approved / pending / rejected 等、未記録は null） */
+  review_status?: string | null;
   source_url?: string;
   tags?: string[];
   content?: string;

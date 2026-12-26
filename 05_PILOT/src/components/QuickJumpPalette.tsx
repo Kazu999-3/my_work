@@ -112,7 +112,7 @@ export default function QuickJumpPalette({
               <div className="text-[11px] font-bold text-zinc-400 px-1">クイック遷移</div>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { label: '試合前30秒試合前の要点', href: '/pregame', icon: Zap, cls: 'text-amber-300' },
+                  { label: '試合前の要点（30秒）', href: '/pregame', icon: Zap, cls: 'text-amber-300' },
                   { label: 'AIコーチ・振り返り', href: '/coach', icon: Bot, cls: 'text-emerald-300' },
                   { label: 'マイプール苦手対策', href: '/mypool', icon: Star, cls: 'text-rose-300' },
                   { label: '攻略メモの保管庫', href: '/library', icon: BookOpen, cls: 'text-sky-300' },
@@ -131,8 +131,8 @@ export default function QuickJumpPalette({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-zinc-500 px-1">
-                💡 スペース区切りで2体入力（例: <code className="text-amber-300">j4 lee</code>）すると、直接対面試合前の要点へ飛べます。
+              <p className="text-[11px] leading-relaxed text-zinc-500 px-1">
+                💡 チャンピオン名・日本語名・略称で検索できます。スペース区切りで2体入力（例: <code className="text-amber-300">j4 lee</code>）すると、直接対面の試合前の要点へ飛べます。
               </p>
             </div>
           )}
@@ -142,6 +142,9 @@ export default function QuickJumpPalette({
               <div className="text-[11px] font-bold text-amber-300 px-1">
                 ⚔️ 対面ショートカット: {parsed.pair.my.jpName} vs {parsed.pair.enemy.jpName}
               </div>
+              <p className="text-[10px] leading-relaxed text-zinc-500 px-1">
+                2体入力時は、それぞれの入力で最も一致した候補（下の1体検索と同じ並び順の先頭）を使って対面を作ります。
+              </p>
               <button
                 type="button"
                 onClick={() =>
@@ -154,7 +157,7 @@ export default function QuickJumpPalette({
               >
                 <span className="flex items-center gap-2">
                   <Zap className="w-4 h-4 text-amber-400" />
-                  <span>試合前30秒試合前の要点を開く（{parsed.pair.my.jpName} vs {parsed.pair.enemy.jpName}）</span>
+                  <span>試合前の要点（30秒）を開く（{parsed.pair.my.jpName} vs {parsed.pair.enemy.jpName}）</span>
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -179,6 +182,10 @@ export default function QuickJumpPalette({
 
           {parsed.mode === 'single' && (
             <div className="space-y-1.5">
+              {/* SPEC 73-8: matchChampionToken の実態どおりの並び順（完全一致100＞前方一致80＞略称の前方一致70＞部分一致40、同点は日本語名順、最大8件） */}
+              <p className="text-[10px] leading-relaxed text-zinc-500 px-1">
+                候補の並び順：完全一致 → 前方一致 → 略称の前方一致 → 部分一致（同じ順位では日本語名の順、最大8件まで表示）
+              </p>
               {parsed.singles.length === 0 ? (
                 <div className="py-6 text-center text-xs text-zinc-500">一致するチャンピオンが見つかりません</div>
               ) : (

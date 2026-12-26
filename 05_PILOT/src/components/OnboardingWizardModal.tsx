@@ -195,12 +195,29 @@ export default function OnboardingWizardModal({
 
         {/* 全ステップ共通の内部スクロール領域。min-h-0 がないと flex 子が縮まず上限を超える */}
         <div className="p-5 space-y-5 overflow-y-auto min-h-0 flex-1">
+          {/* SPEC 73-16: 全体の流れと現在位置 */}
+          <ol aria-label="初期設定の流れ" className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
+            {['① Riot ID・ロール', '② よく使うキャラ', '③ 使い方の確認'].map((label, i) => (
+              <li
+                key={label}
+                aria-current={step === i + 1 ? 'step' : undefined}
+                className={`rounded-lg px-1 py-1.5 ${
+                  step === i + 1 ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40' : 'bg-zinc-950 text-zinc-500 border border-zinc-800'
+                }`}
+              >
+                {label}
+              </li>
+            ))}
+          </ol>
           {step === 1 && (
             <form onSubmit={handleStep1Next} className="space-y-4">
               <div className="space-y-1">
                 <h2 className="text-base font-black text-white">① Riot ID とメインロールを設定</h2>
-                <p className="text-xs text-zinc-400">
-                  DB に保存されるため、別PCで開いた際も入力不要で自動復元されます。
+                <p className="text-xs leading-relaxed text-zinc-400">
+                  Riot IDは、あなたの成績や直近で使ったキャラを表示するためのプロフィールです（サイトへのログインは合言葉によるもので、Riot IDはログイン名ではありません）。
+                  メインロールは、候補キャラやレーン別の表示の基準になります。
+                  ここで入力した内容は最後のステップで「保存」を押したときに保存され、別PCで開いた際も自動で復元されます。
+                  あとから変えるときは「その他」→「初期設定・Riot ID設定」、またはヘッダーのログイン表示を押してください。
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -225,6 +242,8 @@ export default function OnboardingWizardModal({
                     <button
                       key={r.key}
                       type="button"
+                      aria-pressed={mainRole === r.key}
+                      aria-label={`${r.label}（${r.desc}）`}
                       onClick={() => setMainRole(r.key)}
                       className={`py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
                         mainRole === r.key
@@ -232,7 +251,8 @@ export default function OnboardingWizardModal({
                           : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700'
                       }`}
                     >
-                      {r.label}
+                      <span className="block">{r.label}</span>
+                      <span className={`block text-[10px] font-bold ${mainRole === r.key ? 'text-zinc-700' : 'text-zinc-500'}`}>{r.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -270,12 +290,14 @@ export default function OnboardingWizardModal({
             <div className="space-y-4">
               <div className="space-y-1">
                 <h2 className="text-base font-black text-white">② よく使うチャンピオン（マイプール）を選択</h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs leading-relaxed text-zinc-400">
                   {detectingChamps
                     ? '直近戦績から使用チャンピオンを自動抽出しています...'
                     : recentChamps.length > 0
                     ? '直近戦績のよく使うチャンピオンとロール候補を表示しています（タップで選択）。'
                     : `${mainRole} の主要チャンピオンをタップしてマイプールに登録できます。`}
+                  {' '}選んだキャラ（★）は「よく使うキャラ」としてタップした時点で保存され、苦手な相手と対策を一覧で見る対象になります。
+                  もう一度タップすると外れます。選ばずに次へ進んでもかまいません。あとから「よく使うキャラ」画面や、この初期設定でいつでも変えられます。
                 </p>
               </div>
 
@@ -373,6 +395,11 @@ export default function OnboardingWizardModal({
                   ショートカット：Ctrl + K で、どの画面からでもチャンピオン・対面へすぐ移動できます。
                 </p>
               </div>
+
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                下の「保存」を押すと、①のRiot IDとメインロールが保存されます（②のよく使うキャラはタップした時点で保存済みです）。
+                あとから変えるときは「その他」→「初期設定・Riot ID設定」、またはヘッダーのログイン表示を押してください。
+              </p>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button

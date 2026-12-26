@@ -21,8 +21,13 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                       {/* 🏷️ パッチ ＆ 鮮度バッジ */}
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {a.patch && (
-                          <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-amber-300 font-mono text-[10px] font-bold border border-zinc-700">
-                            🏷️ パッチ {String(a.patch).replace(/^1(\d)\./, '2$1.')}
+                          <span
+                            className="px-2 py-0.5 rounded-md bg-zinc-800 text-amber-300 font-mono text-[10px] font-bold border border-zinc-700"
+                            title={a.is_explicit_patch
+                              ? 'タイトル・本文に明記されていたパッチです'
+                              : 'パッチ表記が無いため、公開日（無ければ取込日）から推定したパッチです'}
+                          >
+                            🏷️ パッチ {String(a.patch).replace(/^1(\d)\./, '2$1.')}{a.is_explicit_patch ? '' : '（推定）'}
                           </span>
                         )}
                         <FreshnessBadge isOldPatch={a.is_old_patch} daysAgo={a.days_ago} freshness={a.freshness} showUnknownAsModerate />
@@ -70,13 +75,14 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                         )}
                       </div>
 
-                      {/* 📺 チャンネル ＆ 文字数バッジ */}
+                      {/* 📺 出典（チャンネル） ＆ 文字数バッジ */}
                       <div className="flex items-center gap-2 text-[10px] text-zinc-400 pt-0.5 flex-wrap">
-                        {a.channel && a.channel !== "その他・一般" && (
-                          <span className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 font-bold border border-zinc-700/60 truncate max-w-40">
-                            📺 {a.channel}
-                          </span>
-                        )}
+                        <span
+                          className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 font-bold border border-zinc-700/60 truncate max-w-full"
+                          title="出典: この攻略メモの元になった投稿元（チャンネル・著者）"
+                        >
+                          出典: 📺 {a.channel || a.author || 'その他・一般（出典未記録）'}
+                        </span>
                         {(a.char_count ?? 0) > 0 && (
                           <span className="px-1.5 py-0.5 rounded-md bg-zinc-950 text-amber-400/90 font-mono border border-zinc-800 font-bold">
                             約{a.char_count!.toLocaleString()}字
@@ -115,22 +121,40 @@ export default function ArticleCard({ article: a, onOpen }: { article: ArticleIt
                           </Link>
                         )}
 
-                        {a.tags && Array.isArray(a.tags) && a.tags.slice(0, 2).map((t) => (
-                          <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-950 text-zinc-400 border border-zinc-800 text-[10px]">
-                            {getChampionJaName(t)}
-                          </span>
-                        ))}
+                        {a.tags && Array.isArray(a.tags) && a.tags.length > 0 && (
+                          <>
+                            <span className="text-[10px] text-zinc-500 font-bold" title="タグ: 記事の分類ラベル。押して絞り込む操作はなく、検索対象にも入りませんが、カテゴリ・レーン・対面(VS)の自動判定に使われます">
+                              タグ:
+                            </span>
+                            {a.tags.slice(0, 2).map((t) => (
+                              <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-950 text-zinc-400 border border-zinc-800 text-[10px]">
+                                {getChampionJaName(t)}
+                              </span>
+                            ))}
+                            {a.tags.length > 2 && (
+                              <span className="text-[10px] text-zinc-500">他{a.tags.length - 2}件（詳細で全表示）</span>
+                            )}
+                          </>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px] text-zinc-500 border-t border-zinc-800/80 pt-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-500 border-t border-zinc-800/80 pt-2">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
                         {a.published_at ? (
-                          <span className="text-zinc-400 font-mono" title={`YouTube公開日: ${a.published_at}`}>
-                            📺 公開: {a.published_at}
+                          <span
+                            className="text-zinc-400 font-mono"
+                            title="元動画・記事の公開日です。公開日が記録されていない記事では取込日を表示します"
+                          >
+                            📺 公開日（無ければ取込日）: {a.published_at}
                           </span>
                         ) : (
-                          <span title="取込日">📅 取込: {a.created_at ? a.created_at.split("T")[0] : "-"}</span>
+                          <span title="保管庫へ取り込んだ日です">📅 取込日: {a.created_at ? a.created_at.split("T")[0] : "-"}</span>
+                        )}
+                        {a.published_at && a.created_at && a.created_at.split("T")[0] !== a.published_at && (
+                          <span className="font-mono" title="保管庫へ取り込んだ日です">
+                            取込日: {a.created_at.split("T")[0]}
+                          </span>
                         )}
                       </div>
                       <span className="flex items-center gap-0.5 text-amber-400 font-bold">

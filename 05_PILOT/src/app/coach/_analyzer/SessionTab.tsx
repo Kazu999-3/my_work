@@ -19,6 +19,10 @@ export default function SessionTab({ report }: {
                   </h3>
                   <span className="text-[10px] font-bold text-faint">JST実測ログ</span>
                 </div>
+                {/* SPEC 73-120/126: 母数と色の境界（色だけでなく勝率と試合数で読む） */}
+                <p className="text-[11px] text-muted-strong leading-relaxed">
+                  勝率の分母は各時間帯の試合数（KDAの横に表示）です。カードの色は緑＝勝率60%以上／赤＝45%以下／それ以外は無色で、試合数が少ない時間帯は参考程度に読んでください。対象は解析対象の直近最大35戦です。
+                </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {report.sessionAnalytics.timeOfDayPerformance?.map((slot: any, idx: number) => (
@@ -66,6 +70,9 @@ export default function SessionTab({ report }: {
                       <Activity size={16} className="text-primary-600" />
                       <span>連続試合数による疲労度・勝率低下分析 (実測セッション)</span>
                     </h3>
+                    <p className="text-[11px] text-muted-strong leading-relaxed mt-1">
+                      横棒の長さ＝勝率（%、右の試合数が母数）。色は緑＝60%以上／中間色＝50〜59%／赤＝50%未満です。集中力スコアは勝率などから換算した目安で、「状態」の文字と合わせて読んでください。
+                    </p>
                   </div>
 
                   <div className="space-y-3">

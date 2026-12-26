@@ -109,7 +109,7 @@ export default function LaneTempoHud({ currentRole, spikeValues, measuredSpikes,
                     <span className="text-xs font-black text-zinc-100">パワースパイク推移</span>
                   </div>
                   <span className="text-[10px] text-zinc-400 font-bold">
-                    {measuredSpikes ? "実測: 試合時間別の勝率" : "型ごとの目安（実測データ収集中）"}
+                    {measuredSpikes ? "実測: 試合時間別の勝率（色: 50.0%以上=緑／未満=赤）" : "型ごとの目安（実測データ収集中）"}
                   </span>
                 </div>
 

@@ -66,8 +66,8 @@ export default function RankGoalCard({ riotId, editable = true, onTargetTierChan
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || '取得に失敗しました');
       setData(json);
-    } catch (e: any) {
-      setError(e.message);
+    } catch {
+      setError('ランク目標の取得に失敗しました。時間をおいて再度お試しください。');
     } finally {
       setLoading(false);
     }
@@ -84,8 +84,8 @@ export default function RankGoalCard({ riotId, editable = true, onTargetTierChan
         setDraft(t);
         if (t) onTargetTierChange?.(t);
         await loadGoal(t);
-      } catch (e: any) {
-        setError(e.message || '目標ランクの取得に失敗しました');
+      } catch {
+        setError('目標ランクの取得に失敗しました。時間をおいて再度お試しください。');
         setLoading(false);
       }
     })();
@@ -107,8 +107,8 @@ export default function RankGoalCard({ riotId, editable = true, onTargetTierChan
       onTargetTierChange?.(json.targetTier);
       setEditing(false);
       await loadGoal(json.targetTier);
-    } catch (e: any) {
-      setSaveError(e.message);
+    } catch {
+      setSaveError('目標ランクの保存に失敗しました。時間をおいて再度お試しください。');
     } finally {
       setSaving(false);
     }
@@ -227,6 +227,12 @@ export default function RankGoalCard({ riotId, editable = true, onTargetTierChan
                 )}
               </>
             )}
+            {/* SPEC 73-129: 達成率（%）の表示は無く、差・到達見込み・必要勝ち数が実在表示のため、その計算根拠を示す */}
+            <p className="text-[10px] text-zinc-500 leading-relaxed pt-1.5 border-t border-zinc-800/80">
+              計算の根拠：「目標までの差」は目標ランクと現在ランクをLP換算（1ディビジョン＝100LP）した差です。
+              「直近の伸び」はLP記録の最古日と最新日の差を日数で割った値（記録 {data.snapshots ?? 0}日分{typeof data.daySpan === 'number' && data.daySpan > 0 ? `・${data.daySpan}日間` : ''}）で、
+              「到達見込み」は差をその伸びで割った試算、「必要な勝ち数の目安」は差を1勝あたり約+20LPと仮定して割った試算です。実際のLP増減で前後します。
+            </p>
           </div>
         </div>
       )}

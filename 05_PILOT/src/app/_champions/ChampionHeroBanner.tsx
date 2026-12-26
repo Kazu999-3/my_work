@@ -95,7 +95,9 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                             ? "bg-amber-500/20 text-amber-400 border-amber-500/50"
                             : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200"
                         }`}
-                        title="お気に入り登録"
+                        aria-pressed={favorites.includes(selectedDetail.id)}
+                        aria-label={favorites.includes(selectedDetail.id) ? `${selectedDetail.jpName}の★お気に入り（よく使うキャラ）を解除` : `${selectedDetail.jpName}を★お気に入り（よく使うキャラ）に追加`}
+                        title={favorites.includes(selectedDetail.id) ? "★お気に入り（よく使うキャラ）を解除" : "★お気に入り（よく使うキャラ）に追加。「よく使うキャラの対策」画面に連動します"}
                       >
                         <Star size={15} fill={favorites.includes(selectedDetail.id) ? "currentColor" : "none"} />
                       </button>
@@ -119,6 +121,7 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                                 ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
                                 : "bg-zinc-800 text-zinc-400 border-zinc-700"
                             }`}
+                            title="ティア: Lolalytics統計でのこのレーン内順位をもとにした強さの目安（自分の得意度ではありません）。Tier 1が最上位、Tier 5が最下位、OPは最上位扱いです"
                           >
                             {currentLaneMeta.tier}
                           </span>
@@ -127,6 +130,7 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                           </span>
                           <span
                             className={`text-[10px] px-1.5 py-0.2 rounded font-bold border font-mono ${getWinRateBadgeClass(currentLaneMeta.winRate)}`}
+                            title="勝率の色分け: 50.0%以上が緑、50.0%未満が赤、データなしが灰色です"
                           >
                             世界統計(Em+)勝率: {formatWinRate(currentLaneMeta.winRate, 1)}
                           </span>

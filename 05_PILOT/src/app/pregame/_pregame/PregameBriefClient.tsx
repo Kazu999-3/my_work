@@ -957,6 +957,12 @@ export default function PregameBriefClient() {
             </Link>
           </div>
 
+          {/* SPEC 73-21: 要点の出典（登録済み対面メモ優先→敵JGプロファイル・キャラ詳細。統計ではない） */}
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            出典：登録済みの対面メモを優先し、足りない分は敵JGのプロファイル（対面法則・急所）と自／敵キャラの詳細データ（強み・弱み）から補っています。
+            対面固有の登録が無い場合は一般的な注意文です。あなたの試合統計から作った要点ではありません。
+            下の「あなたのメモ」は、試合後の振り返りであなた自身が残した対面メモです。
+          </p>
           <div className="space-y-1.5">
             {matchupPoints.map((point, i) => (
               <div
@@ -1054,7 +1060,8 @@ export default function PregameBriefClient() {
           <p className="text-[11px] text-zinc-400 leading-relaxed">
             尺度：<strong className="text-emerald-300">高（狙い目）</strong>＝味方にハードCCあり＆敵に移動手段なし ／{' '}
             <strong className="text-amber-200">中（状況次第）</strong>＝どちらかが欠ける（ウェーブ・HP次第） ／{' '}
-            <strong className="text-rose-300">低（危険）</strong>＝味方ハードCCなし＆敵に移動手段あり
+            <strong className="text-rose-300">低（危険）</strong>＝味方ハードCCなし＆敵に移動手段あり。
+            出典はスキル説明から機械分類したCC・移動手段の辞書で、相性勝率は使っていません。辞書に無いキャラは「未判定」と表示します。
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1131,6 +1138,10 @@ export default function PregameBriefClient() {
             <span className="text-[10px] text-zinc-400 font-normal">クリックで開閉</span>
           </summary>
           <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-4">
+          {/* SPEC 73-21: 詳細3節の出典 */}
+          <p className="text-[11px] text-zinc-400 leading-relaxed pt-3">
+            出典：警戒タイミングとビルド・ルーンは登録済みのキャラ詳細データ（実測ビルドがある場合はそちらを優先）、関連資料は攻略メモの保管庫に登録された記事・動画です。
+          </p>
         {/* 5. 敵JGの警戒タイミング */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">

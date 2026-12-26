@@ -121,12 +121,12 @@ export default function KnowledgeIngestModal({
 
       const data = await res.json();
       if (!res.ok || data.error) {
-        throw new Error(data.error || "解析に失敗しました");
+        throw new Error("parse");
       }
 
       setPreview(data.preview);
-    } catch (e: any) {
-      setError(e.message || "解析中にエラーが発生しました");
+    } catch {
+      setError("解析できませんでした。URLや入力内容・通信を確認して、もう一度お試しください（まだ何も保存されていません）。");
     } finally {
       setLoading(false);
     }
@@ -152,10 +152,10 @@ export default function KnowledgeIngestModal({
 
       const data = await res.json();
       if (!res.ok || data.error) {
-        throw new Error(data.error || "保存に失敗しました");
+        throw new Error("save");
       }
 
-      setSuccessMsg("✅ 辞典へ保存しました！");
+      setSuccessMsg("✅ 辞典の対面メモへ保存しました！");
       setTimeout(() => {
         setPreview(null);
         setUrl("");
@@ -164,8 +164,8 @@ export default function KnowledgeIngestModal({
         onClose();
         if (onSaved) onSaved();
       }, 1200);
-    } catch (e: any) {
-      setError(e.message || "保存中にエラーが発生しました");
+    } catch {
+      setError("保存できませんでした。通信を確認して、もう一度「保存」を押してください。");
     } finally {
       setSaving(false);
     }
@@ -186,12 +186,12 @@ export default function KnowledgeIngestModal({
       });
       const d = await res.json();
       if (!res.ok || d.error) {
-        throw new Error(d.error || "キュー登録に失敗しました");
+        throw new Error("queue");
       }
       setNewQueueUrl("");
       fetchQueue();
-    } catch (e: any) {
-      setError(e.message || "エラーが発生しました");
+    } catch {
+      setError("解析待ちリストに登録できませんでした。URLと通信を確認して、もう一度お試しください。");
     } finally {
       setQueueAdding(false);
     }
@@ -199,20 +199,19 @@ export default function KnowledgeIngestModal({
 
   // YouTubeキューからクローズ（行は残して manually_closed にする）
   const handleDeleteQueue = async (id: string) => {
-    if (!confirm("この動画を解析キューからクローズしますか？（記録は残り、監視で再登録されなくなります）")) return;
+    if (!confirm("この動画を解析待ちリストから外しますか？（記録は残り、監視で再登録されなくなります）")) return;
     const prevList = queueList;
     setQueueList((prev) => prev.filter((item) => item.id !== id));
     setError(null);
     try {
       const res = await fetch(`/api/youtube/queue?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
         setQueueList(prevList);
-        setError(data?.error || `キューのクローズに失敗しました（HTTP ${res.status}）`);
+        setError("解析待ちリストから外せませんでした。もう一度お試しください。");
       }
-    } catch (err: any) {
+    } catch {
       setQueueList(prevList);
-      setError(`通信エラーによりクローズに失敗しました: ${err?.message || ""}`);
+      setError("通信エラーで解析待ちリストから外せませんでした。通信を確認して、もう一度お試しください。");
     }
   };
 
@@ -229,8 +228,9 @@ export default function KnowledgeIngestModal({
               <h2 className="text-sm font-black text-zinc-100 flex items-center gap-1.5">
                 <span>記事・動画を取り込む</span>
               </h2>
-              <p className="text-[10px] text-zinc-400">
-                YouTube動画・X投稿・Discord相談ログ・反省メモをAIコーチが整理して攻略メモの保管庫へ保存します
+              <p className="text-[10px] leading-relaxed text-zinc-400">
+                URL・メモ・DiscordログをAIが整理し、プレビューを確認して保存したものだけが辞典の対面メモに保存されます。
+                YouTube動画は解析待ちリストに登録して、解析後に攻略メモの保管庫へ保存することもできます。
               </p>
             </div>
           </div>
@@ -243,7 +243,7 @@ export default function KnowledgeIngestModal({
         </div>
 
         {/* 最上位タブログ（即時AI取込 vs YouTube解析キュー） */}
-        <div className="flex items-center gap-1 px-4 pt-3 border-b border-zinc-800/80 bg-zinc-950/40">
+        <div className="flex flex-wrap items-center gap-1 px-4 pt-3 border-b border-zinc-800/80 bg-zinc-950/40">
           <button
             onClick={() => { setActiveTab("instant"); setError(null); }}
             className={`pb-2.5 px-3 text-xs font-black transition border-b-2 cursor-pointer flex items-center gap-1.5 ${
@@ -252,7 +252,7 @@ export default function KnowledgeIngestModal({
                 : "text-zinc-400 border-transparent hover:text-zinc-200"
             }`}
           >
-            <Sparkles size={13} /> 🚀 即時AI取込 (URL / メモ / Discord)
+            <Sparkles size={13} /> 🚀 その場で整理
           </button>
           <button
             onClick={() => { setActiveTab("youtube_queue"); setError(null); }}
@@ -262,7 +262,7 @@ export default function KnowledgeIngestModal({
                 : "text-zinc-400 border-transparent hover:text-zinc-200"
             }`}
           >
-            <Film size={13} /> 🎬 YouTube解析キュー
+            <Film size={13} /> 🎬 YouTube解析待ち
             {queueList.length > 0 && (
               <span className="text-[9px] px-1 rounded-full bg-zinc-800 text-zinc-300">
                 {queueList.length}
@@ -278,6 +278,10 @@ export default function KnowledgeIngestModal({
              ========================================================= */}
           {activeTab === "instant" && (
             <div className="space-y-4">
+              <p className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-[11px] leading-relaxed text-zinc-400">
+                流れ：入力 → AIが要点を抽出してプレビュー → 内容を確認して「保存」を押したときだけ、辞典の対面メモとして保存されます。
+                プレビューを見ただけでは保存されません。
+              </p>
               {/* 入力サブモード切替 */}
               <div className="grid grid-cols-3 gap-1 p-1 bg-zinc-950 rounded-xl border border-zinc-800 text-center">
                 <button
@@ -488,7 +492,7 @@ export default function KnowledgeIngestModal({
                       ) : (
                         <>
                           <Save size={13} />
-                          <span>この知見を辞典へ正式保存する</span>
+                          <span>この内容を辞典の対面メモへ保存する</span>
                         </>
                       )}
                     </button>
@@ -509,11 +513,15 @@ export default function KnowledgeIngestModal({
              ========================================================= */}
           {activeTab === "youtube_queue" && (
             <div className="space-y-4">
+              <p className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-[11px] leading-relaxed text-zinc-400">
+                YouTube動画のURLを登録すると解析待ちリストに入り、PCの解析プログラムが順番に処理します。
+                すぐには反映されず、解析が終わると攻略メモの保管庫へ保存されます。進み具合は管理メニューの「YouTube解析」でも確認できます。
+              </p>
               {/* キュー追加フォーム */}
               <form onSubmit={handleAddQueue} className="flex gap-2">
                 <input
                   type="url"
-                  placeholder="追加したいYouTube URL (watch?v=... や /shorts/...)"
+                  placeholder="解析待ちリストに追加したいYouTube URL (watch?v=... や /shorts/...)"
                   value={newQueueUrl}
                   onChange={(e) => setNewQueueUrl(e.target.value)}
                   className="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder-zinc-500 text-xs focus:outline-none focus:border-rose-500"
@@ -524,7 +532,7 @@ export default function KnowledgeIngestModal({
                   className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition cursor-pointer shadow-sm disabled:opacity-50 flex items-center gap-1.5 shrink-0"
                 >
                   {queueAdding ? <RefreshCw size={13} className="animate-spin" /> : <Film size={13} />}
-                  <span>キュー追加</span>
+                  <span>解析待ちに追加</span>
                 </button>
               </form>
 
@@ -601,7 +609,7 @@ export default function KnowledgeIngestModal({
                         <button
                           onClick={() => handleDeleteQueue(item.id)}
                           className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 transition cursor-pointer"
-                          title="キューからクローズ"
+                          title="解析待ちリストから外す"
                         >
                           <Trash2 size={13} />
                         </button>

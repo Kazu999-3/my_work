@@ -40,6 +40,10 @@ export default function PsychologyTab({ report }: {
                   </div>
                 </div>
 
+                {/* SPEC 73-126: 軸バーの凡例（左右の％が両極の割合。色は両極の区別で良し悪しではない） */}
+                <p className="text-[11px] text-muted-strong leading-relaxed">
+                  下の横棒は、各軸の両極の割合です（左の文字と％が左側、右の文字と％が右側で、合計100%）。色は両極の区別で、どちらが良いという意味ではありません。母数は解析対象の直近最大35戦です。
+                </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-4 rounded-2xl bg-surface border border-primary-edge-soft space-y-1.5 shadow-2xs">
                     <div className="flex justify-between text-xs font-bold text-foreground-soft">

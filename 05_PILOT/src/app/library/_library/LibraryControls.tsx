@@ -119,7 +119,8 @@ export default function LibraryControls({
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
-                placeholder="記事検索（タイトル・チャンプ）"
+                aria-label="攻略メモ検索（タイトル・本文）"
+                placeholder="記事検索（タイトル・本文）"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
@@ -255,6 +256,19 @@ export default function LibraryControls({
               <option value="title_asc">🔤 タイトル順 (五十音)</option>
             </select>
           </div>
+        </div>
+
+        {/* 検索・絞り込み・タグの効き方（実コードの検索対象と一致させる） */}
+        <div className="text-[10px] text-zinc-500 leading-relaxed px-1 space-y-1">
+          <p>
+            検索の対象は記事のタイトルと本文で、入力した言葉を含む記事を探します（部分一致）。タグ・チャンネル名・チャンピオン名そのものは検索対象ではないため、チャンピオン名で探す場合はタイトルや本文にその名前が入っている記事だけが当たります。検索は入力中には自動で走らず、「検索」ボタンかEnterキーで実行します。
+          </p>
+          <p>
+            絞り込みは重ねて効きます（カテゴリ＋レーン＋対面(VS)＋チャンネル＋検索語のすべてに当てはまる記事だけ表示）。カテゴリを切り替えると、レーン・チャンネル・対面(VS)の絞り込みはリセットされます（検索語と並び替えは残ります）。通常の初期表示はJGレーンのみのため、他のレーンの記事は「全レーン」に切り替えてください。
+          </p>
+          <p>
+            カード下部の「タグ」は記事に付いた分類ラベル（チャンピオン名やテーマなど）です。タグ自体を押して絞り込む操作はなく、検索対象にも入りませんが、カテゴリ・レーン・対面(VS)の自動判定には使われます。詳細を開くと全タグを確認できます。
+          </p>
         </div>
 
         {/* 件数の定義（数字ごとに母集団が違うため明記） */}

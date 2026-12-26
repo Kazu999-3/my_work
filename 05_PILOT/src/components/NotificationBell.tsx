@@ -351,13 +351,21 @@ export default function NotificationBell() {
             ? 'bg-zinc-800 text-amber-300 border-zinc-600 shadow-md'
             : 'bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:text-zinc-100'
         }`}
-        title="通知センター（ソロキュー振り返り・辞典更新・動画解析）"
-        aria-label="通知センター"
+        title={
+          unreadCount > 0
+            ? `通知センター（バッジの数字は未読の通知 ${unreadCount}件）`
+            : '通知センター（未読の通知はありません）'
+        }
+        aria-label={
+          unreadCount > 0
+            ? `通知センター、未読の通知が${unreadCount}件あります`
+            : '通知センター、未読の通知はありません'
+        }
       >
         <Bell size={16} />
         <span className="hidden sm:inline">通知</span>
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500/90 text-zinc-950 text-[10px] font-black border-2 border-zinc-950 shadow-sm">
+          <span aria-hidden="true" className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500/90 text-zinc-950 text-[10px] font-black border-2 border-zinc-950 shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -416,6 +424,12 @@ export default function NotificationBell() {
             </div>
           </div>
 
+          {/* SPEC 73-6: バッジの意味と既読化の方法。パネルを開いただけでは既読にならない */}
+          <p className="px-3.5 py-2 border-b border-zinc-800/80 bg-zinc-950/40 text-[10px] leading-relaxed text-zinc-400">
+            バッジの数字は、まだ読んでいない通知の数です。通知をタップするか「該当画面を開く」を押すと、その通知が既読になります。
+            まとめて既読にするときは右上の「既読化」を押してください（この一覧を開いただけでは既読になりません）。
+          </p>
+
           {/* 通知リスト */}
           <div className="overflow-y-auto divide-y divide-zinc-800/60 flex-1 max-h-[60vh]">
             {displayedList.length === 0 ? (
@@ -440,6 +454,7 @@ export default function NotificationBell() {
                     onClick={() => {
                       if (!n.read) markAsRead(n.id);
                     }}
+                    title={n.read ? '既読の通知' : '未読の通知（タップすると既読になります）'}
                     className={`p-3 transition cursor-pointer flex flex-col gap-1.5 ${
                       n.read
                         ? 'bg-transparent hover:bg-zinc-900/50 opacity-75'
@@ -457,7 +472,10 @@ export default function NotificationBell() {
                               {meta.label}
                             </span>
                             {!n.read && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping shrink-0" />
+                              <span className="inline-flex items-center gap-1 text-[9px] font-black text-rose-300 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                                未読
+                              </span>
                             )}
                             <span className="text-[10px] text-zinc-500 font-medium">
                               {timeAgo(n.created_at)}

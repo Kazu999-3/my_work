@@ -88,9 +88,10 @@ function LibraryApp() {
             lastErrMsg = "";
             break;
           }
-          lastErrMsg = data?.error || `攻略メモの取得に失敗しました（HTTP ${res.status}）`;
-        } catch (err: any) {
-          lastErrMsg = `通信エラーにより攻略メモの保管庫を取得できませんでした: ${err?.message || ""}`;
+          // 生の例外文・サーバー応答文は画面に出さない（SPEC 73共通条件）
+          lastErrMsg = '攻略メモを取得できませんでした。時間をおいて再試行してください。';
+        } catch {
+          lastErrMsg = '通信エラーにより攻略メモの保管庫を取得できませんでした。通信状態を確認して再試行してください。';
         }
         if (attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 800 * attempt));
@@ -181,10 +182,10 @@ function LibraryApp() {
       if (res.ok && data.article) {
         setDetailArticle(data.article);
       } else {
-        setDetailError(data.error || `記事の取得に失敗しました (HTTP ${res.status})`);
+        setDetailError('記事を取得できませんでした。時間をおいて再試行してください。');
       }
-    } catch (e: any) {
-      setDetailError(e?.message || "通信エラーにより記事を取得できませんでした");
+    } catch {
+      setDetailError("通信エラーにより記事を取得できませんでした。通信状態を確認して再試行してください。");
     } finally {
       setDetailLoading(false);
     }
@@ -204,14 +205,14 @@ function LibraryApp() {
         body: JSON.stringify({ id: detailArticle.id }),
       });
       const d = await res.json();
-      if (!res.ok || !d.success) throw new Error(d.error || "削除に失敗しました");
+      if (!res.ok || !d.success) throw new Error("削除に失敗しました。時間をおいて再試行してください。");
       const removedId = detailArticle.id;
       setArticles((prev) => prev.filter((a) => a.id !== removedId));
       setTotalCount((n) => Math.max(0, n - 1));
       closeDetail();
       setNotice({ ok: true, text: d.message, undoId: removedId });
-    } catch (e: any) {
-      setNotice({ ok: false, text: e.message || "削除に失敗しました" });
+    } catch {
+      setNotice({ ok: false, text: "削除に失敗しました。時間をおいて再試行してください。" });
     } finally {
       setDeleting(false);
     }
@@ -225,11 +226,11 @@ function LibraryApp() {
         body: JSON.stringify({ id, restore: true }),
       });
       const d = await res.json();
-      if (!res.ok || !d.success) throw new Error(d.error || "元に戻せませんでした");
+      if (!res.ok || !d.success) throw new Error("元に戻せませんでした。時間をおいて再試行してください。");
       setNotice({ ok: true, text: d.message });
       fetchArticles(search);
-    } catch (e: any) {
-      setNotice({ ok: false, text: e.message || "元に戻せませんでした" });
+    } catch {
+      setNotice({ ok: false, text: "元に戻せませんでした。時間をおいて再試行してください。" });
     }
   };
 
@@ -311,8 +312,11 @@ function LibraryApp() {
         ) : articles.length === 0 ? (
           <div className="py-16 px-4 text-center bg-zinc-900 rounded-2xl border border-zinc-800 space-y-3">
             <p className="text-sm font-black text-zinc-200">条件に一致する攻略メモが見つかりませんでした（絞り込み後の表示対象 0件）</p>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              絞り込みは重ねて効くため、条件が多いほど0件になりやすくなります。次の一手：検索語を短くする／レーンを「全レーン」にする（通常の初期表示はJGのみです）／チャンネルを「全チャンネル」にする／対面(VS)を外す／カテゴリを切り替える、の順に緩めてみてください。検索対象はタイトルと本文のみで、タグやチャンネル名では当たらない点にも注意してください。
+            </p>
             <p className="text-xs text-zinc-400">
-              検索キーワードやレーン・チャンネルの絞り込みを解除すると、攻略メモの全件（全レーン・全チャンネル）を表示できます。
+              下のボタンで検索語・レーン・チャンネル・対面(VS)をまとめて解除し、LoL戦術保管の全レーン・全チャンネルを表示できます。
             </p>
             <button
               type="button"

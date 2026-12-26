@@ -50,7 +50,7 @@ export default function MeasuredBuildCard({ build }: { build: MeasuredBuild }) {
           📊 <strong className="text-zinc-200">独自リプレイ実測</strong>: 直近30日のランク戦 <strong className="font-mono text-amber-300">{build.samples}試合</strong>（{build.tiers.join("・")} 前後、パッチ {build.patches.map((p) => String(p).replace(/^1(\d)\./, "2$1.")).join("・")}）／ 実測勝率 <strong className={`font-mono ${getWinRateTextClass(build.winRate)}`}>{formatWinRate(build.winRate, 1)}</strong>
         </div>
         <div className="text-zinc-500">
-          ※ 上部の世界統計（Lolalytics Em+ 全体）とは集計帯・母数が異なるため、勝率や母数が異なります。
+          ※ 上部の世界統計（Lolalytics Em+ 全体）とは集計帯・母数が異なるため、勝率や母数が異なります。勝率の色は50.0%以上が緑、50.0%未満が赤、データなしが灰色です。
         </div>
       </div>
     </div>
