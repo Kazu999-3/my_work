@@ -26,7 +26,9 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
 }) {
   // 実測ビルドがある時、「標準コア」は実測カードで表示する（対タンク・対バーストは型ごとの一般例のまま）
   const showMeasured = !!measuredBuild && buildPreset === "standard";
-  const { data: lolalyticsData, loading: lolalyticsLoading } = useLolalyticsData(selectedDetail?.id, currentRole);
+  const { data: lolalyticsData, loading: lolalyticsLoading, error: lolalyticsError, retry: retryLolalytics } = useLolalyticsData(selectedDetail?.id, currentRole);
+  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値・判定の BOT は変えない）
+  const displayRole = currentRole === "BOT" ? "ADC" : currentRole;
   const hasLolalytics = Boolean(lolalyticsData?.builds || lolalyticsData?.runes);
   // SPEC 53: ビルド統計2系統（世界統計 + 独自実測）の二重展開を解消し、Lolalytics統計がある場合はシチュエーション別/独自実測を折りたたみに統合
   const [showSubBuilds, setShowSubBuilds] = useState(false);
@@ -37,6 +39,8 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
                   data={lolalyticsData}
                   loading={lolalyticsLoading}
                   currentRole={currentRole}
+                  error={lolalyticsError}
+                  onRetry={retryLolalytics}
                 />
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,7 +122,7 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
                       無い時は型ごとの一般例（lib/archetype.ts の固定値）で埋めているため */}
                   <p className="text-[10px] text-zinc-500 mb-2 leading-relaxed">
                     {measuredBuild
-                      ? `標準コアは${currentRole}での実測（直近30日・${measuredBuild.samples}試合）です。`
+                      ? `標準コアは${displayRole}での実測（直近30日・${measuredBuild.samples}試合）です。`
                       : (selectedDetail.facts?.trendItems?.length || 0) > 0
                       ? ((selectedDetail.facts?.buildSourceCount || 0) > 0
                         ? `標準コアのアイテム・ルーンは検索結果${selectedDetail.facts?.buildSourceCount}件をもとにした自動収集です。`
@@ -201,9 +205,11 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
 
                 {/* 時間帯別パワースパイク分析 */}
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm">
-                  <h3 className="text-sm font-black text-zinc-100 mb-2.5 flex items-center gap-2">
+                  <h3 className="text-sm font-black text-zinc-100 mb-1 flex items-center gap-2">
                     <Zap size={16} className="text-amber-400" /> 時間帯別パワースパイク ＆ 立ち回り
                   </h3>
+                  {/* SPEC 71-46: 時間帯別立ち回りの正本はこのビルドタブ。実戦メモ側は再掲として折りたたむ */}
+                  <p className="text-[10px] text-zinc-500 mb-2.5">時間帯別立ち回りの正本はこの表示です（実戦メモタブの3段階手順書にも同じ内容を再掲しています）。</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
                       <span className="font-black text-amber-400 block mb-1">Lv1〜3 (序盤・初動)</span>

@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { getChampIcon } from "@/lib/ddragonClient";
-import { Search, Star, X } from "lucide-react";
+import { Search, Star, Target, X } from "lucide-react";
 import type { ChampionSummary, ChampSort } from "./types";
 import { formatChampionEnglishName, lookupLaneMetaEntry } from "./champDisplayHelper";
 import { getWinRateTextClass, formatWinRate, TIER_COLOR_LEGEND } from "@/lib/winRateStyle";
@@ -59,25 +59,17 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
 
   return (
           <div className="space-y-3">
-            {/* 一覧の目的ヘッダー（SPEC 56 高5: 「最新ビルド」断定を適正化し、現行パッチ・鮮度注記を明示） */}
-            <div className="px-1 flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h1 className="text-lg sm:text-xl font-black text-white">👑 チャンピオン辞典</h1>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  全チャンピオンのビルド・有利不利・立ち回りガイドを一覧から検索して確認できます。
-                </p>
-              </div>
-              <div className="text-[11px] text-zinc-400 bg-zinc-900/80 border border-zinc-800 rounded-xl px-2.5 py-1 flex flex-wrap items-center gap-2">
-                {laneMeta?.patch && (
-                  <span className="font-mono font-bold text-amber-300">
-                    {/^\d+$/.test(String(laneMeta.patch).trim())
-                      ? `過去${String(laneMeta.patch).trim()}日集計`
-                      : `現行パッチ ${String(laneMeta.patch).replace(/^1(\d)\./, "2$1.")}`}
-                  </span>
-                )}
-                <span>ティア対応: T1=S+・S / T2=A / T3=B / T4=C / T5=D</span>
-                <span>※各詳細画面で辞典の更新パッチ鮮度を確認できます</span>
-              </div>
+            {/* 一覧ヘッダー（SPEC 71-40: 説明文は上のページ案内に一本化し、ここは見出しと
+                パッチ表示だけにする。ティア対応・鮮度注記は下の出典折りたたみへ集約） */}
+            <div className="px-1 flex flex-wrap items-center justify-between gap-2">
+              <h1 className="text-lg sm:text-xl font-black text-white">👑 チャンピオン辞典</h1>
+              {laneMeta?.patch && (
+                <span className="text-[11px] font-mono font-bold text-amber-300 bg-zinc-900/80 border border-zinc-800 rounded-xl px-2.5 py-1">
+                  {/^\d+$/.test(String(laneMeta.patch).trim())
+                    ? `過去${String(laneMeta.patch).trim()}日集計`
+                    : `現行パッチ ${String(laneMeta.patch).replace(/^1(\d)\./, "2$1.")}`}
+                </span>
+              )}
             </div>
 
             {/* 検索 ＆ フィルターバー（用途別: 探す／レーンで絞る は常時表示、
@@ -137,6 +129,22 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                     表示オプション{activeDisplaySummary ? `（${activeDisplaySummary}）` : ""} {showDisplayOptions ? "▲" : "▼"}
                   </button>
                 </div>
+
+                {/* SPEC 71-39: 対面チェッカーの入口を一覧側にも置く（閉じるボタンはチェッカー内にもある） */}
+                <button
+                  type="button"
+                  onClick={() => setShowMatchupPicker(!showMatchupPicker)}
+                  aria-expanded={showMatchupPicker}
+                  className={`flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl text-xs font-black border transition cursor-pointer shrink-0 self-start xl:self-auto xl:ml-auto ${
+                    showMatchupPicker
+                      ? "bg-rose-500 text-white border-rose-400"
+                      : "bg-rose-950/40 text-rose-300 border-rose-800/60 hover:bg-rose-900/50"
+                  }`}
+                  title="相手JGを選択してカウンター候補を逆引き"
+                >
+                  <Target size={13} />
+                  <span>🎯 対面チェッカー{showMatchupPicker ? "を閉じる" : "を開く"}</span>
+                </button>
               </div>
 
               {/* 表示オプション（折りたたみ）: お気に入りのみ ＋ 並び替え */}
@@ -180,7 +188,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
               )}
             </div>
 
-            {/* 一覧カウンター ＆ 色・アイコン凡例（1か所に明示） */}
+            {/* 一覧カウンター ＆ 色・アイコン凡例（SPEC 71-42: スマホ幅でも凡例を隠さない） */}
             <div className="flex items-center justify-between text-[11px] text-zinc-400 px-1 flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span>
@@ -190,8 +198,8 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                 <span>
                   勝率: <strong className="text-emerald-400">50%以上=緑</strong> / <strong className="text-rose-400">未満=赤</strong>
                 </span>
-                <span className="text-zinc-600 hidden sm:inline">|</span>
-                <span className="hidden sm:inline">★ お気に入り登録 / 🤖 AIコーチへ直行</span>
+                <span className="text-zinc-600">|</span>
+                <span>★ お気に入り / レーン札＝所属レーン（押すと編集） / 🤖 AIコーチへ直行 / <span className="text-amber-400">●</span> 実戦メモあり</span>
               </div>
               <div className="flex items-center gap-1 flex-wrap">
                 <span className="text-[10px] text-zinc-500">ティア凡例:</span>
@@ -203,13 +211,25 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
               </div>
             </div>
 
-            {/* 統計（ティア・勝率）の出典・対象期間・母数。確認できない項目は「未確認」と明記する */}
-            <p className="text-[11px] text-zinc-500 px-1">
-              ティア・勝率の出典: {statsSource} ／ 対象: {statsPeriod}
-              {statsTotalEntries !== null && <> ／ 母数: 全レーン合計{statsTotalEntries.toLocaleString()}件（チャンピオン×レーン）</>}
-              {statsFetchedAt && <> ／ データ取得日: {statsFetchedAt}</>}
-              <span className="text-zinc-600">（各カードの勝率にマウスを合わせると、そのチャンピオンの試合数＝母数が表示されます）</span>
-            </p>
+            {/* 統計（ティア・勝率）の出典・対象期間・母数・ティア対応・鮮度注記。
+                SPEC 71-40: 補足情報は落とさず折りたたみに集約する。確認できない項目は「未確認」と明記する */}
+            <details className="group px-1">
+              <summary className="flex items-center gap-1.5 min-h-[32px] py-1 text-[11px] font-bold text-zinc-500 hover:text-zinc-300 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <span>統計の出典・対象期間・母数／ティア対応</span>
+                <span className="group-open:hidden">▼</span>
+                <span className="hidden group-open:inline">▲</span>
+              </summary>
+              <div className="pb-1 space-y-0.5 text-[11px] text-zinc-500">
+                <p>
+                  ティア・勝率の出典: {statsSource} ／ 対象: {statsPeriod}
+                  {statsTotalEntries !== null && <> ／ 母数: 全レーン合計{statsTotalEntries.toLocaleString()}件（チャンピオン×レーン）</>}
+                  {statsFetchedAt && <> ／ データ取得日: {statsFetchedAt}</>}
+                  <span className="text-zinc-600">（各カードの勝率にマウスを合わせると、そのチャンピオンの試合数＝母数が表示されます）</span>
+                </p>
+                <p>ティア対応: T1=S+・S / T2=A / T3=B / T4=C / T5=D。「試合数不足」は統計の試合数が基準未満のためティア未算出という意味です</p>
+                <p>※各詳細画面で辞典の更新パッチ鮮度を確認できます</p>
+              </div>
+            </details>
 
             {/* コンパクトなチャンピオンカードグリッド / 0件時 */}
             {filteredChampions.length === 0 ? (
@@ -269,19 +289,26 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
 
                     {/* チャンピオン情報 */}
                     <div className="min-w-0 flex-1">
+                      {/* SPEC 71-42: ★・レーン札・🤖はタップ領域を確保し、押した操作だけが
+                          効くようカード選択への伝播を止める（重なりで取り合わない配置にする） */}
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-bold text-xs text-zinc-100 truncate group-hover:text-amber-400 transition">
                           {c.jpName}
                         </span>
-                        {/* お気に入り星ボタン（タップ対象拡大） */}
                         <button
-                          onClick={(e) => toggleFavorite(c.id, e)}
-                          aria-label={isFav ? "お気に入りを解除" : "お気に入りに追加"}
-                          className={`min-w-[28px] min-h-[28px] flex items-center justify-center rounded-lg hover:bg-zinc-800 transition shrink-0 cursor-pointer ${
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(c.id, e);
+                          }}
+                          aria-label={isFav ? `${c.jpName}のお気に入りを解除` : `${c.jpName}をお気に入りに追加`}
+                          aria-pressed={isFav}
+                          title={isFav ? "お気に入りを解除" : "お気に入りに追加"}
+                          className={`relative z-10 min-w-[36px] min-h-[36px] -my-1 -mr-1 flex items-center justify-center rounded-lg hover:bg-zinc-800 transition shrink-0 cursor-pointer ${
                             isFav ? "text-amber-400" : "text-zinc-500 hover:text-zinc-300"
                           }`}
                         >
-                          <Star size={14} fill={isFav ? "currentColor" : "none"} />
+                          <Star size={16} fill={isFav ? "currentColor" : "none"} />
                         </button>
                       </div>
 
@@ -293,14 +320,16 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         ) : (
                           <span />
                         )}
-                        {/* レーンバッジ（クリックでクイックメンテ可能） */}
+                        {/* レーン札（SPEC 71-42: タップ領域を確保） */}
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setFocusedLaneChampId(c.id);
                             setIsLaneModalOpen(true);
                           }}
-                          className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-amber-500/50 hover:text-amber-400 transition shrink-0 cursor-pointer flex items-center gap-0.5 font-bold"
+                          aria-label={`${c.jpName}のレーン所属を編集（現在: ${c.roles.join("・") || "TOP"}）`}
+                          className="relative z-10 text-[10px] px-2.5 min-h-[28px] rounded-lg bg-zinc-950 text-zinc-300 border border-zinc-800 hover:border-amber-500/50 hover:text-amber-400 transition shrink-0 cursor-pointer flex items-center gap-0.5 font-bold"
                           title={`${c.jpName}のレーン所属を編集`}
                         >
                           <span>{c.roles[0] || "TOP"}</span>
@@ -336,10 +365,10 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         ) : (
                           <div className="flex items-center gap-1 overflow-hidden">
                             <span
-                              className="text-[9px] px-1 py-0.2 rounded bg-zinc-900 text-zinc-500 border border-zinc-800 whitespace-nowrap"
+                              className="text-[9px] px-1 py-0.5 rounded bg-zinc-900 text-zinc-500 border border-zinc-800 whitespace-nowrap"
                               title="統計の試合数が基準未満のためティア未算出"
                             >
-                              試合数不足（未算出）
+                              試合数不足
                             </span>
                             {c.roles.slice(1).map((r) => (
                               <span key={r} className="text-[8px] px-1 rounded bg-zinc-800/80 text-zinc-400 font-mono">
@@ -351,7 +380,8 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         <Link
                           href={`/coach?my=${c.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="min-w-[28px] min-h-[26px] px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900 text-amber-300 border border-amber-800/60 font-sans font-bold transition text-[11px] ml-auto flex items-center justify-center shrink-0"
+                          aria-label={`${c.jpName}のAI戦術コーチを開く`}
+                          className="relative z-10 min-w-[40px] min-h-[32px] px-2 rounded-lg bg-amber-950/70 hover:bg-amber-900 text-amber-300 border border-amber-800/60 font-sans font-bold transition text-[13px] ml-auto flex items-center justify-center shrink-0"
                           title={`${c.jpName}のAI戦術コーチを開く`}
                         >
                           <span>🤖</span>

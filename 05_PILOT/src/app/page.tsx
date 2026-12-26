@@ -125,8 +125,10 @@ function PilotApp() {
   );
 
 
-  const selectChampion = (id: string) => {
-    saveActiveMatchup({ my: id });
+  // SPEC 71-62: 対面チェッカーから選んだ場合は相手も保存し、試合前画面（プレゲーム）へ
+  // 引き継ぐ（詳細画面・AIコーチには相手は自動表示されない。一覧からの選択は従来どおり相手なし）。
+  const selectChampion = (id: string, enemyId?: string) => {
+    saveActiveMatchup({ my: id, enemy: enemyId ?? "" });
     const params = new URLSearchParams(searchParams.toString());
     params.set("c", id);
     router.push(`/?${params.toString()}`);
@@ -159,6 +161,7 @@ function PilotApp() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowMatchupPicker(!showMatchupPicker)}
+                aria-expanded={showMatchupPicker}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shadow-sm ${
                   showMatchupPicker
                     ? "bg-rose-500 text-white border-rose-400"
@@ -198,8 +201,9 @@ function PilotApp() {
           <div className="mb-4 animate-in fade-in slide-in-from-top-2 duration-200">
             <MatchupPicker
               favorites={favorites}
-              onSelectMyChampion={(champId) => {
-                selectChampion(champId);
+              onClose={() => setShowMatchupPicker(false)}
+              onSelectMyChampion={(champId, enemyId) => {
+                selectChampion(champId, enemyId);
               }}
             />
           </div>
@@ -218,10 +222,11 @@ function PilotApp() {
               <VsComparePanel vsEnemyId={vsEnemyId} setVsEnemyId={setVsEnemyId} selectedDetail={selectedDetail} vsEnemyDetail={vsEnemyDetail} archetype={archetype} vsEnemyArchetype={vsEnemyArchetype} matchedVsNote={matchedVsNote} />
             )}
 
-            {/* 2. ⏱️⚡ レーン別実戦指標 ＆ パワースパイク推移ミニHUD */}
+            {/* 2. ⏱️⚡ レーン別実戦指標 ＆ パワースパイク推移ミニHUD
+                SPEC 71-45: 折りたたみは各カード内部（閉じても結論だけsummaryに見える） */}
             <LaneTempoHud currentRole={currentRole} spikeValues={spikeValues} measuredSpikes={measuredSpikes} laneTempo={laneTempo} />
 
-            {/* 🎯 ピック判断ガイド (先出し / 後出し / 構成マッチング) */}
+            {/* 🎯 ピック判断ガイド (先出し / 後出し / 構成マッチング)（SPEC 71-45: カード内部で折りたたみ） */}
             {dynamicPickGuide && (
               <PickGuideCard dynamicPickGuide={dynamicPickGuide} />
             )}
@@ -262,9 +267,12 @@ function PilotApp() {
              👑 チャンピオン一覧 (エイリアス検索・お気に入り対応)
              ========================================================= */
           <>
+          {/* SPEC 71-40: 一覧上部の積み重なり整理のため初回も畳んで出し、目的文だけ常時見せる
+              （開閉を記憶済みの場合はその状態が優先される）。 */}
           <PageGuide
-            className="mb-4"
-            purpose="キャラの性能・装備（ビルド）・苦手な相手を調べる画面です。キャラを選ぶと詳しいページが開きます。"
+            className="mb-3"
+            collapsible
+            purpose="キャラの性能・装備（ビルド）・苦手な相手・立ち回りを調べる画面です。キャラを選ぶと詳しいページが開きます。"
             items={[
               { label: '検索と絞り込み', desc: '名前・担当レーン・お気に入りで探します' },
               { label: 'キャラの一覧', desc: '押すと性能と対策の詳細が開きます' },

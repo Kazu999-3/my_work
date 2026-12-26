@@ -9,11 +9,17 @@ export default function LolalyticsBuildCard({
   data,
   loading,
   currentRole,
+  error,
+  onRetry,
 }: {
   data: LolalyticsData | null;
   loading: boolean;
   currentRole: string;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
+  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値・判定の BOT は変えない）
+  const displayRole = currentRole === "BOT" ? "ADC" : currentRole;
   if (loading) {
     return (
       <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 animate-pulse">
@@ -26,7 +32,26 @@ export default function LolalyticsBuildCard({
     );
   }
 
-  if (!data?.builds && !data?.runes) return null;
+  // SPEC 71-51: 取得失敗は理由と再試行を出し、データなしと区別する（無言で消さない）
+  if (error) {
+    return (
+      <div className="bg-zinc-900/60 border border-rose-500/30 rounded-2xl p-4 text-xs space-y-2">
+        <p className="font-black text-rose-300">Lolalytics 統計を取得できませんでした（{displayRole}）</p>
+        <p className="text-zinc-400 leading-relaxed">{error}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black transition cursor-pointer"
+          >
+            再試行する
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (!data) return null;
 
   const core1 = data.builds?.core1 || [];
   const core2 = data.builds?.core2 || [];
@@ -35,6 +60,15 @@ export default function LolalyticsBuildCard({
   const totalBootGames = boots.reduce((acc, b) => acc + (Number(b.games) || 0), 0);
   const pickRune = data.runes?.pick;
   const winRune = data.runes?.win;
+
+  // 取得は成功したが中身が空＝このレーンの統計データなし（失敗ではないので理由・再試行は出さない）
+  if (core1.length === 0 && core2.length === 0 && boots.length === 0 && !pickRune && !winRune) {
+    return (
+      <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 text-xs text-zinc-400">
+        Lolalytics のビルド統計は、{displayRole} ではデータがありませんでした。
+      </div>
+    );
+  }
 
   return (
     <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/90 rounded-2xl p-4 shadow-sm space-y-4">
@@ -45,7 +79,7 @@ export default function LolalyticsBuildCard({
             Lolalytics 実測ビルド ＆ ルーン統計
           </span>
           <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-mono">
-            {currentRole} / 世界エメラルド以上実戦
+            {displayRole} / 世界エメラルド以上実戦
           </span>
         </div>
         {data.stats?.games ? (

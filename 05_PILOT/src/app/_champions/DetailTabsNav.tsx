@@ -11,8 +11,11 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
   selectedDetail: ChampionDetail;
 }) {
   return (
-            <div className="relative">
-              <div id="champ-tabs-nav" className="flex flex-nowrap overflow-x-auto items-center gap-1.5 p-1 pr-8 bg-zinc-900 rounded-xl border border-zinc-800 scroll-mt-4">
+            // SPEC 71-45: タブナビを上部固定。グローバルヘッダー（sticky top-0 z-50・高さ約49px）の直下に
+            // top-14（56px）で貼り付け、z-40 でヘッダーより下・本文より上に置く。
+            // 背景は半透明＋ぼかしで、スクロール中の本文が角の隙間から透けて読めなくならないようにする。
+            <div className="sticky top-14 z-40 rounded-xl bg-zinc-950/90 backdrop-blur-md shadow-lg shadow-black/30">
+              <div id="champ-tabs-nav" className="flex flex-nowrap overflow-x-auto items-center gap-1.5 p-1 pr-8 bg-zinc-900 rounded-xl border border-zinc-800 scroll-mt-28">
                 <button
                   onClick={() => setActiveTab("build")}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${

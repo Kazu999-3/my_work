@@ -104,7 +104,9 @@ export default function MatchupTab({
   openKnowledgeModal?: (id: string | number) => void;
 }) {
   const claims = selectedDetail.facts?.claims;
-  const { data: lolalyticsData, loading: lolalyticsLoading } = useLolalyticsData(selectedDetail?.id, currentRole);
+  const { data: lolalyticsData, loading: lolalyticsLoading, error: lolalyticsError, retry: retryLolalytics } = useLolalyticsData(selectedDetail?.id, currentRole);
+  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値・判定の BOT は変えない）
+  const displayLane = (lane: string) => (lane === "BOT" ? "ADC" : lane);
 
   // レーンフィルター ('ALL' または 'TOP', 'JG', 'MID', 'ADC', 'SUP')
   const [selectedLane, setSelectedLane] = useState<string>("ALL");
@@ -165,6 +167,13 @@ export default function MatchupTab({
     }
   };
 
+  // SPEC 71-56: 絞り込みの一括クリア（詳細全体の基準レーンは戻らないため、その旨を画面に明記する）
+  const hasFilter = selectedLane !== "ALL" || enemySearch.trim() !== "";
+  const clearFilters = () => {
+    setSelectedLane("ALL");
+    setEnemySearch("");
+  };
+
   const LANES = [
     { key: "ALL", label: "全レーン" },
     { key: "TOP", label: "⚔️ TOP" },
@@ -182,6 +191,8 @@ export default function MatchupTab({
         loading={lolalyticsLoading}
         currentRole={currentRole}
         onSelectEnemy={(enemyId) => setEnemySearch(enemyId)}
+        error={lolalyticsError}
+        onRetry={retryLolalytics}
       />
       {/* 🗺️ レーン別割り振り ＆ 相手検索コントロールバー */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 sm:p-4 shadow-sm space-y-3">
@@ -230,18 +241,34 @@ export default function MatchupTab({
         </div>
 
         {/* 状態サマリーバナー */}
-        <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-zinc-800/60">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 pt-1 border-t border-zinc-800/60">
           <span>
             {selectedDetail.jpName} の対面知見:{" "}
             <strong className="text-amber-400">{filteredArticles.length}</strong> 件の攻略記事 /{" "}
             <strong className="text-zinc-200">{filteredMemos.length}</strong> 件の実戦メモ
           </span>
-          {selectedLane !== "ALL" && (
-            <span className="text-amber-300 font-bold">
-              【{selectedLane} レーン基準で表示中】
-            </span>
-          )}
+          <span className="flex items-center gap-2">
+            {selectedLane !== "ALL" && (
+              <span className="text-amber-300 font-bold">
+                【{displayLane(selectedLane)} レーン基準で表示中】
+              </span>
+            )}
+            {hasFilter && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition cursor-pointer"
+              >
+                絞り込みをクリア
+              </button>
+            )}
+          </span>
         </div>
+
+        {/* SPEC 71-56: 絞り込みの副作用を明記する */}
+        <p className="text-[10px] text-zinc-500 leading-relaxed">
+          ※ レーンを選ぶと、このタブの絞り込みだけでなく詳細全体の基準レーンも切り替わり、ビルド統計・レーン指標など他タブの表示もそのレーン基準になります（このチャンピオンの担当レーンの場合）。相手名の絞り込みはこのタブ内だけに効きます。「絞り込みをクリア」では基準レーンは元に戻りません。
+        </p>
       </div>
 
       {/* ⚔️ 対面攻略記事セクション（ライブラリから抽出された対面実戦メモ） */}
@@ -252,7 +279,7 @@ export default function MatchupTab({
               <BookOpen size={16} className="text-amber-400" />
               対面の攻略メモ ({filteredArticles.length}件)
             </h3>
-            <span className="text-[10px] text-zinc-500">攻略メモの保管庫連動</span>
+            <span className="text-[10px] text-zinc-500">攻略メモタブの記事から対面関連だけを再掲（正本は攻略メモタブ）</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -283,7 +310,7 @@ export default function MatchupTab({
                     <div className="flex items-center gap-1">
                       {art.lane && art.lane !== "COMMON" && (
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-amber-300 font-bold border border-zinc-700">
-                          {art.lane}
+                          {displayLane(art.lane)}
                         </span>
                       )}
                       <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 font-bold border border-amber-500/20">
@@ -456,7 +483,7 @@ export default function MatchupTab({
                   <div className="flex items-center gap-1">
                     {m.lane && (
                       <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 font-bold">
-                        {m.lane}
+                        {displayLane(m.lane)}
                       </span>
                     )}
                     {m.result && (
@@ -488,14 +515,14 @@ export default function MatchupTab({
       {filteredArticles.length === 0 && filteredMemos.length === 0 && (
         <div className="p-8 text-center bg-zinc-900/50 rounded-2xl border border-zinc-800 text-zinc-400 space-y-2">
           <p className="text-xs">
-            {selectedLane !== "ALL" ? `【${selectedLane} レーン】の該当する対面知見は見つかりませんでした。` : "該当する対面知見は見つかりませんでした。"}
+            {selectedLane !== "ALL" ? `【${displayLane(selectedLane)} レーン】の該当する対面知見は見つかりませんでした。` : "該当する対面知見は見つかりませんでした。"}
           </p>
-          {selectedLane !== "ALL" && (
+          {hasFilter && (
             <button
-              onClick={() => setSelectedLane("ALL")}
+              onClick={clearFilters}
               className="text-xs text-amber-400 hover:text-amber-300 font-bold transition cursor-pointer underline"
             >
-              「全レーン」で再表示する
+              絞り込みをクリアして全件表示する
             </button>
           )}
         </div>

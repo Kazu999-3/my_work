@@ -10,14 +10,24 @@ export default function PickGuideCard({ dynamicPickGuide }: {
   dynamicPickGuide: NonNullable<ReturnType<typeof getDynamicPickGuide>>;
 }) {
   return (
-              <div className="bg-gradient-to-r from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3">
+              // SPEC 71-45: タブ本文に早く届くよう折りたたみ化。閉じた状態でも先出し適性の結論だけは見える
+              <details className="group bg-gradient-to-r from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-2xl shadow-sm">
+                <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 p-3.5 sm:p-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                  <Target size={16} className="text-amber-400 shrink-0" />
+                  <span className="text-xs sm:text-sm font-black text-zinc-100">
+                    🎯 ピック判断ガイド
+                  </span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-md font-black border bg-zinc-950 text-amber-300 border-amber-500/40">
+                    先出し ランク {dynamicPickGuide.blindPick?.rating || "A"} : {dynamicPickGuide.blindPick?.label || "先出し安定"}
+                  </span>
+                  <span className="ml-auto text-[11px] font-bold text-zinc-400">
+                    <span className="group-open:hidden">詳細を開く ▾</span>
+                    <span className="hidden group-open:inline">閉じる ▴</span>
+                  </span>
+                </summary>
+                <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
-                  <div className="flex items-center gap-2">
-                    <Target size={16} className="text-amber-400" />
-                    <span className="text-xs sm:text-sm font-black text-zinc-100">
-                      🎯 ピック判断ガイド（先出し・後出し・構成マッチング）
-                    </span>
-                  </div>
+                  <span className="text-[11px] font-bold text-zinc-400">先出し・後出し・構成マッチング</span>
                   <span className="text-[10px] text-zinc-500 font-mono">SOLOQ PICK STRATEGY</span>
                 </div>
 
@@ -94,6 +104,7 @@ export default function PickGuideCard({ dynamicPickGuide }: {
                     )}
                   </div>
                 </div>
-              </div>
+                </div>
+              </details>
   );
 }

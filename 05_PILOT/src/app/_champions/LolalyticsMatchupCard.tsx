@@ -10,12 +10,18 @@ export default function LolalyticsMatchupCard({
   loading,
   currentRole,
   onSelectEnemy,
+  error,
+  onRetry,
 }: {
   data: LolalyticsData | null;
   loading: boolean;
   currentRole: string;
   onSelectEnemy?: (enemyId: string) => void;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
+  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値・判定の BOT は変えない）
+  const displayRole = currentRole === "BOT" ? "ADC" : currentRole;
   if (loading) {
     return (
       <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 animate-pulse">
@@ -28,8 +34,34 @@ export default function LolalyticsMatchupCard({
     );
   }
 
-  if (!data?.matchups || (data.matchups.favorable.length === 0 && data.matchups.difficult.length === 0)) {
-    return null;
+  // SPEC 71-51: 取得失敗は理由と再試行を出し、データなしと区別する（無言で消さない）
+  if (error) {
+    return (
+      <div className="bg-zinc-900/60 border border-rose-500/30 rounded-2xl p-4 text-xs space-y-2">
+        <p className="font-black text-rose-300">Lolalytics 対面統計を取得できませんでした（{displayRole}）</p>
+        <p className="text-zinc-400 leading-relaxed">{error}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black transition cursor-pointer"
+          >
+            再試行する
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  // 取得は成功したが中身が空＝このレーンの対面統計データなし（失敗ではない）
+  if (!data.matchups || (data.matchups.favorable.length === 0 && data.matchups.difficult.length === 0)) {
+    return (
+      <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 text-xs text-zinc-400">
+        Lolalytics の対面統計は、{displayRole} ではデータがありませんでした。
+      </div>
+    );
   }
 
   const { favorable, difficult } = data.matchups;
@@ -43,7 +75,7 @@ export default function LolalyticsMatchupCard({
             Lolalytics 実戦マッチアップ統計
           </span>
           <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-mono">
-            {currentRole} / エメラルド以上実測
+            {displayRole} / エメラルド以上実測
           </span>
         </div>
         <a

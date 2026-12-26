@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 export interface LolalyticsItemEntry {
   items: Array<{ id: number; name: string }>;
@@ -57,14 +57,27 @@ export interface LolalyticsData {
 
 const clientCache = new Map<string, LolalyticsData>();
 
+// SPEC 71-51: 取得失敗を無言で消さない。error は画面に出せる平易な文言だけを持ち、
+// 生の例外文・HTTPステータスは出さない。データなし（取得成功で中身が空）とは error=null で区別する。
+function plainErrorMessage(status?: number): string {
+  if (status === 429) return "統計の取得が混み合っています。少し待ってから再試行してください。";
+  if (status !== undefined && status >= 500) return "統計サーバー側で問題が起きています。時間をおいて再試行してください。";
+  if (status !== undefined) return "このチャンピオン・レーンの統計を取得できませんでした。";
+  return "通信に失敗しました。接続を確認して再試行してください。";
+}
+
 export function useLolalyticsData(championId?: string, lane?: string) {
   const [data, setData] = useState<LolalyticsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const retry = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
     if (!championId) {
       setData(null);
+      setError(null);
+      setLoading(false);
       return;
     }
 
@@ -73,6 +86,8 @@ export function useLolalyticsData(championId?: string, lane?: string) {
 
     if (clientCache.has(cacheKey)) {
       setData(clientCache.get(cacheKey)!);
+      setError(null);
+      setLoading(false);
       return;
     }
 
@@ -84,7 +99,7 @@ export function useLolalyticsData(championId?: string, lane?: string) {
 
     fetch(`/api/lolalytics/champion?c=${encodeURIComponent(championId)}&lane=${encodeURIComponent(currentLane)}`)
       .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw Object.assign(new Error("fetch failed"), { status: res.status });
         return res.json();
       })
       .then((json: LolalyticsData) => {
@@ -92,14 +107,17 @@ export function useLolalyticsData(championId?: string, lane?: string) {
         if (json.success) {
           clientCache.set(cacheKey, json);
           setData(json);
+          setError(null);
         } else {
           setData(null);
+          setError(plainErrorMessage());
         }
       })
       .catch((err) => {
         if (!isMounted) return;
         console.warn("Lolalytics fetch failed:", err);
-        setError(err.message);
+        setData(null);
+        setError(plainErrorMessage(typeof err?.status === "number" ? err.status : undefined));
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -108,7 +126,7 @@ export function useLolalyticsData(championId?: string, lane?: string) {
     return () => {
       isMounted = false;
     };
-  }, [championId, lane]);
+  }, [championId, lane, reloadKey]);
 
   const safeData =
     data &&
@@ -117,5 +135,5 @@ export function useLolalyticsData(championId?: string, lane?: string) {
       ? data
       : null;
 
-  return { data: safeData, loading, error };
+  return { data: safeData, loading, error, retry };
 }

@@ -115,8 +115,48 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
       ? sections[selectedSectionIdx].body
       : strategyText;
 
+  const stageGrid = (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+        <span className="font-black text-amber-400 block mb-1">【序盤・レーン戦】</span>
+        <p className="text-zinc-300 leading-relaxed text-[11px]">
+          {selectedDetail.bible?.stages?.early || stageTactics?.early || "Lv2/3先行で有利トレード。"}
+        </p>
+      </div>
+      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+        <span className="font-black text-emerald-400 block mb-1">【中盤・オブジェクト】</span>
+        <p className="text-zinc-300 leading-relaxed text-[11px]">
+          {selectedDetail.bible?.stages?.mid || stageTactics?.mid || "1コア完成でドラゴン・ヘラルド主導。"}
+        </p>
+      </div>
+      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+        <span className="font-black text-cyan-400 block mb-1">【終盤・集団戦】</span>
+        <p className="text-zinc-300 leading-relaxed text-[11px]">
+          {selectedDetail.bible?.stages?.late || stageTactics?.late || "側面・後方からキャリーにCC合わせ。"}
+        </p>
+      </div>
+    </div>
+  );
+
   return (
               <div className="space-y-5">
+                {/* ⚠️ 絶対地雷行動（トラップ）— SPEC 71-59: 下部に埋もれていたため実戦メモの最上部へ */}
+                {selectedDetail.bible?.traps && selectedDetail.bible.traps.length > 0 && (
+                  <div className="bg-zinc-900 border border-rose-500/30 rounded-2xl p-4 shadow-sm">
+                    <h3 className="text-sm font-black text-rose-400 mb-2 flex items-center gap-2">
+                      <AlertTriangle size={16} /> ⚠️ やってはいけない絶対地雷行動（即負けトラップ）
+                    </h3>
+                    <ul className="space-y-2 text-xs">
+                      {selectedDetail.bible.traps.map((t, idx) => (
+                        <li key={idx} className="bg-rose-950/20 border border-rose-500/30 p-2.5 rounded-xl text-rose-200 flex items-start gap-2">
+                          <span className="text-rose-400 font-black">【地雷】</span>
+                          <span className="leading-relaxed">{t}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 {/* 👑 統合戦術マスター教本 (enemy=GLOBAL 由来の原本全文) */}
                 {selectedDetail.globalGuide && selectedDetail.globalGuide.strategy && (
                   <div className="bg-gradient-to-b from-amber-950/20 via-zinc-900 to-zinc-950 border border-amber-500/30 rounded-2xl p-4 sm:p-6 shadow-xl relative overflow-hidden">
@@ -285,7 +325,7 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                         <Link
                           href={`/library?q=${encodeURIComponent(selectedDetail.id)}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition shadow-sm"
-                          title="保管庫の全952件からこのチャンピオンの記事・動画を検索"
+                          title="保管庫からこのチャンピオンの記事・動画を検索"
                         >
                           <BookOpen size={13} />
                           <span>📚 保管庫で全件検索 ↗</span>
@@ -430,20 +470,21 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                   </div>
                 )}
 
-                {/* 📒 プロ・チャレンジャー実戦思考録（最新の攻略メモ連携） */}
+                {/* 📒 攻略メモの再掲 — SPEC 71-46: 正本は攻略メモタブ。ここは重複表示のため折りたたみ、情報は落とさない */}
                 {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 ? (
-                  <div className="space-y-3 pt-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <BookOpen size={18} className="text-amber-400" />
-                        <h3 className="text-sm sm:text-base font-black text-zinc-100">
-                          🧠 プロ・チャレンジャー実戦思考録（最新の攻略メモ: {selectedDetail.libraryKnowledge.length}件）
-                        </h3>
-                      </div>
-                      <span className="text-[11px] text-zinc-400 font-bold bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">
-                        自分の攻略メモと連動
+                  <details className="group rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5">
+                    <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                      <BookOpen size={16} className="text-amber-400 shrink-0" />
+                      <span className="text-xs sm:text-sm font-black text-zinc-100">
+                        🧠 プロ・チャレンジャー実戦思考録（{selectedDetail.libraryKnowledge.length}件）
                       </span>
-                    </div>
+                      <span className="text-[10px] text-zinc-500">攻略メモタブと同じ内容の再掲（正本は攻略メモタブ）</span>
+                      <span className="ml-auto text-[11px] font-bold text-zinc-400">
+                        <span className="group-open:hidden">開く ▾</span>
+                        <span className="hidden group-open:inline">閉じる ▴</span>
+                      </span>
+                    </summary>
+                    <div className="pt-3">
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {selectedDetail.libraryKnowledge.map((item) => (
@@ -498,7 +539,8 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                         </div>
                       ))}
                     </div>
-                  </div>
+                    </div>
+                  </details>
                 ) : (!selectedDetail.videoBibles || selectedDetail.videoBibles.length === 0) ? (
                   <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                     <div className="flex items-center gap-2.5">
@@ -508,7 +550,7 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                           保管庫から {selectedDetail.jpName} の過去記事・動画を探す
                         </h4>
                         <p className="text-[11px] text-zinc-400">
-                          全952件の攻略メモの保管庫から関連戦術を逆引き検索できます
+                          攻略メモの保管庫から関連戦術を逆引き検索できます
                         </p>
                       </div>
                     </div>
@@ -522,50 +564,31 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                   </div>
                 ) : null}
 
-                {/* ⚠️ 絶対地雷行動（トラップ） */}
-                {selectedDetail.bible?.traps && selectedDetail.bible.traps.length > 0 && (
-                  <div className="bg-zinc-900 border border-rose-500/30 rounded-2xl p-4 shadow-sm">
-                    <h3 className="text-sm font-black text-rose-400 mb-2 flex items-center gap-2">
-                      <AlertTriangle size={16} /> ⚠️ やってはいけない絶対地雷行動（即負けトラップ）
-                    </h3>
-                    <ul className="space-y-2 text-xs">
-                      {selectedDetail.bible.traps.map((t, idx) => (
-                        <li key={idx} className="bg-rose-950/20 border border-rose-500/30 p-2.5 rounded-xl text-rose-200 flex items-start gap-2">
-                          <span className="text-rose-400 font-black">【地雷】</span>
-                          <span className="leading-relaxed">{t}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* 3段階手順（序盤・中盤・終盤） */}
+                {/* 3段階手順（序盤・中盤・終盤）— SPEC 71-46:
+                    実戦メモ固有の stages がある場合は通常表示。stageTactics のみの場合は
+                    ビルドタブ「時間帯別パワースパイク＆立ち回り」と同じ内容のため再掲として折りたたむ */}
                 {(selectedDetail.bible?.stages || stageTactics) && (
+                  selectedDetail.bible?.stages ? (
                   <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm">
                     <h3 className="text-sm font-black text-zinc-100 mb-3 flex items-center gap-2">
                       <Layers size={16} className="text-amber-400" /> ゲーム展開 3段階手順書
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
-                        <span className="font-black text-amber-400 block mb-1">【序盤・レーン戦】</span>
-                        <p className="text-zinc-300 leading-relaxed text-[11px]">
-                          {selectedDetail.bible?.stages?.early || stageTactics?.early || "Lv2/3先行で有利トレード。"}
-                        </p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
-                        <span className="font-black text-emerald-400 block mb-1">【中盤・オブジェクト】</span>
-                        <p className="text-zinc-300 leading-relaxed text-[11px]">
-                          {selectedDetail.bible?.stages?.mid || stageTactics?.mid || "1コア完成でドラゴン・ヘラルド主導。"}
-                        </p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
-                        <span className="font-black text-cyan-400 block mb-1">【終盤・集団戦】</span>
-                        <p className="text-zinc-300 leading-relaxed text-[11px]">
-                          {selectedDetail.bible?.stages?.late || stageTactics?.late || "側面・後方からキャリーにCC合わせ。"}
-                        </p>
-                      </div>
-                    </div>
+                    {stageGrid}
                   </div>
+                  ) : (
+                  <details className="group bg-zinc-900 border border-zinc-800 rounded-2xl shadow-sm px-4 py-3">
+                    <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                      <Layers size={16} className="text-amber-400 shrink-0" />
+                      <span className="text-sm font-black text-zinc-100">ゲーム展開 3段階手順書</span>
+                      <span className="text-[10px] text-zinc-500">ビルドタブの時間帯別立ち回りと同じ内容の再掲（正本はビルドタブ）</span>
+                      <span className="ml-auto text-[11px] font-bold text-zinc-400">
+                        <span className="group-open:hidden">開く ▾</span>
+                        <span className="hidden group-open:inline">閉じる ▴</span>
+                      </span>
+                    </summary>
+                    <div className="pt-3">{stageGrid}</div>
+                  </details>
+                  )
                 )}
 
                 {/* Knowledge Card（SPEC 60: 表示時集約。active表示・demoted折りたたみ・0件時は非表示） */}

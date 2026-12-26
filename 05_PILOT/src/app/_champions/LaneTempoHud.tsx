@@ -13,8 +13,30 @@ export default function LaneTempoHud({ currentRole, spikeValues, measuredSpikes,
   measuredSpikes: MeasuredSpikes | null;
   laneTempo: ReturnType<typeof getLaneTempoMetrics> | null;
 }) {
+  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値・判定の BOT は変えない）
+  const displayRole = currentRole === "BOT" ? "ADC" : currentRole;
+  // 指標文言（tempoMetrics 由来）の BOT 表記も表示だけ ADC に揃える
+  const adcLabel = (s?: string) => s?.replace(/\bBOT\b/g, "ADC");
   return (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+            // SPEC 71-45: タブ本文に早く届くよう折りたたみ化。閉じた状態でも指標の結論だけは見える
+            <details className="group bg-zinc-900/90 border border-zinc-800 rounded-2xl shadow-sm">
+              <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 p-3.5 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+                <Activity size={15} className="text-amber-400 shrink-0" />
+                <span className="text-xs font-black text-zinc-100">レーン指標 ＆ パワースパイク</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-300 font-bold border border-zinc-700">
+                  {adcLabel(laneTempo?.badge) || `${displayRole}標準`}
+                </span>
+                {laneTempo && (
+                  <span className="text-[11px] text-zinc-400 font-mono">
+                    {laneTempo.metric1.label} {laneTempo.metric1.value} / {laneTempo.metric2.label} {laneTempo.metric2.value}
+                  </span>
+                )}
+                <span className="ml-auto text-[11px] font-bold text-zinc-400">
+                  <span className="group-open:hidden">詳細を開く ▾</span>
+                  <span className="hidden group-open:inline">閉じる ▴</span>
+                </span>
+              </summary>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 px-3.5 pb-3.5">
               {/* レーン別実戦指標 */}
               <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                 <div className="flex items-center gap-3 min-w-0">
@@ -28,16 +50,16 @@ export default function LaneTempoHud({ currentRole, spikeValues, measuredSpikes,
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-black text-zinc-100">
-                        {laneTempo?.title || (
+                        {adcLabel(laneTempo?.title) || (
                           currentRole === "JG" ? "🌲 JG周回実戦基準" :
                           currentRole === "SUP" ? "🛡️ SUP視界・初動指標" :
                           currentRole === "TOP" ? "⚔️ TOPウェーブ管理指標" :
                           currentRole === "MID" ? "⚡ MIDローム・テンポ指標" :
-                          "🏹 BOT (ADC) 指標"
+                          "🏹 ADC 指標"
                         )}
                       </span>
                       <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-300 font-bold border border-zinc-700">
-                        {laneTempo?.badge || `${currentRole}標準`}
+                        {adcLabel(laneTempo?.badge) || `${displayRole}標準`}
                       </span>
                     </div>
                     <span className="text-[10px] text-zinc-400 block mt-0.5">
@@ -117,5 +139,6 @@ export default function LaneTempoHud({ currentRole, spikeValues, measuredSpikes,
                 </div>
               </div>
             </div>
+            </details>
   );
 }
