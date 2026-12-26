@@ -150,24 +150,40 @@ export async function POST(req: NextRequest) {
     if (mode === 'trends') {
       const limit = Math.min(50, Math.max(5, Number(body.limit) || 20));
       // Pilot 指示文29: ソロQの傾向集計にフレックス(440)・ノーマルを混ぜないよう queue_id で厳密に分離する。
-      // ただしランク未到達アカウント（例: Kazu#4036）のようにソロQが3件未満の場合は、
-      // ノーマル（400/430/480/490）の蓄積から傾向分析を行えるようフォールバックする。
-      const { data: soloRows, error } = await supabase
-        .from('coach_analyses').select('*').eq('puuid', puuid)
-        .or('queue_id.is.null,queue_id.eq.420')
-        .order('created_at', { ascending: false }).limit(limit);
-      if (error) throw error;
-      let analyses = (soloRows || []).filter((r: any) => r.queue_id !== 440);
-      let queueScope: 'solo' | 'normal' = 'solo';
+      // SPEC 65: queueScope 指定時はその枠だけで集計する（ノーマルをランクとは別枠で見るため）。
+      // 未指定時は従来動作: ソロQ優先で、ランク未到達アカウント（例: Kazu#4036）のように
+      // ソロQが3件未満の場合はノーマル（400/430/480/490）へフォールバックする。
+      const requestedScope: 'solo' | 'normal' | null =
+        body.queueScope === 'solo' || body.queueScope === 'normal' ? body.queueScope : null;
 
-      if (analyses.length < 3) {
-        const { data: normalRows, error: normalErr } = await supabase
+      const fetchNormalRows = async () => {
+        const { data: normalRows, error: normalErr } = await supabase!
           .from('coach_analyses').select('*').eq('puuid', puuid)
           .in('queue_id', [400, 430, 480, 490])
           .order('created_at', { ascending: false }).limit(limit);
         if (normalErr) throw normalErr;
-        if ((normalRows || []).length >= 3) {
-          analyses = normalRows || [];
+        return normalRows || [];
+      };
+
+      let analyses: any[] = [];
+      let queueScope: 'solo' | 'normal' = requestedScope ?? 'solo';
+
+      if (requestedScope === 'normal') {
+        analyses = await fetchNormalRows();
+      } else {
+        const { data: soloRows, error } = await supabase
+          .from('coach_analyses').select('*').eq('puuid', puuid)
+          .or('queue_id.is.null,queue_id.eq.420')
+          .order('created_at', { ascending: false }).limit(limit);
+        if (error) throw error;
+        analyses = (soloRows || []).filter((r: any) => r.queue_id !== 440);
+        queueScope = 'solo';
+      }
+
+      if (requestedScope === null && analyses.length < 3) {
+        const normalRows = await fetchNormalRows();
+        if (normalRows.length >= 3) {
+          analyses = normalRows;
           queueScope = 'normal';
         }
       }
@@ -175,7 +191,9 @@ export async function POST(req: NextRequest) {
       if (analyses.length < 3) {
         return NextResponse.json({
           mode: 'trends', enough: false, count: analyses.length, queueScope,
-          message: '傾向分析には自動振り返りの蓄積が3件以上必要です。',
+          message: queueScope === 'normal'
+            ? 'ノーマルの傾向分析には、ノーマル戦の自動振り返りが3件以上必要です。'
+            : '傾向分析には自動振り返りの蓄積が3件以上必要です。',
         });
       }
 
@@ -205,6 +223,11 @@ export async function POST(req: NextRequest) {
 
       const prompt = `あなたはLoL 2026年最新シーズン（Season 16 / パッチ26.x）の超一流辛口・即効性重視のAIコーチ（Veigar v2スタイル）です。
 プレイヤーの直近${analyses.length}試合の客観的データと「悪癖診断エンジン」の結果から、勝率を劇的に引き上げるための【たった1つの致命的悪癖の破壊】と【次戦の絶対行動ルール】を断定してください。
+
+【対象の枠】
+${queueScope === 'normal'
+  ? 'ノーマル戦のみの集計です（ランク戦とは別枠）。ランク・LPの文脈で語らず、ノーマル戦での課題として述べてください。'
+  : 'ソロキュー（ランク戦）のみの集計です。'}
 
 【プレイヤー情報】
 ${formatMainRoleLine(agg)}

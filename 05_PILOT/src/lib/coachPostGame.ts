@@ -11,6 +11,7 @@
  */
 import { supabase as supabaseClient } from './supabaseClient';
 import { fetchPuuidByRiotId, fetchRankedSoloMatchIds, fetchMatchDetails, fetchMatchTimeline } from './riot';
+import { coachQueueGroupOf } from './coachQueueHelper';
 import { getChampionSearchVariations } from './championNames';
 import { getChampionKnowledge } from './championKnowledge';
 import { callGemini as callPilotGemini } from './geminiClient';
@@ -1054,19 +1055,25 @@ export async function runPostGameReview(opts: {
   const [mySpikePost, enemySpikePost, pastAnalysesRes, nextRuleRes] = await Promise.all([
     fetchPowerSpikeContext(me.championName).catch(() => ''),
     enemyLaner ? fetchPowerSpikeContext(enemyLaner.championName).catch(() => '') : Promise.resolve(''),
+    // SPEC 65: 再発弱点の参照は今回と同じキューグループ（ソロQ／フレックス／ノーマル）だけに絞り、
+    // ノーマルの弱点をランクの振り返りに混ぜない（逆も同様）。多めに取ってから絞る。
     supabase
       .from('coach_analyses')
-      .select('win, weaknesses, champion, death_timeline')
+      .select('win, weaknesses, champion, death_timeline, queue_id')
       .eq('puuid', puuid)
       .neq('match_id', targetMatchId)
       .order('created_at', { ascending: false })
-      .limit(10),
+      .limit(30),
     opts.focus
       ? Promise.resolve({ data: null })
       : supabase.from('ktm_settings').select('value').eq('key', 'pilot_next_match_rule').maybeSingle(),
   ]);
   const spikeBlockPost = [mySpikePost, enemySpikePost].filter(Boolean).join('\n\n');
-  const recurringHabits = summarizeRecurringHabits((pastAnalysesRes as any)?.data || []);
+  const currentQueueGroup = coachQueueGroupOf(typeof match.queueId === 'number' ? match.queueId : null);
+  const sameGroupPastAnalyses = (((pastAnalysesRes as any)?.data || []) as any[])
+    .filter((r) => coachQueueGroupOf(typeof r.queue_id === 'number' ? r.queue_id : null) === currentQueueGroup)
+    .slice(0, 10);
+  const recurringHabits = summarizeRecurringHabits(sameGroupPastAnalyses);
   const rawRuleValue = (nextRuleRes as any)?.data?.value;
   const savedRuleText = rawRuleValue?.actionRule
     ? String(rawRuleValue.actionRule).trim()

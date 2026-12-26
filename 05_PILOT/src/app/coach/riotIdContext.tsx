@@ -9,7 +9,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 const STORAGE_KEY = 'coach_riot_id';
 const LEGACY_KEYS = ['scout_own_riot_id', 'soloq_riot_id'];
 const PRESET_ACCOUNTS: { id: string; label: string }[] = [
-  { id: 'Kazurin#4036', label: 'Kazurin#4036 (ランク)' },
+  { id: 'Kazurin#4036', label: 'Kazurin#4036 (ランク＋ノーマル)' },
   { id: 'Kazu#4036', label: 'Kazu#4036 (ノーマル)' },
 ];
 

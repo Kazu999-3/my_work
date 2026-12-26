@@ -19,9 +19,11 @@ export async function GET() {
   try {
     const since7d = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
     const [{ data: analyses }, { data: pkRows }, { data: queueRows }, { data: settingsRows }] = await Promise.all([
+      // SPEC 65: 敗戦からのスカウト抽出はランク向けとしてソロQ（420／null）のみに絞る
       supabase
         .from('coach_analyses')
         .select('champion, enemy_champion, win, created_at')
+        .or('queue_id.is.null,queue_id.eq.420')
         .gte('created_at', since7d)
         .order('created_at', { ascending: false })
         .limit(50),

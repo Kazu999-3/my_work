@@ -62,7 +62,7 @@ tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 - **主要環境変数（`03_SYSTEMS/docs/secrets-ledger.md` および実コード確認・値は非記載）**:
   - **認証・内部連携**: `PILOT_SECRET_TOKEN`（ログイン合言葉・Bearer認証）、`PILOT_SESSION_SECRET`（セッションCookie署名鍵）、`PILOT_DIGEST_SECRET`（`/api/digest` 生成トリガー認証）
   - **Supabase**: `NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`
-  - **外部API・オーナー設定**: `RIOT_API_KEY`、`RIOT_GAME_NAME`、`RIOT_TAG_LINE`、`GEMINI_API_KEY`、`COACH_NORMAL_RIOT_IDS`（任意：サブ垢ノーマル監視用）
+  - **外部API・オーナー設定**: `RIOT_API_KEY`、`RIOT_GAME_NAME`、`RIOT_TAG_LINE`、`GEMINI_API_KEY`、`COACH_NORMAL_RIOT_IDS`（任意：サブ垢ノーマル監視用。メイン垢ノーマルは常時対象・SPEC 65）
   - **YouTube・通知・連携**: `YOUTUBE_OAUTH_CLIENT_ID`、`YOUTUBE_OAUTH_CLIENT_SECRET`、`YOUTUBE_OAUTH_REFRESH_TOKEN`、`YOUTUBE_MANUAL_REVIEW_PLAYLIST_ID`、`DISCORD_PILOT_WEBHOOK_URL`、`GITHUB_ACTIONS_TOKEN`（任意：タスク再実行ディスパッチ用）
 
 ### 1.4 システム全体アーキテクチャ図
@@ -224,8 +224,8 @@ flowchart LR
 
 - **読む順の標準化（SPEC 54）**: `src/app/coach/PostGameTab.tsx` 冒頭ナビで「① 今の課題 → ② 自動振り返り（結論・メモ） → ③ 試合を選んで深掘り分析 → ④ 詳細スコア」の順に導線を統一。
 - **自動振り返り（`src/app/coach/CoachReviewPanel.tsx` + `/api/cron/soloq-coach` + `/api/coach/reviews`）**:
-  - 定期ジョブがソロQ（420）・フレックス（440）・対象サブ垢のノーマル（400/430/480/490）の新着試合を検知し、`coach_analyses` へ保存＋`admin_notifications` へベル通知を起票。
-  - 一覧取得（`mode: 'history'`）はDB読みのみ（LLM不使用）で試合日時降順ソート・最新1件のみ初期展開。傾向分析（`mode: 'trends'`・ソロQ優先）および単試合再生成（`mode: 'regenerate'`）はボタン押下時のみ Gemini を実行。
+  - 定期ジョブがソロQ（420）・フレックス（440）・メイン垢＋対象サブ垢のノーマル（400/430/480/490、SPEC 65）の新着試合を検知し、`coach_analyses` へ保存＋`admin_notifications` へベル通知を起票。
+  - 一覧取得（`mode: 'history'`）はDB読みのみ（LLM不使用）で試合日時降順ソート・最新1件のみ初期展開。傾向分析（`mode: 'trends'`・`queueScope` でランク／ノーマル別枠、未指定時はソロQ優先）および単試合再生成（`mode: 'regenerate'`）はボタン押下時のみ Gemini を実行。
   - 各行から「📌 次戦のルールにセット（`nextMatchRule`）」「📝 ひとことメモ（`memoOnly: true` → `matchup_sentinel` へ追記し次回 `/pregame` に表示）」「🎬 深層分析・VOD検証へジャンプ」を提供。
 - **1試合深層分析（`src/app/coach/PostGameDeepAnalyticsDashboard.tsx` + `/api/lol/postgame-deep-analytics`）**:
   - Match-V5 詳細＋タイムライン実測値のみを使用。直近6試合から選択可能。

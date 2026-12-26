@@ -114,10 +114,12 @@ export async function POST(request: NextRequest) {
             .select('title, body')
             .eq('lane', normalizedLaneKey)
             .maybeSingle(),
+          // SPEC 65: 直近傾向はランク向け集計としてソロQ（420／null）のみに絞る
           supabase
             .from('coach_analyses')
             .select('win, weaknesses, champion, death_timeline')
             .ilike('champion', normMyChampion)
+            .or('queue_id.is.null,queue_id.eq.420')
             .order('created_at', { ascending: false })
             .limit(5),
         ]);

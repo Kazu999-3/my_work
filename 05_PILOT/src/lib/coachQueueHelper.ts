@@ -63,6 +63,48 @@ export function parseNormalCoachRiotIds(raw?: string | null): RiotIdTarget[] {
   return targets;
 }
 
+/**
+ * ノーマル解析の対象アカウント一覧を組み立てる（SPEC 65）。
+ * メインアカウント（例: Kazurin#4036）のノーマルもランクとは別枠で解析するため、
+ * サブアカウント一覧（既定値含む）の先頭にメインアカウントを加え、重複を除く。
+ * 明示無効化（"none" / "-"）の場合はメインアカウントも含めて対象なしとする。
+ */
+export function buildNormalCoachTargets(
+  mainRiotId: string | null | undefined,
+  raw?: string | null,
+): RiotIdTarget[] {
+  if (typeof raw === 'string' && (raw.trim().toLowerCase() === 'none' || raw.trim() === '-')) {
+    return [];
+  }
+  const targets: RiotIdTarget[] = [];
+  const seen = new Set<string>();
+  const push = (t: RiotIdTarget) => {
+    const key = t.riotId.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    targets.push(t);
+  };
+  if (mainRiotId && mainRiotId.trim() !== '') {
+    // メインアカウントは単体パース（既定値フォールバックを使わない）
+    for (const t of parseNormalCoachRiotIds(mainRiotId)) push(t);
+  }
+  for (const t of parseNormalCoachRiotIds(raw)) push(t);
+  return targets;
+}
+
+export type CoachQueueGroup = 'solo' | 'flex' | 'normal' | 'other';
+
+/**
+ * 弱点集計などを混ぜないためのキューグループ判定（SPEC 65）。
+ * queue_id が null/undefined の旧行はソロQ扱い（既存の集計条件と一致させる）。
+ */
+export function coachQueueGroupOf(queueId: number | null | undefined): CoachQueueGroup {
+  if (queueId === null || queueId === undefined || queueId === QUEUE_SOLO_DUO) return 'solo';
+  if (queueId === QUEUE_FLEX) return 'flex';
+  if (isNormalSrQueue(queueId)) return 'normal';
+  return 'other';
+}
+
 export function selectUnanalyzedMatchIds(
   matchIds: string[],
   lastAnalyzed: string | null | undefined,

@@ -9,7 +9,7 @@ import {
 import { runPostGameReview, SkippedQueueError } from '@/lib/coachPostGame';
 import {
   selectUnanalyzedMatchIds,
-  parseNormalCoachRiotIds,
+  buildNormalCoachTargets,
   QUEUE_SOLO_DUO,
   QUEUE_FLEX,
   NORMAL_SR_QUEUE_IDS,
@@ -144,7 +144,9 @@ export async function GET() {
     ];
 
     const subFromProfile = profile?.subRiotIds?.length ? profile.subRiotIds.join(',') : null;
-    const normalTargets = parseNormalCoachRiotIds(subFromProfile ?? process.env.COACH_NORMAL_RIOT_IDS);
+    // SPEC 65: メインアカウント（Kazurin#4036）のノーマルもランクとは別枠で解析する。
+    // マーカーはアカウント別なのでソロQ・フレックスの進行には影響しない。
+    const normalTargets = buildNormalCoachTargets(riotId, subFromProfile ?? process.env.COACH_NORMAL_RIOT_IDS);
     const latestNormalByRiotId: Record<string, string | null> = {};
     for (const target of normalTargets) {
       try {

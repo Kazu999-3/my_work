@@ -5,6 +5,8 @@ import {
   getQueueDisplayLabel,
   isNormalSrQueue,
   parseNormalCoachRiotIds,
+  buildNormalCoachTargets,
+  coachQueueGroupOf,
   QUEUE_SOLO_DUO,
   QUEUE_FLEX,
   QUEUE_NORMAL_DRAFT,
@@ -93,5 +95,54 @@ describe('parseNormalCoachRiotIds', () => {
 
   it('none 指定時は空配列を返す', () => {
     assert.deepEqual(parseNormalCoachRiotIds('none'), []);
+  });
+});
+
+describe('buildNormalCoachTargets (SPEC 65)', () => {
+  it('メインアカウントのノーマルを先頭に追加し、サブアカウントも残す', () => {
+    assert.deepEqual(buildNormalCoachTargets('Kazurin#4036', 'Kazu#4036'), [
+      { riotId: 'Kazurin#4036', gameName: 'Kazurin', tagLine: '4036' },
+      { riotId: 'Kazu#4036', gameName: 'Kazu', tagLine: '4036' },
+    ]);
+  });
+
+  it('未指定時はメイン＋既定値 Kazu#4036 になる', () => {
+    assert.deepEqual(buildNormalCoachTargets('Kazurin#4036', undefined).map((t) => t.riotId), [
+      'Kazurin#4036',
+      'Kazu#4036',
+    ]);
+  });
+
+  it('メインがサブ一覧に含まれていても重複しない（大文字小文字無視）', () => {
+    assert.deepEqual(buildNormalCoachTargets('Kazurin#4036', 'kazurin#4036, Kazu#4036').map((t) => t.riotId), [
+      'Kazurin#4036',
+      'Kazu#4036',
+    ]);
+    assert.deepEqual(buildNormalCoachTargets('Kazu#4036', undefined).map((t) => t.riotId), ['Kazu#4036']);
+  });
+
+  it('明示無効化 none / - ではメインも含めて対象なし', () => {
+    assert.deepEqual(buildNormalCoachTargets('Kazurin#4036', 'none'), []);
+    assert.deepEqual(buildNormalCoachTargets('Kazurin#4036', '-'), []);
+  });
+
+  it('メインが不正形式・空ならサブ一覧だけを返す', () => {
+    assert.deepEqual(buildNormalCoachTargets('invalid', 'Kazu#4036').map((t) => t.riotId), ['Kazu#4036']);
+    assert.deepEqual(buildNormalCoachTargets('', 'Kazu#4036').map((t) => t.riotId), ['Kazu#4036']);
+    assert.deepEqual(buildNormalCoachTargets(null, undefined).map((t) => t.riotId), ['Kazu#4036']);
+  });
+});
+
+describe('coachQueueGroupOf (SPEC 65)', () => {
+  it('ソロQ／フレックス／ノーマル／その他を分ける。nullはソロQ扱い', () => {
+    assert.equal(coachQueueGroupOf(420), 'solo');
+    assert.equal(coachQueueGroupOf(null), 'solo');
+    assert.equal(coachQueueGroupOf(undefined), 'solo');
+    assert.equal(coachQueueGroupOf(440), 'flex');
+    assert.equal(coachQueueGroupOf(400), 'normal');
+    assert.equal(coachQueueGroupOf(430), 'normal');
+    assert.equal(coachQueueGroupOf(480), 'normal');
+    assert.equal(coachQueueGroupOf(490), 'normal');
+    assert.equal(coachQueueGroupOf(450), 'other'); // ARAM
   });
 });

@@ -65,8 +65,10 @@ export default function CoachReviewPanel({
     contestedLoss?: number;
     unavoidableLossWeight: number;
   } | null>(null);
-  const [trendLoading, setTrendLoading] = useState(false);
+  const [trendLoading, setTrendLoading] = useState<'solo' | 'normal' | null>(null);
   const [trendError, setTrendError] = useState('');
+  // SPEC 65: 履歴のキュー絞り込み（ランク／フレックス／ノーマルを別枠で見る）
+  const [queueFilter, setQueueFilter] = useState<'all' | 'solo' | 'flex' | 'normal'>('all');
 
   // SPEC 27: 自動振り返り各行の「ひとことメモ」入力状態（matchId ごとに管理）
   const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
@@ -102,7 +104,7 @@ export default function CoachReviewPanel({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'history', limit: 20, summoner: summonerName }),
+        body: JSON.stringify({ mode: 'history', limit: 50, summoner: summonerName }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '取得に失敗しました');
@@ -163,14 +165,14 @@ export default function CoachReviewPanel({
     }
   };
 
-  const runTrends = async () => {
-    setTrendLoading(true); setTrendError('');
+  const runTrends = async (scope: 'solo' | 'normal') => {
+    setTrendLoading(scope); setTrendError('');
     try {
       const res = await fetch('/api/coach/reviews', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'trends', summoner: summonerName }),
+        body: JSON.stringify({ mode: 'trends', summoner: summonerName, queueScope: scope }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '傾向分析に失敗しました');
@@ -181,7 +183,7 @@ export default function CoachReviewPanel({
     } catch (e: any) {
       setTrendError(e.message);
     } finally {
-      setTrendLoading(false);
+      setTrendLoading(null);
     }
   };
 
@@ -228,6 +230,22 @@ export default function CoachReviewPanel({
   const fmtDate = (iso: string) =>
     new Date(iso).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+  // SPEC 65: キューグループ別の件数と絞り込み（queueId 不明は「すべて」にだけ含める）
+  const queueGroupOf = (a: Analysis): 'solo' | 'flex' | 'normal' | 'other' =>
+    a.queueId === 420 ? 'solo'
+      : a.queueId === 440 ? 'flex'
+      : a.queueId === 400 || a.queueId === 430 || a.queueId === 480 || a.queueId === 490 ? 'normal'
+      : 'other';
+  const queueCounts = {
+    all: analyses.length,
+    solo: analyses.filter((a) => queueGroupOf(a) === 'solo').length,
+    flex: analyses.filter((a) => queueGroupOf(a) === 'flex').length,
+    normal: analyses.filter((a) => queueGroupOf(a) === 'normal').length,
+  };
+  const filteredAnalyses = queueFilter === 'all'
+    ? analyses
+    : analyses.filter((a) => queueGroupOf(a) === queueFilter);
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-zinc-400">
@@ -240,24 +258,37 @@ export default function CoachReviewPanel({
           <div className="min-w-0">
             <div className="text-xs font-black text-zinc-100 dark:text-stone-100">蓄積した振り返りの傾向分析</div>
             <p className="text-[11px] text-zinc-400 mt-0.5">
-              繰り返し出ている弱点と「今の課題（次の3試合）」をまとめます（ソロキューを優先集計）。全機能無料（有料プランなし）・1日の無料枠を共有するため、ボタンを押した時だけAIを実行します。
+              繰り返し出ている弱点と「今の課題（次の3試合）」をまとめます。ランク（ソロキュー）とノーマルは混ぜず、別々に集計します。全機能無料（有料プランなし）・1日の無料枠を共有するため、ボタンを押した時だけAIを実行します。
             </p>
           </div>
-          <button
-            onClick={runTrends}
-            disabled={trendLoading || isSampleSummoner || !summonerName}
-            className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {trendLoading ? '分析中…' : '傾向を分析する'}
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-1.5">
+            <button
+              onClick={() => runTrends('solo')}
+              disabled={trendLoading !== null || isSampleSummoner || !summonerName}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {trendLoading === 'solo' ? '分析中…' : 'ランクの傾向'}
+            </button>
+            <button
+              onClick={() => runTrends('normal')}
+              disabled={trendLoading !== null || isSampleSummoner || !summonerName}
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {trendLoading === 'normal' ? '分析中…' : 'ノーマルの傾向'}
+            </button>
+          </div>
         </div>
         {trendError && <p className="text-xs text-rose-400 dark:text-rose-400">❌ {trendError}</p>}
         {trendSummary && (
           <div className="rounded-lg bg-zinc-900 dark:bg-stone-800/60 px-3 py-2 text-xs text-zinc-200 dark:text-stone-200 whitespace-pre-wrap leading-relaxed space-y-1">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              {trendQueueScope === 'normal' && (
-                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/70">
-                  対象: ノーマル戦の蓄積
+              {trendQueueScope && (
+                <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${
+                  trendQueueScope === 'normal'
+                    ? 'bg-teal-950/60 text-teal-300 border-teal-700/70'
+                    : 'bg-amber-950/60 text-amber-300 border-amber-700/70'
+                }`}>
+                  対象: {trendQueueScope === 'normal' ? 'ノーマル戦のみ（ランクとは別枠）' : 'ソロキュー（ランク）のみ'}
                 </span>
               )}
               {trendBreakdown && (
@@ -282,32 +313,59 @@ export default function CoachReviewPanel({
         <p className="text-sm text-rose-400 dark:text-rose-400">❌ {error}</p>
       ) : analyses.length === 0 ? (
         <p className="text-sm text-zinc-400 py-4">
-          まだ自動振り返りがありません。ランク戦（または対象アカウントのノーマル戦）が終わると自動で生成されます。
+          まだ自動振り返りがありません。ランク戦・ノーマル戦が終わると自動で生成されます。
         </p>
       ) : (
         <div className="space-y-2">
           {/* SPEC 56 (高2): 母集団（対象ID・キュー種別・期間・件数）を明示 */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
             <span>
-              対象: <strong className="text-zinc-200">{summonerName}</strong> ／ 全キュー直近{analyses.length}件（最新1件を展開中・クリックで開閉）
+              対象: <strong className="text-zinc-200">{summonerName}</strong> ／ 直近{analyses.length}件中{filteredAnalyses.length}件を表示（クリックで開閉）
             </span>
-            {analyses.length > 1 && (
+            {filteredAnalyses.length > 1 && (
               <button
                 type="button"
                 onClick={() => {
-                  if (expanded.size >= analyses.length) {
-                    setExpanded(new Set([analyses[0].matchId]));
+                  if (expanded.size >= filteredAnalyses.length) {
+                    setExpanded(new Set([filteredAnalyses[0].matchId]));
                   } else {
-                    setExpanded(new Set(analyses.map((x) => x.matchId)));
+                    setExpanded(new Set(filteredAnalyses.map((x) => x.matchId)));
                   }
                 }}
                 className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
               >
-                {expanded.size >= analyses.length ? '最新1件だけに戻す' : 'すべて展開する'}
+                {expanded.size >= filteredAnalyses.length ? '最新1件だけに戻す' : 'すべて展開する'}
               </button>
             )}
           </div>
-          {analyses.map((a) => {
+          {/* SPEC 65: キュー絞り込み（ランク／フレックス／ノーマル別枠） */}
+          <div className="flex flex-wrap gap-1.5">
+            {([
+              { key: 'all', label: 'すべて' },
+              { key: 'solo', label: 'ソロキュー' },
+              { key: 'flex', label: 'フレックス' },
+              { key: 'normal', label: 'ノーマル' },
+            ] as const).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setQueueFilter(opt.key)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                  queueFilter === opt.key
+                    ? 'bg-amber-500 text-white border-amber-500'
+                    : 'bg-zinc-900 text-zinc-300 border-zinc-700 hover:bg-zinc-800'
+                }`}
+              >
+                {opt.label}（{queueCounts[opt.key]}）
+              </button>
+            ))}
+          </div>
+          {filteredAnalyses.length === 0 && (
+            <p className="text-sm text-zinc-400 py-4">
+              この枠の自動振り返りはまだありません。試合が終わると自動で生成されます。
+            </p>
+          )}
+          {filteredAnalyses.map((a) => {
             const open = expanded.has(a.matchId);
             return (
               <div
