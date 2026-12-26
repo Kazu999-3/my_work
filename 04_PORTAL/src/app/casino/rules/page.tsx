@@ -18,7 +18,24 @@ export const metadata = {
 // 静的な内容のみのページ。1日キャッシュして構わない。
 export const revalidate = 86400;
 
-const CARD = 'rounded-2xl border border-border bg-surface/70 p-5 md:p-6 shadow-sm';
+const CARD = 'rounded-2xl border border-border bg-surface/70 p-5 md:p-6 shadow-sm scroll-mt-6';
+
+// ページ内目次（id は各セクションに付けたものと対応させる）
+const TOC = [
+  { id: 'rtp', label: '還元率（RTP）の読み方' },
+  { id: 'important', label: '重要ルール（ベット上限・確定後の扱い）' },
+  { id: 'lucky-day', label: '🍀 ラッキーデー' },
+  { id: 'slot', label: '🎰 KTMスロット' },
+  { id: 'plinko', label: '💣 ジグスPlinko' },
+  { id: 'mines', label: '🌿 ブッシュ・スカウト' },
+  { id: 'baccarat', label: '🃏 KTMバカラ' },
+  { id: 'bet', label: '🎯 勝敗予想ベット' },
+  { id: 'omikuji', label: '🎋 デイリーおみくじ' },
+  { id: 'scratch', label: '🥠 闇のスクラッチくじ' },
+  { id: 'shop', label: '🛒 ショップアイテム＆ブースター' },
+  { id: 'lottery', label: '🎟️ 週末メガ宝くじ' },
+  { id: 'jackpot', label: '💎 ジャックポット金庫' },
+];
 const H2 = 'text-lg md:text-xl font-black text-foreground flex items-center gap-2 mb-1';
 const TH = 'text-left font-black text-muted text-[11px] uppercase tracking-wide px-3 py-2';
 const TD = 'px-3 py-2 text-foreground-soft border-t border-border';
@@ -124,27 +141,67 @@ export default function CasinoRulesPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 space-y-6">
-        {/* 遊び方3ステップ */}
+        {/* 遊び方3ステップ（各ステップからカジノの該当機能へ飛べる） */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
-            { step: 'STEP 1', title: '残高確認・おみくじ', desc: '毎日0:00更新のデイリーおみくじ等でコインを獲得' },
-            { step: 'STEP 2', title: '勝敗予想・ゲーム', desc: '15分締切のカスタム勝敗予想や各種ゲームに参加' },
-            { step: 'STEP 3', title: '自動精算・ランキング', desc: '試合記録後に自動で払い戻し・収支ランクへ反映' },
+            {
+              step: 'STEP 1', title: '残高確認・おみくじ', desc: '毎日0:00更新のデイリーおみくじ等でコインを獲得',
+              links: [{ href: '/casino', label: '🎰 カジノでおみくじを引く' }],
+            },
+            {
+              step: 'STEP 2', title: '勝敗予想・ゲーム', desc: '15分締切のカスタム勝敗予想や各種ゲームに参加',
+              links: [
+                { href: '/casino?tab=bet', label: '🎯 勝敗予想へ' },
+                { href: '/casino?tab=games', label: '🎮 ミニゲームへ' },
+              ],
+            },
+            {
+              step: 'STEP 3', title: '自動精算・ランキング', desc: '試合記録後に自動で払い戻し・収支ランクへ反映',
+              links: [{ href: '/casino?tab=profit', label: '📊 収支ランキングを見る' }],
+            },
           ].map((s) => (
             <div key={s.step} className="p-4 rounded-2xl border border-border bg-surface/90 flex items-start gap-3">
               <span className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-xs font-black shrink-0 whitespace-nowrap">
                 {s.step}
               </span>
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-black text-foreground">{s.title}</div>
                 <div className="text-xs text-muted-strong mt-0.5">{s.desc}</div>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {s.links.map((l) => (
+                    <Link
+                      key={l.href + l.label}
+                      href={l.href}
+                      className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-primary-50 border border-primary-edge-soft text-primary-800 text-[11px] font-black hover:bg-primary-100 transition-colors"
+                    >
+                      {l.label} →
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           ))}
         </div>
 
+        {/* ページ内目次 */}
+        <nav aria-label="このページの目次" className="rounded-2xl border border-border bg-surface/90 p-5">
+          <h2 className="text-sm font-black text-foreground mb-3">📑 このページの目次</h2>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+            {TOC.map((t) => (
+              <li key={t.id}>
+                <a
+                  href={`#${t.id}`}
+                  className="text-xs md:text-sm font-bold text-primary-700 hover:text-primary-600 hover:underline underline-offset-2"
+                >
+                  {t.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
         {/* RTPの説明 */}
-        <div className="rounded-2xl border border-border bg-surface-subtle/80 p-5">
+        <div id="rtp" className="rounded-2xl border border-border bg-surface-subtle/80 p-5 scroll-mt-6">
           <h2 className="text-sm font-black text-foreground flex items-center gap-2 mb-2">
             <Info size={16} className="text-muted" />
             還元率（RTP）の読み方
@@ -160,7 +217,7 @@ export default function CasinoRulesPage() {
         </div>
 
         {/* 重要ルール（ベット上限・取り消し不可など） */}
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 space-y-1.5">
+        <div id="important" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 space-y-1.5 scroll-mt-6">
           <h2 className="text-sm font-black text-foreground flex items-center gap-2">
             <AlertTriangle size={16} className="text-amber-600" />
             重要ルール（ベット上限・確定後の扱い）
@@ -172,7 +229,7 @@ export default function CasinoRulesPage() {
         </div>
 
         {/* ラッキーデー（2026-10-17 導入。ルールページへの記載が漏れていたため 2026-10-20 に追加） */}
-        <div className="rounded-2xl border border-primary-edge-soft bg-primary-50/40 p-5">
+        <div id="lucky-day" className="rounded-2xl border border-primary-edge-soft bg-primary-50/40 p-5 scroll-mt-6">
           <h2 className="text-sm font-black text-foreground flex items-center gap-2 mb-2">🍀 ラッキーデー（毎月 7・17・27 日）</h2>
           <p className="text-xs md:text-sm text-foreground-subtle leading-relaxed">
             日本時間の毎月 7・17・27 日は、スロット・Plinko・ブッシュ・スクラッチの払い戻しが <strong className="text-foreground">1.03倍</strong>、
@@ -182,7 +239,7 @@ export default function CasinoRulesPage() {
         </div>
 
         {/* スロット */}
-        <section className={CARD}>
+        <section id="slot" className={CARD}>
           <h2 className={H2}>
             🎰 KTMスロット <RtpBadge rtp={0.93} />
           </h2>
@@ -216,7 +273,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* ジグスPlinko */}
-        <section className={CARD}>
+        <section id="plinko" className={CARD}>
           <h2 className={H2}>
             💣 ジグスPlinko <RtpBadge rtp={0.966} label="RTP 96.4〜96.8%" />
           </h2>
@@ -255,7 +312,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* ブッシュ・スカウト */}
-        <section className={CARD}>
+        <section id="mines" className={CARD}>
           <h2 className={H2}>
             🌿 ブッシュ・スカウト <RtpBadge rtp={0.95} />
           </h2>
@@ -312,7 +369,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* バカラ */}
-        <section className={CARD}>
+        <section id="baccarat" className={CARD}>
           <h2 className={H2}>
             🃏 KTMバカラ <RtpBadge rtp={0.991} label="RTP 99.1% (BANKER)" />
           </h2>
@@ -354,7 +411,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* 勝敗予想ベット */}
-        <section className={CARD}>
+        <section id="bet" className={CARD}>
           <h2 className={H2}>🎯 勝敗予想ベット</h2>
           <p className="text-xs text-muted mb-3">
             開催中のカスタムで BLUE / RED どちらが勝つかに賭けます。
@@ -381,7 +438,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* おみくじ */}
-        <section className={CARD}>
+        <section id="omikuji" className={CARD}>
           <h2 className={H2}>🎋 デイリーおみくじ</h2>
           <p className="text-xs text-muted mb-3">
             1日1回、無料で引けます。日本時間の 0:00 に切り替わります。平均獲得は 165コイン/日です。
@@ -412,7 +469,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* 闇のスクラッチくじ */}
-        <section className={CARD}>
+        <section id="scratch" className={CARD}>
           <h2 className={H2}>
             🥠 闇のスクラッチくじ <RtpBadge rtp={0.957} />
           </h2>
@@ -448,7 +505,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* KTMショップ特権アイテム */}
-        <section className={CARD}>
+        <section id="shop" className={CARD}>
           <h2 className={H2}>🛒 ショップアイテム＆ブースター</h2>
           <p className="text-xs text-muted mb-3">
             貯めたコインを使って勝敗予想やカスタム試合を有利に進められるアイテム一覧です。
@@ -464,7 +521,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* 宝くじ */}
-        <section className={CARD}>
+        <section id="lottery" className={CARD}>
           <h2 className={H2}>🎟️ 週末メガ宝くじ</h2>
           <p className="text-xs text-muted mb-3">
             ショップで1口100コインで購入し、毎週日曜22:00に抽選します。口数を増やすほど当選しやすくなります。
@@ -488,7 +545,7 @@ export default function CasinoRulesPage() {
         </section>
 
         {/* ジャックポット金庫 */}
-        <section className={CARD}>
+        <section id="jackpot" className={CARD}>
           <h2 className={H2}>💎 サーバー共有ジャックポット金庫</h2>
           <p className="text-xs text-muted mb-3">
             全員で積み立てる共有の賞金プールです。次の2つの方法で総取りできます。

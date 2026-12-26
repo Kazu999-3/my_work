@@ -31,6 +31,17 @@ export default function CasinoPage() {
   const { user, loading: userLoading, loginWithDiscord, logout, refreshUser } = useCurrentUser();
   const [activeTab, setActiveTab] = useState<CasinoTab>('bet');
   const [activeMiniGame, setActiveMiniGame] = useState<MiniGameType>('slot');
+  // ルールページ等からのリンク（/casino?tab=games など）で該当タブを開けるようにする。
+  // useSearchParams は Suspense 境界の追加が必要になるため、初回だけ URL を読む形にしている。
+  React.useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && ['bet', 'games', 'shop', 'profit', 'slot', 'plinko', 'mines', 'baccarat'].includes(tab)) {
+      setActiveTab(tab as CasinoTab);
+      if (['slot', 'plinko', 'mines', 'baccarat'].includes(tab)) {
+        setActiveMiniGame(tab as MiniGameType);
+      }
+    }
+  }, []);
   const {
     ranking, activeMatch, loading, inventory, lastRescueMonth, userStreak, userMaxStreak, allPlayersList, betStats,
     timeLeftSeconds, isBetLocked, myBet, fetchBetData, fetchInventory,
@@ -186,7 +197,25 @@ export default function CasinoPage() {
   };
 
   const handleAnnounceTicket = async (item: any) => {
-    if (!confirm(`「${item.name}」を次回試合で発動することをDiscordに宣言しますか？`)) {
+    // 投稿先・文面は /api/bet/shop/announce → lib/discordNotify.sendShopNotification の実態に合わせる。
+    // 投稿先は #ショップ通知 チャンネル（環境変数で差し替え・Webhookフォールバックあり）。
+    // 文面はサーバーが実際に消費した持ち物の名前・アイコンで組み立てるため、ここでは所持品の表示名で示す。
+    const announcerName = activePlayerName || user?.username || '';
+    const confirmMsg = [
+      '【Discord発動宣言の確認】',
+      '',
+      '投稿先: Discord #ショップ通知 チャンネル（全体に公開されます）',
+      '',
+      '投稿文面:',
+      `📣【特権発動宣言】${announcerName} さんが発動しました！`,
+      `${item.icon || '🎟️'} ${item.name}`,
+      '次回カスタム試合でこの特権が適用されます！',
+      '進行役・対戦相手の皆様はルールのご確認をお願いします🔥',
+      '',
+      '※ このチケットは1枚消費されます。投稿後の取り消しはできません。',
+      'この内容で宣言しますか？',
+    ].join('\n');
+    if (!confirm(confirmMsg)) {
       return;
     }
     try {
@@ -359,13 +388,27 @@ export default function CasinoPage() {
             activeMatch={activeMatch} betTeam={betTeam} setBetTeam={setBetTeam} betAmount={betAmount} setBetAmount={setBetAmount}
             betMessage={betMessage} isSubmitting={isSubmitting} timeLeftSeconds={timeLeftSeconds} isBetLocked={isBetLocked}
             calculatedOdds={calculatedOdds} isParticipant={isParticipant} handlePlaceBet={handlePlaceBet} ranking={ranking}
-            activePlayerName={activePlayerName} myBet={myBet}
+            activePlayerName={activePlayerName} myBet={myBet} setActiveTab={setActiveTab}
           />
         )}
 
         {/* 🎮 ミニゲーム (4種集約) */}
         {(activeTab === 'games' || ['slot', 'plinko', 'mines', 'baccarat'].includes(activeTab)) && (
           <div className="space-y-5 animate-in fade-in duration-200">
+            {!user && !userLoading && (
+              <div className="p-4 rounded-2xl bg-[#5865F2]/10 border-2 border-[#5865F2]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs font-bold text-foreground leading-relaxed">
+                  🔐 ミニゲームで遊ぶにはDiscordログインが必要です（コインの残高を使ってプレイします）。ゲームの見た目やルールはこのまま確認できますが、プレイ前に先にログインしてください。
+                </p>
+                <button
+                  type="button"
+                  onClick={() => loginWithDiscord('/casino')}
+                  className="shrink-0 px-5 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-xs transition-all shadow-sm cursor-pointer"
+                >
+                  Discordでログイン
+                </button>
+              </div>
+            )}
             {/* ミニゲーム切り替えサブピル */}
             <div className="flex justify-center">
               <div className="inline-flex items-center gap-1 p-1 bg-surface-subtle dark:bg-stone-900 rounded-2xl border border-border shadow-2xs overflow-x-auto scrollbar-none">
@@ -454,7 +497,7 @@ export default function CasinoPage() {
           </div>
         )}
 
-        {activeTab === 'shop' && <ShopTab shopMessage={shopMessage} handleBuyItem={handleBuyItem} inventory={inventory} />}
+        {activeTab === 'shop' && <ShopTab shopMessage={shopMessage} handleBuyItem={handleBuyItem} inventory={inventory} user={user} userLoading={userLoading} loginWithDiscord={loginWithDiscord} />}
         {activeTab === 'profit' && <ProfitRankingTab myDiscordId={user?.discordId} />}
 
         <CoinGuide />

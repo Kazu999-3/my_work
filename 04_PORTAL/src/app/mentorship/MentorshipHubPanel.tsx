@@ -16,6 +16,9 @@ import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 import { HeartHandshake, Sparkles, Plus, Search, Shield, Award, Users, Swords, BookOpen, MessageSquare, Rocket, Leaf, Star, ExternalLink, RefreshCw } from 'lucide-react';
 
 
+// 未ログイン時の案内先。ログイン後はこのページへ戻る
+const MENTORSHIP_LOGIN_HREF = '/api/auth/discord?returnTo=/mentorship';
+
 const LANE_FILTERS = [
   { id: 'ALL', label: '🌐 全て' },
   { id: 'TOP', label: 'TOP' },
@@ -30,7 +33,10 @@ export default function MentorshipHubPanel() {
   const [activeTab, setActiveTab] = useState<'PUPIL' | 'MENTOR' | 'MATCHES'>('MENTOR');
   const [laneFilter, setLaneFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeOnly, setActiveOnly] = useState(true);
+  // 初期OFF: 初期ONだと直近60日に活動記録のない新規メンバーのカードが最初から隠れ、
+  // 「投稿が消えた」と誤解される（2026-12-27）。一覧は全件取得済みで、並び順でも
+  // 募集中・アクティブなカードが先に来るため、初期OFFでも実害はない。
+  const [activeOnly, setActiveOnly] = useState(false);
   const [recruitingOnly, setRecruitingOnly] = useState(false);
   const [profiles, setProfiles] = useState<MentorshipProfile[]>([]);
   const [matches, setMatches] = useState<MentorshipMatch[]>([]);
@@ -53,6 +59,11 @@ export default function MentorshipHubPanel() {
   const [claimTargetProfile, setClaimTargetProfile] = useState<MentorshipProfile | null>(null);
   const [claimMessageInput, setClaimMessageInput] = useState('');
   const [isSubmittingClaim, setIsSubmittingClaim] = useState(false);
+
+  // 🍃 円満解散確認モーダル管理（ブラウザ標準 prompt() の置き換え。2026-12-27）
+  const [cancelTargetMatch, setCancelTargetMatch] = useState<MentorshipMatch | null>(null);
+  const [cancelReasonInput, setCancelReasonInput] = useState('');
+  const [isSubmittingCancel, setIsSubmittingCancel] = useState(false);
 
   // 🚀 キックオフガイドモーダル管理
   const [isKickoffModalOpen, setIsKickoffModalOpen] = useState(false);
@@ -541,26 +552,32 @@ export default function MentorshipHubPanel() {
   };
 
   // 🍃 円満解散（活動終了・リセット）
-  const handleCancelMatch = async (matchId: string) => {
-    const reasonPrompt = prompt(
-      '円満解散（活動終了）を行いますか？\nお互いのカードが再公開され、ペナルティなく新しい相手を探せます。\n\n理由を選択/入力してください:',
-      '🗓️ スケジュール・活動時間の都合'
-    );
-    if (!reasonPrompt) return;
+  // 確認は専用モーダルで行う（以前はブラウザ標準 prompt() で理由入力していた。2026-12-27）
+  const openCancelMatchModal = (match: MentorshipMatch) => {
+    setCancelTargetMatch(match);
+    setCancelReasonInput('🗓️ スケジュール・活動時間の都合');
+  };
 
+  const handleConfirmCancelMatch = async () => {
+    if (!cancelTargetMatch || isSubmittingCancel) return;
+    if (!cancelReasonInput.trim()) return;
+
+    setIsSubmittingCancel(true);
     try {
       const res = await fetch('/api/mentorship/matches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'CANCEL',
-          matchId,
-          reason: reasonPrompt,
+          matchId: cancelTargetMatch.id,
+          reason: cancelReasonInput,
         }),
       });
       const data = await res.json();
       if (data.ok) {
         toast.success(data.message || '🍃 相談ペアを円満解散しました。');
+        setCancelTargetMatch(null);
+        setCancelReasonInput('');
         fetchProfiles();
         fetchMatches();
       } else {
@@ -568,6 +585,8 @@ export default function MentorshipHubPanel() {
       }
     } catch (err) {
       toast.error('エラーが発生しました');
+    } finally {
+      setIsSubmittingCancel(false);
     }
   };
 
@@ -581,6 +600,10 @@ export default function MentorshipHubPanel() {
   // 自分の後輩カード & 先輩カードの個別取得（1ユーザーが両方持てる）
   const myPupilProfile = profiles.find((p) => p.discord_id === myDiscordId && p.role_type === 'PUPIL');
   const myMentorProfile = profiles.find((p) => p.discord_id === myDiscordId && p.role_type === 'MENTOR');
+
+  // 未ログイン確定（取得完了かつエラーなしで自分のDiscord IDがない）。
+  // カード作成・オファーは押す前からログインが必要と分かる表示にする（2026-12-27）
+  const isLoggedOut = !isLoading && !fetchError && !myDiscordId;
 
   // ランクの強さ序列定義
   const RANK_ORDER: Record<string, number> = {
@@ -816,6 +839,10 @@ export default function MentorshipHubPanel() {
               <button
                 type="button"
                 onClick={() => {
+                  if (isLoggedOut) {
+                    window.location.href = MENTORSHIP_LOGIN_HREF;
+                    return;
+                  }
                   setActiveTab('MENTOR');
                   setEditingProfile(myMentorProfile || null);
                   setIsModalOpen(true);
@@ -825,14 +852,18 @@ export default function MentorshipHubPanel() {
                     ? 'bg-primary-600 hover:bg-primary-500 text-white ring-2 ring-primary-300'
                     : 'bg-surface border border-border text-foreground-subtle hover:bg-surface-hover'
                 }`}
-                title="先輩（教える側）としての自分のカードを作成・編集します"
+                title={isLoggedOut ? '先輩カードの作成にはDiscordログインが必要です。押すとログイン画面へ進みます' : '先輩（教える側）としての自分のカードを作成・編集します'}
               >
                 <Plus size={15} />
-                <span>{myMentorProfile ? '🧑‍🏫 先輩カードを編集' : '🧑‍🏫 先輩カードを作成'}</span>
+                <span>{isLoggedOut ? '🔑 ログインして先輩カードを作成' : myMentorProfile ? '🧑‍🏫 先輩カードを編集' : '🧑‍🏫 先輩カードを作成'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  if (isLoggedOut) {
+                    window.location.href = MENTORSHIP_LOGIN_HREF;
+                    return;
+                  }
                   setActiveTab('PUPIL');
                   setEditingProfile(myPupilProfile || null);
                   setIsModalOpen(true);
@@ -842,15 +873,35 @@ export default function MentorshipHubPanel() {
                     ? 'bg-success-600 hover:bg-success-500 text-white ring-2 ring-success-300'
                     : 'bg-surface border border-border text-foreground-subtle hover:bg-surface-hover'
                 }`}
-                title="後輩（教わる側）としての自分のカードを作成・編集します"
+                title={isLoggedOut ? '後輩カードの作成にはDiscordログインが必要です。押すとログイン画面へ進みます' : '後輩（教わる側）としての自分のカードを作成・編集します'}
               >
                 <Plus size={15} />
-                <span>{myPupilProfile ? '🙋‍♂️ 後輩カードを編集' : '🙋‍♂️ 後輩カードを作成'}</span>
+                <span>{isLoggedOut ? '🔑 ログインして後輩カードを作成' : myPupilProfile ? '🙋‍♂️ 後輩カードを編集' : '🙋‍♂️ 後輩カードを作成'}</span>
               </button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* 🔑 未ログイン案内: カード作成・オファーを押す前にログインが必要と分かるようにする（2026-12-27） */}
+      {isLoggedOut && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border-2 border-[#5865F2]/40 bg-[#5865F2]/10 p-4 md:p-5 shadow-2xs">
+          <div className="min-w-0 space-y-1">
+            <h3 className="text-sm font-black text-foreground break-words">
+              🔑 カードの作成・オファーにはDiscordログインが必要です
+            </h3>
+            <p className="text-xs text-muted font-medium leading-relaxed break-words">
+              カード一覧の閲覧はこのままできます。自分の先輩・後輩カードを作ったり、「相談してみる」「相談に乗る」でオファーを送ったりするには、先にログインしてください（ログイン後はこのページに戻ります）。
+            </p>
+          </div>
+          <a
+            href={MENTORSHIP_LOGIN_HREF}
+            className="shrink-0 self-start sm:self-center px-4 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-xs transition shadow-sm flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Discordでログインする</span>
+          </a>
+        </div>
+      )}
 
       {/* 🎒 届いたお見合い便バナー（ダブルオプトイン・まとめ便対応） */}
       {myProposals.length > 0 && (() => {
@@ -1275,6 +1326,7 @@ export default function MentorshipHubPanel() {
                       isMine={p.discord_id === myDiscordId}
                       isAdmin={isAdmin}
                       currentUserId={myDiscordId}
+                      isLoggedOut={isLoggedOut}
                       matchScore={score}
                       matchReason={reason}
                       isPendingSent={isPendingSent}
@@ -1311,6 +1363,10 @@ export default function MentorshipHubPanel() {
             <button
               type="button"
               onClick={() => {
+                if (isLoggedOut) {
+                  window.location.href = MENTORSHIP_LOGIN_HREF;
+                  return;
+                }
                 if (activeTab === 'MENTOR' && !canBeMentor) {
                   toast.error(
                     `先輩カードは定期カスタム15戦以上の「👑 常連／🎖️ 経験者」限定です（現在: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）。まずは後輩カードからご参加ください！`
@@ -1328,7 +1384,9 @@ export default function MentorshipHubPanel() {
             >
               <Plus size={14} />
               <span>
-                {activeTab === 'PUPIL'
+                {isLoggedOut
+                  ? '🔑 ログインしてカードを登録'
+                  : activeTab === 'PUPIL'
                   ? '後輩カードを登録'
                   : !canBeMentor
                   ? '先輩カード（👑常連・経験者限定）'
@@ -1576,7 +1634,7 @@ export default function MentorshipHubPanel() {
                       {!isCompleted && (
                         <button
                           type="button"
-                          onClick={() => handleCancelMatch(match.id)}
+                          onClick={() => openCancelMatchModal(match)}
                           className="px-2.5 py-1.5 rounded-xl font-bold text-xs bg-surface-subtle hover:bg-danger-50 text-muted-strong hover:text-danger-700 transition flex items-center gap-1 cursor-pointer"
                           title="お互いに合意の上でペナルティなく解散・再募集に戻します"
                         >
@@ -1634,6 +1692,7 @@ export default function MentorshipHubPanel() {
                 isMine={p.discord_id === myDiscordId}
                 isAdmin={isAdmin}
                 currentUserId={myDiscordId}
+                isLoggedOut={isLoggedOut}
                 matchScore={matchInfo.score}
                 matchReason={matchInfo.reason}
                 isPendingSent={isPendingSent}
@@ -1672,13 +1731,21 @@ export default function MentorshipHubPanel() {
                 <button
                   type="button"
                   onClick={() => {
+                    if (isLoggedOut) {
+                      window.location.href = MENTORSHIP_LOGIN_HREF;
+                      return;
+                    }
                     setEditingProfile(null);
                     setIsModalOpen(true);
                   }}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-success-600 hover:bg-success-700 text-white font-black text-xs transition shadow-sm cursor-pointer"
                 >
                   <Plus size={14} />
-                  {activeTab === 'PUPIL' ? '後輩カードを登録する' : '先輩カードを登録する'}
+                  {isLoggedOut
+                    ? '🔑 ログインしてカードを登録する'
+                    : activeTab === 'PUPIL'
+                    ? '後輩カードを登録する'
+                    : '先輩カードを登録する'}
                 </button>
               </div>
             </div>
@@ -1756,8 +1823,15 @@ export default function MentorshipHubPanel() {
                 🎉 {claimTargetProfile.player_name} さんのサポートを引き受けますか？
               </h3>
               <p className="text-xs text-muted leading-relaxed">
-                あなたの先輩登録が自動完了し、先輩・後輩ペアが即時成立します（初めて組む相手なら +300{COIN_UNIT}）。
+                あなたの先輩登録が自動で完了します（初めて組む相手なら +300{COIN_UNIT}）。
               </p>
+              {/* 後輩カードの引き受けは「申請→承認」ではなく即成立であることを、実行前に明示する（2026-12-27） */}
+              <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 px-3 py-2.5 text-xs font-bold text-amber-900 dark:text-amber-200 leading-relaxed break-words">
+                ⚠️ これは申請ではありません。「引き受けてペアを成立させる」を押すと、{claimTargetProfile.player_name} さんの承認を待たずにその場で先輩・後輩ペアが成立し、Discordの専用スレッド作成まで進みます。
+                <span className="block mt-1 font-medium">
+                  （先輩カードへの「相談してみる」は申請を送り、先輩が承認して初めて成立するのとは違います）
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -1796,6 +1870,78 @@ export default function MentorshipHubPanel() {
                 className="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black transition shadow-sm cursor-pointer disabled:opacity-50"
               >
                 {isSubmittingClaim ? '送信中...' : '引き受けてペアを成立させる'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🍃 円満解散確認モーダル（ブラウザ標準 prompt() の置き換え。2026-12-27） */}
+      {cancelTargetMatch && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => {
+            if (!isSubmittingCancel) {
+              setCancelTargetMatch(null);
+              setCancelReasonInput('');
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md min-w-0 bg-surface border border-border rounded-2xl shadow-xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="円満解散の確認"
+          >
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-foreground break-words">
+                🍃 円満解散（活動終了）を行いますか？
+              </h3>
+              <p className="text-xs text-muted leading-relaxed break-words">
+                {cancelTargetMatch.mentor?.player_name || '先輩'}（先輩）× {cancelTargetMatch.pupil?.player_name || '後輩'}（後輩）のペアを解散します。お互いのカードが再公開され、ペナルティなく新しい相手を探せます。
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="mentorship-cancel-reason" className="block text-xs font-bold text-foreground">
+                理由
+              </label>
+              <textarea
+                id="mentorship-cancel-reason"
+                value={cancelReasonInput}
+                onChange={(e) => setCancelReasonInput(e.target.value)}
+                rows={3}
+                disabled={isSubmittingCancel}
+                placeholder="例: 🗓️ スケジュール・活動時間の都合"
+                className="w-full rounded-xl border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+              {!cancelReasonInput.trim() && (
+                <p className="text-[11px] font-bold text-danger-600 dark:text-danger-400">
+                  理由を入力してください（空欄のままでは実行できません）。
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isSubmittingCancel}
+                onClick={() => {
+                  setCancelTargetMatch(null);
+                  setCancelReasonInput('');
+                }}
+                className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-xs font-bold text-foreground transition cursor-pointer disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingCancel || !cancelReasonInput.trim()}
+                onClick={handleConfirmCancelMatch}
+                className="px-4 py-2 rounded-xl bg-danger-600 hover:bg-danger-700 text-white text-xs font-black transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSubmittingCancel ? '解散中...' : '🍃 円満解散を実行する'}
               </button>
             </div>
           </div>

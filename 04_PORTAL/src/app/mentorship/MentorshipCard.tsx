@@ -16,6 +16,8 @@ interface MentorshipCardProps {
   isAdmin?: boolean;
   currentUserId?: string | null;
   currentUserName?: string | null;
+  // 未ログイン確定時はオファーボタンの代わりにログイン案内を出す（押してから分かる状態をなくす）
+  isLoggedOut?: boolean;
   onOffer: (profile: MentorshipProfile) => void;
   onEdit?: (profile: MentorshipProfile) => void;
   onDelete?: (profileId: string) => void;
@@ -30,6 +32,7 @@ export function MentorshipCard({
   isAdmin,
   currentUserId,
   currentUserName,
+  isLoggedOut,
   onOffer,
   onEdit,
   onDelete,
@@ -375,17 +378,43 @@ export function MentorshipCard({
           <span className="text-xs text-primary-800 font-bold bg-primary-50 px-3 py-1.5 rounded-xl border border-primary-edge-soft flex items-center gap-1">
             ⏳ 申請中（返答待ち）
           </span>
+        ) : isLoggedOut ? (
+          <div className="flex flex-col items-end gap-1 min-w-0">
+            <a
+              href="/api/auth/discord?returnTo=/mentorship"
+              title="オファーを送るにはDiscordログインが必要です。押すとログイン画面へ進み、ログイン後はこのページに戻ります"
+              className={`px-4 py-2.5 min-h-[44px] rounded-xl font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer text-center break-words ${
+                isMentor
+                  ? 'bg-primary-600 hover:bg-primary-500 text-white shadow-primary-900/20'
+                  : 'bg-success-600 hover:bg-success-500 text-white shadow-success-900/20'
+              }`}
+            >
+              {isMentor ? '🔑 ログインして相談してみる' : '🔑 ログインして相談に乗る'}
+            </a>
+            {!isMentor && (
+              <span className="text-[11px] font-bold text-muted text-right break-words">
+                ※ 引き受けは後輩の承認なしで即ペア成立します
+              </span>
+            )}
+          </div>
         ) : (
-          <button
-            onClick={() => onOffer(profile)}
-            className={`px-4 py-2.5 min-h-[44px] rounded-xl font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer ${
-              isMentor
-                ? 'bg-primary-600 hover:bg-primary-500 text-white shadow-primary-900/20'
-                : 'bg-success-600 hover:bg-success-500 text-white shadow-success-900/20'
-            }`}
-          >
-            {isMentor ? '💬 相談してみる' : '🤝 相談に乗る (初回+300🪙)'}
-          </button>
+          <div className="flex flex-col items-end gap-1 min-w-0">
+            <button
+              onClick={() => onOffer(profile)}
+              className={`px-4 py-2.5 min-h-[44px] rounded-xl font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                isMentor
+                  ? 'bg-primary-600 hover:bg-primary-500 text-white shadow-primary-900/20'
+                  : 'bg-success-600 hover:bg-success-500 text-white shadow-success-900/20'
+              }`}
+            >
+              {isMentor ? '💬 相談してみる' : '🤝 相談に乗る (初回+300🪙)'}
+            </button>
+            {!isMentor && (
+              <span className="text-[11px] font-bold text-muted text-right break-words">
+                ※ 引き受けは後輩の承認なしで即ペア成立します
+              </span>
+            )}
+          </div>
         )}
       </div>
     </div>

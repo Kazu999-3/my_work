@@ -553,8 +553,9 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
               )}
             </div>
 
-            {/* 勝敗フィルター */}
-            {playerFilter && (
+            {/* 勝敗フィルター（名前入力前から表示し、名前検索時に適用されることを示す） */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-muted whitespace-nowrap">勝敗:</span>
               <div className="flex items-center gap-1 bg-background border border-border rounded-xl p-1 text-xs">
                 <button
                   type="button"
@@ -578,7 +579,10 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                   敗北のみ
                 </button>
               </div>
-            )}
+              {!playerFilter && (
+                <span className="text-[10px] text-muted whitespace-nowrap">名前検索時に適用</span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-auto text-xs">
@@ -708,8 +712,9 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 text-xs text-muted font-mono">
-              表示フィルター適用中
+            <div className="text-[11px] text-muted-strong leading-relaxed sm:max-w-[260px]">
+              ※ この集計は<strong className="text-foreground">読み込み済みの直近{matches.length}件</strong>（初期表示は50件）の中だけの数字です。
+              下部の「さらに過去の試合を読み込む」で古い試合を読み込むと、戦数・勝敗・勝率が変わります（種別・レーンの絞り込みも反映されています）。
             </div>
           </div>
         );

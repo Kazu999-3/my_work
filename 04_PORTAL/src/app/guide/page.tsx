@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { 
@@ -20,13 +20,252 @@ import GuidePortalTab from './tabs/GuidePortalTab';
 import GuideRulesTab from './tabs/GuideRulesTab';
 import ScrollToTopButton from '../../components/ScrollToTopButton';
 
+// ガイド右上の戦績検索（項目10）: 入力中に名簿から候補を出し、表記の完全一致でなくても
+// 選手カルテへ辿れるようにする。候補データ源は既存の読み取り専用API /api/players/list
+// （name=Discord名 / ign=Riot ID / discord_id / highest_rank を含む。名簿パネルと共用）。
+// ?lite=1 は ign を含まないため使わない。新規APIは追加しない。
+// ガイドを開いただけでは取得せず、検索欄に初めてフォーカスした時点で遅延取得する。
+type RosterCandidate = {
+  name?: string | null;
+  ign?: string | null;
+  discord_id?: string | null;
+  highest_rank?: string | null;
+  is_active?: boolean | null;
+};
+
+// 全角英数・全角＃・空白の揺れを吸収する（例: 「Ｋａｚｕ＃ＪＰ１」→「kazu#jp1」）
+const normalizeSearchText = (value: string) =>
+  value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+
+// 小さいほど優先。null は候補外。
+function scoreCandidate(player: RosterCandidate, rawQuery: string): number | null {
+  const q = normalizeSearchText(rawQuery);
+  if (!q) return null;
+  const [qName, qTag] = q.split('#');
+  // 「#」や「#JP1」だけでは全員が候補になってしまうため、名前部分が無い入力は候補を出さない
+  if (!qName) return null;
+  const name = normalizeSearchText(player.name || '');
+  const ign = normalizeSearchText(player.ign || '');
+  const [ignName, ignTag] = ign.split('#');
+
+  if ((name && (name === q || name === qName)) || (ign && ign === q)) return 0;
+  // Riot IDの名前部分が一致すれば、#JP1 等のタグ有無・タグ違いでも候補に出す
+  if (qName && ignName && ignName === qName) {
+    return !qTag || qTag === ignTag ? 0 : 2;
+  }
+  if ((name && name.startsWith(q)) || (qName && ignName && ignName.startsWith(qName))) return 1;
+  if (
+    (name && name.includes(q)) ||
+    (ign && ign.includes(q)) ||
+    (qName && ignName && ignName.includes(qName))
+  ) {
+    return 2;
+  }
+  return null;
+}
+
+function PlayerSearchBox() {
+  const router = useRouter();
+  const [query, setQuery] = useState('');
+  const [players, setPlayers] = useState<RosterCandidate[] | null>(null);
+  const [loadState, setLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
+
+  const fetchRoster = useCallback(async () => {
+    if (loadState === 'loading' || loadState === 'loaded') return;
+    setLoadState('loading');
+    try {
+      const res = await fetch('/api/players/list');
+      if (!res.ok) throw new Error(`players/list ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data.players)) throw new Error('players/list: unexpected shape');
+      setPlayers(data.players);
+      setLoadState('loaded');
+    } catch {
+      // 候補が取れなくても従来どおり入力文字列での検索は使える
+      setLoadState('error');
+    }
+  }, [loadState]);
+
+  const candidates = useMemo(() => {
+    if (!players || !query.trim()) return [];
+    return players
+      .map((player) => ({ player, score: scoreCandidate(player, query) }))
+      .filter((entry): entry is { player: RosterCandidate; score: number } => entry.score !== null)
+      .sort((a, b) =>
+        a.score - b.score ||
+        Number(b.player.is_active !== false) - Number(a.player.is_active !== false) ||
+        String(a.player.name || '').localeCompare(String(b.player.name || ''), 'ja')
+      )
+      .slice(0, 8)
+      .map((entry) => entry.player);
+  }, [players, query]);
+
+  const goToPlayer = (player: RosterCandidate) => {
+    const key = player.name || player.discord_id;
+    if (!key) return;
+    setOpen(false);
+    // 名簿パネルと同じく name（無ければ discord_id）で遷移し、カルテ側の照合を確実に当てる
+    router.push(`/player/${encodeURIComponent(key)}`);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    // 候補があるときは選択中（無ければ先頭）の候補へ。候補が無い/未取得のときだけ
+    // 従来どおり入力文字列のまま遷移し、カルテ側の案内表示に委ねる。
+    const target = candidates[highlight] ?? candidates[0];
+    if (target) {
+      goToPlayer(target);
+    } else {
+      setOpen(false);
+      router.push(`/player/${encodeURIComponent(trimmed)}`);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown' && candidates.length > 0) {
+      e.preventDefault();
+      setOpen(true);
+      setHighlight((h) => (h + 1) % candidates.length);
+    } else if (e.key === 'ArrowUp' && candidates.length > 0) {
+      e.preventDefault();
+      setOpen(true);
+      setHighlight((h) => (h <= 0 ? candidates.length - 1 : h - 1));
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+      setHighlight(-1);
+    }
+  };
+
+  const showDropdown = open && query.trim().length > 0;
+
+  return (
+    <div
+      className="w-full md:w-80 min-w-0"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setOpen(false);
+          setHighlight(-1);
+        }
+      }}
+    >
+      <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint w-3.5 h-3.5" />
+          <input
+            type="text"
+            role="combobox"
+            aria-expanded={showDropdown}
+            aria-controls="guide-player-search-listbox"
+            aria-autocomplete="list"
+            placeholder="Discord名・Riot IDで戦績検索..."
+            value={query}
+            onFocus={() => {
+              setOpen(true);
+              void fetchRoster();
+            }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+              setHighlight(-1);
+            }}
+            onKeyDown={handleKeyDown}
+            className="w-full bg-background dark:bg-stone-800/80 border border-border dark:border-stone-700 text-foreground dark:text-stone-100 rounded-xl pl-9 pr-3 py-2 text-xs font-bold focus:outline-none focus:border-primary-edge-strong transition-colors placeholder-stone-400"
+          />
+          {showDropdown && (
+            <div
+              id="guide-player-search-listbox"
+              role="listbox"
+              className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-72 overflow-y-auto rounded-xl border border-border dark:border-stone-700 bg-surface dark:bg-stone-900 shadow-lg p-1"
+            >
+              {loadState === 'loading' || loadState === 'idle' ? (
+                <p className="px-3 py-2.5 text-xs font-bold text-muted-strong animate-pulse">
+                  候補を読み込み中...
+                </p>
+              ) : loadState === 'error' ? (
+                <p className="px-3 py-2.5 text-xs font-bold text-muted-strong leading-relaxed">
+                  候補を取得できませんでした。そのまま「検索」ボタンで探せます。
+                </p>
+              ) : candidates.length === 0 ? (
+                <div className="px-3 py-2.5 space-y-1.5">
+                  <p className="text-xs font-bold text-foreground leading-relaxed">
+                    「{query.trim()}」に合う候補が名簿に見つかりませんでした。
+                  </p>
+                  <p className="text-xs text-muted-strong leading-relaxed">
+                    Discord名か、Riot IDの名前部分（#より前）の一部で試してください。名簿に未登録の場合は候補に出ません。
+                  </p>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setOpen(false);
+                      router.push('/leaderboard?tab=roster');
+                    }}
+                    className="text-xs font-black text-primary-700 dark:text-primary-300 underline underline-offset-2 cursor-pointer"
+                  >
+                    名簿ページで探す →
+                  </button>
+                </div>
+              ) : (
+                candidates.map((player, index) => (
+                  <button
+                    key={player.discord_id || player.name || index}
+                    type="button"
+                    role="option"
+                    aria-selected={index === highlight}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setHighlight(index)}
+                    onClick={() => goToPlayer(player)}
+                    className={`w-full text-left px-3 py-2 rounded-lg transition cursor-pointer ${
+                      index === highlight
+                        ? 'bg-primary-50 dark:bg-primary-950/40'
+                        : 'hover:bg-surface-hover/60 dark:hover:bg-stone-800/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-black text-foreground truncate">
+                        {player.name || '(名前未登録)'}
+                      </span>
+                      {player.highest_rank && (
+                        <span className="text-[11px] font-bold text-muted-strong whitespace-nowrap shrink-0">
+                          {player.highest_rank}
+                        </span>
+                      )}
+                    </span>
+                    <span className="block text-[11px] font-bold text-muted-strong truncate mt-0.5">
+                      Riot ID: {player.ign || '未連携'}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+        <button
+          type="submit"
+          className="bg-primary-500 hover:bg-primary-400 text-stone-950 px-3.5 py-2 rounded-xl font-black text-xs transition-all shadow-xs flex items-center gap-1 shrink-0 cursor-pointer"
+        >
+          <span>検索</span>
+          <ArrowRight size={13} />
+        </button>
+      </form>
+      <p className="text-[11px] text-muted-strong font-medium leading-relaxed mt-1.5">
+        Discord名でもRiot IDでも探せます。Riot IDは「名前#JP1」の形で、#JP1は付けても付けなくてもOK。入力中に出る候補を選ぶと、その人のカルテへ移動します。
+      </p>
+    </div>
+  );
+}
+
 function GuideContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') || 'quickstart';
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const [searchName, setSearchName] = useState('');
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -38,13 +277,6 @@ function GuideContent() {
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
     router.replace(`/guide?tab=${tabId}`, { scroll: false });
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchName.trim()) {
-      router.push(`/player/${encodeURIComponent(searchName.trim())}`);
-    }
   };
 
   const tabs = [
@@ -123,26 +355,8 @@ function GuideContent() {
           </div>
         </div>
 
-        {/* クイックマイページ検索 */}
-        <form onSubmit={handleSearch} className="flex items-center gap-2 w-full md:w-auto">
-          <div className="relative flex-1 md:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint w-3.5 h-3.5" />
-            <input
-              type="text"
-              placeholder="Riot ID（サモナー名#タグ）で戦績検索..."
-              value={searchName}
-              onChange={(e) => setSearchName(e.target.value)}
-              className="w-full bg-background dark:bg-stone-800/80 border border-border dark:border-stone-700 text-foreground dark:text-stone-100 rounded-xl pl-9 pr-3 py-2 text-xs font-bold focus:outline-none focus:border-primary-edge-strong transition-colors placeholder-stone-400"
-            />
-          </div>
-          <button
-            type="submit"
-            className="bg-primary-500 hover:bg-primary-400 text-stone-950 px-3.5 py-2 rounded-xl font-black text-xs transition-all shadow-xs flex items-center gap-1 shrink-0 cursor-pointer"
-          >
-            <span>検索</span>
-            <ArrowRight size={13} />
-          </button>
-        </form>
+        {/* クイック戦績検索（入力中に名簿候補を表示） */}
+        <PlayerSearchBox />
       </div>
 
       {/* 参加3ステップ表示 */}

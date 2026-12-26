@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins, Trophy, Flame, Swords, CheckCircle2, ArrowRight, Gift, Clock } from 'lucide-react';
+import { Coins, Trophy, Flame, CheckCircle2, Gift, Clock, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { BET_DEADLINE_MINUTES, type BetStats, type RankingPlayer } from './useCasinoData';
 
@@ -12,7 +12,7 @@ const formatTimeLeft = (sec: number) => {
 
 // タブ1: 勝敗予想（投票比率・締め切り・対戦カード・ベットフォーム・長者番付）
 // 2026-10-07: app/casino/page.tsx（1,635行）から分割。表示内容・動作は分割前と同じ。
-export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOpen, loginWithDiscord, activeMatch, betTeam, setBetTeam, betAmount, setBetAmount, betMessage, isSubmitting, timeLeftSeconds, isBetLocked, calculatedOdds, isParticipant, handlePlaceBet, ranking, activePlayerName, myBet }: {
+export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOpen, loginWithDiscord, activeMatch, betTeam, setBetTeam, betAmount, setBetAmount, betMessage, isSubmitting, timeLeftSeconds, isBetLocked, calculatedOdds, isParticipant, handlePlaceBet, ranking, activePlayerName, myBet, setActiveTab }: {
   user: any;
   betStats: BetStats;
   setTipToPlayer: (v: string) => void;
@@ -33,6 +33,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
   ranking: RankingPlayer[];
   activePlayerName: string;
   myBet?: { team: 'BLUE' | 'RED'; amount: number } | null;
+  setActiveTab?: (t: 'bet' | 'games' | 'shop' | 'profit') => void;
 }) {
   return (
     <>
@@ -424,6 +425,16 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                               onChange={(e) => setBetAmount(Number(e.target.value))}
                               className="w-full bg-surface border border-border rounded-xl px-4 py-2.5 text-sm font-black text-foreground focus:outline-none focus:border-primary-edge-strong font-mono"
                             />
+                            {user?.coins != null && user.coins > 0 && (
+                              <p className={`text-xs font-black ${betAmount > user.coins ? 'text-danger-600' : 'text-foreground-soft'}`}>
+                                この賭け金は残高（{user.coins.toLocaleString()}コイン）の
+                                <span className="font-mono text-sm"> 約{Math.round((betAmount / user.coins) * 1000) / 10}% </span>
+                                です
+                                {betAmount > user.coins
+                                  ? '⚠️ 残高を超えているため、この金額ではベットできません'
+                                  : `（残り約${Math.max(0, user.coins - betAmount).toLocaleString()}コイン）`}
+                              </p>
+                            )}
                           </div>
 
                           {(() => {
@@ -449,9 +460,13 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                               </button>
                             );
                           })()}
-                          <p className="text-[11px] text-muted-strong text-center font-medium pt-1">
-                            ※ 確定後の取り消しはできません。予想が外れた場合、賭けたコインは戻りません。
-                          </p>
+                          <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-danger-50 border-2 border-danger-edge text-danger-950">
+                            <AlertTriangle size={18} className="text-danger-600 shrink-0 mt-0.5" />
+                            <p className="text-xs font-black leading-relaxed">
+                              確定後の取り消しはできません。
+                              <span className="font-bold">予想が外れた場合、賭けたコインは戻りません。金額をもう一度確認してから確定してください。</span>
+                            </p>
+                          </div>
                         </>
                       )}
                     </form>
@@ -482,19 +497,35 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                     現在受付中のカスタム対戦はありません
                   </h3>
                   <p className="text-xs text-muted-strong max-w-md mx-auto leading-relaxed">
-                    バランサーでチーム分けが確定されると、ここに自動で5v5対戦カードが出現し、勝敗予想の受付が開始されます🔥
+                    カスタムの開催とチーム分けは進行役が行います。チームが発表されると、ここに自動で5v5対戦カードが出現し、勝敗予想の受付が開始されます🔥
+                    開催まではこのままお待ちください。
+                  </p>
+                  <p className="text-xs text-muted-strong max-w-md mx-auto leading-relaxed">
+                    待っている間は、ミニゲームで遊んだり、過去の試合を振り返ったり、予想のルールを確認できます。
                   </p>
                 </div>
-                <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  {setActiveTab && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('games')}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-stone-900 hover:bg-primary-600 text-white font-black text-xs transition-all shadow-md hover:shadow-lg cursor-pointer transform active:scale-95"
+                    >
+                      🎮 ミニゲームで遊ぶ
+                    </button>
+                  )}
                   <Link
-                    href="/balancer"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-stone-900 hover:bg-primary-600 text-white font-black text-xs transition-all shadow-md hover:shadow-lg cursor-pointer transform active:scale-95"
+                    href="/history"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-surface border border-border hover:border-primary-edge text-foreground font-black text-xs transition-all shadow-xs cursor-pointer"
                   >
-                    <Swords size={16} />
-                    バランサーでチーム分けを行う
-                    <ArrowRight size={14} />
+                    📜 過去の試合を見る
                   </Link>
-
+                  <Link
+                    href="/casino/rules"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-surface border border-border hover:border-primary-edge text-foreground font-black text-xs transition-all shadow-xs cursor-pointer"
+                  >
+                    📖 勝敗予想のルールを確認
+                  </Link>
                 </div>
               </div>
             )}
