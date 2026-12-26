@@ -48,7 +48,7 @@ export function calculateMentorshipCompatibility(mentor: any, pupil: any): Match
       reasons.push('最適な実力差（1〜3ティア上）');
     } else if (tierDiff >= 4) {
       score += 20;
-      reasons.push('ハイレベル師匠');
+      reasons.push('ハイレベル先輩');
     }
   } else if (mentorTier === pupilTier) {
     score += 20;

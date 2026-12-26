@@ -475,14 +475,14 @@ export default function GuideBotTab() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-2xl bg-success-50/60 border border-success-edge-soft space-y-1">
-                  <div className="font-black text-xs text-success-900">🌱 後輩として相談したい（緑ボタン）</div>
+                  <div className="font-black text-xs text-success-900">🙋‍♂️ 教えてほしい (後輩)（緑ボタン）</div>
                   <p className="text-[11px] text-success-800 leading-relaxed">
                     ボタンを押すとポップアップ（モーダル）が開きます。学びたいレーンや悩みを入力するだけで即時エントリー完了！
                   </p>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-secondary-50/60 border border-secondary-edge-soft space-y-1">
-                  <div className="font-black text-xs text-secondary-900">🥋 先輩として相談に乗りたい（青ボタン）</div>
+                  <div className="font-black text-xs text-secondary-900">🧑‍🏫 教えるよ (先輩)（青ボタン）</div>
                   <p className="text-[11px] text-secondary-800 leading-relaxed">
                     指導可能レーンや得意チャンプ、活動可能時間を入力して先輩登録。AIが相性の良い後輩をマッチングします。
                   </p>

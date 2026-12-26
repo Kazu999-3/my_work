@@ -102,7 +102,7 @@ export async function executeMentorshipClaim(interaction, env, ctx, pupilProfile
       if (data?.ok) {
         const threadMsg = data.threadUrl ? `\n\n💬 **[🎓 専用指導チャットはこちら](${data.threadUrl})**` : '';
         await patchInteractionResponse(appId, token, {
-          content: `🎉 **【師弟ペア結成完了！】**\n指導を引き受けていただきありがとうございます！✨\n両名にボーナス **+300コイン** を進呈しました！🪙${threadMsg}`,
+          content: `🎉 **【先輩・後輩ペア結成完了！】**\n指導を引き受けていただきありがとうございます！✨\n両名にボーナス **+300コイン** を進呈しました！🪙${threadMsg}`,
         });
       } else {
         await patchInteractionResponse(appId, token, {
@@ -129,7 +129,7 @@ export async function executeMentorshipClaim(interaction, env, ctx, pupilProfile
       await patchInteractionResponse(appId, token, {
         content: `❌ 通信エラーが発生しました。時間をおいて再試行してください。`,
       });
-      await notifyAdminError(env, err, { action: '師弟: 指導引き受け(CLAIM_MENTOR)', userId });
+      await notifyAdminError(env, err, { action: '教えて先輩: 指導引き受け(CLAIM_MENTOR)', userId });
     }
   })());
 }

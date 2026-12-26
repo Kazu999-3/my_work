@@ -12,7 +12,7 @@ export default function MatchmakerSection() {
     <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
         <div className="text-sm font-bold text-foreground flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary-600" /> 師弟のお見合い便
+          <Sparkles className="h-4 w-4 text-primary-600" /> 教えて先輩のお見合い便
         </div>
         <p className="text-[11px] text-muted-strong mt-1">
           後輩とおすすめの先輩の組み合わせを出して、後輩の個別案内チャンネルへ案内を送ります。見送っても相手には通知されません。

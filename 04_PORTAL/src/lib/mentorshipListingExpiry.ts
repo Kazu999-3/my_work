@@ -178,7 +178,7 @@ export async function processExpiredPupilListings(force = false): Promise<{
         .update({ tags: [...(p.tags || []).filter((t: string) => !t.startsWith('expiry_reminded:')), tag] })
         .eq('id', p.id);
       const sent = await sendToMemberChannel(p.discord_id, {
-        content: '師弟掲示板の弟子カードの掲載期限が近づいています。まだ師匠を探している場合は、ポータルの師弟掲示板でカードを更新してください。期限を過ぎると休止中になります（削除はされません）。',
+        content: '教えて先輩掲示板の後輩カードの掲載期限が近づいています。まだ先輩を探している場合は、ポータルの教えて先輩掲示板でカードを更新してください。期限を過ぎると休止中になります（削除はされません）。',
       });
       void sent;
     }

@@ -889,7 +889,7 @@ export default function PlayerMyPage() {
                   </span>
                 </div>
                 <p className="text-xs text-muted">
-                  希望レーン設定・師弟募集・所持コインの確認が可能です。
+                  希望レーン設定・教えて先輩募集・所持コインの確認が可能です。
                 </p>
                 {dailyBonusMsg && (
                   <p className="text-xs font-black text-success-700 animate-pulse mt-1">
@@ -935,7 +935,7 @@ export default function PlayerMyPage() {
                 }`}
               >
                 <Settings size={14} />
-                <span>⚙️ 希望・師弟設定</span>
+                <span>⚙️ 希望・教えて先輩設定</span>
               </button>
             </div>
           </div>

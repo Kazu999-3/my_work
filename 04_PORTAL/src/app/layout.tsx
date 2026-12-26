@@ -15,12 +15,12 @@ export const metadata: Metadata = {
     default: "KTM カスタムポータル",
     template: "%s | KTM カスタムポータル",
   },
-  description: "KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、師弟掲示板。",
+  description: "KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、教えて先輩掲示板。",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "KTM" },
   openGraph: {
     title: "KTM カスタムポータル",
-    description: "KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、師弟掲示板。",
+    description: "KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、教えて先輩掲示板。",
     siteName: "KTM カスタムポータル",
     locale: "ja_JP",
     type: "website",
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "KTM カスタムポータル",
-    description: "KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、師弟掲示板。",
+    description: "KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、教えて先輩掲示板。",
   },
 };
 

@@ -16,7 +16,7 @@ import {
 
 export const metadata = {
   title: 'KTM カスタムポータル',
-  description: 'KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、師弟掲示板。',
+  description: 'KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、教えて先輩掲示板。',
 };
 
 export default function HomePage() {

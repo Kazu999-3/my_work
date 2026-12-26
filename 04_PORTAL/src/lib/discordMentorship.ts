@@ -384,12 +384,12 @@ export async function notifyAiMentorshipMatch(params: {
       color: 0x8b5cf6, // Purple
       fields: [
         {
-          name: `🥋 師匠（指導者・先輩）`,
+          name: `🧑‍🏫 先輩（指導者）`,
           value: `👤 ${mentor.player_name} (${mentorMention})\n📈 ランク: **${mentor.current_rank || 'UNRANKED'}**\n🛡️ レーン: \`${mentorLanes}\``,
           inline: true,
         },
         {
-          name: `🌱 弟子（修行希望・後輩）`,
+          name: `🙋‍♂️ 後輩（相談希望）`,
           value: `👤 ${pupil.player_name} (${pupilMention})\n📈 ランク: **${pupil.current_rank || 'UNRANKED'}**\n🛡️ 希望: \`${pupilLanes}\``,
           inline: true,
         },
@@ -580,7 +580,7 @@ export async function createMentorshipForumThread(
       { name: '🙋‍♂️ 後輩', value: `${pupilName} (${pupilMention})`, inline: true },
     ],
     footer: {
-      text: 'KTM 師弟マッチングシステム | 🎓コーチング・質問',
+      text: 'KTM 教えて先輩！ | 🎓コーチング・質問',
     },
     timestamp: new Date().toISOString(),
   };
@@ -592,7 +592,7 @@ export async function createMentorshipForumThread(
     // コーチングタグ+レーンタグ合計が6件以上になるケース(5レーン共通時)を安全に切り詰める。
     applied_tags: appliedTags.slice(0, 5),
     message: {
-      content: `${mentorMention} ${pupilMention} 🎉 **師弟マッチングが成立しました！** お二人の専用指導チャットが作成されました！`,
+      content: `${mentorMention} ${pupilMention} 🎉 **先輩・後輩マッチングが成立しました！** お二人の専用指導チャットが作成されました！`,
       embeds: [embed],
     },
   };
@@ -641,7 +641,7 @@ export async function notifyMentorshipThreadDisband(params: {
   ].filter(Boolean).join(' ');
 
   const embed = {
-    title: '📢 【運営より】師弟活動の円満修了・自動解散のお知らせ',
+    title: '📢 【運営より】先輩・後輩活動の円満修了・自動解散のお知らせ',
     description: [
       'お二人の設定活動期間が満了したため、本日をもって相談ペアを自動解散（円満修了）といたしました！活動お疲れ様でした🎉',
       '',
@@ -664,7 +664,7 @@ export async function notifyMentorshipThreadDisband(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        content: mentions ? `${mentions} 師弟活動の期間満了に伴うご案内です。` : undefined,
+        content: mentions ? `${mentions} 先輩・後輩活動の期間満了に伴うご案内です。` : undefined,
         embeds: [embed],
       }),
     });

@@ -93,7 +93,7 @@ export const COMMUNICATION_STYLES: Record<string, { label: string; icon: string;
   'VC_LISTEN_ONLY': {
     label: '🎧 聞き専OK',
     icon: '🎧',
-    desc: '師匠が通話で喋り、弟子はチャットで返答',
+    desc: '先輩が通話で喋り、後輩はチャットで返答',
   },
   'TEXT_ONLY': {
     label: '💬 テキスト添削のみ',
@@ -139,7 +139,7 @@ export const MENTORSHIP_GUIDELINES = {
     '✨ 否定やダメ出しから入らず、「どこが良かったか」をまず褒める',
     '🎯 1試合に課題は1つだけ（一度にたくさんの情報を詰め込みすぎない）',
     '💡 「なぜそう動くのか」の理由を論理的・優しく伝える',
-    '⏳ 弟子の成長スピードを尊重し、焦らせない',
+    '⏳ 後輩の成長スピードを尊重し、焦らせない',
   ],
   pupil: [
     '🤝 教えてもらったアドバイスや時間に対して感謝を伝える',

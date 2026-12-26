@@ -278,7 +278,7 @@ export async function handleRegistrationMentorshipButtons(interaction, env, ctx,
         if (isAccept) {
           const threadLine = res?.threadUrl ? `\n💬 **[🎓 専用指導チャットはこちら](${res.threadUrl})**` : '';
           statusText = (res?.status === 'MATCHED' || res?.status === 'ALREADY_ACTIVE') && threadLine
-            ? `🤝 **「話してみたい」を選択し、師弟ペアが成立しました！**${threadLine}`
+            ? `🤝 **「話してみたい」を選択し、先輩・後輩ペアが成立しました！**${threadLine}`
             : '🤝 **「話してみたい」を選択しました！**\nお相手もOKされた場合、自動的に専用スレッドが作成されます✨\n（※相手が見送った場合や辞退された場合でも何も通知されませんのでご安心ください）';
         } else if (isDeclineAll) {
           statusText = '🍃 **見送りを記録しました（クローズ完了）**\n相手には一切通知されませんのでご安心ください。また次回良いタイミングがあればお届けします！';

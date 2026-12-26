@@ -284,7 +284,7 @@ export default function KtmAdminPage() {
             {/* UX改善第3弾: メンター関連は案内対象の一覧・一斉送信文と小見出しで分ける */}
             <div className="pt-1">
               <h3 className="text-sm font-black text-foreground">メンター関連</h3>
-              <p className="text-[11px] text-muted-strong mt-0.5">師弟のお見合い便と、初参加者向けメンター（お世話係）の設定です。</p>
+              <p className="text-[11px] text-muted-strong mt-0.5">教えて先輩のお見合い便と、初参加者向けメンター（お世話係）の設定です。</p>
             </div>
             <MatchmakerSection />
             <MentorSettingsSection players={players} />

@@ -378,11 +378,11 @@ export async function handleModalSubmit(interaction, env, ctx) {
         // 本日6件目の「ctx.waitUntil＋成功を断定する即時レスポンス」パターン。
         console.error('[MentorshipModal] Error saving profile:', err);
         await patchInteractionResponse(mAppId, mToken, {
-          content: `❌ **師弟掲示板への登録に失敗しました**: ${err.message}\n※まだ登録されていません。時間をおいてもう一度お試しください。`
+          content: `❌ **教えて先輩掲示板への登録に失敗しました**: ${err.message}\n※まだ登録されていません。時間をおいてもう一度お試しください。`
         }).catch(() => {});
         const { notifyAdminError } = await import('../utils/alert.js');
         await notifyAdminError(env, err, {
-          action: `師弟掲示板の登録（${roleName}）`, customId, userId
+          action: `教えて先輩掲示板の登録（${roleName}）`, customId, userId
         });
       }
     })());

@@ -47,8 +47,8 @@ export function isCustomNudgeMessage(content: string): boolean {
   if (!content) return false;
   // 初期ウェルカム・名簿登録完了メッセージは除外
   if (content.includes('KTMサーバーへようこそ') || content.includes('名簿への登録が完了しました')) return false;
-  // お見合い便・師弟連絡は除外
-  if (content.includes('お見合い') || content.includes('師弟')) return false;
+  // お見合い便・教えて先輩連絡は除外（旧文言「師弟」も過去メッセージ判定のため残す）
+  if (content.includes('お見合い') || content.includes('師弟') || content.includes('教えて先輩')) return false;
   // 定期カスタムの案内・対面募集・募集カードURL/ID
   return /定期カスタム|対面.*募集|対面で勝負|募集カード|1528646515533287497/.test(content);
 }

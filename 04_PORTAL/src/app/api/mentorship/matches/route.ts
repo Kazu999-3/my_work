@@ -179,12 +179,12 @@ async function sendDiscordPairAnnounce(
     : '';
 
   const embed = {
-    title: '🎉 【KTM師弟ハブ】師弟ペアが結成されました！',
-    description: `👑 **師匠:** ${mentorName}\n🌱 **弟子:** ${pupilName}\n⏱️ **活動期間:** ${durationLabel}\n\nお互いに楽しく上達していきましょう！キックオフガイドに沿ってまずは挨拶からスタート🤝\nマイページで目標ランク進捗と指導メモを共有できます。${threadLinkText}\n👉 **[マイページで確認する](${portalUrl})**`,
+    title: '🎉 【教えて先輩！】先輩・後輩ペアが結成されました！',
+    description: `👑 **先輩:** ${mentorName}\n🌱 **後輩:** ${pupilName}\n⏱️ **活動期間:** ${durationLabel}\n\nお互いに楽しく上達していきましょう！キックオフガイドに沿ってまずは挨拶からスタート🤝\nマイページで目標ランク進捗と指導メモを共有できます。${threadLinkText}\n👉 **[マイページで確認する](${portalUrl})**`,
     color: 0x10b981, // エメラルドグリーン
     timestamp: new Date().toISOString(),
     footer: {
-      text: 'KTM 師弟マッチング ＆ 自己紹介ハブ',
+      text: 'KTM 教えて先輩！マッチング ＆ 自己紹介ハブ',
     },
   };
 
@@ -214,12 +214,12 @@ async function sendDiscordGraduationAnnounce(
   const portalUrl = 'https://my-work-8jbd.vercel.app/mentorship';
   const bonusLine = bonusGiven ? '両名に卒業ボーナス **+200コイン** を進呈しました！🪙\n' : '';
   const embed = {
-    title: '🎓 【祝・師弟卒業】指導期間が無事に修了しました！🎉',
-    description: `👑 **師匠:** ${mentorName}\n🌱 **弟子:** ${pupilName}\n⏱️ **完走コース:** ${durationLabel}\n\n特訓完走おめでとうございます！✨\n${bonusLine}引き続きKTMカスタムやソロキューで切磋琢磨していきましょう！\n\n👉 **[師弟ハブで新たな仲間を探す](${portalUrl})**`,
+    title: '🎓 【祝・卒業】指導期間が無事に修了しました！🎉',
+    description: `👑 **先輩:** ${mentorName}\n🌱 **後輩:** ${pupilName}\n⏱️ **完走コース:** ${durationLabel}\n\n特訓完走おめでとうございます！✨\n${bonusLine}引き続きKTMカスタムやソロキューで切磋琢磨していきましょう！\n\n👉 **[教えて先輩！で新たな仲間を探す](${portalUrl})**`,
     color: 0xf59e0b, // Hextechゴールド
     timestamp: new Date().toISOString(),
     footer: {
-      text: 'KTM 師弟マッチング ＆ 自己紹介ハブ',
+      text: 'KTM 教えて先輩！マッチング ＆ 自己紹介ハブ',
     },
   };
 
@@ -233,7 +233,7 @@ async function sendDiscordGraduationAnnounce(
 
   // 2. #🤝師弟募集 チャンネルへ
   await postToMentorshipChannel({
-    content: `🎓 **【祝・師弟卒業】** <@${mentorDiscordId}> 師匠 ＆ <@${pupilDiscordId}> 弟子ペアが指導を完走しました！お疲れ様でした！✨`,
+    content: `🎓 **【祝・卒業】** <@${mentorDiscordId}> 先輩 ＆ <@${pupilDiscordId}> 後輩ペアが指導を完走しました！お疲れ様でした！✨`,
     embeds: [embed],
   });
 }
@@ -250,12 +250,12 @@ async function sendDiscordOfferNotification(
 ) {
   const portalUrl = 'https://my-work-8jbd.vercel.app/mentorship';
   const embed = {
-    title: '📩 【KTM師弟ハブ】新たな師弟オファーが届きました！',
+    title: '📩 【教えて先輩！】新たなオファーが届きました！',
     description: `👤 **申請者:** ${fromName}\n🎯 **対象:** ${toName}\n⏱️ **希望コース:** ${durationLabel}\n💬 **メッセージ:**\n> ${message}\n\nポータル画面を開いて [承諾] すると正式にペア結成となります！\n👉 **[ポータルで確認・承諾する](${portalUrl})**`,
     color: 0x3b82f6, // ブルー
     timestamp: new Date().toISOString(),
     footer: {
-      text: 'KTM 師弟マッチング ＆ 自己紹介ハブ',
+      text: 'KTM 教えて先輩！マッチング ＆ 自己紹介ハブ',
     },
   };
 
@@ -270,7 +270,7 @@ async function sendDiscordOfferNotification(
 
   // 2. 個別案内チャンネルが無い場合は #🤝師弟募集 チャンネルへフォールバック
   await postToMentorshipChannel({
-    content: toDiscordId ? `<@${toDiscordId}> 宛てに師弟オファーが届きました！` : undefined,
+    content: toDiscordId ? `<@${toDiscordId}> 宛てに教えて先輩のオファーが届きました！` : undefined,
     embeds: [embed],
   });
 }
@@ -493,7 +493,7 @@ export async function DELETE(request: Request) {
         .in('id', [match.mentor_profile_id, match.pupil_profile_id]);
     }
 
-    return NextResponse.json({ ok: true, message: '師弟ペア/申請を削除しました。' });
+    return NextResponse.json({ ok: true, message: '先輩・後輩ペア/申請を削除しました。' });
   } catch (err: any) {
     console.error('[mentorship/matches] DELETE error:', err);
     sendErrorNotification({
@@ -573,7 +573,7 @@ export async function POST(request: Request) {
       }
       const isParty = session.discordId === owner.mentor_discord_id || session.discordId === owner.pupil_discord_id;
       if (!isParty && !session.isAdmin) {
-        return NextResponse.json({ ok: false, error: 'この師弟ペアの当事者のみが操作できます。' }, { status: 403 });
+        return NextResponse.json({ ok: false, error: 'この先輩・後輩ペアの当事者のみが操作できます。' }, { status: 403 });
       }
     }
 
@@ -616,7 +616,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: `⚡ 師弟期間を ${addDays} 日間そのまま延長しました！引き続き共闘をお楽しみください。`,
+        message: `⚡ 先輩・後輩期間を ${addDays} 日間そのまま延長しました！引き続き共闘をお楽しみください。`,
       });
     }
 
@@ -659,7 +659,7 @@ export async function POST(request: Request) {
         .eq('status', 'ACTIVE')
         .select('id');
       if (!completedRows || completedRows.length === 0) {
-        return NextResponse.json({ ok: false, error: '成立中の師弟ペアだけを卒業にできます。' }, { status: 409 });
+        return NextResponse.json({ ok: false, error: '成立中の先輩・後輩ペアだけを卒業にできます。' }, { status: 409 });
       }
       // 卒業ボーナスは成立から一定日数が経っている時だけ（成立してすぐ卒業、を繰り返してコインを得られないように）
       const giveGraduationBonus = isGraduationBonusEligible(match.started_at);
@@ -697,8 +697,8 @@ export async function POST(request: Request) {
       // Discordへ卒業祝賀アナウンス送信 (#🤝師弟募集 ＆ 双方の個別案内チャンネル)
       const meta = parseNotesMeta(match.notes);
       sendDiscordGraduationAnnounce(
-        match.mentor?.player_name || '師匠',
-        match.pupil?.player_name || '弟子',
+        match.mentor?.player_name || '先輩',
+        match.pupil?.player_name || '後輩',
         meta.durationLabel,
         match.mentor_discord_id,
         match.pupil_discord_id,
@@ -710,8 +710,8 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         message: giveGraduationBonus
-          ? '🎓 師弟ペアの目標達成・円満卒業が完了しました！(+200コイン獲得)'
-          : '🎓 師弟ペアの卒業が完了しました！（卒業ボーナスは成立から7日以上経ったペアが対象です）',
+          ? '🎓 先輩・後輩ペアの目標達成・円満卒業が完了しました！(+200コイン獲得)'
+          : '🎓 先輩・後輩ペアの卒業が完了しました！（卒業ボーナスは成立から7日以上経ったペアが対象です）',
       });
     }
 
@@ -761,7 +761,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: '🍃 師弟ペアを円満解散しました。プロフィールが再公開され、新たな相手を探せます。',
+        message: '🍃 先輩・後輩ペアを円満解散しました。プロフィールが再公開され、新たな相手を探せます。',
       });
     }
 
@@ -789,7 +789,7 @@ export async function POST(request: Request) {
 
       // 既に成立済みの場合は二重処理（多重通知・多重コイン付与）を完全にスキップ
       if (match.status === 'ACTIVE') {
-        return NextResponse.json({ ok: true, message: '既に師弟ペアが成立しています。' });
+        return NextResponse.json({ ok: true, message: '既に先輩・後輩ペアが成立しています。' });
       }
 
       // 申請した本人は承諾できない（相手の同意が要る）。承諾できるのは申請中（PENDING）のものだけ。
@@ -867,8 +867,8 @@ export async function POST(request: Request) {
       let threadResult: { threadId: string; threadUrl: string } | null = null;
       try {
         threadResult = await createMentorshipForumThread({
-          mentorName: match.mentor?.player_name || '師匠',
-          pupilName: match.pupil?.player_name || '弟子',
+          mentorName: match.mentor?.player_name || '先輩',
+          pupilName: match.pupil?.player_name || '後輩',
           durationLabel: meta.durationLabel,
           mentorDiscordId: match.mentor_discord_id,
           pupilDiscordId: match.pupil_discord_id,
@@ -891,8 +891,8 @@ export async function POST(request: Request) {
 
       // Discord通知を非同期送信（師匠・弟子の双方の個別案内チャンネル + 募集チャンネル）
       sendDiscordPairAnnounce(
-        match.mentor?.player_name || '師匠',
-        match.pupil?.player_name || '弟子',
+        match.mentor?.player_name || '先輩',
+        match.pupil?.player_name || '後輩',
         meta.durationLabel,
         match.mentor_discord_id,
         match.pupil_discord_id,
@@ -904,8 +904,8 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         message: giveFormationBonus
-          ? '師弟ペアが正式に成立しました！専用指導チャットを作成しました(+300コイン付与)'
-          : '師弟ペアが正式に成立しました！専用指導チャットを作成しました（成立ボーナスは同じペアで1回までです）',
+          ? '先輩・後輩ペアが正式に成立しました！専用指導チャットを作成しました(+300コイン付与)'
+          : '先輩・後輩ペアが正式に成立しました！専用指導チャットを作成しました（成立ボーナスは同じペアで1回までです）',
         threadUrl: threadResult?.threadUrl,
       });
     }
@@ -916,7 +916,7 @@ export async function POST(request: Request) {
     if (action === 'CLAIM_MENTOR') {
       const pupilProfileId = targetProfileId || body.pupilProfileId;
       if (!pupilProfileId) {
-        return NextResponse.json({ ok: false, error: '弟子プロフィールIDが必要です。' }, { status: 400 });
+        return NextResponse.json({ ok: false, error: '後輩プロフィールIDが必要です。' }, { status: 400 });
       }
 
       // 1. 弟子プロフィールの取得
@@ -927,11 +927,11 @@ export async function POST(request: Request) {
         .single();
 
       if (pErr || !pupilProfile) {
-        return NextResponse.json({ ok: false, error: '対象の弟子が見つかりません。' }, { status: 404 });
+        return NextResponse.json({ ok: false, error: '対象の後輩が見つかりません。' }, { status: 404 });
       }
 
       if (pupilProfile.discord_id === session.discordId) {
-        return NextResponse.json({ ok: false, error: '自分自身の弟子カードを引き受けることはできません。' }, { status: 400 });
+        return NextResponse.json({ ok: false, error: '自分自身の後輩カードを引き受けることはできません。' }, { status: 400 });
       }
 
       // 2. 師匠プロフィールの自動作成（存在しない場合）
@@ -963,8 +963,8 @@ export async function POST(request: Request) {
             // 引き受け時のひとこと(message)を書いてもらえた場合はそれを自己紹介に使う。
             // 空欄のときだけ従来の定型文にフォールバックする。
             bio: (message || '').trim()
-              ? `${String(message).trim()}\n\n（弟子カードから直接指導を引き受けました）`
-              : '弟子カードから直接指導を引き受けました！楽しく上達していきましょう。',
+              ? `${String(message).trim()}\n\n（後輩カードから直接指導を引き受けました）`
+              : '後輩カードから直接指導を引き受けました！楽しく上達していきましょう。',
           })
           .select()
           .single();
@@ -981,7 +981,7 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (existingActive) {
-        return NextResponse.json({ ok: true, message: '既に師弟ペアが成立しています。' });
+        return NextResponse.json({ ok: true, message: '既に先輩・後輩ペアが成立しています。' });
       }
 
       const durObj = MENTORSHIP_DURATIONS[durationKey] || MENTORSHIP_DURATIONS['30_DAYS'];
@@ -1051,8 +1051,8 @@ export async function POST(request: Request) {
       let threadResult: { threadId: string; threadUrl: string } | null = null;
       try {
         threadResult = await createMentorshipForumThread({
-          mentorName: mentorProfile.player_name || '師匠',
-          pupilName: pupilProfile.player_name || '弟子',
+          mentorName: mentorProfile.player_name || '先輩',
+          pupilName: pupilProfile.player_name || '後輩',
           durationLabel: meta.durationLabel,
           mentorDiscordId: session.discordId,
           pupilDiscordId: pupilProfile.discord_id,
@@ -1075,8 +1075,8 @@ export async function POST(request: Request) {
 
       // Discord通知
       sendDiscordPairAnnounce(
-        mentorProfile.player_name || '師匠',
-        pupilProfile.player_name || '弟子',
+        mentorProfile.player_name || '先輩',
+        pupilProfile.player_name || '後輩',
         meta.durationLabel,
         session.discordId,
         pupilProfile.discord_id,
@@ -1087,7 +1087,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: `🎉 ${pupilProfile.player_name} さんの師匠を引き受けました！専用チャットを作成しました(+300🪙)`,
+        message: `🎉 ${pupilProfile.player_name} さんの相談を引き受けました！専用チャットを作成しました(+300🪙)`,
         threadUrl: threadResult?.threadUrl,
         match: newMatch,
       });
@@ -1117,8 +1117,8 @@ export async function POST(request: Request) {
 
       const meta = parseNotesMeta(match.notes);
       const threadResult = await createMentorshipForumThread({
-        mentorName: match.mentor?.player_name || '師匠',
-        pupilName: match.pupil?.player_name || '弟子',
+        mentorName: match.mentor?.player_name || '先輩',
+        pupilName: match.pupil?.player_name || '後輩',
         durationLabel: meta.durationLabel,
         mentorDiscordId: match.mentor_discord_id,
         pupilDiscordId: match.pupil_discord_id,

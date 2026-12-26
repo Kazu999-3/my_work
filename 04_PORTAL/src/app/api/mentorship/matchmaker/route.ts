@@ -248,7 +248,7 @@ async function executeOfferResponse(params: {
       status: 'ALREADY_ACTIVE',
       isBothAccepted: true,
       threadUrl: notes.threadUrl || '',
-      message: '既にこの師弟ペアは成立しています。',
+      message: '既にこの先輩・後輩ペアは成立しています。',
     };
   }
 
@@ -1046,18 +1046,18 @@ export async function POST(req: Request) {
         const isMentor = target.roleType === 'MENTOR';
         const embed = {
           title: isMentor
-            ? '🎓 【師弟マッチング】後輩が先輩のサポートを待っています！'
-            : '🎒 【教えて先輩！】師弟マッチングのご案内',
+            ? '🎓 【教えて先輩！】後輩が先輩のサポートを待っています！'
+            : '🎒 【教えて先輩！】マッチングのご案内',
           description: isMentor
             ? `いつもありがとうございます、**${target.name}** さん！\n` +
               `現在、指導を受けたい後輩がマッチングを待っています。\n` +
               `お時間のある時にポータルで後輩一覧を覗いてみてください！✨`
             : `こんにちは、**${target.name}** さん！\n` +
-              `現在、師弟マッチングで先輩とのマッチングをお待ちいただいています。\n` +
+              `現在、教えて先輩！で先輩とのマッチングをお待ちいただいています。\n` +
               `希望レーンや自己紹介を更新すると、より相性の良い先輩と出会いやすくなります！✨`,
           color: isMentor ? 0x6366f1 : 0x10b981,
           footer: {
-            text: 'KTM 師弟マッチング • 未マッチ希望者への定期ご案内',
+            text: 'KTM 教えて先輩！ • 未マッチ希望者への定期ご案内',
           },
         };
 
@@ -1068,7 +1068,7 @@ export async function POST(req: Request) {
               {
                 type: 2,
                 style: 5,
-                label: '🌐 師弟掲示板を開く',
+                label: '🌐 教えて先輩掲示板を開く',
                 url: `${PORTAL_BASE_URL}/mentorship`,
               },
             ],

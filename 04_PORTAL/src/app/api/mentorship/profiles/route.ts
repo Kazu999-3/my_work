@@ -360,7 +360,7 @@ export async function POST(request: Request) {
 
     if (!role_type || !['PUPIL', 'MENTOR'].includes(role_type)) {
       return NextResponse.json(
-        { ok: false, error: '役割（弟子/師匠）を選択してください。' },
+        { ok: false, error: '役割（後輩/先輩）を選択してください。' },
         { status: 400 }
       );
     }
