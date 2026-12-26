@@ -16,7 +16,7 @@
 | Portal | `04_PORTAL/src/app/mentorship/*` | 先輩・後輩ハブのガイドライン（円満解散時のペナルティなし記載はメンターシップ固有仕様であり定期カスタム辞退とは無関係） | メンターシップ仕様 | 2026-12-18 |
 | Portal | `04_PORTAL/src/app/page.tsx` | トップページの定期カスタム案内 | SPEC 46 | 2026-12-18 |
 | Bot | `03_SYSTEMS/ktm_bot/src/ui/embeds.js` | `getWelcomeContent`・`PERIODIC_FOOTER_TEXT`・募集カード文面 | `KTM_RULE_COPY.botWelcomeRuleLine` / `periodicFooterText` | 2026-12-18 |
-| Bot | `03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js` | 20:00開催判定・繰り上げDM（辞退時の優先権リセット注記）・リマインド | `KTM_RULE_COPY.upgradeDmDeclineNote` | 2026-12-18 |
+| Bot | `03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js` | 19:30助っ人募集・20:00開催判定・20:30最終判定（SPEC 48）・繰り上げDM（辞退時の優先権リセット注記）・リマインド | `KTM_RULE_COPY.upgradeDmDeclineNote` | 2026-12-26 |
 | Bot | `03_SYSTEMS/ktm_bot/src/handlers/jobs/periodicCards.js` | 定期カスタム募集カード生成・帯分け表示 | SPEC 46 | 2026-12-18 |
 | Bot | `03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js` | 参加ボタン押下時のephemeral応答 | SPEC 46 | 2026-12-18 |
 | Bot | `03_SYSTEMS/ktm_bot/src/handlers/commands.js` | スラッシュコマンド応答文面 | SPEC 46 | 2026-12-18 |

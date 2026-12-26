@@ -1,7 +1,7 @@
 import { CONFIG, getPortalUrl, getPilotUrl } from '../config.js';
 import { notifyAdminError, notifyAdminNotice, normalizeAlertText } from '../utils/alert.js';
 import { fetchSupabase } from '../utils/supabase.js';
-import { sendEventUsersNotification, checkCustomStatusAt2000, runCombinedFollowupDmJob } from './jobs/eventNotify.js';
+import { sendEventUsersNotification, checkCustomStatusAt1930, checkCustomStatusAt2000, checkCustomStatusAt2030, runCombinedFollowupDmJob } from './jobs/eventNotify.js';
 import { cleanupStaleAdhocRecruitments } from './jobs/maintenance.js';
 import { postWeeklyRecruitment, closeOpenPeriodicCards, migrateLegacyPeriodicCards, resetPeriodicCards } from './jobs/periodicCards.js';
 import { sendWeeklyReports } from './jobs/weeklyReports.js';
@@ -11,7 +11,7 @@ import { runPilotDigestDmJob } from './jobs/pilotDigestDm.js';
 // 定期実行（Cloudflare Cron / GitHub Actions のバックアップ）の振り分け。各処理は ./jobs/ にある
 // （2026-10-07 に1,441行から分割。処理は分割前と同じ）。他のファイルからの読み込み口として下の2つを再公開する。
 export { cleanupOldReminderMessages } from './jobs/periodicCards.js';
-export { checkCustomStatusAt2000 } from './jobs/eventNotify.js';
+export { checkCustomStatusAt1930, checkCustomStatusAt2000, checkCustomStatusAt2030 } from './jobs/eventNotify.js';
 
 /**
  * 定期実行がどの仕事か（記録用）。分岐の条件は下の runScheduledJob と同じ
@@ -23,6 +23,7 @@ export function scheduledJobName(cronExpression, mode) {
   if (mode === "pilot_digest_dm") return "pilot_digest_dm";
   if (cronExpression.includes("0 3 * * 4") || mode === "weekly_recruit") return "weekly_recruit";
   if (cronExpression.includes("0 0 * * 2") || mode === "weekly_report") return "weekly_report";
+  if (mode === "check_1930" || mode === "check_2030") return mode;
   if (cronExpression.startsWith("0 11 ") || mode === "check_2000") return "check_2000";
   if (mode === "event_notify" || cronExpression.includes("0 10 * * 6") || cronExpression.startsWith("0 8 ")) return "event_notify";
   return mode || cronExpression || "unknown";
@@ -685,11 +686,25 @@ export const PERIODIC_CUSTOM_PIGGYBACK_JOBS = [
     run: (env) => sendEventUsersNotification(env, { lookaheadHours: 72 }),
   },
   {
+    job: 'check_1930',
+    // SPEC 48: 毎週土日 19:30〜19:39 JST（8〜9名なら管理者通知＋助っ人募集を自動投稿）
+    isWindow: (jst) =>
+      (jst.dayOfWeek === 6 || jst.dayOfWeek === 0) && jst.hour === 19 && jst.minute >= 30 && jst.minute <= 39,
+    run: (env) => checkCustomStatusAt1930(env),
+  },
+  {
     job: 'check_2000',
     // 毎週土日 20:00〜20:09 JST（dayOfWeek: 6=土曜, 0=日曜）
     isWindow: (jst) =>
       (jst.dayOfWeek === 6 || jst.dayOfWeek === 0) && jst.hour === 20 && jst.minute >= 0 && jst.minute <= 9,
     run: (env) => checkCustomStatusAt2000(env),
+  },
+  {
+    job: 'check_2030',
+    // SPEC 48: 毎週土日 20:30〜20:39 JST（判定延長の対象だけ最終判定。対象なしの日は何も投稿しない）
+    isWindow: (jst) =>
+      (jst.dayOfWeek === 6 || jst.dayOfWeek === 0) && jst.hour === 20 && jst.minute >= 30 && jst.minute <= 39,
+    run: (env) => checkCustomStatusAt2030(env),
   },
 ];
 
@@ -824,11 +839,11 @@ export async function handleScheduledEvent(event, env, ctx) {
   const mode = event.mode || "";
   const job = scheduledJobName(cronExpression, mode);
   const source = cronExpression === "manual" ? (event.source || "manual") : "cloudflare";
-  // 2026-12-24: mode=check_2000 手動キックも bot_cron_runs 当日冪等を通す。
+  // 2026-12-24: mode=check_1930|check_2000|check_2030 手動キックも bot_cron_runs 当日冪等を通す。
   // 親側で先に running 行を作ると、相乗り冪等チェックが自分の running を
   // 「当日実行済み」と誤認して常にスキップするため、この mode だけ親記録をせず、
   // runPeriodicCustomPiggybackJob 側の記録（running→success/error）に一本化する。
-  if (mode === "check_2000") {
+  if (mode === "check_1930" || mode === "check_2000" || mode === "check_2030") {
     const result = await runScheduledJob(event, env, ctx);
     if (result?.reason === 'already_ran_today' && result?.existingStatus === 'success') {
       // 当日 success 済みでスキップした手動キック自体も履歴に残す
@@ -901,13 +916,13 @@ async function runScheduledJob(event, env, ctx) {
     // 放置された古いアドホック募集（6時間以上経過）も静かに受付終了にする
     await cleanupStaleAdhocRecruitments(env);
     return { action: 'closed', reason: '前週末カード受付終了' };
-  } else if (mode === "check_2000") {
+  } else if (mode === "check_1930" || mode === "check_2000" || mode === "check_2030") {
     // 手動キック（pg_cron 保険含む）も相乗りジョブと同じ当日冪等を通す（2026-12-24）。
     // 当日 running/success 済みはスキップ、error 時は再実行可。記録もヘルパー側で残す。
-    // 時刻窓は相乗り側（20:00〜20:09）ではなく判定本体の窓（土日19:50〜21:00）に委ねるため
-    // ignoreWindow: true（保険キックが20:10以降に来ても判定できるように）。
-    console.log("[Scheduled] Executing 20:00 Custom Check (manual, idempotent)...");
-    const jobDef = PERIODIC_CUSTOM_PIGGYBACK_JOBS.find((def) => def.job === 'check_2000');
+    // 時刻窓は相乗り側ではなく判定本体の段階別窓に委ねるため ignoreWindow: true
+    // （保険キックが窓の後半に来ても判定できるように）。
+    console.log(`[Scheduled] Executing ${mode} Custom Check (manual, idempotent)...`);
+    const jobDef = PERIODIC_CUSTOM_PIGGYBACK_JOBS.find((def) => def.job === mode);
     return await runPeriodicCustomPiggybackJob(env, jobDef, {
       source: event.source || "manual",
       cron: cronExpression || "manual",
@@ -916,12 +931,16 @@ async function runScheduledJob(event, env, ctx) {
       skipDedupe: false,
       recordRun: true,
       runner: async (runnerEnv) => {
-        const result = await checkCustomStatusAt2000(runnerEnv);
+        const result = await jobDef.run(runnerEnv);
         // 枠外・平日・カード無し等の skipped を success 記録すると、
         // 本来の20:00判定（相乗り）まで当日冪等で止めてしまう。
         // そのため再実行可能な error として記録する（detail に元の skipped 理由を残す）。
         // 例外は「直近30分に判定メッセージがある」= 判定投稿済みなので success 扱い。
-        if (result?.action === 'skipped' && result.reason !== '直近30分に判定メッセージがある') {
+        const isCompletedSkip =
+          result?.reason === '直近30分に判定メッセージがある' ||
+          // SPEC 48: 助っ人募集・判定延長の対象なしは、その段階の確認完了として success 扱い
+          result?.reason?.includes('対象なし');
+        if (result?.action === 'skipped' && !isCompletedSkip) {
           return { ...result, action: 'error', skippedReason: result.reason };
         }
         return result;

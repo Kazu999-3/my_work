@@ -1,6 +1,6 @@
 import { CONFIG, getPortalUrl } from '../../config.js';
 import { fetchWithRetry, sendDirectMessage, fetchPortalAPI } from '../../utils/api.js';
-import { notifyAdminError } from '../../utils/alert.js';
+import { notifyAdminError, notifyAdminNotice } from '../../utils/alert.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
 import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
@@ -24,12 +24,195 @@ export const CHECK_2000_DUPLICATE_PHRASES = [
   '本日20:00 判定',
   '【参加のお願い】',
   '助っ人をピンポイント募集中',
+  // SPEC 48: 20:00判定延長の告知も本判定の二重投稿として扱う。
+  // ※19:30助っ人募集の文言（【助っ人募集】）はここに含めない。
+  //   19:30投稿は20:00時点で直近30分以内のため、含めると本判定が止まってしまう。
+  '【判定延長】',
   '上位帯ロビーは中止とします',
   '中初級帯ロビーは中止とします',
   '定期カスタムは中止とします',
   // 日曜（ロビー名なし）中止: 「本日の{def.name}は中止とします」
   'は中止です】',
 ];
+
+// SPEC 48: 判定段階ごとの二重投稿チェック文言
+export const CHECK_PHASE_DUPLICATE_PHRASES = {
+  pre1930: ['【助っ人募集】'],
+  main2000: CHECK_2000_DUPLICATE_PHRASES,
+  // 最終判定の中止文言は本判定の中止と区別できるよう「20:30 最終判定」を必ず含める
+  // （片ロビーが20:00中止・もう片方が延長の場合に、最終判定が重複扱いで止まらないため）
+  final2030: ['20:30 最終判定'],
+};
+
+// SPEC 48: 助っ人募集・判定延長の対象人数（第1戦8〜9名。10名は開催確定、7名以下は従来どおり中止）
+export const HELP_RECRUIT_MIN_COUNT = 8;
+export const HELP_RECRUIT_MAX_COUNT = 9;
+
+// 延長対象マーカーの表示名 → 対象キー
+export const EXTENSION_TARGET_LABELS = {
+  high: '上位帯ロビー',
+  low: '中初級帯ロビー',
+  combined: '合同1卓',
+  all: '全体',
+};
+const EXTENSION_TARGET_KEY_BY_LABEL = Object.fromEntries(
+  Object.entries(EXTENSION_TARGET_LABELS).map(([key, label]) => [label, key])
+);
+
+export function extensionTargetMarker(targetKey) {
+  return `（判定延長対象: ${EXTENSION_TARGET_LABELS[targetKey] || targetKey}）`;
+}
+
+/**
+ * 直近メッセージから、当日19:00以降に助っ人募集・判定延長・観戦依頼の対象になった
+ * 対象キー集合を取り出す純粋関数（SPEC 48）。
+ * 自浄で助っ人募集メッセージが消える前に走査すること。
+ */
+export function parseExtensionTargets(messages, sinceMs) {
+  const targets = new Set();
+  for (const m of messages || []) {
+    if (!m?.author?.bot) continue;
+    if (new Date(m.timestamp).getTime() < sinceMs) continue;
+    for (const match of String(m.content || '').matchAll(/判定延長対象: ([^）]+)）/g)) {
+      const key = EXTENSION_TARGET_KEY_BY_LABEL[match[1].trim()];
+      if (key) targets.add(key);
+    }
+  }
+  return targets;
+}
+
+/** 助っ人募集・判定延長の対象になる決定か（中止／助っ人募集で第1戦8〜9名） */
+export function isHelpRecruitEligible(decision) {
+  return (
+    (decision?.type === 'CANCEL' || decision?.type === 'HELP_RECRUIT') &&
+    decision.firstMatchCount >= HELP_RECRUIT_MIN_COUNT &&
+    decision.firstMatchCount <= HELP_RECRUIT_MAX_COUNT
+  );
+}
+
+/**
+ * 助っ人募集（19:30）／判定延長（20:00）の告知決定を組み立てる純粋関数（SPEC 48）。
+ * ボタンは既存の助っ人急募と同じ1戦だけ参加ボタン。
+ */
+export function buildHelpRecruitDecision(decision, { def, cardMessageId, phase }) {
+  const count = decision.firstMatchCount;
+  const shortfall = Math.max(1, DAY_CAPACITY - count);
+  const nameBracket = decision.targetLabel && decision.targetKey !== 'all'
+    ? `（${decision.targetLabel}）`
+    : '';
+  const lateLine = decision.lateCount > 0
+    ? `\n（2戦目からは途中参加の方が ${decision.lateCount}名 合流予定✨）`
+    : '';
+  const head = phase === 'pre1930'
+    ? `🚨 <@&${CONFIG.NOTIFICATION_ROLE_ID}> **【助っ人募集】${def.name}${nameBracket} あと${shortfall}名で開催できます！**`
+    : `🚨 <@&${CONFIG.NOTIFICATION_ROLE_ID}> **【判定延長】${def.name}${nameBracket} はあと${shortfall}名のため、判定を20:30まで延長します**`;
+  const tail = phase === 'pre1930'
+    ? '判定は20:30まで延長します（20:00時点でも集まらなければ20:30に最終判定を行い、集まらなければ中止とします）。'
+    : '20:30に最終判定を行い、集まらなければ中止とします。';
+  return {
+    ...decision,
+    type: 'HELP_RECRUIT',
+    action: `${decision.targetLabel || def.name} ${phase === 'pre1930' ? '助っ人募集（19:30）' : '判定延長（20:30最終判定）'}`,
+    isReady: false,
+    helpPhase: phase,
+    content: `${head}\n\n` +
+      `第1試合（21:00〜）のメンバーが現在 ${count}/${DAY_CAPACITY}名 です。${lateLine}\n` +
+      `💡 **「21:00から1試合だけならできる！」という方はいませんか？**\n` +
+      `下のボタンから1戦だけ助っ人エントリーをお願いします！\n` +
+      `${tail}\n` +
+      extensionTargetMarker(decision.targetKey),
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            label: `⏱️ 【助っ人急募】1戦だけ参加する！ (あと${shortfall}名)`,
+            style: 1,
+            custom_id: buildHelpRecruitCustomId(def.joinPrefix, cardMessageId),
+          },
+        ],
+      },
+    ],
+    allowed_mentions: { roles: [CONFIG.NOTIFICATION_ROLE_ID] },
+  };
+}
+
+/** 最終判定（20:30）用に、未達のまま残った観戦依頼・助っ人募集を中止決定へ変換する */
+function buildFinalCancelDecision(decision, def) {
+  const entryIds = decision.cancelEntryIds || decision.entryIds || [];
+  const nameBracket = decision.targetLabel && decision.targetKey !== 'all'
+    ? `（${decision.targetLabel}）`
+    : '';
+  const cancelMentions = entryIds.length > 0
+    ? `\n\n通知: ${entryIds.map((id) => `<@${id}>`).join(' ')}`
+    : '';
+  return {
+    ...decision,
+    type: 'CANCEL',
+    action: `${decision.targetLabel || def.name} 中止（20:30最終判定）`,
+    isReady: false,
+    content: `🛑 **【20:30 最終判定: 本日の${def.name}${nameBracket}は中止です】**\n\n` +
+      `20:30時点で第1試合の参加者が ${decision.firstMatchCount}/${DAY_CAPACITY}名 と集まらなかったため、本日の${decision.targetLabel || def.name}は中止とします。\n` +
+      `エントリーしてくださった皆さん、ありがとうございました。\n\n` +
+      `💡 集まれる人で遊びたい場合は、下のボタンから通常募集を立てられます。` +
+      cancelMentions,
+    components: [
+      {
+        type: 1,
+        components: [
+          { type: 2, label: '⚔️ 通常募集を立てる', style: 1, custom_id: 'portal_recruit' },
+        ],
+      },
+    ],
+    allowed_mentions: { users: entryIds },
+  };
+}
+
+/** 確定・中止の告知文言を20:30最終判定の表記へ寄せる */
+function relabelFinalDecision(decision) {
+  return {
+    ...decision,
+    action: `${decision.action}（20:30最終判定）`,
+    content: String(decision.content || '')
+      .replace('本日20:00 判定', '20:30 最終判定')
+      .replace('【本日の', '【20:30 最終判定: 本日の')
+      .replace('20:00時点で', '20:30時点で'),
+  };
+}
+
+/**
+ * 判定段階に応じて決定一覧を変換する純粋関数（SPEC 48）。
+ * - pre1930: 8〜9名で未確定の対象だけ助っ人募集にし、他は投稿しない
+ * - main2000: 8〜9名、または助っ人募集中の対象は中止にせず判定延長にする
+ * - final2030: 延長対象だけを再判定し、未達の観戦依頼・助っ人募集は中止にする
+ */
+export function transformCheckDecisions(decisions, phase, { def, cardMessageId, extensionTargets = new Set() } = {}) {
+  const list = Array.isArray(decisions) ? decisions : [];
+  if (phase === 'pre1930') {
+    return list
+      .filter(isHelpRecruitEligible)
+      .map((d) => buildHelpRecruitDecision(d, { def, cardMessageId, phase }));
+  }
+  if (phase === 'final2030') {
+    return list
+      .filter((d) => extensionTargets.has(d.targetKey))
+      .map((d) => {
+        if (d.type === 'HELP_RECRUIT' || d.type === 'SPECTATOR_REQUEST') {
+          return buildFinalCancelDecision(d, def);
+        }
+        return relabelFinalDecision(d);
+      });
+  }
+  // main2000
+  return list.map((d) => {
+    const helpActive = extensionTargets.has(d.targetKey);
+    if (isHelpRecruitEligible(d) || ((d.type === 'CANCEL' || d.type === 'HELP_RECRUIT') && helpActive)) {
+      return buildHelpRecruitDecision(d, { def, cardMessageId, phase });
+    }
+    return d;
+  });
+}
 
 /**
  * 20:00 観戦枠合流ボタンの custom_id を生成する。
@@ -698,7 +881,8 @@ export async function sendEventUsersNotification(env, options = {}) {
 }
 
 /**
- * 当日 20:00 (JST) の開催可否判定 ＆ 中止時の自動代替募集トリガー。
+ * 当日 19:30助っ人募集 / 20:00開催可否判定 / 20:30最終判定（SPEC 48）。
+ * 8〜9名で未確定の対象は即中止にせず、助っ人募集を自動投稿して判定を20:30まで延ばす。
  * 土曜は「土曜・本戦カスタム」、日曜は「日曜・お祭りカスタム」のカードだけを見る。
  *
  * ★ 2026-09-23: カードを2枚に分離したのに伴い、対象カードの特定方法を変更した。
@@ -712,12 +896,37 @@ export async function sendEventUsersNotification(env, options = {}) {
 // 過ぎた日付は消しておく（2026-10-19 に空にした）
 const NO_CANCEL_NOTICE_DATES = [];
 
+const CHECK_PHASE_WINDOWS = {
+  // [開始分, 終了分]（JST）。手遅れ実行で試合開始後に判定告知が流れる事故を防ぐ
+  pre1930: [19 * 60 + 25, 19 * 60 + 55],
+  main2000: [19 * 60 + 50, 20 * 60 + 25],
+  final2030: [20 * 60 + 25, 21 * 60],
+};
+const CHECK_PHASE_LABELS = {
+  pre1930: '19:30助っ人募集チェック',
+  main2000: '20:00開催判定',
+  final2030: '20:30最終判定',
+};
+
+export async function checkCustomStatusAt1930(env) {
+  return checkCustomStatus(env, 'pre1930');
+}
+
 export async function checkCustomStatusAt2000(env) {
+  return checkCustomStatus(env, 'main2000');
+}
+
+export async function checkCustomStatusAt2030(env) {
+  return checkCustomStatus(env, 'final2030');
+}
+
+async function checkCustomStatus(env, phase) {
+  const phaseLabel = CHECK_PHASE_LABELS[phase] || phase;
   try {
     const channelId = CONFIG.PERIODIC_RECRUIT_CHANNEL_ID || CONFIG.RECRUIT_CHANNEL_ID;
     if (!channelId) {
       console.error('[Check2000] 判定対象のチャンネルIDが解決できませんでした');
-      await notifyAdminError(env, new Error('判定対象のチャンネルIDが解決できませんでした'), { action: 'checkCustomStatusAt(20:00開催判定)' });
+      await notifyAdminError(env, new Error('判定対象のチャンネルIDが解決できませんでした'), { action: `checkCustomStatus(${phaseLabel})` });
       return { action: 'error', reason: '判定対象のチャンネルが解決できない' };
     }
 
@@ -735,16 +944,22 @@ export async function checkCustomStatusAt2000(env) {
     // 21:00開始の可否判定を22時や23時に投稿しても意味が無いどころか、
     // 「本日20:00 判定結果: 中止」が試合後に流れる混乱の元になる。
     const jstMinutes = nowJst.getUTCHours() * 60 + nowJst.getUTCMinutes();
-    if (jstMinutes < 19 * 60 + 50 || jstMinutes > 21 * 60) {
-      console.log(`[Check2000] 20:00判定の有効時間帯(19:50〜21:00 JST)を外れているためスキップ (現在 ${nowJst.getUTCHours()}:${String(nowJst.getUTCMinutes()).padStart(2, '0')} JST)`);
-      return { action: 'skipped', reason: '判定の時間帯(19:50〜21:00)を外れている' };
+    const [windowStart, windowEnd] = CHECK_PHASE_WINDOWS[phase];
+    if (jstMinutes < windowStart || jstMinutes > windowEnd) {
+      console.log(`[Check2000] ${phaseLabel}の有効時間帯を外れているためスキップ (現在 ${nowJst.getUTCHours()}:${String(nowJst.getUTCMinutes()).padStart(2, '0')} JST)`);
+      return { action: 'skipped', reason: `${phaseLabel}の時間帯を外れている` };
     }
+    const todayJstStr = nowJst.toISOString().slice(0, 10);
 
     const def = getDayDef(dayKey);
 
     // 二重投稿防止(2026-09-21追加): Cloudflareネイティブcron(20:00 JST)と
     // GitHub Actionsバックアップを両方発火させているため、ガードが無いと
     // 判定メッセージが2回投稿される。直近30分以内に同種の投稿が無いか確認する。
+    // SPEC 48: 自浄で助っ人募集メッセージが消える前に、延長対象と既確定の有無を走査で確定する
+    let extensionTargets = new Set();
+    let hadEarlierConfirmed = false;
+    let hadEarlierDecision = false;
     try {
       const recentRes = await fetchWithRetry(
         `https://discord.com/api/v10/channels/${channelId}/messages?limit=50`,
@@ -753,6 +968,7 @@ export async function checkCustomStatusAt2000(env) {
       if (recentRes.ok) {
         const recent = await recentRes.json();
         const thirtyMinAgo = Date.now() - 30 * 60 * 1000;
+        const duplicatePhrases = CHECK_PHASE_DUPLICATE_PHRASES[phase] || CHECK_2000_DUPLICATE_PHRASES;
         const isDuplicate = recent.some((m) =>
           m.author?.bot &&
           new Date(m.timestamp).getTime() > thirtyMinAgo &&
@@ -762,12 +978,25 @@ export async function checkCustomStatusAt2000(env) {
           // ロビー別中止は「本日の上位帯ロビーは中止とします」等の形で、
           // 旧文言「定期カスタムは中止とします」には一致しなかった（合同卓中止のみ一致）。
           // 走査は直近50件（判定後に他投稿が挟まっても拾えるように）。
-          CHECK_2000_DUPLICATE_PHRASES.some((phrase) => m.content?.includes(phrase))
+          duplicatePhrases.some((phrase) => m.content?.includes(phrase))
         );
         if (isDuplicate) {
           console.log('[Check2000] 直近30分以内に同種の判定メッセージがあるためスキップ（二重発火防止）');
           return { action: 'skipped', reason: '直近30分に判定メッセージがある' };
         }
+        const today19Ms = Date.parse(`${todayJstStr}T19:00:00+09:00`);
+        extensionTargets = parseExtensionTargets(recent, today19Ms);
+        hadEarlierConfirmed = recent.some((m) =>
+          m.author?.bot &&
+          new Date(m.timestamp).getTime() >= today19Ms &&
+          /開催確定/.test(m.content || '')
+        );
+        hadEarlierDecision = recent.some((m) =>
+          m.author?.bot &&
+          new Date(m.timestamp).getTime() >= today19Ms &&
+          ['本日20:00 判定', '【判定延長】', '【参加のお願い】', 'は中止です】', '助っ人をピンポイント募集中']
+            .some((phrase) => m.content?.includes(phrase))
+        );
       }
     } catch (dupErr) {
       console.warn('[Check2000] 二重投稿チェックに失敗（判定は続行）:', dupErr);
@@ -792,10 +1021,7 @@ export async function checkCustomStatusAt2000(env) {
     const shortfall = Math.max(0, DAY_CAPACITY - firstMatchCount);
     const dominant = summary.status?.dominantTierInfo;
 
-    console.log(`[Check2000] ${def.name}: 第1試合稼働${firstMatchCount}名 / 途中参加${lateCount}名 (基準: ${dominant?.text || 'なし'})`);
-
-    // チャンネルの自浄: 過去のリマインド・催促を削除して最新の判定メッセージ1通に保つ
-    await cleanupOldReminderMessages(env, summary.channelId || channelId);
+    console.log(`[Check2000] ${phaseLabel} ${def.name}: 第1試合稼働${firstMatchCount}名 / 途中参加${lateCount}名 (基準: ${dominant?.text || 'なし'})`);
 
     const idsIn = (lines) => [...new Set((lines || []).flatMap((l) => [...l.matchAll(/<@!?(\d+)>/g)].map((m) => m[1])))].slice(0, 100);
 
@@ -809,6 +1035,15 @@ export async function checkCustomStatusAt2000(env) {
       const namePrefix = lobbyName ? ` ${lobbyName}` : '';
       const nameBracket = lobbyName ? `（${lobbyName}）` : '';
       const actionLabel = lobbyName || def.name;
+      // SPEC 48: 段階変換（助っ人募集・判定延長・最終判定）に必要な対象・人数情報
+      const base = {
+        targetKey: lobbyKey === 'all' ? 'all' : lobbyKey,
+        targetLabel: lobbyName || EXTENSION_TARGET_LABELS.all,
+        firstMatchCount,
+        shortfall,
+        lateCount,
+        cancelEntryIds: idsIn(lobbyStatus.eligibleLines),
+      };
 
       // A. 開催確定
       if (lobbyStatus.isMatch1Ready) {
@@ -817,6 +1052,7 @@ export async function checkCustomStatusAt2000(env) {
           ? `\n\n集合をお願いします 🎮 ${attendeeIds.map((id) => `<@${id}>`).join(' ')}`
           : '';
         return {
+          ...base,
           type: 'CONFIRMED',
           action: `${actionLabel} 開催確定`,
           isReady: true,
@@ -829,6 +1065,7 @@ export async function checkCustomStatusAt2000(env) {
       if (lobbyStatus.isMatch2Ready) {
         const match2Ids = idsIn([...(lobbyStatus.match1Lines || []).filter((l) => !/1戦のみ/.test(l)), ...(lobbyStatus.match2LateLines || [])]);
         return {
+          ...base,
           type: 'MATCH2_CONFIRMED',
           action: `${actionLabel} 第2戦から開催確定`,
           isReady: true,
@@ -842,12 +1079,15 @@ export async function checkCustomStatusAt2000(env) {
       if (firstMatchCount + spectatorLinesForMatch1.length >= DAY_CAPACITY) {
         const spectatorIds = idsIn(spectatorLinesForMatch1);
         return {
+          ...base,
           type: 'SPECTATOR_REQUEST',
           action: `${actionLabel} 観戦枠への参加依頼`,
           isReady: false,
           content: `🙋 **【参加のお願い】${def.name}${nameBracket}**\n` +
             `第1戦の出場対象は ${firstMatchCount}/${DAY_CAPACITY}名 で、あと **${shortfall}名** 足りません。\n` +
             `観戦希望の方が入ってくれれば開催できます。出られそうな方は、下のボタンを押して第1戦へエントリーをお願いします🙏\n` +
+            `集まらなければ20:30に最終判定を行います。\n` +
+            extensionTargetMarker(base.targetKey) +
             (spectatorIds.length ? `\n\n${spectatorIds.map((id) => `<@${id}>`).join(' ')}` : ''),
           components: [
             {
@@ -869,6 +1109,7 @@ export async function checkCustomStatusAt2000(env) {
       // B. 助っ人募集
       if (firstMatchCount >= 8 && lateCount >= 1) {
         return {
+          ...base,
           type: 'HELP_RECRUIT',
           action: `${actionLabel} 助っ人募集`,
           isReady: false,
@@ -902,6 +1143,7 @@ export async function checkCustomStatusAt2000(env) {
       const cancelLobbyNote = lobbyName ? `（※開催確定したロビーは予定通り進行します）\n\n` : `\n\n`;
 
       return {
+        ...base,
         type: 'CANCEL',
         action: `${actionLabel} 中止`,
         isReady: false,
@@ -984,6 +1226,12 @@ export async function checkCustomStatusAt2000(env) {
           ? `\n\n集合をお願いします 🎮 ${attendeeIds.map((id) => `<@${id}>`).join(' ')}`
           : '';
         decisions = [{
+          targetKey: 'combined',
+          targetLabel: EXTENSION_TARGET_LABELS.combined,
+          firstMatchCount: combined.match1ActiveCount,
+          shortfall: Math.max(0, DAY_CAPACITY - combined.match1ActiveCount),
+          lateCount: 0,
+          cancelEntryIds: attendeeIds,
           type: 'CONFIRMED',
           action: `合同1卓 開催確定（${isLower ? '中初級ベース' : '上位ベース'}）`,
           isReady: true,
@@ -1007,6 +1255,12 @@ export async function checkCustomStatusAt2000(env) {
           ? `\n\n集合をお願いします 🎮 ${attendeeIds.map((id) => `<@${id}>`).join(' ')}`
           : '';
         decisions = [{
+          targetKey: 'combined',
+          targetLabel: EXTENSION_TARGET_LABELS.combined,
+          firstMatchCount: combined.bestCount ?? 0,
+          shortfall: combined.bestShortfall ?? DAY_CAPACITY,
+          lateCount: 0,
+          cancelEntryIds: attendeeIds,
           type: 'MATCH2_CONFIRMED',
           action: `合同1卓 第2戦から開催確定（${isLower ? '中初級ベース' : '上位ベース'}）`,
           isReady: true,
@@ -1042,12 +1296,23 @@ export async function checkCustomStatusAt2000(env) {
           const baseLabel = useLower ? '中初級ベース' : '上位ベース';
           const acceptKey = useLower ? 'combined_lower' : 'combined_upper';
           decisions = [{
+            targetKey: 'combined',
+            targetLabel: EXTENSION_TARGET_LABELS.combined,
+            firstMatchCount: baseCount,
+            shortfall: sf,
+            lateCount: (summary.status.high?.match2LateLines?.length ?? 0) + (summary.status.low?.match2LateLines?.length ?? 0),
+            cancelEntryIds: idsIn([
+              ...(summary.status.high?.eligibleLines || []),
+              ...(summary.status.low?.eligibleLines || []),
+            ]),
             type: 'SPECTATOR_REQUEST',
             action: `合同1卓（${baseLabel}）観戦枠への参加依頼`,
             isReady: false,
             content: `🙋 **【参加のお願い】${def.name}（${baseLabel}）**\n` +
               `現在、第1戦の出場対象は ${baseCount}/${DAY_CAPACITY}名 で、あと **${sf}名** 足りません。\n` +
               `観戦希望の方が入ってくれれば開催できます。出られそうな方は、下のボタンを押して第1戦へエントリーをお願いします🙏\n` +
+              `集まらなければ20:30に最終判定を行います。\n` +
+              extensionTargetMarker('combined') +
               (specIds.length ? `\n\n${specIds.map((id) => `<@${id}>`).join(' ')}` : ''),
             components: [{
               type: 1,
@@ -1067,6 +1332,15 @@ export async function checkCustomStatusAt2000(env) {
           if (bestCount >= 8 && totalLateCount >= 1) {
             const baseLabel = combined?.bestBase === 'lower' ? '中初級ベース' : '上位ベース';
             decisions = [{
+              targetKey: 'combined',
+              targetLabel: EXTENSION_TARGET_LABELS.combined,
+              firstMatchCount: bestCount,
+              shortfall: bestSf,
+              lateCount: totalLateCount,
+              cancelEntryIds: idsIn([
+                ...(summary.status.high?.eligibleLines || []),
+                ...(summary.status.low?.eligibleLines || []),
+              ]),
               type: 'HELP_RECRUIT',
               action: `合同1卓（${baseLabel}）助っ人募集`,
               isReady: false,
@@ -1094,6 +1368,12 @@ export async function checkCustomStatusAt2000(env) {
               ? `\n\n通知: ${allEntryIds.map((id) => `<@${id}>`).join(' ')}`
               : '';
             decisions = [{
+              targetKey: 'combined',
+              targetLabel: EXTENSION_TARGET_LABELS.combined,
+              firstMatchCount: bestCount,
+              shortfall: bestSf,
+              lateCount: totalLateCount,
+              cancelEntryIds: allEntryIds,
               type: 'CANCEL',
               action: '合同1卓 中止（厳格保護・人数未達）',
               isReady: false,
@@ -1136,8 +1416,31 @@ export async function checkCustomStatusAt2000(env) {
 
     const postChannelId = summary.channelId || channelId;
     const replyTo = summary.messageId ? { message_reference: { message_id: summary.messageId, fail_if_not_exists: false } } : {};
-    const todayJst = nowJst.toISOString().slice(0, 10);
+    const todayJst = todayJstStr;
     const skipCancel = NO_CANCEL_NOTICE_DATES.includes(todayJst);
+
+    // SPEC 48: 20:00本判定が丸ごと落ちて判定告知が無い日は、20:30最終判定が全対象を拾う
+    if (phase === 'final2030' && extensionTargets.size === 0 && !hadEarlierDecision) {
+      extensionTargets = new Set(decisions.map((d) => d.targetKey));
+      console.log('[Check2000] 20:30最終判定: 本判定の告知が無いため全対象を最終判定します');
+    }
+    // SPEC 48: 段階に応じて決定を変換する（19:30助っ人募集 / 20:00判定延長 / 20:30最終判定）
+    decisions = transformCheckDecisions(decisions, phase, {
+      def,
+      cardMessageId: summary.messageId,
+      extensionTargets,
+    });
+    if (decisions.length === 0) {
+      const reason = phase === 'pre1930'
+        ? '助っ人募集の対象なし（8〜9名で未確定の対象がない）'
+        : '判定延長の対象なし（20:00で確定・中止済み）';
+      console.log(`[Check2000] ${phaseLabel}: ${reason}のため投稿なし`);
+      return { action: 'skipped', reason };
+    }
+
+    // チャンネルの自浄: 過去のリマインド・催促を削除して最新の判定メッセージ1通に保つ
+    // （延長対象の走査は自浄前に済ませてある）
+    await cleanupOldReminderMessages(env, postChannelId);
 
     const outcomes = [];
     for (const d of decisions) {
@@ -1157,6 +1460,26 @@ export async function checkCustomStatusAt2000(env) {
       });
       outcomes.push(postOutcome(postRes, d.action));
       console.log(`[Check2000] ${d.action} を投稿しました: ${def.name}`);
+    }
+
+    // SPEC 48: 助っ人募集を新規に開始したら管理者へ通知する（DM優先、失敗時は管理者通知チャンネル）
+    const newlyStartedHelp = decisions.filter(
+      (d) => d.type === 'HELP_RECRUIT' && !extensionTargets.has(d.targetKey)
+    );
+    if (newlyStartedHelp.length > 0 && outcomes.some((o) => o.action === 'posted')) {
+      const lines = newlyStartedHelp.map((d) =>
+        `・${def.name}（${d.targetLabel}）: 現在${d.firstMatchCount}/${DAY_CAPACITY}名、あと${Math.max(1, DAY_CAPACITY - d.firstMatchCount)}名`
+      );
+      const adminContent =
+        `🙋 **カスタム助っ人募集を自動投稿しました**\n${lines.join('\n')}\n` +
+        `判定は20:30まで延長します（20:30に最終判定、集まらなければ中止）。`;
+      const dmOk = await sendDirectMessage(env.DISCORD_TOKEN, CONFIG.ADMIN_ID, adminContent)
+        .catch(() => false);
+      if (!dmOk) {
+        await notifyAdminNotice(env, 'カスタム助っ人募集を自動投稿しました', adminContent, {
+          action: `checkCustomStatus(${phaseLabel})`,
+        }).catch((e) => console.warn('[Check2000] 管理者通知に失敗:', e));
+      }
     }
 
     // 合同1卓（上位ベース）確定時、繰り上げ対象の中初級参加者へ個別DM＆定着追跡ログを記録（冪等）
@@ -1190,7 +1513,9 @@ export async function checkCustomStatusAt2000(env) {
     // 全ての決定が中止（type === 'CANCEL'）になった場合のみカード全体を締め切る。
     // SPECTATOR_REQUEST / HELP_RECRUIT 等の継続募集状態では誤クローズせず開いたまま維持する。
     const cardAction = resolveCheck2000CardAction(decisions);
-    if (cardAction === 'close' && !skipCancel && summary.messageId) {
+    // SPEC 48: 最終判定で延長対象だけが中止でも、別ロビーが開催確定済みならカード全体は閉じない
+    const suppressClose = phase === 'final2030' && hadEarlierConfirmed;
+    if (cardAction === 'close' && !suppressClose && !skipCancel && summary.messageId) {
       await closePeriodicCard(env, postChannelId, summary.messageId)
         .catch((e) => console.warn('[Check2000] 中止したカードの締め切りに失敗:', e));
     } else if (cardAction === 'redraw_confirmed' && summary.messageId && summary.message?.embeds?.[0]) {
@@ -1230,7 +1555,7 @@ export async function checkCustomStatusAt2000(env) {
     console.error('[Check2000] error:', err);
     // 20:00判定は「開催/中止」を告知する最重要処理。ここが落ちると誰にも何も届かないまま
     // 試合時刻を迎えるため、必ず管理者へ通知する（consoleはWorkersで保存されず追跡不能）
-    await notifyAdminError(env, err, { action: 'checkCustomStatusAt(20:00開催判定)' });
+    await notifyAdminError(env, err, { action: `checkCustomStatus(${phaseLabel})` });
     return { action: 'error', reason: String(err?.message || err).slice(0, 200) };
   }
 }

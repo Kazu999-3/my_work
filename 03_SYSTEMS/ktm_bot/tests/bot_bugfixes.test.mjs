@@ -8,8 +8,14 @@ import {
   resolveCheck2000CardAction,
   buildSpectatorAcceptCustomId,
   buildHelpRecruitCustomId,
+  checkCustomStatusAt1930,
   checkCustomStatusAt2000,
+  checkCustomStatusAt2030,
+  transformCheckDecisions,
+  parseExtensionTargets,
+  CHECK_2000_DUPLICATE_PHRASES,
 } from '../src/handlers/jobs/eventNotify.js';
+import { PERIODIC_CUSTOM_PIGGYBACK_JOBS } from '../src/handlers/scheduled.js';
 import {
   filterOpenPeriodicCards,
   filterStalePeriodicCards,
@@ -668,5 +674,197 @@ describe('確定バグ6: proxy_add_submit の DB 台帳同期', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+});
+
+describe('SPEC 48: 助っ人募集自動化と20:30判定延長', () => {
+  const def = { name: '土曜・実力均等カスタム', shortName: '土曜・実力均等カスタム', joinPrefix: 'join_periodic_auto', key: 'sat', emoji: '⚔️' };
+  const cancelDecision = (count, extra = {}) => ({
+    type: 'CANCEL',
+    action: '合同1卓 中止（厳格保護・人数未達）',
+    isReady: false,
+    targetKey: 'combined',
+    targetLabel: '合同1卓',
+    firstMatchCount: count,
+    shortfall: 10 - count,
+    lateCount: 0,
+    cancelEntryIds: ['111', '222'],
+    content: '🛑 **【本日の土曜・実力均等カスタムは中止です】**\n20:00時点で集まらなかった',
+    allowed_mentions: { users: ['111', '222'] },
+    ...extra,
+  });
+
+  it('19:30: 9名・途中参加なしでも助っ人募集を自動投稿対象にし、7名以下・確定済みは対象外', () => {
+    const out = transformCheckDecisions(
+      [cancelDecision(9), cancelDecision(7, { targetKey: 'low', targetLabel: '中初級帯ロビー' })],
+      'pre1930',
+      { def, cardMessageId: 'card1' }
+    );
+    assert.equal(out.length, 1);
+    assert.equal(out[0].type, 'HELP_RECRUIT');
+    assert.ok(out[0].content.includes('【助っ人募集】'));
+    assert.ok(out[0].content.includes('あと1名'));
+    assert.ok(out[0].content.includes('（判定延長対象: 合同1卓）'));
+    assert.equal(out[0].components[0].components[0].custom_id, 'join_periodic_auto:single:card1');
+    // 19:30投稿が20:00本判定の二重投稿チェックに引っかからないこと
+    assert.ok(!CHECK_2000_DUPLICATE_PHRASES.some((phrase) => out[0].content.includes(phrase)));
+  });
+
+  it('20:00: 8〜9名は中止にせず判定延長にし、7名以下は従来どおり中止', () => {
+    const extended = transformCheckDecisions([cancelDecision(8)], 'main2000', { def, cardMessageId: 'card1' });
+    assert.equal(extended[0].type, 'HELP_RECRUIT');
+    assert.ok(extended[0].content.includes('【判定延長】'));
+    assert.ok(extended[0].content.includes('20:30に最終判定'));
+    const cancelled = transformCheckDecisions([cancelDecision(7)], 'main2000', { def, cardMessageId: 'card1' });
+    assert.equal(cancelled[0].type, 'CANCEL');
+  });
+
+  it('20:00: 19:30から助っ人募集中なら人数が7名以下に減っても延長を維持する', () => {
+    const out = transformCheckDecisions([cancelDecision(6)], 'main2000', {
+      def,
+      cardMessageId: 'card1',
+      extensionTargets: new Set(['combined']),
+    });
+    assert.equal(out[0].type, 'HELP_RECRUIT');
+    assert.ok(out[0].content.includes('あと4名'));
+  });
+
+  it('20:30: 延長対象だけ再判定し、未達は中止・到達は確定、対象外ロビーは再告知しない', () => {
+    const spectator = {
+      type: 'SPECTATOR_REQUEST',
+      action: '中初級帯ロビー 観戦枠への参加依頼',
+      isReady: false,
+      targetKey: 'low',
+      targetLabel: '中初級帯ロビー',
+      firstMatchCount: 9,
+      shortfall: 1,
+      lateCount: 0,
+      cancelEntryIds: ['333'],
+      content: '🙋 **【参加のお願い】**',
+    };
+    const confirmedOtherLobby = {
+      type: 'CONFIRMED',
+      action: '上位帯ロビー 開催確定',
+      isReady: true,
+      targetKey: 'high',
+      targetLabel: '上位帯ロビー',
+      firstMatchCount: 10,
+      shortfall: 0,
+      lateCount: 0,
+      cancelEntryIds: [],
+      content: '🎉 **【本日20:00 判定: 上位帯ロビー 開催確定！】**',
+    };
+    const out = transformCheckDecisions([confirmedOtherLobby, spectator], 'final2030', {
+      def,
+      cardMessageId: 'card1',
+      extensionTargets: new Set(['low']),
+    });
+    assert.equal(out.length, 1);
+    assert.equal(out[0].type, 'CANCEL');
+    assert.ok(out[0].content.includes('20:30 最終判定'));
+    assert.deepEqual(out[0].allowed_mentions.users, ['333']);
+
+    const reached = transformCheckDecisions(
+      [{ ...confirmedOtherLobby, targetKey: 'low', targetLabel: '中初級帯ロビー' }],
+      'final2030',
+      { def, cardMessageId: 'card1', extensionTargets: new Set(['low']) }
+    );
+    assert.equal(reached[0].type, 'CONFIRMED');
+    assert.ok(reached[0].content.includes('20:30 最終判定'));
+  });
+
+  it('延長対象マーカーを直近メッセージから取り出せる', () => {
+    const since = Date.parse('2026-12-26T19:00:00+09:00');
+    const messages = [
+      { author: { bot: true }, timestamp: '2026-12-26T10:30:00.000Z', content: '【助っ人募集】（判定延長対象: 合同1卓）' },
+      { author: { bot: true }, timestamp: '2026-12-26T09:00:00.000Z', content: '（判定延長対象: 上位帯ロビー）' },
+      { author: { bot: false }, timestamp: '2026-12-26T10:35:00.000Z', content: '（判定延長対象: 中初級帯ロビー）' },
+    ];
+    assert.deepEqual([...parseExtensionTargets(messages, since)], ['combined']);
+  });
+
+  it('相乗りジョブに19:30／20:30枠があり、土日のみ発火する', () => {
+    const byJob = Object.fromEntries(PERIODIC_CUSTOM_PIGGYBACK_JOBS.map((j) => [j.job, j]));
+    assert.ok(byJob.check_1930 && byJob.check_2000 && byJob.check_2030);
+    const sat1930 = { dayOfWeek: 6, hour: 19, minute: 30 };
+    const sat2030 = { dayOfWeek: 6, hour: 20, minute: 30 };
+    const mon1930 = { dayOfWeek: 1, hour: 19, minute: 30 };
+    assert.equal(byJob.check_1930.isWindow(sat1930), true);
+    assert.equal(byJob.check_1930.isWindow(mon1930), false);
+    assert.equal(byJob.check_2030.isWindow(sat2030), true);
+    assert.equal(byJob.check_2000.isWindow(sat2030), false);
+  });
+});
+
+describe('SPEC 48: 19:30／20:30段階の統合経路', () => {
+  async function runPhaseAt(minutesBeforeStart, fn, recentMessages = []) {
+    const origFetch = globalThis.fetch;
+    const origDateNow = Date.now;
+    const calls = [];
+    const satTarget = resolveWeekendTargets().find((t) => t.dayKey === 'sat');
+    Date.now = () => Date.parse(satTarget.startAtIso) - minutesBeforeStart * 60 * 1000;
+    const satCard = {
+      id: 'sat_card_100',
+      channel_id: '1528646515533287497',
+      author: { bot: true },
+      timestamp: '2026-12-23T03:00:00.000Z',
+      embeds: [{
+        title: `⚔️ KTM 土曜・実力均等カスタム　${satTarget.label} 21:00〜`,
+        description: '募集中',
+        fields: [
+          { name: '💎 上位帯ロビー', value: '💎 最初の一人募集中！' },
+          { name: '🍀 中初級帯ロビー', value: '🍀 最初の一人募集中！' },
+        ],
+      }],
+      components: [{ type: 1, components: [{ type: 2, label: 'フル参加', custom_id: 'join_periodic_auto:full' }] }],
+    };
+    globalThis.fetch = async (url, options = {}) => {
+      const u = String(url);
+      const method = (options.method || 'GET').toUpperCase();
+      calls.push({ url: u, method, body: options.body ? JSON.parse(options.body) : null });
+      if (u.includes('/messages?limit=100')) return jsonResponse([satCard]);
+      if (u.includes('/messages?limit=')) return jsonResponse(recentMessages);
+      if (u.includes('/messages/sat_card_100')) return jsonResponse(satCard);
+      if (u.includes('/channels/1528646515533287497/messages') && method === 'POST') return jsonResponse({ id: 'msg_1' });
+      if (u.includes('/rest/v1/recruitments')) return jsonResponse([{ id: 'rec_sat_100', discord_message_id: 'sat_card_100' }]);
+      if (u.includes('/rest/v1/')) return jsonResponse([]);
+      return jsonResponse({});
+    };
+    try {
+      const result = await fn(makeEnv());
+      return { result, posts: calls.filter((c) => c.method === 'POST' && c.url.includes('/channels/1528646515533287497/messages')) };
+    } finally {
+      globalThis.fetch = origFetch;
+      Date.now = origDateNow;
+    }
+  }
+
+  it('19:30: 8〜9名の対象が無ければ何も投稿せず skipped', async () => {
+    const { result, posts } = await runPhaseAt(90, checkCustomStatusAt1930);
+    assert.equal(result.action, 'skipped');
+    assert.ok(result.reason.includes('対象なし'));
+    assert.equal(posts.length, 0);
+  });
+
+  it('20:30: 20:00で中止済みなら何も投稿せず skipped', async () => {
+    const satTarget = resolveWeekendTargets().find((t) => t.dayKey === 'sat');
+    const cancelMsg = {
+      id: 'cancel_msg_1',
+      author: { bot: true },
+      timestamp: new Date(Date.parse(satTarget.startAtIso) - 60 * 60 * 1000).toISOString(),
+      content: '🛑 **【本日の土曜・実力均等カスタムは中止です】**',
+    };
+    const { result, posts } = await runPhaseAt(30, checkCustomStatusAt2030, [cancelMsg]);
+    assert.equal(result.action, 'skipped');
+    assert.ok(result.reason.includes('対象なし'));
+    assert.equal(posts.length, 0);
+  });
+
+  it('20:30: 20:00本判定の告知が無ければ全対象を最終判定して中止を投稿する', async () => {
+    const { result, posts } = await runPhaseAt(30, checkCustomStatusAt2030);
+    assert.equal(result.action, 'posted');
+    assert.equal(posts.length, 1);
+    assert.ok(posts[0].body.content.includes('20:30 最終判定'));
+    assert.ok(posts[0].body.content.includes('中止'));
   });
 });

@@ -27,7 +27,7 @@ tags: [KTM, Bot, Discord, CloudflareWorkers, Supabase, Architecture, Design, SSo
 - **対象コミュニティ**: Discord サーバー **KTM LoL部**（`GUILD_ID: 1485636149379858567`、メンバー98名・うちゴールド以下55名）
 - **最上位KPIへの貢献**: 中初級者（ゴールド以下）の離脱防止・定着を支える **コミュニティのフロントエンド（入口・通知・点呼・募集基盤）**。
 - **主な責務**:
-  1. **週末定期カスタム運用**: 土日 21:00〜 の定期カスタム募集カード（土曜・日曜の2枚分離）の自動投稿、参加・辞退・スタイル切替・気になる通知、中間リマインド、当日 20:00 の開催可否判定と代替導線、月曜朝の自動締切。
+  1. **週末定期カスタム運用**: 土日 21:00〜 の定期カスタム募集カード（土曜・日曜の2枚分離）の自動投稿、参加・辞退・スタイル切替・気になる通知、中間リマインド、当日 19:30助っ人募集・20:00開催可否判定・20:30最終判定（SPEC 48）と代替導線、月曜朝の自動締切。
   2. **都度募集運用**: `#募集` チャンネルの入口パネル・プリセット募集・`/recruit` スマート入力・募集カード操作・満員成立時のコイン報酬連携・3時間経過の自動消灯。
   3. **オンボーディング ＆ ロール操作**: `/welcome` パネル（通知ロール・プレイスタイル6種トグル。参加登録ボタンは2026-12-24撤去）、および5分間隔の `#📝自己紹介` 監視による自動登録（登録は自己紹介自動取得に一本化）。
   4. **戦績・経済・師弟のDiscord入口**: `/stats`・`/ranking`・`/coins`・`/casino`（チップ贈呈はPortalのみ、`/tip`は2026-12-24停止）、師弟（教えて先輩）の登録・引き受け・シークレットお見合い便回答、カジノ勝敗ベット。
@@ -103,7 +103,7 @@ flowchart LR
 | | `src/handlers/buttons/adminQuickActions.js` | 管理者クイック操作（勝敗修正・MMR調整/初期化・ランク同期）、旧クイック募集（`quick_recruit:*`） |
 | | `src/handlers/buttons/recruitCard.js` | 都度募集カード操作（参加/ロール参加/見学/辞退/10人拡張/締切/削除/編集）、満員報酬・ラストワン促進・初参加案内 |
 | **定期ジョブハンドラ**<br>(`src/handlers/jobs/`) | `src/handlers/jobs/periodicCards.js` | 水曜12:00定期募集カード2枚投稿、前回カード物理削除、`closePeriodicCard()`、旧形式移行/リセット、集計読込、リマインド自浄、本文再同期 |
-| | `src/handlers/jobs/eventNotify.js` | 金19:00/土日17:00中間リマインド、土日20:00開催可否判定、合同卓繰上/見送りDM、日曜11:00翌日感想DM |
+| | `src/handlers/jobs/eventNotify.js` | 金19:00/土日17:00中間リマインド、土日19:30助っ人募集・20:00開催可否判定・20:30最終判定（SPEC 48）、合同卓繰上/見送りDM、日曜11:00翌日感想DM |
 | | `src/handlers/jobs/maintenance.js` | 開始予定（または投稿）+3時間経過の都度募集自動消灯（`cleanupStaleAdhocRecruitments`）、誤クローズ復元（`reopenAdhocRecruitment`） |
 | | `src/handlers/jobs/weeklyReports.js` | 個人週間レポート配信（2026-10-26 停止済み・冒頭即 `return`） |
 | | `src/handlers/jobs/introWatcher.js` | `#📝自己紹介` の未処理プリチェック（`checkPendingIntros`）および Portal `/api/onboarding/process-intro` 呼出 |
@@ -159,7 +159,9 @@ flowchart LR
 | **`weekly_recruit_reset`** | `resetPeriodicCards(env)` | なし（手動復旧専用） | 既存の未クローズ定期カードを全クローズし、旧形式カードから参加者を引き継いで土日カード再投稿 |
 | **`weekly_recruit_migrate`** | `migrateLegacyPeriodicCards(env)` | 旧形式（土日同居）カードのみ対象 | 手動移行専用。旧1枚カードから新2枚カードへ参加者を引き継ぎ移行 |
 | **`weekly_report`** | 前週末定期カードの Discord 側クローズ（最大4枚）＋`cleanupStaleAdhocRecruitments()` | `isClosedCard()` 済みスキップ | 週間レポート配信は停止済み。Discord `PATCH` のみで DB `recruitments.status` は未更新 |
-| **`check_2000`** | `checkCustomStatusAt2000(env)` | 土日 19:50〜21:00 JST 枠内のみ・直近30分重複防止あり | 枠外・平日は `skipped` を記録 |
+| **`check_1930`** | `checkCustomStatusAt1930(env)` | 土日 19:25〜19:55 JST 枠内のみ・直近30分重複防止あり | 8〜9名で未確定の対象のみ管理者通知＋助っ人募集を自動投稿。対象なしは `skipped`（確認完了） |
+| **`check_2000`** | `checkCustomStatusAt2000(env)` | 土日 19:50〜20:25 JST 枠内のみ・直近30分重複防止あり | 8〜9名（または助っ人募集中）は中止にせず判定延長。枠外・平日は `skipped` を記録 |
+| **`check_2030`** | `checkCustomStatusAt2030(env)` | 土日 20:25〜21:00 JST 枠内のみ・直近30分重複防止あり | 判定延長の対象だけ最終判定。対象なしは `skipped`（確認完了） |
 | **`intro_watch`** | **`watchPendingIntros(env)` のみ** | 未処理自己紹介0件時は Portal 呼出スキップ | **注意**: `event.cron === "manual"` のため **`*/5` 相乗りジョブ群は一切発火しない**（第1.5節参照） |
 | **`coach_daily`** | `runCoachDailyJob(env, { ignoreWindow: true, skipDedupe: true, recordRun: false })` | **時刻窓・当日重複を無視して即時実行** | `bot_cron_runs` は親 `handleScheduledEvent` 側で1行記録 |
 | **`pilot_digest_dm`** | `runPilotDigestDmJob(env, { ignoreWindow: true, skipDedupe: true, recordRun: false })` | **時刻窓・当日成功済・3分ロックを無視して即時実行** | `bot_cron_runs` は親 `handleScheduledEvent` 側で1行記録 |
@@ -176,7 +178,7 @@ flowchart LR
 ### 1.5 Cron 一覧（Cloudflare Free 1本統合・4枠解放 ＆ 相乗り設計）
 
 > [!IMPORTANT]
-> **2026-12-24 Cron 1本統合確定**: Cloudflare Workers Free プランの上限5本枠を空けるため、週末定期カスタム4枠（水曜12:00・金曜19:00・土日17:00・土日20:00）をすべて **`*/5 * * * *` の相乗りディスパッチャ（`PERIODIC_CUSTOM_PIGGYBACK_JOBS`）へ統合**し、`wrangler.toml` の `[triggers] crons` を **1本（残り4枠空き）** に削減した。各ジョブは JST 時刻窓＋`bot_cron_runs` 当日冪等ガード（`status=in.(running,success)` スキップ・`error` 時のみ同一10分窓内リトライ）で1回のみ実行され、`pg_cron` 保険・見張り互換の `job` 名で `bot_cron_runs` へ個別記録される。
+> **2026-12-24 Cron 1本統合確定**: Cloudflare Workers Free プランの上限5本枠を空けるため、週末定期カスタム枠（水曜12:00・金曜19:00・土日17:00・土日19:30／20:00／20:30）をすべて **`*/5 * * * *` の相乗りディスパッチャ（`PERIODIC_CUSTOM_PIGGYBACK_JOBS`）へ統合**し、`wrangler.toml` の `[triggers] crons` を **1本（残り4枠空き）** に削減した。各ジョブは JST 時刻窓＋`bot_cron_runs` 当日冪等ガード（`status=in.(running,success)` スキップ・`error` 時のみ同一10分窓内リトライ）で1回のみ実行され、`pg_cron` 保険・見張り互換の `job` 名で `bot_cron_runs` へ個別記録される。
 
 #### 本命 Cron 1本（`wrangler.toml` `[triggers] crons`）
 
@@ -184,18 +186,20 @@ flowchart LR
 | :-: | :--- | :--- | :--- | :--- |
 | ① | `*/5 * * * *` | 5分間隔 | `intro_watch`（＋相乗り群） | `#📝自己紹介` の未処理検知（未処理あり時のみ Portal `/api/onboarding/process-intro` 呼出）および下記すべての相乗りジョブ群（週末定期カスタム4枠含む）を実行（**Cloudflare ネイティブ Cron 発火時のみ**） |
 
-※ 残り4枠は将来の即時定刻トリガー用に解放済み。手動・`pg_cron` 保険からの `/trigger-scheduled?mode=weekly_recruit|event_notify|check_2000` 直接起動経路は従来どおり維持。
+※ 残り4枠は将来の即時定刻トリガー用に解放済み。手動・`pg_cron` 保険からの `/trigger-scheduled?mode=weekly_recruit|event_notify|check_1930|check_2000|check_2030` 直接起動経路は従来どおり維持。
 
 #### ① `*/5 * * * *`（`intro_watch`）への相乗りジョブ一覧（`src/handlers/scheduled.js`）
 
 > [!IMPORTANT]
-> **相乗りジョブの発火条件（`src/handlers/scheduled.js`）**: 下記相乗りジョブ群は `if (cronExpression.includes("*/5 * * * *"))` のガード配下に置かれているため、**Cloudflare ネイティブ Cron（`event.cron === "*/5 * * * *"`）から起動された場合のみ発火する**。手動キックや `pg_cron` 保険で `/trigger-scheduled?mode=intro_watch` を呼んだ場合は `event.cron === "manual"` となるため、`watchPendingIntros()` のみが実行され相乗りジョブ群は一切走らない。個別ジョブを手動実行する場合は、`weekly_recruit`・`event_notify`・`check_2000`・`coach_daily`・`pilot_digest_dm`・各 `*_dispatch`・`weekly_report` を個別 `mode` で指定すること。
+> **相乗りジョブの発火条件（`src/handlers/scheduled.js`）**: 下記相乗りジョブ群は `if (cronExpression.includes("*/5 * * * *"))` のガード配下に置かれているため、**Cloudflare ネイティブ Cron（`event.cron === "*/5 * * * *"`）から起動された場合のみ発火する**。手動キックや `pg_cron` 保険で `/trigger-scheduled?mode=intro_watch` を呼んだ場合は `event.cron === "manual"` となるため、`watchPendingIntros()` のみが実行され相乗りジョブ群は一切走らない。個別ジョブを手動実行する場合は、`weekly_recruit`・`event_notify`・`check_1930`・`check_2000`・`check_2030`・`coach_daily`・`pilot_digest_dm`・各 `*_dispatch`・`weekly_report` を個別 `mode` で指定すること。
 
 | 相乗りジョブ名 | 実行窓（JST） | 冪等制御 | 処理内容・送信先 |
 | :--- | :--- | :--- | :--- |
 | **`weekly_recruit`** | 毎週水曜 12:00〜12:09 | `bot_cron_runs` 当日 `running`/`success` 1回（`error` 時は次ティック再試行） | 前回定期カード（月曜締切/20:00中止済み含む）物理削除・DB `closed` 化・期限切れ都度募集掃除・今週の土曜/日曜カード2枚独立投稿・トピック更新・初中級仮押さえ同期（`LOWBAND_CHAT_CHANNEL_ID` 未設定時はスキップ） |
 | **`event_notify`** | 毎週金曜 19:00〜19:09<br/>毎週土日 17:00〜17:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 残り枠お知らせ投稿（土曜中初級不足時は「🎯 誘ってほしい」ロールへ週1回メンション）・旧リマインドメッセージ自浄・トピック更新 |
-| **`check_2000`** | 毎週土日 20:00〜20:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 当日分の開催可否判定（開催確定 / 第2戦確定 / 観戦枠依頼 / 助っ人急募 / 中止＋カード締切）、合同卓繰上・上の帯NG見送り個別DM、開催確定時の LoL ID 再描画 |
+| **`check_1930`** | 毎週土日 19:30〜19:39 | `bot_cron_runs` 当日 `running`/`success` 1回 | 第1戦8〜9名で未確定の対象（日曜全体／土曜ロビー別／合同卓見込み）に管理者DM通知＋助っ人募集を自動投稿（SPEC 48）。対象なしは何も投稿しない |
+| **`check_2000`** | 毎週土日 20:00〜20:09 | `bot_cron_runs` 当日 `running`/`success` 1回 | 当日分の開催可否判定（開催確定 / 第2戦確定 / 観戦枠依頼 / 判定延長＋助っ人急募 / 中止＋カード締切）、合同卓繰上・上の帯NG見送り個別DM、開催確定時の LoL ID 再描画 |
+| **`check_2030`** | 毎週土日 20:30〜20:39 | `bot_cron_runs` 当日 `running`/`success` 1回 | 判定延長・観戦依頼の対象だけ最終判定（開催確定 / 中止＋カード締切）。延長対象が無い日は何も投稿しない |
 | **`coach_daily`** | 毎日 05:20〜05:29 | `bot_cron_runs` 当日1回 | **Pilot** `GET /api/cron/soloq-coach`（`Bearer <PILOT_SECRET_TOKEN \| SUPABASE_SERVICE_ROLE_KEY \| SUPABASE_KEY \| CRON_SECRET>`、270秒タイムアウト。2026-12-24 04→05 移設済み） |
 | **`pilot_digest_dm`** | 毎日 06:00〜08:59 | 当日 `success` 済スキップ / `running` 3分ロック（失敗時は09:00まで再試行） | Pilot `GET /api/digest?date=昨日`（`x-digest-secret`）取得 → オーナー（`CONFIG.ADMIN_ID`）へDM配信 |
 | **`health_report_dispatch`** | 毎日 06:25〜06:34 | `bot_cron_runs` 当日1回 | GitHub Actions `health-report.yml` を `workflow_dispatch` 起動（30秒タイムアウト） |
@@ -381,13 +385,15 @@ flowchart LR
     Wed["水曜 12:00 JST (weekly_recruit): 未クローズ前回カード削除 -> 土日2枚独立投稿"]
     Fri["金曜 19:00 JST (event_notify): 土日残り枠お知らせ + 旧通知自浄"]
     Wknd17["土日 17:00 JST (event_notify): 当日残り枠お知らせ (土曜中初級不足時は誘ってほしい通知)"]
-    Wknd20["土日 20:00 JST (check_2000): 開催判定 (確定 / 第2戦確定 / 観戦依頼 / 助っ人 / 中止)"]
+    Wknd1930["土日 19:30 JST (check_1930): 8〜9名なら管理者通知＋助っ人募集"]
+    Wknd20["土日 20:00 JST (check_2000): 開催判定 (確定 / 第2戦確定 / 観戦依頼 / 判定延長 / 中止)"]
+    Wknd2030["土日 20:30 JST (check_2030): 延長対象の最終判定 (確定 / 中止)"]
     Sun11["日曜 11:00 JST (*/5 相乗り): 前日合同卓繰上参加者へ感想DM"]
     Mon09["月曜 09:00 JST (*/5 相乗り): 前週末カード自動締切 (Discord灰色化・ボタン無効化 / DB未更新)"]
 
-    Wed --> Fri --> Wknd17 --> Wknd20
+    Wed --> Fri --> Wknd17 --> Wknd1930 --> Wknd20 --> Wknd2030
     Wknd20 -->|"合同卓上位ベース確定時"| Sun11
-    Wknd20 --> Mon09
+    Wknd2030 --> Mon09
 ```
 
 > **月曜自動締切と水曜削除の競合（確定バグ）**: 月曜 09:00〜09:09 の相乗り枠（`src/handlers/scheduled.js` L662〜674）は Discord カードへ `🔒 [受付終了]` を付与して灰色化・ボタン無効化するだけで `recruitments.status` を `'closed'` へ更新しない。一方、翌水曜 12:00 の `closePreviousPeriodicRecruitments()`（`src/handlers/jobs/periodicCards.js` L195）は **`if (!embed || isClosedCard(m)) return false;`** で既クローズカードを除外するため、**月曜締切済み（および土日20:00中止済み）のカードは翌水曜に物理削除されない**。結果、月曜締切経由のカードはチャンネルにも残留し、DB 上も `'open'` のまま残る（第8章参照）。
@@ -580,6 +586,12 @@ sequenceDiagram
     - 日次ジョブの同一エラー継続は `bot_cron_runs` の記録で判定し、初回と7日ごとのみアラート、解消時に解消通知を1回送る。30分クールダウン（決定事項10）は日次ジョブに効かないため、この継続判定が補う。アラート経路全体への DB 依存は持ち込まない。
     - 再試行前提のジョブ（ダイジェストDM）は、最終再試行枠の失敗か設定不備でのみアラートする。生の `AbortError` ではなく意味のある文面で通知する。
     - 健康診断の DB容量注意は「85%以上／70%初超え／上限到達まで30日未満」のときだけ。70〜85%の継続日は正常扱いで、増加ペース・到達見込み・上位テーブルを本文に出す。
+
+13. **8〜9名は即中止にせず助っ人募集を自動投稿して20:30まで判定延長（2026-12-26確定・本人決定、SPEC 48）**
+    - 背景: 2026-12-26（土）9名集まっていたのに、途中参加がいないため20:00判定で中止になった。9名での開催（BOT入り等）はしない。
+    - 19:30に第1戦8〜9名で未確定の対象（日曜全体／土曜ロビー別／合同卓成立見込み）があれば、管理者へDM通知し助っ人募集を自動投稿する（手動判断を挟まない）。
+    - 20:00判定で8〜9名（または助っ人募集中）の対象は中止にせず判定延長を告知し、20:30に延長対象だけ最終判定する。7名以下は従来どおり20:00中止。
+    - 段階ごとに `bot_cron_runs` の job 名（`check_1930` / `check_2000` / `check_2030`）を分け当日冪等を維持する。19:30助っ人募集の文言は20:00判定の二重投稿チェックに含めない（含めると直近30分ガードで本判定が止まる）。
 
 ---
 

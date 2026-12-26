@@ -721,6 +721,8 @@ export async function cleanupOldReminderMessages(env, channelId) {
       const isShortfallContent =
         content.includes('残り枠のお知らせ') ||
         content.includes('助っ人をピンポイント募集中') ||
+        content.includes('【助っ人募集】') ||
+        content.includes('【判定延長】') ||
         content.includes('助っ人急募') ||
         content.includes('参加のお願い') ||
         content.includes('あと1名で開催確定') ||
