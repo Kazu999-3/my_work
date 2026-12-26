@@ -12,6 +12,14 @@ import championsSummary from '@/data/champions_summary.json';
 
 interface ChampEntry { id: string; ja: string }
 
+// SPEC 66-97: ひらがな入力でも探せるよう、照合前にカタカナへ寄せる。
+// 「リー シン」「りーしん」でも「リー・シン」に当たるよう、区切り記号と空白も落とす。
+const normalizeForSearch = (s: string): string =>
+  (s || '')
+    .replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60))
+    .replace(/[・\s-]/g, '')
+    .toLowerCase();
+
 const CHAMPIONS: ChampEntry[] = (championsSummary as any[])
   .map((c) => ({ id: String(c.id), ja: String(c.jpName || c.name || c.id) }))
   .sort((a, b) => a.ja.localeCompare(b.ja, 'ja'));
@@ -44,9 +52,11 @@ export default function ChampSelect({ value, onChange, onSelect, placeholder = '
   }, []);
 
   const filtered = useMemo(() => {
-    const term = (searchTerm || '').toLowerCase();
+    const term = normalizeForSearch(searchTerm);
     if (!term) return CHAMPIONS;
-    return CHAMPIONS.filter((c) => c.id.toLowerCase().includes(term) || c.ja.includes(searchTerm));
+    return CHAMPIONS.filter(
+      (c) => normalizeForSearch(c.id).includes(term) || normalizeForSearch(c.ja).includes(term),
+    );
   }, [searchTerm]);
 
   const handleSelect = (id: string) => {
@@ -67,16 +77,30 @@ export default function ChampSelect({ value, onChange, onSelect, placeholder = '
         type="text"
         value={searchTerm}
         onChange={(e) => {
-          const v = e.target.value;
-          setSearchTerm(v);
-          const matched = CHAMPIONS.find((c) => c.id.toLowerCase() === v.toLowerCase() || c.ja === v);
-          onChange(matched?.id || v);
+          // SPEC 66-97: 入力途中では確定しない。候補を選んだとき（handleSelect）だけ
+          // onChange / onSelect を呼ぶ。選ばずに閉じると表示は現在の選択に戻る。
+          setSearchTerm(e.target.value);
           setIsOpen(true);
         }}
-        onFocus={() => setIsOpen(true)}
+        onFocus={(e) => {
+          setIsOpen(true);
+          // 今の名前を全選択しておくと、そのまま打てば新しい検索語に置き換わる
+          e.currentTarget.select();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setIsOpen(false);
+        }}
         placeholder={placeholder}
         className={`w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 rounded-xl p-3 text-zinc-100 placeholder-zinc-500 outline-none transition-colors ${className}`}
       />
+      {isOpen && filtered.length === 0 && (
+        <div className="absolute z-50 w-full mt-2 bg-zinc-900 border border-zinc-700 rounded-xl shadow-xl p-3 text-xs text-zinc-300">
+          <p className="font-bold text-zinc-100">見つかりません</p>
+          <p className="text-zinc-400 mt-0.5">
+            「{searchTerm}」に合うチャンピオンはいません。名前の一部だけ、またはひらがな・カタカナで試してください。
+          </p>
+        </div>
+      )}
       {isOpen && filtered.length > 0 && (
         <div className="absolute z-50 w-full mt-2 bg-zinc-900 border border-zinc-700 rounded-xl shadow-xl max-h-60 overflow-y-auto">
           {filtered.map((c) => (

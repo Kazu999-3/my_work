@@ -72,7 +72,14 @@ export default function PregameBriefClient() {
 
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
-  const [detectMessage, setDetectMessage] = useState<string | null>(null);
+  // SPEC 66 #68: ライブ検出の結果（成功・未検出・失敗理由）を画面に残して表示する。
+  // 以前は detectMessage に入れるだけで画面に出していなかった。
+  type DetectState = {
+    kind: 'live' | 'not-in-game' | 'error' | 'unregistered';
+    title: string;
+    detail?: string;
+  };
+  const [detectState, setDetectState] = useState<DetectState | null>(null);
   // SPEC 35: 自動検出ポーリング（30秒間隔・未検出時のみ・タブ非表示時停止）
   const [pollingEnabled, setPollingEnabled] = useState(true);
   const [isTabHidden, setIsTabHidden] = useState(false);
@@ -236,16 +243,19 @@ export default function PregameBriefClient() {
     const idToScan = (targetRiotId ?? riotId).trim();
     if (!idToScan || !idToScan.includes('#')) {
       setIsLiveActive(false);
-      setDetectMessage(null);
-      setRiotIdError('Riot IDが未登録です。下の入力欄に「名前#タグ」を入力して保存してください。');
-      riotIdInputRef.current?.focus();
+      setDetectState({
+        kind: 'unregistered',
+        title: 'Riot IDが未登録のため、進行中の試合を自動で見つけられません',
+        detail: 'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今はサンプル対面を表示しています。',
+      });
       return;
     }
 
     setAutoDetecting(true);
     autoDetectingRef.current = true;
-    setDetectMessage(null);
     setRiotIdError(null);
+    // 取得そのものの失敗か、取得後の反映失敗かを区別して理由を出す
+    let scanPhase: 'fetch' | 'apply' = 'fetch';
 
     try {
       const res = await fetch('/api/admin/live-match', {
@@ -254,12 +264,30 @@ export default function PregameBriefClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ riotId: idToScan }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'スキャンに失敗しました');
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        // APIが返した理由をそのまま平易に示す（推測で理由を足さない）
+        const reason = data?.error || `サーバーがエラーを返しました（HTTP ${res.status}）`;
+        setIsLiveActive(false);
+        setDetectState({
+          kind: 'error',
+          title:
+            res.status === 404
+              ? '登録したRiot IDの検索に失敗しました'
+              : '試合情報を取得できませんでした',
+          detail: `${reason} Riot IDが合っているか確認し、時間をおいて「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。`,
+        });
+        return;
+      }
+      scanPhase = 'apply';
 
       if (data.isGameActive && data.allParticipants) {
         setIsLiveActive(true);
-        setDetectMessage('🔴 進行中ライブマッチを検出・自動反映しました');
+        setDetectState({
+          kind: 'live',
+          title: '進行中の試合を見つけました',
+          detail: '対面と各レーンの顔ぶれを自動で反映しています。',
+        });
 
         // 自分と対面JGのセット
         if (data.myChampionName) setMyChamp(data.myChampionName);
@@ -308,17 +336,40 @@ export default function PregameBriefClient() {
             enemySup: assigned.enemy.SUP,
           },
         });
-      } else {
+      } else if (data.isGameActive) {
+        // 試合はあるが参加者情報が無い場合（理由はこれ以上区別できない）
         setIsLiveActive(false);
-        setDetectMessage(
-          data.isPreMatch
-            ? '現在試合外のため未検出です（手動またはサンプル表示中）'
-            : 'ライブ試合が見つかりませんでした（手動またはサンプル表示中）'
-        );
+        setDetectState({
+          kind: 'error',
+          title: '試合は見つかりましたが、参加者の情報を取得できませんでした',
+          detail: '少し待って「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。',
+        });
+      } else if (data.isPreMatch) {
+        setIsLiveActive(false);
+        setDetectState({
+          kind: 'not-in-game',
+          title: '進行中の試合は見つかりませんでした',
+          detail: 'まだ試合が始まっていない可能性があります。試合が始まってから「再検出」を押してください（自動検出が有効な間は、試合開始後に自動で切り替わります）。今はサンプル対面を表示しています。',
+        });
+      } else {
+        // 直近履歴が無い・履歴の読み込み失敗など、APIの説明文をそのまま出す
+        setIsLiveActive(false);
+        setDetectState({
+          kind: 'not-in-game',
+          title: '進行中の試合を検出できませんでした',
+          detail: `${data.message || '理由の詳細は取得できませんでした。'} Riot IDが合っているか確認し、試合開始後に「再検出」を押してください。今はサンプル対面を表示しています。`,
+        });
       }
     } catch (e: any) {
       setIsLiveActive(false);
-      setDetectMessage(`未検出（取得エラー: ${e.message}）`);
+      setDetectState({
+        kind: 'error',
+        title:
+          scanPhase === 'fetch'
+            ? '試合情報を取得できませんでした（通信エラー）'
+            : '取得した試合情報を画面に反映できませんでした',
+        detail: `${e?.message || '不明なエラー'}。通信環境を確認して「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。`,
+      });
     } finally {
       setAutoDetecting(false);
       autoDetectingRef.current = false;
@@ -420,6 +471,35 @@ export default function PregameBriefClient() {
     return getRelatedIntelArticles(myChamp, enemyChamp);
   }, [myChamp, enemyChamp]);
 
+  // SPEC 66 #68: 未登録時は検出を試みていないため、表示用に理由を補う
+  // （URLで対面指定済みの場合は手動選択済みとみなし、未登録の案内は出さない）
+  const displayDetectState =
+    detectState ??
+    (riotIdLoaded && !riotId && !hasUrlMatchup
+      ? {
+          kind: 'unregistered' as const,
+          title: 'Riot IDが未登録のため、進行中の試合を自動で見つけられません',
+          detail:
+            'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今はサンプル対面を表示しています。',
+        }
+      : null);
+
+  const openRiotIdSettings = () => {
+    const el = document.getElementById('pregame-riot-id-settings') as HTMLDetailsElement | null;
+    if (el) el.open = true;
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => riotIdInputRef.current?.focus(), 350);
+  };
+
+  const openManualEditor = () => {
+    setShowManualEditor(true);
+    window.setTimeout(() => {
+      document
+        .getElementById('pregame-manual-editor')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-16 selection:bg-amber-950/350/20">
       {/* 🚀 ファーストビュー最優先: 操作バー（SPEC 53: ダークテーマ統一・重複サンプル警告1本化） */}
@@ -499,6 +579,73 @@ export default function PregameBriefClient() {
       </div>
 
       <main className="max-w-4xl mx-auto p-3 sm:p-5 space-y-4">
+        {/* SPEC 66 #68: ライブ検出の結果と、次にやることへの導線 */}
+        {displayDetectState && (
+          <section
+            role={displayDetectState.kind === 'error' ? 'alert' : 'status'}
+            className={`rounded-2xl p-3 sm:p-3.5 border text-xs space-y-2 ${
+              displayDetectState.kind === 'live'
+                ? 'bg-emerald-950/40 border-emerald-700/60'
+                : displayDetectState.kind === 'error'
+                ? 'bg-rose-950/40 border-rose-700/60'
+                : 'bg-amber-950/40 border-amber-700/60'
+            }`}
+          >
+            <p className="font-black text-zinc-100 flex items-center gap-1.5">
+              {displayDetectState.kind === 'live' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              )}
+              <span>{displayDetectState.title}</span>
+              {lastCheckedAt && displayDetectState.kind !== 'unregistered' && (
+                <span className="text-[10px] font-bold text-zinc-400">（最終確認 {lastCheckedAt}）</span>
+              )}
+            </p>
+            {displayDetectState.detail && displayDetectState.kind !== 'live' && (
+              <p className="text-[11px] text-zinc-300 leading-relaxed">{displayDetectState.detail}</p>
+            )}
+            {displayDetectState.kind !== 'live' && (
+              <div className="flex flex-wrap gap-1.5">
+                {displayDetectState.kind === 'unregistered' ? (
+                  <button
+                    type="button"
+                    onClick={openRiotIdSettings}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition cursor-pointer"
+                  >
+                    Riot IDを登録する
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => runLiveMatchScan()}
+                      disabled={autoDetecting}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition cursor-pointer disabled:opacity-50"
+                    >
+                      {autoDetecting ? '検出中...' : '再検出'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openRiotIdSettings}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-700 transition cursor-pointer"
+                    >
+                      Riot IDを確認する
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={openManualEditor}
+                  className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-700 transition cursor-pointer"
+                >
+                  手動で選ぶ
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* SPEC 54: 役割分担（30秒版/詳細版）＋読む順ガイド＋サンプル説明 */}
         <section className="rounded-2xl p-3 sm:p-3.5 bg-zinc-900/80 border border-zinc-800 space-y-1.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -518,7 +665,7 @@ export default function PregameBriefClient() {
               入力は不要です。Riot ID登録済みのため進行中の試合を自動で見つけ、未検出の間は前回の対面・レーン顔ぶれを表示します（直したい時だけ右上の「手動設定」）。
             </p>
           )}
-          {!isLiveActive && (
+          {!isLiveActive && (hasUrlMatchup || !displayDetectState) && (
             <p className="text-[11px] text-zinc-400">
               {hasUrlMatchup
                 ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれはサンプル構成のため、必要に応じて右上の「手動設定」で変更できます。`
@@ -556,7 +703,7 @@ export default function PregameBriefClient() {
 
         {/* 手動設定パネル（折りたたみドロワー） */}
         {showManualEditor && (
-          <section className="bg-zinc-900 rounded-2xl p-4 border border-amber-500/40 shadow-xs space-y-4 animate-in fade-in duration-150">
+          <section id="pregame-manual-editor" className="bg-zinc-900 rounded-2xl p-4 border border-amber-500/40 shadow-xs space-y-4 animate-in fade-in duration-150">
             <div className="flex items-center justify-between border-b border-stone-100 pb-2">
               <h2 className="text-xs font-black text-amber-200 flex items-center gap-1.5">
                 <SlidersHorizontal className="w-4 h-4 text-amber-500" />
@@ -1034,6 +1181,7 @@ export default function PregameBriefClient() {
 
         {/* SPEC 54: Riot ID 入力欄を本文下の折りたたみへ配置（未登録時のみ既定で開く） */}
         <details
+          id="pregame-riot-id-settings"
           open={riotIdLoaded && !riotId}
           className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs ${
             riotIdLoaded && !riotId

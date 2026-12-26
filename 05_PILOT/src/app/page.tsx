@@ -284,9 +284,10 @@ function PilotApp() {
 
       {/* 📥 戦術取込通知トースト */}
       {ingestNotice && (
-        <div className="fixed top-16 right-4 z-50 bg-amber-500 text-zinc-950 px-4 py-2.5 rounded-xl font-black text-xs shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200">
-          <Check size={16} className="stroke-[3]" />
-          <span>{ingestNotice}</span>
+        <div role="status" className="fixed top-16 right-4 z-50 max-w-[calc(100%-2rem)] bg-amber-500 text-zinc-950 px-4 py-2.5 rounded-xl font-black text-xs shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200">
+          <Check size={16} className="stroke-[3] shrink-0" />
+          <span className="break-words">{ingestNotice}</span>
+          <button type="button" onClick={() => setIngestNotice(null)} aria-label="通知を閉じる" className="shrink-0 px-2 py-1 rounded-lg border border-zinc-950/30 text-xs font-black cursor-pointer">閉じる</button>
         </div>
       )}
 
@@ -297,7 +298,7 @@ function PilotApp() {
         defaultChampion={selectedDetail?.id || ""}
         onSaved={() => {
           setIngestNotice("✅ 戦術データの取り込みが完了しました。");
-          setTimeout(() => setIngestNotice(null), 3500);
+          setTimeout(() => setIngestNotice(null), 8000);
           router.refresh();
         }}
       />

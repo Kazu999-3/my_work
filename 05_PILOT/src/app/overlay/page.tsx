@@ -74,8 +74,42 @@ export default function OverlayPage() {
   const [compact, setCompact] = useState<boolean>(false);
   const [showSamplePreview, setShowSamplePreview] = useState<boolean>(false);
   const [nextRule, setNextRule] = useState<NextMatchRule | null>(null);
+  // SPEC 66 #150: 位置＝対面パネル（右上スタック）の置き場所、サイズ＝HUD全体の拡大率。
+  // 以前は state を変えるだけで表示に反映されていなかった。選択は次回表示用に保存する。
   const [hudPosition, setHudPosition] = useState<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'>('top-right');
   const [hudScale, setHudScale] = useState<0.85 | 1 | 1.15>(1);
+  useEffect(() => {
+    try {
+      const savedPosition = localStorage.getItem('pilot_overlay_position');
+      if (
+        savedPosition === 'top-right' ||
+        savedPosition === 'top-left' ||
+        savedPosition === 'bottom-right' ||
+        savedPosition === 'bottom-left'
+      ) {
+        setHudPosition(savedPosition);
+      }
+      const savedScale = Number(localStorage.getItem('pilot_overlay_scale'));
+      if (savedScale === 0.85 || savedScale === 1 || savedScale === 1.15) {
+        setHudScale(savedScale);
+      }
+    } catch {}
+  }, []);
+  const changeHudPosition = () => {
+    const next =
+      hudPosition === 'top-right' ? 'top-left' : hudPosition === 'top-left' ? 'bottom-left' : hudPosition === 'bottom-left' ? 'bottom-right' : 'top-right';
+    setHudPosition(next);
+    try {
+      localStorage.setItem('pilot_overlay_position', next);
+    } catch {}
+  };
+  const changeHudScale = () => {
+    const next = hudScale === 1 ? 1.15 : hudScale === 1.15 ? 0.85 : 1;
+    setHudScale(next);
+    try {
+      localStorage.setItem('pilot_overlay_scale', String(next));
+    } catch {}
+  };
   const [missionLedger, setMissionLedger] = useState<{
     mission?: { metric: string; target: number; action_rule?: string | null } | null;
     stats?: { total: number; achieved: number } | null;
@@ -378,8 +412,25 @@ export default function OverlayPage() {
       })
     : null;
 
+  // 対面パネルの置き場所（位置ボタンで四隅を巡回）。左上に置く場合は
+  // レーン主導権パネルを右上へ逃がして重なりを避ける。
+  const habitPanelCornerClass =
+    hudPosition === 'top-right'
+      ? 'top-4 right-4'
+      : hudPosition === 'top-left'
+      ? 'top-4 left-4'
+      : hudPosition === 'bottom-left'
+      ? 'bottom-4 left-4'
+      : 'bottom-4 right-4';
+  const prioPanelSideClass = hudPosition === 'top-left' ? 'right-4' : 'left-4';
+
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans p-4 pointer-events-none">
+    <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
+      {/* サイズボタンはこの全体を拡大・縮小する */}
+      <div
+        className="absolute inset-0 p-4 transition-transform duration-200"
+        style={{ transform: `scale(${hudScale})`, transformOrigin: 'center center' }}
+      >
       {/* 画面上部: リアルタイムタクティカルバー（Hextech Slate & Glass HUD） */}
       <div className="mx-auto flex flex-col items-center">
         <div className="flex w-fit items-center gap-4 rounded-full border border-cyan-500/30 bg-slate-950/80 px-5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/20 backdrop-blur-md">
@@ -473,23 +524,23 @@ export default function OverlayPage() {
             );
           })()}
 
-          {/* 位置・サイズ調整 */}
-          <div className="flex items-center gap-1 pl-2 border-l border-cyan-500/20 text-[10px] font-bold">
+          {/* 位置・サイズ調整（親が pointer-events-none のため、ここだけ押せるようにする） */}
+          <div className="flex items-center gap-1 pl-2 border-l border-cyan-500/20 text-[10px] font-bold pointer-events-auto">
             <button
               type="button"
-              onClick={() => setHudPosition((p) => (p === 'top-right' ? 'top-left' : p === 'top-left' ? 'bottom-left' : p === 'bottom-left' ? 'bottom-right' : 'top-right'))}
+              onClick={changeHudPosition}
               className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
-              title="表示位置を切り替え"
+              title="対面パネルの表示位置を切り替え（右上→左上→左下→右下）"
             >
               位置:{hudPosition === 'top-right' ? '右上' : hudPosition === 'top-left' ? '左上' : hudPosition === 'bottom-left' ? '左下' : '右下'}
             </button>
             <button
               type="button"
-              onClick={() => setHudScale((s) => (s === 1 ? 1.15 : s === 1.15 ? 0.85 : 1))}
+              onClick={changeHudScale}
               className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
-              title="文字サイズを切り替え"
+              title="HUD全体の大きさを切り替え（中→大→小）"
             >
-              {hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
+              大きさ:{hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
             </button>
           </div>
         </div>
@@ -550,7 +601,7 @@ export default function OverlayPage() {
 
       {/* 画面左上: 全レーン主導権 ＆ パワースパイク HUD */}
       {prioReport && (
-        <div className="absolute top-4 left-4 space-y-2 pointer-events-auto w-64">
+        <div className={`absolute top-4 ${prioPanelSideClass} space-y-2 pointer-events-auto w-64`}>
           <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-2">
             <div className="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 text-xs font-black text-slate-200">
               <span className="flex items-center gap-1.5 text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
@@ -602,8 +653,8 @@ export default function OverlayPage() {
         </div>
       )}
 
-      {/* 画面右上: 対面の癖 (Habit Radar) ＆ 戦術タイマー */}
-      <div className="absolute top-4 right-4 space-y-2 pointer-events-auto">
+      {/* 対面の癖 (Habit Radar) ＆ 戦術タイマー（位置ボタンで四隅へ移動） */}
+      <div className={`absolute ${habitPanelCornerClass} space-y-2 pointer-events-auto`}>
         {compact ? (
           /* 🚀 コンパクト・ミニモード（極小ピル型常駐表示） */
           <div
@@ -960,6 +1011,7 @@ export default function OverlayPage() {
             />
           );
         })()}
+      </div>
       </div>
     </div>
   );

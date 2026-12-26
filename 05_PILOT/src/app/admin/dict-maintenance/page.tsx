@@ -46,9 +46,9 @@ function DictMaintenanceContent() {
   const [loadSuccess, setLoadSuccess] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // SPEC 66-27: 失敗通知は自動で消さず、閉じるまで残す
   const showError = (msg: string) => {
     setSaveError(msg);
-    setTimeout(() => setSaveError(null), 9000);
   };
 
   // データState
@@ -60,7 +60,15 @@ function DictMaintenanceContent() {
   const [countersText, setCountersText] = useState("");
   const [mustBanText, setMustBanText] = useState("");
   const [revisions, setRevisions] = useState<any[]>([]);
-  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
+  // SPEC 66 (273): タブごとに「保存済みの内容」を持つ。1つのタブを保存しても、
+  // 別タブの未保存変更が保存済み扱いになったり、再読み込みで消えたりしないようにするため
+  const [savedGlobal, setSavedGlobal] = useState<{ title: string; strategy: string } | null>(null);
+  const [savedRoles, setSavedRoles] = useState<string[] | null>(null);
+  const [savedFacts, setSavedFacts] = useState<{
+    strengths: string; weaknesses: string; counters: string; mustBan: string;
+  } | null>(null);
+  // 復元後に画面へ取り直せなかった場合、教本タブを未保存扱いにして知らせるための印
+  const [globalStale, setGlobalStale] = useState(false);
 
   // プレビュー切り替え
   const [activeTab, setActiveTab] = useState<"global" | "roles" | "facts" | "history">("global");
@@ -107,17 +115,15 @@ function DictMaintenanceContent() {
         setCountersText(nextCounters);
         setMustBanText(nextMustBan);
         setRevisions(d.revisions || []);
-        setSavedSnapshot(
-          JSON.stringify({
-            roles: nextRoles,
-            globalTitle: nextTitle,
-            globalStrategy: nextStrategy,
-            strengthsText: nextStrengths,
-            weaknessesText: nextWeaknesses,
-            countersText: nextCounters,
-            mustBanText: nextMustBan,
-          })
-        );
+        setSavedGlobal({ title: nextTitle, strategy: nextStrategy });
+        setSavedRoles(nextRoles);
+        setSavedFacts({
+          strengths: nextStrengths,
+          weaknesses: nextWeaknesses,
+          counters: nextCounters,
+          mustBan: nextMustBan,
+        });
+        setGlobalStale(false);
         setLoadSuccess(true);
       } else {
         setLoadError(userErrorMessage(resData?.error || `データの読み込みに失敗しました（詳細コード: HTTP ${res.status}）`, "教本データの読み込み"));
@@ -130,6 +136,39 @@ function DictMaintenanceContent() {
     }
   };
 
+  // 改定履歴だけ取り直す（編集中の他タブの内容は上書きしない）
+  const refreshRevisions = async (champId: string) => {
+    try {
+      const res = await fetch(`/api/admin/dict-maintenance?champion=${encodeURIComponent(champId)}`);
+      const resData = await res.json();
+      if (res.ok && resData.success && resData.data) {
+        setRevisions(resData.data.revisions || []);
+      }
+    } catch {
+      // 履歴の再取得に失敗しても、保存自体は済んでいるので何もしない
+    }
+  };
+
+  // 教本タブだけサーバーの内容に合わせる（復元後用。ほかのタブの未保存変更は残す）
+  const reloadGlobalOnly = async (champId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/admin/dict-maintenance?champion=${encodeURIComponent(champId)}`);
+      const resData = await res.json();
+      if (!(res.ok && resData.success && resData.data)) return false;
+      const d = resData.data;
+      const nextTitle = d.globalGuide ? (d.globalGuide.title || `${champId} 基本戦略・トレンド`) : `${champId} 基本戦略・トレンド`;
+      const nextStrategy = d.globalGuide ? (d.globalGuide.strategy || "") : "";
+      setGlobalTitle(nextTitle);
+      setGlobalStrategy(nextStrategy);
+      setSavedGlobal({ title: nextTitle, strategy: nextStrategy });
+      setRevisions(d.revisions || []);
+      setGlobalStale(false);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   useEffect(() => {
     if (selectedChampId) {
       loadChampionData(selectedChampId);
@@ -137,16 +176,23 @@ function DictMaintenanceContent() {
   }, [selectedChampId]);
 
   const canSave = !loading && loadSuccess && !loadError;
-  const currentSnapshot = JSON.stringify({
-    roles,
-    globalTitle,
-    globalStrategy,
-    strengthsText,
-    weaknessesText,
-    countersText,
-    mustBanText,
-  });
-  const isDirty = loadSuccess && savedSnapshot !== "" && currentSnapshot !== savedSnapshot;
+  const globalDirty =
+    globalStale ||
+    (savedGlobal !== null && (globalTitle !== savedGlobal.title || globalStrategy !== savedGlobal.strategy));
+  const rolesDirty = savedRoles !== null && JSON.stringify(roles) !== JSON.stringify(savedRoles);
+  const factsDirty =
+    savedFacts !== null &&
+    (strengthsText !== savedFacts.strengths ||
+      weaknessesText !== savedFacts.weaknesses ||
+      countersText !== savedFacts.counters ||
+      mustBanText !== savedFacts.mustBan);
+  const dirtyTabLabels = [
+    globalDirty ? "統合マスター教本" : null,
+    rolesDirty ? "所属レーン" : null,
+    factsDirty ? "強み・弱み・BAN" : null,
+  ].filter((x): x is string => x !== null);
+  const isDirty = dirtyTabLabels.length > 0;
+  const dirtySummary = dirtyTabLabels.join("、");
 
   useEffect(() => {
     if (!isDirty) return;
@@ -181,17 +227,23 @@ function DictMaintenanceContent() {
   // レーン保存
   const handleSaveRoles = async () => {
     if (!canSave) return;
+    const rolesToSave = [...roles];
     try {
       const res = await fetch("/api/champions/roles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ champion: currentChamp.id, roles }),
+        body: JSON.stringify({ champion: currentChamp.id, roles: rolesToSave }),
       });
       const data = await res.json();
       if (data.success) {
-        setSavedSnapshot(currentSnapshot);
+        // 所属レーン分だけ保存済みにする（他タブの未保存変更は未保存のまま残す）
+        setSavedRoles(rolesToSave);
         setSaveError(null);
-        setSaveSuccess("所属レーンを正常に保存しました");
+        setSaveSuccess(
+          globalDirty || factsDirty
+            ? "所属レーンを保存しました（ほかのタブに未保存の変更が残っています）"
+            : "所属レーンを正常に保存しました"
+        );
         setTimeout(() => setSaveSuccess(null), 3000);
       } else {
         showError(userErrorMessage(data.error || "保存に失敗しました", "保存"));
@@ -204,6 +256,9 @@ function DictMaintenanceContent() {
   // 統合マスター教本の保存
   const handleSaveGlobalGuide = async () => {
     if (!canSave) return;
+    // タイトルが空のときサーバー側で付く既定名に合わせる
+    const titleToSave = globalTitle || `${currentChamp.id} 基本戦略・トレンド`;
+    const strategyToSave = globalStrategy;
     try {
       const res = await fetch("/api/admin/dict-maintenance", {
         method: "POST",
@@ -211,16 +266,25 @@ function DictMaintenanceContent() {
         body: JSON.stringify({
           action: "save_global",
           champion: currentChamp.id,
-          title: globalTitle,
-          strategy: globalStrategy,
+          title: titleToSave,
+          strategy: strategyToSave,
         }),
       });
       const data = await res.json();
       if (data.success) {
+        // 教本分だけ保存済みにする。全体を読み直すと他タブの未保存変更が消えるため、
+        // 改定履歴だけ取り直す。保存中に打ち足した分は未保存のまま残る
+        setSavedGlobal({ title: titleToSave, strategy: strategyToSave });
+        setGlobalStale(false);
+        setGlobalTitle((prev) => (prev === globalTitle ? titleToSave : prev));
         setSaveError(null);
-        setSaveSuccess("👑 統合マスター教本を保存しました（改定履歴も作成済みです）");
+        setSaveSuccess(
+          rolesDirty || factsDirty
+            ? "👑 統合マスター教本を保存しました（ほかのタブに未保存の変更が残っています）"
+            : "👑 統合マスター教本を保存しました（改定履歴も作成済みです）"
+        );
         setTimeout(() => setSaveSuccess(null), 3500);
-        loadChampionData(currentChamp.id);
+        refreshRevisions(currentChamp.id);
       } else {
         showError(userErrorMessage(data.error || "保存に失敗しました", "保存"));
       }
@@ -232,6 +296,12 @@ function DictMaintenanceContent() {
   // 基本戦術情報の保存
   const handleSaveFacts = async () => {
     if (!canSave) return;
+    const factsToSave = {
+      strengths: strengthsText,
+      weaknesses: weaknessesText,
+      counters: countersText,
+      mustBan: mustBanText,
+    };
     try {
       const parseLines = (t: string) => t.split("\n").map((s) => s.trim()).filter(Boolean);
       const res = await fetch("/api/admin/dict-maintenance", {
@@ -248,9 +318,14 @@ function DictMaintenanceContent() {
       });
       const data = await res.json();
       if (data.success) {
-        setSavedSnapshot(currentSnapshot);
+        // 強み・弱み・BAN分だけ保存済みにする（他タブの未保存変更は未保存のまま残す）
+        setSavedFacts(factsToSave);
         setSaveError(null);
-        setSaveSuccess("基本戦術情報を正常保存しました");
+        setSaveSuccess(
+          globalDirty || rolesDirty
+            ? "基本戦術情報を保存しました（ほかのタブに未保存の変更が残っています）"
+            : "基本戦術情報を正常保存しました"
+        );
         setTimeout(() => setSaveSuccess(null), 3000);
       } else {
         showError(userErrorMessage(data.error || "保存に失敗しました", "保存"));
@@ -263,7 +338,13 @@ function DictMaintenanceContent() {
   // ロールバック
   const handleRollback = async (revId: number) => {
     if (!canSave) return;
-    if (!confirm("過去バージョンに復元しますか？（現在の内容は上書きされます）")) return;
+    if (
+      !confirm(
+        globalDirty
+          ? "統合マスター教本に未保存の変更があります。過去バージョンに復元すると、その未保存の変更は上書きされて消えます。復元しますか？（ほかのタブの未保存変更は残ります）"
+          : "過去バージョンに復元しますか？（統合マスター教本の現在の内容は上書きされます。ほかのタブの未保存変更は残ります）"
+      )
+    ) return;
     try {
       const res = await fetch("/api/admin/dict-maintenance", {
         method: "POST",
@@ -276,10 +357,16 @@ function DictMaintenanceContent() {
       });
       const data = await res.json();
       if (data.success) {
-        setSaveError(null);
-        setSaveSuccess("過去バージョンへ復元しました");
-        setTimeout(() => setSaveSuccess(null), 3000);
-        loadChampionData(currentChamp.id);
+        // 教本タブだけ取り直し、他タブの未保存変更は残す
+        const reloaded = await reloadGlobalOnly(currentChamp.id);
+        if (reloaded) {
+          setSaveError(null);
+          setSaveSuccess("過去バージョンへ復元しました");
+          setTimeout(() => setSaveSuccess(null), 3000);
+        } else {
+          setGlobalStale(true);
+          showError("復元はできましたが、画面への取り直しに失敗しました。ほかのタブの未保存変更を保存してから、ページを再読み込みしてください。");
+        }
       } else {
         showError(userErrorMessage(data.error || "復元に失敗しました", "過去バージョンへの復元"));
       }
@@ -298,7 +385,7 @@ function DictMaintenanceContent() {
             <Link
               href={`/?c=${encodeURIComponent(currentChamp.id)}`}
               onClick={(e) => {
-                if (isDirty && !confirm("未保存の変更があります。保存せずに辞典メインへ戻りますか？（編集内容は破棄されます）")) {
+                if (isDirty && !confirm(`未保存の変更があります（${dirtySummary}）。保存せずに辞典メインへ戻りますか？（編集内容は破棄されます）`)) {
                   e.preventDefault();
                 }
               }}
@@ -336,7 +423,7 @@ function DictMaintenanceContent() {
                     if (c.id.toLowerCase() === currentChamp.id.toLowerCase()) return;
                     if (
                       isDirty &&
-                      !confirm(`未保存の変更があります。保存せずに ${c.jpName} へ切り替えますか？（現在の編集内容は破棄されます）`)
+                      !confirm(`未保存の変更があります（${dirtySummary}）。保存せずに ${c.jpName} へ切り替えますか？（現在の編集内容は破棄されます）`)
                     ) {
                       return;
                     }
@@ -386,13 +473,13 @@ function DictMaintenanceContent() {
             <div className="flex items-center gap-2">
               {isDirty && (
                 <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black">
-                  ● 未保存の変更あり
+                  ● 未保存: {dirtySummary}
                 </span>
               )}
               <Link
                 href={`/?c=${encodeURIComponent(currentChamp.id)}`}
                 onClick={(e) => {
-                  if (isDirty && !confirm("未保存の変更があります。保存せずに辞典画面へ移動しますか？（編集内容は破棄されます）")) {
+                  if (isDirty && !confirm(`未保存の変更があります（${dirtySummary}）。保存せずに辞典画面へ移動しますか？（編集内容は破棄されます）`)) {
                     e.preventDefault();
                   }
                 }}
@@ -426,7 +513,15 @@ function DictMaintenanceContent() {
               </div>
               <button
                 type="button"
-                onClick={() => loadChampionData(currentChamp.id)}
+                onClick={() => {
+                  if (
+                    isDirty &&
+                    !confirm(`未保存の変更があります（${dirtySummary}）。読み込み直すと編集内容は破棄されます。読み込み直しますか？`)
+                  ) {
+                    return;
+                  }
+                  loadChampionData(currentChamp.id);
+                }}
                 className="px-3 py-2.5.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-black shrink-0 cursor-pointer min-h-[44px] inline-flex items-center justify-center"
               >
                 再試行
@@ -445,7 +540,14 @@ function DictMaintenanceContent() {
           {/* エラー通知バナー */}
           {saveError && (
             <div className="p-4 rounded-xl bg-rose-950/60 text-rose-300 border border-rose-500/40 text-sm font-bold flex items-center gap-2 animate-in fade-in">
-              <span>⚠️ {saveError}</span>
+              <span className="flex-1">⚠️ {saveError}</span>
+              <button
+                type="button"
+                onClick={() => setSaveError(null)}
+                className="shrink-0 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-900/60 cursor-pointer min-h-[44px]"
+              >
+                閉じる
+              </button>
             </div>
           )}
 
@@ -461,6 +563,17 @@ function DictMaintenanceContent() {
             >
               <Crown size={14} />
               <span>👑 統合マスター教本 ({globalStrategy.length.toLocaleString()}文字)</span>
+              {globalDirty && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] font-black ${
+                    activeTab === "global"
+                      ? "bg-zinc-950/20 text-zinc-950"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  }`}
+                >
+                  ● 未保存
+                </span>
+              )}
             </button>
 
             <button
@@ -473,6 +586,17 @@ function DictMaintenanceContent() {
             >
               <Wrench size={14} />
               <span>🛠️ 所属レーン設定</span>
+              {rolesDirty && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] font-black ${
+                    activeTab === "roles"
+                      ? "bg-zinc-950/20 text-zinc-950"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  }`}
+                >
+                  ● 未保存
+                </span>
+              )}
             </button>
 
             <button
@@ -485,6 +609,17 @@ function DictMaintenanceContent() {
             >
               <BookOpen size={14} />
               <span>📋 強み・弱み・BAN</span>
+              {factsDirty && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] font-black ${
+                    activeTab === "facts"
+                      ? "bg-zinc-950/20 text-zinc-950"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  }`}
+                >
+                  ● 未保存
+                </span>
+              )}
             </button>
 
             <button
@@ -499,6 +634,12 @@ function DictMaintenanceContent() {
               <span>📜 改定履歴 ({revisions.length}件)</span>
             </button>
           </div>
+
+          {isDirty && (
+            <p className="text-sm text-amber-300">
+              ● 未保存のタブ: {dirtySummary}。タブを切り替えても内容は消えませんが、タブごとの保存ボタンを押すまで反映されません。
+            </p>
+          )}
 
           {/* タブ 1: 👑 統合戦術マスター教本 (enemy=GLOBAL) */}
           {activeTab === "global" && (

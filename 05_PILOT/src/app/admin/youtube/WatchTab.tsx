@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Plus, RefreshCw, ExternalLink, CheckCircle2, AlertTriangle, Power, Trash2, Radar, Inbox } from 'lucide-react';
 
 interface WatchItem {
@@ -54,9 +54,20 @@ export default function WatchTab({ kind }: { kind: 'channel' | 'playlist' }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
+  // SPEC 66 #27: 失敗は自動で消さず「閉じる」まで残す。成功だけ一定時間で消す。
+  const messageTimerRef = useRef<number | null>(null);
   const showMessage = (text: string, type: 'success' | 'error') => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
     setMessage({ text, type });
-    setTimeout(() => setMessage(null), 6000);
+    if (type === 'success') {
+      messageTimerRef.current = window.setTimeout(() => setMessage(null), 6000);
+    }
+  };
+  const closeMessage = () => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
+    setMessage(null);
   };
 
   const load = useCallback(async () => {
@@ -101,7 +112,8 @@ export default function WatchTab({ kind }: { kind: 'channel' | 'playlist' }) {
           message.type === 'success' ? 'bg-emerald-950/30 border-emerald-800/60 text-emerald-400' : 'bg-rose-950/30 border-rose-800/60 text-rose-400'
         }`}>
           {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-          {message.text}
+          <span className="break-words">{message.text}</span>
+          <button type="button" onClick={closeMessage} aria-label="通知を閉じる" className="ml-auto shrink-0 px-2 py-1 rounded-lg border border-current/30 text-xs font-bold opacity-80 hover:opacity-100 cursor-pointer">閉じる</button>
         </div>
       )}
 

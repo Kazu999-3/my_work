@@ -17,7 +17,7 @@ type TabKey = 'blueprint' | 'postgame' | 'analyzer';
 
 // 試合の流れ（前 → 後 → スタッツ）の順に並べる
 const TABS: { key: TabKey; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: 'blueprint', label: '試合前', Icon: Swords },
+  { key: 'blueprint', label: '詳しい対面対策', Icon: Swords },
   { key: 'postgame', label: '試合後', Icon: TrendingUp },
   { key: 'analyzer', label: '成績の分析', Icon: BarChart3 },
 ];
@@ -136,7 +136,7 @@ function CoachPageContent() {
               <span className="text-zinc-400">へ。</span>
             </p>
             <ul className="text-xs text-zinc-400 mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <li>① 試合前：対面対策と初動プラン</li>
+              <li>① 詳しい対面対策：対面対策と初動プラン</li>
               <li>② 試合後：自動振り返りと今の課題</li>
               <li>③ 成績の分析：直近の成績と目標ランクの差</li>
             </ul>
@@ -175,9 +175,9 @@ function CoachPageContent() {
         </div>
 
         <PageGuide
-          purpose="試合の前・後・成績をまとめて見る画面です。上の3つの切り替え（試合前／試合後／成績の分析）で内容が変わります。"
+          purpose="試合の前・後・成績をまとめて見る画面です。上の3つの切り替え（詳しい対面対策／試合後／成績の分析）で内容が変わります。"
           items={[
-            { label: '試合前', desc: '相手を選ぶと、対策の結論と初めの動きが出ます' },
+            { label: '詳しい対面対策', desc: '相手を選ぶと、対策の結論と初めの動きが出ます' },
             { label: '試合後', desc: '直近の試合の振り返りと、今の課題' },
             { label: '成績の分析', desc: '勝率や弱点の傾向と、目標ランクとの差' },
           ]}
@@ -209,12 +209,12 @@ function CoachPageContent() {
           </div>
         </div>
 
-        {/* タブ 1: 試合前（SPEC 53 / 54: 読む順ガイド＋詳細版/30秒版の役割分担＋定番対面を入力欄直下へ） */}
+        {/* タブ 1: 詳しい対面対策（SPEC 53 / 54: 読む順ガイド＋詳細版/30秒版の役割分担＋定番対面を入力欄直下へ） */}
         {activeTab === 'blueprint' && (
           <div className="space-y-4">
             <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
               <span>
-                <strong className="text-amber-300">読む順：</strong>① 対面を選ぶ → ② 結論3点を確認 → ③ 疑問はAIコーチへ質問（試合前の詳細版）
+                <strong className="text-amber-300">読む順：</strong>① 対面を選ぶ → ② 結論3点を確認 → ③ 疑問はAIコーチへ質問
               </span>
               <Link
                 href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
@@ -224,6 +224,22 @@ function CoachPageContent() {
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
+
+            {/* SPEC 66-90: 初期表示の見本対面を自分の選択と誤認しないよう帯で示す。
+                自分で対面（自キャラ／相手／定番対面）を選ぶと isSampleView が false になり消える */}
+            {isSampleView && (
+              <div
+                role="status"
+                className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border-2 border-amber-500/60 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+              >
+                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-zinc-950 font-black shrink-0">
+                  見本表示中
+                </span>
+                <span className="text-amber-200">
+                  これは見本の対面です。あなたの試合・選択ではありません。下の欄で自分のキャラと相手を選ぶと、選んだ対面の対策に切り替わります。
+                </span>
+              </div>
+            )}
 
             {/* 対面設計図カード（マッチアップ選択が最上部・定番対面は入力欄直下へ） */}
             <MatchupBlueprintCard

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Target, Sparkles, RefreshCw, Layers, CheckCircle2, AlertCircle, Compass, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface ChampionItem {
@@ -52,9 +52,20 @@ export default function ChampionScoutPanel() {
   const [batchLoading, setBatchLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
+  // SPEC 66 #27: 失敗は自動で消さず「閉じる」まで残す。成功だけ一定時間で消す。
+  const messageTimerRef = useRef<number | null>(null);
   const showMsg = (text: string, ok: boolean) => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
     setMessage({ text, ok });
-    setTimeout(() => setMessage(null), 6000);
+    if (ok) {
+      messageTimerRef.current = window.setTimeout(() => setMessage(null), 6000);
+    }
+  };
+  const closeMessage = () => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
+    setMessage(null);
   };
 
   const fetchData = useCallback(async () => {
@@ -212,8 +223,9 @@ export default function ChampionScoutPanel() {
               : 'bg-rose-950/40 text-rose-300 border-rose-500/40'
           }`}
         >
-          {message.ok ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-          <span>{message.text}</span>
+          {message.ok ? <CheckCircle2 size={15} className="shrink-0" /> : <AlertCircle size={15} className="shrink-0" />}
+          <span className="break-words">{message.text}</span>
+          <button type="button" onClick={closeMessage} aria-label="通知を閉じる" className="ml-auto shrink-0 px-2 py-1 rounded-lg border border-current/30 text-xs font-bold opacity-80 hover:opacity-100 cursor-pointer">閉じる</button>
         </div>
       )}
 

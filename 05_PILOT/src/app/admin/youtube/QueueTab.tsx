@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   Search, Plus, RefreshCw, RotateCcw, ExternalLink, CheckCircle2, AlertTriangle,
@@ -99,9 +99,20 @@ export default function QueueTab() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error'; link?: { url: string; label: string } } | null>(null);
 
+  // SPEC 66 #27: 失敗は自動で消さず「閉じる」まで残す。成功だけ一定時間で消す。
+  const messageTimerRef = useRef<number | null>(null);
   const showMessage = (text: string, type: 'success' | 'error', link?: { url: string; label: string }) => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
     setMessage({ text, type, link });
-    setTimeout(() => setMessage(null), 8000);
+    if (type === 'success') {
+      messageTimerRef.current = window.setTimeout(() => setMessage(null), 8000);
+    }
+  };
+  const closeMessage = () => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
+    setMessage(null);
   };
 
   const buildQuery = useCallback((offset: number, meta: boolean) => {
@@ -257,6 +268,7 @@ export default function QueueTab() {
               {message.link.label}
             </a>
           )}
+          <button type="button" onClick={closeMessage} aria-label="通知を閉じる" className="shrink-0 px-2 py-1 rounded-lg border border-current/30 text-xs font-bold opacity-80 hover:opacity-100 cursor-pointer">閉じる</button>
         </div>
       )}
 

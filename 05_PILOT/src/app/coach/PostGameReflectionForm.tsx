@@ -144,7 +144,7 @@ export default function PostGameReflectionForm({ matchId, champion, enemyChampio
           <label className="block space-y-1">
             <span className="text-[11px] font-bold text-stone-300">
               対面メモ{enemyChampion ? `（vs ${enemyChampion}）` : ''}
-              <span className="text-[10px] font-normal text-stone-500 ml-1">保存すると対面メモ帳に追記され、次に当たった時の試合前タブに出ます</span>
+              <span className="text-[10px] font-normal text-stone-500 ml-1">保存すると対面メモ帳に追記され、次に当たった時の詳しい対面対策タブに出ます</span>
             </span>
             <input
               type="text"

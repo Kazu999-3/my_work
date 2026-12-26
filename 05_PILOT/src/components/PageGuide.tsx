@@ -1,10 +1,13 @@
 'use client';
 
-import React from 'react';
-import { Compass } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { ChevronDown, Compass } from 'lucide-react';
 
 // SPEC 64: 初めての人向けページ案内。
 // 「この画面でできること」「どこに何があるか（読む順）」「用語メモ」を共通表示する。
+// SPEC 66-17: 初回は展開し、以降は画面ごとに開閉を localStorage で記憶する。
+// 見出し行を押せばいつでも開閉できる。
 export interface PageGuideItem {
   label: string;
   desc: string;
@@ -22,7 +25,10 @@ interface PageGuideProps {
   items: PageGuideItem[];
   /** カタカナ・専門用語の短い意味（折りたたみ表示） */
   terms?: PageGuideTerm[];
-  /** true のとき案内全体を折りたたむ（試合前の要点など、すぐ本文を見たい画面用） */
+  /**
+   * true の画面（試合前の要点など、すぐ本文を見たい画面）は初回も畳んだ状態で出す。
+   * どちらでも、開閉した状態は画面ごとに記憶され、次回はその状態で表示される。
+   */
   collapsible?: boolean;
   className?: string;
 }
@@ -63,33 +69,57 @@ function GuideBody({ items, terms }: { items: PageGuideItem[]; terms?: PageGuide
 }
 
 export default function PageGuide({ purpose, items, terms, collapsible, className }: PageGuideProps) {
+  const pathname = usePathname();
+  const storageKey = `pilot_page_guide_open:${pathname || 'unknown'}`;
+  // null = 記憶した状態をまだ読んでいない（読み込むまでは見出し行だけ出す）
+  const [open, setOpen] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(storageKey);
+    } catch {
+      // localStorage が使えない環境では初回表示の扱いにする
+    }
+    if (saved === 'open') setOpen(true);
+    else if (saved === 'closed') setOpen(false);
+    else setOpen(!collapsible);
+  }, [storageKey, collapsible]);
+
+  const toggle = () => {
+    const next = !(open ?? !collapsible);
+    setOpen(next);
+    try {
+      window.localStorage.setItem(storageKey, next ? 'open' : 'closed');
+    } catch {
+      // 保存できなくても今回の開閉は効かせる
+    }
+  };
+
+  const isOpen = open === true;
   const boxClass =
     'rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-3 ' + (className || '');
-  if (collapsible) {
-    return (
-      <details className={boxClass} aria-label="この画面の案内">
-        <summary className="cursor-pointer flex items-start gap-2 text-xs text-zinc-200 py-0.5">
-          <Compass className="w-4 h-4 shrink-0 text-amber-400 mt-px" />
-          <span>
-            <strong className="font-black">この画面でできること：</strong>
-            {purpose}
-            <span className="text-zinc-500">（押すと「どこに何があるか」が開きます）</span>
-          </span>
-        </summary>
-        <GuideBody items={items} terms={terms} />
-      </details>
-    );
-  }
   return (
     <section className={boxClass} aria-label="この画面の案内">
-      <p className="flex items-start gap-2 text-xs text-zinc-200">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={isOpen}
+        className="w-full flex items-start gap-2 text-left text-xs text-zinc-200 cursor-pointer"
+      >
         <Compass className="w-4 h-4 shrink-0 text-amber-400 mt-px" />
-        <span>
+        <span className="min-w-0 flex-1">
           <strong className="font-black">この画面でできること：</strong>
           {purpose}
+          <span className="text-zinc-500">
+            {isOpen ? '（押すと案内を畳みます）' : '（押すと「どこに何があるか」が開きます）'}
+          </span>
         </span>
-      </p>
-      <GuideBody items={items} terms={terms} />
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 text-zinc-400 mt-px transition-transform ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {isOpen && <GuideBody items={items} terms={terms} />}
     </section>
   );
 }

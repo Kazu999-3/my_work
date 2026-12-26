@@ -182,9 +182,21 @@ function DictHealthDashboardContent() {
     fetchHealth();
   }, []);
 
+  // SPEC 66 #27: 失敗は自動で消さず「閉じる」まで残す。成功だけ一定時間で消す。
+  // 前の成功タイマーが後から出た失敗を消さないよう、表示のたびにタイマーを止める。
+  const messageTimerRef = useRef<number | null>(null);
   const showMessage = (text: string, type: 'success' | 'error') => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
     setMessage({ text, type });
-    setTimeout(() => setMessage(null), 7000);
+    if (type === 'success') {
+      messageTimerRef.current = window.setTimeout(() => setMessage(null), 7000);
+    }
+  };
+  const closeMessage = () => {
+    if (messageTimerRef.current !== null) window.clearTimeout(messageTimerRef.current);
+    messageTimerRef.current = null;
+    setMessage(null);
   };
 
   const handleVerify = async (champion: string, action: 'verify' | 'unverify' | 'enqueue_update') => {
@@ -376,8 +388,9 @@ function DictHealthDashboardContent() {
                 : 'bg-rose-950/80 border-rose-700/60 text-rose-300'
             }`}
           >
-            {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
-            {message.text}
+            {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+            <span className="break-words">{message.text}</span>
+            <button type="button" onClick={closeMessage} aria-label="通知を閉じる" className="ml-auto shrink-0 px-2 py-1 rounded-lg border border-current/30 text-xs font-bold opacity-80 hover:opacity-100 cursor-pointer">閉じる</button>
           </div>
         )}
 

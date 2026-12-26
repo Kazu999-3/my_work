@@ -115,8 +115,8 @@ export default function OnboardingWizardModal({
 
   return (
     <div className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-3xl bg-zinc-900 border border-amber-500/40 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/70">
+      <div className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-3xl bg-zinc-900 border border-amber-500/40 shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 shrink-0 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/70">
           <div className="flex items-center gap-2">
             <Crown className="w-5 h-5 text-amber-400" />
             <span className="text-sm font-black text-white">KTM PILOT 初期セットアップ（1分）</span>
@@ -134,7 +134,7 @@ export default function OnboardingWizardModal({
           </div>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-5 space-y-5 overflow-y-auto">
           {step === 1 && (
             <form onSubmit={handleStep1Next} className="space-y-4">
               <div className="space-y-1">
@@ -260,32 +260,49 @@ export default function OnboardingWizardModal({
                   <span>③ 準備完了！毎試合の基本サイクル</span>
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  日常で使うのは上部の4画面だけです。まずは試合前30秒試合前の要点を確認してみましょう。
+                  日常で使うのは上部の4画面だけです。迷ったら、この早見表のとおりに開いてください。
                 </p>
               </div>
 
+              {/* SPEC 66-2: 日常4画面の使い分け早見表（名称は現行ナビ名称に合わせる） */}
               <div className="grid grid-cols-1 gap-2 text-xs">
-                <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <div>
-                    <strong className="text-white">試合前: 「試合前の要点」</strong>
-                    <span className="text-zinc-400"> — 対面要点・初動ルート・ガンク先を30秒で確認</span>
+                {[
+                  {
+                    when: 'キャラのことを調べたいとき',
+                    screen: 'チャンピオン辞典',
+                    can: 'キャラの性能・装備・苦手な相手を調べる',
+                  },
+                  {
+                    when: '試合直前・ローディング中',
+                    screen: '試合前の要点',
+                    can: '対面の要点・初動ルート・ガンク先を30秒で確認する',
+                  },
+                  {
+                    when: '対策を詳しく見たいとき・試合後',
+                    screen: '試合の対策と振り返り（コーチ）',
+                    can: '詳しい対面対策・試合後の振り返り・成績の分析を見る',
+                  },
+                  {
+                    when: '自分の持ちキャラを見直したいとき',
+                    screen: 'よく使うキャラ',
+                    can: 'よく使うキャラの苦手な相手と対策を一覧で見る',
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.screen}
+                    className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-start gap-2.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-px" />
+                    <div className="min-w-0">
+                      <span className="text-zinc-400">{row.when} → </span>
+                      <strong className="text-white">「{row.screen}」</strong>
+                      <div className="text-zinc-400 mt-0.5">{row.can}</div>
+                    </div>
                   </div>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <div>
-                    <strong className="text-white">試合後: 「コーチ」</strong>
-                    <span className="text-zinc-400"> — 自動振り返りと次戦ルールを1タップ設定</span>
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <div>
-                    <strong className="text-white">ショートカット: Ctrl + K</strong>
-                    <span className="text-zinc-400"> — どの画面からでもチャンプ・対面へ0ms移動</span>
-                  </div>
-                </div>
+                ))}
+                <p className="text-[11px] text-zinc-500 px-1">
+                  ショートカット：Ctrl + K で、どの画面からでもチャンピオン・対面へすぐ移動できます。
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
