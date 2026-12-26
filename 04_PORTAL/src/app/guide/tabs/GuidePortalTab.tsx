@@ -97,10 +97,9 @@ export default function GuidePortalTab() {
                 <Sparkles size={13} className="text-primary-600" />
                 主な機能
               </div>
-              <p>・希望レーン（Main/Sub/NG）・希望レーンの強さ・格上との対面の変更</p>
-              <p>・🎁 <strong>デイリーログインボーナス</strong>（毎日アクセスでコインGET）</p>
+              <p>・希望レーン（Main/Sub/NG）・希望レーンの強さ・格上との対面の変更（変更時に自動保存）</p>
               <p>・ロール勝率 ＆ 得意チャンプ戦績の統合カルテ表示</p>
-              <p>・他プレイヤーへの感謝コイン送金（チップ機能）</p>
+              <p>・他プレイヤーへの感謝のコイン贈呈はカジノ画面から</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">
@@ -126,7 +125,7 @@ export default function GuidePortalTab() {
             </div>
             <h3 className="text-base font-black text-foreground">チーム分けバランサー</h3>
             <p className="text-muted text-xs leading-relaxed">
-              MMRや希望ロールをもとに実力差を最小化する公平な5v5チーム分けを自動生成。ワンクリックで全員のOP.GG一括コピーやカスタムリンク生成が可能です。
+              MMRや希望ロールをもとに実力差を最小化する公平な5v5チーム分けを自動生成。結果はワンクリックでテキストコピーしてDiscordへ貼れます。
             </p>
             <div className="bg-background rounded-2xl p-3.5 border border-border/80 text-xs text-foreground-subtle space-y-1.5">
               <div className="font-bold text-foreground-soft flex items-center gap-1.5 text-[11px]">
@@ -134,8 +133,8 @@ export default function GuidePortalTab() {
                 主な機能
               </div>
               <p>・🎲 <strong>お祭りロールランダム</strong>: 10人のロールをランダムにシャッフルしつつチーム間MMRを拮抗させる新機能</p>
-              <p>・ワンクリックで全員の<strong>OP.GG一括コピー</strong>＆カスタムリンク生成</p>
-              <p>・確定した対戦カードはポータルトップの<strong>スタジアムビュー</strong>にリアルタイム掲示</p>
+              <p>・チーム分け結果をワンクリックで<strong>テキストコピー</strong>（Discord貼付用）</p>
+              <p>・確定した対戦カードはバランサー画面の<strong>観戦スタジアムビュー</strong>に掲示</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">
@@ -171,7 +170,8 @@ export default function GuidePortalTab() {
               <p>・🎟️ <strong className="text-foreground-soft">週末メガ宝くじ</strong>（日曜22時抽選！ジャックポット総取り）</p>
               <p>・🥠 <strong className="text-foreground-soft">闇のスクラッチくじ</strong>（その場で即削り！最大3,000🪙当選）</p>
               <p>・💎 <strong className="text-foreground-soft">全損保険チケット</strong>（勝敗予想ハズレ時に50%キャッシュバック）</p>
-              <p>・⚔️ <strong className="text-foreground-soft">勝利ボーナス激闘チケット</strong>（カスタム勝利時+600ptへ爆増）</p>
+              <p>・⚔️ <strong className="text-foreground-soft">勝利ボーナス激闘チケット</strong>（カスタム勝利時のボーナスが合計+600コインへ増量）</p>
+              <p>・🪙 <strong className="text-foreground-soft">コイン長者番付</strong>は勝敗予想タブの下部に表示（順位表ではありません）</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">
@@ -195,18 +195,17 @@ export default function GuidePortalTab() {
                 統計・データ
               </span>
             </div>
-            <h3 className="text-base font-black text-foreground">チーム相性 ＆ デュオ勝率シミュレーター</h3>
+            <h3 className="text-base font-black text-foreground">デュオ相性ランキング</h3>
             <p className="text-muted text-xs leading-relaxed">
-              過去の全カスタム戦績から、誰と組んだときに最も勝率が高いか（シナジー）、逆に敵になった時の勝率（ライバル関係）をグラフィカルに分析します。
+              過去の全カスタム戦績から、誰と組んだときに最も勝率が高いか（デュオ相性）を分析します。
             </p>
             <div className="bg-background rounded-2xl p-3.5 border border-border/80 text-xs text-foreground-subtle space-y-1.5">
               <div className="font-bold text-foreground-soft flex items-center gap-1.5 text-[11px]">
                 <HeartHandshake size={13} className="text-primary-600" />
                 見どころ
               </div>
-              <p>・2人を選んで共闘勝率を即座にシミュレーション</p>
-              <p>・3〜5人のグループ相性ランキング</p>
-              <p>・個人の「宿敵＆カモ」プレイヤー分析</p>
+              <p>・最低試合数・プレイヤーで絞り込めるデュオ相性ランキング</p>
+              <p>・名前をクリックするとその人の選手カルテへ移動</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">
@@ -232,31 +231,31 @@ export default function GuidePortalTab() {
             </div>
             <h3 className="text-base font-black text-foreground">リーダーボード ＆ チャンピオン・メタ統計</h3>
             <p className="text-muted text-xs leading-relaxed">
-              勝率・MMRランキング、ロール別勝率、コイン長者番付に加え、サーバー内の流行チャンピオン勝率と各プレイヤーの使用実績を一覧できます。
+              ロール別順位・メンバー名簿・デュオ相性・メタ統計・レーン別勝率の5タブで、サーバー内の戦績を一覧できます。コイン長者番付はカジノの勝敗予想タブ下部にあります。
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-1">
               <div className="bg-background rounded-2xl p-3 border border-border/80 text-xs text-foreground-subtle space-y-1">
                 <div className="font-bold text-foreground flex items-center gap-1 text-[11px]">
-                  <span>👑</span> 総合順位表
+                  <span>👑</span> ロール別順位
                 </div>
                 <p className="text-[11px] text-muted">
-                  勝率・MMR・総試合数・連勝記録で競う公式ランキング。
+                  レーンごとのMMR・勝率・試合数で競う公式ランキング。
                 </p>
               </div>
               <div className="bg-background rounded-2xl p-3 border border-border/80 text-xs text-foreground-subtle space-y-1">
                 <div className="font-bold text-foreground flex items-center gap-1 text-[11px]">
-                  <span>🪙</span> コイン長者番付
+                  <span>🪙</span> コイン長者番付（カジノ）
                 </div>
                 <p className="text-[11px] text-muted">
-                  予想ベットや日々の活動で貯めたKTMコイン資産TOP一覧。
+                  順位表ではなく、カジノの勝敗予想タブ下部に表示されるコイン資産TOP一覧。
                 </p>
               </div>
               <div className="bg-background rounded-2xl p-3 border border-border/80 text-xs text-foreground-subtle space-y-1">
                 <div className="font-bold text-foreground flex items-center gap-1 text-[11px]">
-                  <span>🛡️</span> ロール別覇者
+                  <span>🛡️</span> レーン別勝率
                 </div>
                 <p className="text-[11px] text-muted">
-                  TOP / JG / MID / ADC / SUP 各レーンの勝率トップを抽出。
+                  TOP / JG / MID / ADC / SUP 各レーンの勝率・試合数・MMRを一覧。
                 </p>
               </div>
               <div className="bg-background rounded-2xl p-3 border border-border/80 text-xs text-foreground-subtle space-y-1">
@@ -281,7 +280,7 @@ export default function GuidePortalTab() {
 
         {/* 2026-10-16: 「月刊KTMスポーツ速報」はユーザー判断でポータルから外した（Discordの試合結果の号外欄は継続） */}
 
-        {/* 7. 師弟マッチングハブ */}
+        {/* 7. 教えて先輩ハブ */}
         <div id="portal-mentorship" className="bg-surface rounded-3xl p-6 border border-border shadow-xs flex flex-col justify-between hover:border-primary-edge transition-all group col-span-1 md:col-span-2 scroll-mt-20">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -293,10 +292,10 @@ export default function GuidePortalTab() {
               </span>
             </div>
             <h3 className="text-base md:text-lg font-black text-foreground">
-              師弟マッチングハブ（Discord内完結登録 ＆ AI仲人・お見合い便）
+              教えて先輩ハブ（Discord内完結登録 ＆ AI仲人・お見合い便）
             </h3>
             <p className="text-muted text-xs leading-relaxed">
-              教えたい師匠（Mentor）と学びたい弟子（Pupil）を繋ぐ公式掲示板です。Discordの <code>#🎒-教えて先輩-相談募集</code> チャンネルの常設ボタンからワンタップで即座にエントリー可能！AI相性分析（70%以上で自動推薦）、運営からのお見合い便、ワンポチ指導引き受け（+300🪙）を完備しています。
+              教えたい先輩と学びたい後輩を繋ぐ公式掲示板です。Discordの <code>#🎒-教えて先輩-相談募集</code> チャンネルの常設ボタンからワンタップで即座にエントリー可能！AI相性分析（70%以上で自動推薦）、運営からのお見合い便、ワンポチ指導引き受け（+300🪙）を完備しています。
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div className="bg-background rounded-2xl p-3 border border-border/80 text-xs text-foreground-subtle space-y-1">
@@ -320,18 +319,18 @@ export default function GuidePortalTab() {
                   <span>🤝</span> ワンポチ指導引き受け (初めて組む相手なら+300🪙)
                 </div>
                 <p className="text-[11px] text-muted">
-                  弟子カードの「師匠を引き受ける」ボタンを押すだけで、先輩登録がなくても即座にペア成立＆専用スレッド自動開設。
+                  後輩カードの「相談に乗る」ボタンを押すだけで、先輩登録がなくても即座にペア成立＆専用スレッド自動開設。
                 </p>
               </div>
             </div>
 
             <div className="p-3 bg-primary-50/70 rounded-2xl border border-primary-edge-soft/80 text-xs text-foreground-soft space-y-1 mt-3">
               <div className="font-black text-primary-950 flex items-center gap-1.5 text-[11px]">
-                <span>📜</span> 師弟の心得（ポジティブ指導文化）
+                <span>📜</span> 先輩・後輩の心得（ポジティブ指導文化）
               </div>
               <p className="text-[11px] text-foreground-subtle leading-relaxed font-medium">
-                ・<strong>師匠:</strong> ダメ出しではなく良い所を褒める／1試合の課題は1つに絞る／優しく理由を伝える<br />
-                ・<strong>弟子:</strong> 感謝を伝える／分からない事は遠慮なく質問する／1つずつ意識して実践する
+                ・<strong>先輩:</strong> ダメ出しではなく良い所を褒める／1試合の課題は1つに絞る／優しく理由を伝える<br />
+                ・<strong>後輩:</strong> 感謝を伝える／分からない事は遠慮なく質問する／1つずつ意識して実践する
               </p>
             </div>
           </div>
@@ -343,7 +342,7 @@ export default function GuidePortalTab() {
               href="/mentorship"
               className="text-xs font-black text-primary-700 hover:text-primary-900 flex items-center gap-1 group-hover:translate-x-1 transition"
             >
-              師弟ハブへ移動 <ArrowRight size={13} />
+              教えて先輩ハブへ移動 <ArrowRight size={13} />
             </Link>
           </div>
         </div>
@@ -361,8 +360,9 @@ export default function GuidePortalTab() {
           </div>
           <h3 className="text-base font-black text-foreground">MMR（KTMカスタムレート）の見方</h3>
           <p className="text-muted text-xs leading-relaxed">
-            MMRは<strong>KTMカスタムの成績だけ</strong>で動く独自レートです。ソロQのランクとは別物で、
-            全員1200からスタートします。<strong>レーンごとに別々</strong>に管理されるので、
+            MMRは<strong>KTMカスタムの成績だけ</strong>で動く独自レートです。ソロQのランクとは別物ですが、
+            初期値は申告・取得した最高ランクから推定して決まります（未ランクの基準は1200。
+            第1希望レーンはそのまま、第2希望は-80、それ以外は-120から開始）。<strong>レーンごとに別々</strong>に管理されるので、
             JGとTOPで違う数字を持ちます。カルテに出る「総合MMR」は、実際にプレイしたレーンの試合数で
             重み付けした平均です。
           </p>
@@ -371,8 +371,8 @@ export default function GuidePortalTab() {
             <div className="font-bold text-foreground-soft text-xs">🔢 勝敗でどれだけ動くか</div>
             <ul className="text-xs text-foreground-subtle space-y-1.5 list-disc list-inside leading-relaxed">
               <li><strong>勝利で +18 / 敗北で -20</strong> が基本。ここから下の補正が乗ります。</li>
-              <li><strong>格差補正（最大 ±15）</strong>: 対面が自分より強いほど、勝ったときの上がり幅が大きくなります。格下に勝っても上がり幅は小さめです。</li>
-              <li><strong>KDAボーナス（最大 +15）</strong>: (キル+アシスト)÷デス が 2.0 を超えた分だけ加点。サポートは +0.8 の補正付き。</li>
+              <li><strong>格差補正（格上相手で最大+15／格下相手で最大-10）</strong>: 対面が自分より強いほど、勝ったときの上がり幅が大きくなります。格下に勝っても上がり幅は小さめです。</li>
+              <li><strong>KDAボーナス（最大 +15）</strong>: (キル+アシスト)÷デス が「同じロール・同じ勝敗の基準KDA」を超えた分だけ加点します（基準はロールと勝敗で異なります）。</li>
               <li><strong>プレースメント（×1.5）</strong>: <strong>そのレーンで5戦未満</strong>のあいだは変動が1.5倍になり、早く適正レートへ寄ります。慣れないレーンを試したときに大きく動くのはこのためです。</li>
               <li><strong>高勝率の抑制</strong>: 通算勝率が60%を超えると、上がり幅が最大8ポイント抑えられます。</li>
               <li>1試合の変動幅は <strong>勝利 +50 / 敗北 -40</strong> が上限（プレースメント中は +70 / -60）。敗北時は必ず3ポイント以上下がります。</li>
@@ -405,7 +405,7 @@ export default function GuidePortalTab() {
             </div>
             <p className="text-[11px] text-muted-strong leading-relaxed">
               各ティアはさらに IV → III → II → I の4段階に分かれます（例: GOLD IV は1350、GOLD I は1460から）。
-              開始時の1200は SILVER IV にあたります。
+              未ランク基準の1200は SILVER IV にあたります（初期値は最高ランクで前後します）。
             </p>
           </div>
 
@@ -439,7 +439,7 @@ export default function GuidePortalTab() {
             </div>
             <h3 className="text-base font-black text-foreground">お祭りピック ＆ 大会ドラフト</h3>
             <p className="text-muted text-xs leading-relaxed">
-              全50種類の特殊縛りテーマ（例: ノクサス軍団、全員タンク、青髪縛り等）をワンタップで反映。Lolalytics実測統計（通常 vs オフメタ枠）に基づく公平なプール絞り込みが可能です。
+              全19種類の特殊縛りテーマ（例: デマーシア vs ノクサス、ヨードル軍団、超回復・ゾンビシールド合戦等）をワンタップで反映し、ピック候補プールを絞り込めます。
             </p>
             <div className="bg-background rounded-2xl p-3.5 border border-border/80 text-xs text-foreground-subtle space-y-1.5">
               <div className="font-bold text-foreground-soft flex items-center gap-1.5 text-[11px]">
@@ -448,8 +448,8 @@ export default function GuidePortalTab() {
               </div>
               <p>・🎲 <strong>お祭り縛りテーマ抽選ルーレット</strong>（ランダムでテーマ即決定）</p>
               <p>・「このテーマのみ残す」ボタンで対象外チャンプを一発全除外</p>
-              <p>・Lolalytics過去30日実測統計準拠の通常 vs オフメタ枠自動分類</p>
-              <p>・トーナメント形式でのドラフト指名モーダル ＆ 画像書き出し</p>
+              <p>・地域・ロール・クラス別の候補一覧とクリック除外（❌）</p>
+              <p>・大会式5v5ドラフトと、候補プールの1枚プレビュー・設定共有</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">
@@ -486,7 +486,7 @@ export default function GuidePortalTab() {
               <p>・📊 <strong>プレイヤー別リアルタイム戦績サマリー</strong>（勝率・レーン内訳表示）</p>
               <p>・公式戦 vs お祭りカスタム（戦績対象外）の種別フィルター切り替え</p>
               <p>・ロール別（TOP/JG/MID/ADC/SUP）フィルター</p>
-              <p>・アコーディオンによる詳細スタッツ（KDA・与ダメージバー・装備）展開</p>
+              <p>・試合を開くと詳細スタッツ（KDA・与ダメージバー・装備）を展開。MMR変動値をタップすると内訳を表示</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">

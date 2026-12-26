@@ -4,7 +4,7 @@ status: experimenting
 source_type: empirical
 published_at: 2026-12-23
 captured_at: 2026-12-23
-verified_at: 2026-12-24
+verified_at: 2026-12-26
 tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 ---
 
@@ -33,8 +33,8 @@ tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 - **役割**: 個人向け LoL 戦術・解析・コーチングコックピット。Riot 公式データ（Match-V5 / Timeline / Live Client Data / DataDragon）、YouTube 解説動画から抽出した戦術知識、および本人の実戦メモを単一サイクル（**試合前 → 試合中 → 試合後 → 知識蓄積**）で循環させる。
 - **7大コアプロダクトにおける主担当**:
   - **③ 動画解析（知識マイニング）**: 本命領域。管理画面 YouTube 解析（`/admin/youtube`）・承認統合（`/admin/review`）による知識吸収パイプライン。
-  - **⑤ 自作オーバーレイ（インゲームHUD）**: `/overlay` による試合中透過HUD。
-  - **⑦ AIコーチ機能**: 試合前ブリーフ（`/pregame`）、対面詳細・試合後深層分析・自動振り返り・1試合1課題ミッション（`/coach`）、マイプール対策（`/mypool`）、連敗分析。
+  - **⑤ 自作オーバーレイ（試合中の小窓）**: `/overlay` による試合中透過HUD。
+  - **⑦ AIコーチ機能**: 試合前の要点（`/pregame`）、詳しい対面対策・試合後深層分析・自動振り返り・1試合1課題ミッション（`/coach`）、よく使うキャラ（`/mypool`）、連敗分析。
   - **④ 記事作成の支援**: `/note` による note 下書き・X 拡散スレッドの確認・コピー・公開管理。
 - **知識吸収ツールとの役割分担**:
   - **VOD解析（管理画面 YouTube 解析）が知識吸収の本命**であり、構造化された判断軸・教本・Knowledge Card を生成してプレイ改善・試合解析へ還元する。
@@ -114,17 +114,20 @@ flowchart TB
 
 `src/app/layout.tsx` および `src/components/GlobalNavbar.tsx` に基づく構成。
 
-- **日常4画面の固定ナビ（PC上部バー / スマホ下部ボトムバー）**:
-  1. `チャンピオン辞典`（`/`）
-  2. `試合前ブリーフ`（`/pregame`）
-  3. `コーチ`（`/coach`）
-  4. `マイプール`（`/mypool`）
+- **日常4画面の固定ナビ（`lg` 以上は上部バー / `lg` 未満は下部ボトムバー。切替は SPEC 70追補で `md` から `lg` へ移行）**:
+  1. `チャンピオン辞典`（`/`、短縮名「辞典」）
+  2. `試合前の要点`（`/pregame`、短縮名「試合前」）
+  3. `試合の対策と振り返り`（`/coach`、短縮名「コーチ」。タブは「詳しい対面対策／試合後／成績の分析」）
+  4. `よく使うキャラ`（`/mypool`、短縮名「よく使う」）
+  - 各項目には補足説明（`desc`）を付け、項目名だけでは役割が分からない状態にしない（SPEC 73-3・4）。`lg〜xl未満` は短縮表記（ログインは名前のみ、取り込みは「取り込む」、「その他」の現在画面は短縮名のみ）＋余白を詰めてヘッダーを1段に収める。`lg` 未満は検索の文字ラベルを残し、状態バッジ・取り込みは「その他」ドロワー内へ移す（SPEC 70-20・追補）。
 - **「その他」メニュー（PCドロップダウン / スマホ全画面ドロワー）**:
-  - **ナレッジ ＆ 記事**: `攻略ライブラリ`（`/library`）、`レーン攻略バイブル`（`/lane-guides`）、`インゲームHUD`（`/overlay`）、初期設定・Riot ID設定ウィザード（`src/components/OnboardingWizardModal.tsx`）
-  - **運用・管理メニュー（折りたたみ）**: `記事の承認`（`/admin/review`）、`note下書き`（`/note`）、`運用ダッシュボード`（`/admin/dashboard`）、`YouTube解析`（`/admin/youtube`）、`健全性監査`（`/admin/dict-health`）
-  - ※ `/admin/dict-maintenance` は `src/components/AdminNavHeader.tsx` や `/admin/dashboard`・`/admin/dict-health` から遷移、`/share-target` は PWA 共有・ブックマークレット起点、`/login` は未認証リダイレクト先。
-- **右端共通アクション**: `Ctrl+K` クイックジャンプ（`src/components/QuickJumpPalette.tsx`）、システム稼働バッジ（`src/components/SystemStatusBadge.tsx`）、通知ベル（`src/components/NotificationBell.tsx`）、記事・動画取り込みモーダル（`src/components/KnowledgeIngestModal.tsx`）。
+  - **ナレッジ ＆ 記事**: `攻略メモの保管庫`（`/library`）、`レーン別の基本`（`/lane-guides`）、`試合中の小窓`（`/overlay`）、初期設定・Riot ID設定ウィザード（`src/components/OnboardingWizardModal.tsx`。最終ステップに日常4画面の使い分け早見表、各ステップに設定内容と後からの変更場所の説明。✕で閉じた場合とスキップした場合の違いを明記し、保存失敗時はモーダル内に表示して再試行できる。SPEC 66-2、70-35・38、73-16）
+  - **運用・管理メニュー（折りたたみ）**: `記事の承認`（`/admin/review`）、`note下書き`（`/note`）、`運用の状態`（`/admin/dashboard`）、`YouTube解析`（`/admin/youtube`）、`辞典の点検`（`/admin/dict-health`）、`教本の編集`（`/admin/dict-maintenance`）。項目名は平易な言葉とし専門用語は補足説明に回す（SPEC 73-5）。「その他」では現在開いている画面が分かる表示にする（SPEC 73-11）。
+  - ※ `/share-target` は PWA 共有・ブックマークレット起点、`/login` は未認証リダイレクト先。
+- **右端共通アクション**: 検索（`Ctrl+K` クイックジャンプ、`src/components/QuickJumpPalette.tsx`。結果の並び順を明記。SPEC 73-8）、状態バッジ（`src/components/SystemStatusBadge.tsx`。実測でない「稼働中」表示はせず「応答あり／応答なし・最終応答○分前」と判定基準〔動画解析2分以内・HUD1分以内〕を出し、記録が無ければ「応答の記録なし」、取得できていなければ「状態は確認できません」と書く。SPEC 69-225・追補）、通知ベル（`src/components/NotificationBell.tsx`。未読バッジの数え方と既読化の案内付き。SPEC 73-6）、取り込みモーダル（`src/components/KnowledgeIngestModal.tsx`。即時保存先は辞典の対面メモで、保管庫へ行くのはYouTube解析待ち経由であることを書き分ける。SPEC 73-10）。ログイン表示の意味も案内する（SPEC 73-9）。
 - **ナビ非表示画面**: `/overlay`（透過HUD）および `/login`（認証画面）では `src/components/GlobalNavbar.tsx` を非表示にする。
+- **共通フッター**: `src/components/SiteFooter.tsx`（SPEC 73-12で新設）。日常の4画面／学ぶ・見る／管理（運用・編集）の3グループ＋各リンクの説明文。`/overlay`・`/login`・`/share-target` では非表示。
+- **ページ案内**: `PageGuide` は画面ごとに開閉を `localStorage` で記憶する（初回展開、閉じたら次回から畳む。SPEC 66-17）。辞典一覧では目的文1行＋出典・母数・ティア対応の折りたたみ（SPEC 71-40）。
 
 ```mermaid
 flowchart TD
@@ -135,47 +138,47 @@ flowchart TD
     Root --> Direct["直通・特殊画面 (ナビ外)"]
 
     Core --> Top["チャンピオン辞典 (/)"]
-    Core --> Pregame["試合前ブリーフ (/pregame)"]
-    Core --> Coach["コーチ (/coach)<br/>試合前 / 試合後 / スタッツ分析"]
-    Core --> MyPool["マイプール (/mypool)"]
+    Core --> Pregame["試合前の要点 (/pregame)"]
+    Core --> Coach["試合の対策と振り返り (/coach)<br/>詳しい対面対策 / 試合後 / 成績の分析"]
+    Core --> MyPool["よく使うキャラ (/mypool)"]
 
-    OtherContent --> Library["攻略ライブラリ (/library)"]
-    OtherContent --> LaneGuides["レーン攻略バイブル (/lane-guides)"]
-    OtherContent --> Overlay["インゲームHUD (/overlay)<br/>※ナビ非表示"]
+    OtherContent --> Library["攻略メモの保管庫 (/library)"]
+    OtherContent --> LaneGuides["レーン別の基本 (/lane-guides)"]
+    OtherContent --> Overlay["試合中の小窓 (/overlay)<br/>※ナビ・フッター非表示"]
 
     OtherAdmin --> Review["記事の承認 (/admin/review)"]
     OtherAdmin --> Note["note下書き (/note)"]
-    OtherAdmin --> Dashboard["運用ダッシュボード (/admin/dashboard)"]
+    OtherAdmin --> Dashboard["運用の状態 (/admin/dashboard)"]
     OtherAdmin --> Youtube["YouTube解析 (/admin/youtube)"]
-    OtherAdmin --> DictHealth["健全性監査 (/admin/dict-health)"]
+    OtherAdmin --> DictHealth["辞典の点検 (/admin/dict-health)"]
     DictHealth -->|"編集リンク"| DictMaint["教本エディタ (/admin/dict-maintenance)"]
     Dashboard -->|"ショートカット"| DictMaint
 
     Direct --> Login["ログイン (/login)<br/>※ナビ非表示"]
-    Direct --> ShareTarget["クイック投函 (/share-target)<br/>PWA共有 / ブックマークレット"]
+    Direct --> ShareTarget["共有受け取り (/share-target)<br/>PWA共有 / ブックマークレット・確認付き登録"]
 ```
 
 ### 2.2 全15画面一覧
 
 | # | 画面名 | URL | 実装ファイル（`05_PILOT` 基準） | 主な役割・機能・主要クエリ |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | **トップ（チャンピオン辞典）** | `/` | `src/app/page.tsx` | 全173体チャンピオン一覧（初期ロール `JG`・お気に入り優先・エイリアス検索・ソート）と詳細4タブ（ビルド・対面相性・実戦バイブル・ライブラリ知見）、VS直接比較、対面相性チェッカー。クエリ: `?c=<ChampId>&t=build\|matchup\|bible\|library` |
-| 2 | **試合前ブリーフ** | `/pregame` | `src/app/pregame/page.tsx`<br/>`src/app/pregame/_pregame/PregameBriefClient.tsx` | JG専用設計の**試合前30秒版**。ライブ試合の自動検出（30秒間隔ポーリング・タブ非表示時停止）から対面要点3点・あなたのメモ・序盤クリア方針・3レーンガンク判断（高/中/低）・今の課題を1画面集約。クエリ: `?my=&enemy=` |
-| 3 | **AIコーチ・コックピット** | `/coach` | `src/app/coach/page.tsx` | 3タブ構成（**①試合前** `blueprint`＝詳細対策＆AI質問、**②試合後** `postgame`＝課題・自動振り返り・深層分析・詳細スコア、**③スタッツ分析** `analyzer`＝総合診断・推移・連敗別勝率＆連敗ストッパー・週間サマリー）。全機能無料・LLMボタン実行。クエリ: `?tab=blueprint\|postgame\|analyzer&my=&enemy=&lane=&matchId=`（旧 `matchup-memo`/`tempo`/`reflection` は `postgame` 互換） |
-| 4 | **マイプール対策** | `/mypool` | `src/app/mypool/page.tsx`<br/>`src/app/mypool/_mypool/MyPoolCountersClient.tsx` | メインJG固定6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）または辞典お気に入り連動（最大12体）の苦手対面トップ3（Lolalytics Emerald+ 勝率50.0%未満・80戦以上）に個人戦績・対面メモ・あなたのメモを重ね表示。`/pregame`・`/coach` へ直通 |
-| 5 | **攻略ライブラリ** | `/library` | `src/app/library/page.tsx` | YouTube・X・コーチングノートから収集・構造化した知見アーカイブ検索（初期レーン `JG`、20件＋もっと見る、カテゴリ・レーン・対面・チャンネル・ソート絞り込み、前日ダイジェスト `src/app/library/DailyDigestCard.tsx`、論理削除＆元に戻す）。クエリ: `?q=&id=&src=&lane=&channel=&matchup=` |
-| 6 | **レーン攻略バイブル** | `/lane-guides` | `src/app/lane-guides/page.tsx` | 6区分（`COMMON`/`TOP`/`JG`/`MID`/`ADC`/`SUP`）の章別アコーディオン攻略書（初期は第1章のみ展開、章内検索、重複章統合、該当なし行省略、下部折りたたみにAI最適化モーダル）。クエリ: `?lane=` |
-| 7 | **note下書きファクトリー** | `/note` | `src/app/note/page.tsx` | `note_drafts.json` / `note_threads.json` を静的バンドル＋`/api/note` SWR更新で表示。カテゴリ絞込、note本文・X拡散スレッド切替、32文字タイトル長チェック、有料境界線プレビュー、公開前チェックリスト・公開ステータス（`localStorage`）管理 |
-| 8 | **インゲームHUD（オーバーレイ）** | `/overlay` | `src/app/overlay/page.tsx` | 試合中透過HUD。`/api/overlay/live-client-data` を1秒ポーリング（裏タブ停止）＋`/api/overlay/heartbeat` を10秒送信。CS/分・視界/分・対面CS差・1コア残額・1行ミッション・次戦ルール・戦況RAGヒント・全レーン主導権・対面癖（Habit Radar実測）・オブジェクトカウントダウン・`M` キーミニモード切替。試合外は待機画面＋サンプルプレビュー |
-| 9 | **クイック投函（Share Target）** | `/share-target` | `src/app/share-target/page.tsx` | PWA `share_target` および PC ブックマークレットの受け口。単体URL（`?url=&text=&title=`）またはプレイリスト一括（`?ids=&title=`）を受信し `/api/youtube/queue` へ自動登録。`?popup=1` 時は自動クローズ、通常時は `/library` へ自動遷移 |
+| 1 | **トップ（チャンピオン辞典）** | `/` | `src/app/page.tsx` | 全173体チャンピオン一覧（初期ロール `JG`・お気に入り優先・エイリアス／ひらがな検索・ソート。フィルター2段・カード2段・レーン札に主／サブ常時表示・凡例はスマホでも全表示）と詳細4タブ（ビルド・対面相性・実戦メモ・攻略メモ。タブナビ上部固定、指標・ピック判断は折りたたみ、攻略メモと時間帯別立ち回りは正本タブ以外は再掲明記＋折りたたみ）、VS直接比較、対面相性チェッカー（一覧にも入口・閉じるボタン・決定ボタン方式・サンプル明記）。クエリ: `?c=<ChampId>&t=build\|matchup\|bible\|library` |
+| 2 | **試合前の要点** | `/pregame` | `src/app/pregame/page.tsx`<br/>`src/app/pregame/_pregame/PregameBriefClient.tsx` | JG専用設計の**試合前30秒版**。ライブ試合の自動検出（30秒間隔ポーリング・タブ非表示時停止。失敗時は理由と次にやることを表示）から、読む順「対面確認→手動設定→今の課題→①要点→②序盤→③ガンク→④詳しく」で対面要点3点・あなたのメモ・序盤プラン（「目安」と根拠1行）・3レーンガンク判断（高/中/低）を1画面集約。要点の出典を表示し、手動設定の保存先・優先順位（URL＞前回保存＞サンプル、ライブ検出で上書き）を明記。引き継ぎ未設定時は次に押す場所を案内。クエリ: `?my=&enemy=` |
+| 3 | **試合の対策と振り返り（コーチ）** | `/coach` | `src/app/coach/page.tsx` | 3タブ構成（**①詳しい対面対策** `blueprint`＝結論1か所集約＆AI質問。見本対面は「見本表示中」帯付き、自キャラ／相手は色分け2パネル、JG以外のレーンでは敵JG系パネルを固定表示しない、**②試合後** `postgame`＝今の課題を先頭に、自動振り返り・深層分析・詳細スコア。分類と弱点集計重みの正本は分類バー、**③成績の分析** `analyzer`＝総合診断サマリーが結論の正本、推移グラフは軸・凡例・色の意味明記、指標は意味・母数・期間・根拠表示、目標ランク設定は補助分析が正本、連敗別勝率＆連敗ストッパー・週間サマリー）。取得失敗時はエラー帯＋再試行を出し「データなし」と区別し、データ不足時は定型文を結論として出さない。割合は整数%表示。全機能無料・LLMボタン実行。クエリ: `?tab=blueprint\|postgame\|analyzer&my=&enemy=&lane=&matchId=`（旧 `matchup-memo`/`tempo`/`reflection` は `postgame` 互換） |
+| 4 | **よく使うキャラ** | `/mypool` | `src/app/mypool/page.tsx`<br/>`src/app/mypool/_mypool/MyPoolCountersClient.tsx` | メインJG固定6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）または辞典お気に入り連動（最大12体）の苦手対面トップ3（Lolalytics Emerald+ 勝率50.0%未満・80戦以上。出し方・根拠を明記）に個人戦績・対面メモ・あなたのメモを重ね表示。並び順の決まり方と追加・削除の操作方法・保存先、★の意味を案内。`/pregame`・`/coach` へ直通 |
+| 5 | **攻略メモの保管庫** | `/library` | `src/app/library/page.tsx` | YouTube・X・コーチングノートから収集・構造化した知見アーカイブ検索（初期レーン `JG`、20件＋もっと見る、カテゴリ・レーン・対面・チャンネル・ソート絞り込み。検索対象はタイトル・本文の部分一致と案内し、タグの意味・絞り込みへの効き方、0件時の次の一手、各メモの出典・日付・状態を表示。前日ダイジェスト `src/app/library/DailyDigestCard.tsx`、論理削除＆元に戻す）。クエリ: `?q=&id=&src=&lane=&channel=&matchup=` |
+| 6 | **レーン別の基本** | `/lane-guides` | `src/app/lane-guides/page.tsx` | 6区分（`COMMON`/`TOP`/`JG`/`MID`/`ADC`/`SUP`）の章別アコーディオン攻略書（初期は第1章のみ展開、章内検索、重複章統合、該当なし行省略、下部折りたたみにAI最適化モーダル。目次はPC常設＋スマホ用折りたたみ目次と読み進め案内）。クエリ: `?lane=` |
+| 7 | **note下書きファクトリー** | `/note` | `src/app/note/page.tsx` | `note_drafts.json` / `note_threads.json` を静的バンドル＋`/api/note` SWR更新で表示。カテゴリ絞込（空カテゴリは「このカテゴリの下書きはありません」と表示し前の下書きを残さない）、note本文・X拡散スレッド切替、コピーの成功・失敗表示（失敗時は手動コピー代替を案内）、32文字タイトル長チェック、有料境界線プレビュー、公開前チェックリスト・公開ステータス（`localStorage`）管理 |
+| 8 | **試合中の小窓（オーバーレイ）** | `/overlay` | `src/app/overlay/page.tsx` | 試合中透過HUD。`/api/overlay/live-client-data` を1秒ポーリング（裏タブ停止）＋`/api/overlay/heartbeat` を10秒送信。CS/分・視界/分・対面CS差・1コア残額・1行ミッション・次戦ルール・戦況RAGヒント・全レーン主導権・対面癖（Habit Radar実測）・オブジェクトカウントダウン・`M` キーミニモード切替。位置・大きさ切替は実際に反映され選択を記憶し、設定項目の説明と保存先（端末内）を表示。敵JGタイマー未記録時は「未記録」と表示。接続断時は試合中表示を残して「更新停止○秒前」を出し、待機画面へ戻すのは `inGame: false` 5回連続（約5秒）時のみ。試合外は待機画面＋サンプルプレビュー |
+| 9 | **共有受け取り（Share Target）** | `/share-target` | `src/app/share-target/page.tsx` | PWA `share_target` および PC ブックマークレットの受け口。単体URL（`?url=&text=&title=`）またはプレイリスト一括（`?ids=&title=`）を受信し、開いただけでは登録せずタイトル・URLを見せて確認してから `/api/youtube/queue` へ登録。単体登録後は取消できる成功画面（一括は取消なし・確認画面はあり）。`?popup=1` でも自動では閉じない |
 | 10 | **ログイン** | `/login` | `src/app/login/page.tsx` | 合言葉入力フォーム（`POST /api/auth/login`）。成功時に `pilot_session` Cookie（30日・自動延長）を発行し同一サイト内 `?next=` へ遷移（オープンリダイレクト防止 `safeNext`） |
-| 11 | **運用ダッシュボード** | `/admin/dashboard` | `src/app/admin/dashboard/page.tsx` | 実測値ベースの総合ヘルススコア（100点満点＝タスク実績25＋要対応アラート25＋辞典鮮度25＋ライブラリ25の厳密合計）、要対応タスク一覧＆一括再実行、PC/クラウドワーカー死活、完全自動化3ループ監視（Loop A/B/C）、ロール別戦術カバー率（60秒可視時ポーリング） |
-| 12 | **YouTube動画解析センター** | `/admin/youtube` | `src/app/admin/youtube/page.tsx` | VOD解析の運用ハブ。PCワーカー死活・処理中ライブモニター（`src/app/admin/youtube/WorkerStatusPanel.tsx`）、未開拓チャンピオン優先スカウター（`src/app/admin/youtube/ChampionScoutPanel.tsx`）、3観点深掘り解析（`src/app/admin/youtube/DeepDivePanel.tsx`）、ブックマークレット案内（`src/app/admin/youtube/BookmarkletPanel.tsx`）、および3タブ（解析キュー `src/app/admin/youtube/QueueTab.tsx` / 監視チャンネル / 監視プレイリスト `src/app/admin/youtube/WatchTab.tsx`）。クエリ: `?tab=queue\|channel\|playlist` |
-| 13 | **生成記事の承認 ＆ 教本統合** | `/admin/review` | `src/app/admin/review/page.tsx` | 解析済み未承認知見の審査・教本/レーンガイド/対面DB統合画面。キーボードHUD（`J/K` 移動、`Space` 選択、`P/Enter` プレビュー、`A` 承認、`X` 却下、`D` 分解、`E` 開閉）、チャンプ確定一括選択、オートパス一括自動承認、自動承認1クリック取消、新旧再解析比較（`src/app/admin/review/_review/CompareModal.tsx`）、文単位の宛先振り分けプレビュー |
-| 14 | **辞典ヘルス監査センター** | `/admin/dict-health` | `src/app/admin/dict-health/page.tsx` | 正本173体基準で辞典の鮮度3区分（🟢確認済 / 🟡AI最新生成 / 🔴要対応〔旧パッチ・空〕）を一覧・優先トップ10表示。正本外の異常レコード警告、行内アコーディオンで辞典全文確認、確認済み切替・AI再リサーチ起票・編集画面直通。クエリ: `?q=&status=&open=` |
-| 15 | **チャンピオン教本エディタ** | `/admin/dict-maintenance` | `src/app/admin/dict-maintenance/page.tsx` | 全173体の直接メンテナンス画面。4タブ構成（👑統合マスター教本 `enemy=GLOBAL` Markdown編集 / 🛠️所属レーン・メインロール設定〔保存は `POST /api/champions/roles`〕 / 📋強み・弱み・カウンター・BAN編集 / 📜`knowledge_revisions` 改定履歴＆ロールバック）。未保存離脱防止・読込失敗時保存ロック搭載。クエリ: `?c=<ChampId>` |
+| 11 | **運用の状態** | `/admin/dashboard` | `src/app/admin/dashboard/page.tsx` | 実測値ベースの総合ヘルススコア（100点満点＝タスク実績25＋要対応アラート25＋辞典鮮度25＋ライブラリ25の厳密合計）。「要対応」の数え方はヘルススコア側と1つの定義に統一し画面に定義を明記（失敗タスクは1件ずつ、YouTubeエラー・未承認は各1件、辞典は要更新率50%以上で1件。配点・閾値は不変）。要対応タスク一覧＆一括再実行（結果バナーはカード外に残し成功7秒・失敗は閉じるまで）、PC/クラウドワーカー死活、完全自動化3ループ監視（Loop A/B/C）、ロール別戦術カバー率（60秒可視時ポーリング） |
+| 12 | **YouTube動画解析センター** | `/admin/youtube` | `src/app/admin/youtube/page.tsx` | VOD解析の運用ハブ。解析待ちキュー（タブ＋一覧）を先頭に置きタブ内も一覧を先頭、「通常解析」は一覧の下。動画探し・深掘り・ブックマークレットは既定で閉じた折りたたみ。入口は「通常解析／深掘り（教本へ直接追記）／自動で集める（監視登録）」の3分類。稼働状況は要約＋異常警告の常時表示で実測表記のみ（リプレイ取り込み・HUDは「状態はこの画面では確認できません」）。未開拓一括追加は本数・優先度明記＋実行前確認（最大3体×最大2本・優先度低）、深掘りは実行前確認（教本へ直接追記・取り消し不可）＋チャンピオン候補。3タブ（解析キュー `src/app/admin/youtube/QueueTab.tsx` / 監視チャンネル / 監視プレイリスト `src/app/admin/youtube/WatchTab.tsx`）。クエリ: `?tab=queue\|channel\|playlist` |
+| 13 | **生成記事の承認 ＆ 教本統合** | `/admin/review` | `src/app/admin/review/page.tsx` | 解析済み未承認知見の審査・教本/レーンガイド/対面DB統合画面。「表示中N件」は実際の描画件数と一致させ一部表示時は全M件中N件等を明示。キーボードHUD（`J/K` 移動、`Space` 選択、`P/Enter` プレビュー、`A` 承認、`X` 却下、`D` 分解、`E` 開閉）、チャンプ確定一括選択、オートパス一括自動承認、通常の1件承認にも直後の取消（直後の1件のみ、追記は戻らない旨を明記）、プレビュー条件変更後は再計算完了まで承認無効化、分解の直接統合前に件数・統合先・戻せるかどうかを確認、新旧再解析比較（`src/app/admin/review/_review/CompareModal.tsx`）、文単位の宛先振り分けプレビュー |
+| 14 | **辞典の点検** | `/admin/dict-health` | `src/app/admin/dict-health/page.tsx` | 正本173体基準で辞典の鮮度3区分（🟢確認済 / 🟡AI最新生成 / 🔴要対応〔旧パッチ・空〕）を一覧・優先トップ10表示。優先ランキングの主操作は「中身を見る」で確認済み化は詳細確認後。一括確認は状態別内訳＋対象一覧の確認モーダル、「確認済みにして次へ」は中身表示後＋実行前確認。スマホ幅はカード形式。取得失敗と0件を分けて表示。正本外の異常レコード警告、行内アコーディオンで辞典全文確認、確認済み切替・AI再リサーチ起票・編集画面直通。クエリ: `?q=&status=&open=` |
+| 15 | **チャンピオン教本エディタ** | `/admin/dict-maintenance` | `src/app/admin/dict-maintenance/page.tsx` | 全173体の直接メンテナンス画面。4タブ構成（👑統合マスター教本 `enemy=GLOBAL` Markdown編集 / 🛠️所属レーン・メインロール設定〔保存は `POST /api/champions/roles`〕 / 📋強み・弱み・カウンター・BAN編集 / 📜`knowledge_revisions` 改定履歴＆ロールバック）。タブごとに未保存状態を持ち印を表示。空の教本保存は消える文字数等を明記した強い確認＋逃げ道、復元確認は名前・日時・保存元・文字数と冒頭・未保存の扱いを含む。スマホ幅はチャンピオン選択を開閉式にして編集欄を先行。管理ナビ経由の移動でも未保存確認（共通ヘッダー経由は対象外）。未保存離脱防止・読込失敗時保存ロック搭載。クエリ: `?c=<ChampId>` |
 
-### 2.3 UX改善方針（2026-12-24 実画面棚卸し・未実装）
+### 2.3 UX改善方針（2026-12-24 実画面棚卸し／2026-12-26 使い勝手改善第1〜10弾 SPEC 66〜73 実装済み）
 
 本番実画面の棚卸し（メイン画面は辞典・ブリーフ・コーチ・プールの日常4画面、その他に攻略ライブラリ、レーン攻略バイブル、インゲームHUD、初期設定モーダル、管理系＝記事承認・note下書き・運用ダッシュボード・YouTube解析・健全性監査・教本エディタ）で確認した指摘。画面構成は第2.2節の全15画面と一致する。詳細は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.6節が正で、優先順位は次の6件。
 
@@ -186,7 +189,9 @@ flowchart TD
 5. 空表示に「次にすること」を添える。
 6. ログイン状態の明示、管理画面の認証要否確認。
 
-画面別指摘（辞典の絞り込みチップ多数・統計出典不明、ブリーフの入力欄多く30秒と矛盾、コーチとブリーフの役割分担不明、プールの用語説明不足、ライブラリ件数定義不統一、バイブルの章番号重複・該当なし181件、HUDの前提説明不足、記事承認580件・密度高い、note下書き0件でも操作有効・内部パス案内、YouTube解析の生エラー・内部用語、健全性監査の色の意味逆転・英語表記不統一）は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.6節の画面別表に記録した。設計書先行のため、実装は同節を正として行う。
+画面別指摘（辞典の絞り込みチップ多数・統計出典不明、ブリーフの入力欄多く30秒と矛盾、コーチとブリーフの役割分担不明、プールの用語説明不足、ライブラリ件数定義不統一、バイブルの章番号重複・該当なし181件、HUDの前提説明不足、記事承認580件・密度高い、note下書き0件でも操作有効・内部パス案内、YouTube解析の生エラー・内部用語、健全性監査の色の意味逆転・英語表記不統一）は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.6節の画面別表に記録した。
+
+2026-12-26に全ページ巡回候補286件から優先分100件を第1〜10弾（SPEC 66〜73）として実装した。共通方針は、①成功・失敗通知を操作場所の近くに残し失敗は閉じるまで表示、②取得失敗と「データなし」を分け生の例外文を出さない、③結論・分類・設定入口の正本を1か所に集約、④割合は整数%・指標には意味・母数・期間・根拠を添える、⑤登録・承認・一括操作に確認か取消を付ける、⑥状態表示は実測表記のみ、⑦375px幅で横スクロールを出さない。判定ロジック・統計計算・保存先・保存値は変えていない（例外は各SPEC状態欄に明記）。弾ごとの反映内容は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.8節が正で、SPEC自体は残す。本番表示確認はプッシュ・デプロイ後に行う。
 
 ---
 
@@ -222,25 +227,26 @@ flowchart LR
 
 ### 3.2 試合後レビュー（`/coach?tab=postgame`）
 
-- **読む順の標準化（SPEC 54）**: `src/app/coach/PostGameTab.tsx` 冒頭ナビで「① 今の課題 → ② 自動振り返り（結論・メモ） → ③ 試合を選んで深掘り分析 → ④ 詳細スコア」の順に導線を統一。
+- **読む順の標準化（SPEC 54・67-104）**: `src/app/coach/PostGameTab.tsx` 冒頭ナビで「① 今の課題 → ② 自動振り返り（結論・メモ） → ③ 試合を選んで深掘り分析 → ④ 詳細スコア」の順に導線を統一し、「今の課題」を実際に先頭位置へ置く。メモ3種類は統合せず保存先と役割を明記する（SPEC 67-107）。`ProcessGrowthCard` は読む順固定の明示と①②番号付き（SPEC 72-109。候補原文が別カードを指していた場合は要再確認）。
 - **自動振り返り（`src/app/coach/CoachReviewPanel.tsx` + `/api/cron/soloq-coach` + `/api/coach/reviews`）**:
   - 定期ジョブがソロQ（420）・フレックス（440）・メイン垢＋対象サブ垢のノーマル（400/430/480/490、SPEC 65）の新着試合を検知し、`coach_analyses` へ保存＋`admin_notifications` へベル通知を起票。
   - 一覧取得（`mode: 'history'`）はDB読みのみ（LLM不使用）で試合日時降順ソート・最新1件のみ初期展開。傾向分析（`mode: 'trends'`・`queueScope` でランク／ノーマル別枠、未指定時はソロQ優先）および単試合再生成（`mode: 'regenerate'`）はボタン押下時のみ Gemini を実行。
   - 各行から「📌 次戦のルールにセット（`nextMatchRule`）」「📝 ひとことメモ（`memoOnly: true` → `matchup_sentinel` へ追記し次回 `/pregame` に表示）」「🎬 深層分析・VOD検証へジャンプ」を提供。
+  - 履歴取得（読み取りのみ）は通信失敗時に1回だけ自動再試行し、それでも失敗したら平易な日本語のエラー帯＋「再試行」ボタンを出す。生の例外文（`Load failed` 等）は画面に出さず、サーバー側も生の例外文を返さない（詳細はサーバーログ、Riot APIの利用上限はその旨を伝える）。書き込み・AI実行を伴う操作は自動再試行しない（SPEC 67追補）。
 - **1試合深層分析（`src/app/coach/PostGameDeepAnalyticsDashboard.tsx` + `/api/lol/postgame-deep-analytics`）**:
   - Match-V5 詳細＋タイムライン実測値のみを使用。直近6試合から選択可能。
   - **常時表示の要点カード**: 味方トロール・事故マッチ検知（`src/lib/trollDetector.ts`）、AI自動振り返り、What-If 敗因分岐点（最大3件・20秒/近距離戦闘集約＋直後75秒オブジェクト紐づけ＋重み付け根拠）、キル後オブジェクト接続率（`src/lib/objectiveConversion.ts`）、オブジェクト争奪可否の決定的判定＋15分味方デス集計（`src/lib/coachReviewGrounding.ts`）。
   - **小タブ4種（SPEC 53集約）**: `⚔️ 対面・テンポ・ビルド`（15分対面比較・ゴールド推移・ビルド順・目標ランク比較・15分テンポ逆再生）、`🎬 ファイト・VOD・動線`（`src/app/coach/FightVerificationCard.tsx`・`src/app/coach/PathMapCard.tsx`・`src/app/coach/JgRelativeTrackerCard.tsx`・`src/app/coach/VodReviewPointsCard.tsx`）、`📘 戦術バイブル`（`src/lib/postgameBibleAudit.ts`）、`📝 振り返りメモ`。
-  - **心構え表示・試合分類（SPEC 55・61）**: 30/30/40の心構えに加え、数値根拠（15分チームG差・他レーンG差・自分対面G差・事故検知）併記の決定的分類（拾い勝ち／不可抗力負け／勝負試合）のみ可。閾値は `src/lib/matchClassification.ts` の `MATCH_CLASSIFICATION_THRESHOLDS`（チーム±3,500G・他レーン±3,000G・自分ガード-1,500G・他味方デス8・弱点重み0.35）。実データ較正は `scripts/calibrate_match_classification.ts`（SPEC 61）で実施予定・未実施。
+  - **心構え表示・試合分類（SPEC 55・61）**: 30/30/40の心構えに加え、数値根拠（15分チームG差・他レーンG差・自分対面G差・事故検知）併記の決定的分類（拾い勝ち／不可抗力負け／勝負試合）のみ可。閾値は `src/lib/matchClassification.ts` の `MATCH_CLASSIFICATION_THRESHOLDS`（チーム±3,500G・他レーン±3,000G・自分ガード-1,500G・他味方デス8・弱点重み0.35）。分類と弱点集計重みの説明の正本は試合後タブの分類バーで、重みが何に効くかを1行で説明し、各カードは分類名バッジのみ残して重みの反復表示を落とす（SPEC 68-105。判定・重みの数値は不変）。
 - **詳細スコア（初期折りたたみ）**: 0〜14分レーン差（`src/app/coach/LaneDiffCard.tsx`）・定石遵守スコア（`src/app/coach/TacticScoreCard.tsx`）。
 
 ### 3.3 試合前（`/pregame`・`/coach?tab=blueprint`・`/mypool`）
 
 - **30秒版（`/pregame`）と詳細版（`/coach?tab=blueprint`）の役割分担**:
-  - `/pregame`: ローディング中に30秒で要点確認する JG 専用設計。Riot ID 登録済みかつ未検出の間は **30秒間隔** で `/api/admin/live-match` を自動ポーリング（検出成功・タブ非表示・停止操作で自動停止）。ライブ試合検出時は敵味方10人をレーン自動割当し、① 対面要点3点＋あなたのメモ（最新2件）、② 序盤クリア方針、③ 3レーンガンク判断（ハードCC有無×敵移動手段有無による 高/中/低 3段階・客観事実のみ）、④ 敵JG警戒タイミング、⑤ ビルド要点、⑥ 関連知見リンク、および `src/app/coach/MissionCard.tsx` を表示。
-  - `/coach?tab=blueprint`: 試合前にじっくり対面設計図（序盤/中盤/終盤の3段階アクション＋理由）、スキル・パス、AIコーチ自由質問、Knowledge Card 30秒チェック（最大3件）を確認する詳細版。
-  - `/mypool`: 固定JG6体または辞典お気に入り（最大12体）の Lolalytics Emerald+ 苦手対面トップ3（勝率50.0%未満・80戦以上）に個人戦績・`matchup_sentinel` 対策・あなたのメモを重ね、`/pregame` や `/coach` へ直通遷移。
-- **画面間対面共有**: `src/lib/activeMatchup.ts`（`saveActiveMatchup` / `loadActiveMatchup`）で選択中の自分・対面チャンプを辞典・試合前ブリーフ間で連携。
+  - `/pregame`: ローディング中に30秒で要点確認する JG 専用設計。Riot ID 登録済みかつ未検出の間は **30秒間隔** で `/api/admin/live-match` を自動ポーリング（検出成功・タブ非表示・停止操作で自動停止）。検出失敗時は理由（未登録／試合が見つからない／取得エラー等、区別できる範囲）と次にやることへの導線を表示する（SPEC 66-68）。並びは読む順「対面確認→手動設定→今の課題→①要点→②序盤→③ガンク→④詳しく」（SPEC 72-81）。ライブ試合検出時は敵味方10人をレーン自動割当し、対面要点3点＋あなたのメモ（最新2件）、序盤プラン（「目安」と根拠1行。SPEC 67-69）、3レーンガンク判断（ハードCC有無×敵移動手段有無による 高/中/低 3段階・客観事実のみ）、敵JG警戒タイミング、ビルド要点、関連知見リンク、および `src/app/coach/MissionCard.tsx` を表示。要点の出典を表示する（SPEC 73-21）。手動設定は端末内 `localStorage` へ自動保存し、優先順位はURL＞前回保存＞サンプル、ライブ検出成功時は上書きする（SPEC 72-77）。引き継ぎ未設定時は案内文＋「手動で選ぶ」ボタンをVS欄直下に出す（SPEC 72-87）。
+  - `/coach?tab=blueprint`（タブ名「詳しい対面対策」。SPEC 66-1）: 試合前にじっくり対面設計図（序盤/中盤/終盤の3段階アクション＋理由）、スキル・パス、AIコーチ自由質問、Knowledge Card 30秒チェック（最大3件）を確認する詳細版。読む順と配置を一致させ結論は対面選択の直後に1か所へ集約し根拠を表示する（SPEC 67-91・92、73-22）。初期表示の見本対面には「見本表示中」帯を出す（SPEC 66-90）。対面選択は自キャラ（琥珀・左）／相手（赤・右）の2パネル＋VSバッジ（SPEC 72-98）、レーン未指定時の初期値は対象チャンピオンの本職レーン（SPEC 72-78）、JG以外のレーンでは敵JG系パネルを固定表示しない（SPEC 67-93）。取得失敗時はエラー帯＋再試行（SPEC 67-95）。詳細タブの順序は読む順に合わせ重複結論は再掲明記＋折りたたみ（SPEC 73-116）。
+  - `/mypool`: 固定JG6体または辞典お気に入り（最大12体）の Lolalytics Emerald+ 苦手対面トップ3（勝率50.0%未満・80戦以上）に個人戦績・`matchup_sentinel` 対策・あなたのメモを重ね、`/pregame` や `/coach` へ直通遷移。並び順の決まり方と追加・削除の操作方法・保存先、苦手対面の出し方・根拠、★の意味を案内する（SPEC 73-133・134・25）。
+- **画面間対面共有**: `src/lib/activeMatchup.ts`（`saveActiveMatchup` / `loadActiveMatchup`）で選択中の自分・対面チャンプを辞典・試合前の要点間で連携。対面チェッカーでは相手を実際に選んだ場合のみ保存して引き継ぎ、相手未明示の選択では保存済みの相手・レーンを残して自分だけ更新する（SPEC 71-62、72-72）。キャラ検索はひらがな照合・候補0件表示・入力途中では確定しない（SPEC 66-97）。
 
 ### 3.4 ミッション（1試合1課題ループ）
 
@@ -255,9 +261,10 @@ flowchart LR
 ### 3.5 VOD解析（知識吸収の本命）
 
 - **既存稼働パイプライン（`/admin/youtube` ＋ `/admin/review`）**:
-  - **投入経路**: ① `/admin/youtube` の手動URL追加・監視チャンネル/プレイリスト自動巡回、② `src/app/admin/youtube/ChampionScoutPanel.tsx`（`/api/youtube/scout-champion` で記事0件チャンプを `yt-dlp` 検索し `priority: 'high'` 投入）、③ `src/app/admin/youtube/DeepDivePanel.tsx`（`/api/admin/video-analysis/deep-dive` → `edge_tasks` `video_deep_dive` で対面・マクロ・ビルド3観点深掘り）、④ PWA `/share-target` ＆ PCブックマークレット（単体／プレイリスト最大200本一括登録）。
+  - **投入経路**: ① `/admin/youtube` の手動URL追加・監視チャンネル/プレイリスト自動巡回、② `src/app/admin/youtube/ChampionScoutPanel.tsx`（`/api/youtube/scout-champion` で記事0件チャンプを `yt-dlp` 検索し `priority: 'high'` 投入。一括追加は本数・優先度明記＋実行前確認、実態は最大3体×最大2本・優先度低。SPEC 69-230）、③ `src/app/admin/youtube/DeepDivePanel.tsx`（`/api/admin/video-analysis/deep-dive` → `edge_tasks` `video_deep_dive` で対面・マクロ・ビルド3観点深掘り。実行前に教本へ直接追記・取り消し不可の確認＋チャンピオン候補。SPEC 69-233）、④ PWA `/share-target` ＆ PCブックマークレット（単体／プレイリスト最大200本一括。開いただけでは登録せず確認してから登録し、単体は登録後に取消可・一括は取消なし。SPEC 66-183）。
   - **実行基盤**: PC エッジワーカー（`edge_worker_daemon.py`、ハートビート `…0005` を5秒おき更新・120秒途絶で停止判定）が `youtube_queue`（`pending` を `high → medium → low` 順）を処理し、`personal_knowledge` に未承認記事（`review_status: 'pending'`）を生成。解析不可動画は OAuth 経由で手動確認プレイリストへ送致し `manually_closed` 隔離。
-  - **審査・統合（`/admin/review` ＋ `/api/knowledge/review`）**: 単一チャンプ記事のオートパス一括自動承認（SPEC 58: triage=skip除外、第二パス400字以上＋事実8件以上、検出1体の救済、dryRun内訳表示、90日超の自動アーカイブ仕組み、優先度ソート）、複数チャンプ記事の分解（`decompose_preview` / `decompose_save` / `decompose_auto`、自動分解パス `auto_decompose` はSPEC 58 §3.6: dryRunで分解案全件表示、実行は確認済みids必須・最大5件、未特定は推定分類の表示のみ）、プレビューでの文単位宛先振分（辞典 / レーンガイド / スキップ）、再解析依頼（`article_reanalyze`）と新旧ハイブリッド比較（`src/app/admin/review/_review/CompareModal.tsx`）、自動承認1クリックロールバック。
+  - **運用画面の並びと入口（SPEC 69）**: `/admin/youtube` は解析待ちキューを先頭に置き（タブ内も一覧先頭、「通常解析」は一覧の下）、動画探し・深掘り・ブックマークレットは既定で閉じた折りたたみ。入口は「通常解析／深掘り／自動で集める」の3分類。稼働状況は要約＋異常警告の常時表示で実測表記のみ。
+  - **審査・統合（`/admin/review` ＋ `/api/knowledge/review`）**: 「表示中N件」は実際の描画件数と一致させ（SPEC 68-191）、通常の1件承認にも直後の取消を付け（直後の1件のみ、追記は戻らない旨を明記。SPEC 68-198）、プレビュー条件変更後は再計算完了まで承認を無効化し（SPEC 68-211）、分解の直接統合前に件数・統合先・戻せるかどうかを確認する（SPEC 68-216）。 単一チャンプ記事のオートパス一括自動承認（SPEC 58: triage=skip除外、第二パス400字以上＋事実8件以上、検出1体の救済、dryRun内訳表示、90日超の自動アーカイブ仕組み、優先度ソート）、複数チャンプ記事の分解（`decompose_preview` / `decompose_save` / `decompose_auto`、自動分解パス `auto_decompose` はSPEC 58 §3.6: dryRunで分解案全件表示、実行は確認済みids必須・最大5件、未特定は推定分類の表示のみ）、プレビューでの文単位宛先振分（辞典 / レーンガイド / スキップ）、再解析依頼（`article_reanalyze`）と新旧ハイブリッド比較（`src/app/admin/review/_review/CompareModal.tsx`）、自動承認1クリックロールバック。
 - **再設計パイプライン（`VOD_ANALYSIS_REDESIGN_SPEC.md`・実装済み純粋関数基盤）**:
   - **Phase 1（`src/lib/vodChunker.ts`）**: 1時間未満は単一チャンク互換、1時間以上は **30分（1,800秒）チャンク＋前後2分（120秒）オーバーラップ** で分割。ローカル複合シグナル（因果・条件構文、15字以上発話密度、序盤/終盤ベースライン）で無言・キュー待ち等を足切り（理由コード・スコア内訳・先頭140字スニペットの監査ログ付き）。1動画1実行あたりの消費上限 **Budget Cap = 最大4チャンク（2時間分相当）**（超過分は `budget_paused` 保持）。
   - **Phase 2（`src/lib/vodPhase2.ts`）**: 原文字幕＋翻訳字幕の併記プロンプトで誤訳を補正し、3カテゴリ（`build` / `matchup` / `decision_reason`）＋固定10語彙 `situation_tag`（新概念は `proposed_tag` へ分離）を抽出。隣接チャンク境界（120秒以内・同カテゴリ・同 `situation_tag`・`target_entities` 重複、空時は60秒以内）を追加APIコスト0で決定論的に統合（情報量が濃い方を正とし補足条件をマージ）。承認・却下ログ集計（30件以上で閾値調整準備完了）を装備。
@@ -286,22 +293,24 @@ flowchart LR
   - **自動降格**: `missCount >= 3` かつ `helpfulCount / (helpfulCount + missCount) < 0.2` で `status = 'demoted'` へ自動降格。
 - **現状の永続化**: Phase 3a-2まで実装済み（2026-12-24）。`knowledge_cards`/`knowledge_card_feedback`（migration 151、RLS有効化・service_roleのみ）へDB永続化し、`scripts/ingest_knowledge_cards.py` が日次バッチでfacts→カード変換・upsert（uncertainはdemoted開始、role不明は取り込まない）。Pilot API取得＋localStorageフォールバック、評価POST配線済み。表示フィルタは厳格AND検索（`queryPostGameCards`）を試合後タブ・ミッション・オーバーレイへ配線済み。3a-3実装済み（2026-12-24、SPEC 60: 試合前チェック本番接続・辞典表示時集約・demoted折りたたみ）。3a-4実装済み（2026-12-24、SPEC 62: 昇格ゲート厳格化・集計是正バッチdryRun既定・オーバーレイ軽量取得。閾値逆流は評価ログ30件到達後）。
 
-### 3.7 辞典・レーン攻略バイブル（`/`・`/lane-guides`・`/admin/dict-*`）
+### 3.7 辞典・レーン別の基本（`/`・`/lane-guides`・`/admin/dict-*`）
 
 - **正本基準**: `src/data/champions_summary.json`（DataDragon 準拠・全173体）を分母の正本とし、`dict-health` や `ops-dashboard` では正本外の異常レコードを分離警告。
-- **チャンピオン辞典（`/`）**: 4大タブ（ビルド・対面相性＆キルライン・実戦バイブル＆統合マスター教本・ライブラリ攻略知見）、VS直接比較（Split View）、対面相性チェッカー（`src/app/_champions/MatchupPicker.tsx`）、お気に入り・カスタムロール・アイテム翻訳辞書の `ktm_settings` / `champion_lane_roles` クラウド同期、改定履歴モーダル。
-- **レーン攻略バイブル（`/lane-guides`）**: `lane_guides` テーブルの6区分を章別アコーディオン表示（初期は第1章のみ展開）、章内検索、AIガイド最適化・再構築モーダル。
-- **鮮度管理と週次最適化**: `/admin/dict-health` で現行西暦パッチ未満または本文空を 🔴 要対応（`stale`）として可視化。`/api/champions/optimize`・`/api/lane-guides/optimize` で長文教本・第8章蓄積知見の整理（`preview` / 実行）と `src/lib/bibleOptimizeGuard.ts` による品質検証を実施。
+- **チャンピオン辞典（`/`）**: 一覧フィルター2段・カード2段・レーン札に主レーン太字／サブ薄字を常時表示（BOTはADCと表示）・★／レーン札／🤖のタップ領域確保・凡例（★の意味、ティアの意味と判定根拠、勝率の色分け基準50.0%以上＝緑／未満＝赤／データなし＝灰）はスマホでも全表示（SPEC 71-40・42、72-65〜67、73-18・19・25）。4大タブ（ビルド・対面相性＆キルライン・実戦メモ＆統合マスター教本・攻略メモ知見。タブナビ上部固定、レーン指標・ピック判断は折りたたみ、攻略メモと時間帯別立ち回りは正本タブ以外は再掲明記＋折りたたみ、実戦メモは「やってはいけない絶対地雷行動」が最上部、対面タブのレーン選択は基準レーン切替の副作用明記＋一括クリア、表示ADC統一・照合時のみBOT＝ADC。SPEC 71-45・46・56・59・追補）、VS直接比較（Split View）、対面相性チェッカー（`src/app/_champions/MatchupPicker.tsx`。一覧にも入口・閉じるボタン、初期値はサンプル明記、選択方式と判定根拠を表示、候補は決定ボタン方式、保存済み対面の維持。SPEC 71-39・62、72-72）、ビルド統計の取得失敗は理由＋再試行で表示（SPEC 71-51）、お気に入り・カスタムロール・アイテム翻訳辞書の `ktm_settings` / `champion_lane_roles` クラウド同期（アイテム辞書・レーン所属モーダルは手動保存で未保存警告付き。SPEC 71-64）、改定履歴モーダル。
+- **レーン別の基本（`/lane-guides`）**: `lane_guides` テーブルの6区分を章別アコーディオン表示（初期は第1章のみ展開）、章内検索、目次（PC常設＋スマホ用折りたたみ目次）と読み進め案内（SPEC 73-141）、AIガイド最適化・再構築モーダル。
+- **攻略メモの保管庫（`/library`）**: 検索対象（タイトル・本文の部分一致）と絞り込みの効き方、0件時の次の一手、タグの意味、各メモの出典・日付・状態を表示する（SPEC 73-142・26・145）。
+- **辞典の点検・教本の編集（`/admin/dict-health`・`/admin/dict-maintenance`）**: 点検は優先ランキングの主操作「中身を見る」、一括確認の内訳モーダル、「確認済みにして次へ」の条件、スマホ幅カード形式、取得失敗と0件の分離（SPEC 69-262・263、70-264・266・270）。編集はタブ別未保存状態、空保存の強い確認、復元確認の詳細、スマホ幅の開閉式選択＋編集欄先行、管理ナビ経由の未保存確認（SPEC 66-273、70-274・276・277・279）。管理画面共通ヘッダーに現在画面と使い方の案内を付ける（SPEC 73-28）。
+- **鮮度管理と週次最適化**: `/admin/dict-health` で現行西暦パッチ未満または本文空を 🔴 要対応（`stale`）として可視化。運用の状態（`/admin/dashboard`）の「要対応」はヘルススコアと数え方を統一し定義を明記する（SPEC 69-248）。`/api/champions/optimize`・`/api/lane-guides/optimize` で長文教本・第8章蓄積知見の整理（`preview` / 実行）と `src/lib/bibleOptimizeGuard.ts` による品質検証を実施。
 
 ### 3.8 オーバーレイ（`/overlay`）
 
 - **データ取得**: サーバー側 Route Handler（`GET /api/overlay/live-client-data`）がローカル LoL クライアントの `https://127.0.0.1:2999/liveclientdata/allgamedata`（自己署名証明書許容・1.5秒タイムアウト）へアクセスし、UI側で1秒間隔ポーリング（`document.hidden` 時は自動停止）。同時に10秒おきに `POST /api/overlay/heartbeat` で `edge_tasks`（`…0006`）へ生存シグナル送信（2分以内を LIVE 判定）。
 - **表示要素**:
-  - 上部タクティカルバー: 自チャンプ/Lv/KDA、試合時間、CS/分、視界/分、対面CS差、所持ゴールド＆1コア目残額（3,100G基準）、**今日の1行ミッション**（`buildOverlayMissionLine`：優先順位 `KnowledgeCard.actionTrigger > coach_missions.action_rule > nextMatchRule.actionRule`、無ければ非表示、最大60文字）、位置（四隅）＆文字サイズ（0.85/1.0/1.15）切替。
+  - 上部タクティカルバー: 自チャンプ/Lv/KDA、試合時間、CS/分、視界/分、対面CS差、所持ゴールド＆1コア目残額（3,100G基準）、**今日の1行ミッション**（`buildOverlayMissionLine`：優先順位 `KnowledgeCard.actionTrigger > coach_missions.action_rule > nextMatchRule.actionRule`、無ければ非表示、最大60文字）、位置（四隅）＆文字サイズ（0.85/1.0/1.15）切替（実際に反映され選択を記憶する。SPEC 66-150。設定項目の説明と保存先〔端末内〕を表示。SPEC 73-147）。
   - 補助バッジ: 次戦ルール、戦況RAGヒント（`getLiveTacticalInsight`）。
   - 左上: 全レーン主導権＆パワースパイク HUD（`calculateLanePriority`）。
-  - 右上: 対面の傾向（試合開始時に `/api/lol/habit-radar` から直近5試合実測の初手ワード・1stリコールを1回のみ取得。実測なしの時は定石タイマーのみ表示し推測はしない）、`M` キーで極小ミニモード切替、オブジェクト（ドラゴン/バロン）カウントダウン・フラッシュ/ワード手動タイマー・敵JGトラッカー。
-  - 試合外待機画面: 状態色点凡例（試合中/待機/未接続）とサンプルHUDプレビュー表示トグル。
+  - 右上: 対面の傾向（試合開始時に `/api/lol/habit-radar` から直近5試合実測の初手ワード・1stリコールを1回のみ取得。実測なしの時は定石タイマーのみ表示し推測はしない）、`M` キーで極小ミニモード切替、オブジェクト（ドラゴン/バロン）カウントダウン・フラッシュ/ワード手動タイマー・敵JGトラッカー（タイマー未記録時は「未記録」と表示し、記録済みで時間が経過した「使用可能」と区別する。SPEC 67-152）。
+  - 試合外待機画面: 状態色点凡例（試合中/待機/未接続）とサンプルHUDプレビュー表示トグル。接続断時は直前の試合中表示を残したまま「更新停止○秒前（接続が切れています）」を表示し再接続で自動復帰、待機画面へ戻すのは `inGame: false` が5回連続（約5秒）した場合のみ（SPEC 68-151）。
 
 ### 3.9 連敗集計（`src/lib/lossStreakStats.ts`・`/api/soloq/loss-streak`・`src/app/coach/LossStreakStatsCard.tsx`）
 
@@ -311,8 +320,8 @@ flowchart LR
     - ※ **現行APIの実挙動注記**: `GET /api/soloq/loss-streak`（`src/app/api/soloq/loss-streak/route.ts`）は `soloq_match_history` から `game_start_timestamp, win` のみを取得して `calculateLossStreakStats` へ渡しているため、**現行APIのセッション判定は実質 `start` 基準（前試合開始〜次試合開始が3時間以内）**となっている。
   - **算出条件（全8条件）**: `after1Loss`（1敗直後）、`after2Losses`（2連敗直後）、`after3PlusLosses`（3連敗以上直後）、`notAfter2Losses`（2連敗直後以外）、`sessionAfter1Loss` / `sessionAfter2Losses` / `sessionAfter3Losses`（セッション内通算1〜3敗直後・連敗不問）、`afterLWL`（負け→勝ち→負け直後）。
 - **UI表示（`src/app/coach/LossStreakStatsCard.tsx` → `StatsAnalyzerTab.tsx` 常設）**:
-  - 2026-12-24 に旧自己記録折りたたみ（`MySoloQDashboard.tsx`）から独立切り出しし、**`/coach?tab=analyzer`（スタッツ分析タブ）へ常時表示で移設完了**。
-  - 「同一セッション内の連敗別勝率（95%信頼区間）」カードに、実測試合数と Wilson 95%信頼区間を `勝率43.4%（76試合、幅33〜55%）` 形式で表示（0試合時は「データなし（0試合）」）。
+  - 2026-12-24 に旧自己記録折りたたみ（`MySoloQDashboard.tsx`）から独立切り出しし、**`/coach?tab=analyzer`（成績の分析タブ）へ常時表示で移設完了**。
+  - 「同一セッション内の連敗別勝率（95%信頼区間）」カードに、実測試合数と Wilson 95%信頼区間を `勝率43%（76試合、幅33〜55%）` 形式（整数%丸め。SPEC 67-111・追補）で表示（0試合時は「データなし（0試合）」）。
   - 併せて Riot API 直近20戦から実連敗数を検出し、2連敗で15分／3連敗以上で30分のクールダウンタイマー付き連敗ストッパー警告を表示。
 
 ---
@@ -369,7 +378,7 @@ flowchart LR
 | | 戦闘集約 / 直後オブジェクト紐づけ | `20秒`・距離 `3,500` / `+75秒` | 近接キルを1戦闘集約し直後75秒の結果を紐づけ |
 | | 振り返り優先度重み | 自分デス `×1.35` / 関与 `×1.15` / 不在 `×1.25` / リード未回復 `×1.20` | 分岐点の重要度根拠表示 |
 | | `OBJECTIVE_CONVERSION_WINDOW_MS` | `120,000 ms`（2分） | キル/アシスト関与後2分以内の主要オブジェクト接続率（目標既定 `35%`） |
-| **JG相対指標・事故検知**<br/>`src/lib/postgameJgMetrics.ts`<br/>`src/lib/trollDetector.ts` | 15分 FORESTER 勝利ボーダー | 敵JG比 `KP > 0` かつ `Death < 0` | 実証勝率 `74.39%` ボーダー（10分CS維持目標 `72 CS`、1周目S `<= 2:45`・A `<= 2:55`） |
+| **JG相対指標・事故検知**<br/>`src/lib/postgameJgMetrics.ts`<br/>`src/lib/trollDetector.ts` | 15分 JG相対指標 勝利ボーダー | 敵JG比 `KP > 0` かつ `Death < 0` | 目安勝率 約74% ボーダー（出典の原典は確認できていないため、画面ではモデル名を一般的な言い換え＋目安表示＋整数%丸めとし、コード内コメント・設計書の記載範囲を併記。SPEC 67-111。10分CS維持目標 `72 CS`、1周目S `<= 2:45`・A `<= 2:55`） |
 | | VODピンポイント抽出 | オブジェクト前後 `±4秒` デス / キル後 `30秒` 確保 | Lv9未満キル後60秒で自CS `<= 1` かつ敵CS `>= 4` をファームロス検出 |
 | | 味方事故マッチ検知（Severe） | 靴 `>= 2足` / 同素材 `>= 4個` / 15分超Lv `<= 6` / 非SUP与ダメ `< 1200`＆KP `<= 10%` / `>= 10`デス＆`>= 0.55`/分＆KP `<= 20%` / `0-1`キル`>= 12`デス＆KP `<= 15%` | 不可抗力試合としてメンタル保護判定 |
 | **ミッション・VOD・連敗**<br/>`src/lib/missionLoop.ts`<br/>`src/lib/vodChunker.ts`<br/>`src/lib/lossStreakStats.ts` | ミッション判定定数 | `MIN_MATCHES=3` / `MASTERY_STREAK=2` / `GIVE_UP_STREAK=3` / `REMAKE_SEC=300` | 目標値は `baseline` と目標ランク平均の中間（`REMAKE_SEC=300`＝5分未満除外を正として確定） |
@@ -381,7 +390,7 @@ flowchart LR
 - **採用方式**: 連敗別勝率（`lossStreakStats.ts`）では正規近似ではなく **95%信頼区間（Wilson score interval、$z = 1.96$）** を採用する。
   - 採用理由: サンプル数が少ない条件（数試合〜数十試合）や勝率 0% / 100% の境界でも区間が `[0, 100]` に安全に収まり、母数不足による早計な判断（過剰解釈）を防止できるため。
 - **計算・返却仕様**: `ConditionWinRate` は `{ games, wins, winRate, ciLow, ciHigh }` を小数点第1位まで保持し、`games === 0` の場合は `winRate / ciLow / ciHigh` すべて `null` を返す（0%と補完しない）。
-- **UI表示形式（`src/app/coach/LossStreakStatsCard.tsx`）**: `ciLow` / `ciHigh` を整数丸めし、`勝率43.4%（76試合、幅33〜55%）` の形式で表示。0試合時は `データなし（0試合）` と明記する。
+- **UI表示形式（`src/app/coach/LossStreakStatsCard.tsx`）**: 勝率・`ciLow` / `ciHigh` を整数%に丸めし、`勝率43%（76試合、幅33〜55%）` の形式で表示（SPEC 67-111・追補。内部保持は小数点第1位のまま）。0試合時は `データなし（0試合）` と明記する。
 
 ---
 
@@ -406,7 +415,7 @@ flowchart LR
 | エンドポイント | メソッド | 認証・Bearer可否 | 主な役割・主要入力パラメータ |
 | :--- | :--- | :--- | :--- |
 | `/api/lol/postgame-deep-analytics` | `GET` | セッション必須 | 直近6試合一覧＋選択1試合の深層分析（15分対面比較、テンポ、JG相対指標、What-If、ファイト検証、事故マッチ検知、接続率、オブジェクト争奪可否）<br/>入力: Query `?summoner=<名前#タグ>`（または `?puuid=`）`&matchId=`（任意） |
-| `/api/coach/reviews` | `POST` | セッション必須 | 自動振り返りの履歴取得（`mode: 'history'`・DB読込のみ）、傾向分析（`mode: 'trends'`・Gemini実行）、単試合再生成（`mode: 'regenerate'`）<br/>入力: JSON `{ mode: 'history'\|'trends'\|'regenerate', summoner, limit?, matchId? }` |
+| `/api/coach/reviews` | `POST` | セッション必須 | 自動振り返りの履歴取得（`mode: 'history'`・DB読込のみ。通信失敗時はクライアントが1回だけ自動再試行）、傾向分析（`mode: 'trends'`・Gemini実行）、単試合再生成（`mode: 'regenerate'`）。エラー応答は生の例外文を返さず平易な文言を返す（SPEC 67追補）<br/>入力: JSON `{ mode: 'history'\|'trends'\|'regenerate', summoner, limit?, matchId? }` |
 | `/api/coach/mission` | `GET` / `POST` | セッション必須 | 1試合1課題の自動判定・次課題生成（`GET`）、スキップ・根拠紐づけ（`POST`）<br/>入力: GET=Query `?riotId=`（省略時環境変数） / POST=JSON `{ action: 'skip'\|'attach_evidence', riotId?, sourceType?, evidenceSummary?, evidenceRef?, actionRule? }` |
 | `/api/cron/soloq-coach` | `GET` | セッション / **Bearer可 ✅** | ソロQ・フレックス・対象ノーマルの新着試合自動振り返り生成＋ベル通知起票（時間予算240秒、Bot `runCoachDailyJob`・`soloq-coach-poll.yml` から呼出）<br/>入力: なし（`ktm_settings['pilot_profile']` 優先、未設定時は環境変数 `RIOT_GAME_NAME`/`RIOT_TAG_LINE`・`COACH_NORMAL_RIOT_IDS` 参照） |
 | `/api/cron/soloq-trends` | `GET` | セッション / **Bearer可 ✅** | 週次ソロQ傾向集計（2026-12-24 04_PORTAL から移設、`coachTrends.ts`＋`geminiClient.ts` 利用、`portal-weekly-crons.yml` から呼出）<br/>入力: なし |
@@ -430,21 +439,21 @@ flowchart LR
 | `/api/admin/video-analysis/deep-dive` | `GET` / `POST` | セッション必須 | 動画深掘り解析タスク（`edge_tasks: video_deep_dive`）の起票・直近状況取得<br/>入力: GET=なし / POST=JSON `{ videoUrl, champion? }` |
 | `/api/knowledge/review` | `GET` / `POST` | セッション / **Bearer可 ✅** | 未承認知見一覧（3秒キャッシュ・再解析タスク自動復旧）・プレビュー・承認統合・却下・オートパス・分解・再解析依頼・自動承認一覧/ロールバック<br/>入力: GET=Query `?mode=recent_auto&limit=` または `?offset=&limit=&champion=&type=&channel=&lane=&q=&sort=&quality=` / POST=JSON `{ action: 'approve'\|'reject'\|'preview'\|'auto_pass'\|'rollback_auto'\|'decompose_preview'\|'decompose_save'\|'decompose_auto'\|'reanalyze'\|'discard_reanalysis', id?, ids?, ... }` |
 | `/api/knowledge/integrate` | `POST` | セッション / **Bearer可 ✅** | 指定記事または `id` 昇順バッチで未統合記事をチャンピオン辞典へ統合（`BEARER_ALLOWED_PATHS` 登録済）<br/>入力: JSON `{ ids[] }` または `{ mode: 'batch', afterId?, limit?, onlyPending?, onlyApproved? }` |
-| `/api/library` | `GET` / `POST` / `PATCH` / `DELETE` | セッション必須 | 攻略ライブラリ一覧（60秒キャッシュ・レーン/チャンネル/対面/検索）・単一本文取得（`POST`）・論理削除（`DELETE`）・復元（`PATCH`）<br/>入力: GET=Query `?q=&champion=&category=&channel=&lane=&matchupOnly=&sort=&limit=&offset=&source=` / POST=JSON `{ id }` / PATCH=JSON `{ id, restore: true }` / DELETE=JSON `{ id }` |
+| `/api/library` | `GET` / `POST` / `PATCH` / `DELETE` | セッション必須 | 攻略メモの保管庫一覧（60秒キャッシュ・レーン/チャンネル/対面/検索）・単一本文取得（`POST`）・論理削除（`DELETE`）・復元（`PATCH`）<br/>入力: GET=Query `?q=&champion=&category=&channel=&lane=&matchupOnly=&sort=&limit=&offset=&source=` / POST=JSON `{ id }` / PATCH=JSON `{ id, restore: true }` / DELETE=JSON `{ id }` |
 
 ### 5.4 辞典・レーンガイド・マイプール・note・オーバーレイ・運用管理
 
 | エンドポイント | メソッド | 認証・Bearer可否 | 主な役割・主要入力パラメータ |
 | :--- | :--- | :--- | :--- |
-| `/api/lane-guides` | `GET` | セッション必須 | 全6区分のレーン攻略バイブル取得＋正本173体基準ロール別対象数<br/>入力: なし |
+| `/api/lane-guides` | `GET` | セッション必須 | 全6区分のレーン別の基本取得＋正本173体基準ロール別対象数<br/>入力: なし |
 | `/api/lane-guides/optimize` | `GET` / `POST` | セッション / **Bearer可 ✅** | 週次レーンガイド最適化の対象取得・`preview`・実行（`src/lib/bibleOptimizeGuard.ts` 検証）<br/>入力: GET=Query `?minChars=&limit=` / POST=JSON `{ action: 'preview'\|'apply', lane, optimizedBody?, force?, sourceTitle? }` |
 | `/api/champions/optimize` | `GET` / `POST` | セッション / **Bearer可 ✅** | 週次チャンピオン教本最適化の対象取得・`preview`・実行<br/>入力: GET=Query `?minChars=&limit=` / POST=JSON `{ action: 'preview'\|'apply', championId, optimizedStrategy?, force?, sourceTitle? }` |
 | `/api/mypool/counters` | `GET` | セッション必須 | 固定JG6体または指定最大12体の Lolalytics 敵JG苦手対面＋`matchup_sentinel`＋個人戦績取得（1時間キャッシュ）<br/>入力: Query `?summoner=<名前#タグ>&champions=<カンマ区切り最大12体>`（いずれも任意） |
 | `/api/note` | `GET` | セッション必須 | `public/data/note_drafts.json` からの note 下書き一覧返却<br/>入力: なし |
 | `/api/overlay/live-client-data` | `GET` | セッション必須 | ローカル LoL クライアント（`127.0.0.1:2999`）の実況データ取得・整形<br/>入力: なし（サーバーがローカルクライアントへ直接問合せ） |
 | `/api/overlay/heartbeat` | `POST` | セッション必須 | HUD稼働中ハートビートを `edge_tasks`（`…0006`）へ upsert<br/>入力: JSON `{ version?, inGame?, ... }`（任意） |
-| `/api/system/status` | `GET` | セッション必須 | ナビ稼働バッジ用：PCワーカー（`…0005`）＆HUD（`…0006`）の死活・`lastSeenIso` 返却（2026-12-24 `hud.lastSeenIso` の `workerRow` 誤参照を `hudRow` へ修正済み）<br/>入力: なし |
-| `/api/admin/ops-dashboard` | `GET` | セッション必須 | 運用ダッシュボード用の実測統計一括集計（ワーカー・タスク・辞典鮮度・ロールカバー率・未承認件数・Loop監視）<br/>入力: なし |
+| `/api/system/status` | `GET` | セッション必須 | 状態バッジ用：PCワーカー（`…0005`）＆HUD（`…0006`）の死活・`lastSeenIso` 返却（2026-12-24 `hud.lastSeenIso` の `workerRow` 誤参照を `hudRow` へ修正済み）。`status` 文字列は実測表記（応答あり／なし・最終応答）に揃える（SPEC 69-225追補。`active`・`lastSeenSec` 等の判定・数値は不変）<br/>入力: なし |
+| `/api/admin/ops-dashboard` | `GET` | セッション必須 | 運用の状態画面用の実測統計一括集計（ワーカー・タスク・辞典鮮度・ロールカバー率・未承認件数・Loop監視）<br/>入力: なし |
 | `/api/admin/dict-health` | `GET` | セッション必須 | 正本173体基準の辞典鮮度集計・異常行検出・優先確認トップ10（補助ルート `/detail`・`/verify` あり）<br/>入力: なし |
 | `/api/admin/dict-maintenance` | `GET` / `POST` | セッション必須 | 単一チャンピオンの教本・基本戦術・ロール・改定履歴の取得（`GET`）、および教本/基本戦術保存・ロールバック（`POST`）。※ロール保存は `/api/champions/roles` を使用<br/>入力: GET=Query `?champion=<ChampId>` / POST=JSON `{ action: 'save_global'\|'save_facts'\|'rollback', champion, title?, strategy?, strengths?, ..., revision_id? }` |
 | `/api/champions/roles` | `GET` / `POST` | セッション必須 | チャンピオン所属ロール（`champion_lane_roles` 優先＋`src/data/custom_roles.json` 同期）の取得・保存。`/admin/dict-maintenance` のロール保存タブおよび辞典ロール更新で使用（`BOT → ADC` 正規化）<br/>入力: GET=なし / POST=JSON `{ champion, roles[] }` または `{ bulk: Record<string, string[]> }` |
@@ -463,7 +472,7 @@ flowchart LR
 | **知識・辞典** | `personal_knowledge` | YouTube解析・取込で生成された個別知見記事（`review_status`, `reanalysis_of`, `is_atomic`, `tags`〔`__DELETED__`, `__SUPERSEDED__`, `__DECOMPOSED__`, `AUTO_APPROVED_TAG` 等〕） | `/api/library`, `/api/knowledge/review`, `/api/digest`, `/api/youtube/queue`, `/api/youtube/scout-champion`, `/api/admin/ops-dashboard` |
 | | `matchup_sentinel` | チャンピオン統合マスター教本（`enemy='GLOBAL'`）、個別対面メモ（`enemy!=GLOBAL`・本人のメモ追記含む）、および `matchup_id='SYSTEM_METRICS'` のクラウドワーカー実行記録 | `/api/admin/dict-maintenance`, `/api/lol/matchup-blueprint`, `/api/mypool/counters`, `/api/champions/optimize`, `/api/soloq/reflections`, `/api/admin/ops-dashboard` |
 | | `champion_facts` | 全173体の基本戦術事実（`strengths`, `weaknesses`, `counter_champions`, `must_ban_champions`, `patch`, `confidence`, `last_verified_at`） | `/api/admin/dict-health`, `/api/admin/dict-maintenance`, `/api/lol/matchup-blueprint`, `/api/admin/ops-dashboard` |
-| | `lane_guides` | 6区分（`COMMON`/`TOP`/`JG`/`MID`/`ADC`/`SUP`）のレーン攻略バイブル本文（`body`, `source_count`, `updated_at`） | `/api/lane-guides`, `/api/lane-guides/optimize`, `/api/knowledge/review`, `/api/admin/ops-dashboard` |
+| | `lane_guides` | 6区分（`COMMON`/`TOP`/`JG`/`MID`/`ADC`/`SUP`）のレーン別の基本本文（`body`, `source_count`, `updated_at`） | `/api/lane-guides`, `/api/lane-guides/optimize`, `/api/knowledge/review`, `/api/admin/ops-dashboard` |
 | | `knowledge_revisions` | 教本・辞典の更新前後スナップショット（`before_text`, `after_text`, `target_key`, `source_id`）。手動編集・自動承認のロールバック原資 | `/api/admin/dict-maintenance`, `/api/knowledge/review` |
 | | `champion_lane_roles` | チャンピオンごとの所属レーン・優先順位（`champion`, `role`, `rank`） | `/api/champions/roles`（読取・書込）、`/api/pilot/settings`（読取・書込）、`/api/admin/dict-maintenance`（読取のみ） |
 | | `daily_digests` | 前日解析ダイジェストの永続キャッシュ（`date`, `payload`, `generated_at`） | `/api/digest` |
@@ -476,7 +485,7 @@ flowchart LR
 | | `rank_benchmark_averages` *(RPC)* | 目標ランク帯・ロール別のベンチマーク平均を返すDB関数（`p_tier`, `p_division`, `p_days`） | `/api/coach/mission` |
 | **設定・通知** | `ktm_settings` | KVS設定テーブル（`pilot_fav_champions`, `pilot_item_dict`, `lolalytics_lane_meta_stats`, `pilot_next_match_rule`, `pilot_profile`, `soloq_owner_puuid`, `soloq_last_analyzed_match`, `flex_last_analyzed_match`, `loopb_recent_scouts` 等） | `/api/pilot/settings`, `/api/cron/soloq-coach`, `/api/soloq/history-sync`, `/api/admin/ops-dashboard` |
 | | `admin_notifications` | ベル通知一覧（`coach_review` 等のタイトル・本文500字・遷移URL・既読フラグ） | `/api/cron/soloq-coach`, `src/components/NotificationBell.tsx` |
-| **Portal共有参照** | `ktm_players`, `ktm_matches`, `recruitments`, `recruitment_activity_logs`, `matchup_log` | 運用ダッシュボード（`/api/admin/ops-dashboard`）がKTM全体の稼働状況・件数集計のために読み取り専用で参照 | `/api/admin/ops-dashboard` |
+| **Portal共有参照** | `ktm_players`, `ktm_matches`, `recruitments`, `recruitment_activity_logs`, `matchup_log` | 運用の状態（`/api/admin/ops-dashboard`）がKTM全体の稼働状況・件数集計のために読み取り専用で参照 | `/api/admin/ops-dashboard` |
 
 ※ 監視チャンネル・監視プレイリスト用テーブル（`youtube_channels` 等）の正確なスキーマおよび全テーブルの RLS ポリシー一覧はシェル解禁後に棚卸し予定（「9. 未決事項」）。
 
@@ -622,12 +631,15 @@ sequenceDiagram
    - 理由：ローディング中の30秒確認と試合前のじっくり研究では求められる情報密度が異なるため。また手動自己記録は記録漏れで実戦績とズレるため、自動振り返り＋ひとことメモへ一本化した（2026-08-25以前のデータは折りたたみ履歴として保持）。
 9. **日常4画面の固定ナビ集約（SPEC 53 / 54）**
    - 日常導線は「辞典・ブリーフ・コーチ・マイプール」の4画面に絞り、ライブラリ・レーンガイド・管理系は「その他」配下へ集約する。
-10. **`REMAKE_SEC` は 5分（300秒）を正とし、連敗集計UIはスタッツ分析タブ（`/coach?tab=analyzer`）に常設する（2026-12-24 確定）**
+10. **`REMAKE_SEC` は 5分（300秒）を正とし、連敗集計UIは成績の分析タブ（`/coach?tab=analyzer`）に常設する（2026-12-24 確定）**
     - 理由：極端な早期終了を含めて300秒未満をミッション判定から除外する実装を正としてコメントを統一。また現役の連敗別勝率（95%信頼区間）と連敗ストッパーは旧自己記録折りたたみから `LossStreakStatsCard.tsx` として分離・移設し、分析時にすぐ参照可能にした。
 11. **ポータル側裏方ジョブ（`soloq-coach` / `soloq-history-sync` / `soloq-trends` / `freshness-check` / ワーカー通知 `/api/push/notify-admin`）を `05_PILOT` へ完全移設（2026-12-24 確定）**
     - 理由：個人分析・知識鮮度・ワーカー通知を `05_PILOT` 完結に集約し、`04_PORTAL` との責務境界を明確化。
-12. **表示数値には母数・期間・算出根拠を添え、空表示には「次にすること」を添える（2026-12-24 実画面棚卸しで確定、未実装）**
+12. **表示数値には母数・期間・算出根拠を添え、空表示には「次にすること」を添える（2026-12-24 実画面棚卸しで確定、SPEC 66〜73で実装）**
     - 理由：スタッツ・ライブラリ件数・健全性スコアで定義不明の矛盾が実画面で確認されたため（第2.3節）。根拠なき数値の廃止（決定3）を、定義明記まで含めて運用する。
+13. **使い勝手改善の共通方針（2026-12-26、SPEC 66〜73で確定）**
+   - 失敗通知は操作場所の近くに残し閉じるまで消さない。取得失敗と「データなし」を分け、生の例外文を画面に出さない。結論・分類・設定入口の正本は1か所に集約し、他は再掲明記・折りたたみ・表示のみにする。割合は整数%表示、出典不明のモデル名は目安表示にする。登録・承認・一括操作には実行前確認か直後の取消を付ける。状態表示は実測表記のみとし、実測できないものは「確認できません」と書く。
+   - 理由：誤認・誤操作・データ消失と、初めての人の迷いを減らすため（第2.8節＝`PILOT_SCREENS.md` 第2.8節）。
 
 ---
 
@@ -636,11 +648,11 @@ sequenceDiagram
 
 ## 9. 未決事項
 
-本設計書更新時点（2026-12-24）で未実施・未検証・未確定の項目。推測で埋めず優先度付きで管理する（2026-12-24 解消済み：`/api/system/status` の `hud.lastSeenIso` 誤参照修正、`prebuild` 時 `compile_champions.mjs` の `note_drafts.json` 未生成修正、`/tools/*` 由来特定と棚卸し、`REMAKE_SEC = 300`（5分）確定、連敗集計UIのスタッツ分析タブ移設、ポータル側裏方ジョブの `05_PILOT` 移設）。
+本設計書更新時点（2026-12-26）で未実施・未検証・未確定の項目。推測で埋めず優先度付きで管理する（2026-12-24 解消済み：`/api/system/status` の `hud.lastSeenIso` 誤参照修正、`prebuild` 時 `compile_champions.mjs` の `note_drafts.json` 未生成修正、`/tools/*` 由来特定と棚卸し、`REMAKE_SEC = 300`（5分）確定、連敗集計UIの成績の分析タブ移設、ポータル側裏方ジョブの `05_PILOT` 移設）。
 
 | 優先度 | 未決事項 | 現状・確認・対応内容 |
 | :--- | :--- | :--- |
-| **高** | **UX改善（2026-12-24実画面棚卸し）の実装** | 優先6件（404画面追加、数字の母数・期間・根拠明記と矛盾解消、管理系底上げと内部用語言い換え、「その他」の日常／管理分離と教本エディタ導線統一・ヘッダーラベル、空表示に次の行動、ログイン状態明示と管理画面認証要否確認）と画面別指摘は [`PILOT_SCREENS.md`](./PILOT_SCREENS.md) 第2.6節に記録済み。実装は未着手で、設計書先行で同節を正として進める。 |
+| **中** | **UX改善の本番表示確認と残件** | 2026-12-24実画面棚卸しの優先6件・画面別指摘は実装済みで、2026-12-26に使い勝手改善第1〜10弾（SPEC 66〜73、優先分100件）を実装した（第2.3節・`PILOT_SCREENS.md` 第2.8節）。残件は本番表示確認（375px実機収まり含む）、候補一覧の残り186件の判断、SPEC 72-109の候補原文が別カードを指していた場合の再確認。 | プッシュ・デプロイ後に本番表示を確認し、残り候補は本人が判断する。 |
 | **高** | **長尺動画（1時間以上）のVOD解析実戦試行** | `src/lib/vodChunker.ts`（Phase 1）・`src/lib/vodPhase2.ts`（Phase 2）・`src/lib/vodPipeline.ts` の純粋関数・テスト基盤は実装済みだが、実際の1時間超配信アーカイブに対するエンドツーエンド試行（チャンク分割→Budget Cap 4チャンク停止→`budget_paused` 再開→足切り監査ログ確認＆1クリック救済）が未実施。 |
 | **高** | **Phase 3a-2〜3a-4 の本接続・実装完了** | Phase 3a-1（`KnowledgeCard` 型・スコア関数・`localStorage` 基盤・4画面＋オーバーレイUI配線）まで完了。以下が未完：<br/>・**3a-2**: 実装済み（2026-12-24、DB永続化・厳格AND突合・評価POST）。ピン留め連動は残件<br/>・**3a-3**: 実装済み（2026-12-24、SPEC 60）<br/>・**3a-4**: 実装済み（2026-12-24、SPEC 62）。残件は評価ログ30件到達後の閾値逆流判断のみ |
 | **高** | **効果測定（先行指標・遅行指標）の運用検証** | 1クリック評価（`helpful` / `known` / `miss`）のDB永続化と、ピン留め前後5〜10試合の同 `situation_tag` 再発率比較、および `evaluateMissionBeforeAfter` による実戦改善効果の計測・検証が未完了。 |

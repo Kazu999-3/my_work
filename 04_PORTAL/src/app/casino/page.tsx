@@ -80,15 +80,15 @@ export default function CasinoPage() {
   const handleSendTip = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      toast.error('チップを贈るにはDiscordログインが必要です。');
+      toast.error('コインを贈るにはDiscordログインが必要です。');
       return;
     }
     if (!tipToPlayer.trim()) {
-      toast.error('チップを贈る相手を選択または入力してください。');
+      toast.error('コインを贈る相手を選択または入力してください。');
       return;
     }
     if (tipAmount <= 0) {
-      toast.error('1コイン以上のチップを指定してください。');
+      toast.error('贈るコインは1コイン以上で指定してください。');
       return;
     }
 
@@ -117,7 +117,7 @@ export default function CasinoPage() {
         fetchBetData();
         refreshUser();
       } else {
-        toast.error(data.error || 'チップの送信に失敗しました。');
+        toast.error(data.error || 'コイン贈呈に失敗しました。');
       }
     } catch (e: any) {
       toast.error('エラーが発生しました: ' + e.message);

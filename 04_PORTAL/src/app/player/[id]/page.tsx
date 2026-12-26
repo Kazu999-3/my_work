@@ -1240,28 +1240,25 @@ export default function PlayerMyPage() {
               </div>
             )}
 
-            {/* 4. ⚔️ 最大の天敵（対戦ライバル） */}
+            {/* 4. ⚔️ 最大の天敵（苦手な対面チャンピオン。プレイヤーではないのでカルテへリンクしない） */}
             {matchupExtremes?.worst && matchupExtremes.worst.length > 0 && (
               <div className="bg-surface/90 border border-border/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between gap-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black text-faint uppercase tracking-wider flex items-center gap-1.5">
-                    <span>⚔️ 最大の天敵（対戦ライバル）</span>
+                    <span>⚔️ 最大の天敵（苦手な対面チャンピオン）</span>
                   </span>
                   <span className="text-[9px] font-bold text-faint">敵対時</span>
                 </div>
 
                 <div className="pt-0.5">
-                  <Link
-                    href={`/player/${encodeURIComponent(matchupExtremes.worst[0].name || matchupExtremes.worst[0].opponentChampion || matchupExtremes.worst[0].champion)}`}
-                    className="flex items-center justify-between group p-1.5 rounded-xl hover:bg-danger-50/60 transition"
-                  >
+                  <div className="flex items-center justify-between p-1.5 rounded-xl">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 rounded-lg bg-danger-100 text-danger-700 flex items-center justify-center text-xs font-black">
                         ⚠️
                       </div>
                       <div>
-                        <div className="text-xs font-black text-foreground group-hover:text-danger-700 transition">
-                          {matchupExtremes.worst[0].name || matchupExtremes.worst[0].opponentChampion || matchupExtremes.worst[0].champion}
+                        <div className="text-xs font-black text-foreground">
+                          {matchupExtremes.worst[0].opponentChampion || matchupExtremes.worst[0].champion || matchupExtremes.worst[0].name}
                         </div>
                         <div className="text-[10px] text-muted-strong font-medium">
                           {matchupExtremes.worst[0].games}試合 対戦
@@ -1273,7 +1270,7 @@ export default function PlayerMyPage() {
                         勝率 {matchupExtremes.worst[0].winRate}%
                       </span>
                     </div>
-                  </Link>
+                  </div>
                 </div>
               </div>
             )}

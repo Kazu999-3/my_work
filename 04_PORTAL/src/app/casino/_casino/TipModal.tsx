@@ -28,7 +28,7 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
                   <Gift size={18} />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-foreground">コインをチップとして贈る</h3>
+                  <h3 className="text-base font-black text-foreground">コインを贈る</h3>
                   <p className="text-[11px] text-muted-strong">ナイスプレイや日頃の感謝を込めてコインをプレゼント！</p>
                 </div>
               </div>
@@ -84,7 +84,7 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-black text-foreground-subtle">
-                    🪙 チップ金額 (コイン)
+                    🪙 贈るコインの額
                   </label>
                   <span className="text-[10px] text-muted-strong font-bold">
                     所持: {user?.coins != null ? user.coins.toLocaleString() : '—'} コイン

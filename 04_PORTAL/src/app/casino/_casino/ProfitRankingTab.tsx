@@ -51,7 +51,7 @@ export default function ProfitRankingTab({ myDiscordId }: { myDiscordId?: string
         <div>
           <h2 className="text-lg font-black text-foreground">📊 カジノ収支ランキング</h2>
           <p className="text-xs text-muted-strong mt-0.5">
-            カジノで得たコイン・失ったコインの合計です（9/22 以降の記録。おみくじ・試合の報酬・チップは含みません）
+            カジノで得たコイン・失ったコインの合計です（9/22 以降の記録。おみくじ・試合の報酬・コイン贈呈は含みません）
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs">

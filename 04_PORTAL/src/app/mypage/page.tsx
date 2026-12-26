@@ -19,7 +19,8 @@ function MyPageContent() {
         const data = await res.json();
         if (res.ok && data.ok && data.player) {
           const playerName = data.player.name || data.player.discord_id;
-          const targetTab = searchParams.get("tab") || "summary";
+          // 入口（サイドバー等）とタブを統一し、既定は希望設定（settings）にする（2026-12-27）
+          const targetTab = searchParams.get("tab") || "settings";
           router.replace(`/player/${encodeURIComponent(playerName)}?tab=${targetTab}`);
         } else {
           setError(data.error || "ログインが必要です。");
@@ -59,11 +60,11 @@ function MyPageContent() {
         <div>
           <h2 className="text-xl font-black text-foreground mb-2">マイページのご利用にはログインが必要です</h2>
           <p className="text-xs text-muted leading-relaxed">
-            Discordでログインすると、あなた専用の公式カルテ（通算戦績・プレイスタイル診断・相性分析・希望レーン設定・師弟募集・🎁 デイリーボーナス）をすべて確認・利用できます。
+            Discordでログインすると、あなた専用の公式カルテ（通算戦績・プレイスタイル診断・相性分析・希望レーン設定・教えて先輩の募集）をすべて確認・利用できます。ログイン後はこのマイページへ戻ります。
           </p>
         </div>
         <Link
-          href="/api/auth/discord"
+          href="/api/auth/discord?returnTo=/mypage"
           className="inline-flex items-center justify-center gap-2 w-full py-3.5 px-6 rounded-2xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-sm transition-all shadow-lg shadow-[#5865F2]/20 cursor-pointer"
         >
           <User className="w-5 h-5" />

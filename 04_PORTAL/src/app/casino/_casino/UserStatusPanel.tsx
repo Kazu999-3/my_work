@@ -101,10 +101,10 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
                     setIsTipModalOpen(true);
                   }}
                   className="px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow transition flex items-center gap-1.5 cursor-pointer"
-                  title="フレンドや活躍したプレイヤーにコインをチップとして贈ります"
+                  title="フレンドや活躍したプレイヤーにコインを贈ります"
                 >
                   <Gift size={14} />
-                  <span>チップを贈る</span>
+                  <span>コインを贈る</span>
                 </button>
 
                 <button

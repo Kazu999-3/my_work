@@ -202,7 +202,7 @@ export function MentorshipProfileModal({
     loadProfileData(targetRole, targetProf);
   }, [initialProfile, isOpen, defaultRole, myProfiles, loadProfileData]);
 
-  // 役割（弟子 ⇄ 師匠）を切り替えたときの連動
+  // 役割（後輩 ⇄ 先輩）を切り替えたときの連動
   const handleRoleChange = (newRole: 'PUPIL' | 'MENTOR') => {
     if (newRole === roleType) return;
     const existing = myProfiles ? myProfiles[newRole] : null;
@@ -235,7 +235,7 @@ export function MentorshipProfileModal({
   }).slice(0, 15);
 
   const selectLane = (laneId: string) => {
-    // 師弟関係は単一レーンに特化するため、単一選択
+    // 先輩・後輩関係は単一レーンに特化するため、単一選択
     setLanes([laneId]);
   };
 
@@ -826,14 +826,14 @@ export function MentorshipProfileModal({
                   <div className="flex items-center justify-between flex-wrap gap-1">
                     <label className="text-xs font-black text-foreground-subtle flex items-center gap-1.5">
                       <Users size={16} className="text-primary-600" />
-                      同時に受け入れる弟子の人数（受入枠）
+                      同時に受け入れる後輩の人数（受入枠）
                     </label>
                     <span className="text-xs font-black text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-900/60 px-2.5 py-0.5 rounded-full border border-primary-edge">
                       現在: 最大 {maxPupils} 人
                     </span>
                   </div>
                   <div className="text-[11px] text-muted leading-relaxed">
-                    同時に指導・相談に乗れる弟子の人数を設定できます。活動中の弟子がこの人数に達すると自動的に掲示板が「満員（新規受付一時停止）」になります。
+                    同時に指導・相談に乗れる後輩の人数を設定できます。活動中の後輩がこの人数に達すると自動的に掲示板が「満員（新規受付一時停止）」になります。
                   </div>
                   <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 pt-1">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {

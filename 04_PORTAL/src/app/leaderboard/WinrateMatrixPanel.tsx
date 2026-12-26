@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
 import { Trophy, TrendingUp, TrendingDown, Minus, Swords, Activity } from 'lucide-react';
 import { Spinner, ErrorState } from '../../components/Feedback';
 import { getKtmRank, getRankBadgeStyle } from '../../lib/mmr';
@@ -183,7 +184,7 @@ export default function WinrateMatrixPanel() {
   };
 
   return (
-    <div className="bg-surface/60 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-xl border border-black/10">
+    <div className="bg-surface/60 backdrop-blur-md rounded-3xl p-3 sm:p-6 md:p-8 shadow-xl border border-black/10">
 
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 pb-4 border-b border-black/10">
         <div className="flex items-center gap-3">
@@ -191,7 +192,7 @@ export default function WinrateMatrixPanel() {
             <Swords className="text-primary-700" size={24} />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-foreground tracking-tight">レーン別 勝率マトリックス</h2>
+            <h2 className="text-lg sm:text-xl font-bold text-foreground tracking-tight">レーン別勝率</h2>
             <p className="text-sm text-muted-strong mt-1">ヘッダーのレーン名や勝率をクリックして、自由自在にランキングをソートできます！</p>
           </div>
         </div>
@@ -224,7 +225,57 @@ export default function WinrateMatrixPanel() {
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-4">
+      {/* スマホ用カード表示（横スクロール表の代わり。2026-12-27） */}
+      <div className="sm:hidden space-y-2.5">
+        {sortedData.map((player, idx) => {
+          const overallWr = player.totalGames > 0 ? (player.totalWins / player.totalGames) * 100 : 0;
+          const highestLaneMmr = Math.max(...Object.values(player.lanes).map(l => l.mmr));
+          const ktmTier = getKtmRank(highestLaneMmr);
+          const tierStyle = getRankBadgeStyle(ktmTier.name);
+          return (
+            <div key={player.name} className="rounded-2xl border border-black/10 bg-black/2 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-6 h-6 shrink-0 rounded-full bg-black/5 flex items-center justify-center text-xs font-bold text-foreground-subtle border border-black/10">{idx + 1}</span>
+                  <Link href={`/player/${encodeURIComponent(player.name)}`} title={`${player.name} の選手カルテを見る`} className="font-black text-sm text-foreground truncate hover:underline hover:text-primary-700">{player.name}</Link>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className={`text-base font-black ${overallWr >= 55 ? 'text-secondary-700' : overallWr < 45 && player.totalGames > 0 ? 'text-danger-600' : 'text-foreground-subtle'}`}>
+                    {player.totalGames > 0 ? `${overallWr.toFixed(1)}%` : '-'}
+                  </span>
+                  <span className="text-[10px] text-muted-strong font-bold"> 総合 {player.totalGames}戦</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {(['TOP', 'JG', 'MID', 'ADC', 'SUP'] as const).map(role => {
+                  const st = player.lanes[role];
+                  const wr = st.games > 0 ? (st.wins / st.games) * 100 : null;
+                  return (
+                    <div key={role} className={`rounded-lg border px-1 py-1.5 text-center ${sortKey === role ? 'bg-secondary-100 border-secondary-edge-soft' : 'bg-surface border-black/10'}`}>
+                      <div className="text-[10px] font-black text-muted-strong">{role}</div>
+                      <div className={`text-xs font-black ${wr === null ? 'text-faint' : wr >= 60 && st.games >= 3 ? 'text-success-700' : wr <= 40 && st.games >= 3 ? 'text-danger-700' : 'text-foreground-subtle'}`}>
+                        {wr === null ? '-' : `${wr.toFixed(0)}%`}
+                      </div>
+                      <div className="text-[9px] text-muted-strong font-mono">{st.games}戦</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-mono font-bold text-foreground-subtle bg-black/5 px-2 py-0.5 rounded border border-black/10">
+                  {player.overallMmr.toLocaleString()} <span className="text-[10px] text-muted-strong font-normal">MMR</span>
+                </span>
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${tierStyle.bg} ${tierStyle.color} ${tierStyle.border}`} title={`KTMランク（最高レーンMMR ${highestLaneMmr} 基準）`}>
+                  <RankMedalIcon rank={ktmTier.name} size={13} title={`KTM内部MMRランク: ${ktmTier.name}`} />
+                  {ktmTier.name}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden sm:block overflow-x-auto pb-4">
         <table className="w-full min-w-[800px] border-separate border-spacing-y-2">
           <thead>
             <tr>
@@ -232,7 +283,7 @@ export default function WinrateMatrixPanel() {
                 onClick={() => handleHeaderClick('name')}
                 className="px-2.5 sm:px-4 py-3 text-left text-xs font-bold text-muted-strong hover:text-foreground cursor-pointer tracking-wider w-32 sm:w-48 sticky left-0 z-20 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)]"
               >
-                PLAYER {renderSortIndicator('name')}
+                プレイヤー {renderSortIndicator('name')}
               </th>
               {(['TOP', 'JG', 'MID', 'ADC', 'SUP'] as const).map(role => (
                 <th
@@ -251,7 +302,7 @@ export default function WinrateMatrixPanel() {
                   sortKey === 'overall' ? 'text-primary-700 font-black bg-primary-100 rounded-t-xl' : 'text-muted-strong hover:text-foreground'
                 }`}
               >
-                OVERALL {renderSortIndicator('overall')}
+                総合 {renderSortIndicator('overall')}
               </th>
             </tr>
           </thead>
@@ -269,7 +320,7 @@ export default function WinrateMatrixPanel() {
                       <div className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 rounded-full bg-black/5 flex items-center justify-center text-xs font-bold text-foreground-subtle border border-black/10">
                         {idx + 1}
                       </div>
-                      <div className="font-bold text-foreground-soft text-xs sm:text-sm truncate max-w-[78px] sm:max-w-none">{player.name}</div>
+                      <Link href={`/player/${encodeURIComponent(player.name)}`} title={`${player.name} の選手カルテを見る`} className="font-bold text-foreground-soft text-xs sm:text-sm truncate max-w-[78px] sm:max-w-none hover:underline hover:text-primary-700">{player.name}</Link>
                     </div>
                   </td>
                   <td className={`px-1 py-2 align-middle border-y border-black/10 ${sortKey === 'TOP' ? 'bg-secondary-50' : 'bg-black/2'}`}>

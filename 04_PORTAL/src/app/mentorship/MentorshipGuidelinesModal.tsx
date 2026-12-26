@@ -26,7 +26,7 @@ export function MentorshipGuidelinesModal({
             </div>
             <div>
               <h2 className="text-base font-black text-foreground flex items-center gap-1.5">
-                <span>KTM 師弟の心得 ＆ ガイドライン</span>
+                <span>KTM 先輩・後輩の心得 ＆ ガイドライン</span>
               </h2>
               <p className="text-xs text-muted font-bold">
                 お互いが楽しく・気持ちよく上達するための安心ルール
@@ -45,14 +45,14 @@ export function MentorshipGuidelinesModal({
         <div className="p-5 space-y-5 overflow-y-auto">
           {/* 基本スタンス */}
           <div className="p-3.5 bg-primary-50/70 border border-primary-edge-soft rounded-2xl text-xs text-foreground-soft leading-relaxed font-medium">
-            🌟 KTMの師弟制度は「褒めて伸ばす」「一緒に楽しむ」文化を最優先にしています。勝敗やレートに関係なく、楽しく上達できるバディ関係を育みましょう。
+            🌟 KTMの先輩・後輩制度は「褒めて伸ばす」「一緒に楽しむ」文化を最優先にしています。勝敗やレートに関係なく、楽しく上達できるバディ関係を育みましょう。
           </div>
 
-          {/* 師匠の心得 */}
+          {/* 先輩の心得 */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-black text-primary-900">
               <span className="p-1 rounded-lg bg-primary-100 border border-primary-edge">👨‍🏫</span>
-              <span>師匠（メンター）の心得</span>
+              <span>先輩の心得</span>
             </div>
             <div className="p-3.5 rounded-2xl bg-background border border-border space-y-2">
               {MENTORSHIP_GUIDELINES.mentor.map((item, idx) => (
@@ -64,11 +64,11 @@ export function MentorshipGuidelinesModal({
             </div>
           </div>
 
-          {/* 弟子の心得 */}
+          {/* 後輩の心得 */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-black text-success-900">
               <span className="p-1 rounded-lg bg-success-100 border border-success-edge">🌱</span>
-              <span>弟子（生徒）の心得</span>
+              <span>後輩の心得</span>
             </div>
             <div className="p-3.5 rounded-2xl bg-background border border-border space-y-2">
               {MENTORSHIP_GUIDELINES.pupil.map((item, idx) => (

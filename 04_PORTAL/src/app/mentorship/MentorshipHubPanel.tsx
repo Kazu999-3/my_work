@@ -26,7 +26,8 @@ const LANE_FILTERS = [
 ];
 
 export default function MentorshipHubPanel() {
-  const [activeTab, setActiveTab] = useState<'PUPIL' | 'MENTOR' | 'MATCHES'>('PUPIL');
+  // 初期タブは先輩一覧（教えてくれる人をまず探せるように。2026-12-27）
+  const [activeTab, setActiveTab] = useState<'PUPIL' | 'MENTOR' | 'MATCHES'>('MENTOR');
   const [laneFilter, setLaneFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeOnly, setActiveOnly] = useState(true);
@@ -57,7 +58,7 @@ export default function MentorshipHubPanel() {
   const [isKickoffModalOpen, setIsKickoffModalOpen] = useState(false);
   const [selectedKickoffMatch, setSelectedKickoffMatch] = useState<MentorshipMatch | null>(null);
 
-  // 📜 師弟心得モーダル管理
+  // 📜 先輩・後輩心得モーダル管理
   const [isGuidelinesModalOpen, setIsGuidelinesModalOpen] = useState(false);
 
   // ⭐ 匿名レビューモーダル管理
@@ -159,7 +160,7 @@ export default function MentorshipHubPanel() {
       const res = await fetch('/api/mentorship/sync-discord', { method: 'POST' });
       const data = await res.json();
       if (data.ok) {
-        toast.success('💬 Discordの師弟募集板を最新状態に同期しました！');
+        toast.success('💬 Discordの教えて先輩募集板を最新状態に同期しました！');
       } else {
         toast.error(data.error || 'Discord同期に失敗しました');
       }
@@ -255,9 +256,9 @@ export default function MentorshipHubPanel() {
     fetchMyProposal();
   }, []);
 
-  // 🛠️ 管理者専用: 任意の師弟マッチ・申請を強制削除
+  // 🛠️ 管理者専用: 任意の先輩・後輩マッチ・申請を強制削除
   const handleAdminDeleteMatch = async (matchId: string) => {
-    if (!confirm('【管理者操作】この師弟マッチ（または申請）をデータベースから完全に削除しますか？\n進行中の場合は両者のカードがOPENに戻ります。')) {
+    if (!confirm('【管理者操作】この先輩・後輩マッチ（または申請）をデータベースから完全に削除しますか？\n進行中の場合は両者のカードがOPENに戻ります。')) {
       return;
     }
     try {
@@ -435,7 +436,7 @@ export default function MentorshipHubPanel() {
           });
         } catch (_) {}
 
-        toast.success(data.message || '🎉 師弟ペアが成立しました！');
+        toast.success(data.message || '🎉 先輩・後輩ペアが成立しました！');
         await fetchProfiles();
         await fetchMatches();
 
@@ -493,7 +494,7 @@ export default function MentorshipHubPanel() {
       });
       const data = await res.json();
       if (data.ok) {
-        toast.success(data.message || `師弟期間を ${days} 日間延長しました！`);
+        toast.success(data.message || `先輩・後輩期間を ${days} 日間延長しました！`);
         fetchMatches();
       } else {
         toast.error(data.error || '期間延長に失敗しました');
@@ -505,7 +506,7 @@ export default function MentorshipHubPanel() {
 
   // 🎓 目標達成・卒業完了手続き
   const handleCompleteMatch = async (matchId: string) => {
-    if (!confirm('この師弟ペアの活動を目標達成として卒業完了にしますか？\n成立から7日以上経っていれば両者に卒業ボーナス（+200コイン）が付与され、新たな募集が可能になります。')) {
+    if (!confirm('この先輩・後輩ペアの活動を目標達成として卒業完了にしますか？\n成立から7日以上経っていれば両者に卒業ボーナス（+200コイン）が付与され、新たな募集が可能になります。')) {
       return;
     }
     try {
@@ -577,10 +578,9 @@ export default function MentorshipHubPanel() {
   };
 
 
-  // 自分の弟子カード & 師匠カードの個別取得（1ユーザーが両方持てる）
+  // 自分の後輩カード & 先輩カードの個別取得（1ユーザーが両方持てる）
   const myPupilProfile = profiles.find((p) => p.discord_id === myDiscordId && p.role_type === 'PUPIL');
   const myMentorProfile = profiles.find((p) => p.discord_id === myDiscordId && p.role_type === 'MENTOR');
-  const currentTabMyProfile = activeTab === 'PUPIL' ? myPupilProfile : activeTab === 'MENTOR' ? myMentorProfile : (myPupilProfile || myMentorProfile);
 
   // ランクの強さ序列定義
   const RANK_ORDER: Record<string, number> = {
@@ -604,7 +604,7 @@ export default function MentorshipHubPanel() {
       return { score: 0, reason: '' };
     }
 
-    // 役割が同じ同士（弟子×弟子、師匠×師匠）はマッチ不可
+    // 役割が同じ同士（後輩×後輩、先輩×先輩）はマッチ不可
     if (baseMyProfile.role_type === target.role_type) {
       return { score: 0, reason: '' };
     }
@@ -630,13 +630,13 @@ export default function MentorshipHubPanel() {
       } else if (tierDiff >= 4) {
         // 実力差が開きすぎている場合
         score += 15;
-        reasons.push('ハイレベル師匠');
+        reasons.push('ハイレベル先輩');
       }
     } else if (mentorTier === pupilTier) {
       score += 20; // 同格（切磋琢磨・同レーン研究）
       reasons.push('同格（切磋琢磨・同レーン研究）');
     } else {
-      // 弟子の方が師匠より高ランクの場合は大幅減点
+      // 後輩の方が先輩より高ランクの場合は大幅減点
       score -= 40;
     }
 
@@ -810,29 +810,44 @@ export default function MentorshipHubPanel() {
               <span>📜 相談の心得</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditingProfile(currentTabMyProfile || null);
-                setIsModalOpen(true);
-              }}
-              className="px-4 py-2.5 rounded-xl bg-success-600 hover:bg-success-500 text-white font-black text-xs transition shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer"
-            >
-              <Plus size={15} />
-              <span>
-                {activeTab === 'PUPIL'
-                  ? myPupilProfile
-                    ? '🙋‍♂️ 自分のカードを編集'
-                    : '🙋‍♂️ 後輩としてカードを作成'
-                  : activeTab === 'MENTOR'
-                  ? myMentorProfile
-                    ? '🧑‍🏫 自分のカードを編集'
-                    : '🧑‍🏫 先輩としてカードを作成'
-                  : (myPupilProfile || myMentorProfile)
-                  ? '自分のカードを編集'
-                  : 'カードを投稿'}
-              </span>
-            </button>
+            {/* カード作成/編集は後輩用・先輩用を常時並べて表示する。
+                以前はタブ切替で単一ボタンのラベルが変わり、どちらを作るのか分かりにくかった（2026-12-27） */}
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap" role="group" aria-label="自分のカードを作成・編集">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('MENTOR');
+                  setEditingProfile(myMentorProfile || null);
+                  setIsModalOpen(true);
+                }}
+                className={`px-3.5 py-2.5 rounded-xl font-black text-xs transition shadow-md flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === 'MENTOR'
+                    ? 'bg-primary-600 hover:bg-primary-500 text-white ring-2 ring-primary-300'
+                    : 'bg-surface border border-border text-foreground-subtle hover:bg-surface-hover'
+                }`}
+                title="先輩（教える側）としての自分のカードを作成・編集します"
+              >
+                <Plus size={15} />
+                <span>{myMentorProfile ? '🧑‍🏫 先輩カードを編集' : '🧑‍🏫 先輩カードを作成'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('PUPIL');
+                  setEditingProfile(myPupilProfile || null);
+                  setIsModalOpen(true);
+                }}
+                className={`px-3.5 py-2.5 rounded-xl font-black text-xs transition shadow-md flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === 'PUPIL'
+                    ? 'bg-success-600 hover:bg-success-500 text-white ring-2 ring-success-300'
+                    : 'bg-surface border border-border text-foreground-subtle hover:bg-surface-hover'
+                }`}
+                title="後輩（教わる側）としての自分のカードを作成・編集します"
+              >
+                <Plus size={15} />
+                <span>{myPupilProfile ? '🙋‍♂️ 後輩カードを編集' : '🙋‍♂️ 後輩カードを作成'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1022,22 +1037,6 @@ export default function MentorshipHubPanel() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
             <button
               type="button"
-              title="教えてほしい人のカード一覧に切り替えます"
-              onClick={() => setActiveTab('PUPIL')}
-              className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'PUPIL'
-                  ? 'bg-success-600 text-white shadow-xs'
-                  : 'bg-surface-subtle hover:bg-surface-hover text-foreground-subtle'
-              }`}
-            >
-              <span>🙋‍♂️ 教えて！ (後輩)</span>
-              <span className="text-[10px] bg-surface/20 px-1.5 py-0.2 rounded-full font-mono">
-                {isLoading ? '読込中...' : profiles.filter((p) => p.role_type === 'PUPIL').length}
-              </span>
-            </button>
-
-            <button
-              type="button"
               title="教えるよ！という先輩のカード一覧に切り替えます"
               onClick={() => setActiveTab('MENTOR')}
               className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
@@ -1049,6 +1048,22 @@ export default function MentorshipHubPanel() {
               <span>🧑‍🏫 教えるよ！ (先輩)</span>
               <span className="text-[10px] bg-surface/20 px-1.5 py-0.2 rounded-full font-mono">
                 {isLoading ? '読込中...' : profiles.filter((p) => p.role_type === 'MENTOR').length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              title="教えてほしい人のカード一覧に切り替えます"
+              onClick={() => setActiveTab('PUPIL')}
+              className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'PUPIL'
+                  ? 'bg-success-600 text-white shadow-xs'
+                  : 'bg-surface-subtle hover:bg-surface-hover text-foreground-subtle'
+              }`}
+            >
+              <span>🙋‍♂️ 教えて！ (後輩)</span>
+              <span className="text-[10px] bg-surface/20 px-1.5 py-0.2 rounded-full font-mono">
+                {isLoading ? '読込中...' : profiles.filter((p) => p.role_type === 'PUPIL').length}
               </span>
             </button>
 
@@ -1298,7 +1313,7 @@ export default function MentorshipHubPanel() {
               onClick={() => {
                 if (activeTab === 'MENTOR' && !canBeMentor) {
                   toast.error(
-                    `先輩カードは定期カスタム15戦以上の「👑 常連／🎖️ 経験者」限定です（現在: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）。まずは弟子カードからご参加ください！`
+                    `先輩カードは定期カスタム15戦以上の「👑 常連／🎖️ 経験者」限定です（現在: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）。まずは後輩カードからご参加ください！`
                   );
                   return;
                 }
@@ -1316,8 +1331,8 @@ export default function MentorshipHubPanel() {
                 {activeTab === 'PUPIL'
                   ? '後輩カードを登録'
                   : !canBeMentor
-                  ? '師匠カード（👑常連・経験者限定）'
-                  : '師匠カードを登録'}
+                  ? '先輩カード（👑常連・経験者限定）'
+                  : '先輩カードを登録'}
               </span>
             </button>
           </div>
@@ -1707,7 +1722,7 @@ export default function MentorshipHubPanel() {
         match={selectedKickoffMatch}
       />
 
-      {/* 📜 師弟心得モーダル */}
+      {/* 📜 先輩・後輩心得モーダル */}
       <MentorshipGuidelinesModal
         isOpen={isGuidelinesModalOpen}
         onClose={() => setIsGuidelinesModalOpen(false)}

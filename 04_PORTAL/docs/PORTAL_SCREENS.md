@@ -113,7 +113,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | サイドバー / モバイルドロワー（`UserAuthWidget`） | `/api/auth/discord?returnTo=/casino`（`loginWithDiscord()` 既定値） | `/casino` | `ktm_user_session`（管理者は `admin_session` も同時発行） |
 | カジノ（`/casino` `UserStatusPanel`） | `/api/auth/discord?returnTo=/casino` | `/casino` | 同上 |
-| マイページ入口（`/mypage`） | `/api/auth/discord`（`returnTo` 未指定） | `/casino`（`safeReturnTo` 既定値） | 同上 |
+| マイページ入口（`/mypage`） | `/api/auth/discord?returnTo=/mypage` | `/mypage`（2026-12-27是正。以前は未指定で `/casino`） | 同上 |
 | 管理認証ログイン（`/login`） | `/api/auth/discord?returnTo=<URL指定値 or /ktm-admin>` | 指定 `returnTo`（既定 `/ktm-admin`） | 同上（非管理者は戻り先で再ガード／`/login` 警告表示） |
 | 管理保護画面の未認証アクセス（`proxy.ts`） | `/login?returnTo=<元パス>` 経由で `/api/auth/discord?returnTo=<元パス>` | 元パス（`/ktm-admin`, `/ktm-admin/weekly-stats` 等） | 同上 |
 
@@ -141,7 +141,7 @@ flowchart LR
 | `/guide` | `?tab=quickstart\|rules\|bot\|portal`、アンカー `#portal-mmr` | 4タブ切替とURL同期 |
 | `/player/[id]` | `?tab=summary\|analytics\|soloq\|chemistry\|history\|settings` | **初回読込（初期state）のみ参照**（タブ切替時のURL更新・`searchParams` 再監視は行わない）。旧値 `lanes`/`champions` は `analytics` へ正規化。`settings` はログイン中の本人のみ表示 |
 | `/festival/pick` | `?theme=<テーマID>&players=<2-10>&picks=<1-3>&team=<1\|0\|true>&view=<region\|role\|class\|theme\|all>` / `localStorage['ktm_festival_pick_saved_state']` | 共有URLリンク生成（`handleCopyShareLink`）と初回マウント時の状態復元に対応（`theme` 指定時は対象外を全除外し `view='theme'` へ切替）。除外設定・ドラフト結果等の手動一時保存／復元は `localStorage['ktm_festival_pick_saved_state']` を使用 |
-| `/mypage` | `?tab=<任意>`（既定 `summary`） | ログイン済み時に `/player/[name]?tab=<tab>` へ引き継いで `router.replace` |
+| `/mypage` | `?tab=<任意>`（既定 `settings`、2026-12-27統一） | ログイン済み時に `/player/[name]?tab=<tab>` へ引き継いで `router.replace` |
 | `/ktm-admin` | `?tab=players\|history\|onboarding\|ops\|paths` | `window.history.replaceState` で同期（未使用の `'analyzer'` 文字列も型・条件に残存） |
 | `/login` | `?returnTo=<相対パス>`、`?auth_error=<コード>` | `returnTo` は `/` 始まりかつ `//` 除外の相対パスのみ許可（既定 `/ktm-admin`） |
 
@@ -357,7 +357,7 @@ flowchart TD
 | 10 | `/festival/pick` | 一般 | 全員（日曜お題設定は運営用表記） | `festival/pick/page.tsx` |
 | 11 | `/player` | 一般 | 全員（サーバー即時リダイレクト） | `player/page.tsx` |
 | 12 | `/player/[id]` | 一般 | 全員閲覧可 / 設定タブ・デイリー受取は本人のみ | `player/[id]/page.tsx`, `player/PlayerSettingsPanel.tsx` |
-| 13 | `/mypage` | 一般 | **独立画面ではなく**ログイン済なら `/player/[自分の名前]?tab=summary` へリダイレクト / 未ログインは案内表示 | `mypage/page.tsx` |
+| 13 | `/mypage` | 一般 | **独立画面ではなく**ログイン済なら `/player/[自分の名前]?tab=settings` へリダイレクト / 未ログインは案内表示 | `mypage/page.tsx` |
 | 14 | `/ktm-admin` | 管理者 | 管理者必須（`proxy.ts` 一次ゲート ＋ `/api/auth/verify` 二重検証） | `ktm-admin/page.tsx` |
 | 15 | `/ktm-admin/weekly-stats` | 管理者 | 管理者必須（`proxy.ts` 一次ゲート ＋ `/api/auth/verify` 二重検証） | `ktm-admin/weekly-stats/page.tsx` |
 | 16 | `/analyzer` | 管理者 | 管理者必須（`proxy.ts` 対象外・画面内 `/api/auth/verify` ＋ API側 `verifyAdminSession`） | `analyzer/page.tsx` |
@@ -660,9 +660,9 @@ flowchart TD
 | 優先度 | 対象画面・箇所 | 未決・未確認の内容 |
 | :---: | :--- | :--- |
 | **不具合疑い（高）** | 共通レイアウト（`PushOptIn` / `Sidebar.tsx`） | 1) デスクトップサイドバーの管理者専用 `<PushOptIn />` が `scope` 未指定のため既定 `'general'` を送信しており、管理者Push購読として機能しない**不具合疑い**がある。なお `/api/push/subscribe` の `scope: "admin"` 無認証登録は2026-12-24に管理者認証必須化で是正済み。<br>2) モバイルドロワーには `PushOptIn` が未配置であり、スマホPWAからの管理者Push購読導線を設けるか。
-| **高（不具合疑い）** | `/player/[id]`（`PlayerSettingsPanel.tsx`） | 自動保存の不整合：1) 上部要約欄には「最下部の『設定を保存する』ボタンで保存」と記載があるが実際にはボタンが存在せず自動保存（下部文言とも矛盾）。2) 「第1/第2希望をおまかせ(ALL)にする」の2ボタンだけ `executeSave` を呼んでおらず、他項目を変更せず離脱すると保存されない。 |
+| **済（2026-12-27）** | `/player/[id]`（`PlayerSettingsPanel.tsx`） | 自動保存の不整合は第1弾10件で是正済み（文言を自動保存に統一、おまかせ2ボタンも即時保存）。 |
 | **中** | `/balancer/record`（試合結果記録） | 画面および `POST /api/match/record` は**未ログイン含むブラウザから無認証で送信可能**だが、運用上「無認証のまま開放し続けるか / Discordログインまたは管理者限定へ絞るか」の権限方針確認。 |
-| **中** | `/festival/pick`（`SundayThemeModal` UI方針） | 保存API（`POST /api/festival/theme`）はサーバー側で `verifyAdminSession` 検証済み（非管理者は 403）。一方UI上は一般ユーザーにも `🛡️ 運営用` ボタンおよび編集・保存フォームが表示されるため、「非管理者にはボタン自体を非表示にするか / お題確認用の閲覧専用UIへ切り替えるか」のUI方針を決定する。 |
+| **済（2026-12-27）** | `/festival/pick`（`SundayThemeModal` UI方針） | 第1弾10件で「運営用ボタンは管理者のみ表示、一般ユーザーは今週のお題表示のみ」に決定・実装済み。保存APIは従来どおりサーバー側 `verifyAdminSession` 検証。 |
 | **中** | 共通レイアウト・各画面（`BackToTop` 二重表示） | `RootLayout` が全画面へ `BackToTop`（`scrollY > 300`, `z-40`）を配置している一方、`/balancer`・`/history`・`/festival/pick`・`/mentorship`・`/guide` の5画面で別コンポーネント `ScrollToTopButton`（`scrollY > 200`, `z-30`）も個別配置されており、スクロール時に右下で二重表示される。共通 `BackToTop` へ一本化する整理が必要。 |
 | **中** | 共通（404フォールバック先：`not-found.tsx` / `BackButton.tsx`） | `src/app/not-found.tsx` の「ホームへ戻る」リンクおよび `BackButton.tsx` の履歴なし戻り先がトップ `/` ではなく **`/balancer`** を指している。現行の玄関口 `/` へ統一するか `/balancer` を維持するかの方針決定。 |
 | **中** | 共通（`BackButton.tsx` 表示対象） | 現行の `/ktm-admin` や `/mentorship`・`/festival/pick` 等が非表示リスト `SELF_NAV_PAGES` に含まれず「戻る」ボタンが表示される。サイドバー／サブナビ併設画面での表示要否整理。 |
@@ -673,3 +673,17 @@ flowchart TD
 ---
 
 > 💡 **思考トリガー**: 次にポータルへ新しい画面やタブを追加するとき、`Sidebar.tsx`（PC＋モバイル4件維持）・`CustomSubNav.tsx`・`src/proxy.ts` の `matcher`（管理画面保護）の3箇所のうち、どの更新漏れが最もセキュリティ事故やスマホ導線崩れに直結するか、着手前チェックリストに組み込めるか？
+
+## ポータル第1弾10件（2026-12-27 本人指示・実装）
+
+詳細設計は `PORTAL_DESIGN.md`「ポータル第1弾10件」節を正とする。画面側の要点:
+
+- `/guide`: 実在しない機能説明を削除・修正。コイン長者番付の案内先はカジノ勝敗予想タブ下。MMR初期値は最高ランク推定（未ランク基準1200）で統一。
+- `/player/[id]?tab=settings`: 全項目変更時自動保存。「第1／第2希望をおまかせにする」も即時保存。
+- `/mypage`: 未ログイン時のログインは `returnTo=/mypage` でログイン後に戻る。既定タブは入口によらず `settings`。
+- `/casino`: 表示単位は「コイン」に統一（pt・チップ表記なし）。
+- `/mentorship`: 呼び方は先輩・後輩、初期タブは先輩一覧、カード作成／編集は後輩用・先輩用を常時並列表示。
+- `/festival/pick`: ボタンは目的別グループ表示。全リセット／テーマダイスは確認ダイアログ付き。運営用ボタンは管理者のみ（一般は今週のお題表示のみ）。
+- `/history`: MMR変動値タップで内訳を行内展開（ホバーのツールチップも維持）。
+- `/leaderboard`: 全タブで名前からカルテへ遷移。レーン別勝率はスマホでカード表示・見出し日本語（プレイヤー／総合）。
+- `/player/[id]`: 最大の天敵（対面チャンピオン）はリンクなし表示。

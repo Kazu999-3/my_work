@@ -54,7 +54,7 @@ export default function GuideBotTab() {
           ⚖️ チーム分け
         </a>
         <a href="#bot-mentorship-detail" className="px-2.5 py-1 rounded-lg bg-surface-subtle hover:bg-surface-hover text-foreground font-medium transition cursor-pointer">
-          🤝 師弟・相談募集
+          🤝 教えて先輩・相談募集
         </a>
       </div>
 
@@ -446,7 +446,7 @@ export default function GuideBotTab() {
           )}
         </div>
 
-        {/* 4. 師弟募集チャンネルボタン & お見合い便 */}
+        {/* 4. 教えて先輩チャンネルボタン & お見合い便 */}
         <div id="bot-mentorship-detail" className="bg-surface rounded-3xl border border-border shadow-xs overflow-hidden scroll-mt-20">
           <button
             type="button"
@@ -459,7 +459,7 @@ export default function GuideBotTab() {
               </div>
               <div>
                 <h3 className="text-base font-black text-foreground">
-                  5. 師弟募集チャンネルのワンポチ登録 ＆ お見合い便
+                  5. 教えて先輩チャンネルのワンポチ登録 ＆ お見合い便
                 </h3>
                 <p className="text-xs text-muted-strong">#🎒-教えて先輩-相談募集 チャンネルからWebログイン不要で即エントリー</p>
               </div>
@@ -475,16 +475,16 @@ export default function GuideBotTab() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-2xl bg-success-50/60 border border-success-edge-soft space-y-1">
-                  <div className="font-black text-xs text-success-900">🌱 弟子入りしたい（緑ボタン）</div>
+                  <div className="font-black text-xs text-success-900">🌱 後輩として相談したい（緑ボタン）</div>
                   <p className="text-[11px] text-success-800 leading-relaxed">
                     ボタンを押すとポップアップ（モーダル）が開きます。学びたいレーンや悩みを入力するだけで即時エントリー完了！
                   </p>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-secondary-50/60 border border-secondary-edge-soft space-y-1">
-                  <div className="font-black text-xs text-secondary-900">🥋 弟子を取りたい（青ボタン）</div>
+                  <div className="font-black text-xs text-secondary-900">🥋 先輩として相談に乗りたい（青ボタン）</div>
                   <p className="text-[11px] text-secondary-800 leading-relaxed">
-                    指導可能レーンや得意チャンプ、活動可能時間を入力して師匠登録。AIが相性の良い弟子をマッチングします。
+                    指導可能レーンや得意チャンプ、活動可能時間を入力して先輩登録。AIが相性の良い後輩をマッチングします。
                   </p>
                 </div>
 

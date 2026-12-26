@@ -46,6 +46,32 @@ function formatMmrBreakdown(b?: MmrBreakdown | null, delta?: number): string {
   return parts.join(' / ');
 }
 
+// MMR変動値。ホバーのツールチップに加え、タップ/クリックで内訳を行内に展開する（スマホ対応。2026-12-27）
+function MmrDeltaCell({ breakdown, delta }: { breakdown?: MmrBreakdown | null; delta: number }) {
+  const [open, setOpen] = useState(false);
+  const text = formatMmrBreakdown(breakdown, delta);
+  return (
+    <>
+      <button
+        type="button"
+        title={text}
+        aria-expanded={open}
+        aria-label={`MMR変動 ${delta > 0 ? '+' : ''}${delta}。タップで内訳を表示`}
+        onClick={() => setOpen((v) => !v)}
+        className={`min-w-10 sm:min-w-12 min-h-[40px] px-1 text-right font-black font-mono text-xs sm:text-sm shrink-0 cursor-pointer rounded-lg hover:bg-black/5 ${delta > 0 ? 'text-success-700' : delta < 0 ? 'text-danger-700' : 'text-muted-strong'}`}
+      >
+        {delta > 0 ? '+' : ''}{delta}
+        <span aria-hidden="true" className="block text-[9px] font-bold text-faint leading-none">{open ? '▲ 内訳' : '▼ 内訳'}</span>
+      </button>
+      {open && text && (
+        <div className="basis-full w-full text-[11px] font-bold text-foreground-subtle bg-surface-subtle border border-border/60 rounded-lg px-2.5 py-1.5">
+          MMR内訳: {text}
+        </div>
+      )}
+    </>
+  );
+}
+
 function DamageBar({ damage, maxDamage, team }: { damage?: number; maxDamage: number; team: 'BLUE' | 'RED' }) {
   const dmg = Number(damage) || 0;
   if (dmg <= 0 || maxDamage <= 0) return null;
@@ -948,7 +974,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                     </div>
                     <div className="space-y-2.5">
                       {blueSorted.map(p => (
-                        <div key={p.player_name} className="flex items-center gap-2 sm:gap-2.5 bg-surface/80 p-2 sm:p-2.5 rounded-xl border border-border/60 hover:bg-black/5 transition flex-wrap sm:flex-nowrap">
+                        <div key={p.player_name} className="flex items-center gap-2 sm:gap-2.5 bg-surface/80 p-2 sm:p-2.5 rounded-xl border border-border/60 hover:bg-black/5 transition flex-wrap">
                           <div className="w-7 sm:w-8 text-center text-[10px] sm:text-[11px] font-black text-muted-strong shrink-0">{p.role}</div>
                           {p.champion_name ? (
                             <ChampionIcon
@@ -983,12 +1009,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                             </div>
                           </div>
 
-                          <div
-                            title={formatMmrBreakdown(p.mmr_breakdown, p.mmr_delta)}
-                            className={`w-10 sm:w-12 text-right font-black font-mono text-xs sm:text-sm shrink-0 cursor-help ${p.mmr_delta > 0 ? 'text-success-700' : p.mmr_delta < 0 ? 'text-danger-700' : 'text-muted-strong'}`}
-                          >
-                            {p.mmr_delta > 0 ? '+' : ''}{p.mmr_delta}
-                          </div>
+                          <MmrDeltaCell breakdown={p.mmr_breakdown} delta={p.mmr_delta} />
                         </div>
                       ))}
                     </div>
@@ -1007,7 +1028,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                     </div>
                     <div className="space-y-2.5">
                       {redSorted.map(p => (
-                        <div key={p.player_name} className="flex items-center gap-2 sm:gap-2.5 bg-surface/80 p-2 sm:p-2.5 rounded-xl border border-border/60 hover:bg-black/5 transition flex-wrap sm:flex-nowrap">
+                        <div key={p.player_name} className="flex items-center gap-2 sm:gap-2.5 bg-surface/80 p-2 sm:p-2.5 rounded-xl border border-border/60 hover:bg-black/5 transition flex-wrap">
                           <div className="w-7 sm:w-8 text-center text-[10px] sm:text-[11px] font-black text-muted-strong shrink-0">{p.role}</div>
                           {p.champion_name ? (
                             <ChampionIcon
@@ -1042,12 +1063,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                             </div>
                           </div>
 
-                          <div
-                            title={formatMmrBreakdown(p.mmr_breakdown, p.mmr_delta)}
-                            className={`w-10 sm:w-12 text-right font-black font-mono text-xs sm:text-sm shrink-0 cursor-help ${p.mmr_delta > 0 ? 'text-success-700' : p.mmr_delta < 0 ? 'text-danger-700' : 'text-muted-strong'}`}
-                          >
-                            {p.mmr_delta > 0 ? '+' : ''}{p.mmr_delta}
-                          </div>
+                          <MmrDeltaCell breakdown={p.mmr_breakdown} delta={p.mmr_delta} />
                         </div>
                       ))}
                     </div>
@@ -1057,7 +1073,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                 {/* 💡 KDA計算 ＆ MMR内訳の注記 */}
                 <div className="px-3.5 sm:px-4 py-2 bg-surface-subtle/60 border-t border-border/50 text-[10px] sm:text-[11px] text-faint flex flex-wrap items-center justify-between gap-2">
                   <span>※デス0の場合は完全勝利ボーナスとして「(K + A) × 1.2」でKDAを算出しています</span>
-                  <span>※MMR変動値にカーソルを合わせると詳細な内訳（勝敗・対面差・格差補正等）を確認できます</span>
+                  <span>※MMR変動値をタップ（PCはカーソルを合わせても可）すると詳細な内訳（勝敗・対面差・格差補正等）を確認できます</span>
                 </div>
                   </>
                 )

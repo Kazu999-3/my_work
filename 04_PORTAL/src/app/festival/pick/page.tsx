@@ -64,10 +64,13 @@ import CapturePreviewModal from "./_parts/CapturePreviewModal";
 import { useFestivalGroups } from "./_parts/useFestivalGroups";
 import { useFestivalDraft } from "./_parts/useFestivalDraft";
 import { useFestivalStorage } from "./_parts/useFestivalStorage";
+import { useCurrentUser } from "../../../hooks/useCurrentUser";
 
 export type { DraftPlayer };
 
 export default function FestivalPickPage() {
+  const { user } = useCurrentUser();
+  const isAdmin = !!user?.isAdmin;
   const [searchQuery, setSearchQuery] = useState("");
   // 除外されたチャンピオンIDのセット（❌が付いているもの）
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
@@ -149,8 +152,9 @@ export default function FestivalPickPage() {
     setDraftResults,
   });
 
-  // 全リセット
+  // 全リセット（誤タップ防止のため確認ダイアログを出す。2026-12-27）
   const handleResetAll = useCallback(() => {
+    if (!window.confirm("除外（❌）と適用中のテーマをすべてリセットしますか？\nこの操作は元に戻せません。")) return;
     setExcludedIds(new Set());
     storage.setActiveTheme(null);
     toast.success("すべての除外（❌）をリセットしました");
@@ -174,6 +178,7 @@ export default function FestivalPickPage() {
   // 🎲 今日のテーマおまかせダイス
   const handleRandomThemeDice = useCallback(() => {
     if (FESTIVAL_THEMES.length === 0) return;
+    if (!window.confirm("テーマおまかせダイスを振りますか？\nランダムに決まったテーマで候補プールが絞り込まれ、現在の除外（❌）は上書きされます。")) return;
     setIsThemeRolling(true);
     let step = 0;
     const maxSteps = 12;
@@ -279,20 +284,9 @@ export default function FestivalPickPage() {
               )}
             </div>
 
-            {/* 🎪 日曜お祭りお題設定ボタン */}
-            <button
-              type="button"
-              onClick={() => setShowSundayThemeModal(true)}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition cursor-pointer"
-              title={`日曜お祭りカスタムの今週のお題: ${sundayTheme?.title || '未定'}（クリックで設定・確認）`}
-            >
-              <span className="text-[9px] bg-black/25 px-1.5 py-0.5 rounded font-black">🛡️ 運営用</span>
-              <span className="text-sm">🎪</span>
-              <span className="truncate max-w-xs sm:max-w-none">
-                今週: {sundayTheme?.title?.replace(/^[^\w\s\u3000-\u30FF\u4E00-\u9FA5]+/, "").trim() || "未定"}
-              </span>
-            </button>
-
+            {/* 🎲 抽選・ドラフト グループ */}
+            <div className="flex items-center gap-1.5 rounded-2xl border border-border/70 bg-surface/60 px-2 py-1.5 flex-wrap">
+              <span className="text-[10px] font-black text-muted-strong whitespace-nowrap">抽選・ドラフト</span>
             {/* 🎲 今日のテーマおまかせダイス */}
             <button
               type="button"
@@ -317,6 +311,11 @@ export default function FestivalPickPage() {
               <span>⚔️ 大会式ドラフト (5v5)</span>
             </button>
 
+            </div>
+
+            {/* 📸 共有・保存 グループ */}
+            <div className="flex items-center gap-1.5 rounded-2xl border border-border/70 bg-surface/60 px-2 py-1.5 flex-wrap">
+              <span className="text-[10px] font-black text-muted-strong whitespace-nowrap">共有・保存</span>
             {/* 📸 キャプチャ用1枚プレビューボタン */}
             <button
               type="button"
@@ -363,6 +362,40 @@ export default function FestivalPickPage() {
                 <span>📂 復元 {savedTimeLabel && <span className="text-[10px] opacity-75 font-mono">({savedTimeLabel})</span>}</span>
               </button>
             )}
+
+            </div>
+
+            {/* 🛡️ 運営グループ（管理者のみ操作ボタン。一般ユーザーには今週のお題表示だけ） */}
+            <div className="flex items-center gap-1.5 rounded-2xl border border-border/70 bg-surface/60 px-2 py-1.5">
+              <span className="text-[10px] font-black text-muted-strong whitespace-nowrap">運営</span>
+              {isAdmin ? (
+              <>
+              {/* 🎪 日曜お祭りお題設定ボタン（管理者のみ） */}
+              <button
+                type="button"
+                onClick={() => setShowSundayThemeModal(true)}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition cursor-pointer"
+                title={`日曜お祭りカスタムの今週のお題: ${sundayTheme?.title || '未定'}（クリックで設定・確認）`}
+              >
+                <span className="text-[9px] bg-black/25 px-1.5 py-0.5 rounded font-black">🛡️ 運営用</span>
+                <span className="text-sm">🎪</span>
+                <span className="truncate max-w-xs sm:max-w-none">
+                  今週: {sundayTheme?.title?.replace(/^[^\w\s\u3000-\u30FF\u4E00-\u9FA5]+/, "").trim() || "未定"}
+                </span>
+              </button>
+              </>
+              ) : (
+                <span
+                  className="px-3 py-1.5 rounded-xl bg-surface-subtle border border-border text-xs font-bold text-foreground-subtle flex items-center gap-1.5"
+                  title="今週の日曜お祭りカスタムのお題（設定は運営のみ）"
+                >
+                  <span className="text-sm">🎪</span>
+                  <span className="truncate max-w-[180px] sm:max-w-none">
+                    今週のお題: {sundayTheme?.title?.replace(/^[^\w\s\u3000-\u30FF\u4E00-\u9FA5]+/, "").trim() || "未定"}
+                  </span>
+                </span>
+              )}
+            </div>
 
             {excludedIds.size > 0 && (
               <button

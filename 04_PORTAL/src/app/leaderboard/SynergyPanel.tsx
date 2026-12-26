@@ -177,7 +177,9 @@ export default function SynergyPanel() {
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-black text-foreground truncate">
-                      {item.p1} × {item.p2}
+                      <Link href={`/player/${encodeURIComponent(item.p1)}`} className="hover:underline hover:text-primary-700" title={`${item.p1} の選手カルテを見る`}>{item.p1}</Link>
+                      {' × '}
+                      <Link href={`/player/${encodeURIComponent(item.p2)}`} className="hover:underline hover:text-primary-700" title={`${item.p2} の選手カルテを見る`}>{item.p2}</Link>
                     </div>
                     <div className="text-[10px] text-muted-strong font-medium">
                       {item.games}戦 {item.wins}勝

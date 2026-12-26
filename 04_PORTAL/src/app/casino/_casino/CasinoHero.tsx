@@ -23,7 +23,7 @@ export default function CasinoHero({ betStats }: {
             カジノ（勝敗予想 ＆ ショップ）
           </h1>
           <p className="text-foreground-subtle text-xs md:text-sm max-w-xl mx-auto font-medium">
-            勝敗予想ベットでコインを増やして、宝くじ・スクラッチ・保険・激闘チケットと交換しよう🔥（※ゲーム内のチップもすべて「1チップ＝1コイン」として遊べます）
+            勝敗予想ベットでコインを増やして、宝くじ・スクラッチ・保険・激闘チケットと交換しよう🔥（※表示単位はすべて「コイン」です）
           </p>
 
           <Link

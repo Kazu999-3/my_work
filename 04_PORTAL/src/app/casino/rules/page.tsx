@@ -512,7 +512,7 @@ export default function CasinoRulesPage() {
         {/* 免責 */}
         <div className="rounded-2xl border border-border bg-surface-subtle/80 p-5">
           <p className="text-[11px] md:text-xs text-muted leading-relaxed">
-            コインはKTM内でのみ使える遊び用のポイントで、現金や現金価値のあるものとは一切交換できません。
+            コインはKTM内でのみ使える遊び用のコインで、現金や現金価値のあるものとは一切交換できません。
             抽選はすべてサーバー側で行われ、結果は確定するまでクライアントへ送信されません。
             このページの数値は内部シミュレーターによる理論・実測検証値です
             （2026-09-22 時点）。

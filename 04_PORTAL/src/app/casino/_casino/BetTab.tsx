@@ -273,11 +273,11 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                           <span className="text-xl">🏆</span>
                           <div>
                             <div className="font-black text-foreground">選手勝利ボーナス</div>
-                            <div className="text-[10px] text-muted-strong">試合に勝利すると自動でポイントが付与されます</div>
+                            <div className="text-[10px] text-muted-strong">試合に勝利すると自動でコインが付与されます</div>
                           </div>
                         </div>
                         <span className="font-mono font-black text-primary-700 text-sm bg-primary-100 border border-primary-edge px-3 py-1 rounded-xl">
-                          +250 pt
+                          +250 コイン
                         </span>
                       </div>
                     </div>
@@ -302,7 +302,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                             </div>
                           </div>
                           <span className="font-mono font-black text-xs px-2.5 py-1 rounded-xl bg-surface border border-border shrink-0 shadow-xs">
-                            投票済: {myBet.amount.toLocaleString()} pt
+                            投票済: {myBet.amount.toLocaleString()} コイン
                           </span>
                         </div>
                       )}
@@ -557,7 +557,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                             setIsTipModalOpen(true);
                           }}
                           className="px-2 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-700 border border-primary-edge-soft text-[10px] font-black transition flex items-center gap-1 cursor-pointer"
-                          title={`${p.name} さんにチップを贈る`}
+                          title={`${p.name} さんにコインを贈る`}
                         >
                           <Gift size={11} />
                           <span>贈る</span>
@@ -571,7 +571,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
           </div>
 
           <p className="text-[11px] text-muted-strong text-center pt-2">
-            ※ コインはKTMコミュニティ内でのみ使える遊び用のポイントです。現金や金銭的価値のあるものとは一切交換できません。
+            ※ コインはKTMコミュニティ内でのみ使える遊び用のコインです。現金や金銭的価値のあるものとは一切交換できません。
           </p>
     </>
   );

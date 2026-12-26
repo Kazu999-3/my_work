@@ -443,7 +443,7 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
             {higherLabel} ／ {tierLabel}
           </p>
           <p className="text-[11px] text-muted-strong">
-            💡 「🎯 レーンのこと」「⚔️ 格上との関わり方」および下の IGN は、最下部の<strong>「設定を保存する」ボタン</strong>で保存されます（プレイスタイル・外観テーマのみタップで即時反映）。
+            💡 「🎯 レーンのこと」「⚔️ 格上との関わり方」・IGN・プレイスタイル・外観テーマは、すべて<strong>変更した瞬間に自動保存</strong>されます（保存ボタンを押す必要はありません）。
           </p>
         </div>
       </div>
@@ -570,7 +570,10 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
               <div className="sm:col-span-8 grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setPrimaryRole("ALL")}
+                  onClick={() => {
+                    setPrimaryRole("ALL");
+                    executeSave({ primary: "ALL" });
+                  }}
                   aria-pressed={primaryRole === "ALL"}
                   className={`min-h-[40px] px-2 py-1.5 rounded-xl border text-[11px] sm:text-xs transition cursor-pointer ${
                     primaryRole === "ALL"
@@ -582,7 +585,10 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSecondaryRole("ALL")}
+                  onClick={() => {
+                    setSecondaryRole("ALL");
+                    executeSave({ secondary: "ALL" });
+                  }}
                   aria-pressed={secondaryRole === "ALL"}
                   className={`min-h-[40px] px-2 py-1.5 rounded-xl border text-[11px] sm:text-xs transition cursor-pointer ${
                     secondaryRole === "ALL"

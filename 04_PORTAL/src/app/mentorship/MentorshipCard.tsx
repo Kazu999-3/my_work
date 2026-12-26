@@ -177,7 +177,7 @@ export function MentorshipCard({
               </span>
             </div>
 
-            {/* 師匠が現在指導中の弟子（兄弟弟子）一覧 */}
+            {/* 先輩が現在指導中の後輩（相談中の後輩）一覧 */}
             {isMentor && profile.active_pupil_names && profile.active_pupil_names.length > 0 && (
               <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                 <span className="text-[10px] font-bold text-muted-strong flex items-center gap-0.5">

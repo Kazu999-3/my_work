@@ -20,11 +20,11 @@ export function MentorshipKickoffModal({
 
   if (!isOpen || !match) return null;
 
-  const mentorName = match.mentor?.player_name || '師匠';
-  const pupilName = match.pupil?.player_name || '弟子';
+  const mentorName = match.mentor?.player_name || '先輩';
+  const pupilName = match.pupil?.player_name || '後輩';
   const durationLabel = match.meta?.durationLabel || '2週間育成コース';
 
-  const templateGreeting = `【KTM師弟挨拶】\nお疲れ様です！マッチングいただきありがとうございます。\n今回の師弟期間（${durationLabel}）で一緒にプレイできるのを楽しみにしています！\n\n・よく使うチャンピオン/レーン: \n・OP.GG: \n・今回の目標: \n\n都合の良い日時や最初の1戦についてご相談させてください！よろしくお願いします🤝`;
+  const templateGreeting = `【KTM教えて先輩 挨拶】\nお疲れ様です！マッチングいただきありがとうございます。\n今回の先輩・後輩期間（${durationLabel}）で一緒にプレイできるのを楽しみにしています！\n\n・よく使うチャンピオン/レーン: \n・OP.GG: \n・今回の目標: \n\n都合の良い日時や最初の1戦についてご相談させてください！よろしくお願いします🤝`;
 
   const copyToClipboard = async (text: string, index: number) => {
     try {
@@ -48,7 +48,7 @@ export function MentorshipKickoffModal({
             </div>
             <div>
               <h2 className="text-base font-black text-foreground flex items-center gap-1.5">
-                <span>師弟スタート・キックオフガイド</span>
+                <span>相談スタート・キックオフガイド</span>
                 <span className="text-[10px] bg-success-600 text-white px-2 py-0.5 rounded-full">3ステップ</span>
               </h2>
               <p className="text-xs text-muted font-bold">

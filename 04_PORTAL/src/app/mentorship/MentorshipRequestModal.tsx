@@ -34,7 +34,7 @@ export function MentorshipRequestModal({
   const [autoRenew, setAutoRenew] = useState(false);
   // ⚠️ 2026-09-30 追加: サーバーは commStyle を10箇所で扱いDBにも保存していたが、
   // UIから一度も送っておらず**全員 'VC_ACTIVE'(通話歓迎)で固定**されていた。
-  // 「通話は苦手だからテキストで教わりたい」人が意思表示できず、師弟の相性を左右する
+  // 「通話は苦手だからテキストで教わりたい」人が意思表示できず、先輩・後輩の相性を左右する
   // 情報が失われていた（選択肢 COMMUNICATION_STYLES は定義だけで参照0件だった）。
   const [commStyle, setCommStyle] = useState('VC_ACTIVE');
   const [isSubmitting, setIsSubmitting] = useState(false);
