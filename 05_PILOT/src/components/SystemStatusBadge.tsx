@@ -75,7 +75,7 @@ export default function SystemStatusBadge({ showLabels = false }: { showLabels?:
         <button
           type="button"
           onClick={() => setOpenModal(openModal === 'hud' ? null : 'hud')}
-          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${showLabels ? 'w-full' : ''} ${
+          className={`flex items-center gap-1.5 px-1.5 xl:px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${showLabels ? 'w-full' : ''} ${
             hudActive
               ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
@@ -152,7 +152,7 @@ export default function SystemStatusBadge({ showLabels = false }: { showLabels?:
         <button
           type="button"
           onClick={() => setOpenModal(openModal === 'worker' ? null : 'worker')}
-          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${showLabels ? 'w-full' : ''} ${
+          className={`flex items-center gap-1.5 px-1.5 xl:px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${showLabels ? 'w-full' : ''} ${
             workerActive
               ? 'bg-purple-950/40 border-purple-500/50 text-purple-300 hover:bg-purple-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'

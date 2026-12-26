@@ -346,7 +346,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-xl transition border cursor-pointer text-xs font-bold whitespace-nowrap ${
+        className={`relative flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl transition border cursor-pointer text-xs font-bold whitespace-nowrap ${
           isOpen
             ? 'bg-zinc-800 text-amber-300 border-zinc-600 shadow-md'
             : 'bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border-zinc-800 hover:text-zinc-100'
