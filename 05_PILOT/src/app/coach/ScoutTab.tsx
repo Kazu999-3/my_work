@@ -361,7 +361,7 @@ export default function ScoutTab({ onLiveMatchDetected }: {
 
                     {activeTab === "knowledge" && (
                       <div className="space-y-4">
-                        {/* ナレッジマニュアル表示 */}
+                        {/* 攻略メモマニュアル表示 */}
                         {!result.knowledge?.strategy && !result.knowledge?.strengths ? (
                           <div className="text-center py-8 text-xs text-zinc-400">
                             このチャンピオンのGLOBAL攻略データはまだ登録されていません。
@@ -697,7 +697,7 @@ export default function ScoutTab({ onLiveMatchDetected }: {
                     )}
 
                     <div className="space-y-3 pt-3 border-t border-zinc-800">
-                      <h4 className="text-[10px] text-zinc-400 font-black tracking-wider uppercase">{result.isPreMatch ? "あなたの平均9分スタッツ先行度" : "敵の平均9分スタッツ先行度"}</h4>
+                      <h4 className="text-[10px] text-zinc-400 font-black tracking-wider uppercase">{result.isPreMatch ? "あなたの平均9分成績の先行度" : "敵の平均9分成績の先行度"}</h4>
                       {/* 05移植時(2026-10-04): 旧版は実測できない試合を0や推定値で埋め、マイナスでも「+」を付けて表示していた。
                           タイムラインで実測できた試合だけを使い、無ければ「実測なし」と出す。 */}
                       {!result.playstyle?.diffs ? (

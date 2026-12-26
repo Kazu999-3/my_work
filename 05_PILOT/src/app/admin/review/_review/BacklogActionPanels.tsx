@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Zap, Archive, RotateCcw, X, Scissors } from 'lucide-react';
 
-// SPEC 58: オートパス／自動アーカイブの dryRun 結果（件数・内訳・候補）を表示し、
+// SPEC 58: 自動承認／自動保管の dryRun 結果（件数・内訳・候補）を表示し、
 // 確認後にだけ実行できるようにするパネル。実行そのものは page.tsx のハンドラが持つ。
 
 export interface AutoPassPreview {
@@ -24,7 +24,7 @@ export interface AutoArchivePreview {
   reasonBreakdown: { triageSkipOnly: number; oldPatchOnly: number; both: number; otherGame?: number };
   skippedReasons: Record<string, number>;
   sample: { id: number; title: string; ageDays: number; reasons: string[] }[];
-  // SPEC 58 §3.7: 対象全件（どの記事がなぜアーカイブされるか）
+  // SPEC 58 §3.7: 対象全件（どの記事がなぜ保管されるか）
   eligible?: { id: number; title: string; champion?: string; ageDays: number; reasons: string[] }[];
 }
 
@@ -72,7 +72,7 @@ const SKIPPED_REASON_LABELS: Record<string, string> = {
   thin_density: '内容が薄い可能性',
   too_short: '文字数不足（第二パス条件も未達）',
   old_patch: '旧パッチ',
-  already_archived: 'アーカイブ済み',
+  already_archived: '保管済み',
   not_multi_champion: '複数チャンプ指定ではない（確定・未特定）',
   multi_champions_unidentified: '複数指定だが分解先を2体以上特定できない',
   other_game: '別ゲーム（TFT等）',
@@ -167,7 +167,7 @@ export function ChildInsightsList({
 }
 
 /**
- * 直近の操作結果（承認・却下・一括・オートパス・アーカイブ・復元・分解保存）。
+ * 直近の操作結果（承認・却下・一括・自動承認・保管・復元・分解保存）。
  * トーストと違い閉じるまで残り、対象記事→結果を後から確認できる（SPEC 58 §3.7）。
  */
 export function ActionResultPanel({
@@ -227,7 +227,7 @@ export function AutoPassPreviewPanel({
       <div className="flex items-start justify-between gap-3">
         <div className="font-black text-emerald-200 flex items-center gap-2">
           <Zap className="w-4 h-4 text-amber-300" />
-          オートパス確認（dryRun）: 対象 {preview.totalEligible}件
+          自動承認の事前確認（まだ実行しません）: 対象 {preview.totalEligible}件
         </div>
         <button onClick={onClose} disabled={running} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
           <X className="w-4 h-4" />
@@ -308,7 +308,7 @@ export function AutoArchivePanel({
       <div className="flex items-start justify-between gap-3">
         <div className="font-black text-zinc-100 flex items-center gap-2">
           <Archive className="w-4 h-4 text-amber-300" />
-          自動アーカイブ確認（dryRun）: 対象 {preview.totalEligible}件
+          古い記事を保管へ移す事前確認（まだ実行しません）: 対象 {preview.totalEligible}件
         </div>
         <button onClick={onClose} disabled={running} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
           <X className="w-4 h-4" />
@@ -324,7 +324,7 @@ export function AutoArchivePanel({
         {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).length > 0 && (
           <>
             <div className="font-bold text-zinc-200">
-              実行するとアーカイブされる記事（全{preview.totalEligible}件）:
+              実行すると保管へ移る記事（全{preview.totalEligible}件）:
             </div>
             <ul className="list-disc list-inside text-zinc-400 max-h-64 overflow-y-auto pr-1">
               {(preview.eligible && preview.eligible.length > 0 ? preview.eligible : preview.sample).map((s) => (
@@ -343,11 +343,11 @@ export function AutoArchivePanel({
           disabled={running}
           className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-black cursor-pointer disabled:opacity-50 min-h-[44px]"
         >
-          {running ? 'アーカイブ中...' : `この${preview.totalEligible}件をアーカイブする`}
+          {running ? '保管へ移しています...' : `この${preview.totalEligible}件を保管へ移す`}
         </button>
       )}
       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800">
-        <span className="text-xs text-zinc-400 font-bold">アーカイブから復元:</span>
+        <span className="text-xs text-zinc-400 font-bold">保管から復元:</span>
         <input
           value={restoreId}
           onChange={(e) => setRestoreId(e.target.value)}
@@ -482,7 +482,7 @@ export function AutoDecomposeResultsPanel({
         })}
       </ul>
       <div className="text-xs text-zinc-400">
-        この一覧は閉じるか、次のdryRunを実行するまで残ります。失敗・見送りの記事は承認待ちのままです。
+        この一覧は閉じるか、次の事前確認を実行するまで残ります。失敗・見送りの記事は承認待ちのままです。
       </div>
     </div>
   );
@@ -533,7 +533,7 @@ export function AutoDecomposePanel({
       <div className="flex items-start justify-between gap-3">
         <div className="font-black text-purple-200 flex items-center gap-2">
           <Scissors className="w-4 h-4 text-purple-300" />
-          複数チャンプ自動分解の確認（dryRun）: 対象 {preview.totalEligible}件
+          複数キャラ記事を分ける事前確認（まだ実行しません）: 対象 {preview.totalEligible}件
         </div>
         <button onClick={onClose} disabled={running} className="text-zinc-400 hover:text-white cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="閉じる">
           <X className="w-4 h-4" />
@@ -573,7 +573,7 @@ export function AutoDecomposePanel({
         <div className="text-xs text-amber-200/90 space-y-1">
           <div>
             <span className="font-bold">チャンプ未特定 {unknown.total}件の推定（表示のみ・今回は実行しません）:</span>{' '}
-            1体推定 {unknown.breakdown.singleCandidate}件（うちオートパス品質条件を満たすもの {unknown.singleCandidateAutoPassReady}件）/
+            1体推定 {unknown.breakdown.singleCandidate}件（うち自動承認の品質条件を満たすもの {unknown.singleCandidateAutoPassReady}件）/
             複数候補 {unknown.breakdown.multiCandidate}件 / 推定不可 {unknown.breakdown.unidentified}件
           </div>
           {unknown.sample.length > 0 && (
@@ -583,7 +583,7 @@ export function AutoDecomposePanel({
                   #{s.id} {s.title}（{UNKNOWN_CLASSIFICATION_LABELS[s.classification] || s.classification}
                   {s.candidates.length > 0 &&
                     `: ${s.candidates.map((c) => `${c.nameJa} 事実${c.factCount}・言及${c.mentionCount}`).join('、')}`}
-                  {s.autoPassReady ? ' / オートパス品質OK' : ''}）
+                  {s.autoPassReady ? ' / 自動承認の品質OK' : ''}）
                 </li>
               ))}
             </ul>
@@ -639,7 +639,7 @@ export function AutoDecomposePanel({
           </button>
           {limitValid && executeCount < preview.totalEligible && (
             <div className="text-xs text-zinc-400">
-              残り{preview.totalEligible - executeCount}件は実行されません。結果を見てから、再度dryRunして続きを実行できます。
+              残り{preview.totalEligible - executeCount}件は実行されません。結果を見てから、再度事前確認して続きを実行できます。
             </div>
           )}
         </div>

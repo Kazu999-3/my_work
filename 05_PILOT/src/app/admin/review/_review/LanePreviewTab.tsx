@@ -16,7 +16,7 @@ export default function LanePreviewTab({ previewData, laneViewMode, setLaneViewM
                       <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-zinc-800/80">
                           <div className="text-xs text-zinc-400">
-                            AI（Gemini）が記事から抽出した本質的なマクロ知見です。攻略バイブル（`lane_guides`）の第8章に追記されます。
+                            AI（Gemini）が記事から抽出した本質的なマクロ知見です。レーン別の基本（`lane_guides`）の第8章に追記されます。
                           </div>
                           {previewData?.laneGuidePreview && (
                             <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 shrink-0 self-start sm:self-auto">
@@ -62,10 +62,10 @@ export default function LanePreviewTab({ previewData, laneViewMode, setLaneViewM
                             <div className="flex items-center justify-between text-xs text-emerald-300 font-bold border-b border-zinc-800 pb-2">
                               <span className="flex items-center gap-1.5">
                                 <Compass size={14} />
-                                <span>統合先: {previewData.laneGuidePreview.laneLabel} 攻略バイブル</span>
+                                <span>統合先: {previewData.laneGuidePreview.laneLabel} レーン別の基本</span>
                               </span>
                               <span className="text-xs text-zinc-400 font-normal">
-                                （現在収録: <b className="text-emerald-300">{previewData.laneGuidePreview.sourceCount ?? 0}</b> 件の知見アーカイブ）
+                                （現在収録: <b className="text-emerald-300">{previewData.laneGuidePreview.sourceCount ?? 0}</b> 件の知見保管）
                               </span>
                             </div>
 
@@ -112,11 +112,11 @@ export default function LanePreviewTab({ previewData, laneViewMode, setLaneViewM
                                     {/* 左: 統合前（既存の第8章） */}
                                     <div className="p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-2 max-h-96 overflow-y-auto">
                                       <div className="text-xs font-bold text-zinc-400 border-b border-zinc-800 pb-1.5 flex items-center justify-between">
-                                        <span>統合前（現在の第8章アーカイブ）</span>
+                                        <span>統合前（現在の第8章の保管分）</span>
                                         <span className="text-xs text-zinc-500">{hasChapter8 ? '既存知見あり' : '未新設'}</span>
                                       </div>
                                       <div className="text-xs text-zinc-400 whitespace-pre-wrap leading-relaxed font-sans">
-                                        {hasChapter8 ? existingChapter8Text : '（まだ第8章アーカイブは存在しません。今回の承認で新設されます）'}
+                                        {hasChapter8 ? existingChapter8Text : '（まだ第8章の保管分は存在しません。今回の承認で新設されます）'}
                                       </div>
                                     </div>
 
@@ -160,7 +160,7 @@ export default function LanePreviewTab({ previewData, laneViewMode, setLaneViewM
                                     </div>
                                   ) : (
                                     <div className="p-2 rounded-lg bg-blue-950/30 border border-blue-900/50 text-xs text-blue-300 flex items-center gap-1.5">
-                                      <span>🆕 このレーンガイドにはまだ第8章（マクロ知見アーカイブ）がありません。今回の承認で自動新設されます。</span>
+                                      <span>🆕 このレーンガイドにはまだ第8章（マクロ知見の保管分）がありません。今回の承認で自動新設されます。</span>
                                     </div>
                                   )}
 

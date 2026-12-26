@@ -263,7 +263,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                         loading="lazy"
                       />
                       {c.hasBible && (
-                        <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-amber-400 ring-1 ring-zinc-950" title="バイブルあり" />
+                        <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-amber-400 ring-1 ring-zinc-950" title="実戦メモあり" />
                       )}
                     </div>
 

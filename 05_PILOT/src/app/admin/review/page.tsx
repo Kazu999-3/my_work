@@ -87,7 +87,7 @@ export default function ReviewPage() {
   const [editedLaneSectionText, setEditedLaneSectionText] = useState<string>('');
   const [modalError, setModalError] = useState<string | null>(null);
 
-  // ✂️ ナレッジ分解モーダル用ステート
+  // ✂️ 攻略メモの分解モーダル用ステート
   const [decomposeModalItem, setDecomposeModalItem] = useState<ReviewItem | null>(null);
   const [decomposeInsights, setDecomposeInsights] = useState<DecomposedInsight[]>([]);
   const [decomposeLoading, setDecomposeLoading] = useState(false);
@@ -464,7 +464,7 @@ export default function ReviewPage() {
     }
   };
 
-  // ⚡ オートパス一括自動承認（良質記事の自動承認・SPEC 58: dryRun内訳を表示してから確認実行）
+  // ⚡ 自動承認一括自動承認（良質記事の自動承認・SPEC 58: dryRun内訳を表示してから確認実行）
   const [autoPassRunning, setAutoPassRunning] = useState(false);
   const [autoPassPreview, setAutoPassPreview] = useState<AutoPassPreview | null>(null);
   const handleAutoPass = async () => {
@@ -489,7 +489,7 @@ export default function ReviewPage() {
         eligible: checkJson.eligible || [],
       });
     } catch (e: any) {
-      showMessage(userErrorMessage(e, '一括自動承認（オートパス）の事前確認'), 'error');
+      showMessage(userErrorMessage(e, 'まとめて自動承認の事前確認'), 'error');
     } finally {
       setAutoPassRunning(false);
     }
@@ -517,8 +517,8 @@ export default function ReviewPage() {
         totalProcessed += count;
         remaining = execJson.remainingCount ?? 0;
         // SPEC 58 §3.7: 承認された記事と承認先を蓄積してパネルに残す
-        approvedLines.push(...resultLinesFromData(execJson, 'オートパス'));
-        setActionResult({ title: `オートパスの実行結果（${totalProcessed}件承認）`, lines: [...approvedLines] });
+        approvedLines.push(...resultLinesFromData(execJson, '自動承認'));
+        setActionResult({ title: `自動承認の実行結果（${totalProcessed}件承認）`, lines: [...approvedLines] });
         showMessage(`⚡ 自動承認中... 計${totalProcessed}件統合完了（残り対象: ${remaining}件）`, 'success');
         if (count === 0) break;
       }
@@ -527,14 +527,14 @@ export default function ReviewPage() {
       setRecentAutoRefresh((n) => n + 1);
       load();
     } catch (e: any) {
-      showMessage(userErrorMessage(e, '一括自動承認（オートパス）'), 'error');
+      showMessage(userErrorMessage(e, 'まとめて自動承認'), 'error');
       load({ silent: true });
     } finally {
       setAutoPassRunning(false);
     }
   };
 
-  // 🗄️ 自動アーカイブ（SPEC 58: 作成90日超かつ見送り候補/旧パッチ。dryRun内訳→確認→実行、復元付き）
+  // 🗄️ 自動保管（SPEC 58: 作成90日超かつ見送り候補/旧パッチ。dryRun内訳→確認→実行、復元付き）
   const [autoArchiveRunning, setAutoArchiveRunning] = useState(false);
   const [autoArchivePreview, setAutoArchivePreview] = useState<AutoArchivePreview | null>(null);
   const [restoreArchiveId, setRestoreArchiveId] = useState('');
@@ -549,7 +549,7 @@ export default function ReviewPage() {
         body: JSON.stringify({ action: 'auto_archive', dryRun: true }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'アーカイブ対象の確認に失敗しました');
+      if (!res.ok) throw new Error(json.error || '保管へ移す対象の確認に失敗しました');
       setAutoArchivePreview({
         totalEligible: json.totalEligible || 0,
         minAgeDays: json.minAgeDays ?? 90,
@@ -559,7 +559,7 @@ export default function ReviewPage() {
         eligible: json.eligible || [],
       });
     } catch (e: any) {
-      showMessage(userErrorMessage(e, '自動アーカイブの事前確認'), 'error');
+      showMessage(userErrorMessage(e, '古い記事を保管へ移す事前確認'), 'error');
     } finally {
       setAutoArchiveRunning(false);
     }
@@ -567,7 +567,7 @@ export default function ReviewPage() {
 
   const executeAutoArchive = async () => {
     if (!autoArchivePreview || autoArchivePreview.totalEligible === 0 || autoArchiveRunning) return;
-    if (!confirm(`表示中の${autoArchivePreview.totalEligible}件をアーカイブしますか？（行は消さず不採用＋タグ付けし、ID指定で復元できます）`)) {
+    if (!confirm(`表示中の${autoArchivePreview.totalEligible}件を保管へ移しますか？（消さずに不採用＋タグ付けし、ID指定で戻せます）`)) {
       return;
     }
     try {
@@ -584,27 +584,27 @@ export default function ReviewPage() {
           body: JSON.stringify({ action: 'auto_archive', dryRun: false, limit: 100 }),
         });
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'アーカイブ処理中にエラーが発生しました');
+        if (!res.ok) throw new Error(json.error || '保管へ移す処理中にエラーが発生しました');
         const count = json.processedCount || 0;
         totalProcessed += count;
         remaining = json.remainingCount ?? 0;
-        // SPEC 58 §3.7: アーカイブした記事と理由を蓄積してパネルに残す
+        // SPEC 58 §3.7: 保管した記事と理由を蓄積してパネルに残す
         for (const a of json.archivedItems || []) {
           archivedLines.push({
             id: a.id,
             title: a.title || '(無題)',
-            detail: `アーカイブ（${a.ageDays}日前 / ${(a.reasons || []).map(archiveReasonLabel).join('・')}）`,
+            detail: `保管へ移動（${a.ageDays}日前 / ${(a.reasons || []).map(archiveReasonLabel).join('・')}）`,
             tone: 'warning',
           });
         }
-        setActionResult({ title: `自動アーカイブの実行結果（${totalProcessed}件）`, lines: [...archivedLines] });
+        setActionResult({ title: `古い記事を保管へ移した結果（${totalProcessed}件）`, lines: [...archivedLines] });
         if (count === 0) break;
       }
-      showMessage(`🗄️ 合計${totalProcessed}件をアーカイブしました（復元可能）`, 'success');
+      showMessage(`🗄️ 合計${totalProcessed}件を保管へ移しました（戻せます）`, 'success');
       setAutoArchivePreview(null);
       load();
     } catch (e: any) {
-      showMessage(userErrorMessage(e, '自動アーカイブ'), 'error');
+      showMessage(userErrorMessage(e, '古い記事を保管へ移す処理'), 'error');
       load({ silent: true });
     } finally {
       setAutoArchiveRunning(false);
@@ -625,7 +625,7 @@ export default function ReviewPage() {
       if (!res.ok) throw new Error(json.error || '復元に失敗しました');
       showMessage(json.message || '復元しました', json.restoredCount > 0 ? 'success' : 'error');
       setActionResult({
-        title: 'アーカイブ復元の実行結果',
+        title: '保管から戻した結果',
         lines: [
           ...(json.restoredItems || []).map((a: any) => ({
             id: a.id,
@@ -635,7 +635,7 @@ export default function ReviewPage() {
           ...(json.skippedIds?.length
             ? [{
                 title: `復元できなかった記事: ${json.skippedIds.map((id: number) => `#${id}`).join(', ')}`,
-                detail: '自動アーカイブ済みではないため対象外',
+                detail: '保管へ移した記事ではないため対象外',
                 tone: 'warning' as const,
               }]
             : []),
@@ -646,7 +646,7 @@ export default function ReviewPage() {
         load({ silent: true, bypassCache: true });
       }
     } catch (e: any) {
-      showMessage(userErrorMessage(e, 'アーカイブからの復元'), 'error');
+      showMessage(userErrorMessage(e, '保管から戻す処理'), 'error');
     } finally {
       setRestoreArchiveRunning(false);
     }
@@ -803,7 +803,7 @@ export default function ReviewPage() {
     }
   };
 
-  // ✂️ ナレッジ分解プレビューの読み込み
+  // ✂️ 攻略メモの分解プレビューの読み込み
   const openDecompose = async (item: ReviewItem) => {
     setDecomposeModalItem(item);
     setDecomposeLoading(true);
@@ -991,7 +991,7 @@ export default function ReviewPage() {
         return;
       }
 
-      // D: ナレッジ分解
+      // D: 攻略メモの分解
       if (key === 'd') {
         e.preventDefault();
         if (!currentItem.is_atomic) {
@@ -1016,8 +1016,8 @@ export default function ReviewPage() {
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
       <div className="max-w-5xl mx-auto space-y-5">
         <AdminNavHeader
-          title="生成記事の承認 ＆ 教本統合"
-          subtitle="YouTube解析で抽出された知見を審査し、承認したものを各チャンピオン辞典およびレーン教本へ取り込みます（統合）。"
+          title="攻略メモの確認と取り込み"
+          subtitle="YouTube解析で作られた攻略メモを確認し、承認したものを辞典とレーン別の基本へ取り込みます。"
           action={
             <Link
               href="/lane-guides"
@@ -1025,7 +1025,7 @@ export default function ReviewPage() {
               className="text-sm text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 min-h-[44px]"
             >
               <Compass className="w-3.5 h-3.5" />
-              <span>レーン攻略教本（バイブル） ↗</span>
+              <span>レーン別の基本 ↗</span>
             </Link>
           }
         />
@@ -1259,7 +1259,7 @@ export default function ReviewPage() {
                           教本はチャンピオンごとの攻略まとめです。「統合」は、承認した知見をその教本やレーンガイドへ取り込むことです。
                         </li>
                         <li>
-                          <span className="font-bold text-sky-300 bg-sky-950/60 px-1 rounded mr-1">一括自動承認（オートパス）</span>
+                          <span className="font-bold text-sky-300 bg-sky-950/60 px-1 rounded mr-1">まとめて自動承認</span>
                           安全基準（チャンピオンが1体に特定でき、800文字以上）を満たす記事だけを、まとめて自動で承認・統合します。
                         </li>
                         <li>
@@ -1470,7 +1470,7 @@ export default function ReviewPage() {
           />
         )}
 
-        {/* ✂️ 複数チャンピオンへのナレッジ分解モーダル */}
+        {/* ✂️ 複数チャンピオンへの攻略メモの分解モーダル */}
         {decomposeModalItem && (
           <DecomposeModal
             parentTitle={decomposeModalItem.title}

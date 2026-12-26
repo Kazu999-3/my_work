@@ -7,8 +7,8 @@ import { localizeCoachText } from "@/lib/localizeCoachText";
 // 辞典の記述を出典付きで並べる（2026-10-07）。
 // 出典のある記述（ライブラリの動画・記事 / 検索結果 / 手入力）は出典を、出典の無い AI 生成は「AI推定・出典なし」を必ず添える。
 const ORIGIN_LABEL: Record<FactClaim["origin"], string> = {
-  library: "ライブラリ",
-  library_mixed: "ライブラリ＋AI",
+  library: "保管庫",
+  library_mixed: "保管庫＋AI",
   web_search: "検索",
   manual: "手入力",
   ai_estimate: "AI推定・出典なし",

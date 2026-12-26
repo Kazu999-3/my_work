@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Microscope, Send, Loader2 } from 'lucide-react';
 
 // 動画深掘りモード（旧ポータル /admin/knowledge の VideoDeepDiveRequestPanel の移植）。2026-10-04
-// 通常の解析キューとは別に、1本の動画を対面・マクロ・ビルドの3観点で解析して戦術バイブルへ追記する。
+// 通常の解析キューとは別に、1本の動画を対面・マクロ・ビルドの3観点で解析して教本へ追記する。
 
 interface DeepDiveTask {
   id: string;
@@ -28,7 +28,7 @@ function userErrorMessage(raw: unknown, action: string): string {
     ? 'ログインし直してから、もう一度お試しください。'
     : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
       ? '通信環境を確認して、もう一度お試しください。'
-      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。';
   // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
   if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
@@ -95,7 +95,7 @@ export default function DeepDivePanel() {
           <Microscope className="w-4 h-4 text-amber-400" /> 動画深掘りモード
         </h2>
         <p className="text-xs text-zinc-400 mt-0.5">
-          1本の動画を「対面相性」「マクロ判断」「ビルド」の3観点で解析し、対象チャンピオンの教本（戦術バイブル）へ追記します。実行はPCで動く解析プログラム（エッジワーカー）が行うため、PCが起動していないと進みません。
+          1本の動画を「対面相性」「マクロ判断」「ビルド」の3観点で解析し、対象チャンピオンの教本（教本）へ追記します。実行はPCで動く解析プログラムが行うため、PCが起動していないと進みません。
         </p>
       </div>
 
@@ -147,7 +147,7 @@ export default function DeepDivePanel() {
                 </div>
                 {t.status === 'failed' && (
                   <div className="text-xs text-rose-300">
-                    解析に失敗しました。動画URLが正しいか確認して、もう一度依頼してください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。
+                    解析に失敗しました。動画URLが正しいか確認して、もう一度依頼してください。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。
                     {t.error_message && (
                       <details className="text-zinc-500">
                         <summary className="cursor-pointer min-h-[44px] flex items-center">技術詳細を見る</summary>

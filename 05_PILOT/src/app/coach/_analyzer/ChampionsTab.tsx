@@ -161,11 +161,11 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                   </div>
                 </div>
 
-                {/* 3. 勝利時 vs 敗北時の客観スタッツ差分 */}
+                {/* 3. 勝利時 vs 敗北時の客観成績の差 */}
                 <div className="p-5 rounded-3xl bg-background border border-border space-y-3">
                   <h4 className="font-black text-xs text-foreground flex items-center gap-1.5">
                     <Swords size={14} className="text-foreground-subtle" />
-                    <span>勝利時 vs 敗北時のスタッツ差分（勝敗を分ける境界線）</span>
+                    <span>勝利時 vs 敗北時の成績の差（勝敗を分ける境界線）</span>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div className="p-3 bg-surface rounded-2xl border border-border/80">

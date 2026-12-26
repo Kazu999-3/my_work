@@ -227,7 +227,7 @@ export default function PostGameTempoSections({ report }: { report: PostgameTemp
                         {savedRuleId === p.id ? (
                           <>
                             <Check className="w-3.5 h-3.5" />
-                            <span>次戦ブリーフに設定済み</span>
+                            <span>次戦の要点に設定済み</span>
                           </>
                         ) : (
                           <>

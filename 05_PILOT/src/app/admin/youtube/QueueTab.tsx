@@ -38,7 +38,7 @@ function parseTitleAndError(fullTitle: string): { title: string; errorMessage: s
 }
 
 const STATUS_META: Record<string, { label: string; cls: string; hint?: string }> = {
-  pending: { label: '⏳ 解析待ち', cls: 'bg-amber-950/40 text-amber-300 border-amber-800/60', hint: 'PCで動く解析プログラム（エッジワーカー）が順番に解析します（PCが起動していないと進みません）。' },
+  pending: { label: '⏳ 解析待ち', cls: 'bg-amber-950/40 text-amber-300 border-amber-800/60', hint: 'PCで動く解析プログラムが順番に解析します（PCが起動していないと進みません）。' },
   processing: { label: '⚡ 解析中', cls: 'bg-teal-950/40 text-teal-300 border-teal-800/60' },
   completed: { label: '✅ 解析完了', cls: 'bg-emerald-950/30 text-emerald-400 border-emerald-800/60' },
   on_hold: { label: '⏸️ 保留中', cls: 'bg-zinc-800 text-zinc-300 border-zinc-600', hint: '自動解析の対象外です。解除すると次回巡回で解析されます。' },
@@ -73,7 +73,7 @@ function userErrorMessage(raw: unknown, action: string): string {
     ? 'ログインし直してから、もう一度お試しください。'
     : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
       ? '通信環境を確認して、もう一度お試しください。'
-      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。';
   // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
   if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
@@ -261,7 +261,7 @@ export default function QueueTab() {
       )}
 
       <p className="text-xs text-zinc-400">
-        キューは解析待ちの順番リストです。追加した動画は、PCで動く解析プログラム（エッジワーカー）が順番に処理します（PCが起動していないと進みません）。
+        キューは解析待ちの順番リストです。追加した動画は、PCで動く解析プログラムが順番に処理します（PCが起動していないと進みません）。
       </p>
 
       {/* 追加フォーム */}

@@ -62,7 +62,7 @@ export default function TacticScoreCard({
     return (
       <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400 flex items-center gap-2">
         <div className="w-3.5 h-3.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-        <span>バイブル攻略知識の実戦遵守度を照合中…</span>
+        <span>教本の攻略知識の実戦遵守度を照合中…</span>
       </div>
     );
   }
@@ -70,7 +70,7 @@ export default function TacticScoreCard({
   if (error || !report) {
     return (
       <div className="p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400 flex items-center justify-between gap-2">
-        <span>📘 攻略バイブル遵守スコア: {error || '対象試合のタイムラインデータがありません'}</span>
+        <span>📘 レーン別の基本遵守スコア: {error || '対象試合のタイムラインデータがありません'}</span>
       </div>
     );
   }
@@ -96,7 +96,7 @@ export default function TacticScoreCard({
         <div className="flex items-center gap-2 flex-wrap">
           <BookOpen className="w-4 h-4 text-amber-400" />
           <h3 className="text-xs font-black text-zinc-100 flex items-center gap-1.5">
-            <span>📘 攻略バイブル遵守スコア</span>
+            <span>📘 レーン別の基本遵守スコア</span>
             <span className="text-[10px] text-zinc-400 font-normal">（{getChampionJaName(report.championName)}）</span>
           </h3>
           {classification && (

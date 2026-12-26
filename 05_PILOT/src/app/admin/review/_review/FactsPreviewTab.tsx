@@ -215,7 +215,7 @@ export default function FactsPreviewTab({ previewData, factsViewMode, setFactsVi
                                                    ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm'
                                                    : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-emerald-300'
                                                } min-h-[44px]`}
-                                               title="レーンガイド（攻略バイブル）の第8章へマクロ知見として合流"
+                                               title="レーンガイド（レーン別の基本）の第8章へマクロ知見として合流"
                                              >
                                                <span>🗺️ レーンガイドへ</span>
                                              </button>

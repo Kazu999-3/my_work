@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Search, BookOpen, Plus, ExternalLink } from "lucide-react";
 import type { ChampionDetail } from "./types";
 
-// タブ4: 📒 ライブラリ攻略知見
+// タブ4: 📒 ライブラリ攻略メモ
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
 export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, selectedDetail }: {
   setIsIngestOpen: (v: boolean) => void;
@@ -20,7 +20,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                     </div>
                     <div>
                       <h3 className="text-sm sm:text-base font-black text-zinc-100 flex items-center gap-2">
-                        <span>📒 {selectedDetail.jpName} の実戦ナレッジ・攻略知見</span>
+                        <span>📒 {selectedDetail.jpName} の攻略メモ</span>
                         {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-mono font-bold border border-amber-500/30">
                             {selectedDetail.libraryKnowledge.length}件
@@ -28,7 +28,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                         )}
                       </h3>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        攻略ライブラリから自動抽出された、OTP極意・負け筋回避・立ち回りメモ
+                        攻略メモの保管庫から自動抽出された、OTP極意・負け筋回避・立ち回りメモ
                       </p>
                     </div>
                   </div>
@@ -45,7 +45,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                       className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                     >
                       <ExternalLink size={13} />
-                      <span>ライブラリで全体検索</span>
+                      <span>保管庫で全体検索</span>
                     </Link>
                   </div>
                 </div>
@@ -79,7 +79,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                               <Link
                                 href={`/library?id=${item.id}`}
                                 className="text-zinc-500 hover:text-amber-400 transition p-1.5 rounded-lg hover:bg-zinc-800"
-                                title="ライブラリ専用ページで開く"
+                                title="保管庫のページで開く"
                               >
                                 <BookOpen size={13} />
                               </Link>
@@ -146,7 +146,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                         className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold border border-zinc-700 transition flex items-center gap-1.5"
                       >
                         <Search size={14} />
-                        <span>ライブラリ全件から検索</span>
+                        <span>保管庫の全件から検索</span>
                       </Link>
                     </div>
                   </div>

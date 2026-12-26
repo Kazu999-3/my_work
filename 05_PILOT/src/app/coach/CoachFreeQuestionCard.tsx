@@ -197,13 +197,13 @@ export default function CoachFreeQuestionCard({
                 <div className="whitespace-pre-wrap">{m.content}</div>
               )}
 
-              {/* 参照根拠バッジ（既存出典＋ライブラリ知見リンク） */}
+              {/* 参照根拠バッジ（既存出典＋攻略メモリンク） */}
               {((m.sources && m.sources.length > 0) || (m.librarySources && m.librarySources.length > 0)) && (
                 <div className="pt-2 border-t border-zinc-800/80 space-y-1.5 text-[10px] text-zinc-400">
                   {m.librarySources && m.librarySources.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="flex items-center gap-1 font-bold text-emerald-400">
-                        <BookOpen className="w-3 h-3" /> 攻略ライブラリ知見:
+                        <BookOpen className="w-3 h-3" /> 攻略メモの保管庫知見:
                       </span>
                       {m.librarySources.map((ls) => {
                         const isYunika = ls.sourceKind === 'yunika' || (ls.sourceUrl || '').includes('note.com/lol_yunika');
@@ -226,7 +226,7 @@ export default function CoachFreeQuestionCard({
                               target="_blank"
                               rel="noopener noreferrer"
                               className="hover:underline inline-flex items-center gap-0.5"
-                              title="攻略ライブラリでこの記事を開く"
+                              title="攻略メモの保管庫でこの記事を開く"
                             >
                               <span>{ls.title}</span>
                               <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />

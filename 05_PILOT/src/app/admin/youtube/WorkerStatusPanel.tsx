@@ -37,7 +37,7 @@ function userErrorMessage(raw: unknown, action: string): string {
     ? 'ログインし直してから、もう一度お試しください。'
     : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
       ? '通信環境を確認して、もう一度お試しください。'
-      : '時間をおいて「最新化」ボタンで再取得してください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+      : '時間をおいて「最新化」ボタンで再取得してください。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。';
   // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
   if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
@@ -152,7 +152,7 @@ export default function WorkerStatusPanel() {
               自動処理の稼働状況
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              PCで動く解析プログラム（エッジワーカー）・動画解析・リプレイ監視の現在の状態です。停止中と出たら、PC側のプログラムが起動しているか確認してください。
+              PCで動く解析プログラム・動画解析・リプレイ監視の現在の状態です。停止中と出たら、PC側のプログラムが起動しているか確認してください。
             </p>
           </div>
         </div>
@@ -357,7 +357,7 @@ export default function WorkerStatusPanel() {
             <div className="text-xs text-rose-300 bg-rose-950/20 p-4 rounded-lg border border-rose-900/40">
               <p>
                 最新の失敗（{ago(data.tasks.latestFailure.updated_at)}・{taskTypeLabel(data.tasks.latestFailure.task_type)}）:
-                上の「失敗した処理を一括再試行」で再実行できます。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。
+                上の「失敗した処理を一括再試行」で再実行できます。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。
               </p>
               <details className="text-zinc-500">
                 <summary className="cursor-pointer min-h-[44px] flex items-center">技術詳細を見る</summary>

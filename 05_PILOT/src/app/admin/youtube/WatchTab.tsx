@@ -39,7 +39,7 @@ function userErrorMessage(raw: unknown, action: string): string {
     ? 'ログインし直してから、もう一度お試しください。'
     : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
       ? '通信環境を確認して、もう一度お試しください。'
-      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。';
   // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
   if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
@@ -115,7 +115,7 @@ export default function WatchTab({ kind }: { kind: 'channel' | 'playlist' }) {
             <li>そのプレイリストのURLを下に登録します（登録済みなら不要）。</li>
             <li>あとはPCでもスマホでも、YouTubeの「保存」でそのプレイリストに入れるだけです。1日3回（8時・14時・20時）の新着チェック（巡回）で解析待ちリスト（キュー）に追加されます。すぐ入れたいときは「今すぐ巡回」を押してください。</li>
           </ol>
-          <p className="text-xs text-zinc-500">新着チェック（巡回）と解析は、PCで動く解析プログラム（エッジワーカー）が行います。解析待ちリスト（キュー）に入った動画はプレイリストから外しても問題ありません（解析済みの記録が残るため二重に登録されません）。</p>
+          <p className="text-xs text-zinc-500">新着チェック（巡回）と解析は、PCで動く解析プログラムが行います。解析待ちリスト（キュー）に入った動画はプレイリストから外しても問題ありません（解析済みの記録が残るため二重に登録されません）。</p>
         </div>
       )}
 
@@ -140,7 +140,7 @@ export default function WatchTab({ kind }: { kind: 'channel' | 'playlist' }) {
             <Plus className="w-3.5 h-3.5" /> 登録を依頼
           </button>
         </div>
-        <p className="text-xs text-zinc-500">URLからチャンネルIDを特定する処理は、PCで動く解析プログラム（エッジワーカー）が行います（PCが起動していないと進みません）。登録結果は下の「最近の登録依頼」に表示されます。</p>
+        <p className="text-xs text-zinc-500">URLからチャンネルIDを特定する処理は、PCで動く解析プログラムが行います（PCが起動していないと進みません）。登録結果は下の「最近の登録依頼」に表示されます。</p>
       </form>
 
       {tasks.length > 0 && (

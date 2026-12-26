@@ -512,7 +512,7 @@ function DictMaintenanceContent() {
                     </span>
                   </h3>
                   <p className="text-sm text-zinc-400 mt-0.5">
-                    チャンピオン教本（全体方針）として保存され、辞典の教本（バイブル）タブ最上部に表示されます。
+                    チャンピオン教本（全体方針）として保存され、辞典の教本（実戦メモ）タブ最上部に表示されます。
                   </p>
                 </div>
 

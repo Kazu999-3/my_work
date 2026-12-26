@@ -295,7 +295,7 @@ export default function PostGameDeepAnalyticsDashboard({
   const detailTabs: { key: DetailTab; label: string }[] = [
     { key: 'core', label: '⚔️ 対面・テンポ・ビルド' },
     { key: 'vod', label: '🎬 ファイト・VOD・動線' },
-    ...(data.tactical_bible_audit ? [{ key: 'bible' as const, label: '📘 戦術バイブル' }] : []),
+    ...(data.tactical_bible_audit ? [{ key: 'bible' as const, label: '📘 教本' }] : []),
     { key: 'note', label: '📝 振り返りメモ' },
   ];
   const activeTab: DetailTab = detailTabs.some((t) => t.key === detailTab) ? detailTab : 'core';
@@ -1008,13 +1008,13 @@ export default function PostGameDeepAnalyticsDashboard({
       </div>
       )}
 
-      {/* 📘 戦術バイブル原則監査（D原則） */}
+      {/* 📘 教本原則監査（D原則） */}
       {activeTab === 'bible' && data.tactical_bible_audit && (
         <div className="space-y-3">
           <div className="p-3.5 rounded-2xl bg-gradient-to-r from-primary-950/40 via-stone-900 to-stone-950 border border-primary-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-black text-white">戦術バイブル遵守度</span>
+                <span className="text-xs font-black text-white">教本遵守度</span>
                 <span className={`px-2 py-0.5 rounded-md text-[11px] font-black font-mono border ${
                   data.tactical_bible_audit.overallGrade === 'S'
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'

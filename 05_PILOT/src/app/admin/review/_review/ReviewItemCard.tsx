@@ -312,7 +312,7 @@ export default function ReviewItemCard({
             {item.isMultiChampion && (
               <span
                 className="text-xs font-black px-2 py-0.5 rounded border text-teal-200 border-teal-500/70 bg-teal-950/60 flex items-center gap-1 shadow-sm"
-                title={item.multiReason || '複数チャンピオンが検出されました。ナレッジ分解を推奨します'}
+                title={item.multiReason || '複数チャンピオンが検出されました。攻略メモの分解を推奨します'}
               >
                 <Scissors className="w-3 h-3 text-teal-400" />
                 ✂️ 複数チャンプ ({item.multiReason || '要分解'})
@@ -352,10 +352,10 @@ export default function ReviewItemCard({
                   </span>
                 )}
 
-                {/* 3. レーン攻略バイブル */}
+                {/* 3. レーンレーン別の基本 */}
                 {edit.includeLaneGuide ? (
                   <span className="px-2 py-0.5 rounded-md font-bold bg-blue-950/70 border border-blue-500/50 text-blue-300 flex items-center gap-1 text-xs">
-                    🗺️ {edit.lane} 攻略バイブル
+                    🗺️ {edit.lane} レーン別の基本
                   </span>
                 ) : null}
               </div>

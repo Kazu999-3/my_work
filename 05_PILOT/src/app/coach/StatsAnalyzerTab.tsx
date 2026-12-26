@@ -24,7 +24,7 @@ import { buildObjectiveConversionTrend } from '@/lib/objectiveConversion';
 import { buildDeathQualityTrend } from '@/lib/coachReviewGrounding';
 import { buildVisionBreakdownTrend } from '@/lib/visionTarget';
 
-// スタッツ分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
+// 成績の分析タブ。2026-10-08: 04 の外部分析（/analyzer）をそのまま移植した。
 // それまでの 05 版はスキル指数・チャンピオン戦績表・連戦疲労の3つだけの簡易版だった。
 // 計算は /api/analyzer/deep-intel（04 と同じ lib/sessionAnalyticsCalculator.ts）。画面部品は ./_analyzer/（04 と同じ）。
 // 04 との違い: 検索欄にコーチ画面で保存した自分の Riot ID を最初から入れる。2人比較モードは 05 に比較 API が無いため移していない。
@@ -121,7 +121,7 @@ export default function StatsAnalyzerTab() {
 
   return (
     <div className="space-y-5">
-      {/* SPEC 54: スタッツ分析タブ冒頭の「読む順」ガイド */}
+      {/* SPEC 54: 成績の分析タブ冒頭の「読む順」ガイド */}
       <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong className="text-amber-300">読む順：</strong>① 目標ランクを選んで解析 → ② 総合診断サマリー（結論）を確認 → ③ 下の週間レポートで推移をチェック

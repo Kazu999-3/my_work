@@ -220,11 +220,11 @@ export default function MatchupBlueprintCard({
 
   return (
     <div className="space-y-6">
-      {/* 試合前ブリーフィング結論カード（狙うオブジェクト・ミッション提案・対面JG傾向） */}
+      {/* 試合前の要点ィング結論カード（狙うオブジェクト・ミッション提案・対面JG傾向） */}
       <div className="p-5 rounded-2xl bg-slate-900/95 border-2 border-amber-500/50 shadow-lg space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
-            試合前ブリーフィング（結論）
+            試合前の要点まとめ（結論）
           </span>
           <span className="text-xs text-slate-400">結論 → 数値 → 詳細</span>
         </div>

@@ -28,7 +28,7 @@ function evidenceMap(
   return Object.fromEntries(groups.map((g) => [g.representative.id, g.evidence]));
 }
 
-// タブ3: 実戦バイブル ＆ 統合マスター戦術書
+// タブ3: 実戦メモ ＆ 統合マスター戦術書
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
 export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpanded, globalGuideCopied, setGlobalGuideCopied, openKnowledgeModal, selectedDetail, stageTactics }: {
   isGlobalGuideExpanded: boolean;
@@ -172,7 +172,7 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                               type="button"
                               onClick={() => setIsOptimizeOpen(true)}
                               className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-zinc-800 text-amber-300 text-xs font-bold transition cursor-pointer text-left"
-                              title="長大化した教本をAIで実戦完全版バイブルへ最適化・圧縮"
+                              title="長大化した教本をAIで実戦完全版の実戦メモへ最適化・圧縮"
                             >
                               <Sparkles size={13} className="text-amber-400" />
                               <span>AI最適化</span>
@@ -285,10 +285,10 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                         <Link
                           href={`/library?q=${encodeURIComponent(selectedDetail.id)}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition shadow-sm"
-                          title="ライブラリ全952件からこのチャンピオンの記事・動画を検索"
+                          title="保管庫の全952件からこのチャンピオンの記事・動画を検索"
                         >
                           <BookOpen size={13} />
-                          <span>📚 ライブラリで全件検索 ↗</span>
+                          <span>📚 保管庫で全件検索 ↗</span>
                         </Link>
                         <span className="hidden sm:inline-block text-[11px] text-zinc-400 font-bold bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">
                           YouTube高レート実戦から蒸留
@@ -430,18 +430,18 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                   </div>
                 )}
 
-                {/* 📒 プロ・チャレンジャー実戦思考録（最新ナレッジ連携） */}
+                {/* 📒 プロ・チャレンジャー実戦思考録（最新の攻略メモ連携） */}
                 {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 ? (
                   <div className="space-y-3 pt-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <BookOpen size={18} className="text-amber-400" />
                         <h3 className="text-sm sm:text-base font-black text-zinc-100">
-                          🧠 プロ・チャレンジャー実戦思考録（最新ナレッジ: {selectedDetail.libraryKnowledge.length}件）
+                          🧠 プロ・チャレンジャー実戦思考録（最新の攻略メモ: {selectedDetail.libraryKnowledge.length}件）
                         </h3>
                       </div>
                       <span className="text-[11px] text-zinc-400 font-bold bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">
-                        個人ナレッジ連動
+                        自分の攻略メモと連動
                       </span>
                     </div>
 
@@ -505,10 +505,10 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                       <BookOpen size={16} className="text-zinc-400" />
                       <div>
                         <h4 className="text-xs sm:text-sm font-black text-zinc-200">
-                          ライブラリから {selectedDetail.jpName} の過去記事・動画を探す
+                          保管庫から {selectedDetail.jpName} の過去記事・動画を探す
                         </h4>
                         <p className="text-[11px] text-zinc-400">
-                          全952件のナレッジアーカイブから関連戦術を逆引き検索できます
+                          全952件の攻略メモの保管庫から関連戦術を逆引き検索できます
                         </p>
                       </div>
                     </div>
@@ -517,7 +517,7 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                       className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition flex items-center gap-1.5 shrink-0"
                     >
                       <Search size={13} />
-                      <span>ライブラリで検索 ↗</span>
+                      <span>保管庫で検索 ↗</span>
                     </Link>
                   </div>
                 ) : null}
@@ -595,11 +595,11 @@ export default function BibleTab({ isGlobalGuideExpanded, setIsGlobalGuideExpand
                   </details>
                 )}
 
-                {/* Markdown戦術バイブル全文 */}
+                {/* Markdown教本全文 */}
                 {selectedDetail.bible?.rawMarkdown && (
                   <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm">
                     <h3 className="text-sm font-black text-zinc-100 mb-2 flex items-center gap-2">
-                      <BookOpen size={16} className="text-amber-400" /> 実戦バイブル原本全文
+                      <BookOpen size={16} className="text-amber-400" /> 実戦メモの原文全文
                     </h3>
                     <div className="p-4 rounded-xl bg-zinc-950 text-xs text-zinc-300 leading-relaxed border border-zinc-800 font-mono whitespace-pre-wrap max-h-96 overflow-y-auto">
                       {selectedDetail.bible.rawMarkdown}

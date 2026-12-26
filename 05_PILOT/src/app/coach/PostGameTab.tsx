@@ -163,7 +163,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </div>
             <h3 className="text-base font-black text-white">Riot ID を登録して自動振り返りを表示</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              「名前#タグ」を登録すると、生成済みの最新AI自動振り返り・0〜14分のレーン戦勝敗分岐点・定石遵守スコアをこの場で自動読み込みします（試合前ブリーフと共通保存）。
+              「名前#タグ」を登録すると、生成済みの最新AI自動振り返り・0〜14分のレーン戦勝敗分岐点・定石遵守スコアをこの場で自動読み込みします（試合前の要点と共通保存）。
             </p>
           </div>
 

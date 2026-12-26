@@ -147,7 +147,7 @@ export default function ChampionOptimizeModal({
             <div className="py-12 text-center space-y-3">
               <RefreshCw size={28} className="animate-spin text-amber-400 mx-auto" />
               <p className="text-zinc-300 font-bold">全記事を読み込み、教本を再構築中...</p>
-              <p className="text-xs text-zinc-500">Geminiが文章の重複を排除し、完全版バイブルを生成しています（約20〜30秒）</p>
+              <p className="text-xs text-zinc-500">Geminiが文章の重複を排除し、完全版の実戦メモを生成しています（約20〜30秒）</p>
             </div>
           )}
 

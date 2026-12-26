@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BookOpen, X, Check, ExternalLink, Copy } from "lucide-react";
 import type { KnowledgeDetail } from "./types";
 
-// 📒 攻略知見詳細ポップアップモーダル
+// 📒 攻略メモ詳細ポップアップモーダル
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
 export default function KnowledgeDetailModal({ selectedKnowledgeId, setSelectedKnowledgeId, knowledgeDetail, knowledgeLoading, knowledgeError, knowledgeCopied, setKnowledgeCopied }: {
   selectedKnowledgeId: string | number | null;
@@ -31,17 +31,17 @@ export default function KnowledgeDetailModal({ selectedKnowledgeId, setSelectedK
                   <BookOpen size={18} />
                 </div>
                 <h3 className="text-sm sm:text-base font-black text-zinc-100 truncate">
-                  {knowledgeDetail?.title || "攻略知見の詳細"}
+                  {knowledgeDetail?.title || "攻略メモの詳細"}
                 </h3>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <Link
                   href={`/library?id=${selectedKnowledgeId}`}
                   className="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold border border-zinc-700 transition flex items-center gap-1"
-                  title="ライブラリ専用ページで開く"
+                  title="保管庫のページで開く"
                 >
                   <ExternalLink size={12} />
-                  <span className="hidden sm:inline">ライブラリで開く</span>
+                  <span className="hidden sm:inline">保管庫で開く</span>
                 </Link>
                 <button
                   onClick={() => setSelectedKnowledgeId(null)}

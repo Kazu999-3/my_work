@@ -109,7 +109,7 @@ export default function DecomposeModal({
             </div>
             <div>
               <h2 className="text-sm font-black text-white flex items-center gap-2">
-                <span>✂️ 複数チャンピオンへのナレッジ分解 ＆ 教本直接統合</span>
+                <span>✂️ 複数チャンピオンへの攻略メモの分解 ＆ 教本直接統合</span>
                 <span className="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-amber-400 font-mono">
                   ID: {parentId}
                 </span>
@@ -142,7 +142,7 @@ export default function DecomposeModal({
               )}
               <div className="flex-1 space-y-1">
                 <div className="font-bold text-[13px] leading-snug">
-                  {error.includes('⏳') ? 'APIの利用枠上限（待機中）' : 'ナレッジ分解エラー'}
+                  {error.includes('⏳') ? 'APIの利用枠上限（待機中）' : '攻略メモの分解エラー'}
                 </div>
                 <div className="text-xs leading-relaxed opacity-90 whitespace-pre-wrap">
                   {error}

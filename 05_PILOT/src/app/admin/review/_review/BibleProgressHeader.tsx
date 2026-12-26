@@ -66,7 +66,7 @@ export default function BibleProgressHeader({
         {/* 右側: 簡易補足 */}
         <div className="text-xs text-zinc-500 flex items-center gap-1 sm:self-center">
           <Sparkles className="w-3.5 h-3.5 text-amber-400/70 shrink-0" />
-          <span>承認するたびにバイブルが自動強化されます</span>
+          <span>承認するたびに教本が自動で充実されます</span>
         </div>
       </div>
 

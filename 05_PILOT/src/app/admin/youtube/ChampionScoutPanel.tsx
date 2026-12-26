@@ -29,7 +29,7 @@ function userErrorMessage(raw: unknown, action: string): string {
     ? 'ログインし直してから、もう一度お試しください。'
     : /failed to fetch|network|通信|timeout|timed out/i.test(detail)
       ? '通信環境を確認して、もう一度お試しください。'
-      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラム（エッジワーカー）が起動しているか確認してください。';
+      : '時間をおいてもう一度お試しください。繰り返す場合は、PC側の解析プログラムが起動しているか確認してください。';
   // サーバー側で用意された日本語メッセージはそのまま活かし、対処方法だけ添える
   if (/[ぁ-んァ-ヶ一-龠]/.test(detail)) return `${detail.replace(/。$/, '')}。${hint}`;
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;

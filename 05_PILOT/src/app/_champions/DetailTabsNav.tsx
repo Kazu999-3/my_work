@@ -51,7 +51,7 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
                   }`}
                 >
-                  <BookOpen size={14} /> バイブル
+                  <BookOpen size={14} /> 実戦メモ
                   {selectedDetail.videoBibles && selectedDetail.videoBibles.length > 0 ? (
                     <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold">
                       {selectedDetail.videoBibles.length}
@@ -68,7 +68,7 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
                   }`}
                 >
-                  <BookOpen size={14} /> 攻略知見
+                  <BookOpen size={14} /> 攻略メモ
                   {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 ? (
                     <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
                       activeTab === "library" ? "bg-zinc-950 text-amber-400" : "bg-amber-500/20 text-amber-300 border border-amber-500/30"

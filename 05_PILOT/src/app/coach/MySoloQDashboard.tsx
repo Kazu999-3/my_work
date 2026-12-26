@@ -108,7 +108,7 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
         <div className="text-[11px] text-amber-100/90">
           📉 現役の「同一セッション内の連敗別勝率（95%信頼区間）」および連敗ストッパーは{' '}
           <Link href="/coach?tab=analyzer" className="underline font-bold text-amber-300 hover:text-white">
-            スタッツ分析タブ
+            成績の分析タブ
           </Link>{' '}
           へ移設しました。
         </div>
@@ -154,7 +154,7 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
         />
       </div>
 
-      {loading && <div className="text-center py-8 text-xs text-zinc-400">ダッシュボードデータをロード中...</div>}
+      {loading && <div className="text-center py-8 text-xs text-zinc-400">成績データを読み込み中...</div>}
 
       {!loading && filtered.length === 0 && (
         <div className="text-center py-8 text-xs text-zinc-400 italic">該当する振り返りログが見つかりません。</div>

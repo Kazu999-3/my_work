@@ -7,7 +7,7 @@ import type { LossStreakStatsResult, ConditionWinRate } from '@/lib/lossStreakSt
 
 // 2026-12-24: 旧自己記録パネル（PostGameTab 最下部折りたたみ）内に埋もれていた
 // 「同一セッション内の連敗別勝率（95%信頼区間）」と「連敗ストッパー安全装置」を、
-// 現役のスタッツ分析タブ（/coach?tab=analyzer）へ独立移設。
+// 現役の成績の分析タブ（/coach?tab=analyzer）へ独立移設。
 
 function formatConditionWinRate(stat: ConditionWinRate): string {
   if (stat.winRate === null || stat.games === 0) {

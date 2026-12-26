@@ -75,7 +75,7 @@ function calculateOverallHealth(stats: Stats): {
     { label: 'タスク実績', score: taskScore, max: 25, desc: failed24h === 0 ? '直近24h失敗なし' : `${failed24h}件失敗` },
     { label: '要対応アラート', score: errorScore, max: 25, desc: naCount === 0 ? 'アラートゼロ' : `${naCount}件の要対応（失敗/未承認/辞典）` },
     { label: '辞典の鮮度', score: dictScore, max: 25, desc: `要更新率 ${Math.round(stalePct)}%` },
-    { label: '戦術ライブラリ', score: kbScore, max: 25, desc: `${libCount}記事蓄積中` },
+    { label: '攻略メモの保管庫', score: kbScore, max: 25, desc: `${libCount}記事蓄積中` },
   ];
 
   if (total >= 90) {
@@ -102,7 +102,7 @@ const TASK_LABELS: Record<string, string> = {
 };
 
 const CLOUD_WORKER_LABELS: Record<string, string> = {
-  youtube_worker: 'YouTube解析ワーカー',
+  youtube_worker: 'YouTube解析プログラム',
   cloud_youtube_monitor: 'YouTube新着検知',
   prospector: '動画自動発掘',
 };
@@ -224,8 +224,8 @@ export default function OpsDashboardPage() {
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
       <div className="max-w-5xl mx-auto space-y-5">
         <AdminNavHeader
-          title="運用ダッシュボード"
-          subtitle="PCワーカー・クラウドワーカー・KTM Botの稼働と、要対応タスクを実測値で一覧します（60秒ごとに自動更新）。"
+          title="運用の状態"
+          subtitle="解析プログラム（PC・クラウド）とKTM Botが動いているか、対応が必要な処理がないかを一覧します（60秒ごとに自動更新）。"
           action={
             <button
               onClick={load}
@@ -287,7 +287,7 @@ export default function OpsDashboardPage() {
                     href="/admin/youtube"
                     className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-750 text-zinc-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
                   >
-                    <span>🎬 YouTubeキュー</span>
+                    <span>🎬 YouTube解析待ち</span>
                     {stats.needsAttention.youtubeErrorCount > 0 && (
                       <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px] font-black">
                         {stats.needsAttention.youtubeErrorCount}
@@ -337,7 +337,7 @@ export default function OpsDashboardPage() {
                   <li>タスク実績（25点）：直近24時間のタスク失敗数。0件＝25点／1〜2件＝18点／3〜5件＝10点／6件以上＝0点。</li>
                   <li>要対応アラート（25点）：失敗タスク件数＋YouTubeエラー有無＋未承認記事有無＋辞典の要更新率50%以上、の合計件数。0件＝25点／1件＝15点／2件＝10点／3〜4件＝5点／5件以上＝0点。</li>
                   <li>辞典の鮮度（25点）：辞典全レコード中の要更新（旧パッチ・空）割合。5%以下＝25点／20%以下＝20点／40%以下＝12点／80%未満＝5点／80%以上＝0点。</li>
-                  <li>戦術ライブラリ（25点）：ライブラリ記事の蓄積数。50件以上＝25点／20件以上＝20点／5件以上＝15点／5件未満＝10点。</li>
+                  <li>攻略メモの保管庫（25点）：攻略メモの蓄積数。50件以上＝25点／20件以上＝20点／5件以上＝15点／5件未満＝10点。</li>
                 </ul>
               </details>
             </div>
@@ -406,7 +406,7 @@ export default function OpsDashboardPage() {
         {/* SPEC 53: 要対応以外は折りたたみセクションへ分離 */}
         <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-4">
           <summary className="cursor-pointer text-xs font-black text-zinc-200 hover:text-white select-none">
-            運用詳細を開く（PC・クラウドワーカー / 定期カスタム・カジノ / 辞典カバー率）
+            詳しい状態を開く（解析プログラム / 定期カスタム・カジノ / 辞典の充実度）
           </summary>
           <div className="pt-3 space-y-4">
         {/* PCワーカー */}
@@ -472,7 +472,7 @@ export default function OpsDashboardPage() {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
-                    <div className="text-[11px] font-black text-amber-300">Loop A: ナレッジ供給キュー</div>
+                    <div className="text-[11px] font-black text-amber-300">Loop A: 攻略メモの供給待ち</div>
                     <div className="flex items-center gap-2 text-xs font-mono">
                       <span className="text-rose-300">HIGH: {stats.loopSummary.youtubePending.high}</span>
                       <span className="text-zinc-400">MED: {stats.loopSummary.youtubePending.medium}</span>
@@ -506,8 +506,8 @@ export default function OpsDashboardPage() {
               </Card>
             )}
 
-            {/* ナレッジ */}
-            <Card title="ナレッジ ＆ 辞典" icon={<Database className="w-4 h-4 text-teal-400" />}>
+            {/* 攻略メモ */}
+            <Card title="攻略メモと辞典" icon={<Database className="w-4 h-4 text-teal-400" />}>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <Stat
                   label={`辞典（本文レコード数/全${stats.totalCanonicalChampions ?? 173}体）`}
@@ -522,8 +522,8 @@ export default function OpsDashboardPage() {
                     </>
                   }
                 />
-                <Stat label="ライブラリ記事" value={stats.knowledge.library} />
-                <Stat label="レーン攻略バイブル" value={stats.knowledge.laneGuides} />
+                <Stat label="攻略メモ" value={stats.knowledge.library} />
+                <Stat label="レーン別の基本" value={stats.knowledge.laneGuides} />
                 <Stat label="対面メモ" value={stats.knowledge.matchupMemos} />
                 <Stat label="対面ログ" value={stats.knowledge.matchupLog} />
               </div>

@@ -111,7 +111,7 @@ export default function MatchupTab({
   // 相手チャンピオン検索キーワード
   const [enemySearch, setEnemySearch] = useState<string>("");
 
-  // 1. 攻略ライブラリ記事からの対面記事抽出
+  // 1. 攻略メモの保管庫記事からの対面記事抽出
   const matchupArticles = useMemo(() => {
     const list = selectedDetail.libraryKnowledge || [];
     return list
@@ -244,15 +244,15 @@ export default function MatchupTab({
         </div>
       </div>
 
-      {/* ⚔️ 対面攻略記事セクション（ライブラリから抽出された対面バイブル） */}
+      {/* ⚔️ 対面攻略記事セクション（ライブラリから抽出された対面実戦メモ） */}
       {filteredArticles.length > 0 && (
         <div className="bg-zinc-900 border border-amber-500/30 rounded-2xl p-4 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black text-amber-300 flex items-center gap-2">
               <BookOpen size={16} className="text-amber-400" />
-              対面攻略記事バイブル ({filteredArticles.length}件)
+              対面の攻略メモ ({filteredArticles.length}件)
             </h3>
-            <span className="text-[10px] text-zinc-500">攻略ライブラリ連動</span>
+            <span className="text-[10px] text-zinc-500">攻略メモの保管庫連動</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -304,7 +304,7 @@ export default function MatchupTab({
                 </div>
 
                 <div className="flex items-center justify-between pt-1 border-t border-zinc-850 text-[10px] text-zinc-500" onClick={(e) => e.stopPropagation()}>
-                  <span>{art.channel || "攻略知見"}</span>
+                  <span>{art.channel || "攻略メモ"}</span>
                   <div className="flex items-center gap-2">
                     {openKnowledgeModal && (
                       <button
@@ -317,7 +317,7 @@ export default function MatchupTab({
                     <Link
                       href={`/library?id=${art.id}`}
                       className="text-zinc-400 hover:text-zinc-200 transition"
-                      title="ライブラリで開く"
+                      title="保管庫で開く"
                     >
                       <ExternalLink size={11} />
                     </Link>

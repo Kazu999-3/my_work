@@ -28,7 +28,7 @@ export default function StrategyPreviewTab({ previewData }: { previewData: Previ
                           ))
                         ) : (
                           <p className="p-4 rounded-xl bg-zinc-950 text-zinc-500 text-xs border border-zinc-800">
-                            対象チャンピオンが指定されていないため、チャンピオン教本への追記は行われません（ライブラリに残ります）。
+                            対象チャンピオンが指定されていないため、チャンピオン教本への追記は行われません（保管庫に残ります）。
                           </p>
                         )}
                       </div>

@@ -149,7 +149,7 @@ export default function CoachReviewPanel({
         ...prev,
         [a.matchId]: {
           ok: true,
-          message: data.matchupSync?.message || 'メモを保存しました（次回の試合前ブリーフに表示されます）',
+          message: data.matchupSync?.message || 'メモを保存しました（次回の試合前の要点に表示されます）',
           savedText: text,
         },
       }));
@@ -451,7 +451,7 @@ export default function CoachReviewPanel({
                             : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40'
                         }`}
                       >
-                        {pinnedMatchId === a.matchId ? '✅ 次戦ブリーフ＆HUDにセット済み' : '📌 次戦のルールにセット'}
+                        {pinnedMatchId === a.matchId ? '✅ 次戦の要点と小窓にセット済み' : '📌 次戦のルールにセット'}
                       </button>
                       <Link
                         href={`/library?q=${encodeURIComponent(a.enemyChampion || a.champion)}`}
@@ -481,7 +481,7 @@ export default function CoachReviewPanel({
                               📝 ひとことメモ（{getChampionJaName(a.champion)} vs {getChampionJaName(a.enemyChampion)}）
                             </span>
                             <span className="text-[10px] text-zinc-500">
-                              次回の試合前ブリーフ「あなたのメモ」に表示
+                              次回の試合前の要点「あなたのメモ」に表示
                             </span>
                           </div>
                           <form

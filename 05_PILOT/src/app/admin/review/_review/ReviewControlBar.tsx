@@ -87,7 +87,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 ? 'bg-purple-500/20 border-purple-500/70 text-purple-200 shadow-sm'
                 : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
             } min-h-[44px]`}
-            title="複数のチャンピオンを扱っている記事（ナレッジ分解推奨）"
+            title="複数のチャンピオンを扱っている記事（キャラごとに分けるのがおすすめ）"
           >
             ✂️ 複数チャンプ（{qualityCounts.multi ?? 0}）
           </button>
@@ -109,10 +109,10 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               onClick={onAutoPass}
               disabled={autoPassRunning || loading}
               className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/40 disabled:opacity-50 ml-1 min-h-[44px]"
-              title="単一チャンプ特定の安全な良質記事（第一パス800字以上／第二パス400字以上＋事実8件以上）を、dryRunで内訳を確認してから一括自動承認します"
+              title="単一チャンプ特定の安全な良質記事（第一パス800字以上／第二パス400字以上＋事実8件以上）を、事前確認で内訳を見てからまとめて自動承認します"
             >
               <Zap className={`w-3.5 h-3.5 text-amber-300 ${autoPassRunning ? 'animate-bounce' : ''}`} />
-              <span>{autoPassRunning ? '⚡ 確認中...' : '⚡ オートパス一括承認'}</span>
+              <span>{autoPassRunning ? '⚡ 確認中...' : '⚡ まとめて自動承認'}</span>
             </button>
           )}
 
@@ -121,7 +121,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               onClick={onAutoDecompose}
               disabled={autoDecomposeRunning || loading}
               className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white shadow-md shadow-purple-950/40 disabled:opacity-50 min-h-[44px]"
-              title="複数チャンプ記事の分解案（どの記事をどのチャンプへ分解するか）と未特定記事の推定候補をdryRunで確認してから一括自動分解します"
+              title="複数チャンプ記事の分解案（どの記事をどのチャンプへ分解するか）と未特定記事の推定候補を事前確認で見てからまとめて自動分解します"
             >
               <Scissors className={`w-3.5 h-3.5 text-purple-200 ${autoDecomposeRunning ? 'animate-bounce' : ''}`} />
               <span>{autoDecomposeRunning ? '🧩 確認中...' : '🧩 複数チャンプ自動分解の確認'}</span>
@@ -133,10 +133,10 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               onClick={onAutoArchive}
               disabled={autoArchiveRunning || loading}
               className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border-zinc-600 text-zinc-100 disabled:opacity-50 min-h-[44px]"
-              title="作成90日超かつ見送り候補または旧パッチの記事を、dryRunで件数・内訳を確認してからアーカイブします（行は残り復元可能）"
+              title="作成90日超かつ見送り候補または旧パッチの記事を、事前確認で件数・内訳を見てから保管へ移します（消えず、戻せます）"
             >
               <Archive className="w-3.5 h-3.5 text-amber-300" />
-              <span>{autoArchiveRunning ? '🗄️ 確認中...' : '🗄️ 古い記事のアーカイブ確認'}</span>
+              <span>{autoArchiveRunning ? '🗄️ 確認中...' : '🗄️ 古い記事を保管へ移す確認'}</span>
             </button>
           )}
         </div>
@@ -197,7 +197,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             {/* 品質・状態 */}
             <div className="flex items-center gap-1">
               <span className="text-zinc-500 font-bold mr-1">品質:</span>
-              {([['thin', '⚠️ 薄い可能性', qualityCounts.thin], ['reanalyzed', '🔁 再解析版', qualityCounts.reanalyzed], ['reanalyzing', '🔄 再解析キュー中', qualityCounts.reanalyzing]] as const).map(([k, l, n]) => (
+              {([['thin', '⚠️ 薄い可能性', qualityCounts.thin], ['reanalyzed', '🔁 再解析版', qualityCounts.reanalyzed], ['reanalyzing', '🔄 再解析待ち', qualityCounts.reanalyzing]] as const).map(([k, l, n]) => (
                 <button
                   key={k}
                   onClick={() => setQuality(quality === k ? '' : k)}
