@@ -194,7 +194,7 @@ export default function SystemStatusBadge() {
             </div>
 
             <p className="text-[10px] text-zinc-500 text-center leading-tight">
-              PC上の自動解析ツールが新着動画を要約し、攻略ライブラリへ追加します
+              PC上の自動解析ツールが新着動画を要約し、攻略メモの保管庫へ追加します
             </p>
           </div>
         )}

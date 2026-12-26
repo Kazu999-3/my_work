@@ -3,9 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { 
-  ClipboardCheck, Video, Activity, Edit3, Shield, ArrowLeft 
+import {
+  ClipboardCheck, Video, Activity, Edit3, Shield, ArrowLeft
 } from 'lucide-react';
+import PageGuide, { type PageGuideItem, type PageGuideTerm } from './PageGuide';
 
 interface AdminTab {
   name: string;
@@ -20,13 +21,75 @@ const KNOWLEDGE_TABS: AdminTab[] = [
 ];
 
 const DICT_TABS: AdminTab[] = [
-  { name: '健全性監査', href: '/admin/dict-health', icon: Activity },
-  { name: '教本エディタ', href: '/admin/dict-maintenance', icon: Edit3 },
+  { name: '辞典の点検', href: '/admin/dict-health', icon: Activity },
+  { name: '教本の編集', href: '/admin/dict-maintenance', icon: Edit3 },
 ];
 
 const SYSTEM_TABS: AdminTab[] = [
-  { name: 'ダッシュボード', href: '/admin/dashboard', icon: Shield },
+  { name: '運用の状態', href: '/admin/dashboard', icon: Shield },
 ];
+
+
+// SPEC 64: 管理画面ごとの案内（目的・どこに何があるか・用語メモ）
+const ADMIN_GUIDES: Record<string, { purpose: string; items: PageGuideItem[]; terms: PageGuideTerm[] }> = {
+  '/admin/review': {
+    purpose: '動画から作られた攻略メモを確認し、使えるものだけ辞典へ取り込む画面です。',
+    items: [
+      { label: '上のボタン列', desc: 'まとめて自動承認・自動分解・古い記事を保管へ移す操作（まず事前確認で内訳を見ます）' },
+      { label: '記事の一覧', desc: '1件ずつ中身を見て、承認するか見送るか決めます' },
+      { label: '結果パネル', desc: '実行した操作の結果が残ります。閉じるまで消えません' },
+    ],
+    terms: [
+      { term: '事前確認', meaning: 'まだ実行せず、対象の件数と内訳だけ先に見ること（旧称 dryRun）' },
+      { term: '自動承認', meaning: '条件を満たす記事をまとめて承認すること（旧称自動承認）' },
+      { term: '保管へ移す', meaning: '古い記事を一覧から外して保管すること。消えず、戻せます（旧称保管）' },
+      { term: '分解', meaning: '複数キャラを扱う記事を、キャラごとのメモに分けること' },
+    ],
+  },
+  '/admin/youtube': {
+    purpose: '解説動画を登録し、解析して攻略メモにするまでの進み具合を見る画面です。',
+    items: [
+      { label: '解析待ち', desc: '登録した動画と、解析の進み具合' },
+      { label: '見守り中のチャンネル', desc: '新着動画を自動で見つける対象' },
+      { label: '再生リスト', desc: 'まとめて登録するための一覧' },
+    ],
+    terms: [
+      { term: '解析待ちリスト', meaning: '順番に解析される動画の待ち行列（旧称キュー）' },
+      { term: '解析プログラム', meaning: 'PCで動いて動画を解析するプログラム。PCが止まると進みません' },
+    ],
+  },
+  '/admin/dashboard': {
+    purpose: '解析プログラムやBotがきちんと動いているか、対応が必要なものがないかを見る画面です。',
+    items: [
+      { label: '上の数字', desc: '今の状態のまとめ。赤いものがあれば対応が必要です' },
+      { label: '要対応の一覧', desc: '失敗した処理など、手を入れる必要があるもの' },
+      { label: '詳しい状態', desc: '折りたたみを開くと内訳が見られます' },
+    ],
+    terms: [
+      { term: '解析プログラム', meaning: 'PCやクラウドで動く自動処理（旧称ワーカー）' },
+    ],
+  },
+  '/admin/dict-health': {
+    purpose: '辞典の情報が古くなっていないか、足りないものがないかを点検する画面です。',
+    items: [
+      { label: '色の意味', desc: '緑＝確認済み、黄＝AI生成で未確認、赤＝対応が必要' },
+      { label: 'キャラ一覧', desc: '行を開くと、そのキャラの点検結果と直し方が出ます' },
+    ],
+    terms: [
+      { term: '鮮度', meaning: '情報がどれくらい新しいか。古いと今のゲーム内容とずれることがあります' },
+    ],
+  },
+  '/admin/dict-maintenance': {
+    purpose: 'キャラごとの教本（対策のまとめ）を直接書き換える画面です。',
+    items: [
+      { label: '左のキャラ一覧', desc: '直したいキャラを選びます' },
+      { label: '右の編集欄', desc: '教本の本文や担当レーンを直して保存します' },
+    ],
+    terms: [
+      { term: '教本', meaning: 'キャラごとの対策をまとめた文章。辞典の「実戦メモ」に表示されます' },
+    ],
+  },
+};
 
 interface AdminNavHeaderProps {
   title?: string;
@@ -54,7 +117,8 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
 
           <div className="h-4 w-px bg-zinc-800 shrink-0" />
 
-          {/* グループ1: 知見パイプライン */}
+          {/* グループ1: 記事づくり */}
+          <span className="text-[10px] font-bold text-zinc-500 shrink-0">記事づくり</span>
           <div className="flex items-center gap-1 bg-zinc-950/60 p-1 rounded-xl border border-zinc-800/60 shrink-0">
             {KNOWLEDGE_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -76,7 +140,8 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
             })}
           </div>
 
-          {/* グループ2: チャンピオン教本 */}
+          {/* グループ2: 辞典の手入れ */}
+          <span className="text-[10px] font-bold text-zinc-500 shrink-0">辞典の手入れ</span>
           <div className="flex items-center gap-1 bg-zinc-950/60 p-1 rounded-xl border border-zinc-800/60 shrink-0">
             {DICT_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -98,7 +163,8 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
             })}
           </div>
 
-          {/* グループ3: システム */}
+          {/* グループ3: 状態確認 */}
+          <span className="text-[10px] font-bold text-zinc-500 shrink-0">状態確認</span>
           <div className="flex items-center gap-1 bg-zinc-950/60 p-1 rounded-xl border border-zinc-800/60 shrink-0">
             {SYSTEM_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -141,6 +207,14 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
             )}
           </div>
         </div>
+      )}
+
+      {ADMIN_GUIDES[pathname] && (
+        <PageGuide
+          purpose={ADMIN_GUIDES[pathname].purpose}
+          items={ADMIN_GUIDES[pathname].items}
+          terms={ADMIN_GUIDES[pathname].terms}
+        />
       )}
     </div>
   );

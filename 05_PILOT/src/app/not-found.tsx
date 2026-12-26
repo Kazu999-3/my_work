@@ -4,7 +4,7 @@ import { Crown, Zap, Bot } from 'lucide-react';
 // 存在しないURLへの受け皿。デザインは error.tsx に合わせ、日常の3画面へ戻れる導線を置く。
 const RETURN_LINKS = [
   { href: '/', label: 'チャンピオン辞典', desc: '全チャンピオンの基本データ・対面対策', icon: Crown },
-  { href: '/pregame', label: '試合前ブリーフ', desc: '試合直前に30秒で要点を確認', icon: Zap },
+  { href: '/pregame', label: '試合前の要点', desc: '試合直前に30秒で要点を確認', icon: Zap },
   { href: '/coach', label: 'コーチ', desc: '試合前の詳細対策・試合後振り返り', icon: Bot },
 ];
 

@@ -260,7 +260,7 @@ export default function OnboardingWizardModal({
                   <span>③ 準備完了！毎試合の基本サイクル</span>
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  日常で使うのは上部の4画面だけです。まずは試合前30秒ブリーフを確認してみましょう。
+                  日常で使うのは上部の4画面だけです。まずは試合前30秒試合前の要点を確認してみましょう。
                 </p>
               </div>
 
@@ -268,7 +268,7 @@ export default function OnboardingWizardModal({
                 <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   <div>
-                    <strong className="text-white">試合前: 「ブリーフ」</strong>
+                    <strong className="text-white">試合前: 「試合前の要点」</strong>
                     <span className="text-zinc-400"> — 対面要点・初動ルート・ガンク先を30秒で確認</span>
                   </div>
                 </div>
@@ -304,7 +304,7 @@ export default function OnboardingWizardModal({
                   className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>{saving ? '保存中...' : '保存して試合前ブリーフを開く'}</span>
+                  <span>{saving ? '保存中...' : '保存して試合前の要点を開く'}</span>
                 </button>
               </div>
             </div>

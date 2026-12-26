@@ -61,7 +61,7 @@ export default function ReportTabNav({ activeTab, setActiveTab }: {
               }`}
             >
               <Compass size={14} />
-              <span>4. 🧬 プレイスタイル特性タイプ診断（独自スタッツ分析）</span>
+              <span>4. 🧬 プレイスタイル特性タイプ診断（独自成績の分析）</span>
             </button>
           </div>
     </>

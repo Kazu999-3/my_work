@@ -44,27 +44,27 @@ interface NavItem {
 
 // SPEC 53 / 54: 日常4画面を固定ナビ（PC上部 / スマホ下部）に常時表示（名称・役割を統一）
 const CORE_NAV_ITEMS: NavItem[] = [
-  { name: 'チャンピオン辞典', shortName: '辞典', href: '/', icon: Crown, desc: '全チャンピオンの基本データ・対面対策' },
-  { name: '試合前ブリーフ', shortName: 'ブリーフ', href: '/pregame', icon: Zap, desc: '試合直前に30秒で要点を確認（JG向け）' },
-  { name: 'コーチ', shortName: 'コーチ', href: '/coach', icon: Bot, desc: '試合前の詳細対策・試合後振り返り・スタッツ分析' },
-  { name: 'マイプール', shortName: 'プール', href: '/mypool', icon: Star, desc: 'よく使うチャンピオンの苦手対面まとめ' },
+  { name: 'チャンピオン辞典', shortName: '辞典', href: '/', icon: Crown, desc: 'キャラの性能・装備・苦手な相手を調べる' },
+  { name: '試合前の要点', shortName: '試合前', href: '/pregame', icon: Zap, desc: '試合直前に30秒で要点を確認（ジャングル向け）' },
+  { name: '試合の対策と振り返り', shortName: 'コーチ', href: '/coach', icon: Bot, desc: '試合前の詳しい対策・試合後の振り返り・成績の分析' },
+  { name: 'よく使うキャラ', shortName: 'よく使う', href: '/mypool', icon: Star, desc: 'よく使うキャラ（マイプール）の苦手な相手と対策' },
 ];
 
 // SPEC 53: ライブラリ・レーンガイド・ノート・承認・管理系は「その他」配下へ集約
-// 「その他」は日常グループ（ライブラリ・バイブル・HUD・初期設定）と管理グループを見出しで分ける
+// 「その他」は日常グループ（ライブラリ・実戦メモ・HUD・初期設定）と管理グループを見出しで分ける
 const CONTENT_OTHER_ITEMS: NavItem[] = [
-  { name: '攻略ライブラリ', shortName: 'ライブラリ', href: '/library', icon: Library, desc: '動画・記事の知見アーカイブ検索' },
-  { name: 'レーン攻略バイブル', shortName: 'レーン攻略', href: '/lane-guides', icon: BookOpen, desc: 'ロール別の原則・マクロガイド' },
-  { name: 'インゲームHUD', shortName: 'HUD', href: '/overlay', icon: Gauge, desc: '試合中オーバーレイ設定' },
+  { name: '攻略メモの保管庫', shortName: '攻略メモ', href: '/library', icon: Library, desc: '動画・記事から集めた攻略メモを検索' },
+  { name: 'レーン別の基本', shortName: 'レーン基本', href: '/lane-guides', icon: BookOpen, desc: '担当レーンごとの基本の考え方' },
+  { name: '試合中の小窓', shortName: '小窓', href: '/overlay', icon: Gauge, desc: '試合中に画面へ重ねて出す小さな表示（HUD）の設定' },
 ];
 
 const ADMIN_OTHER_ITEMS: NavItem[] = [
-  { name: '記事の承認', shortName: '承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析済み知見の承認キュー' },
-  { name: 'note下書き', shortName: 'note', href: '/note', icon: FileText, desc: '記事構成・下書きファクトリー' },
-  { name: '運用ダッシュボード', shortName: '運用', href: '/admin/dashboard', icon: LayoutDashboard, desc: 'ヘルス・ワーカー・監視' },
-  { name: 'YouTube解析', shortName: 'YouTube', href: '/admin/youtube', icon: Video, desc: '動画解析キュー監視' },
-  { name: '健全性監査', shortName: '監査', href: '/admin/dict-health', icon: Activity, desc: '辞典鮮度・欠損点検' },
-  { name: '教本エディタ', shortName: '教本', href: '/admin/dict-maintenance', icon: Edit3, desc: 'チャンピオン教本Markdownの直接編集' },
+  { name: '記事の承認', shortName: '承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析した攻略メモを確認して承認する' },
+  { name: 'note下書き', shortName: 'note', href: '/note', icon: FileText, desc: 'note記事の構成と下書きを作る' },
+  { name: '運用の状態', shortName: '状態', href: '/admin/dashboard', icon: LayoutDashboard, desc: '解析プログラムやBotが動いているか確認' },
+  { name: 'YouTube解析', shortName: 'YouTube', href: '/admin/youtube', icon: Video, desc: '動画の解析待ちと進み具合を確認' },
+  { name: '辞典の点検', shortName: '点検', href: '/admin/dict-health', icon: Activity, desc: '辞典の古い情報・足りない情報を点検' },
+  { name: '教本の編集', shortName: '教本', href: '/admin/dict-maintenance', icon: Edit3, desc: 'キャラごとの教本を直接書き換える' },
 ];
 
 const ALL_OTHER_ITEMS = [...CONTENT_OTHER_ITEMS, ...ADMIN_OTHER_ITEMS];
@@ -89,8 +89,8 @@ export default function GlobalNavbar() {
   const riotId = profile.riotId;
   const riotName = riotId ? riotId.split('#')[0] : '';
   const loginStatusTitle = riotId
-    ? `ログイン中（合言葉セッション）／表示プロフィール: ${riotId}（メインロール ${profile.mainRole}）。クリックで初期設定を開く`
-    : 'ログイン中（合言葉セッション）／表示プロフィールの Riot ID は未設定です。クリックで初期設定を開く';
+    ? `合言葉でログイン中／表示プロフィール: ${riotId}（メインロール ${profile.mainRole}）。クリックで初期設定を開く`
+    : '合言葉でログイン中／表示プロフィールの Riot ID は未設定です。クリックで初期設定を開く';
 
   const activeOtherItem = ALL_OTHER_ITEMS.find((it) => isPathActive(pathname, it.href));
   const isAdminPath = ADMIN_OTHER_ITEMS.some((it) => isPathActive(pathname, it.href));
@@ -246,7 +246,7 @@ export default function GlobalNavbar() {
                       <Settings className="w-4 h-4 shrink-0 text-amber-400" />
                       <div className="min-w-0">
                         <div className="font-bold leading-tight">初期設定・Riot ID設定</div>
-                        <div className="text-[10px] text-zinc-400 truncate">1分セットアップ・ロール・プール変更</div>
+                        <div className="text-[10px] text-zinc-400 truncate">1分の初期設定・担当レーン・よく使うキャラの変更</div>
                       </div>
                     </button>
                   </div>
@@ -326,7 +326,7 @@ export default function GlobalNavbar() {
               type="button"
               onClick={() => setIsIngestModalOpen(true)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
-              title="URLやメモから攻略ライブラリへ記事・動画を取り込む"
+              title="URLやメモから攻略メモの保管庫へ記事・動画を取り込む"
               aria-label="記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -414,7 +414,7 @@ export default function GlobalNavbar() {
                 <Settings className="w-4 h-4 shrink-0" />
                 <div className="text-left">
                   <div className="text-xs font-bold">初期設定・Riot ID設定</div>
-                  <div className="text-[10px] text-zinc-400">1分セットアップ・ロール・プール変更</div>
+                  <div className="text-[10px] text-zinc-400">1分の初期設定・担当レーン・よく使うキャラの変更</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />

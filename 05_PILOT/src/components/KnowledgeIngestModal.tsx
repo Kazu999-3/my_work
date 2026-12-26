@@ -230,7 +230,7 @@ export default function KnowledgeIngestModal({
                 <span>記事・動画を取り込む</span>
               </h2>
               <p className="text-[10px] text-zinc-400">
-                YouTube動画・X投稿・Discord相談ログ・反省メモをAIコーチが整理して攻略ライブラリへ保存します
+                YouTube動画・X投稿・Discord相談ログ・反省メモをAIコーチが整理して攻略メモの保管庫へ保存します
               </p>
             </div>
           </div>

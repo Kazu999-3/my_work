@@ -17,7 +17,7 @@ const LANES: { key: LibraryLane; label: string; icon: string }[] = [
   { key: 'COMMON', label: '共通マクロ', icon: '🧭' },
 ];
 
-// カテゴリ切り替え（LoL戦術 / 一般ナレッジ）・レーン切り替え・対面フィルター・検索・チャンネル絞り込み・並び替え
+// カテゴリ切り替え（LoL戦術 / 一般攻略メモ）・レーン切り替え・対面フィルター・検索・チャンネル絞り込み・並び替え
 export default function LibraryControls({
   activeCategory,
   counts,
@@ -59,7 +59,7 @@ export default function LibraryControls({
 }) {
   return (
     <>
-        {/* 🧭 カテゴリ切り替えタブ (LoL戦術 vs 一般・AIナレッジ) */}
+        {/* 🧭 カテゴリ切り替えタブ (LoL戦術 vs 一般・AI攻略メモ) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-zinc-800/80 pb-3">
           <div className="flex items-center gap-1.5 p-1 bg-zinc-900 rounded-xl border border-zinc-800 w-fit">
             <button
@@ -70,7 +70,7 @@ export default function LibraryControls({
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
               }`}
             >
-              <span>🎮 LoL戦術アーカイブ</span>
+              <span>🎮 LoL戦術保管</span>
               {counts.lol > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                   activeCategory === 'lol' ? 'bg-zinc-950/20 text-zinc-950' : 'bg-zinc-800 text-amber-300'
@@ -88,7 +88,7 @@ export default function LibraryControls({
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
               }`}
             >
-              <span>💡 AI・一般ナレッジ</span>
+              <span>💡 AI・一般攻略メモ</span>
               {counts.general > 0 && (
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                   activeCategory === 'general' ? 'bg-amber-950 text-amber-200' : 'bg-zinc-800 text-zinc-300'

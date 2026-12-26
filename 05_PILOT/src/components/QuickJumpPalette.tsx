@@ -112,10 +112,10 @@ export default function QuickJumpPalette({
               <div className="text-[11px] font-bold text-zinc-400 px-1">クイック遷移</div>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { label: '試合前30秒ブリーフ', href: '/pregame', icon: Zap, cls: 'text-amber-300' },
+                  { label: '試合前30秒試合前の要点', href: '/pregame', icon: Zap, cls: 'text-amber-300' },
                   { label: 'AIコーチ・振り返り', href: '/coach', icon: Bot, cls: 'text-emerald-300' },
                   { label: 'マイプール苦手対策', href: '/mypool', icon: Star, cls: 'text-rose-300' },
-                  { label: '攻略ライブラリ', href: '/library', icon: BookOpen, cls: 'text-sky-300' },
+                  { label: '攻略メモの保管庫', href: '/library', icon: BookOpen, cls: 'text-sky-300' },
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
@@ -132,7 +132,7 @@ export default function QuickJumpPalette({
                 })}
               </div>
               <p className="text-[11px] text-zinc-500 px-1">
-                💡 スペース区切りで2体入力（例: <code className="text-amber-300">j4 lee</code>）すると、直接対面ブリーフへ飛べます。
+                💡 スペース区切りで2体入力（例: <code className="text-amber-300">j4 lee</code>）すると、直接対面試合前の要点へ飛べます。
               </p>
             </div>
           )}
@@ -154,7 +154,7 @@ export default function QuickJumpPalette({
               >
                 <span className="flex items-center gap-2">
                   <Zap className="w-4 h-4 text-amber-400" />
-                  <span>試合前30秒ブリーフを開く（{parsed.pair.my.jpName} vs {parsed.pair.enemy.jpName}）</span>
+                  <span>試合前30秒試合前の要点を開く（{parsed.pair.my.jpName} vs {parsed.pair.enemy.jpName}）</span>
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -205,7 +205,7 @@ export default function QuickJumpPalette({
                         onClick={() => go(`/pregame?my=${encodeURIComponent(c.id)}`, { my: c.id })}
                         className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[11px] font-bold text-amber-300 cursor-pointer"
                       >
-                        ブリーフ
+                        試合前の要点
                       </button>
                     </div>
                   </div>

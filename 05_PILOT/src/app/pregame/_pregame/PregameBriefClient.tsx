@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
+import PageGuide from '@/components/PageGuide';
 import ChampSelect from '@/app/coach/ChampSelect';
 import MissionCard from '@/app/coach/MissionCard';
 import InsightTipBanner from '@/app/coach/InsightTipBanner';
@@ -427,7 +428,7 @@ export default function PregameBriefClient() {
           <div className="flex items-center gap-2 min-w-0">
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${isLiveActive ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} />
             <h1 className="text-xs sm:text-sm font-black tracking-tight text-white truncate">
-              試合前ブリーフ
+              試合前の要点
             </h1>
             <span
               className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${
@@ -502,7 +503,7 @@ export default function PregameBriefClient() {
         <section className="rounded-2xl p-3 sm:p-3.5 bg-zinc-900/80 border border-zinc-800 space-y-1.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-zinc-300">
-              <strong className="text-amber-300">試合前ブリーフ（30秒版）：</strong>ローディング中に要点だけ確認。読む順：① 対面要点 → ② 序盤プラン → ③ ガンク判断
+              <strong className="text-amber-300">試合前の要点（30秒版）：</strong>ローディング中に要点だけ確認。読む順：① 相手との要点 → ② 序盤の動き → ③ ガンク判断
             </span>
             <Link
               href={`/coach?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&lane=JUNGLE`}
@@ -514,7 +515,7 @@ export default function PregameBriefClient() {
           </div>
           {riotIdLoaded && riotId && (
             <p className="text-[11px] text-zinc-400">
-              入力は不要です。Riot ID登録済みのためライブ試合を自動検出し、未検出の間は前回の対面・レーン顔ぶれを表示します（直したい時だけ右上の「手動設定」）。
+              入力は不要です。Riot ID登録済みのため進行中の試合を自動で見つけ、未検出の間は前回の対面・レーン顔ぶれを表示します（直したい時だけ右上の「手動設定」）。
             </p>
           )}
           {!isLiveActive && (
@@ -522,11 +523,28 @@ export default function PregameBriefClient() {
               {hasUrlMatchup
                 ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれはサンプル構成のため、必要に応じて右上の「手動設定」で変更できます。`
                 : riotIdLoaded && !riotId
-                ? '※ Riot ID未登録のためサンプル対面を表示中です。ページ下部のRiot ID設定から登録するとライブ試合を自動検出します。'
-                : '※ 現在ライブ試合が未検出のためサンプル対面を表示中です。試合が始まると自動で切り替わります（右上の「手動設定」からも変更可能）。'}
+                ? '※ Riot ID未登録のためサンプル対面を表示中です。ページ下部のRiot ID設定から登録すると進行中の試合を自動で見つけます。'
+                : '※ 現在進行中の試合が見つからないためサンプル対面を表示中です。試合が始まると自動で切り替わります（右上の「手動設定」からも変更可能）。'}
             </p>
           )}
         </section>
+
+        <PageGuide
+          collapsible
+          purpose="ローディング中に30秒で要点だけ確認する画面です（ジャングル向け）。"
+          items={[
+            { label: '今の課題', desc: 'この試合で意識すること1つ' },
+            { label: '相手との要点', desc: '敵ジャングラーとの相性と注意点' },
+            { label: '序盤の動きとガンク判断', desc: '最初に回る順番と、どのレーンへ行くか' },
+            { label: '装備・ルーンの要点', desc: '買うものと試合前の強化' },
+          ]}
+          terms={[
+            { term: 'ガンク', meaning: 'ジャングラーがレーンへ行って味方と一緒に敵を倒しに行くこと' },
+            { term: 'クリア', meaning: 'ジャングルのモンスターを倒して回ること' },
+            { term: 'インベード', meaning: '敵のジャングルへ入ってモンスターやキルを奪うこと' },
+            { term: 'スパイク', meaning: 'レベルやアイテムで急に強くなる時期' },
+          ]}
+        />
 
         {/* 🎯 今の課題（次の試合：試合後から引き継ぎ） */}
         {/* 🎯 今の課題（試合前表示は課題1つだけ：coach_missions に一本化） */}
@@ -953,18 +971,18 @@ export default function PregameBriefClient() {
           </div>
         </section>
 
-        {/* 7. 攻略ライブラリの関連資料：この対面の記事・動画 */}
+        {/* 7. 攻略メモの保管庫の関連資料：この対面の記事・動画 */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 tracking-wider">
               <BookOpen className="w-4 h-4 text-amber-500" />
-              <span>攻略ライブラリの関連資料（{getChampionJaName(myChamp)} vs {getChampionJaName(enemyChamp)}）</span>
+              <span>攻略メモの保管庫の関連資料（{getChampionJaName(myChamp)} vs {getChampionJaName(enemyChamp)}）</span>
             </h2>
             <Link
               href={`/library?q=${encodeURIComponent(enemyChamp)}`}
               className="text-[10px] text-amber-400 hover:text-amber-300 font-bold"
             >
-              攻略ライブラリで探す ↗
+              攻略メモの保管庫で探す ↗
             </Link>
           </div>
 
@@ -1006,7 +1024,7 @@ export default function PregameBriefClient() {
             </div>
           ) : (
             <div className="text-xs text-zinc-400 bg-zinc-950 p-3 rounded-xl border border-zinc-800/70">
-              この対面の攻略ライブラリ記事・動画は未登録です。
+              この対面の攻略メモの保管庫記事・動画は未登録です。
             </div>
           )}
         </section>

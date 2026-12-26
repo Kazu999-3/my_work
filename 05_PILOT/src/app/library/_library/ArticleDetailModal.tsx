@@ -141,7 +141,7 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, detai
                   onClick={onDelete}
                   disabled={!detailArticle || deleting}
                   className="px-2.5 py-1 rounded-lg bg-rose-950/30 hover:bg-rose-900/40 border border-rose-800/60 text-rose-400 text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                  title="この記事をライブラリから削除"
+                  title="この記事を保管庫から削除"
                 >
                   <Trash2 size={13} />
                   <span>{deleting ? "削除中..." : "削除"}</span>
@@ -166,7 +166,7 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, detai
                       <span className="text-base shrink-0">⚠️</span>
                       <div className="space-y-0.5">
                         <div className="font-bold text-rose-300">
-                          旧パッチ・過去環境のアーカイブです (推定 パッチ {String(detailArticle.patch).replace(/^1(\d)\./, '2$1.')} / 公開: {detailArticle.published_at || '不明'})
+                          旧パッチ・過去環境の保管です (推定 パッチ {String(detailArticle.patch).replace(/^1(\d)\./, '2$1.')} / 公開: {detailArticle.published_at || '不明'})
                         </div>
                         <p className="text-[11px] text-rose-300/80 leading-snug">
                           アイテム・ルーンの数値仕様やジャングルペットの仕様など、現在の最新シーズン仕様と乖離している可能性があります。普遍的なマクロや判断原則を中心に参考にしてください。

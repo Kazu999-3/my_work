@@ -11,6 +11,7 @@ import MatchupBlueprintCard from './MatchupBlueprintCard';
 import StatsAnalyzerTab from './StatsAnalyzerTab';
 import PostGameTab from './PostGameTab';
 import { CoachRiotIdProvider, CoachRiotIdBar } from './riotIdContext';
+import PageGuide from '@/components/PageGuide';
 
 type TabKey = 'blueprint' | 'postgame' | 'analyzer';
 
@@ -18,7 +19,7 @@ type TabKey = 'blueprint' | 'postgame' | 'analyzer';
 const TABS: { key: TabKey; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { key: 'blueprint', label: '試合前', Icon: Swords },
   { key: 'postgame', label: '試合後', Icon: TrendingUp },
-  { key: 'analyzer', label: 'スタッツ分析', Icon: BarChart3 },
+  { key: 'analyzer', label: '成績の分析', Icon: BarChart3 },
 ];
 
 const normalizeCoachLane = (raw?: string | null): string => {
@@ -121,23 +122,23 @@ function CoachPageContent() {
           <div>
             <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
               <Bot className="w-6 h-6 md:w-7 md:h-7 text-amber-400" />
-              <span>AIコーチ・コックピット</span>
+              <span>試合の対策と振り返り（コーチ）</span>
             </h1>
             <p className="text-xs text-zinc-300 mt-1.5">
-              <strong className="text-amber-300">試合前30秒はブリーフ、詳細対策・振り返りはコーチ</strong>
+              <strong className="text-amber-300">試合前30秒は「試合前の要点」、詳しい対策・振り返りはこの画面</strong>
               <span className="text-zinc-400">（この画面）。ローディング中の要点確認は</span>
               <Link
                 href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
                 className="text-amber-400 hover:text-amber-300 font-bold inline-flex items-center gap-0.5"
               >
-                試合前ブリーフ（30秒版）<ArrowRight className="w-3 h-3" />
+                試合前の要点（30秒版）<ArrowRight className="w-3 h-3" />
               </Link>
               <span className="text-zinc-400">へ。</span>
             </p>
             <ul className="text-xs text-zinc-400 mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <li>① 試合前：対面対策と初動プラン</li>
               <li>② 試合後：自動振り返りと今の課題</li>
-              <li>③ スタッツ分析：直近成績と目標ランクの差</li>
+              <li>③ 成績の分析：直近の成績と目標ランクの差</li>
             </ul>
             <p className="text-[11px] text-zinc-500 mt-1">
               利用条件：全機能無料（有料プランなし・AI相談と傾向分析は1日の無料枠を共有するため、ボタンを押した時だけ実行します）
@@ -149,29 +150,44 @@ function CoachPageContent() {
               className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
               title="よく使うメインJG 6体の苦手対面と対策を一覧確認"
             >
-              <span>マイプール対策</span>
+              <span>よく使うキャラの対策</span>
               <span className="text-[10px] font-medium text-rose-200/80 hidden sm:inline">（苦手対面一覧）</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
               className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
-              title="試合直前に30秒で要点確認できるJG専用ブリーフ画面（現在の対面を引き継ぎます）"
+              title="試合直前に30秒で要点確認できるジャングル向け画面（現在の対面を引き継ぎます）"
             >
-              <span>試合前ブリーフ</span>
+              <span>試合前の要点</span>
               <span className="text-[10px] font-medium text-amber-200/80 hidden sm:inline">（30秒版）</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               href="/overlay"
               className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold transition flex items-center gap-1.5"
-              title="試合中にゲーム画面へ重ねて表示する透過HUDを開く"
+              title="試合中にゲーム画面へ重ねて表示する小窓（HUD）を開く"
             >
-              <span>試合中HUD</span>
+              <span>試合中の小窓</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
+
+        <PageGuide
+          purpose="試合の前・後・成績をまとめて見る画面です。上の3つの切り替え（試合前／試合後／成績の分析）で内容が変わります。"
+          items={[
+            { label: '試合前', desc: '相手を選ぶと、対策の結論と初めの動きが出ます' },
+            { label: '試合後', desc: '直近の試合の振り返りと、今の課題' },
+            { label: '成績の分析', desc: '勝率や弱点の傾向と、目標ランクとの差' },
+          ]}
+          terms={[
+            { term: '対面', meaning: '同じレーンで向かい合う相手キャラ' },
+            { term: 'ガンク', meaning: 'ジャングラーがレーンへ行って味方と一緒に敵を倒しに行くこと' },
+            { term: 'オブジェクト', meaning: 'ドラゴンやバロンなど、取るとチームが有利になる中立モンスター' },
+            { term: 'ビルド', meaning: '買うアイテムの組み合わせと順番' },
+          ]}
+        />
 
         {/* ナビゲーションタブ（最上部へ配置し、IDバーはタブ下へスリム配置） */}
         <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2 flex-wrap">
@@ -204,7 +220,7 @@ function CoachPageContent() {
                 href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
                 className="text-[11px] font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 shrink-0"
               >
-                <span>ローディング中に30秒で確認するなら試合前ブリーフへ</span>
+                <span>ローディング中に30秒で確認するなら「試合前の要点」へ</span>
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>

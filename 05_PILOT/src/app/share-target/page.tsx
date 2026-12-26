@@ -144,12 +144,12 @@ function ShareTargetContent() {
               <p className="text-xs font-bold text-emerald-300 leading-relaxed px-2">
                 {message}
               </p>
-              <p className="text-[10px] text-zinc-500">{isPopup ? 'この画面は自動で閉じます...' : '間もなくライブラリへ自動移動します...'}</p>
+              <p className="text-[10px] text-zinc-500">{isPopup ? 'この画面は自動で閉じます...' : '間もなく攻略メモの保管庫へ移動します...'}</p>
               <Link
                 href="/library"
                 className="mt-2 inline-flex items-center gap-1 text-xs text-amber-400 hover:text-amber-300 font-bold"
               >
-                今すぐライブラリを開く <ArrowRight className="w-3.5 h-3.5" />
+                今すぐ攻略メモの保管庫を開く <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           )}
@@ -185,7 +185,7 @@ function ShareTargetContent() {
 
               <div className="pt-2 text-center">
                 <Link href="/" className="text-xs text-zinc-400 hover:text-white transition-colors">
-                  ← コックピットトップへ戻る
+                  ← 辞典へ戻る
                 </Link>
               </div>
             </div>

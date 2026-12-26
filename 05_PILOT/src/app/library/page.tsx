@@ -1,5 +1,6 @@
 "use client";
 
+import PageGuide from '@/components/PageGuide';
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw, X, Undo2 } from "lucide-react";
@@ -9,7 +10,7 @@ import ArticleCard from "./_library/ArticleCard";
 import ArticleDetailModal from "./_library/ArticleDetailModal";
 import type { ArticleDetail, ArticleItem, LibraryCategory, LibrarySort, LibraryLane } from "./_library/types";
 
-// 攻略ライブラリ。状態と通信だけをここに置き、表示は _library/ の部品が持つ。
+// 攻略メモの保管庫。状態と通信だけをここに置き、表示は _library/ の部品が持つ。
 // 2026-10-07: 796行から分割（表示・動作は分割前と同じ）。使われていなかった KnowledgeIngestModal の重複
 // （開くボタンが無く、取り込みは共通ナビ GlobalNavbar から開く）を削除。
 function LibraryApp() {
@@ -87,9 +88,9 @@ function LibraryApp() {
             lastErrMsg = "";
             break;
           }
-          lastErrMsg = data?.error || `攻略ライブラリの取得に失敗しました（HTTP ${res.status}）`;
+          lastErrMsg = data?.error || `攻略メモの取得に失敗しました（HTTP ${res.status}）`;
         } catch (err: any) {
-          lastErrMsg = `通信エラーにより攻略ライブラリを取得できませんでした: ${err?.message || ""}`;
+          lastErrMsg = `通信エラーにより攻略メモの保管庫を取得できませんでした: ${err?.message || ""}`;
         }
         if (attempt < maxAttempts) {
           await new Promise((r) => setTimeout(r, 800 * attempt));
@@ -193,7 +194,7 @@ function LibraryApp() {
 
   const handleDelete = async () => {
     if (!detailArticle || deleting) return;
-    if (!window.confirm(`「${detailArticle.title}」をライブラリから削除しますか？
+    if (!window.confirm(`「${detailArticle.title}」を保管庫から削除しますか？
 （辞典・レーンガイドに統合済みの内容は消えません。直後なら元に戻せます）`)) return;
     setDeleting(true);
     try {
@@ -246,11 +247,24 @@ function LibraryApp() {
       {/* 📖 メインコンテンツ */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4">
         <div className="border-b border-zinc-800 pb-3">
-          <h1 className="text-lg sm:text-xl font-black text-white">📚 攻略ライブラリ</h1>
+          <h1 className="text-lg sm:text-xl font-black text-white">📚 攻略メモの保管庫</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            YouTube・X・コーチングノートから収集・構造化した戦術知見のアーカイブです。レーンやチャンネル、キーワードで検索して確認できます。
+            YouTube・X・コーチングノートから集めた攻略メモの保管庫です。レーンやチャンネル、言葉で検索できます。
           </p>
         </div>
+
+        <PageGuide
+          purpose="動画や記事から集めた攻略メモを探して読む画面です。"
+          items={[
+            { label: '朝のまとめ', desc: '直近で増えた攻略メモの要点（下のカード）' },
+            { label: '絞り込みと検索', desc: 'レーン・チャンネル・言葉で探します' },
+            { label: '記事の一覧', desc: '押すと本文が開きます' },
+          ]}
+          terms={[
+            { term: 'レーン', meaning: '担当する道。トップ／ジャングル／ミッド／ボット／サポート' },
+            { term: 'チャンネル', meaning: '動画の投稿元（YouTubeチャンネルなど）' },
+          ]}
+        />
 
         <DailyDigestCard />
 
@@ -279,11 +293,11 @@ function LibraryApp() {
         {loading ? (
           <div className="py-24 text-center text-amber-400 flex items-center justify-center gap-2">
             <RefreshCw size={20} className="animate-spin" />
-            <span className="text-sm font-bold">攻略ライブラリを検索中...</span>
+            <span className="text-sm font-bold">攻略メモを検索中...</span>
           </div>
         ) : fetchError ? (
           <div className="py-16 px-4 text-center bg-rose-950/20 rounded-2xl border border-rose-800/50 space-y-3">
-            <p className="text-sm font-black text-rose-300">⚠️ 攻略ライブラリの取得に失敗しました</p>
+            <p className="text-sm font-black text-rose-300">⚠️ 攻略メモの取得に失敗しました</p>
             <p className="text-xs text-zinc-400">{fetchError}</p>
             <button
               type="button"
@@ -296,9 +310,9 @@ function LibraryApp() {
           </div>
         ) : articles.length === 0 ? (
           <div className="py-16 px-4 text-center bg-zinc-900 rounded-2xl border border-zinc-800 space-y-3">
-            <p className="text-sm font-black text-zinc-200">条件に一致する攻略知見が見つかりませんでした（絞り込み後の表示対象 0件）</p>
+            <p className="text-sm font-black text-zinc-200">条件に一致する攻略メモが見つかりませんでした（絞り込み後の表示対象 0件）</p>
             <p className="text-xs text-zinc-400">
-              検索キーワードやレーン・チャンネルの絞り込みを解除すると、LoL戦術アーカイブの全件（全レーン・全チャンネル）を表示できます。
+              検索キーワードやレーン・チャンネルの絞り込みを解除すると、攻略メモの全件（全レーン・全チャンネル）を表示できます。
             </p>
             <button
               type="button"

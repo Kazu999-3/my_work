@@ -1,6 +1,7 @@
 'use client';
 
 import LiteMarkdown from "@/components/LiteMarkdown";
+import PageGuide from "@/components/PageGuide";
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -163,6 +164,24 @@ function LaneGuidesApp() {
 
       {/* 📖 メインコンテンツ */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4">
+        <div>
+          <h1 className="text-lg sm:text-xl font-black text-white">📖 レーン別の基本</h1>
+          <p className="text-xs text-zinc-400 mt-1">担当レーンごとの基本の考え方を、章ごとにまとめた読み物です。</p>
+        </div>
+        <PageGuide
+          purpose="担当レーンの基本の考え方を、順番に読んで身につける画面です。"
+          items={[
+            { label: '上のレーン切り替え', desc: '自分の担当レーンを選びます' },
+            { label: '章の一覧（PCは左）', desc: '読みたい章へ飛べます' },
+            { label: '本文', desc: '章を開くと詳しい説明が出ます' },
+          ]}
+          terms={[
+            { term: 'マクロ', meaning: '試合全体の動き方。どこへ行くか、何を取るかの判断' },
+            { term: 'テンポ', meaning: '先に動けるかどうか。先手を取り続ける速さ' },
+            { term: 'ウェーブ', meaning: 'レーンを進むミニオンの群れ' },
+          ]}
+        />
+
         {/* レーンセレクターバー */}
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-900/90 p-2.5 rounded-2xl border border-zinc-800 shadow-sm">
@@ -194,7 +213,7 @@ function LaneGuidesApp() {
 
             {currentGuide && (
               <div className="text-[11px] text-zinc-400 font-bold shrink-0 hidden sm:block">
-                全 <strong className="text-amber-400">{sections.length}</strong> 章構成 ｜ 統合ソース: <strong className="text-zinc-200">{currentGuide.source_count}</strong> 件
+                全 <strong className="text-amber-400">{sections.length}</strong> 章構成 ｜ もとになった記事: <strong className="text-zinc-200">{currentGuide.source_count}</strong> 件
               </div>
             )}
           </div>
@@ -209,7 +228,7 @@ function LaneGuidesApp() {
         {loading ? (
           <div className="py-24 text-center text-amber-400 flex items-center justify-center gap-2">
             <RefreshCw size={20} className="animate-spin" />
-            <span className="text-sm font-bold">レーン攻略バイブルを読み込み中...</span>
+            <span className="text-sm font-bold">レーン別の基本を読み込み中...</span>
           </div>
         ) : currentGuide ? (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
@@ -217,7 +236,7 @@ function LaneGuidesApp() {
             <div className="lg:col-span-1 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm sticky top-16 max-h-[85vh] overflow-y-auto hidden lg:block text-xs space-y-3">
               <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
                 <span className="text-xs font-black text-amber-400 flex items-center gap-1.5">
-                  <Compass size={14} /> 章ナビゲーション
+                  <Compass size={14} /> 章の一覧
                 </span>
                 {activeSectionFilter !== 'ALL' && (
                   <button
@@ -357,8 +376,8 @@ function LaneGuidesApp() {
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2 text-xs text-zinc-400">
                   {sections.length === 0 ? (
                     <>
-                      <p className="font-bold text-zinc-200">このレーンの攻略バイブル本文はまだ登録されていません。</p>
-                      <p>知見が蓄積・生成されるとここに章として表示されます。それまでは動画知見アーカイブやAIコーチで確認できます。</p>
+                      <p className="font-bold text-zinc-200">このレーンの基本の文章はまだ登録されていません。</p>
+                      <p>知見が蓄積・生成されるとここに章として表示されます。それまでは攻略メモの保管庫やコーチ画面で確認できます。</p>
                     </>
                   ) : (
                     <>
@@ -380,7 +399,7 @@ function LaneGuidesApp() {
                       href={`/library?tab=all&lane=${activeLane}`}
                       className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition"
                     >
-                      動画知見アーカイブで探す
+                      攻略メモの保管庫で探す
                     </Link>
                     <Link
                       href={`/coach?lane=${activeLane}`}
@@ -445,7 +464,7 @@ function LaneGuidesApp() {
                                 href={`/library?tab=all&lane=${activeLane}`}
                                 className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold border border-zinc-700 transition"
                               >
-                                動画知見アーカイブで探す
+                                攻略メモの保管庫で探す
                               </Link>
                               <Link
                                 href={`/coach?lane=${activeLane}`}
@@ -499,7 +518,7 @@ function LaneGuidesApp() {
                     <span>{activeLane} の実戦知見をさらに深掘りする</span>
                   </h3>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    YouTube動画から抽出された一次アーカイブや、専用AIコーチとの壁打ちで勝率を高めましょう。
+                    YouTube動画から集めた攻略メモや、コーチ画面の相談で勝率を高めましょう。
                   </p>
                 </div>
 
@@ -509,7 +528,7 @@ function LaneGuidesApp() {
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-750 text-zinc-200 hover:text-white text-xs font-bold border border-zinc-700 transition cursor-pointer shadow-sm"
                   >
                     <BookOpen size={13} className="text-amber-400" />
-                    <span>📚 動画知見アーカイブ</span>
+                    <span>📚 攻略メモの保管庫</span>
                   </Link>
                   <Link
                     href={`/coach?lane=${activeLane}`}
@@ -524,7 +543,7 @@ function LaneGuidesApp() {
           </div>
         ) : fetchError ? (
           <div className="py-16 px-4 text-center bg-rose-950/20 rounded-2xl border border-rose-800/50 space-y-3">
-            <p className="text-sm font-black text-rose-300">⚠️ レーン攻略バイブルの取得に失敗しました</p>
+            <p className="text-sm font-black text-rose-300">⚠️ レーン別の基本の取得に失敗しました</p>
             <p className="text-xs text-zinc-400">{fetchError}</p>
             <button
               type="button"
@@ -537,16 +556,16 @@ function LaneGuidesApp() {
           </div>
         ) : (
           <div className="py-16 px-4 text-center bg-zinc-900 rounded-2xl border border-zinc-800 space-y-3">
-            <p className="text-sm font-black text-zinc-200">このレーンの攻略バイブルはまだ作成されていません</p>
+            <p className="text-sm font-black text-zinc-200">このレーンの基本はまだ作成されていません</p>
             <p className="text-xs text-zinc-400">
-              このレーン向けの知見がまだ蓄積・生成されていないためです。上のレーン切替で他のレーンを見るか、動画知見アーカイブ・AIコーチで確認できます。
+              このレーン向けの知見がまだ蓄積・生成されていないためです。上のレーン切替で他のレーンを見るか、攻略メモの保管庫・コーチ画面で確認できます。
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <Link
                 href={`/library?tab=all&lane=${activeLane}`}
                 className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold border border-zinc-700 transition"
               >
-                動画知見アーカイブで探す
+                攻略メモの保管庫で探す
               </Link>
               <Link
                 href={`/coach?lane=${activeLane}`}

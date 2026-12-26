@@ -28,6 +28,7 @@ import BibleTab from "./_champions/BibleTab";
 import LibraryTab from "./_champions/LibraryTab";
 import ChampionListView from "./_champions/ChampionListView";
 import KnowledgeDetailModal from "./_champions/KnowledgeDetailModal";
+import PageGuide from "@/components/PageGuide";
 
 
 function PilotApp() {
@@ -83,7 +84,7 @@ function PilotApp() {
   // 📜 編集・統合履歴モーダル状態
   const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
 
-  // 📒 攻略知見詳細ポップアップモーダル状態
+  // 📒 攻略メモ詳細ポップアップモーダル状態
   const {
     selectedKnowledgeId, setSelectedKnowledgeId, knowledgeDetail, setKnowledgeDetail,
     knowledgeLoading, knowledgeError, knowledgeCopied, setKnowledgeCopied, openKnowledgeModal,
@@ -117,7 +118,7 @@ function PilotApp() {
     });
   }, [customRoles]);
 
-  // チャンピオン一覧フィルタ ＆ ソート（Tier・名前・勝率・ナレッジ数対応）
+  // チャンピオン一覧フィルタ ＆ ソート（Tier・名前・勝率・攻略メモ数対応）
   const filteredChampions = useMemo(
     () => filterAndSortChampions(displayChampions, { search, roleFilter, showFavoritesOnly, favorites, champSort, laneMeta, aliases: CHAMP_ALIASES }),
     [displayChampions, search, roleFilter, showFavoritesOnly, favorites, champSort, laneMeta],
@@ -246,12 +247,12 @@ function PilotApp() {
               />
             )}
 
-            {/* タブ 3: 実戦バイブル ＆ 統合マスター戦術書 */}
+            {/* タブ 3: 実戦メモ ＆ 統合マスター戦術書 */}
             {activeTab === "bible" && (
               <BibleTab isGlobalGuideExpanded={isGlobalGuideExpanded} setIsGlobalGuideExpanded={setIsGlobalGuideExpanded} globalGuideCopied={globalGuideCopied} setGlobalGuideCopied={setGlobalGuideCopied} openKnowledgeModal={openKnowledgeModal} selectedDetail={selectedDetail} stageTactics={stageTactics} />
             )}
 
-            {/* タブ 4: 📒 ライブラリ攻略知見 (個人ナレッジ連動) */}
+            {/* タブ 4: 📒 ライブラリ攻略メモ (自分の攻略メモと連動) */}
             {activeTab === "library" && (
               <LibraryTab setIsIngestOpen={setIsIngestOpen} openKnowledgeModal={openKnowledgeModal} selectedDetail={selectedDetail} />
             )}
@@ -260,7 +261,24 @@ function PilotApp() {
           /* =========================================================
              👑 チャンピオン一覧 (エイリアス検索・お気に入り対応)
              ========================================================= */
+          <>
+          <PageGuide
+            className="mb-4"
+            purpose="キャラの性能・装備（ビルド）・苦手な相手を調べる画面です。キャラを選ぶと詳しいページが開きます。"
+            items={[
+              { label: '検索と絞り込み', desc: '名前・担当レーン・お気に入りで探します' },
+              { label: 'キャラの一覧', desc: '押すと性能と対策の詳細が開きます' },
+              { label: '詳細の4つの切り替え', desc: '装備／対面／実戦メモ／攻略メモ' },
+            ]}
+            terms={[
+              { term: 'ビルド', meaning: '買うアイテムの組み合わせと順番' },
+              { term: '対面', meaning: '同じレーンで向かい合う相手キャラ' },
+              { term: 'パワースパイク', meaning: 'レベルやアイテムで急に強くなる時期' },
+              { term: 'ルーン', meaning: '試合前に選ぶ小さな強化の組み合わせ' },
+            ]}
+          />
           <ChampionListView search={search} setSearch={setSearch} roleFilter={roleFilter} setRoleFilter={setRoleFilter} showFavoritesOnly={showFavoritesOnly} setShowFavoritesOnly={setShowFavoritesOnly} favorites={favorites} champSort={champSort} setChampSort={setChampSort} showMatchupPicker={showMatchupPicker} setShowMatchupPicker={setShowMatchupPicker} setIsLaneModalOpen={setIsLaneModalOpen} setFocusedLaneChampId={setFocusedLaneChampId} laneMeta={laneMeta} toggleFavorite={toggleFavorite} filteredChampions={filteredChampions} selectChampion={selectChampion} />
+          </>
         )}
       </main>
 
@@ -304,7 +322,7 @@ function PilotApp() {
         onDictionarySaved={handleDictionarySaved}
       />
 
-      {/* 📒 攻略知見詳細ポップアップモーダル */}
+      {/* 📒 攻略メモ詳細ポップアップモーダル */}
       {selectedKnowledgeId && (
         <KnowledgeDetailModal selectedKnowledgeId={selectedKnowledgeId} setSelectedKnowledgeId={setSelectedKnowledgeId} knowledgeDetail={knowledgeDetail} knowledgeLoading={knowledgeLoading} knowledgeError={knowledgeError} knowledgeCopied={knowledgeCopied} setKnowledgeCopied={setKnowledgeCopied} />
       )}

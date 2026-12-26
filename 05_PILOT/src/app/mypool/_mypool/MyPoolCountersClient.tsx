@@ -17,6 +17,7 @@ import { usePilotSettings } from '@/app/_champions/usePilotSettings';
 import { usePilotProfile } from '@/lib/usePilotProfile';
 import { getWinRateTextClass, formatWinRate } from '@/lib/winRateStyle';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
+import PageGuide from '@/components/PageGuide';
 
 interface CounterCardItem {
   enemyId: string;
@@ -87,7 +88,7 @@ export default function MyPoolCountersClient() {
       const res = await fetch(`/api/mypool/counters${qs}`, { credentials: 'include' });
       const json: ApiResponse = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'マイプール対策データの取得に失敗しました');
+        throw new Error(json.error || 'よく使うキャラの対策データの取得に失敗しました');
       }
       setData(json);
     } catch (e: any) {
@@ -134,13 +135,25 @@ export default function MyPoolCountersClient() {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8 pb-20">
       <div className="max-w-6xl mx-auto space-y-6">
+        <PageGuide
+          purpose="よく使うキャラ（マイプール）ごとに、苦手な相手とその対策をまとめて見る画面です。"
+          items={[
+            { label: 'キャラごとのカード', desc: '苦手な相手トップ3と対策の要点' },
+            { label: '個人戦績', desc: '自分がその相手と戦った勝敗' },
+            { label: 'リンク', desc: '辞典・試合前の要点・コーチへそのまま移動できます' },
+          ]}
+          terms={[
+            { term: 'マイプール', meaning: 'よく使うキャラの集まり（持ちキャラ一覧）' },
+            { term: '苦手対面', meaning: '当たると勝率が低い相手' },
+          ]}
+        />
         {/* ヘッダー */}
         <div className="border-b border-zinc-800 pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
               <ShieldAlert className="w-6 h-6 text-rose-400 shrink-0" />
               <span>
-                🎯 マイプール対策（{poolMode === 'favorites' && favorites.length > 0 ? `辞典お気に入り${Math.min(favorites.length, 12)}体` : 'JG 固定6体'}・苦手対面トップ3）
+                🎯 よく使うキャラの対策（{poolMode === 'favorites' && favorites.length > 0 ? `辞典お気に入り${Math.min(favorites.length, 12)}体` : 'JG 固定6体'}・苦手対面トップ3）
               </span>
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
@@ -155,14 +168,14 @@ export default function MyPoolCountersClient() {
                 <div><dt className="inline font-bold text-zinc-200">勝率・○○戦：</dt><dd className="inline">統計上の対面勝率と、その母数（試合数）。出典と対象期間は下の「出典」行に表示します（例：Emerald+＝エメラルド以上のランク帯）。</dd></div>
                 <div><dt className="inline font-bold text-zinc-200">個人戦績：</dt><dd className="inline">自分の試合の自動振り返りから集計した、その相手との勝敗。ソロキュー／フレックス／ノーマルは試合の種類（キュー）ごとの内訳です。Riot ID未登録・対戦記録なしの場合は表示されません。</dd></div>
                 <div><dt className="inline font-bold text-zinc-200">対策要点（対面メモ）：</dt><dd className="inline">その対面について蓄積された対策メモの要点。「あなたのメモ」は自分で残したメモです。</dd></div>
-                <div><dt className="inline font-bold text-zinc-200">Riot ID：</dt><dd className="inline">「名前#タグ」形式の自分のID。コーチ・ブリーフと共通で保存され、個人戦績の集計対象になります。</dd></div>
+                <div><dt className="inline font-bold text-zinc-200">Riot ID：</dt><dd className="inline">「名前#タグ」形式の自分のID。コーチ・試合前の要点と共通で保存され、個人戦績の集計対象になります。</dd></div>
               </dl>
             </details>
             {favorites.length === 0 && (
               <p className="text-[11px] text-zinc-500 mt-2">
                 現在はJG固定6体を表示中です。
                 <Link href="/" className="text-amber-300 hover:underline font-bold">チャンピオン辞典</Link>
-                で★お気に入り登録すると、自分のプール（最大12体）に切り替えられるようになります。
+                で★お気に入り登録すると、自分のよく使うキャラ（最大12体）に切り替えられるようになります。
               </p>
             )}
             {favorites.length > 0 && (
@@ -207,7 +220,7 @@ export default function MyPoolCountersClient() {
               href="/pregame"
               className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1"
             >
-              <span>⚡ 試合前ブリーフ</span>
+              <span>⚡ 試合前の要点</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
@@ -439,7 +452,7 @@ export default function MyPoolCountersClient() {
                               </ul>
                             ) : (
                               <p className="text-[11px] text-zinc-500">
-                                対面メモ未登録のため対策要点は未表示です。下の「試合前ブリーフで見る」で対面情報を確認できます。
+                                対面メモ未登録のため対策要点は未表示です。下の「試合前の要点で見る」で対面情報を確認できます。
                               </p>
                             )}
                           </div>
@@ -470,7 +483,7 @@ export default function MyPoolCountersClient() {
                             href={`/pregame?my=${encodeURIComponent(champ.id)}&enemy=${encodeURIComponent(counter.enemyId)}`}
                             className="text-amber-300 hover:underline font-bold"
                           >
-                            ⚡ 試合前ブリーフで見る
+                            ⚡ 試合前の要点で見る
                           </Link>
                           <Link
                             href={`/coach?my=${encodeURIComponent(champ.id)}&enemy=${encodeURIComponent(counter.enemyId)}&lane=JUNGLE`}
@@ -498,7 +511,7 @@ export default function MyPoolCountersClient() {
         <section id="mypool-riot-id" className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 scroll-mt-16">
           <div className="text-xs text-zinc-300">
             <span className="font-bold text-zinc-100">個人戦績の対象 Riot ID 設定</span>
-            <span className="text-zinc-400 ml-2">（コーチ・ブリーフと共通保存）</span>
+            <span className="text-zinc-400 ml-2">（コーチ・試合前の要点と共通保存）</span>
           </div>
           <form onSubmit={handleSaveRiotId} className="flex flex-wrap items-center gap-2">
             <input

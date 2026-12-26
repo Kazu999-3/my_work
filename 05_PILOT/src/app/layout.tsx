@@ -3,8 +3,8 @@ import './globals.css';
 import GlobalNavbar from '@/components/GlobalNavbar';
 
 export const metadata: Metadata = {
-  title: 'KTM PILOT | LoL個人戦術コックピット',
-  description: '全チャンピオン辞典・Lv6キルラインAIコーチ・スタッツ深層分析を統合した個人戦術コックピット',
+  title: 'KTM PILOT | LoLの対策と振り返り',
+  description: 'チャンピオン辞典・試合の対策と振り返り・成績の分析をまとめた個人向けツール',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,

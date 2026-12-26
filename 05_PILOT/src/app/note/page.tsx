@@ -6,6 +6,7 @@ import {
   Rocket, CheckSquare, Square, Share2, MessageSquare, ThumbsUp, Eye, Edit3, DollarSign, Layers, Compass
 } from 'lucide-react';
 import initialDraftsData from '@/data/note_drafts.json';
+import PageGuide from '@/components/PageGuide';
 import initialThreadsData from '@/data/note_threads.json';
 
 interface NotePublishRecord {
@@ -490,9 +491,23 @@ export default function NoteDraftsPage() {
         <div className="border-b border-zinc-800 pb-3">
           <h1 className="text-lg sm:text-xl font-black text-white">📝 note下書き</h1>
           <p className="text-xs text-zinc-400 mt-0.5">
-            実戦データや解析知見をもとに作成したnote記事・Xスレッドの下書きを確認・コピーし、公開状況を管理できます。
+            試合の記録や攻略メモをもとに作ったnote記事・X投稿の下書きを確認・コピーし、公開したかどうかを管理できます。
           </p>
         </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-3">
+        <PageGuide
+          purpose="note記事とX投稿の下書きを確認し、コピーして公開する準備をする画面です。"
+          items={[
+            { label: '下書きの一覧', desc: 'PCは左、スマホは上の切り替えから選びます' },
+            { label: '本文', desc: '選んだ下書きの中身。コピーボタンでそのまま貼れます' },
+            { label: '公開の記録', desc: '公開したかどうかとURLを残せます' },
+          ]}
+          terms={[
+            { term: 'スレッド', meaning: 'Xで連なった投稿のこと' },
+          ]}
+        />
       </div>
 
       {/* 🖥️ 2カラムメインコンテナ (PC: 左に記事一覧 / 右に本文プレビュー) */}
@@ -1354,13 +1369,13 @@ export default function NoteDraftsPage() {
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed">
             下書きが登録されると、ここで本文の確認・コピー・公開状況の管理ができるようになります。
-            まずは攻略ライブラリで記事の素材（戦術知見）を集めてから、下書きを作成してください。
+            まずは攻略メモの保管庫で記事の素材を集めてから、下書きを作成してください。
           </p>
           <a
             href="/library"
             className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black transition min-h-[44px]"
           >
-            攻略ライブラリで素材を探す →
+            攻略メモの保管庫で素材を探す →
           </a>
         </div>
       )}

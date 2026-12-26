@@ -99,7 +99,7 @@ export default function LaneGuideOptimizeModal({
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400 mt-0.5">
-                第8章の蓄積知見を第1〜7章へ自然に統合・重複を整理し、洗練された完全版バイブルを生成します
+                第8章の蓄積知見を第1〜7章へ自然に統合・重複を整理し、洗練された完全版の実戦メモを生成します
               </p>
             </div>
           </div>

@@ -29,13 +29,13 @@ export default function PsychologyTab({ report }: {
                         {report.sessionAnalytics.playstyleMbti.tagline}
                       </p>
                       <p className="text-[10px] text-muted-strong font-medium mt-0.5">
-                        ※LoLの実測スタッツ（KDA・CS・被デス・視界）から算出した独自の4軸プレイスタイル分類です（各軸の％は独自の計算式による目安で、統計的に検証した値ではありません）
+                        ※LoLの実測の成績（KDA・CS・被デス・視界）から算出した独自の4軸プレイスタイル分類です（各軸の％は独自の計算式による目安で、統計的に検証した値ではありません）
                       </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="text-[10px] font-mono text-faint font-bold">意思決定スタッツ分類</span>
+                    <span className="text-[10px] font-mono text-faint font-bold">意思決定の傾向分類</span>
                     <div className="text-xs font-black text-primary-700">深層パーソナリティ判定完了</div>
                   </div>
                 </div>
