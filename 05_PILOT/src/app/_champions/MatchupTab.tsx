@@ -33,6 +33,16 @@ function getChampDefaultLane(champId: string): string {
   return "MID";
 }
 
+// SPEC 71追補: tags等の保存値はBOT、対面タブの選択肢はADCのため、
+// 照合時だけBOTとADCを同一レーンとして扱う（表示はADC統一、保存値は変えない）。
+function normalizeLaneForMatch(lane: string): string {
+  return lane === "BOT" ? "ADC" : lane;
+}
+
+function isSameLane(a: string, b: string): boolean {
+  return normalizeLaneForMatch(a) === normalizeLaneForMatch(b);
+}
+
 // 記事タイトルから対面相手とレーンを抽出
 function extractMatchupArticleInfo(item: LibraryKnowledgeItem, myChampId: string) {
   const title = item.title || "";
@@ -105,8 +115,8 @@ export default function MatchupTab({
 }) {
   const claims = selectedDetail.facts?.claims;
   const { data: lolalyticsData, loading: lolalyticsLoading, error: lolalyticsError, retry: retryLolalytics } = useLolalyticsData(selectedDetail?.id, currentRole);
-  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値・判定の BOT は変えない）
-  const displayLane = (lane: string) => (lane === "BOT" ? "ADC" : lane);
+  // SPEC 71-56: 画面内のレーン表記は ADC に統一する（保存値の BOT は変えない）
+  const displayLane = normalizeLaneForMatch;
 
   // レーンフィルター ('ALL' または 'TOP', 'JG', 'MID', 'ADC', 'SUP')
   const [selectedLane, setSelectedLane] = useState<string>("ALL");
@@ -144,7 +154,7 @@ export default function MatchupTab({
   // レーン＆キーワードフィルタリング適用
   const filteredArticles = useMemo(() => {
     return matchupArticles.filter((art) => {
-      const matchLane = selectedLane === "ALL" || art.lane === selectedLane || (art.lane === "COMMON" && selectedLane === currentRole);
+      const matchLane = selectedLane === "ALL" || isSameLane(art.lane, selectedLane) || (art.lane === "COMMON" && isSameLane(selectedLane, currentRole));
       const q = enemySearch.toLowerCase().trim();
       const matchSearch = !q || art.title.toLowerCase().includes(q) || art.enemyNameJa.toLowerCase().includes(q) || art.enemyId.toLowerCase().includes(q);
       return matchLane && matchSearch;
@@ -153,7 +163,7 @@ export default function MatchupTab({
 
   const filteredMemos = useMemo(() => {
     return matchupMemos.filter((memo) => {
-      const matchLane = selectedLane === "ALL" || memo.lane === selectedLane;
+      const matchLane = selectedLane === "ALL" || isSameLane(memo.lane, selectedLane);
       const q = enemySearch.toLowerCase().trim();
       const matchSearch = !q || memo.enemy.toLowerCase().includes(q) || memo.enemyNameJa.toLowerCase().includes(q) || memo.note.toLowerCase().includes(q);
       return matchLane && matchSearch;
@@ -162,8 +172,13 @@ export default function MatchupTab({
 
   const handleRoleSelect = (role: string) => {
     setSelectedLane(role);
-    if (setCurrentRole && role !== "ALL" && availableRoles.includes(role)) {
-      setCurrentRole(role);
+    if (setCurrentRole && role !== "ALL") {
+      // 基準レーンには担当レーン一覧にある実際の値（BOTまたはADC）を渡す。
+      // 選択肢のADCをそのまま渡すと、tagsがBOTのチャンピオンでは詳細側の補正で先頭レーンへ戻る。
+      const matchedRole = availableRoles.find((availableRole) => isSameLane(availableRole, role));
+      if (matchedRole) {
+        setCurrentRole(matchedRole);
+      }
     }
   };
 
@@ -204,7 +219,7 @@ export default function MatchupTab({
             </span>
             {LANES.map((lane) => {
               const isSelected = selectedLane === lane.key;
-              const isMainRole = availableRoles.includes(lane.key);
+              const isMainRole = availableRoles.some((availableRole) => isSameLane(availableRole, lane.key));
               return (
                 <button
                   key={lane.key}
