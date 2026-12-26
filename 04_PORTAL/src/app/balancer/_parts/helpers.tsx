@@ -58,6 +58,66 @@ export const LaneBadge = ({
   );
 };
 
+/**
+ * チーム分け結果に表示するNGレーン（回避レーン、最大2つ）を解決する。
+ * 2026-12-26: 各案の表示にもNGレーンを出す（判定ロジックは不変・表示のみ）。
+ *
+ * 名簿（players、/api/players/list 由来で ng_lane_1 / ng_lane_2 を保持）を正とする。
+ * 案データ側の ng1 / ng2 は通常案では入るが、お祭りモード生成・観戦からの手動入替では
+ * 欠けるため、名簿で引けない場合のフォールバックにのみ使う。
+ * 名簿で引けた場合はNG未設定（両方空）もそのまま尊重し、古い案データで上書きしない。
+ */
+export function resolveNgLanes(
+  member?: { ng1?: string; ng2?: string } | null,
+  player?: { ng_lane_1?: string | null; ng_lane_2?: string | null } | null,
+): string[] {
+  const raw = player
+    ? [player.ng_lane_1, player.ng_lane_2]
+    : [member?.ng1, member?.ng2];
+  const alias: Record<string, string> = { JUNGLE: 'JG', SUPPORT: 'SUP', BOT: 'ADC' };
+  const lanes: string[] = [];
+  for (const value of raw) {
+    const lane = alias[(value || '').toUpperCase().trim()] || (value || '').toUpperCase().trim();
+    if (!lane || lane === '-' || lane === 'ALL') continue;
+    if (!lanes.includes(lane)) lanes.push(lane);
+  }
+  return lanes.slice(0, 2);
+}
+
+/**
+ * NGレーンバッジ。NGレーンが無いプレイヤーには何も出さない。
+ * 現在の配置レーンがNGに当たっている場合は強調表示し、案の見比べで気づけるようにする。
+ */
+export function NgLaneBadge({
+  member,
+  player,
+  currentRole,
+}: {
+  member?: { ng1?: string; ng2?: string } | null;
+  player?: { ng_lane_1?: string | null; ng_lane_2?: string | null } | null;
+  currentRole?: string;
+}) {
+  const ngLanes = resolveNgLanes(member, player);
+  if (ngLanes.length === 0) return null;
+  const violated = !!currentRole && ngLanes.includes(currentRole.toUpperCase().trim());
+  return (
+    <span
+      className={`text-[9px] px-1.5 py-0.5 rounded font-black shrink-0 whitespace-nowrap border ${
+        violated
+          ? 'bg-danger-600 text-white border-danger-600'
+          : 'bg-danger-100 dark:bg-danger-950/40 text-danger-700 dark:text-danger-300 border-danger-edge'
+      }`}
+      title={
+        violated
+          ? `NGレーン（回避）: ${ngLanes.join('/')} ※現在の配置がNGレーンです`
+          : `NGレーン（回避）: ${ngLanes.join('/')}`
+      }
+    >
+      NG:{ngLanes.join('/')}
+    </span>
+  );
+}
+
 // ★ カジノ特典バッジ抽出ユーティリティ（※宝くじ等の非試合アイテムは除外、同アイテムは集約表示）
 export function getPlayerCasinoBadges(player: any): Array<{ id: string; icon: string; label: string; count: number }> {
   const inv = (player?.inventory || player?.role_preferences?.inventory || []) as Array<{ id?: string; name?: string; icon?: string }>;

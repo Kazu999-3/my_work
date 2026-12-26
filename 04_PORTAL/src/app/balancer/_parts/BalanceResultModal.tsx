@@ -8,6 +8,7 @@ import { BalancerBo3Manager } from "../components/BalancerBo3Manager";
 import { WinRatePredictorCard } from "./WinRatePredictorCard";
 import NemesisClashCard from "./NemesisClashCard";
 import { LaneMatchupRow } from "./LaneMatchupRow";
+import { NgLaneBadge } from "./helpers";
 import { KTM_RULE_CONSTANTS } from "../../../lib/ktm_rules_copy.mjs";
 import type { BalanceResultModalProps, ClashResponseData, BalanceTeamMember, FestivalRestriction, BalanceResult } from "./types";
 
@@ -531,13 +532,14 @@ export default function BalanceResultModal({
                       onDragOver={(e) => handleDragOver(e, slotKey)}
                       onDragLeave={handleDragLeave}
                       onDrop={(e) => handleDropPlayer(e, 'spectators', index.toString())}
-                      className={`border rounded px-2.5 py-1.5 min-w-[140px] flex items-center justify-between gap-1.5 transition cursor-grab ${
+                      className={`border rounded px-2.5 py-1.5 min-w-[140px] max-w-full flex flex-wrap items-center justify-between gap-1.5 transition cursor-grab ${
                         dragOverSlot === slotKey
                           ? 'border-primary-edge bg-primary-100 border-dashed'
                           : 'bg-surface-subtle border-border hover:bg-surface-subtle'
                       } ${swapSource?.name === name ? 'border-primary-edge-strong bg-primary-100 animate-pulse' : ''}`}
                     >
                       <div className="flex-1 min-w-0">{renderSwapSelect('spectators', index.toString(), name)}</div>
+                      <NgLaneBadge player={specP} />
                       <span className="font-mono text-[10px] font-bold text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-950/40 px-1.5 py-0.5 rounded shrink-0" title="KTM代表MMR">
                         {specMmr}
                       </span>

@@ -10,7 +10,7 @@ import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import EarlyJunglePathingCard from './EarlyJunglePathingCard';
 import CoachFreeQuestionCard from './CoachFreeQuestionCard';
-import ChampSelect from './ChampSelect';
+import ChampSelect, { getPrimaryLaneKey } from './ChampSelect';
 import ChampionSkillsStrip from './ChampionSkillsStrip';
 import { buildPregameLaneObjectiveBriefing } from '@/lib/lanePriorityCalculator';
 import { suggestPregameMissionFromWeaknesses } from '@/lib/missionLoop';
@@ -97,7 +97,7 @@ const LANES = [
 export default function MatchupBlueprintCard({
   myChampion: initialMyChampion = 'JarvanIV',
   enemyChampion: initialEnemyChampion = 'LeeSin',
-  lane: initialLane = 'TOP',
+  lane: initialLaneProp,
   onMyChampionChange,
   onEnemyChampionChange,
   onLaneChange,
@@ -120,6 +120,13 @@ export default function MatchupBlueprintCard({
     if (up === 'BOT') return 'ADC';
     return up || 'TOP';
   };
+  // SPEC 72-78: レーン未指定時の初期値は固定値（旧 TOP）ではなく、対象チャンピオン
+  // （相手を優先、次に自分）の本職（主）レーンにする。手動変更後の挙動・保存値は変えない。
+  const initialLane =
+    initialLaneProp ||
+    getPrimaryLaneKey(initialEnemyChampion) ||
+    getPrimaryLaneKey(initialMyChampion) ||
+    'JUNGLE';
   const [currentLane, setCurrentLane] = useState(() => normalizeBlueprintLane(initialLane));
   const [showAllWeakness, setShowAllWeakness] = useState(false);
   const [data, setData] = useState<BlueprintResponse | null>(null);
@@ -138,8 +145,10 @@ export default function MatchupBlueprintCard({
   }, [initialEnemyChampion]);
 
   useEffect(() => {
-    if (initialLane) setCurrentLane(normalizeBlueprintLane(initialLane));
-  }, [initialLane]);
+    // 親からレーンが明示された場合だけ同期する。未指定時にチャンピオン変更で
+    // 本職レーンへ戻すと、手動で変えたレーンが上書きされてしまうため（SPEC 72-78）
+    if (initialLaneProp) setCurrentLane(normalizeBlueprintLane(initialLaneProp));
+  }, [initialLaneProp]);
 
   const handleMyChange = (val: string) => {
     setMyChamp(val);
@@ -250,102 +259,113 @@ export default function MatchupBlueprintCard({
   return (
     <div className="space-y-4">
       {/* ① 対面セレクター ＆ 定番対面 */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-3">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
-            {/* 自分 */}
-            <div className="flex items-center gap-2">
+      {/* SPEC 72-98: 自キャラ（琥珀・左）と相手（赤・右）をパネル・バッジ・色で分け、
+          どちらが自分かを取り違えにくくする。保存値・判定は従来どおり。 */}
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 sm:gap-3">
+          {/* あなた（自キャラ） */}
+          <div className="min-w-0 rounded-2xl border-2 border-amber-500/60 bg-amber-950/25 p-2.5 sm:p-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="px-1.5 py-0.5 rounded-md bg-amber-500 text-zinc-950 text-[10px] font-black shrink-0">あなた</span>
+              <span className="text-[11px] font-black text-amber-200">自キャラ</span>
+              {myChamp && (
+                <Link
+                  href={`/?c=${encodeURIComponent(myChamp)}`}
+                  className="ml-auto text-[10px] text-amber-400 hover:text-amber-300 font-bold whitespace-nowrap"
+                  title={`${getChampionJaName(myChamp)}のチャンピオン辞典を開く`}
+                >
+                  辞典
+                </Link>
+              )}
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
               <img
                 src={getChampIcon(myChamp)}
                 alt={getChampionJaName(myChamp)}
-                className="w-10 h-10 rounded-xl object-cover border-2 border-amber-500 shadow shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-2 border-amber-500 shadow shrink-0"
               />
-              <div className="w-36 sm:w-40">
-                <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <span className="text-[10px] text-zinc-400 font-bold tracking-wider block">自チャンピオン</span>
-                  {myChamp && (
-                    <Link
-                      href={`/?c=${encodeURIComponent(myChamp)}`}
-                      className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5"
-                      title={`${getChampionJaName(myChamp)}のチャンピオン辞典を開く`}
-                    >
-                      チャンピオン辞典
-                    </Link>
-                  )}
-                </div>
-                <ChampSelect
-                  value={myChamp}
-                  onChange={(v) => v && handleMyChange(v)}
-                  placeholder="日本語名で検索"
-                  className="!p-1.5 !rounded-lg !text-xs !font-bold !text-amber-300"
-                />
-              </div>
+              <span className="text-sm font-black text-amber-100 truncate">{getChampionJaName(myChamp)}</span>
             </div>
+            <ChampSelect
+              value={myChamp}
+              onChange={(v) => v && handleMyChange(v)}
+              placeholder="自分のキャラを検索"
+              ariaLabel="自分のキャラクターを選ぶ"
+              className="!p-1.5 !rounded-lg !text-xs !font-bold !text-amber-300 !border-amber-700/60"
+            />
+          </div>
 
-            <div className="text-zinc-600 font-black text-base px-0.5">VS</div>
+          <div className="self-center">
+            <span className="flex w-8 h-8 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950 text-[11px] font-black text-zinc-300">
+              VS
+            </span>
+          </div>
 
-            {/* 敵 */}
-            <div className="flex items-center gap-2">
+          {/* 相手（敵キャラ） */}
+          <div className="min-w-0 rounded-2xl border-2 border-rose-500/60 bg-rose-950/25 p-2.5 sm:p-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white text-[10px] font-black shrink-0">相手</span>
+              <span className="text-[11px] font-black text-rose-200">敵キャラ</span>
+              {enemyChamp && (
+                <Link
+                  href={`/?c=${encodeURIComponent(enemyChamp)}`}
+                  className="ml-auto text-[10px] text-rose-300 hover:text-rose-200 font-bold whitespace-nowrap"
+                  title={`${getChampionJaName(enemyChamp)}のチャンピオン辞典を開く`}
+                >
+                  辞典
+                </Link>
+              )}
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
               <img
                 src={getChampIcon(enemyChamp)}
                 alt={getChampionJaName(enemyChamp)}
-                className="w-10 h-10 rounded-xl object-cover border-2 border-rose-500 shadow shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-2 border-rose-500 shadow shrink-0"
               />
-              <div className="w-36 sm:w-40">
-                <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <span className="text-[10px] text-zinc-400 font-bold tracking-wider block">対面相手</span>
-                  {enemyChamp && (
-                    <Link
-                      href={`/?c=${encodeURIComponent(enemyChamp)}`}
-                      className="text-[10px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-0.5"
-                      title={`${getChampionJaName(enemyChamp)}のチャンピオン辞典を開く`}
-                    >
-                      チャンピオン辞典
-                    </Link>
-                  )}
-                </div>
-                <ChampSelect
-                  value={enemyChamp}
-                  onChange={(v) => v && handleEnemyChange(v)}
-                  placeholder="日本語名で検索"
-                  className="!p-1.5 !rounded-lg !text-xs !font-bold !text-rose-300"
-                />
-              </div>
+              <span className="text-sm font-black text-rose-100 truncate">{getChampionJaName(enemyChamp)}</span>
             </div>
+            <ChampSelect
+              value={enemyChamp}
+              onChange={(v) => v && handleEnemyChange(v)}
+              placeholder="相手のキャラを検索"
+              ariaLabel="相手のキャラクターを選ぶ"
+              className="!p-1.5 !rounded-lg !text-xs !font-bold !text-rose-300 !border-rose-700/60"
+            />
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* レーン選択ボタングループ */}
-            <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-              {LANES.map((l) => (
-                <button
-                  key={l.key}
-                  type="button"
-                  onClick={() => handleLaneSelect(l.key)}
-                  className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    currentLane === l.key
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/60 shadow-xs'
-                      : 'text-zinc-400 hover:text-white hover:bg-zinc-800/60'
-                  }`}
-                  title={`${l.label}レーンの方針に切り替え`}
-                >
-                  <span>{l.icon}</span>
-                  <span>{l.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {myChamp && enemyChamp && (
-              <Link
-                href={`/?c=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-bold transition"
-                title="チャンピオン辞典でこの対面のスキル詳細・直接比較を開く"
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold text-zinc-400 shrink-0">レーン：</span>
+          {/* レーン選択ボタングループ */}
+          <div className="flex flex-wrap items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+            {LANES.map((l) => (
+              <button
+                key={l.key}
+                type="button"
+                onClick={() => handleLaneSelect(l.key)}
+                className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  currentLane === l.key
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/60 shadow-xs'
+                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800/60'
+                }`}
+                title={`${l.label}レーンの方針に切り替え`}
               >
-                <BookOpen size={14} />
-                <span>チャンピオン辞典で比較</span>
-              </Link>
-            )}
+                <span>{l.icon}</span>
+                <span>{l.label}</span>
+              </button>
+            ))}
           </div>
+
+          {myChamp && enemyChamp && (
+            <Link
+              href={`/?c=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
+              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-bold transition"
+              title="チャンピオン辞典でこの対面のスキル詳細・直接比較を開く"
+            >
+              <BookOpen size={14} />
+              <span>チャンピオン辞典で比較</span>
+            </Link>
+          )}
         </div>
 
         {/* SPEC 54: 定番対面を入力欄直下へ配置 */}

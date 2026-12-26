@@ -29,6 +29,8 @@ export interface BalancerPlayer {
   is_spectator_fixed?: boolean;
   rank?: string;
   mmr: number;
+  ng_lane_1?: string | null;
+  ng_lane_2?: string | null;
   role_preferences?: RolePreferences;
   customHandicap?: CustomHandicap;
   pity_count?: number;
@@ -44,6 +46,9 @@ export interface BalanceTeamMember {
   currentRole?: string;
   mainLane?: string;
   subLane?: string;
+  /** 案生成時にバランサー内部Playerから引き継がれるNGレーン（お祭り・手動入替では欠けることがある） */
+  ng1?: string;
+  ng2?: string;
   mmr: number;
   handicap?: boolean;
   handicapRule?: string | null;

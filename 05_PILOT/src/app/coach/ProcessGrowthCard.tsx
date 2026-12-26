@@ -111,17 +111,25 @@ export default function ProcessGrowthCard({ report }: { report: PostgameTempoRep
         ))}
       </div>
 
-      {/* 2. 勝ち試合の隠れミス ＆ 負け試合の再現すべき好判断 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-800/50 space-y-1">
-          <div className="text-[10px] font-black text-amber-300">{highlights.hiddenMistake.badge}</div>
-          <div className="text-xs font-black text-stone-100">{highlights.hiddenMistake.title}</div>
-          <p className="text-[11px] text-stone-300 leading-relaxed">{highlights.hiddenMistake.detail}</p>
-        </div>
-        <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-800/50 space-y-1">
-          <div className="text-[10px] font-black text-emerald-300">{highlights.reproducibleGoodPlay.badge}</div>
-          <div className="text-xs font-black text-stone-100">{highlights.reproducibleGoodPlay.title}</div>
-          <p className="text-[11px] text-stone-300 leading-relaxed">{highlights.reproducibleGoodPlay.detail}</p>
+      {/* 2. 勝ち試合の隠れミス ＆ 負け試合の再現すべき好判断
+          SPEC 72-109: 並びは勝敗によらず「①直す点 → ②再現すべき好判断」に固定する。
+          バッジ文言だけが勝敗で変わるため、読む順が入れ替わったと誤認しないよう番号を付ける。
+          内容・判定は従来どおり。 */}
+      <div className="space-y-2">
+        <p className="text-[11px] font-bold text-stone-400">
+          読む順は勝敗によらず固定：① 直す点 → ② 再現すべき好判断
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-800/50 space-y-1">
+            <div className="text-[10px] font-black text-amber-300">① 直す点｜{highlights.hiddenMistake.badge}</div>
+            <div className="text-xs font-black text-stone-100">{highlights.hiddenMistake.title}</div>
+            <p className="text-[11px] text-stone-300 leading-relaxed">{highlights.hiddenMistake.detail}</p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-800/50 space-y-1">
+            <div className="text-[10px] font-black text-emerald-300">② 再現すべき好判断｜{highlights.reproducibleGoodPlay.badge}</div>
+            <div className="text-xs font-black text-stone-100">{highlights.reproducibleGoodPlay.title}</div>
+            <p className="text-[11px] text-stone-300 leading-relaxed">{highlights.reproducibleGoodPlay.detail}</p>
+          </div>
         </div>
       </div>
 

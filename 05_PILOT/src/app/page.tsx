@@ -12,7 +12,7 @@ import RevisionHistoryModal from "./_champions/RevisionHistoryModal";
 import { CHAMP_ALIASES } from "@/lib/champAliases";
 import { usePilotSettings } from "./_champions/usePilotSettings";
 import { usePilotProfile } from "@/lib/usePilotProfile";
-import { saveActiveMatchup } from "@/lib/activeMatchup";
+import { loadActiveMatchup, saveActiveMatchup } from "@/lib/activeMatchup";
 import { useKnowledgeModal } from "./_champions/useKnowledgeModal";
 import { useChampionDetailData } from "./_champions/useChampionDetailData";
 import { filterAndSortChampions } from "@/lib/tierScoreCalculator";
@@ -125,10 +125,17 @@ function PilotApp() {
   );
 
 
-  // SPEC 71-62: 対面チェッカーから選んだ場合は相手も保存し、試合前画面（プレゲーム）へ
-  // 引き継ぐ（詳細画面・AIコーチには相手は自動表示されない。一覧からの選択は従来どおり相手なし）。
+  // SPEC 71-62: 対面チェッカーから相手を選んで決定した場合は相手も保存し、試合前画面
+  // （プレゲーム）へ引き継ぐ（詳細画面・AIコーチには相手は自動表示されない）。
+  // SPEC 72-72: 相手が明示されない選択（一覧からの選択・サンプル表示のままの決定）では、
+  // 保存済みの相手を空で上書きして消さない。自分だけ更新し、相手とレーンは残す。
   const selectChampion = (id: string, enemyId?: string) => {
-    saveActiveMatchup({ my: id, enemy: enemyId ?? "" });
+    if (enemyId) {
+      saveActiveMatchup({ my: id, enemy: enemyId });
+    } else {
+      const saved = loadActiveMatchup();
+      saveActiveMatchup({ my: id, enemy: saved?.enemy ?? "", lane: saved?.lane });
+    }
     const params = new URLSearchParams(searchParams.toString());
     params.set("c", id);
     router.push(`/?${params.toString()}`);

@@ -10,7 +10,7 @@ import championsSummary from '@/data/champions_summary.json';
 // （DDragonの正式IDは MonkeyKing）になっていてアイコンが出なかった。05では辞典トップと同じ
 // champions_summary.json（DDragon由来の173体）から作る。
 
-interface ChampEntry { id: string; ja: string }
+interface ChampEntry { id: string; ja: string; primaryRole: string }
 
 // SPEC 66-97: ひらがな入力でも探せるよう、照合前にカタカナへ寄せる。
 // 「リー シン」「りーしん」でも「リー・シン」に当たるよう、区切り記号と空白も落とす。
@@ -21,9 +21,29 @@ const normalizeForSearch = (s: string): string =>
     .toLowerCase();
 
 const CHAMPIONS: ChampEntry[] = (championsSummary as any[])
-  .map((c) => ({ id: String(c.id), ja: String(c.jpName || c.name || c.id) }))
+  .map((c) => ({
+    id: String(c.id),
+    ja: String(c.jpName || c.name || c.id),
+    // roles の先頭が本職（主）レーン（TOP / JG / MID / BOT / SUP）
+    primaryRole: String((Array.isArray(c.roles) && c.roles[0]) || ''),
+  }))
   .sort((a, b) => a.ja.localeCompare(b.ja, 'ja'));
 const BY_ID = new Map(CHAMPIONS.map((c) => [c.id, c]));
+
+/**
+ * SPEC 72-78: チャンピオンの本職（主）レーンをコーチのレーンキー
+ * （TOP / JUNGLE / MID / ADC / SUP）で返す。分からない場合は null。
+ * 表示の初期値を決めるためだけに使い、保存値・判定には使わない。
+ */
+export function getPrimaryLaneKey(championId?: string | null): string | null {
+  const role = BY_ID.get(String(championId || ''))?.primaryRole.toUpperCase();
+  if (!role) return null;
+  if (role === 'JG' || role === 'JUNGLE') return 'JUNGLE';
+  if (role === 'BOT' || role === 'BOTTOM' || role === 'ADC') return 'ADC';
+  if (role === 'SUP' || role === 'SUPPORT' || role === 'UTILITY') return 'SUP';
+  if (role === 'TOP' || role === 'MID' || role === 'MIDDLE') return role === 'MIDDLE' ? 'MID' : role;
+  return null;
+}
 
 interface ChampSelectProps {
   value: string;
@@ -32,9 +52,11 @@ interface ChampSelectProps {
   onSelect?: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** SPEC 72-98: 自キャラ／相手の取り違え防止に、入力欄の役割を読み上げ・識別できるようにする */
+  ariaLabel?: string;
 }
 
-export default function ChampSelect({ value, onChange, onSelect, placeholder = 'チャンピオン名', className = '' }: ChampSelectProps) {
+export default function ChampSelect({ value, onChange, onSelect, placeholder = 'チャンピオン名', className = '', ariaLabel }: ChampSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -91,7 +113,8 @@ export default function ChampSelect({ value, onChange, onSelect, placeholder = '
           if (e.key === 'Escape') setIsOpen(false);
         }}
         placeholder={placeholder}
-        className={`w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 rounded-xl p-3 text-zinc-100 placeholder-zinc-500 outline-none transition-colors ${className}`}
+        aria-label={ariaLabel || placeholder}
+        className={`w-full min-w-0 bg-zinc-950 border border-zinc-800 focus:border-amber-500/60 rounded-xl p-3 text-zinc-100 placeholder-zinc-500 outline-none transition-colors ${className}`}
       />
       {isOpen && filtered.length === 0 && (
         <div className="absolute z-50 w-full mt-2 bg-zinc-900 border border-zinc-700 rounded-xl shadow-xl p-3 text-xs text-zinc-300">

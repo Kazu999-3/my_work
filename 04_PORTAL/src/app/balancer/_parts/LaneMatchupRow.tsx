@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { RoleIcon, CasinoBadges } from "./helpers";
+import { RoleIcon, CasinoBadges, NgLaneBadge } from "./helpers";
 import type { BalancerPlayer, BalanceTeamMember, ClashResponseData, FestivalRestriction } from "./types";
 
 interface LaneMatchupRowProps {
@@ -62,7 +62,7 @@ export function LaneMatchupRow({
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDropPlayer(e, 'teamBlue', role)}
         onClick={() => { if (pB?.name) handleSelectSwapPlayer('teamBlue', role, pB.name); }}
-        className={`md:col-span-5 flex items-center gap-2 p-2 rounded-xl border transition cursor-pointer select-none ${
+        className={`md:col-span-5 flex flex-wrap items-center gap-2 p-2 rounded-xl border transition cursor-pointer select-none ${
           dragOverSlot === bKey
             ? 'border-secondary-edge-strong bg-secondary-100 border-dashed'
             : 'bg-secondary-50 dark:bg-secondary-950/20 border-secondary-edge-soft hover:bg-secondary-100 dark:hover:bg-secondary-900/30'
@@ -126,6 +126,7 @@ export function LaneMatchupRow({
             {pB.subLane !== 'ALL' && pB.subLane !== '-' ? `/${pB.subLane}` : ''}
           </span>
         )}
+        <NgLaneBadge member={pB} player={pBData} currentRole={pB?.currentRole || role} />
         <span className="font-mono text-xs font-bold text-secondary-700 shrink-0 bg-secondary-100 dark:bg-secondary-900/50 px-2 py-0.5 rounded border border-secondary-edge">
           {bMMR}
         </span>
@@ -161,7 +162,7 @@ export function LaneMatchupRow({
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDropPlayer(e, 'teamRed', role)}
         onClick={() => { if (pR?.name) handleSelectSwapPlayer('teamRed', role, pR.name); }}
-        className={`md:col-span-5 flex items-center gap-2 p-2 rounded-xl border transition cursor-pointer select-none ${
+        className={`md:col-span-5 flex flex-wrap items-center gap-2 p-2 rounded-xl border transition cursor-pointer select-none ${
           dragOverSlot === rKey
             ? 'border-danger-edge-strong bg-danger-100 border-dashed'
             : 'bg-danger-50 dark:bg-danger-950/20 border-danger-edge-soft hover:bg-danger-100 dark:hover:bg-danger-900/30'
@@ -208,6 +209,7 @@ export function LaneMatchupRow({
             {pR.subLane !== 'ALL' && pR.subLane !== '-' ? `/${pR.subLane}` : ''}
           </span>
         )}
+        <NgLaneBadge member={pR} player={pRData} currentRole={pR?.currentRole || role} />
         {pR?.name && (
           <button
             type="button"

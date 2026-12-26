@@ -8,6 +8,7 @@ import {
   BarChart3, TrendingUp
 } from 'lucide-react';
 import MatchupBlueprintCard from './MatchupBlueprintCard';
+import { getPrimaryLaneKey } from './ChampSelect';
 import StatsAnalyzerTab from './StatsAnalyzerTab';
 import PostGameTab from './PostGameTab';
 import { CoachRiotIdProvider, CoachRiotIdBar } from './riotIdContext';
@@ -67,12 +68,21 @@ function CoachPageContent() {
   const qMy = searchParams.get('my') || searchParams.get('champion');
   const qEnemy = searchParams.get('enemy');
   const qLane = searchParams.get('lane');
-  const initialLane = normalizeCoachLane(qLane);
+  // SPEC 72-78: レーン未指定でチャンピオンだけ指定された場合は、固定の JUNGLE ではなく
+  // 対象チャンピオン（相手を優先、次に自分）の本職（主）レーンを初期値にする。
+  // レーン指定がある場合・どちらも未指定（見本対面）の場合は従来どおり。
+  // 手動でレーンを変えた後の挙動（handleLaneChange）・保存値は変えない。
+  const initialLane = qLane
+    ? normalizeCoachLane(qLane)
+    : getPrimaryLaneKey(qEnemy) || getPrimaryLaneKey(qMy) || normalizeCoachLane(qLane);
   const initialPair = DEFAULT_MATCHUP_BY_LANE[initialLane] || DEFAULT_MATCHUP_BY_LANE.TOP;
+  // 片側だけ指定されたとき、もう片側の代表対面が指定チャンピオンと同キャラ（ミラー）にならないよう入れ替える
+  const initialMy = qMy || (initialPair.my === qEnemy ? initialPair.enemy : initialPair.my);
+  const initialEnemy = qEnemy || (initialPair.enemy === qMy ? initialPair.my : initialPair.enemy);
 
   // 対面設計図用ステート（URLパラメータを最優先で初期値に採用し、レーン指定時はそのレーンの代表対面と連動）
-  const [myChamp, setMyChamp] = useState(() => qMy || initialPair.my);
-  const [enemyChamp, setEnemyChamp] = useState(() => qEnemy || initialPair.enemy);
+  const [myChamp, setMyChamp] = useState(() => initialMy);
+  const [enemyChamp, setEnemyChamp] = useState(() => initialEnemy);
   const [lane, setLane] = useState(() => initialLane);
   const [isSampleView, setIsSampleView] = useState(() => !qMy && !qEnemy);
 

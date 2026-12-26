@@ -90,14 +90,25 @@ export default function PregameBriefClient() {
   const [myChamp, setMyChamp] = useState(() => qMy || 'JarvanIV');
   const [enemyChamp, setEnemyChamp] = useState(() => qEnemy || 'LeeSin');
 
+  // SPEC 72-77/87: 表示中の対面がどこから来たかを追跡し、チップ・案内文を実態と一致させる。
+  // 優先関係は URL指定 > 前回保存（引き継ぎ）> サンプル。手動変更・ライブ検出で置き換わる。
+  // 保存先・保存値そのものは従来どおり（下の saveActiveMatchup）で、この状態は表示用のみ。
+  type MatchupSource = 'url' | 'saved' | 'sample' | 'manual' | 'live';
+  const [matchupSource, setMatchupSource] = useState<MatchupSource>(
+    hasUrlMatchup ? 'url' : 'sample'
+  );
+
   // SPEC 56 (高1): /mypool 等から ?my=&enemy= 付きで遷移した際に該当対面を即時反映
   useEffect(() => {
     if (qMy) setMyChamp(qMy);
     if (qEnemy) setEnemyChamp(qEnemy);
-    if (!qMy && !qEnemy) {
+    if (qMy || qEnemy) {
+      setMatchupSource('url');
+    } else {
       const savedMatchup = loadActiveMatchup();
       if (savedMatchup?.my) setMyChamp(savedMatchup.my);
       if (savedMatchup?.enemy) setEnemyChamp(savedMatchup.enemy);
+      if (savedMatchup?.my || savedMatchup?.enemy) setMatchupSource('saved');
     }
   }, [qMy, qEnemy]);
 
@@ -120,7 +131,10 @@ export default function PregameBriefClient() {
     MID: { ally: 'Ahri', enemy: 'Zed' },
     BOT: { ally: 'Sivir', allySup: 'Yuumi', enemy: 'Ezreal', enemySup: 'Karma' },
   });
+  // SPEC 72-77: レーン顔ぶれがサンプル構成のままか（復元・手動・検出で置き換わったか）を表示用に追跡
+  const [lanersTouched, setLanersTouched] = useState(false);
   const updateLaners = (next: LanersState | ((prev: LanersState) => LanersState)) => {
+    setLanersTouched(true);
     setLanersState((prev) => {
       const value = typeof next === 'function' ? (next as (p: LanersState) => LanersState)(prev) : next;
       try {
@@ -136,6 +150,7 @@ export default function PregameBriefClient() {
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed?.TOP && parsed?.MID && parsed?.BOT) {
+        setLanersTouched(true);
         setLanersState({
           TOP: { ally: String(parsed.TOP.ally || ''), enemy: String(parsed.TOP.enemy || '') },
           MID: { ally: String(parsed.MID.ally || ''), enemy: String(parsed.MID.enemy || '') },
@@ -246,7 +261,7 @@ export default function PregameBriefClient() {
       setDetectState({
         kind: 'unregistered',
         title: 'Riot IDが未登録のため、進行中の試合を自動で見つけられません',
-        detail: 'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今はサンプル対面を表示しています。',
+        detail: 'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。',
       });
       return;
     }
@@ -289,9 +304,10 @@ export default function PregameBriefClient() {
           detail: '対面と各レーンの顔ぶれを自動で反映しています。',
         });
 
-        // 自分と対面JGのセット
+        // 自分と対面JGのセット（自動検出が手動設定・前回保存より優先され、保存値も更新される）
         if (data.myChampionName) setMyChamp(data.myChampionName);
         if (data.championName) setEnemyChamp(data.championName);
+        if (data.myChampionName || data.championName) setMatchupSource('live');
 
         // 参加者マップの作成
         const pMap: Record<string, any> = {};
@@ -349,7 +365,7 @@ export default function PregameBriefClient() {
         setDetectState({
           kind: 'not-in-game',
           title: '進行中の試合は見つかりませんでした',
-          detail: 'まだ試合が始まっていない可能性があります。試合が始まってから「再検出」を押してください（自動検出が有効な間は、試合開始後に自動で切り替わります）。今はサンプル対面を表示しています。',
+          detail: 'まだ試合が始まっていない可能性があります。試合が始まってから「再検出」を押してください（自動検出が有効な間は、試合開始後に自動で切り替わります）。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。',
         });
       } else {
         // 直近履歴が無い・履歴の読み込み失敗など、APIの説明文をそのまま出す
@@ -357,7 +373,7 @@ export default function PregameBriefClient() {
         setDetectState({
           kind: 'not-in-game',
           title: '進行中の試合を検出できませんでした',
-          detail: `${data.message || '理由の詳細は取得できませんでした。'} Riot IDが合っているか確認し、試合開始後に「再検出」を押してください。今はサンプル対面を表示しています。`,
+          detail: `${data.message || '理由の詳細は取得できませんでした。'} Riot IDが合っているか確認し、試合開始後に「再検出」を押してください。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。`,
         });
       }
     } catch (e: any) {
@@ -480,7 +496,7 @@ export default function PregameBriefClient() {
           kind: 'unregistered' as const,
           title: 'Riot IDが未登録のため、進行中の試合を自動で見つけられません',
           detail:
-            'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今はサンプル対面を表示しています。',
+            'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。',
         }
       : null);
 
@@ -521,11 +537,17 @@ export default function PregameBriefClient() {
             >
               {isLiveActive
                 ? 'ライブ検出済'
-                : hasUrlMatchup
+                : matchupSource === 'url'
                 ? '対面指定表示中'
+                : matchupSource === 'saved'
+                ? '前回の対面を表示中'
+                : matchupSource === 'manual'
+                ? '手動設定の対面'
+                : matchupSource === 'live'
+                ? '検出した対面を表示中'
                 : riotIdLoaded && !riotId
                 ? 'Riot ID未登録（サンプル）'
-                : 'サンプル表示中'}
+                : 'サンプル表示中（対面未設定）'}
             </span>
           </div>
 
@@ -665,13 +687,16 @@ export default function PregameBriefClient() {
               入力は不要です。Riot ID登録済みのため進行中の試合を自動で見つけ、未検出の間は前回の対面・レーン顔ぶれを表示します（直したい時だけ右上の「手動設定」）。
             </p>
           )}
-          {!isLiveActive && (hasUrlMatchup || !displayDetectState) && (
+          {/* SPEC 72-77/87: 表示中の対面の出どころを実態どおりに示す（前回保存・手動をサンプルと呼ばない） */}
+          {!isLiveActive && matchupSource !== 'live' && (
             <p className="text-[11px] text-zinc-400">
-              {hasUrlMatchup
-                ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれはサンプル構成のため、必要に応じて右上の「手動設定」で変更できます。`
-                : riotIdLoaded && !riotId
-                ? '※ Riot ID未登録のためサンプル対面を表示中です。ページ下部のRiot ID設定から登録すると進行中の試合を自動で見つけます。'
-                : '※ 現在進行中の試合が見つからないためサンプル対面を表示中です。試合が始まると自動で切り替わります（右上の「手動設定」からも変更可能）。'}
+              {matchupSource === 'url'
+                ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれは${lanersTouched ? '前回保存・手動設定の内容' : 'サンプル構成'}のため、必要に応じて右上の「手動設定」で変更できます。`
+                : matchupSource === 'saved'
+                ? '※ 前回保存した対面（引き継ぎ）を表示中です。進行中の試合が自動検出されると、その対面に置き換わります。直したい時は右上の「手動設定」から変更できます。'
+                : matchupSource === 'manual'
+                ? '※ 手動で選んだ対面を表示中です（この端末に保存済みで、次回も表示されます）。自動検出で試合が見つかると、その対面に置き換わります。'
+                : '※ 対面が未設定のためサンプル対面を表示中です。下の対面欄にある「手動で選ぶ」ボタン（または右上の「手動設定」）を押して、自分と敵のジャングラーを選んでください。Riot IDを登録すると進行中の試合を自動で見つけます。'}
             </p>
           )}
         </section>
@@ -693,13 +718,90 @@ export default function PregameBriefClient() {
           ]}
         />
 
-        {/* 🎯 今の課題（次の試合：試合後から引き継ぎ） */}
-        {/* 🎯 今の課題（試合前表示は課題1つだけ：coach_missions に一本化） */}
-        {riotId && riotId.includes('#') ? (
-          <MissionCard riotId={riotId} />
-        ) : (
-          <InsightTipBanner />
-        )}
+        {/* SPEC 72-81: 読む順（対面確認→今の課題→①要点→②序盤→③ガンク）に配置を一致させる */}
+        {/* 1. ヘッダー：自分JG vs 敵JG（重複サンプルバナーは撤去し上部チップ1つに統一） */}
+        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-3">
+          {/* 自分 */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500 shrink-0 shadow-xs">
+              <Image
+                src={getChampIcon(myChamp)}
+                alt={myChamp}
+                width={48}
+                height={48}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-black text-amber-200 tracking-wider block">
+                自分 JG
+              </span>
+              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
+                {getChampionJaName(myChamp)}
+              </div>
+            </div>
+          </div>
+
+          <div className="text-center px-2 shrink-0">
+            <span className="text-xs font-black text-amber-500 bg-amber-950/350/10 px-2.5 py-1 rounded-full border border-amber-500/30">
+              VS
+            </span>
+          </div>
+
+          {/* 敵 */}
+          <div className="flex items-center gap-2.5 justify-end text-right min-w-0">
+            <div className="min-w-0">
+              <span className="text-[10px] font-black text-rose-300 tracking-wider block">
+                敵対面 JG
+              </span>
+              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
+                {getChampionJaName(enemyChamp)}
+              </div>
+            </div>
+            <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-rose-500 shrink-0 shadow-xs">
+              <Image
+                src={getChampIcon(enemyChamp)}
+                alt={enemyChamp}
+                width={48}
+                height={48}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+          </div>
+
+          {/* SPEC 72-87: 引き継ぎ未設定（サンプル表示）のとき、次に押す場所を具体的に案内する */}
+          {matchupSource === 'sample' && !isLiveActive && (
+            <div className="rounded-xl border border-amber-700/60 bg-amber-950/40 p-3 space-y-2 text-xs">
+              <p className="text-amber-200 leading-relaxed">
+                <strong className="font-black">対面が未設定のため、上のサンプル対面を表示しています。</strong>
+                自分の試合の対策を見るには、下の「手動で選ぶ」を押して自分と敵のジャングラーを選んでください
+                {riotIdLoaded && !riotId
+                  ? '。Riot IDを登録すれば、進行中の試合を自動で見つけて対面を反映します。'
+                  : '。試合が始まれば自動検出でも反映されます。'}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={openManualEditor}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition cursor-pointer"
+                >
+                  手動で選ぶ
+                </button>
+                {riotIdLoaded && !riotId && (
+                  <button
+                    type="button"
+                    onClick={openRiotIdSettings}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-700 transition cursor-pointer"
+                  >
+                    Riot IDを登録する
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
 
         {/* 手動設定パネル（折りたたみドロワー） */}
         {showManualEditor && (
@@ -717,25 +819,55 @@ export default function PregameBriefClient() {
               </button>
             </div>
 
+            {/* SPEC 72-77: 保存先・更新タイミング・自動検出/引き継ぎとの優先関係を実態どおりに明記。
+                実態: 対面とレーン顔ぶれはこの端末の localStorage に別々に保存され、変更のたびに即時保存。
+                表示の優先は URL指定 > 前回保存 > サンプル。ライブ検出成功時は検出結果で上書きされ保存値も更新。
+                未検出の間は30秒間隔で検出を試み、検出済みの後は自動上書きしない（再検出を押した場合を除く）。 */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-[11px] text-zinc-300 leading-relaxed space-y-1">
+              <p>
+                <strong className="text-amber-200">保存先と更新：</strong>
+                対面（自分／敵JG）と各レーン顔ぶれは、この端末のブラウザ内に保存されます（サーバーには保存されません）。
+                保存ボタンはなく、選んだ瞬間に自動保存され、次回この画面を開いたときにその内容を表示します。
+              </p>
+              <p>
+                <strong className="text-amber-200">優先関係：</strong>
+                URLで対面が指定されている場合はそれを最優先し、指定がなければ前回保存した対面、保存もなければサンプル対面を表示します
+                （サンプル対面はそのまま次回用の保存値になるため、自分の対面に変えたい時はここで選び直してください）。
+                進行中の試合が自動検出されると、対面・レーン顔ぶれとも検出結果で上書きされ、保存値も検出結果に更新されます。
+                未検出の間は30秒ごとに検出を試みるため、その間に手動で選んでも、試合が見つかった時点で検出結果に置き換わります。
+                検出済みの後は自動では上書きしません（「再検出」を押して見つかった場合は置き換わります）。
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-bold text-zinc-400 block mb-1">
-                  🌲 自分ジャングラー
+              <div className="rounded-xl border border-amber-700/50 bg-amber-950/20 p-2.5">
+                <label className="text-[11px] font-black text-amber-200 block mb-1">
+                  🌲 あなた（自分ジャングラー）
                 </label>
                 <ChampSelect
                   value={myChamp}
-                  onChange={(v) => v && setMyChamp(v)}
-                  placeholder="自分のJG"
+                  onChange={(v) => {
+                    if (!v) return;
+                    setMyChamp(v);
+                    setMatchupSource('manual');
+                  }}
+                  placeholder="自分のJGを検索"
+                  ariaLabel="自分のジャングラーを選ぶ"
                 />
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-zinc-400 block mb-1">
-                  ⚔️ 敵ジャングラー
+              <div className="rounded-xl border border-rose-700/50 bg-rose-950/20 p-2.5">
+                <label className="text-[11px] font-black text-rose-200 block mb-1">
+                  ⚔️ 相手（敵ジャングラー）
                 </label>
                 <ChampSelect
                   value={enemyChamp}
-                  onChange={(v) => v && setEnemyChamp(v)}
-                  placeholder="敵のJG"
+                  onChange={(v) => {
+                    if (!v) return;
+                    setEnemyChamp(v);
+                    setMatchupSource('manual');
+                  }}
+                  placeholder="敵のJGを検索"
+                  ariaLabel="敵のジャングラーを選ぶ"
                 />
               </div>
             </div>
@@ -797,66 +929,21 @@ export default function PregameBriefClient() {
           </section>
         )}
 
-        {/* 1. ヘッダー：自分JG vs 敵JG（重複サンプルバナーは撤去し上部チップ1つに統一） */}
-        <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
-          <div className="flex items-center justify-between gap-3">
-          {/* 自分 */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500 shrink-0 shadow-xs">
-              <Image
-                src={getChampIcon(myChamp)}
-                alt={myChamp}
-                width={48}
-                height={48}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="min-w-0">
-              <span className="text-[10px] font-black text-amber-200 tracking-wider block">
-                自分 JG
-              </span>
-              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
-                {getChampionJaName(myChamp)}
-              </div>
-            </div>
-          </div>
-
-          <div className="text-center px-2 shrink-0">
-            <span className="text-xs font-black text-amber-500 bg-amber-950/350/10 px-2.5 py-1 rounded-full border border-amber-500/30">
-              VS
-            </span>
-          </div>
-
-          {/* 敵 */}
-          <div className="flex items-center gap-2.5 justify-end text-right min-w-0">
-            <div className="min-w-0">
-              <span className="text-[10px] font-black text-rose-300 tracking-wider block">
-                敵対面 JG
-              </span>
-              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
-                {getChampionJaName(enemyChamp)}
-              </div>
-            </div>
-            <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-rose-500 shrink-0 shadow-xs">
-              <Image
-                src={getChampIcon(enemyChamp)}
-                alt={enemyChamp}
-                width={48}
-                height={48}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
-          </div>
-        </section>
+        {/* 🎯 今の課題（次の試合：試合後から引き継ぎ） */}
+        {/* 🎯 今の課題（試合前表示は課題1つだけ：coach_missions に一本化） */}
+        {riotId && riotId.includes('#') ? (
+          <MissionCard riotId={riotId} />
+        ) : (
+          <InsightTipBanner />
+        )}
 
         {/* 2. 対面の要点（最重要3点） */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Target className="w-4 h-4 text-amber-500" />
-              <span>対面の要点（最重要3点）</span>
-              {!isLiveActive && !hasUrlMatchup && (
+              <span>① 対面の要点（最重要3点）</span>
+              {matchupSource === 'sample' && !isLiveActive && (
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
                   サンプル
                 </span>
@@ -913,7 +1000,7 @@ export default function PregameBriefClient() {
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Compass className="w-4 h-4 text-amber-500" />
-              <span>序盤プラン（最初のクリア方針）</span>
+              <span>② 序盤プラン（最初のクリア方針）</span>
               {/* SPEC 67 #69: 断定に見えないよう「目安」であることを見出しに明示 */}
               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 normal-case tracking-normal">
                 目安
@@ -952,9 +1039,9 @@ export default function PregameBriefClient() {
             <div className="flex items-center gap-1.5">
               <Swords className="w-4 h-4 text-amber-500" />
               <h2 className="text-xs font-black text-zinc-100 uppercase tracking-wider">
-                ガンク判断パネル（3レーン）
+                ③ ガンク判断パネル（3レーン）
               </h2>
-              {!isLiveActive && (
+              {!isLiveActive && !lanersTouched && (
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
                   サンプル構成
                 </span>
@@ -1040,7 +1127,7 @@ export default function PregameBriefClient() {
         {/* 30秒版の密度を守るため、詳細3節（警戒・ビルド・関連資料）は折りたたむ */}
         <details className="rounded-2xl border border-zinc-800 bg-zinc-900/60">
           <summary className="cursor-pointer px-4 py-3 text-xs font-black text-zinc-200 flex items-center justify-between select-none">
-            <span>詳しく見る（敵JG警戒タイミング・自分のビルド・関連資料）</span>
+            <span>④ 詳しく見る（敵JG警戒タイミング・自分のビルド・関連資料）</span>
             <span className="text-[10px] text-zinc-400 font-normal">クリックで開閉</span>
           </summary>
           <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-4">
@@ -1235,6 +1322,11 @@ export default function PregameBriefClient() {
             {riotIdError && (
               <p className="text-[11px] font-bold text-rose-400">{riotIdError}</p>
             )}
+            {/* SPEC 72-77: Riot ID の保存先（対面・顔ぶれのブラウザ内保存とは別） */}
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              保存先：この端末のブラウザとプロフィール設定（サーバーへ同期）に保存され、次回以降の自動検出に使われます。
+              「IDを保存して検出」を押した時点で保存され、そのまま検出を試みます。
+            </p>
           </div>
         </details>
       </main>

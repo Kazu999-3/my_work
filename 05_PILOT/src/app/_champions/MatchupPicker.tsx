@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { AlertTriangle, Zap, CheckCircle2, XCircle, HelpCircle, ArrowRight, Swords, X } from 'lucide-react';
 import { JG_MATCHUP_PROFILES, EnemyJgProfile, MatchupAdvice } from '@/data/jg_matchups';
 import { getChampIcon } from '@/lib/ddragonClient';
+import { loadActiveMatchup, type ActiveMatchupState } from '@/lib/activeMatchup';
 
 interface MatchupPickerProps {
   /** 自分の候補を選んだとき。enemyId は相手を実際に選んだ場合のみ渡り、サンプル表示中は空文字 */
@@ -22,8 +23,45 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
   const [selectedEnemyId, setSelectedEnemyId] = useState<string>('LeeSin');
   const [hasChosenEnemy, setHasChosenEnemy] = useState(false);
   const chooseEnemy = (id: string) => {
+    // SPEC 72-72: 相手を変更しただけでは保存済みの対面（activeMatchup）は
+    // 消えない・上書きされない。保存が変わるのは候補の決定ボタンを押したときだけ。
     setSelectedEnemyId(id);
     setHasChosenEnemy(true);
+  };
+
+  // SPEC 72-72: 保存済みの対面を表示し、表示中の相手（未保存）と取り違えないようにする
+  const [savedMatchup, setSavedMatchup] = useState<ActiveMatchupState | null>(null);
+  useEffect(() => {
+    setSavedMatchup(loadActiveMatchup());
+  }, []);
+
+  const champNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const profile of Object.values(JG_MATCHUP_PROFILES)) {
+      map.set(profile.id, profile.name);
+      for (const advice of profile.adviceList) {
+        if (!map.has(advice.myChampId)) map.set(advice.myChampId, advice.myChampName);
+      }
+    }
+    return map;
+  }, []);
+  const nameOf = (id: string) => champNameById.get(id) || id;
+
+  // 候補の決定は専用ボタンからのみ（カード本体の誤タップでは選択・保存しない）
+  const selectCandidate = (myChampId: string) => {
+    if (hasChosenEnemy) {
+      setSavedMatchup({ my: myChampId, enemy: selectedEnemyId, lane: 'JUNGLE', updatedAt: new Date().toISOString() });
+      onSelectMyChampion(myChampId, selectedEnemyId);
+    } else {
+      // サンプル表示のままでは相手を保存しない（SPEC 71-62）。
+      // 保存済みの相手があれば消さずに残し、自分だけ更新する（page.tsx側も同じ扱い）。
+      setSavedMatchup((prev) =>
+        prev?.enemy
+          ? { ...prev, my: myChampId }
+          : { my: myChampId, enemy: '', lane: prev?.lane || 'JUNGLE', updatedAt: new Date().toISOString() }
+      );
+      onSelectMyChampion(myChampId, '');
+    }
   };
 
   const enemyProfile: EnemyJgProfile | undefined = JG_MATCHUP_PROFILES[selectedEnemyId];
@@ -153,6 +191,26 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
         </p>
       </div>
 
+      {/* SPEC 72-72: 保存済みの対面と、相手変更だけでは保存が変わらないことの明示 */}
+      <div className="px-3 py-2 rounded-xl bg-zinc-950/80 border border-zinc-800 text-[11px] leading-relaxed text-zinc-400">
+        {savedMatchup?.enemy ? (
+          <p>
+            保存済みの対面（試合前へ引き継ぎ中）:{' '}
+            <strong className="text-zinc-100">
+              {savedMatchup.my ? `${nameOf(savedMatchup.my)} vs ` : ''}{nameOf(savedMatchup.enemy)}
+            </strong>
+            。相手を変更しただけではこの保存は変わりません。下の候補の決定ボタンを押したときだけ上書きされます。
+            {hasChosenEnemy && selectedEnemyId !== savedMatchup.enemy && (
+              <span className="text-amber-300 font-bold"> 現在表示中の相手（{nameOf(selectedEnemyId)}）はまだ保存されていません。</span>
+            )}
+          </p>
+        ) : (
+          <p>
+            保存済みの対面はありません。相手を選んで候補の決定ボタンを押すと、その対面が保存されて試合前画面へ引き継がれます。相手を変更しただけでは保存されません。
+          </p>
+        )}
+      </div>
+
       {/* 敵JGアイコンクイックセレクター */}
       <div className="space-y-2">
         <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">主要JGからクイック選択:</span>
@@ -166,8 +224,10 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                 onClick={() => chooseEnemy(e.id)}
                 aria-pressed={isSelected && hasChosenEnemy}
                 className={`flex items-center gap-2 px-3 min-h-[40px] rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  isSelected
+                  isSelected && hasChosenEnemy
                     ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30 ring-2 ring-rose-400 scale-105'
+                    : isSelected
+                    ? 'bg-amber-500/10 text-amber-200 border border-dashed border-amber-500/60'
                     : 'bg-zinc-800/80 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700/50'
                 }`}
               >
@@ -180,6 +240,7 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                   }}
                 />
                 <span>{e.name}</span>
+                {isSelected && !hasChosenEnemy && <span className="text-[10px] font-black">サンプル</span>}
               </button>
             );
           })}
@@ -243,7 +304,7 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
           </h3>
           {/* SPEC 71-62: 引き継ぎの実態と表示を一致させる */}
           <p className="text-[11px] text-zinc-500 leading-relaxed">
-            カードを押すとそのキャラの詳細ガイドが開きます。相手を選んでから押した場合は、選んだ相手も試合前画面（プレゲーム）へ引き継がれます（詳細画面・AIコーチには相手は自動表示されません）。サンプル表示のまま押した場合は相手は引き継がれません。
+            カード本体を押しても選択されません（スクロール中の誤タップ防止）。各カード下部の決定ボタンを押すと、そのキャラの詳細ガイドが開きます。相手を選んでから押した場合はその対面が保存され、試合前画面（プレゲーム）へ引き継がれます（詳細画面・AIコーチには相手は自動表示されません）。サンプル表示のまま押した場合はサンプルの相手は保存されず、保存済みの相手があればそのまま残ります。
           </p>
         </div>
 
@@ -253,26 +314,25 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
             return (
               <div
                 key={advice.myChampId}
-                onClick={() => onSelectMyChampion(advice.myChampId, hasChosenEnemy ? selectedEnemyId : '')}
-                className={`group p-4 rounded-xl border transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
+                className={`p-4 rounded-xl border relative overflow-hidden flex flex-col justify-between ${
                   advice.rating === 'favored'
-                    ? 'bg-emerald-950/15 border-emerald-800/40 hover:border-emerald-500/80 hover:bg-emerald-950/30'
+                    ? 'bg-emerald-950/15 border-emerald-800/40'
                     : advice.rating === 'even'
-                    ? 'bg-amber-950/15 border-amber-800/40 hover:border-amber-500/80 hover:bg-amber-950/30'
-                    : 'bg-rose-950/15 border-rose-800/40 hover:border-rose-500/80 hover:bg-rose-950/30'
+                    ? 'bg-amber-950/15 border-amber-800/40'
+                    : 'bg-rose-950/15 border-rose-800/40'
                 }`}
               >
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <img
                         src={getChampIcon(advice.myChampId)}
                         alt={advice.myChampName}
-                        className="w-9 h-9 rounded-xl border border-zinc-700 object-cover group-hover:scale-105 transition"
+                        className="w-9 h-9 rounded-xl border border-zinc-700 object-cover"
                       />
                       <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-black text-zinc-100 group-hover:text-amber-300 transition">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-black text-zinc-100">
                             {advice.myChampName}
                           </span>
                           {isFav && (
@@ -288,7 +348,7 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                   </div>
 
                   {/* 一言要約 */}
-                  <div className="text-xs font-bold text-zinc-200 group-hover:text-white transition">
+                  <div className="text-xs font-bold text-zinc-200">
                     『{advice.headline}』
                   </div>
 
@@ -299,13 +359,30 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-3 pt-2 border-t border-zinc-800/60 flex items-center justify-between text-[11px]">
+                <div className="mt-3 pt-2 border-t border-zinc-800/60 text-[11px]">
                   <span className="text-zinc-500">
                     有利スパイク: <strong className="text-zinc-300">{advice.powerSpikeAdvantage.toUpperCase()}</strong>
                   </span>
-                  <span className="text-amber-400 font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                    ガイドを見る <ArrowRight className="w-3 h-3" />
-                  </span>
+                  {/* SPEC 72-72: 選択・保存はこの決定ボタンだけ。押すと何が保存されるか文言で示す */}
+                  <button
+                    type="button"
+                    onClick={() => selectCandidate(advice.myChampId)}
+                    aria-label={
+                      hasChosenEnemy
+                        ? `${advice.myChampName} vs ${enemyProfile?.name || selectedEnemyId} の対面を保存してガイドを見る`
+                        : `${advice.myChampName}のガイドを見る（サンプルの相手は保存しません）`
+                    }
+                    className="mt-2 w-full min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+                  >
+                    <span>
+                      {hasChosenEnemy
+                        ? `この対面（${advice.myChampName} vs ${enemyProfile?.name || selectedEnemyId}）を保存してガイドを見る`
+                        : savedMatchup?.enemy
+                        ? 'ガイドを見る（保存済みの相手はそのまま）'
+                        : 'ガイドを見る（相手は保存しません）'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
                 </div>
               </div>
             );
