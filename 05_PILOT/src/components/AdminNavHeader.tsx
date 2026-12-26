@@ -82,8 +82,8 @@ const ADMIN_GUIDES: Record<string, { purpose: string; items: PageGuideItem[]; te
   '/admin/dict-maintenance': {
     purpose: 'キャラごとの教本（対策のまとめ）を直接書き換える画面です。',
     items: [
-      { label: '左のキャラ一覧', desc: '直したいキャラを選びます' },
-      { label: '右の編集欄', desc: '教本の本文や担当レーンを直して保存します' },
+      { label: 'キャラ一覧', desc: '直したいキャラを選びます（スマホでは上の「チャンピオンを変更」を開きます）' },
+      { label: '編集欄', desc: '教本の本文や担当レーンを直して保存します' },
     ],
     terms: [
       { term: '教本', meaning: 'キャラごとの対策をまとめた文章。辞典の「実戦メモ」に表示されます' },
@@ -95,10 +95,21 @@ interface AdminNavHeaderProps {
   title?: string;
   subtitle?: string;
   action?: React.ReactNode;
+  // SPEC 70-279: 未保存変更がある画面が、ナビ移動の前に確認を挟むための任意コールバック。
+  // false を返すと移動を止める。渡さない画面の挙動は従来どおり。
+  onNavigate?: (href: string, name: string) => boolean;
 }
 
-export default function AdminNavHeader({ title, subtitle, action }: AdminNavHeaderProps) {
+export default function AdminNavHeader({ title, subtitle, action, onNavigate }: AdminNavHeaderProps) {
   const pathname = usePathname();
+
+  const handleNavClick = (href: string, name: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // 新しいタブで開く操作（修飾キー付き・中クリック）は今の画面が残るので確認しない
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (onNavigate && !onNavigate(href, name)) {
+      e.preventDefault();
+    }
+  };
 
   return (
     <div className="mb-6 space-y-4">
@@ -108,6 +119,7 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
         <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           <Link
             href="/"
+            onClick={handleNavClick('/', '辞典')}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-zinc-950/80 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-bold transition border border-zinc-800 shrink-0"
             title="チャンピオン辞典へ戻る"
           >
@@ -127,6 +139,7 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  onClick={handleNavClick(tab.href, tab.name)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
@@ -150,6 +163,7 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  onClick={handleNavClick(tab.href, tab.name)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
@@ -173,6 +187,7 @@ export default function AdminNavHeader({ title, subtitle, action }: AdminNavHead
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  onClick={handleNavClick(tab.href, tab.name)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                     isActive
                       ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'

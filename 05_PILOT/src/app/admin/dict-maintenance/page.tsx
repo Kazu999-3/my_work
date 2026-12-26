@@ -8,7 +8,7 @@ import { getChampIcon } from "@/lib/ddragonClient";
 import AdminNavHeader from "@/components/AdminNavHeader";
 import {
   ArrowLeft, Search, Save, RotateCcw, Sparkles, Check, AlertTriangle,
-  Layers, BookOpen, Crown, Wrench, ExternalLink, History, Clock, Trash2, Edit3
+  Layers, BookOpen, Crown, Wrench, ExternalLink, History, Clock, Trash2, Edit3, ChevronDown
 } from "lucide-react";
 
 interface ChampionSummary {
@@ -72,6 +72,8 @@ function DictMaintenanceContent() {
 
   // プレビュー切り替え
   const [activeTab, setActiveTab] = useState<"global" | "roles" | "facts" | "history">("global");
+  // SPEC 70-277: スマホ幅ではチャンピオン選択を開閉式にし、既定で閉じて編集欄を先に出す
+  const [champListOpen, setChampListOpen] = useState(false);
 
   // チャンピオン一覧
   const champions = useMemo(() => championsSummary as ChampionSummary[], []);
@@ -256,6 +258,21 @@ function DictMaintenanceContent() {
   // 統合マスター教本の保存
   const handleSaveGlobalGuide = async () => {
     if (!canSave) return;
+    // SPEC 70-274: 空（空白のみ含む）の保存で既存の教本を誤って消さないよう強く確認する。
+    // サーバー側は空保存を許可し、消える前の本文は改定履歴に退避されるため、
+    // 意図して空にする逃げ道は残し、確認で明示する形にした。
+    const savedStrategy = savedGlobal?.strategy ?? "";
+    if (globalStrategy.trim() === "" && savedStrategy.trim() !== "") {
+      const emptyKind = globalStrategy === "" ? "空です" : "空白だけです";
+      if (
+        !confirm(
+          `⚠️ ${currentChamp.jpName} の教本本文が${emptyKind}。\n\n` +
+            `このまま保存すると、今保存されている教本（${savedStrategy.length.toLocaleString()}文字）は消えて、空の教本になります。\n` +
+            `消えた内容は「改定履歴」タブから戻せます（履歴は直近10件まで表示されます）。\n\n` +
+            `本当に空のまま保存しますか？`
+        )
+      ) return;
+    }
     // タイトルが空のときサーバー側で付く既定名に合わせる
     const titleToSave = globalTitle || `${currentChamp.id} 基本戦略・トレンド`;
     const strategyToSave = globalStrategy;
@@ -336,13 +353,38 @@ function DictMaintenanceContent() {
   };
 
   // ロールバック
-  const handleRollback = async (revId: number) => {
+  // SPEC 70-276: 復元先（チャンピオン・日時・版の要約）と未保存変更の扱いを確認文に入れる。
+  // 復元されるのは履歴の before_text、つまり「その保存で上書きされる前の内容」。
+  const handleRollback = async (rev: any) => {
     if (!canSave) return;
+    const revId = rev.id;
+    const restoreText: string = rev.before_text || "";
+    if (!restoreText) {
+      showError("この履歴には戻せる本文がありません（初回保存の記録のため）。別の履歴を選んでください。");
+      return;
+    }
+    const revDate = new Date(rev.created_at);
+    const revDateLabel = Number.isNaN(revDate.getTime())
+      ? "日時不明"
+      : revDate.toLocaleString("ja-JP");
+    const head = restoreText.replace(/\s+/g, " ").trim().slice(0, 60);
+    const otherDirtyLabels = [
+      rolesDirty ? "所属レーン" : null,
+      factsDirty ? "強み・弱み・BAN" : null,
+    ].filter((x): x is string => x !== null);
     if (
       !confirm(
-        globalDirty
-          ? "統合マスター教本に未保存の変更があります。過去バージョンに復元すると、その未保存の変更は上書きされて消えます。復元しますか？（ほかのタブの未保存変更は残ります）"
-          : "過去バージョンに復元しますか？（統合マスター教本の現在の内容は上書きされます。ほかのタブの未保存変更は残ります）"
+        `${currentChamp.jpName} の教本を、過去の版に戻しますか？\n\n` +
+          `戻す先: ${revDateLabel} の保存（${rev.source_title || "手動編集"}）で上書きされる前の内容\n` +
+          `版の内容: ${restoreText.length.toLocaleString()}文字\n` +
+          `冒頭: 「${head}${restoreText.length > 60 ? "…" : ""}」\n\n` +
+          `・今保存されている教本は上書きされます（この復元操作では、今の内容は改定履歴に残りません）\n` +
+          (globalDirty
+            ? `・教本タブの未保存の変更（タイトル・本文）は消えます\n`
+            : `・教本タブに未保存の変更はありません\n`) +
+          (otherDirtyLabels.length > 0
+            ? `・ほかのタブの未保存変更（${otherDirtyLabels.join("、")}）は残ります`
+            : `・ほかのタブに未保存の変更はありません`)
       )
     ) return;
     try {
@@ -379,6 +421,14 @@ function DictMaintenanceContent() {
     <div className="min-h-screen bg-[#0a0a0c] text-zinc-100 flex flex-col font-sans">
       <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 pb-0">
         <AdminNavHeader
+          onNavigate={(href, name) => {
+            // SPEC 70-279: 管理ナビから他画面へ移動するときも、他の離脱経路と同じ未保存確認を出す。
+            // この画面自身へのリンクは編集内容が残るため確認しない。
+            if (!isDirty || href === "/admin/dict-maintenance") return true;
+            return confirm(
+              `未保存の変更があります（${dirtySummary}）。保存せずに「${name}」へ移動しますか？（編集内容は破棄されます）`
+            );
+          }}
           title="チャンピオン教本の編集"
           subtitle="全173体のチャンピオン教本の編集・所属レーン設定・基本情報の直接修正を管理します。本文はMarkdown（見出しや箇条書きを使える書き方）で書けます。"
           action={
@@ -400,8 +450,37 @@ function DictMaintenanceContent() {
 
       {/* メインレイアウト */}
       <div className="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto p-3 sm:p-5 pt-2 gap-4">
-        {/* 左サイドバー: チャンピオン選択 */}
-        <div className="w-full md:w-64 bg-[#121216] border border-zinc-800 rounded-2xl p-4 flex flex-col shrink-0 h-[300px] md:h-[calc(100vh-100px)] sticky top-16">
+        {/* 左サイドバー: チャンピオン選択（スマホ幅では開閉式・既定で閉じ、編集欄を先に出す） */}
+        <div className="w-full md:w-64 bg-[#121216] border border-zinc-800 rounded-2xl p-4 flex flex-col shrink-0 md:h-[calc(100vh-100px)] md:sticky md:top-16">
+          <button
+            type="button"
+            onClick={() => setChampListOpen((prev) => !prev)}
+            aria-expanded={champListOpen}
+            className="md:hidden w-full flex items-center gap-3 text-left cursor-pointer min-h-[44px]"
+          >
+            <img
+              src={getChampIcon(currentChamp.id)}
+              alt=""
+              className="w-8 h-8 rounded-lg object-cover shrink-0 border border-amber-500/40"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-zinc-500 font-bold">編集中のチャンピオン</span>
+              <span className="block text-sm font-black text-zinc-100 truncate">
+                {currentChamp.jpName}（{currentChamp.id}）
+              </span>
+            </span>
+            <span className="shrink-0 flex items-center gap-1 text-sm font-bold text-amber-300">
+              {champListOpen ? "閉じる" : "チャンピオンを変更"}
+              <ChevronDown
+                size={16}
+                className={`transition-transform ${champListOpen ? "rotate-180" : ""}`}
+              />
+            </span>
+          </button>
+
+          <div
+            className={`${champListOpen ? "flex" : "hidden"} md:flex flex-col h-[300px] shrink-0 md:h-auto md:flex-1 md:min-h-0 mt-3 md:mt-0`}
+          >
           <div className="relative mb-2">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
             <input
@@ -413,14 +492,17 @@ function DictMaintenanceContent() {
             />
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
             {filteredChamps.map((c) => {
               const isSelected = c.id.toLowerCase() === currentChamp.id.toLowerCase();
               return (
                 <button
                   key={c.id}
                   onClick={() => {
-                    if (c.id.toLowerCase() === currentChamp.id.toLowerCase()) return;
+                    if (c.id.toLowerCase() === currentChamp.id.toLowerCase()) {
+                      setChampListOpen(false);
+                      return;
+                    }
                     if (
                       isDirty &&
                       !confirm(`未保存の変更があります（${dirtySummary}）。保存せずに ${c.jpName} へ切り替えますか？（現在の編集内容は破棄されます）`)
@@ -428,6 +510,7 @@ function DictMaintenanceContent() {
                       return;
                     }
                     setSelectedChampId(c.id);
+                    setChampListOpen(false);
                     router.push(`/admin/dict-maintenance?c=${encodeURIComponent(c.id)}`);
                   }}
                   className={`w-full p-2 rounded-xl flex items-center gap-3 text-left transition cursor-pointer ${
@@ -449,10 +532,11 @@ function DictMaintenanceContent() {
               );
             })}
           </div>
+          </div>
         </div>
 
         {/* 右メインエリア: 編集フォーム */}
-        <div className="flex-1 bg-[#121216] border border-zinc-800 rounded-2xl p-4 sm:p-6 flex flex-col space-y-5">
+        <div className="flex-1 min-w-0 bg-[#121216] border border-zinc-800 rounded-2xl p-4 sm:p-6 flex flex-col space-y-5">
           {/* 選択中チャンプの概要ヘッダー */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
             <div className="flex items-center gap-3">
@@ -687,6 +771,11 @@ function DictMaintenanceContent() {
                   className="w-full p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 font-mono leading-relaxed focus:outline-none focus:border-amber-500/50 resize-y"
                   placeholder="統合された戦術ガイドの全文を入力..."
                 />
+                {globalStrategy.trim() === "" && (savedGlobal?.strategy ?? "").trim() !== "" && (
+                  <p className="mt-2 text-sm font-bold text-amber-300">
+                    ⚠️ 本文が空です。このまま保存すると、今保存されている教本（{(savedGlobal?.strategy ?? "").length.toLocaleString()}文字）が消えます。保存時に確認が出ます。
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -866,7 +955,7 @@ function DictMaintenanceContent() {
                       </div>
 
                       <button
-                        onClick={() => handleRollback(rev.id)}
+                        onClick={() => handleRollback(rev)}
                         className="px-3 py-2.5.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold border border-zinc-700 transition flex items-center gap-2 shrink-0 self-start sm:self-auto cursor-pointer min-h-[44px]"
                         title="この更新前の内容に戻す"
                       >

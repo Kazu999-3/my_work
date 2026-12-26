@@ -35,6 +35,9 @@ export default function OnboardingWizardModal({
   const [recentChamps, setRecentChamps] = useState<string[]>([]);
   const [detectingChamps, setDetectingChamps] = useState(false);
   const [saving, setSaving] = useState(false);
+  // SPEC 70-38: 保存失敗をモーダル内に残し、同じ保存を再試行できるようにする
+  const [saveError, setSaveError] = useState('');
+  const [pendingRetry, setPendingRetry] = useState<'skip' | 'finish' | 'finish-pregame' | null>(null);
 
   useEffect(() => {
     if (profile.riotId) setRiotIdInput(profile.riotId);
@@ -52,9 +55,48 @@ export default function OnboardingWizardModal({
     if (onCloseForce) onCloseForce();
   };
 
+  // SPEC 70-35: ✕（closeAll）は何も保存せず閉じるだけ。未設定なら次回また自動表示される。
+  // スキップは onboardedAt だけを保存し、次回から自動表示しない。どちらも保存済み設定は消さない。
+  // SPEC 70-38: saveProfile は失敗しても例外を投げないため、保存後にサーバー側を読み戻して
+  // 期待した値が入っているか確認する。確認できなければ閉じずに失敗を表示する（保存先・保存値は従来どおり）。
+  const saveAndVerify = async (patch: {
+    riotId?: string;
+    mainRole?: PilotMainRole;
+    poolMode?: 'favorites' | 'default';
+    onboardedAt: string;
+  }): Promise<boolean> => {
+    await saveProfile(patch);
+    try {
+      const res = await fetch('/api/pilot/settings', { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return false;
+      const json = await res.json().catch(() => null);
+      const saved = json?.success ? json.profile : null;
+      if (!saved) return false;
+      if (saved.onboardedAt !== patch.onboardedAt) return false;
+      if (patch.riotId !== undefined && saved.riotId !== patch.riotId) return false;
+      if (patch.mainRole !== undefined && saved.mainRole !== patch.mainRole) return false;
+      if (patch.poolMode !== undefined && saved.poolMode !== patch.poolMode) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const handleSkip = async () => {
-    await saveProfile({ onboardedAt: new Date().toISOString() });
-    closeAll();
+    setSaving(true);
+    setSaveError('');
+    try {
+      const ok = await saveAndVerify({ onboardedAt: new Date().toISOString() });
+      if (!ok) {
+        setSaveError('サーバーへの保存を確認できませんでした。入力内容はこの画面に残っています。通信を確認して、もう一度お試しください。');
+        setPendingRetry('skip');
+        return;
+      }
+      setPendingRetry(null);
+      closeAll();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleStep1Next = async (e: React.FormEvent) => {
@@ -95,14 +137,22 @@ export default function OnboardingWizardModal({
 
   const handleFinish = async (goPregame: boolean) => {
     setSaving(true);
+    setSaveError('');
     try {
       const norm = normalizeRiotIdString(riotIdInput) || profile.riotId;
-      await saveProfile({
+      const ok = await saveAndVerify({
         riotId: norm,
         mainRole,
         poolMode: favorites.length > 0 ? 'favorites' : 'default',
         onboardedAt: new Date().toISOString(),
       });
+      if (!ok) {
+        // SPEC 70-38: 保存を確認できないときは閉じず・進まず、失敗を表示して再試行できるようにする
+        setSaveError('サーバーへの保存を確認できませんでした。入力内容はこの画面に残っています。通信を確認して、もう一度お試しください。');
+        setPendingRetry(goPregame ? 'finish-pregame' : 'finish');
+        return;
+      }
+      setPendingRetry(null);
       closeAll();
       if (goPregame) {
         const firstChamp = favorites[0] || recentChamps[0] || '';
@@ -113,9 +163,16 @@ export default function OnboardingWizardModal({
     }
   };
 
+  const handleRetrySave = () => {
+    if (pendingRetry === 'skip') void handleSkip();
+    else if (pendingRetry === 'finish') void handleFinish(false);
+    else if (pendingRetry === 'finish-pregame') void handleFinish(true);
+  };
+
   return (
     <div className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-3xl bg-zinc-900 border border-amber-500/40 shadow-2xl overflow-hidden">
+      {/* SPEC 70-38: 高さ上限は全ステップ共通。dvh でスマホのアドレスバー分も含めて画面内に収める */}
+      <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-zinc-900 border border-amber-500/40 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 shrink-0 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/70">
           <div className="flex items-center gap-2">
             <Crown className="w-5 h-5 text-amber-400" />
@@ -126,15 +183,18 @@ export default function OnboardingWizardModal({
             <button
               type="button"
               onClick={closeAll}
-              className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
-              aria-label="閉じる"
+              disabled={saving}
+              className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="保存せずに閉じる"
+              title="保存せずに閉じる（未設定の場合は次回また表示されます）"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="p-5 space-y-5 overflow-y-auto">
+        {/* 全ステップ共通の内部スクロール領域。min-h-0 がないと flex 子が縮まず上限を超える */}
+        <div className="p-5 space-y-5 overflow-y-auto min-h-0 flex-1">
           {step === 1 && (
             <form onSubmit={handleStep1Next} className="space-y-4">
               <div className="space-y-1">
@@ -178,22 +238,31 @@ export default function OnboardingWizardModal({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <button
                   type="button"
                   onClick={handleSkip}
-                  className="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer"
+                  disabled={saving}
+                  className="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  あとで設定してスキップ
+                  {saving ? '保存中…' : 'あとで設定してスキップ'}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  disabled={saving}
+                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span>次へ（マイプール選択）</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
+              {/* SPEC 70-35: ✕とスキップの違いを実態どおり明記する */}
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                右上の✕で閉じると何も保存されず、未設定の場合は次に開いたときにまた表示されます。
+                「あとで設定してスキップ」を押すと「設定済み」として保存され、次回から自動では表示されません
+                （あとで「その他」→「初期設定・Riot ID設定」から開けます）。
+                どちらも、入力途中の内容は保存されず、保存済みの設定が消えることはありません。
+              </p>
             </form>
           )}
 
@@ -305,14 +374,14 @@ export default function OnboardingWizardModal({
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleFinish(false)}
-                  className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  保存して閉じる
+                  {saving ? '保存中…' : '保存して閉じる'}
                 </button>
                 <button
                   type="button"
@@ -327,6 +396,21 @@ export default function OnboardingWizardModal({
             </div>
           )}
         </div>
+
+        {/* SPEC 70-38: 保存失敗はスクロール位置によらず見えるよう固定領域に出し、閉じるまで残す */}
+        {saveError && (
+          <div role="alert" className="shrink-0 border-t border-rose-500/40 bg-rose-950/60 px-5 py-3 flex flex-wrap items-center gap-2">
+            <p className="flex-1 min-w-[200px] text-xs font-bold leading-relaxed text-rose-200">{saveError}</p>
+            <button
+              type="button"
+              onClick={handleRetrySave}
+              disabled={saving}
+              className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? '保存中…' : 'もう一度保存する'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

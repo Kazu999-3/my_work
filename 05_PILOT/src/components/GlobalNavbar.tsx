@@ -127,7 +127,8 @@ export default function GlobalNavbar() {
     <>
       {/* 👑 トップ固定グローバルメニューバー */}
       <header className="sticky top-0 z-50 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/80 px-3 sm:px-4 py-2">
-        {/* 狭い画面では右端アクション（文字ラベル付き）が2段目へ回る */}
+        {/* SPEC 70-20: スマホ幅は1段に収める（状態バッジ・取り込みは「その他」ドロワーへ）。
+            極端に狭い幅では横スクロールを出さないよう折り返し自体は残す */}
         <div className="mx-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 sm:gap-x-4">
           {/* ロゴ */}
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
@@ -137,7 +138,8 @@ export default function GlobalNavbar() {
             <div className="flex items-center gap-1.5">
               <span className="font-black text-sm tracking-wide text-white">KTM PILOT</span>
               {activeOtherItem && (
-                <span className="md:hidden px-1.5 py-0.5 rounded bg-zinc-800 text-amber-300 text-[10px] font-bold border border-zinc-700 truncate max-w-[110px]">
+                // スマホ幅では1段に収めるため現在画面チップは出さない（下部ナビの「その他」点灯で示す）
+                <span className="hidden sm:inline-block md:hidden px-1.5 py-0.5 rounded bg-zinc-800 text-amber-300 text-[10px] font-bold border border-zinc-700 truncate max-w-[110px]">
                   {activeOtherItem.shortName}
                 </span>
               )}
@@ -291,47 +293,52 @@ export default function GlobalNavbar() {
             </div>
           </nav>
 
-          {/* 右端アクション（ログイン状態 ＋ クイックジャンプ ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
-          {/* スマホ幅では合計が画面幅を超えるため折り返し可能にし、ラベルは sm 以上で表示（2026-12-25 横スクロール対策） */}
+          {/* 右端アクション（ログイン状態 ＋ 検索 ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
+          {/* SPEC 70-20: スマホ幅では稼働バッジ・取り込みを「その他」ドロワーへ移し、
+              検索の文字ラベルは残したままヘッダーを1段に収める。PC幅（md以上）は従来どおり */}
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full ml-auto">
             {/* ログイン状態: 緑ドット＋Riot ID。クリックで初期設定（プロフィール変更） */}
             <button
               type="button"
               onClick={() => setIsOnboardingOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/40 text-emerald-200 text-xs font-bold border border-emerald-500/40 cursor-pointer transition whitespace-nowrap"
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/40 text-emerald-200 text-xs font-bold border border-emerald-500/40 cursor-pointer transition whitespace-nowrap"
               title={loginStatusTitle}
               aria-label={loginStatusTitle}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <UserCheck className="hidden sm:block w-3.5 h-3.5 shrink-0" />
               <span className="hidden lg:inline">ログイン中</span>
-              <span className="max-w-[72px] sm:max-w-[110px] truncate text-emerald-100">
+              <span className="max-w-[56px] sm:max-w-[110px] truncate text-emerald-100">
                 {profileLoaded ? (riotId ? <><span className="lg:hidden">{riotName}</span><span className="hidden lg:inline">{riotId}</span></> : 'Riot ID未設定') : '確認中…'}
               </span>
             </button>
             <button
               type="button"
               onClick={() => setIsQuickJumpOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
               title="チャンピオン・対面へ0msジャンプ (Ctrl+K)"
               aria-label="検索（チャンピオン・対面へジャンプ）"
             >
               <Search className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">検索</span>
+              <span>検索</span>
               <span className="hidden xl:inline text-[11px] text-zinc-400 font-mono">Ctrl+K</span>
             </button>
-            <SystemStatusBadge />
+            {/* 稼働バッジはスマホ幅では「その他」ドロワー内に出す */}
+            <div className="hidden md:block">
+              <SystemStatusBadge />
+            </div>
             <NotificationBell />
+            {/* 取り込みはスマホ幅では「その他」ドロワー内に出す */}
             <button
               type="button"
               onClick={() => setIsIngestModalOpen(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
+              className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
               title="URLやメモから攻略メモの保管庫へ記事・動画を取り込む"
               aria-label="記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden lg:inline">記事・動画を取り込む</span>
-              <span className="hidden sm:inline lg:hidden">取り込む</span>
+              <span className="lg:hidden">取り込む</span>
             </button>
           </div>
         </div>
@@ -339,7 +346,7 @@ export default function GlobalNavbar() {
 
       {/* 📱 スマホ用「その他」ドロワーメニュー */}
       {isOtherDrawerOpen && (
-        <div className="md:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-28 px-4 pb-24 space-y-4 overflow-y-auto">
+        <div className="md:hidden fixed inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl pt-20 px-4 pb-24 space-y-4 overflow-y-auto">
           <div className="flex items-center justify-between px-1">
             <span className="text-sm font-black text-white">その他の画面</span>
             <button
@@ -367,6 +374,29 @@ export default function GlobalNavbar() {
                   : '表示プロフィール: Riot ID 未設定（下の初期設定から登録）'
                 : '表示プロフィールを確認中…'}
             </span>
+          </div>
+
+          {/* SPEC 70-20: スマホ幅でヘッダーから移した稼働状態と取り込み */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-extrabold text-zinc-400 px-2 tracking-wider">稼働状態と取り込み</div>
+            <SystemStatusBadge showLabels />
+            <button
+              type="button"
+              onClick={() => {
+                setIsOtherDrawerOpen(false);
+                setIsIngestModalOpen(true);
+              }}
+              className="w-full flex items-center justify-between p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Plus className="w-4 h-4 shrink-0" />
+                <div className="text-left min-w-0">
+                  <div className="text-xs font-bold">記事・動画を取り込む</div>
+                  <div className="text-[10px] text-zinc-400">URLやメモから攻略メモの保管庫へ取り込む</div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+            </button>
           </div>
 
           <div className="rounded-2xl border-l-2 border-amber-500/60 pl-2">

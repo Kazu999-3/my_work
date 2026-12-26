@@ -364,8 +364,9 @@ export default function NotificationBell() {
       </button>
 
       {/* 📋 通知一覧ドロップダウンパネル */}
+      {/* SPEC 70-20: スマホ幅ではベルがヘッダー右端になるため、右端基準で開いて画面外へ出さない */}
       {isOpen && (
-        <div className="absolute -right-12 sm:right-0 top-full mt-2 w-[calc(100vw-24px)] max-w-[360px] sm:max-w-md max-h-[82vh] rounded-2xl bg-[#141418] border border-zinc-700/80 shadow-2xl flex flex-col z-50 animate-in fade-in duration-150 backdrop-blur-md overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-[calc(100vw-24px)] max-w-[360px] sm:max-w-md max-h-[82vh] rounded-2xl bg-[#141418] border border-zinc-700/80 shadow-2xl flex flex-col z-50 animate-in fade-in duration-150 backdrop-blur-md overflow-hidden">
           {/* パネルヘッダー */}
           <div className="p-3.5 border-b border-zinc-800 bg-zinc-900/60 flex items-center justify-between">
             <div className="flex items-center gap-2">

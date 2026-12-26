@@ -25,7 +25,8 @@ function measuredLabel(name: string, entry: { active: boolean; lastSeenSec: numb
   return `${name}: ${entry.active ? '応答あり' : '応答なし'}・最終応答${formatSec(entry.lastSeenSec)}`;
 }
 
-export default function SystemStatusBadge() {
+// SPEC 70-20: showLabels はスマホの「その他」ドロワー用。アイコンだけにせず状態文を常時表示する
+export default function SystemStatusBadge({ showLabels = false }: { showLabels?: boolean }) {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [openModal, setOpenModal] = useState<'hud' | 'worker' | null>(null);
   const [loading, setLoading] = useState(false);
@@ -68,13 +69,13 @@ export default function SystemStatusBadge() {
   const workerActive = status?.worker?.active ?? false;
 
   return (
-    <div className="flex items-center gap-1.5 shrink-0" ref={containerRef}>
+    <div className={`flex items-center gap-1.5 shrink-0 ${showLabels ? 'w-full' : ''}`} ref={containerRef}>
       {/* 🎮 1. HUDオーバーレイ 独立バッジ */}
-      <div className="relative">
+      <div className={`relative ${showLabels ? 'flex-1 min-w-0' : ''}`}>
         <button
           type="button"
           onClick={() => setOpenModal(openModal === 'hud' ? null : 'hud')}
-          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${
+          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${showLabels ? 'w-full' : ''} ${
             hudActive
               ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
@@ -94,15 +95,22 @@ export default function SystemStatusBadge() {
             )}
           </span>
 
-          <Gamepad2 size={13} className={hudActive ? 'text-emerald-400' : 'text-zinc-500'} />
-          {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策） */}
-          <span className="hidden sm:inline xl:hidden">HUD</span>
-          <span className="hidden xl:inline">{!status ? 'HUD' : measuredLabel('HUD', status.hud)}</span>
+          <Gamepad2 size={13} className={`shrink-0 ${hudActive ? 'text-emerald-400' : 'text-zinc-500'}`} />
+          {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策）。
+              ドロワー内（showLabels）では状態文を常時表示する */}
+          {showLabels ? (
+            <span className="text-left leading-tight">{measuredLabel('HUD', status?.hud)}</span>
+          ) : (
+            <>
+              <span className="hidden sm:inline xl:hidden">HUD</span>
+              <span className="hidden xl:inline">{!status ? 'HUD' : measuredLabel('HUD', status.hud)}</span>
+            </>
+          )}
         </button>
 
-        {/* HUD 詳細ポップオーバー */}
+        {/* HUD 詳細ポップオーバー（ドロワー内では左端基準にして画面外へ出さない） */}
         {openModal === 'hud' && (
-          <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-zinc-900/95 border border-zinc-800 p-3 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-100 text-xs space-y-2.5">
+          <div className={`absolute ${showLabels ? 'left-0' : 'right-0'} mt-2 w-56 max-w-[calc(100vw-32px)] rounded-2xl bg-zinc-900/95 border border-zinc-800 p-3 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-100 text-xs space-y-2.5`}>
             <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
               <span className="font-extrabold text-[11px] text-zinc-300 flex items-center gap-1.5">
                 <Gamepad2 size={14} className="text-emerald-400" />
@@ -140,11 +148,11 @@ export default function SystemStatusBadge() {
       </div>
 
       {/* 🎥 2. 動画解析ワーカー 独立バッジ */}
-      <div className="relative">
+      <div className={`relative ${showLabels ? 'flex-1 min-w-0' : ''}`}>
         <button
           type="button"
           onClick={() => setOpenModal(openModal === 'worker' ? null : 'worker')}
-          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${
+          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer shadow-sm ${showLabels ? 'w-full' : ''} ${
             workerActive
               ? 'bg-purple-950/40 border-purple-500/50 text-purple-300 hover:bg-purple-900/50'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
@@ -164,15 +172,22 @@ export default function SystemStatusBadge() {
             )}
           </span>
 
-          <Video size={13} className={workerActive ? 'text-purple-400' : 'text-zinc-500'} />
-          {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策） */}
-          <span className="hidden sm:inline xl:hidden">解析</span>
-          <span className="hidden xl:inline">{!status ? '解析' : measuredLabel('動画解析', status.worker)}</span>
+          <Video size={13} className={`shrink-0 ${workerActive ? 'text-purple-400' : 'text-zinc-500'}`} />
+          {/* 短縮ラベルは sm 以上、広い画面では状態まで出す（スマホ幅の横スクロール対策）。
+              ドロワー内（showLabels）では状態文を常時表示する */}
+          {showLabels ? (
+            <span className="text-left leading-tight">{measuredLabel('動画解析', status?.worker)}</span>
+          ) : (
+            <>
+              <span className="hidden sm:inline xl:hidden">解析</span>
+              <span className="hidden xl:inline">{!status ? '解析' : measuredLabel('動画解析', status.worker)}</span>
+            </>
+          )}
         </button>
 
         {/* 動画解析 詳細ポップオーバー */}
         {openModal === 'worker' && (
-          <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-zinc-900/95 border border-zinc-800 p-3 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-100 text-xs space-y-2.5">
+          <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-32px)] rounded-2xl bg-zinc-900/95 border border-zinc-800 p-3 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-100 text-xs space-y-2.5">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
               <span className="font-extrabold text-[11px] text-zinc-300 flex items-center gap-1.5">
                 <Video size={14} className="text-purple-400" />
