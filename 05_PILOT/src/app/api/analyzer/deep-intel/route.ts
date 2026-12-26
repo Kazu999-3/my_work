@@ -451,7 +451,7 @@ export async function POST(request: NextRequest) {
 ※平均は ${targetTier} のプレイヤー本人の直近ランクソロ ${gap.benchmark.sampleCount}試合（直近30日）の実測値です${gap.lowSample ? '（試合数が少ないため参考値）' : ''}。
 ・平均デス: 実測 ${avgDeaths}（${targetTier}平均 ${gap.benchmark.avgDeaths}）
 ・分間CS: 実測 ${avgCsPerMin}（${targetTier}平均 ${gap.benchmark.csPerMin}）${isSupportRole ? ' ※サポートは低CSが通常' : ''}
-・キル関与率（試合全体）: 実測 ${avgKpPercent}%（${targetTier}平均 ${gap.benchmark.killParticipation}%）
+・キル関与率（試合全体）: 実測 ${avgKpPercent}%（${targetTier}平均 ${Math.round(gap.benchmark.killParticipation)}%）
 ・分間視界スコア: 実測 ${avgVisionPerMin}（${targetTier}平均 ${gap.benchmark.visionScorePerMin}）
 ・平均以上の項目: ${gap.passedCount}/${gap.totalCount}`
       : `【プレイヤー実測スタッツ】（${targetTier} の実測平均はまだ収集中のため比較値はありません。目標ランクの水準に達している・いないとは断定しないこと）

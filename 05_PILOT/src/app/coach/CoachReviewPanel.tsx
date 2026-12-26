@@ -22,6 +22,13 @@ import type { MatchClassificationBadgeInfo } from '@/lib/matchClassification';
 //         （Geminiの日次クォータは実際に枯渇するため、開くだけで消費させない）。
 // ============================================================
 
+// SPEC 67-6.1: 生の例外文（ブラウザの「Load failed」等）を画面に出さない。
+// サーバーが返した平易な日本語の文言だけを通し、それ以外は定型の案内に置き換える。
+const plainErrorMessage = (raw: unknown, fallback: string): string => {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  return text && /[ぁ-んァ-ヶ一-龠]/.test(text) ? text : fallback;
+};
+
 interface Analysis {
   matchId: string;
   queueId?: number;
@@ -99,23 +106,41 @@ export default function CoachReviewPanel({
   const loadHistory = useCallback(async () => {
     if (!summonerName || isSampleSummoner) { setLoading(false); setAnalyses([]); return; }
     setLoading(true); setError('');
-    try {
-      const res = await fetch('/api/coach/reviews', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'history', limit: 50, summoner: summonerName }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '取得に失敗しました');
-      const list: Analysis[] = data.analyses || [];
-      setAnalyses(list);
-      setExpanded(list.length > 0 ? new Set([list[0].matchId]) : new Set());
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
+    // SPEC 67-6.1: 履歴取得は読み取りのみのため、通信失敗（応答前に fetch が
+    // 失敗する「Load failed」等）は1回だけ自動で再試行する。それでも失敗したら
+    // 平易なエラー帯＋再試行ボタンを出し、生の例外文は表示しない。
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/api/coach/reviews', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'history', limit: 50, summoner: summonerName }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!data) throw new Error('サーバーから正常な応答がありませんでした。再試行してください。');
+        if (!res.ok) {
+          throw new Error(plainErrorMessage(data.error, '自動振り返りの取得に失敗しました。再試行してください。'));
+        }
+        const list: Analysis[] = data.analyses || [];
+        setAnalyses(list);
+        setExpanded(list.length > 0 ? new Set([list[0].matchId]) : new Set());
+        setLoading(false);
+        return;
+      } catch (e: any) {
+        const isNetworkFailure = e instanceof TypeError;
+        if (isNetworkFailure && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          continue;
+        }
+        setError(
+          isNetworkFailure
+            ? '通信に失敗しました。接続を確認して再試行してください。'
+            : plainErrorMessage(e?.message, '自動振り返りの取得に失敗しました。再試行してください。'),
+        );
+      }
     }
+    setLoading(false);
   }, [summonerName, isSampleSummoner]);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
@@ -142,9 +167,9 @@ export default function CoachReviewPanel({
           matchupMemo: text,
         }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || data.matchupSync?.message || 'メモの保存に失敗しました');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(plainErrorMessage(data?.error || data?.matchupSync?.message, 'メモの保存に失敗しました。再試行してください。'));
       }
       setMemoDrafts((prev) => ({ ...prev, [a.matchId]: '' }));
       setMemoFeedback((prev) => ({
@@ -158,7 +183,7 @@ export default function CoachReviewPanel({
     } catch (e: any) {
       setMemoFeedback((prev) => ({
         ...prev,
-        [a.matchId]: { ok: false, message: e.message || 'メモの保存に失敗しました' },
+        [a.matchId]: { ok: false, message: plainErrorMessage(e?.message, 'メモの保存に失敗しました。再試行してください。') },
       }));
     } finally {
       setMemoSaving((prev) => ({ ...prev, [a.matchId]: false }));
@@ -174,14 +199,15 @@ export default function CoachReviewPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'trends', summoner: summonerName, queueScope: scope }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '傾向分析に失敗しました');
-      if (!data.summary) throw new Error(data.message || '集計できるデータが足りません');
+      const data = await res.json().catch(() => null);
+      if (!data) throw new Error('サーバーから正常な応答がありませんでした。再試行してください。');
+      if (!res.ok) throw new Error(plainErrorMessage(data.error, '傾向分析に失敗しました。再試行してください。'));
+      if (!data.summary) throw new Error(plainErrorMessage(data.message, '集計できるデータが足りません'));
       setTrendSummary(data.summary);
       setTrendQueueScope(data.queueScope === 'normal' ? 'normal' : 'solo');
       setTrendBreakdown(data.classificationBreakdown || null);
     } catch (e: any) {
-      setTrendError(e.message);
+      setTrendError(plainErrorMessage(e?.message, '傾向分析に失敗しました。再試行してください。'));
     } finally {
       setTrendLoading(null);
     }
@@ -206,8 +232,9 @@ export default function CoachReviewPanel({
           match_id: a.matchId,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '再生成に失敗しました');
+      const data = await res.json().catch(() => null);
+      if (!data) throw new Error('サーバーから正常な応答がありませんでした。再試行してください。');
+      if (!res.ok) throw new Error(plainErrorMessage(data.error, '再生成に失敗しました。再試行してください。'));
       if (data.analysis) {
         setAnalyses((prev) =>
           prev.map((item) =>
@@ -220,7 +247,7 @@ export default function CoachReviewPanel({
     } catch (e: any) {
       setRegenError((prev) => ({
         ...prev,
-        [a.matchId]: e.message || '再生成に失敗しました',
+        [a.matchId]: plainErrorMessage(e?.message, '再生成に失敗しました。再試行してください。'),
       }));
     } finally {
       setRegenerating((prev) => ({ ...prev, [a.matchId]: false }));
@@ -310,7 +337,22 @@ export default function CoachReviewPanel({
       ) : loading ? (
         <div className="py-6 text-center text-xs text-zinc-500">読み込み中…</div>
       ) : error ? (
-        <p className="text-sm text-rose-400 dark:text-rose-400">❌ {error}</p>
+        <div
+          role="alert"
+          className="px-3 py-2.5 rounded-xl bg-rose-950/60 border border-rose-700/70 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"
+        >
+          <span className="text-rose-200">
+            <strong className="font-black">自動振り返りの取得に失敗しました。</strong>
+            {error}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadHistory()}
+            className="ml-auto px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/60 text-rose-200 font-black cursor-pointer shrink-0"
+          >
+            再試行
+          </button>
+        </div>
       ) : analyses.length === 0 ? (
         <p className="text-sm text-zinc-400 py-4">
           まだ自動振り返りがありません。ランク戦・ノーマル戦が終わると自動で生成されます。

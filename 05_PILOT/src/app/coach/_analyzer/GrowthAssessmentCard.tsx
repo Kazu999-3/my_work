@@ -82,12 +82,13 @@ export default function GrowthAssessmentCard({
                     </span>
                   </div>
 
+                  {/* SPEC 67-6.2: %指標は表示時に整数%へ丸める（数値・判定は無変更） */}
                   <div className="text-[11px] font-mono text-zinc-300">
-                    直近: <strong className="text-white">{m.recentMean !== null ? `${m.recentMean}${m.unit}` : '—'}</strong>
+                    直近: <strong className="text-white">{m.recentMean !== null ? `${m.unit === '%' ? Math.round(m.recentMean) : m.recentMean}${m.unit}` : '—'}</strong>
                     <span className="text-zinc-500 ml-1">({m.recentCount}戦)</span>
                   </div>
                   <div className="text-[11px] font-mono text-zinc-400">
-                    前期: <span>{m.previousMean !== null ? `${m.previousMean}${m.unit}` : '—'}</span>
+                    前期: <span>{m.previousMean !== null ? `${m.unit === '%' ? Math.round(m.previousMean) : m.previousMean}${m.unit}` : '—'}</span>
                     <span className="text-zinc-500 ml-1">({m.previousCount}戦)</span>
                   </div>
 

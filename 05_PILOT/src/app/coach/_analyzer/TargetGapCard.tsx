@@ -58,8 +58,9 @@ export default function TargetGapCard({ report, targetTier }: {
                           {it.gap.passed ? '平均以上' : '平均未満'}
                         </span>
                       </div>
+                      {/* SPEC 67-6.2: %項目は表示時に整数%へ丸める（数値・判定は無変更） */}
                       <div className="text-foreground font-black font-mono">
-                        実測 {it.actual}{it.unit} / 平均 {it.avg}{it.unit}
+                        実測 {it.unit === '%' ? Math.round(it.actual) : it.actual}{it.unit} / 平均 {it.unit === '%' ? Math.round(it.avg) : it.avg}{it.unit}
                       </div>
                       <div className="text-[10px] text-muted-strong">{localizeCoachText(it.gap.label)}</div>
                     </div>

@@ -216,7 +216,8 @@ export function calculateTargetRankGap(
 
   const avgLabel = `${benchmark.tierName}平均`;
   const keyActions: string[] = [];
-  if (!kpPassed) keyActions.push(`キル関与率: 現在 ${actual.killParticipation}%（${avgLabel} ${benchmark.killParticipation}%）`);
+  // SPEC 67-6.2: 表示文の%は整数に丸める（数値・判定は無変更）
+  if (!kpPassed) keyActions.push(`キル関与率: 現在 ${Math.round(actual.killParticipation)}%（${avgLabel} ${Math.round(benchmark.killParticipation)}%）`);
   if (!visionPassed) keyActions.push(`視界スコア/分: 現在 ${actual.visionScorePerMin}（${avgLabel} ${benchmark.visionScorePerMin}）`);
   if (!deathsPassed) keyActions.push(`平均デス: 現在 ${actual.avgDeaths}（${avgLabel} ${benchmark.avgDeaths}）`);
   if (!csPassed) keyActions.push(`CS/分: 現在 ${actual.csPerMin}（${avgLabel} ${benchmark.csPerMin}）${isSupport ? ' ※サポートはCSが少ないのが通常' : ''}`);

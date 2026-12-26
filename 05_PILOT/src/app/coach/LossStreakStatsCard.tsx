@@ -13,10 +13,11 @@ function formatConditionWinRate(stat: ConditionWinRate): string {
   if (stat.winRate === null || stat.games === 0) {
     return 'データなし（0試合）';
   }
+  // SPEC 67-6.2: 表示時に整数%へ丸める（数値・判定は無変更）
   if (stat.ciLow !== null && stat.ciHigh !== null) {
-    return `勝率${stat.winRate}%（${stat.games}試合、幅${Math.round(stat.ciLow)}〜${Math.round(stat.ciHigh)}%）`;
+    return `勝率${Math.round(stat.winRate)}%（${stat.games}試合、幅${Math.round(stat.ciLow)}〜${Math.round(stat.ciHigh)}%）`;
   }
-  return `勝率${stat.winRate}%（${stat.games}試合）`;
+  return `勝率${Math.round(stat.winRate)}%（${stat.games}試合）`;
 }
 
 function formatTimer(sec: number): string {

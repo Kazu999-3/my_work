@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { fetchPuuidByRiotId, fetchMatchDetails } from '@/lib/riot';
+import { fetchPuuidByRiotId, fetchMatchDetails, RiotRateLimitError } from '@/lib/riot';
 import { callGemini } from '@/lib/geminiClient';
 import {
   computeTrendAggregates,
@@ -26,13 +26,13 @@ export const maxDuration = 60;
 //   { mode: 'trends', summoner }          … Geminiを1回呼ぶ（画面ではボタンで明示的に実行させる）
 export async function POST(req: NextRequest) {
   try {
-    if (!supabase) return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
+    if (!supabase) return NextResponse.json({ error: 'サーバー設定の問題で処理できません。時間をおいて再試行してください。' }, { status: 500 });
     const body = await req.json().catch(() => ({}));
     const mode = body.mode;
     const summoner = String(body.summoner || '').trim();
     if (!summoner.includes('#')) return NextResponse.json({ error: 'Riot ID（名前#タグ）を入力してください。' }, { status: 400 });
     const apiKey = process.env.RIOT_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: 'RIOT_API_KEY が未設定です' }, { status: 500 });
+    if (!apiKey) return NextResponse.json({ error: 'サーバー設定の問題で処理できません。時間をおいて再試行してください。' }, { status: 500 });
 
     const [gameName, tagLine] = summoner.split('#');
     const puuid = await fetchPuuidByRiotId(gameName.trim(), tagLine.trim(), apiKey);
@@ -299,7 +299,17 @@ ${habitAudit.objectiveThrowDeaths.slice(0, 3).map((d) => `  - ${d.deathFormatted
 
     return NextResponse.json({ error: 'mode は history / trends / regenerate を指定してください' }, { status: 400 });
   } catch (e: any) {
+    // SPEC 67-6.1: 生の例外文（英語のDB・APIエラー等）は画面に出さず、ログにだけ残す
     console.error('[coach/reviews] Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    if (e instanceof RiotRateLimitError) {
+      return NextResponse.json(
+        { error: 'Riot APIの利用上限に達しています。少し時間をおいて再試行してください。' },
+        { status: 429 },
+      );
+    }
+    return NextResponse.json(
+      { error: '処理に失敗しました。時間をおいて再試行してください。' },
+      { status: 500 },
+    );
   }
 }
