@@ -273,6 +273,33 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </a>
           </nav>
 
+          {/* ① 今の課題（今日の課題） */}
+          <div id="postgame-mission" className="scroll-mt-20">
+            <MissionCard riotId={activeRiotId} />
+          </div>
+
+          {/* ② 自動振り返り（最新1件のみ初期展開、2件目以降は折りたたみ） */}
+          <section id="postgame-reviews" className="scroll-mt-20 rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
+              <h3 className="text-sm font-black text-white flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-amber-400" />
+                <span>自動振り返り（最新履歴 ＆ ひとことメモ）</span>
+              </h3>
+              <span className="text-[10px] font-bold text-zinc-400">
+                対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
+              </span>
+            </div>
+            {/* SPEC 67 (107): メモ3か所は保存先・役割が違うため統合せず、実態どおり明示する */}
+            <div className="rounded-xl bg-zinc-950/60 border border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-400 leading-relaxed space-y-1">
+              <p className="font-bold text-zinc-200">メモの置き場所（役割で使い分け）</p>
+              <p>・<strong className="text-zinc-200">ひとことメモ</strong>（この一覧）：次回その対面に当たったとき用。保存先はサーバーの対面メモ帳で、試合前の要点「あなたのメモ」に表示されます。試合ごとの振り返り記録には入りません。</p>
+              <p>・<strong className="text-zinc-200">振り返りメモ</strong>（③深掘り分析の「振り返りメモ」タブ）：その試合の反省・対面メモ・次に意識すること用。保存先はサーバー（試合ごとに1件）で、対面メモは対面メモ帳にも追記されます。</p>
+              <p>・<strong className="text-zinc-200">過去ログ＆対面メモ検索</strong>（最下部）：保存済み振り返りの検索・閲覧専用で、ここでは書けません。ひとことメモだけの分は表示されません。</p>
+            </div>
+            <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
+          </section>
+
+          {/* SPEC 67 (104): 読む順①②の後、③深掘りの前に置く補助情報（番号なし） */}
           <KnowledgeCardStrip
             title="📚 試合後の振り返り Knowledge Card"
             cards={postGameKnowledgeCards}
@@ -324,25 +351,6 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               )}
             </div>
           )}
-
-          {/* ① 今の課題（今日の課題） */}
-          <div id="postgame-mission" className="scroll-mt-20">
-            <MissionCard riotId={activeRiotId} />
-          </div>
-
-          {/* ② 自動振り返り（最新1件のみ初期展開、2件目以降は折りたたみ） */}
-          <section id="postgame-reviews" className="scroll-mt-20 rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
-              <h3 className="text-sm font-black text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-amber-400" />
-                <span>自動振り返り（最新履歴 ＆ ひとことメモ）</span>
-              </h3>
-              <span className="text-[10px] font-bold text-zinc-400">
-                対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
-              </span>
-            </div>
-            <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
-          </section>
 
           {/* ③ 1試合の深層分析 */}
           <div id="postgame-deep-analytics" className="scroll-mt-16">

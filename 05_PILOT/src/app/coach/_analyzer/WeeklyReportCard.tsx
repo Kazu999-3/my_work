@@ -305,7 +305,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
                       data.matchSummary.thisWeek.winRate >= 50 ? 'text-emerald-400' : 'text-rose-400'
                     }`}
                   >
-                    {data.matchSummary.thisWeek.winRate.toFixed(1)}%
+                    {Math.round(data.matchSummary.thisWeek.winRate)}%
                   </div>
                   <div className={`text-[11px] font-bold ${formatDiff(data.matchSummary.diff.winRate, 'pt').tone}`}>
                     {formatDiff(data.matchSummary.diff.winRate, 'pt').text}

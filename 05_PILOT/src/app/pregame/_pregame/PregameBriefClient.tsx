@@ -914,6 +914,10 @@ export default function PregameBriefClient() {
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Compass className="w-4 h-4 text-amber-500" />
               <span>序盤プラン（最初のクリア方針）</span>
+              {/* SPEC 67 #69: 断定に見えないよう「目安」であることを見出しに明示 */}
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 normal-case tracking-normal">
+                目安
+              </span>
             </h2>
             <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-zinc-800/80 text-zinc-300 border border-zinc-800">
               {earlyPlan.badge}
@@ -923,6 +927,9 @@ export default function PregameBriefClient() {
           <p className="text-xs text-zinc-300 leading-relaxed font-bold bg-amber-950/35/60 p-2.5 rounded-xl border border-amber-800/60/60">
             💡 {earlyPlan.summary}
           </p>
+
+          {/* SPEC 67 #69: 何をもとにした判断かを1行で示す（根拠が無い場合は一般的な目安と明示） */}
+          <p className="text-[11px] text-zinc-400 leading-relaxed">{earlyPlan.basis}</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             {earlyPlan.steps.map((st, idx) => (

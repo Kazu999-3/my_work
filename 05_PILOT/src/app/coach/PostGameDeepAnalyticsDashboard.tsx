@@ -863,12 +863,12 @@ export default function PostGameDeepAnalyticsDashboard({
         <div className="space-y-4">
           {data.jg_analysis ? (
             <>
-              {/* 対面JG相対トラッカー（FORESTER 10,000試合モデル） */}
+              {/* 対面JG相対トラッカー（序盤テンポの目安） */}
               <JgRelativeTrackerCard
                 report={data.jg_analysis}
                 classification={data.match_classification ?? null}
               />
-              {/* VODピンポイント検証リスト（raaaaaq × small_turnsモデル） */}
+              {/* VODピンポイント検証リスト（セルフコーチング） */}
               <VodReviewPointsCard
                 points={data.jg_analysis.vodReviewPoints || []}
                 classification={data.match_classification ?? null}
@@ -978,10 +978,11 @@ export default function PostGameDeepAnalyticsDashboard({
                     <tr key={row.key} className="border-t border-stone-800/60">
                       <td className="py-1.5 text-stone-400 font-sans font-bold">{row.label}</td>
                       <td className={`py-1.5 text-right font-bold ${better == null ? 'text-stone-100' : better ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {mine.toLocaleString()}{row.unit || ''}
+                        {/* SPEC 67 (111): 割合（%）は整数%に丸めて表示 */}
+                        {(row.unit === '%' ? Math.round(mine) : mine).toLocaleString()}{row.unit || ''}
                       </td>
                       <td className="py-1.5 text-right text-stone-400">
-                        {theirs == null ? '-' : `${theirs.toLocaleString()}${row.unit || ''}`}
+                        {theirs == null ? '-' : `${(row.unit === '%' ? Math.round(theirs) : theirs).toLocaleString()}${row.unit || ''}`}
                       </td>
                     </tr>
                   );

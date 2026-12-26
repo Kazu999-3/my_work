@@ -15,6 +15,10 @@ interface VodReviewPointsCardProps {
   classification?: MatchClassificationResult | null;
 }
 
+// SPEC 67 (111): 出典未確認のモデル名は見出しから外し、文中の小数%は整数%に丸めて表示する
+const roundPercentText = (text: string) =>
+  text.replace(/(\d+\.\d+)%/g, (_m, num: string) => `約${Math.round(parseFloat(num))}%`);
+
 function classificationBadgeClass(category: MatchClassificationResult['category']): string {
   if (category === 'unavoidable_loss') return 'bg-rose-950/60 text-rose-300 border-rose-700/70';
   if (category === 'free_win') return 'bg-sky-950/60 text-sky-300 border-sky-700/70';
@@ -98,7 +102,7 @@ export default function VodReviewPointsCard({
         <div className="flex flex-wrap items-center gap-2">
           <Video className="w-4 h-4 text-cyan-400" />
           <h4 className="text-xs font-black text-stone-100 uppercase tracking-wider">
-            VODピンポイント検証リスト（raaaaaq × small_turnsモデル）
+            VODピンポイント検証リスト（セルフコーチング）
           </h4>
           {classification && (
             <span
@@ -180,19 +184,19 @@ export default function VodReviewPointsCard({
                       : '注意'}
                   </span>
 
-                  <h5 className="text-xs font-bold text-stone-100">{localizeCoachText(p.title)}</h5>
+                  <h5 className="text-xs font-bold text-stone-100">{roundPercentText(localizeCoachText(p.title))}</h5>
                 </div>
               </div>
 
               {/* 説明文 */}
-              <p className="text-xs text-stone-300 leading-relaxed pl-1">{localizeCoachText(p.description)}</p>
+              <p className="text-xs text-stone-300 leading-relaxed pl-1">{roundPercentText(localizeCoachText(p.description))}</p>
 
               {/* VOD確認ヒント */}
               <div className="flex items-start gap-2 p-2 rounded-lg bg-stone-950/80 border border-stone-800/80 text-[11px] text-stone-300">
                 <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   <strong className="text-amber-300">VOD検証ポイント: </strong>
-                  {localizeCoachText(p.vodTip)}
+                  {roundPercentText(localizeCoachText(p.vodTip))}
                 </span>
               </div>
             </div>

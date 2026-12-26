@@ -105,6 +105,10 @@ export default function MySoloQDashboard({ refreshSignal }: { refreshSignal?: nu
           ℹ️ <strong>この履歴は 2026-08-25 以前の自己記録です。</strong>
           現在は試合後の<strong>自動振り返り</strong>に一本化されています（上部の自動振り返り一覧から各対面のひとことメモを残せます）。
         </div>
+        {/* SPEC 67 (107): 保存先・役割の明示（実態: soloq_reflections の閲覧のみ） */}
+        <div className="text-[11px] text-amber-100/90">
+          🗂️ ここはサーバーに保存済みの試合ごとの振り返り（③深掘り分析の「振り返りメモ」）の検索・閲覧専用です。ここでは書けません。自動振り返りの「ひとことメモ」だけの分は対面メモ帳に保存されるため、ここには表示されません。
+        </div>
         <div className="text-[11px] text-amber-100/90">
           📉 現役の「同一セッション内の連敗別勝率（95%信頼区間）」および連敗ストッパーは{' '}
           <Link href="/coach?tab=analyzer" className="underline font-bold text-amber-300 hover:text-white">

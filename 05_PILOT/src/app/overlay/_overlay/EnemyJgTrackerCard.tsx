@@ -188,7 +188,7 @@ export default function EnemyJgTrackerCard({
             <span className="text-[10px] font-mono text-rose-300 truncate">{enemyJgChamp}</span>
           </div>
           <div className="text-[9px] text-slate-400">
-            手動タイマー・目安（ヘイスト等で変動／自動検出ではありません）
+            手動タイマー・目安（ヘイスト等で変動／自動検出ではありません）。「未記録」は使用を確認していない状態です
           </div>
           {sightings.length > 0 && (
             <div className="text-[10px] font-bold text-emerald-300 mt-0.5">
@@ -210,10 +210,16 @@ export default function EnemyJgTrackerCard({
       <div className="grid grid-cols-3 gap-1.5">
         {timerButtons.map((btn) => {
           const disabled = !btn.baseSec;
+          // SPEC 67 #152: 未記録（startedAt が無い）と、記録済みでCDが明けた
+          // 「使用可能」を区別する。未記録を「使用可能」と出すと試合中の判断を誤る。
+          const isUnrecorded = btn.status.startedAtGameSec === null;
+          const isRecordedReady = !isUnrecorded && !btn.status.isRunning;
           const boxClass = btn.status.isAlmostUp
             ? 'bg-rose-950/80 border-rose-400 text-rose-100 animate-pulse'
             : btn.status.isRunning
             ? 'bg-amber-950/50 border-amber-500/60 text-amber-100'
+            : isRecordedReady
+            ? 'bg-emerald-950/50 border-emerald-500/60 text-slate-200 hover:border-cyan-400/70'
             : 'bg-slate-900/80 border-slate-700/80 text-slate-200 hover:border-cyan-400/70';
 
           return (
@@ -239,9 +245,13 @@ export default function EnemyJgTrackerCard({
                       <span className="text-[9px] font-normal opacity-80">目安</span>
                     )}
                   </span>
+                ) : isUnrecorded ? (
+                  <span className="text-[10px] text-slate-400 font-bold">
+                    {disabled ? '取得中…' : '未記録'}
+                  </span>
                 ) : (
                   <span className="text-[10px] text-emerald-300 font-bold">
-                    {disabled ? '取得中…' : '使用可能(目安)'}
+                    使用可能(目安)
                   </span>
                 )}
               </div>

@@ -169,36 +169,71 @@ export default function StatsAnalyzerTab() {
           {/* 🎯 結論の要約（強み・最大のボトルネック・次にやること） */}
           {(() => {
             const gap = report.sessionAnalytics?.targetRankGap;
-            const radar = report.radarData || [];
+            const sampleMatchesCount =
+              typeof report.summoner?.sampleMatchesCount === 'number'
+                ? report.summoner.sampleMatchesCount
+                : Array.isArray(report.recentMatches)
+                  ? report.recentMatches.length
+                  : null;
 
-            // 強みとボトルの抽出
-            let strengthText = 'キル関与とチーム戦闘への参加率が高く、集団戦での存在感を発揮しています。';
-            let bottleneckText = '中盤以降の不必要なデスと視界管理に課題があります。';
-            let nextActionText = 'オブジェクト発生1分前の先行視界確保と、孤立デスを減らすレーン管理を意識しましょう。';
+            // SPEC 67 (118): 比較基準（目標ランク実測平均）が無い／試合データが無い時は
+            // 定型文を「AIコーチの結論」として出さず、データ不足であることを明示する。
+            if (!gap) {
+              return (
+                <div className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-700 shadow-lg space-y-3">
+                  <div className="flex items-center gap-2 border-b border-zinc-800 pb-2.5">
+                    <Target className="w-5 h-5 text-zinc-400" />
+                    <h3 className="text-sm font-black text-white tracking-wide">
+                      総合診断サマリー（データ不足のため結論なし）
+                    </h3>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700 ml-auto">
+                      データ不足
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-300 leading-relaxed">
+                    データ不足のため、AIコーチの結論（最大の強み・最大のボトルネック・次にやること）は出せません。
+                    {sampleMatchesCount === 0
+                      ? '解析対象の試合データが0試合です。試合をプレイしてから、もう一度解析してください。'
+                      : sampleMatchesCount !== null
+                        ? `解析対象は${sampleMatchesCount}試合ありますが、目標ランク【${formatRankJa(targetTier)}】・同ロールの実測平均（比較基準）がまだ収集中のため、強み・ボトルネックを判定できません。比較基準が集まると表示されます（毎日自動で収集しています）。`
+                        : `目標ランク【${formatRankJa(targetTier)}】・同ロールの実測平均（比較基準）がまだ収集中のため、強み・ボトルネックを判定できません。比較基準が集まると表示されます（毎日自動で収集しています）。`}
+                  </p>
+                  {/* SPEC 55: 30/30/40ルールの心構え表示（断定分類せず心構えの一文のみ） */}
+                  <p className="text-[11px] text-zinc-400 pt-2 border-t border-zinc-800/80 leading-relaxed">
+                    心構え（30/30/40ルール）：ソロキューはおおよそ30%が自分の出来に関わらず勝ち、30%が不可抗力で負け、残りの40%が自分の判断と実力で結果が変わると言われます。1試合の勝敗に振り回されず、動かせる40%の再現性を積み上げましょう。
+                  </p>
+                </div>
+              );
+            }
 
-            if (gap) {
-              const passedItems: string[] = [];
-              const failedItems: string[] = [];
-              if (gap.gaps.deathsDiff?.passed) passedItems.push('低平均デス'); else failedItems.push('平均デスの多さ');
-              if (gap.gaps.csDiff?.passed) passedItems.push('安定した分間CS'); else failedItems.push('分間CSの伸び悩み');
-              if (gap.gaps.kpDiff?.passed) passedItems.push('高いキル関与率'); else failedItems.push('キル関与率の低さ');
-              if (gap.gaps.visionDiff?.passed) passedItems.push('積極的な視界確保'); else failedItems.push('分間視界スコア');
+            // 強みとボトルの抽出（実測比較の結果だけから組み立てる。定型文で埋めない）
+            const passedItems: string[] = [];
+            const failedItems: string[] = [];
+            if (gap.gaps.deathsDiff?.passed) passedItems.push('低平均デス'); else failedItems.push('平均デスの多さ');
+            if (gap.gaps.csDiff?.passed) passedItems.push('安定した分間CS'); else failedItems.push('分間CSの伸び悩み');
+            if (gap.gaps.kpDiff?.passed) passedItems.push('高いキル関与率'); else failedItems.push('キル関与率の低さ');
+            if (gap.gaps.visionDiff?.passed) passedItems.push('積極的な視界確保'); else failedItems.push('分間視界スコア');
 
-              if (passedItems.length > 0) {
-                strengthText = `${formatRankJa(gap.benchmark.tierName)}基準を上回る「${passedItems.join('・')}」が現在の最大の武器です。`;
+            const strengthText = passedItems.length > 0
+              ? `${formatRankJa(gap.benchmark.tierName)}基準を上回る「${passedItems.join('・')}」が現在の最大の武器です。`
+              : `${formatRankJa(gap.benchmark.tierName)}平均を上回る項目はまだありません（${gap.totalCount}項目中0項目）。まずは下のボトルネックを1つずつ平均水準へ近づけましょう。`;
+
+            let bottleneckText: string;
+            let nextActionText: string;
+            if (failedItems.length > 0) {
+              bottleneckText = `昇格に向けた最大のボトルネックは「${failedItems[0]}」です（実測値が目標平均を下回っています）。`;
+              if (failedItems[0].includes('デス')) {
+                nextActionText = '視界のないエリアでの単独ファームを自重し、まずは平均デスを1試合あたり1回減らすことを最優先課題にしましょう。';
+              } else if (failedItems[0].includes('CS')) {
+                nextActionText = '中盤のローテーション時にサイドレーンの2ウェーブを確実に回収し、分間CS 7.0+ を維持しましょう。';
+              } else if (failedItems[0].includes('視界')) {
+                nextActionText = '毎リコールでコントロールワードを1本購入し、敵JGの侵入ルートに常時視界を置きましょう。';
+              } else {
+                nextActionText = '味方JGのアクションに合わせて寄りを1手早くし、オブジェクト前の戦闘参加率を高めましょう。';
               }
-              if (failedItems.length > 0) {
-                bottleneckText = `昇格に向けた最大のボトルネックは「${failedItems[0]}」です（実測値が目標平均を下回っています）。`;
-                if (failedItems[0].includes('デス')) {
-                  nextActionText = '視界のないエリアでの単独ファームを自重し、まずは平均デスを1試合あたり1回減らすことを最優先課題にしましょう。';
-                } else if (failedItems[0].includes('CS')) {
-                  nextActionText = '中盤のローテーション時にサイドレーンの2ウェーブを確実に回収し、分間CS 7.0+ を維持しましょう。';
-                } else if (failedItems[0].includes('視界')) {
-                  nextActionText = '毎リコールでコントロールワードを1本購入し、敵JGの侵入ルートに常時視界を置きましょう。';
-                } else {
-                  nextActionText = '味方JGのアクションに合わせて寄りを1手早くし、オブジェクト前の戦闘参加率を高めましょう。';
-                }
-              }
+            } else {
+              bottleneckText = `目標平均を下回る項目はありません（${gap.totalCount}項目とも${formatRankJa(gap.benchmark.tierName)}平均以上です）。`;
+              nextActionText = '現在の水準を維持しながら、試合ごとの振り返りで再現性を高めましょう。';
             }
 
             return (
@@ -208,12 +243,13 @@ export default function StatsAnalyzerTab() {
                   <h3 className="text-sm font-black text-white tracking-wide">
                     総合診断サマリー（AIコーチの結論）
                   </h3>
-                  {gap && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/60 ml-auto">
-                      目標 {formatRankJa(gap.benchmark.tierName)} 適合度: {gap.passedCount}/{gap.totalCount} 項目クリア
-                    </span>
-                  )}
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/60 ml-auto">
+                    目標 {formatRankJa(gap.benchmark.tierName)} 適合度: {gap.passedCount}/{gap.totalCount} 項目クリア
+                  </span>
                 </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  根拠：{sampleMatchesCount !== null ? `直近${sampleMatchesCount}試合の実測平均` : '実測平均'}と、目標ランク平均（{gap.benchmark.sampleCount}試合分{gap.lowSample ? '・試合数が少ないため参考値' : ''}）との比較です。
+                </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-zinc-950/70 border border-emerald-900/40 space-y-1">

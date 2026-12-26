@@ -82,6 +82,8 @@ export interface PregameBriefData {
     badge: string;
     summary: string;
     steps: string[];
+    // SPEC 67 #69: 何をもとにした判断かを1行で示す（根拠が無い場合は一般的な目安と明示）
+    basis: string;
   };
   // 4. ガンク判断パネル（3レーン）
   gankLanes: GankLaneReport[];
@@ -359,6 +361,12 @@ export function getEarlyJunglePlan(
   let badge = '⚔️ スカトル勝負';
   let summary = '';
   const steps: string[] = [];
+  // SPEC 67 #69: 判断の根拠を分岐ごとに正直に書く。
+  // 強弱判定はタイプ分類（アサシン／ファイター系かどうか）だけの粗い比較で、
+  // 対面の実測データではない。クリア時間は実測（champion_jungle_timing_agg 由来）が
+  // 取れた場合のみ根拠として使える。
+  let basis =
+    '根拠：両者のタイプ分類（アサシン／ファイター系かどうか）だけで序盤の強さを比べた一般的な目安です。対面の実測データに基づく判断ではありません。';
 
   if (isEarlyStronger) {
     planType = '2:55 スカトル勝負型';
@@ -380,12 +388,15 @@ export function getEarlyJunglePlan(
     summary = isFasterClear
       ? `クリア速度で先行。2:55スカトルに先着して視界・有利トレード確保。`
       : `味方レーンの押し込み状況に合わせてスカトル争奪を判断。`;
+    basis = hasBothClearTimes
+      ? `根拠：タイプ分類では互角のため、実測の最速フルクリア時間（自分 約${Math.round(myClearSec!)}秒／敵 約${Math.round(enemyClearSec!)}秒）の比較をもとにした目安です。`
+      : '根拠：タイプ分類では互角で、クリア時間の実測データも取得できていないため、一般的な目安です。';
     steps.push('最速フルクリアで2:55前の河合流を目指す。');
     steps.push('2:50時点で隣接レーンの寄りを確認し、不利なら逆スカトルへ反転。');
     steps.push('スカトル確保後、HP8割以上ならガンク・削れていれば即リコール。');
   }
 
-  return { planType, badge, summary, steps };
+  return { planType, badge, summary, steps, basis };
 }
 
 /**

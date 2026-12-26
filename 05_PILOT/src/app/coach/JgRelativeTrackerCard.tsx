@@ -13,6 +13,15 @@ interface JgRelativeTrackerCardProps {
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+// SPEC 67 (111): lib が返す目安文の過剰精度（小数%）を表示時に整数%へ丸める。
+// 出典はコード内コメント・設計書の記載までで原典（モデル名の出所）は未確認のため、
+// 「実証」と断定する言い回しも目安表現に置き換える。数値そのものは変えない（表示の丸めのみ）。
+const formatBenchmarkText = (text: string) =>
+  text
+    .replace(/(\d+\.\d+)%/g, (_m, num: string) => `約${Math.round(parseFloat(num))}%`)
+    .replace('10,000試合の実証データ上', '1万試合の目安データ上（原典未確認）')
+    .replace('3.7万試合実証で', '目安データでは');
 const diffColor = (n: number, reverse = false) => {
   if (n === 0) return 'text-stone-400';
   const isPositive = reverse ? n < 0 : n > 0;
@@ -36,10 +45,10 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
           <div className="flex flex-wrap items-center gap-2">
             <Swords className="w-4 h-4 text-amber-400" />
             <h4 className="text-xs font-black text-stone-100 uppercase tracking-wider">
-              対面JG相対トラッカー（FORESTER 10,000試合モデル）
+              対面JG相対トラッカー（序盤テンポの目安）
             </h4>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
-              実測検証済み
+              目安
             </span>
             {effectiveClassification && (
               <span
@@ -57,7 +66,10 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
             )}
           </div>
           <p className="text-[11px] text-stone-400">
-            味方JG vs 敵JGの直接比較。15分時点で敵JGより「KP多く＋Death少ない」側の勝率は <strong className="text-amber-300 font-bold">74.39%</strong> です。
+            味方JG vs 敵JGの直接比較。15分時点で敵JGより「KP多く＋Death少ない」側の勝率は目安で <strong className="text-amber-300 font-bold">約74%</strong> です。
+            <span className="block text-[10px] text-stone-500">
+              根拠：日本サーバー1万試合の統計としてコード内コメント・設計書に記載（原典は未確認のため、目安として表示しています）。
+            </span>
           </p>
           {effectiveClassification?.category === 'unavoidable_loss' && (
             <p className="text-[10px] text-rose-300/90">
@@ -77,7 +89,7 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            10分時点 (勝率68.4%)
+            10分時点 (勝率約68%)
           </button>
           <button
             type="button"
@@ -88,7 +100,7 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            15分時点 (勝率74.4%)
+            15分時点 (勝率約74%)
           </button>
         </div>
       </div>
@@ -123,12 +135,12 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider">{foresterBorder.badge}</span>
+              <span className="text-xs font-black uppercase tracking-wider">{formatBenchmarkText(foresterBorder.badge)}</span>
               <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-stone-900/80 border border-stone-700">
-                期待勝率: {foresterBorder.borderRate}
+                期待勝率: {formatBenchmarkText(foresterBorder.borderRate)}
               </span>
             </div>
-            <p className="text-xs text-stone-300 mt-0.5">{foresterBorder.description}</p>
+            <p className="text-xs text-stone-300 mt-0.5">{formatBenchmarkText(foresterBorder.description)}</p>
           </div>
         </div>
       </div>
@@ -272,18 +284,21 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
           </div>
         </div>
       )}
-      {/* プロ・OTP基準 10分ベンチマーク直接比較（raaaaaq氏 × FORESTER 3.7万試合モデル） */}
+      {/* プロ・OTP基準 10分ベンチマーク直接比較（SPEC 67: 出典未確認のモデル名は一般表現へ） */}
       {report.benchmark && (
         <div className="pt-3 border-t border-stone-800/80 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
               <h5 className="text-xs font-black text-stone-100 uppercase tracking-wider">
-                プロ・OTP基準 序盤ベンチマーク（raaaaaq × FORESTER 3.7万試合）
+                プロ・OTP基準 序盤ベンチマーク（目安）
               </h5>
             </div>
             <span className="text-[10px] text-stone-400">黄金タイムラインとの直接比較</span>
           </div>
+          <p className="text-[10px] text-stone-500">
+            根拠：3.7万試合のデータとしてコード内コメントに記載（原典は未確認のため、目安として表示しています）。
+          </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {/* 1. 1周目フルクリア完了タイム */}
@@ -348,7 +363,7 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
                 </span>
               </div>
               <p className="text-[10px] text-stone-400 leading-relaxed">
-                0キル0アシストでも0デスで72CS以上を回せば、3.7万試合実証で勝率50.9%（イーブン）を維持できます。
+                0キル0アシストでも0デスで72CS以上を回せば、目安では勝率約51%（イーブン）を維持できます。
               </p>
             </div>
 
@@ -359,7 +374,7 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
                   <TrendingUp className="w-3.5 h-3.5 text-emerald-400" /> 10分ゴールド格差
                 </span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                  期待勝率: {report.benchmark.tenMinGoldBorder.expectedWinRate}
+                  期待勝率: {formatBenchmarkText(report.benchmark.tenMinGoldBorder.expectedWinRate)}
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
@@ -367,11 +382,11 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
                   {signed(report.benchmark.tenMinGoldBorder.diff)} G
                 </span>
                 <span className="text-[11px] text-stone-300 font-bold">
-                  {report.benchmark.tenMinGoldBorder.title}
+                  {formatBenchmarkText(report.benchmark.tenMinGoldBorder.title)}
                 </span>
               </div>
               <p className="text-[10px] text-stone-400 leading-relaxed">
-                {report.benchmark.tenMinGoldBorder.description}
+                {formatBenchmarkText(report.benchmark.tenMinGoldBorder.description)}
               </p>
             </div>
           </div>
@@ -389,7 +404,7 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
             >
               <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
               <span className="leading-relaxed">
-                {report.benchmark.farmComebackLead.message}
+                {formatBenchmarkText(report.benchmark.farmComebackLead.message ?? '')}
               </span>
             </div>
           )}

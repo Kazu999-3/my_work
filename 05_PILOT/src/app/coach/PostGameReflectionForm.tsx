@@ -126,6 +126,10 @@ export default function PostGameReflectionForm({ matchId, champion, enemyChampio
         <NotebookPen className="w-4 h-4 text-amber-400" />
         この試合の振り返り
       </span>
+      {/* SPEC 67 (107): 保存先・役割の明示（実態: soloq_reflections へ試合ごとに保存） */}
+      <p className="text-[10px] text-stone-500 leading-relaxed">
+        役割：この試合の反省を残す場所。保存先：サーバー（試合ごとに1件。最下部の「過去ログ＆対面メモ検索」で見返せます）。対面メモは対面メモ帳にも追記され、「次の試合で意識すること」は次戦ルール（この端末＋サーバー同期）にもセットされます。次回対面用の一言だけなら、自動振り返りの「ひとことメモ」でも構いません。
+      </p>
 
       {loading ? (
         <p className="text-[11px] text-stone-400">読み込み中...</p>
@@ -144,7 +148,7 @@ export default function PostGameReflectionForm({ matchId, champion, enemyChampio
           <label className="block space-y-1">
             <span className="text-[11px] font-bold text-stone-300">
               対面メモ{enemyChampion ? `（vs ${enemyChampion}）` : ''}
-              <span className="text-[10px] font-normal text-stone-500 ml-1">保存すると対面メモ帳に追記され、次に当たった時の詳しい対面対策タブに出ます</span>
+              <span className="text-[10px] font-normal text-stone-500 ml-1">保存するとサーバーの対面メモ帳にも追記され、次に当たった時の詳しい対面対策タブに出ます</span>
             </span>
             <input
               type="text"

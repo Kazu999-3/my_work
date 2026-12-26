@@ -209,12 +209,13 @@ function CoachPageContent() {
           </div>
         </div>
 
-        {/* タブ 1: 詳しい対面対策（SPEC 53 / 54: 読む順ガイド＋詳細版/30秒版の役割分担＋定番対面を入力欄直下へ） */}
+        {/* タブ 1: 詳しい対面対策（SPEC 53 / 54 / 67-91: 読む順と配置を一致させる。
+            配置は MatchupBlueprintCard 内で ①対面選択→②統合結論→③AIコーチ質問→詳細 の順） */}
         {activeTab === 'blueprint' && (
           <div className="space-y-4">
             <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
               <span>
-                <strong className="text-amber-300">読む順：</strong>① 対面を選ぶ → ② 結論3点を確認 → ③ 疑問はAIコーチへ質問
+                <strong className="text-amber-300">読む順：</strong>① 対面を選ぶ → ② 結論（要点・結論3点・警戒）を確認 → ③ 疑問はAIコーチへ質問（スキル・詳細手順はその下）
               </span>
               <Link
                 href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}

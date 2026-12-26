@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
+import { Sparkles, ChevronDown, ChevronUp, AlertTriangle, RefreshCw } from 'lucide-react';
 import { formatChampId, getLatestPatch, DDRAGON_FALLBACK_PATCH } from '@/lib/ddragonClient';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
@@ -33,12 +33,16 @@ export default function ChampionSkillsStrip({
   const [open, setOpen] = useState(defaultOpen);
   const [skills, setSkills] = useState<SkillEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
+  // SPEC 67-95: 取得失敗を「データなし」と混同しないよう分けて表示する
+  const [fetchFailed, setFetchFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [selectedKey, setSelectedKey] = useState<SkillEntry['key'] | null>(null);
 
   useEffect(() => {
     if (!open || !championId) return;
     let cancelled = false;
     setLoading(true);
+    setFetchFailed(false);
     setSkills(null);
     setSelectedKey(null);
 
@@ -79,7 +83,10 @@ export default function ChampionSkillsStrip({
 
         if (!cancelled) setSkills(list);
       } catch {
-        if (!cancelled) setSkills([]);
+        if (!cancelled) {
+          setSkills(null);
+          setFetchFailed(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -88,7 +95,7 @@ export default function ChampionSkillsStrip({
     return () => {
       cancelled = true;
     };
-  }, [open, championId]);
+  }, [open, championId, retryNonce]);
 
   const activeSkill = skills?.find((s) => s.key === selectedKey) || null;
 
@@ -115,8 +122,27 @@ export default function ChampionSkillsStrip({
         <div className="mt-3 pt-3 border-t border-zinc-800/80 space-y-2.5">
           {loading ? (
             <div className="text-xs text-zinc-400 py-2">スキルデータを取得中…</div>
+          ) : fetchFailed ? (
+            <div
+              role="alert"
+              className="px-3 py-2.5 rounded-xl bg-rose-950/60 border border-rose-700/70 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"
+            >
+              <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+              <span className="text-rose-200">
+                <strong className="font-black">スキルデータの取得に失敗しました。</strong>
+                データが無いわけではないため、再試行してください。
+              </span>
+              <button
+                type="button"
+                onClick={() => setRetryNonce((n) => n + 1)}
+                className="ml-auto px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/60 text-rose-200 font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                再試行
+              </button>
+            </div>
           ) : !skills || skills.length === 0 ? (
-            <div className="text-xs text-zinc-500 py-2">データなし</div>
+            <div className="text-xs text-zinc-500 py-2">スキルデータがありません（取得自体は成功しています）</div>
           ) : (
             <>
               <div className="grid grid-cols-5 gap-2">
@@ -165,7 +191,7 @@ export default function ChampionSkillsStrip({
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    {activeSkill.description || 'データなし'}
+                    {activeSkill.description || '説明文なし'}
                   </p>
                 </div>
               )}

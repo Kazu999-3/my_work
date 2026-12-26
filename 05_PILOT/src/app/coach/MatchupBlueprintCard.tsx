@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Shield, Sparkles, AlertTriangle, CheckCircle2, Swords, Target, BookOpen, ChevronDown, ChevronUp
+  Shield, Sparkles, AlertTriangle, CheckCircle2, Swords, Target, BookOpen, ChevronDown, ChevronUp, RefreshCw
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
 import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
@@ -77,6 +77,7 @@ interface BlueprintResponse {
   success: boolean;
   my_champion: string;
   enemy_champion: string;
+  lane?: string;
   jungle_clear?: { my: number | null; enemy: number | null };
   blueprint: {
     phases: Phase[];
@@ -123,6 +124,9 @@ export default function MatchupBlueprintCard({
   const [showAllWeakness, setShowAllWeakness] = useState(false);
   const [data, setData] = useState<BlueprintResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  // SPEC 67-95: 取得失敗を「データなし」と混同しないよう、失敗状態を保持してエラー帯＋再試行を出す
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
 
   useEffect(() => {
@@ -155,26 +159,41 @@ export default function MatchupBlueprintCard({
   useEffect(() => {
     if (!enemyChamp) return;
     setLoading(true);
+    setFetchError(null);
     let cancelled = false;
     fetch(`/api/lol/matchup-blueprint?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&lane=${encodeURIComponent(currentLane)}`)
-      .then((res) => res.json())
-      .then((d) => {
-        if (!cancelled) {
-          // レースコンディション防止: 現在の選択チャンプと一致する場合のみ反映
-          if (d.my_champion === myChamp && d.enemy_champion === enemyChamp) {
-            setData(d);
-          }
-          setLoading(false);
+      .then(async (res) => {
+        const d = await res.json().catch(() => null);
+        if (!res.ok || !d || d.success === false) {
+          throw new Error(`対面データの取得に失敗しました（HTTP ${res.status}）`);
         }
+        return d;
+      })
+      .then((d) => {
+        if (cancelled) return;
+        // レースコンディション防止: 現在の選択チャンプと一致する場合のみ反映。
+        // 一致しない応答は無言で捨てず、取得失敗として表示する（SPEC 67-95）
+        if (d.my_champion === myChamp && d.enemy_champion === enemyChamp) {
+          setData(d);
+          setFetchError(null);
+        } else {
+          setFetchError('取得した対面データが、選択中の対面と一致しませんでした。');
+        }
+        setLoading(false);
       })
       .catch((err) => {
         if (!cancelled) {
           console.error(err);
+          setFetchError(
+            err instanceof Error && err.message
+              ? err.message
+              : '対面データの取得に失敗しました。通信環境を確認して再試行してください。',
+          );
           setLoading(false);
         }
       });
     return () => { cancelled = true; };
-  }, [myChamp, enemyChamp, currentLane]);
+  }, [myChamp, enemyChamp, currentLane, retryNonce]);
 
   // SPEC 60: 試合前30秒チェック本接続。他画面と同型に localStorage 即時表示→API取得で置換
   useEffect(() => {
@@ -196,15 +215,15 @@ export default function MatchupBlueprintCard({
     postKnowledgeCardFeedback(cardId, feedbackType);
   };
 
-  if (loading && !data) {
-    return (
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 animate-pulse space-y-4">
-        <div className="h-6 bg-zinc-800 rounded w-1/3"></div>
-        <div className="h-20 bg-zinc-950 rounded-xl"></div>
-        <div className="h-32 bg-zinc-950 rounded-xl"></div>
-      </div>
-    );
-  }
+  // 選択中の対面・レーンと一致する取得結果だけを結論として表示する。
+  // 対面を変えた直後の旧データや、取得失敗時の空データを結論として出さない（SPEC 67-95）
+  const dataMatchesSelection =
+    !!data &&
+    data.my_champion === myChamp &&
+    data.enemy_champion === enemyChamp &&
+    (!data.lane || normalizeBlueprintLane(data.lane) === currentLane);
+  const isJungleLane = currentLane === 'JUNGLE';
+  const laneLabel = isJungleLane ? 'JG' : currentLane;
 
   const blueprint: { phases: Phase[]; phases_are_generic?: boolean } = data?.blueprint || { phases: [] };
   const rejected = data?.rejected_intel;
@@ -217,57 +236,20 @@ export default function MatchupBlueprintCard({
     recentMetrics: [],
     role: currentLane,
   });
+  // 警戒ポイント要約（旧・対面対策カード）。JGは結論内の警戒ボックス、JG以外は
+  // 旧「対面JG傾向」ボックスの位置にレーン向け警戒として出す（SPEC 67-92/93）
+  const cautionSummary = rejected?.matchup_memo
+    ? localizeCoachText(rejected.matchup_memo)
+    : rejected?.weaknesses
+    ? localizeCoachText(rejected.weaknesses)
+    : null;
 
+  // SPEC 67-91/92: 読む順（①対面を選ぶ→②結論→③AIコーチへ質問）と配置を一致させる。
+  // 旧3層（試合前の要点まとめ／対面対策カード／結論3点）は②の統合結論カード1枚に集約し、
+  // 重複していた「勝ち筋」（結論3点・序盤の勝ち条件と同一文）だけを落とす。
   return (
-    <div className="space-y-6">
-      {/* 試合前の要点ィング結論カード（狙うオブジェクト・ミッション提案・対面JG傾向） */}
-      <div className="p-5 rounded-2xl bg-slate-900/95 border-2 border-amber-500/50 shadow-lg space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
-            試合前の要点まとめ（結論）
-          </span>
-          <span className="text-xs text-slate-400">結論 → 数値 → 詳細</span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/60 space-y-1">
-            <div className="text-[11px] font-bold text-emerald-300">狙うオブジェクト</div>
-            <div className="text-sm font-black text-white leading-snug">{briefing.objectivePriority}</div>
-            <div className="text-xs text-slate-300">{briefing.lanePriorityVerdict}</div>
-          </div>
-          <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-700/60 space-y-1">
-            <div className="text-[11px] font-bold text-amber-300">今戦のミッション提案</div>
-            <div className="text-sm font-black text-white leading-snug">
-              {missionSuggestion.hasData && missionSuggestion.label && missionSuggestion.target != null
-                ? `${missionSuggestion.label} ${missionSuggestion.target}`
-                : missionSuggestion.evidenceLine}
-            </div>
-            <div className="text-xs text-slate-300">{missionSuggestion.actionRule}</div>
-          </div>
-          <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-700/60 space-y-1">
-            <div className="text-[11px] font-bold text-rose-300">対面JG傾向・警戒点</div>
-            <div className="text-sm font-black text-white leading-snug">
-              {rejected?.is_enemy_counter ? '不利マッチアップ（序盤警戒）' : '標準〜有利マッチアップ'}
-            </div>
-            <div className="text-xs text-slate-300">
-              {data?.jungle_clear?.enemy != null
-                ? `敵JG周回目安: ${data.jungle_clear.enemy}秒`
-                : '周回速度データなし'}
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Knowledge Card 試合前30秒チェック（0件時は非表示） */}
-      <KnowledgeCardStrip
-        title="⚡ 試合前30秒チェック（Knowledge Card）"
-        cards={queryPreGameCards(allKnowledgeCards, {
-          championId: myChamp,
-          enemyChampionId: enemyChamp || null,
-        })}
-        onFeedback={handleKnowledgeFeedback}
-      />
-
-      {/* 1. 対面セレクター ＆ キルライン判定バナー */}
+    <div className="space-y-4">
+      {/* ① 対面セレクター ＆ 定番対面 */}
       <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 shadow-lg space-y-3">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
@@ -370,129 +352,208 @@ export default function MatchupBlueprintCard({
         {presetsBar}
       </div>
 
-      {/* 1.5. 対面対策サマリーカード（Vallheimガイド構成参考：相性・勝ち筋・警戒ポイント） */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-md space-y-3">
-        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-xs font-black text-white">
-              対面対策カード（{getChampionJaName(myChamp)} vs {getChampionJaName(enemyChamp)}）
-            </h3>
-          </div>
-          <span
-            className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
-              rejected?.is_enemy_counter
-                ? 'bg-rose-950/70 text-rose-300 border-rose-700/70'
-                : rejected?.counter_champions
-                ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
-                : 'bg-zinc-950 text-zinc-400 border-zinc-700'
-            }`}
-          >
-            {rejected?.is_enemy_counter
-              ? '相性: 不利・要警戒'
-              : rejected?.counter_champions
-              ? '相性: 標準'
-              : '相性: データなし'}
+      {/* SPEC 67-95: 取得失敗のエラー帯＋再試行（本当にデータが無い場合と表示を分ける） */}
+      {fetchError && !loading && (
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-2xl bg-rose-950/60 border-2 border-rose-700/70 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"
+        >
+          <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+          <span className="text-rose-200">
+            <strong className="font-black">対面データの取得に失敗しました。</strong>
+            {fetchError}
+            {dataMatchesSelection
+              ? ' 下に表示している結論は、前回取得できた内容です。'
+              : ' データが無いわけではないため、結論は表示していません。'}
           </span>
+          <button
+            type="button"
+            onClick={() => setRetryNonce((n) => n + 1)}
+            className="ml-auto px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/60 text-rose-200 font-black flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            再試行
+          </button>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-          <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
-            <span className="text-[10px] font-bold text-emerald-400 block">勝ち筋（Win Condition）</span>
-            <p className="text-[11px] text-zinc-200 leading-relaxed">
-              {blueprint.phases?.[0]?.win_trigger
-                ? localizeCoachText(blueprint.phases[0].win_trigger)
-                : 'データなし'}
-            </p>
+      {/* 取得中（選択に一致するデータがまだ無い場合のみ。対面選択は上に残す） */}
+      {loading && !dataMatchesSelection && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 animate-pulse space-y-4" role="status">
+          <div className="text-xs text-zinc-400">対面データを取得中…</div>
+          <div className="h-20 bg-zinc-950 rounded-xl"></div>
+          <div className="h-32 bg-zinc-950 rounded-xl"></div>
+        </div>
+      )}
+      {loading && dataMatchesSelection && (
+        <div className="text-[11px] text-zinc-400" role="status">対面データを再取得中…（表示中は前回取得分）</div>
+      )}
+
+      {/* ② 統合結論カード（旧: 試合前の要点まとめ＋対面対策カード＋結論3点） */}
+      {dataMatchesSelection && (
+        <div className="p-5 rounded-2xl bg-slate-900/95 border-2 border-amber-500/50 shadow-lg space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Swords className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-black text-white">
+                結論（{laneLabel}: {getChampionJaName(myChamp)} vs {getChampionJaName(enemyChamp)} 対策）
+              </h3>
+              <span
+                className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                  rejected?.is_enemy_counter
+                    ? 'bg-rose-950/70 text-rose-300 border-rose-700/70'
+                    : rejected?.counter_champions
+                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
+                    : 'bg-zinc-950 text-zinc-400 border-zinc-700'
+                }`}
+              >
+                {rejected?.is_enemy_counter
+                  ? '相性: 不利・要警戒'
+                  : rejected?.counter_champions
+                  ? '相性: 標準'
+                  : '相性: データなし'}
+              </span>
+              {blueprint.phases_are_generic ? (
+                <span className="text-[10px] text-zinc-400 bg-zinc-950 px-2 py-0.5 rounded border border-zinc-800">
+                  {laneLabel}共通フロー
+                </span>
+              ) : (
+                <span className="text-[11px] text-amber-300 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/60">
+                  {getChampionJaName(enemyChamp)} 専用対策
+                </span>
+              )}
+            </div>
+            <span className="text-xs text-slate-400">要点・結論3点・警戒をここに集約（詳細は下の折りたたみ）</span>
           </div>
-          <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
-            <span className="text-[10px] font-bold text-amber-400 block">序盤の立ち回り指針</span>
-            <p className="text-[11px] text-zinc-200 leading-relaxed line-clamp-3">
-              {blueprint.phases?.[0]?.action
-                ? localizeCoachText(splitActionAndReason(blueprint.phases[0].action).action)
-                : 'データなし'}
-            </p>
+
+          {/* 要点3ボックス（狙うオブジェクト・ミッション提案・警戒） */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-700/60 space-y-1">
+              <div className="text-[11px] font-bold text-emerald-300">狙うオブジェクト</div>
+              <div className="text-sm font-black text-white leading-snug">{briefing.objectivePriority}</div>
+              <div className="text-xs text-slate-300">{briefing.lanePriorityVerdict}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-700/60 space-y-1">
+              <div className="text-[11px] font-bold text-amber-300">今戦のミッション提案</div>
+              <div className="text-sm font-black text-white leading-snug">
+                {missionSuggestion.hasData && missionSuggestion.label && missionSuggestion.target != null
+                  ? `${missionSuggestion.label} ${missionSuggestion.target}`
+                  : missionSuggestion.evidenceLine}
+              </div>
+              <div className="text-xs text-slate-300">{missionSuggestion.actionRule}</div>
+            </div>
+            {/* SPEC 67-93: JG専用の「対面JG傾向・敵JG周回目安」はJGレーンの時だけ。
+                JG以外はそのレーンの対面警戒点に切り替える */}
+            {isJungleLane ? (
+              <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-700/60 space-y-1">
+                <div className="text-[11px] font-bold text-rose-300">対面JG傾向・警戒点</div>
+                <div className="text-sm font-black text-white leading-snug">
+                  {rejected?.is_enemy_counter ? '不利マッチアップ（序盤警戒）' : '標準〜有利マッチアップ'}
+                </div>
+                <div className="text-xs text-slate-300">
+                  {data?.jungle_clear?.enemy != null
+                    ? `敵JG周回目安: ${data.jungle_clear.enemy}秒`
+                    : '周回速度データなし'}
+                </div>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-700/60 space-y-1">
+                <div className="text-[11px] font-bold text-rose-300">対面の警戒点（{laneLabel}）</div>
+                <div className="text-sm font-black text-white leading-snug">
+                  {rejected?.is_enemy_counter ? '不利マッチアップ（序盤警戒）' : '標準〜有利マッチアップ'}
+                </div>
+                <div className="text-xs text-slate-300 line-clamp-3">
+                  {cautionSummary || '警戒ポイントのデータなし'}
+                </div>
+              </div>
+            )}
           </div>
-          <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
-            <span className="text-[10px] font-bold text-rose-400 block">警戒ポイント・弱み</span>
-            <p className="text-[11px] text-zinc-200 leading-relaxed line-clamp-3">
-              {rejected?.matchup_memo
-                ? localizeCoachText(rejected.matchup_memo)
-                : rejected?.weaknesses
-                ? localizeCoachText(rejected.weaknesses)
-                : 'データなし'}
-            </p>
+
+          {/* 結論3点（1行×3フェーズ）。取得成功で空の場合は「データなし」と明示する */}
+          {blueprint.phases.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {blueprint.phases.map((p) => {
+                const cleanText = (t: string) =>
+                  t
+                    .replace(/[（(][A-Za-z][A-Za-z0-9'\s.-]{1,20}[）)]/g, '')
+                    .replace(/^[・、。,\s]+/, '')
+                    .replace(/^(また、|さらに、|そして、|で、|を、)/, '')
+                    .trim();
+                return (
+                <div
+                  key={p.phase}
+                  className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold text-amber-400 bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-900/40">
+                      {formatPhaseLabel(p.phase)}
+                    </span>
+                    <span className="text-[10px] font-bold text-zinc-400">{formatBadgeLabel(p.badge)}</span>
+                  </div>
+                  <h4 className="text-xs font-black text-white leading-snug">{localizeCoachText(cleanText(p.title))}</h4>
+                  <p className="text-[11px] text-emerald-400 leading-snug">
+                    <CheckCircle2 className="w-3 h-3 inline mr-1 -mt-0.5" />
+                    {localizeCoachText(cleanText(p.win_trigger))}
+                  </p>
+                </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 text-[11px] text-zinc-400">
+              この対面の結論3点データはまだありません（取得自体は成功しています）。
+            </div>
+          )}
+
+          {/* 旧・対面対策カードの残り（序盤の立ち回り指針／警戒ポイント）。
+              「勝ち筋」は上の結論3点・序盤の勝ち条件と同一文のため重複として削除。
+              警戒ポイントはJG以外のレーンでは上の警戒ボックスに表示済みのため、ここではJGのみ */}
+          <div className={`grid grid-cols-1 ${isJungleLane ? 'md:grid-cols-2' : ''} gap-2.5 text-xs`}>
+            <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
+              <span className="text-[10px] font-bold text-amber-400 block">序盤の立ち回り指針</span>
+              <p className="text-[11px] text-zinc-200 leading-relaxed line-clamp-3">
+                {blueprint.phases?.[0]?.action
+                  ? localizeCoachText(splitActionAndReason(blueprint.phases[0].action).action)
+                  : 'データなし'}
+              </p>
+            </div>
+            {isJungleLane && (
+              <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1">
+                <span className="text-[10px] font-bold text-rose-400 block">警戒ポイント・弱み</span>
+                <p className="text-[11px] text-zinc-200 leading-relaxed line-clamp-3">
+                  {cautionSummary || 'データなし'}
+                </p>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* 1.6. 対面チャンピオンスキル一覧（comaneci LoLOverlay参考） */}
+      {/* ③ AIコーチへ質問（結論の直後） */}
+      <CoachFreeQuestionCard
+        myChampion={myChamp}
+        enemyChampion={enemyChamp}
+        lane={currentLane}
+      />
+
+      {/* Knowledge Card 試合前30秒チェック（0件時は非表示） */}
+      <KnowledgeCardStrip
+        title="⚡ 試合前30秒チェック（Knowledge Card）"
+        cards={queryPreGameCards(allKnowledgeCards, {
+          championId: myChamp,
+          enemyChampionId: enemyChamp || null,
+        })}
+        onFeedback={handleKnowledgeFeedback}
+      />
+
+      {/* 対面チャンピオンスキル一覧（comaneci LoLOverlay参考） */}
       {enemyChamp && (
         <ChampionSkillsStrip championId={enemyChamp} label="対面スキル一覧" />
       )}
 
-      {/* 2. 3段階フェーズ別 戦術手順書 */}
-      {/* 2. 結論3点（初期表示は結論のみ・序盤〜終盤の長文詳細は折りたたみ） */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-lg space-y-3">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5 flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <Swords className="w-4 h-4 text-amber-400" />
-            <h3 className="text-sm font-black text-white">
-              結論3点（{currentLane === 'JUNGLE' ? 'JG' : currentLane}: {getChampionJaName(enemyChamp)} 対策）
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
-            {blueprint.phases_are_generic ? (
-              <span className="text-[10px] text-zinc-400 bg-zinc-950 px-2 py-0.5 rounded border border-zinc-800">
-                {currentLane === 'JUNGLE' ? 'JG' : currentLane}共通フロー
-              </span>
-            ) : (
-              <span className="text-[11px] text-amber-300 font-bold bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/60">
-                {getChampionJaName(enemyChamp)} 専用対策
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* 結論サマリー（1行×3フェーズ） */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          {blueprint.phases.map((p) => {
-            const cleanText = (t: string) =>
-              t
-                .replace(/[（(][A-Za-z][A-Za-z0-9'\s.-]{1,20}[）)]/g, '')
-                .replace(/^[・、。,\s]+/, '')
-                .replace(/^(また、|さらに、|そして、|で、|を、)/, '')
-                .trim();
-            return (
-            <div
-              key={p.phase}
-              className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-900/40">
-                  {formatPhaseLabel(p.phase)}
-                </span>
-                <span className="text-[10px] font-bold text-zinc-400">{formatBadgeLabel(p.badge)}</span>
-              </div>
-              <h4 className="text-xs font-black text-white leading-snug">{localizeCoachText(cleanText(p.title))}</h4>
-              <p className="text-[11px] text-emerald-400 leading-snug">
-                <CheckCircle2 className="w-3 h-3 inline mr-1 -mt-0.5" />
-                {localizeCoachText(cleanText(p.win_trigger))}
-              </p>
-            </div>
-            );
-          })}
-        </div>
-
-        {/* SPEC 54: AIコーチ質問欄を結論直後へ配置 */}
-        <CoachFreeQuestionCard
-          myChampion={myChamp}
-          enemyChampion={enemyChamp}
-          lane={currentLane}
-        />
-
-        {/* 序盤〜終盤の長文詳細・初動プラン・弱みメモは折りたたみ */}
-        <details className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5">
+      {/* 詳細（序盤〜終盤の長文手順・初動プラン・弱みメモ）は折りたたみ */}
+      {dataMatchesSelection && (
+        <details className="rounded-2xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5">
           <summary className="cursor-pointer text-xs font-bold text-amber-300 hover:text-amber-200 select-none">
             序盤〜終盤の詳細手順・初動プラン・弱みメモを開く
           </summary>
@@ -593,8 +654,7 @@ export default function MatchupBlueprintCard({
             )}
           </div>
         </details>
-      </div>
-
+      )}
     </div>
   );
 }

@@ -542,6 +542,10 @@ export default function CoachReviewPanel({
                               次回の試合前の要点「あなたのメモ」に表示
                             </span>
                           </div>
+                          {/* SPEC 67 (107): 保存先・役割の明示（実態: memoOnly 経路で対面メモ帳のみへ追記） */}
+                          <p className="text-[10px] text-zinc-500 leading-relaxed">
+                            役割：次回その対面に当たったとき用。保存先：サーバーの対面メモ帳（試合ごとの振り返り記録には入りません。その試合の反省は③深掘り分析の「振り返りメモ」へ）。
+                          </p>
                           <form
                             onSubmit={(e) => {
                               e.preventDefault();
