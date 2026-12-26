@@ -71,6 +71,16 @@ export default function OverlayPage() {
     dataRef.current = data;
   }, [data]);
   const [lastUpdated, setLastUpdated] = useState<number>(Date.now());
+  // SPEC 68 #151: 接続断時は直前の試合中表示を残し、更新停止からの経過秒を表示する。
+  const [connError, setConnError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(Date.now());
+  const isStaleInGame = data.inGame && connError !== null;
+  useEffect(() => {
+    if (!isStaleInGame) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isStaleInGame]);
   const [compact, setCompact] = useState<boolean>(false);
   const [showSamplePreview, setShowSamplePreview] = useState<boolean>(false);
   const [nextRule, setNextRule] = useState<NextMatchRule | null>(null);
@@ -193,27 +203,66 @@ export default function OverlayPage() {
 
   useEffect(() => {
     let mounted = true;
+    let inFlight = false;
+    // SPEC 68 #151: /api/overlay/live-client-data は「試合終了」と
+    // 「LoLクライアントへ一時的に届かない」の両方を { inGame: false } で返すため、
+    // 1回の false では待機画面へ落とさない。試合中に false が連続した場合のみ
+    // 試合終了が確認できたものとして待機画面へ戻す（1秒間隔で5回連続）。
+    let consecutiveNotInGame = 0;
+    const NOT_IN_GAME_CONFIRM_COUNT = 5;
 
     const poll = async () => {
       // 画面が非表示（裏タブ）の時はCPUとネットワークを節約するためスキップ
       if (typeof document !== 'undefined' && document.hidden) return;
+      // 前回の取得が終わる前に重ねて投げると応答順序が入れ替わり得るため直列化する
+      if (inFlight) return;
+      inFlight = true;
       try {
         const res = await fetch('/api/overlay/live-client-data');
-        if (res.ok) {
-          const json = await res.json();
-          if (mounted) {
-            setData(json);
-            setLastUpdated(Date.now());
-            setConnError(json?.error || null);
-          }
-        } else if (mounted) {
+        if (!mounted) return;
+        if (!res.ok) {
+          // 接続断・サーバーエラー時は直前の試合中表示を残す（待機画面へ落とさない）
+          consecutiveNotInGame = 0;
           setConnError(`サーバー応答エラー (HTTP ${res.status})`);
+          return;
+        }
+        const json = await res.json();
+        if (!mounted) return;
+        if (json?.inGame) {
+          consecutiveNotInGame = 0;
+          setData(json);
+          setLastUpdated(Date.now());
+          setConnError(null);
+        } else if (json?.error) {
+          consecutiveNotInGame = 0;
+          setConnError(String(json.error));
+        } else if (dataRef.current.inGame) {
+          consecutiveNotInGame += 1;
+          if (consecutiveNotInGame >= NOT_IN_GAME_CONFIRM_COUNT) {
+            // 試合終了が確認できた場合のみ待機画面へ落とす
+            consecutiveNotInGame = 0;
+            setData({ inGame: false });
+            setLastUpdated(Date.now());
+            setConnError(null);
+          } else {
+            // 一時的な取得失敗の可能性を残し、直前の試合中表示を保持する
+            setConnError('試合データを取得できません');
+          }
+        } else {
+          consecutiveNotInGame = 0;
+          setData(json && typeof json === 'object' ? json : { inGame: false });
+          setLastUpdated(Date.now());
+          setConnError(null);
         }
       } catch (err) {
         if (mounted) {
-          setData({ inGame: false });
+          // 以前はここで setData({ inGame: false }) して待機画面へ落ちていた。
+          // 接続断時は直前の試合中表示を残し、再接続（次の成功）で自動復帰する。
+          consecutiveNotInGame = 0;
           setConnError('HUDサーバーに接続できません');
         }
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -255,7 +304,6 @@ export default function OverlayPage() {
   // 対面が決まったら、その人の直近試合の実測（初手ワード・1stリコール）を1回だけ取得する
   const enemyRiotId = data.inGame ? data.enemyPlayer?.riotId || null : null;
   const [habit, setHabit] = useState<HabitState>({ status: 'idle' });
-  const [connError, setConnError] = useState<string | null>(null);
   useEffect(() => {
     if (!enemyRiotId) {
       setHabit({ status: 'idle' });
@@ -433,6 +481,25 @@ export default function OverlayPage() {
       >
       {/* 画面上部: リアルタイムタクティカルバー（Hextech Slate & Glass HUD） */}
       <div className="mx-auto flex flex-col items-center">
+        {/* SPEC 68 #151: 接続断時は直前の試合中表示を残したまま更新停止を明示する */}
+        {isStaleInGame && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-rose-500/60 bg-rose-950/90 px-4 py-1.5 text-[11px] font-black text-rose-100 shadow-[0_4px_20px_rgba(244,63,94,0.35)] backdrop-blur-md pointer-events-auto"
+          >
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+            </span>
+            <span>
+              更新停止{Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}秒前（接続が切れています）
+              <span className="font-bold text-rose-200">
+                {' '}— 直前の表示を保持中です。再接続すると自動で更新に戻ります
+              </span>
+            </span>
+          </div>
+        )}
         <div className="flex w-fit items-center gap-4 rounded-full border border-cyan-500/30 bg-slate-950/80 px-5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/20 backdrop-blur-md">
           {/* チャンピオン & レベル */}
           {me && (

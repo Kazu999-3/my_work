@@ -78,7 +78,6 @@ export default function VodReviewPointsCard({
         {classification && (
           <div className="px-3 py-2 rounded-xl bg-stone-950/70 border border-stone-800 text-[11px] text-stone-300 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] text-stone-400">弱点集計重み ×{classification.weaknessWeight}</span>
               {classification.evidenceBadges.slice(0, 3).map((b, i) => (
                 <span key={i} className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300">
                   {b}
@@ -122,9 +121,6 @@ export default function VodReviewPointsCard({
         {classification && (
           <div className="px-3 py-2 rounded-xl bg-stone-950/70 border border-stone-800/80 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-mono text-stone-400">
-                弱点集計重み ×{classification.weaknessWeight}
-              </span>
               {classification.evidenceBadges.slice(0, 4).map((b, i) => (
                 <span key={i} className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300">
                   {b}

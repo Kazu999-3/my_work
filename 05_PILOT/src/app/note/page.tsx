@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   FileText, Copy, Check, BookOpen, Clock, Tag, ChevronDown, ChevronUp, Sparkles, ExternalLink, AlertCircle,
   Rocket, CheckSquare, Square, Share2, MessageSquare, ThumbsUp, Eye, Edit3, DollarSign, Layers, Compass
@@ -61,6 +61,58 @@ export default function NoteDraftsPage() {
   const [viewTab, setViewTab] = useState<'article' | 'thread'>('article');
   const [copiedPostIndex, setCopiedPostIndex] = useState<number | null>(null);
   const [copiedAllThread, setCopiedAllThread] = useState(false);
+
+  // SPEC 68 #166: コピーは成功・失敗どちらも画面に表示する。
+  // 失敗時は手動コピー用に本文を選択できるテキストエリアを出す。
+  const [copyFeedback, setCopyFeedback] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+    manualText?: string;
+  } | null>(null);
+  const copyFeedbackTimerRef = useRef<number | null>(null);
+  const clearCopyFeedbackTimer = () => {
+    if (copyFeedbackTimerRef.current !== null) {
+      window.clearTimeout(copyFeedbackTimerRef.current);
+      copyFeedbackTimerRef.current = null;
+    }
+  };
+  const copyText = async (
+    text: string,
+    successMessage: string,
+    onSuccess?: () => void,
+  ): Promise<boolean> => {
+    clearCopyFeedbackTimer();
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(text);
+      onSuccess?.();
+      setCopyFeedback({ kind: 'success', message: successMessage });
+      copyFeedbackTimerRef.current = window.setTimeout(() => {
+        setCopyFeedback(null);
+        copyFeedbackTimerRef.current = null;
+      }, 3000);
+      return true;
+    } catch {
+      // 失敗表示は手動コピーが終わるまで消さない（自動で閉じない）
+      setCopyFeedback({
+        kind: 'error',
+        message:
+          'コピーに失敗しました。下のテキストをタップ（クリック）して全選択し、手動でコピーしてください。',
+        manualText: text,
+      });
+      return false;
+    }
+  };
+  // 別の下書きへ切り替えたら、前の下書きに対するコピー結果表示は残さない
+  useEffect(() => {
+    clearCopyFeedbackTimer();
+    setCopyFeedback(null);
+    setCopied(false);
+    setCopiedPostIndex(null);
+    setCopiedAllThread(false);
+  }, [selectedId]);
 
   // 🚀 公開ステータス＆メモのローカル永続化
   const [publishMap, setPublishMap] = useState<Record<string, NotePublishRecord>>({});
@@ -133,7 +185,8 @@ export default function NoteDraftsPage() {
       .then((data) => {
         if (data.success && Array.isArray(data.drafts) && data.drafts.length > 0) {
           setDrafts(data.drafts);
-          if (!selectedId) {
+          // SPEC 68 #167: 空カテゴリで選択が空のときに先頭下書きを再選択しない
+          if (!selectedId && selectedCategory === 'all') {
             setSelectedId(data.drafts[0].id);
           }
         }
@@ -142,9 +195,13 @@ export default function NoteDraftsPage() {
         console.warn('API fetch warning (using static fallback):', err);
       })
       .finally(() => setLoading(false));
-  }, [selectedId]);
+  }, [selectedId, selectedCategory]);
 
-  const currentDraft = drafts.find((d) => d.id === selectedId) || drafts[0];
+  // SPEC 68 #167: 空カテゴリ選択時は selectedId が空になり、前の下書きを残さない。
+  // 先頭へのフォールバックは「すべて」表示のときだけ（初期表示・データ差し替え用）。
+  const currentDraft =
+    drafts.find((d) => d.id === selectedId) ||
+    (selectedCategory === 'all' ? drafts[0] : undefined);
   const currentThread: ThreadData | undefined = currentDraft ? threadsMap[currentDraft.id] : undefined;
 
   // 🚀 スレッドが存在するドラフト一覧を動的生成（新記事追加時も自動反映）
@@ -158,14 +215,16 @@ export default function NoteDraftsPage() {
 
   const handleCopy = () => {
     if (!currentDraft) return;
-    navigator.clipboard.writeText(currentDraft.content).then(() => {
+    setCopied(false);
+    void copyText(currentDraft.content, '本文をコピーしました', () => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     });
   };
 
   const handleCopyPost = (index: number, text: string) => {
-    navigator.clipboard.writeText(text).then(() => {
+    setCopiedPostIndex(null);
+    void copyText(text, `ポスト${index}をコピーしました`, () => {
       setCopiedPostIndex(index);
       setTimeout(() => setCopiedPostIndex(null), 2500);
     });
@@ -174,7 +233,8 @@ export default function NoteDraftsPage() {
   const handleCopyAllThread = () => {
     if (!currentThread || !currentThread.posts) return;
     const fullText = currentThread.posts.map(p => `【ポスト${p.index}】\n${p.text}`).join('\n\n---\n\n');
-    navigator.clipboard.writeText(fullText).then(() => {
+    setCopiedAllThread(false);
+    void copyText(fullText, '全ポストをコピーしました', () => {
       setCopiedAllThread(true);
       setTimeout(() => setCopiedAllThread(false), 2500);
     });
@@ -367,7 +427,8 @@ export default function NoteDraftsPage() {
 
   const hasDrafts = drafts.length > 0;
 
-  // カテゴリを切り替えたら、表示中の下書きもそのカテゴリの先頭に合わせる
+  // カテゴリを切り替えたら、表示中の下書きもそのカテゴリの先頭に合わせる。
+  // SPEC 68 #167: 空カテゴリでは選択を空にし、前のカテゴリの下書きを表示し続けない。
   const selectCategory = (catId: string) => {
     setSelectedCategory(catId);
     const first = drafts.find((d) => {
@@ -375,7 +436,7 @@ export default function NoteDraftsPage() {
       const c = d.meta?.category || (d.id === 'profile_intro' ? 'profile' : 'free_guide');
       return c === catId;
     });
-    if (first) setSelectedId(first.id);
+    setSelectedId(first ? first.id : '');
   };
 
   return (
@@ -557,7 +618,7 @@ export default function NoteDraftsPage() {
           {/* 縦スクロール記事カードリスト */}
           {filteredDrafts.length === 0 && (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 text-xs text-zinc-400 space-y-2">
-              <p>{hasDrafts ? 'このカテゴリの下書きはまだありません。' : '下書きがまだ登録されていません。'}</p>
+              <p>{hasDrafts ? 'このカテゴリの下書きはありません' : '下書きがまだ登録されていません。'}</p>
               {hasDrafts && (
                 <button
                   type="button"
@@ -901,15 +962,19 @@ export default function NoteDraftsPage() {
                         ];
 
                     const handleCopySingle = (tag: string) => {
-                      navigator.clipboard.writeText(tag);
-                      setCopiedSingleTag(tag);
-                      setTimeout(() => setCopiedSingleTag(null), 1800);
+                      setCopiedSingleTag(null);
+                      void copyText(tag, `${tag} をコピーしました`, () => {
+                        setCopiedSingleTag(tag);
+                        setTimeout(() => setCopiedSingleTag(null), 1800);
+                      });
                     };
 
                     const handleCopyAll = () => {
-                      navigator.clipboard.writeText(coreTags.join(' '));
-                      setTagsCopied(true);
-                      setTimeout(() => setTagsCopied(false), 2000);
+                      setTagsCopied(false);
+                      void copyText(coreTags.join(' '), '王道タグセットをコピーしました', () => {
+                        setTagsCopied(true);
+                        setTimeout(() => setTagsCopied(false), 2000);
+                      });
                     };
 
                     return (
@@ -1359,6 +1424,26 @@ export default function NoteDraftsPage() {
       )}
 
     </main>
+      ) : hasDrafts ? (
+        /* SPEC 68 #167: 空カテゴリでは前の下書きを残さず、無いことを明示する */
+        <div className="flex-1 min-w-0 px-4 py-16 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-4 text-zinc-500">
+            <FileText className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-bold text-zinc-200 mb-1">
+            このカテゴリの下書きはありません
+          </h2>
+          <p className="text-xs text-zinc-400 leading-relaxed mb-4">
+            別のカテゴリを選ぶか、「すべて」で全下書きを確認してください。
+          </p>
+          <button
+            type="button"
+            onClick={() => selectCategory('all')}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black transition cursor-pointer min-h-[44px]"
+          >
+            「すべて」で全下書きを見る
+          </button>
+        </div>
       ) : (
         <div className="max-w-md mx-auto px-4 py-16 text-center">
           <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-4 text-zinc-500">
@@ -1380,6 +1465,50 @@ export default function NoteDraftsPage() {
         </div>
       )}
       </div>
+
+      {/* SPEC 68 #166: コピー結果（成功・失敗とも画面表示。失敗時は手動コピーの代替を案内） */}
+      {copyFeedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-50 rounded-2xl border p-3.5 shadow-2xl ${
+            copyFeedback.kind === 'success'
+              ? 'bg-emerald-950/95 border-emerald-500/60 text-emerald-100'
+              : 'bg-rose-950/95 border-rose-500/60 text-rose-100'
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            {copyFeedback.kind === 'success' ? (
+              <Check className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
+            )}
+            <p className="flex-1 text-xs font-bold leading-relaxed">{copyFeedback.message}</p>
+            <button
+              type="button"
+              aria-label="コピー結果の表示を閉じる"
+              onClick={() => {
+                clearCopyFeedbackTimer();
+                setCopyFeedback(null);
+              }}
+              className="shrink-0 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer min-h-[44px]"
+            >
+              閉じる
+            </button>
+          </div>
+          {copyFeedback.kind === 'error' && copyFeedback.manualText !== undefined && (
+            <textarea
+              readOnly
+              value={copyFeedback.manualText}
+              rows={4}
+              aria-label="手動コピー用テキスト（タップで全選択）"
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
+              className="mt-2.5 w-full rounded-xl bg-black/60 border border-rose-500/40 p-2.5 text-xs text-zinc-100 leading-relaxed focus:outline-none focus:border-rose-300"
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

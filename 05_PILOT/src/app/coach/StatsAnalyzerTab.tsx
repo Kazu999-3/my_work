@@ -19,6 +19,7 @@ import TimingHeatmapCard from './TimingHeatmapCard';
 import RankGoalCard from './RankGoalCard';
 import LossStreakStatsCard from './LossStreakStatsCard';
 import { formatRankJa } from '@/lib/rankDisplay';
+import { localizeCoachText } from '@/lib/localizeCoachText';
 import { aggregateEnemyJgMatchups } from '@/lib/matchupJgStats';
 import { buildObjectiveConversionTrend } from '@/lib/objectiveConversion';
 import { buildDeathQualityTrend } from '@/lib/coachReviewGrounding';
@@ -33,7 +34,9 @@ const RECENT_KEY = 'lol_analyzer_recent_searches';
 export default function StatsAnalyzerTab() {
   const { riotId } = useCoachRiotId();
   const [summonerInput, setSummonerInput] = useState('');
+  // SPEC 68 (130): 目標ランクは保存済み値（ktm_settings）を正とし、設定入口は補助分析のランク目標カード1か所。
   const [targetTier, setTargetTier] = useState<string>('Emerald IV');
+  const [targetTierLoaded, setTargetTierLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<any>(null);
   const [error, setError] = useState('');
@@ -52,14 +55,42 @@ export default function StatsAnalyzerTab() {
     }
   }, []);
 
-  // SPEC 53: 保存済みの自分の Riot ID があれば、初期表示から自動で解析を実行する（空表示にしない）
+  // SPEC 68 (130): 保存済みの目標ランクを読み、解析の比較基準に使う（取得失敗時は既定値のまま進める）
   useEffect(() => {
-    if (riotId && riotId.includes('#') && autoRanForId.current !== riotId) {
+    (async () => {
+      try {
+        const res = await fetch('/api/coach/target-tier', { credentials: 'include' });
+        const json = await res.json();
+        if (json.targetTier) setTargetTier(json.targetTier);
+      } catch {
+        // 読めなくても既定値で解析できる
+      } finally {
+        setTargetTierLoaded(true);
+      }
+    })();
+  }, []);
+
+  const openRankGoalSettings = () => {
+    setShowExtras(true);
+    window.setTimeout(() => {
+      document.getElementById('rank-goal-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  // 他の場所（試合前カード等）の導線から #rank-goal-settings で来たら補助分析を開いて設定場所へ寄せる
+  useEffect(() => {
+    if (window.location.hash === '#rank-goal-settings') openRankGoalSettings();
+  }, []);
+
+  // SPEC 53: 保存済みの自分の Riot ID があれば、初期表示から自動で解析を実行する（空表示にしない）
+  // SPEC 68 (130): 保存済み目標ランクの読込後に実行し、比較基準が保存値と食い違わないようにする
+  useEffect(() => {
+    if (targetTierLoaded && riotId && riotId.includes('#') && autoRanForId.current !== riotId) {
       autoRanForId.current = riotId;
       setSummonerInput(riotId);
       handleRunAnalysis(riotId);
     }
-  }, [riotId]);
+  }, [riotId, targetTierLoaded]);
 
   const writeRecents = (list: string[]) => {
     setRecentSearches(list);
@@ -124,7 +155,7 @@ export default function StatsAnalyzerTab() {
       {/* SPEC 54: 成績の分析タブ冒頭の「読む順」ガイド */}
       <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
         <span>
-          <strong className="text-amber-300">読む順：</strong>① 目標ランクを選んで解析 → ② 総合診断サマリー（結論）を確認 → ③ 下の週間レポートで推移をチェック
+          <strong className="text-amber-300">読む順：</strong>① 目標ランク（変更は下の補助分析「ランク目標と到達見込み」）で解析 → ② 総合診断サマリー（結論）を確認 → ③ 下の週間レポートで推移をチェック
         </span>
         {report && !loading && (
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-700/60 shrink-0">
@@ -147,7 +178,7 @@ export default function StatsAnalyzerTab() {
 
       {/* SPEC 53: 解析本体を週間サマリーより上に配置 */}
       <AnalyzerSearchPanel
-        targetTier={targetTier} setTargetTier={setTargetTier} summonerInput={summonerInput} setSummonerInput={setSummonerInput}
+        targetTier={targetTier} onOpenRankGoalSettings={openRankGoalSettings} summonerInput={summonerInput} setSummonerInput={setSummonerInput}
         loading={loading} hasReport={Boolean(report)} handleRunAnalysis={handleRunAnalysis} recentSearches={recentSearches}
         removeRecentSearch={removeRecentSearch} clearAllRecents={clearAllRecents}
       />
@@ -166,6 +197,9 @@ export default function StatsAnalyzerTab() {
 
       {report && (
         <div className="space-y-6 animate-in fade-in">
+          {/* SPEC 68 (119): 結論（強み・ボトルネック・次にやること）はこの総合診断サマリー＋詳細の1か所に集約。
+              以前 OverviewTab 下部にも再掲されていた AI総合診断の詳細はここへ移した。 */}
+          <div id="analyzer-conclusion" className="space-y-3 scroll-mt-24">
           {/* 🎯 結論の要約（強み・最大のボトルネック・次にやること） */}
           {(() => {
             const gap = report.sessionAnalytics?.targetRankGap;
@@ -279,6 +313,48 @@ export default function StatsAnalyzerTab() {
               </div>
             );
           })()}
+
+          {/* 結論の詳細（旧 OverviewTab の「3大強み／最大のボトルネック／決定版アクション」を移設。情報は落とさない） */}
+          {report.analysis && (report.analysis.strengths?.length > 0 || report.analysis.coreBottleNeck || report.analysis.actionPlan) && (
+            <div className="p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-lg space-y-3">
+              <div className="flex items-center gap-2 border-b border-zinc-800 pb-2.5 flex-wrap">
+                <h3 className="text-sm font-black text-white tracking-wide">結論の詳細（AI総合診断）</h3>
+                <span className="text-[10px] text-zinc-400">
+                  結論は上の総合診断サマリーが正本で、ここはその根拠の詳細です。
+                  {!report.sessionAnalytics?.targetRankGap && '比較基準が不足しているため、以下は参考表示です。'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-zinc-950/70 border border-emerald-900/40 space-y-1.5">
+                  <span className="font-bold text-emerald-400 text-[11px]">🌟 実測データから導かれた「3大強み」</span>
+                  <ul className="space-y-1.5">
+                    {report.analysis.strengths?.map((st: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-1.5 text-zinc-300 text-[11px] leading-relaxed">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{localizeCoachText(st)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="p-3 rounded-xl bg-zinc-950/70 border border-rose-900/40 space-y-1.5">
+                  <span className="font-bold text-rose-400 text-[11px]">⚠️ 【{formatRankJa(targetTier)}】到達を阻む最大のボトルネック（詳細）</span>
+                  <p className="text-zinc-300 text-[11px] leading-relaxed">{localizeCoachText(report.analysis.coreBottleNeck || '')}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-zinc-950/70 border border-amber-900/40 space-y-1.5">
+                  <span className="font-bold text-amber-400 text-[11px]">✨ 【{formatRankJa(targetTier)}】昇格への決定版アクション（詳細）</span>
+                  <p className="text-zinc-300 text-[11px] leading-relaxed">{localizeCoachText(report.analysis.actionPlan || '')}</p>
+                  {report.analysis.goldenDeepWard && (
+                    <div className="pt-2 border-t border-zinc-800 text-[11px] text-zinc-400 space-y-1">
+                      <div className="font-bold text-zinc-200">📍 推奨: {report.analysis.goldenDeepWard.spot}</div>
+                      <div>⏰ {report.analysis.goldenDeepWard.timing}</div>
+                      <div>{report.analysis.goldenDeepWard.reason}</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          </div>
 
           {/* SPEC 55: 成長判定（効果量 / 直近10試合 vs その前10試合）＋ キル後オブジェクト接続率 */}
           <GrowthAssessmentCard
@@ -492,9 +568,9 @@ export default function StatsAnalyzerTab() {
                 <h4 className="text-xs font-black text-zinc-200">曜日×時間帯 勝率ヒートマップ</h4>
                 <TimingHeatmapCard riotId={riotId} />
               </div>
-              <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2">
-                <h4 className="text-xs font-black text-zinc-200">ランク目標と到達見込み</h4>
-                <RankGoalCard riotId={riotId} />
+              <div id="rank-goal-settings" className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 space-y-2 scroll-mt-24">
+                <h4 className="text-xs font-black text-zinc-200">ランク目標と到達見込み（目標ランクの設定場所）</h4>
+                <RankGoalCard riotId={riotId} onTargetTierChange={setTargetTier} />
               </div>
             </div>
           )}

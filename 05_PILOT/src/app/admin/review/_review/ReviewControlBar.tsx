@@ -5,14 +5,17 @@ import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, Che
 import { LANE_OPTIONS, type LaneKey } from './types';
 
 // 種別タブ・チャンネル・並び替え・検索・レーン絞り込み・件数
-export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning, onAutoDecompose, autoDecomposeRunning }: {
+export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, displayedCount, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning, onAutoDecompose, autoDecomposeRunning }: {
   type: '' | 'video' | 'atomic';
   setType: (v: '' | 'video' | 'atomic') => void;
   channel: string;
   setChannel: (v: string) => void;
   channels: { name: string; count: number }[];
   totalAll: number;
+  /** 絞り込み該当件数（表示上限を適用する前の件数） */
   total: number;
+  /** 実際に描画しているカード数（SPEC 68 #191: 「表示中」はこちらと一致させる） */
+  displayedCount: number;
   sort: string;
   setSort: (v: string) => void;
   searchQuery: string;
@@ -253,8 +256,12 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               すべて解除
             </button>
           )}
+          {/* SPEC 68 #191: total は表示上限適用前の絞り込み該当数なので「表示中」に使わない。
+              実際に描画しているカード数（displayedCount）を表示中とし、該当・全体は別に明示する */}
           <span className="text-zinc-400 text-xs">
-            表示中: <b className="text-amber-300 font-mono">{total}</b>件 / 全体: <span className="font-mono">{totalAll}</span>件
+            表示中: <b className="text-amber-300 font-mono">{displayedCount}</b>件
+            （絞り込み該当: <span className="font-mono">{total}</span>件 / 全体: <span className="font-mono">{totalAll}</span>件
+            {displayedCount < total ? '・表示上限のため一部のみ表示' : ''}）
           </span>
         </div>
       </div>

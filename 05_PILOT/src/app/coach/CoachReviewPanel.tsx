@@ -320,7 +320,7 @@ export default function CoachReviewPanel({
               )}
               {trendBreakdown && (
                 <span className="inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-950/80 text-zinc-300 border border-zinc-700/70">
-                  試合分類: 勝負{trendBreakdown.contested}（勝ち{trendBreakdown.contestedWin ?? '-'}・負け{trendBreakdown.contestedLoss ?? '-'}） / 拾い勝ち{trendBreakdown.freeWin} / 不可抗力負け{trendBreakdown.unavoidableLoss}（弱点重み×{trendBreakdown.unavoidableLossWeight}）
+                  試合分類: 勝負{trendBreakdown.contested}（勝ち{trendBreakdown.contestedWin ?? '-'}・負け{trendBreakdown.contestedLoss ?? '-'}） / 拾い勝ち{trendBreakdown.freeWin} / 不可抗力負け{trendBreakdown.unavoidableLoss}
                 </span>
               )}
             </div>
@@ -457,7 +457,7 @@ export default function CoachReviewPanel({
                       }`}
                       title={
                         a.matchClassification.summaryLine ||
-                        `${a.matchClassification.label}（弱点集計重み×${a.matchClassification.weaknessWeight}）`
+                        a.matchClassification.label
                       }
                     >
                       {a.matchClassification.shortLabel}
@@ -505,9 +505,6 @@ export default function CoachReviewPanel({
                             : 'bg-indigo-950/60 text-indigo-300 border-indigo-700/70'
                         }`}>
                           {a.matchClassification.label}
-                        </span>
-                        <span className="font-mono text-zinc-400">
-                          弱点集計重み ×{a.matchClassification.weaknessWeight}
                         </span>
                         {a.matchClassification.evidenceBadges?.slice(0, 3).map((b, i) => (
                           <span key={i} className="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-zinc-300">

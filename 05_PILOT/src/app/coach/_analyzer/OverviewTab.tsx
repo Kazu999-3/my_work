@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles, Shield, Zap, Target, AlertTriangle, Crosshair, TrendingUp, Eye, CheckCircle2, MapPin, PieChart, Skull, Timer } from 'lucide-react';
+import { Shield, Zap, Target, AlertTriangle, Crosshair, TrendingUp, Eye, PieChart, Skull, Timer } from 'lucide-react';
 import { formatRankJa } from '@/lib/rankDisplay';
 import { localizeCoachText } from '@/lib/localizeCoachText';
 import { getVisionPerMinTarget, VISION_PER_MIN_DEFINITION } from '@/lib/visionTarget';
@@ -574,58 +574,20 @@ export default function OverviewTab({ report, targetTier }: {
                   </div>
                 </div>
 
-                {/* 右側 (5カラム): AI総合深層診断・最大の敗因・アクション */}
+                {/* 右側 (5カラム): SPEC 68 (119) 結論は上部の総合診断サマリー1か所に集約し、ここは導線のみ */}
                 <div className="lg:col-span-5 flex flex-col gap-6 lg:sticky lg:top-4">
-                  {/* 3大強み */}
-                  <div className="rounded-3xl border border-success-edge-soft bg-success-50/60 p-5 shadow-xs space-y-2.5">
-                    <div className="text-xs font-black text-success-950 flex items-center gap-1.5">
-                      <span>🌟</span>
-                      <span>実測データから導かれた「3大強み」</span>
-                    </div>
-                    <ul className="space-y-1.5 text-xs text-foreground-subtle font-medium">
-                      {report.analysis.strengths?.map((s: string, idx: number) => (
-                        <li key={idx} className="flex items-start gap-1.5">
-                          <CheckCircle2 size={13} className="text-success-600 shrink-0 mt-0.5" />
-                          <span>{localizeCoachText(s)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* 最大の敗因・ボトルネック */}
-                  <div className="rounded-3xl border border-primary-edge bg-primary-50/80 p-5 shadow-xs space-y-2.5">
-                    <div className="text-xs font-black text-primary-950 flex items-center gap-1.5">
-                      <span className="p-1 rounded-md bg-primary-200 text-primary-900">⚠️</span>
-                      <span>【{formatRankJa(targetTier)}】到達を阻む最大のボトルネック</span>
-                    </div>
-                    <p className="text-xs text-foreground-soft leading-relaxed font-medium bg-surface p-3 rounded-2xl border border-primary-edge-soft">
-                      {localizeCoachText(report.analysis.coreBottleNeck)}
+                  <div className="rounded-3xl border border-border bg-surface p-5 shadow-xs space-y-2.5">
+                    <div className="text-xs font-black text-foreground">🎯 結論（強み・ボトルネック・次にやること）</div>
+                    <p className="text-xs text-muted leading-relaxed">
+                      結論とその詳細（3大強み・最大のボトルネック・決定版アクション）は、画面上部の「総合診断サマリー」に集約しています。
                     </p>
-                  </div>
-
-                  {/* 決定版・次戦の具体的急所アクション */}
-                  <div className="rounded-3xl border border-primary-edge bg-primary-50/80 p-5 shadow-xs space-y-3">
-                    <div className="text-xs font-black text-primary-950 flex items-center gap-1.5">
-                      <Sparkles size={14} className="text-primary-600" />
-                      <span>【{formatRankJa(targetTier)}】昇格への決定版アクション</span>
-                    </div>
-
-                    <div className="bg-surface p-3.5 rounded-2xl border border-primary-edge-soft space-y-2">
-                      <div className="text-xs font-bold text-foreground leading-relaxed">
-                        {localizeCoachText(report.analysis.actionPlan)}
-                      </div>
-
-                      {report.analysis.goldenDeepWard && (
-                        <div className="pt-2 border-t border-primary-edge-soft text-[11px] text-muted space-y-1">
-                          <div className="font-bold text-primary-900 flex items-center gap-1">
-                            <MapPin size={12} className="text-primary-600" />
-                            <span>推奨: {report.analysis.goldenDeepWard.spot}</span>
-                          </div>
-                          <div>⏰ {report.analysis.goldenDeepWard.timing}</div>
-                          <div className="text-muted-strong">{report.analysis.goldenDeepWard.reason}</div>
-                        </div>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('analyzer-conclusion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      className="text-xs font-black text-primary-700 hover:underline cursor-pointer"
+                    >
+                      総合診断サマリー（結論）へ移動 ↑
+                    </button>
                   </div>
                 </div>
               </div>

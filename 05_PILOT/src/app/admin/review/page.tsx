@@ -41,6 +41,17 @@ function userErrorMessage(raw: unknown, action: string): string {
   return `${action}できませんでした。${hint}${detail ? `（詳細: ${detail}）` : ''}`;
 }
 
+// SPEC 68 #211: プレビュー生成に使った条件と現在の条件が同じか（タイトル・統合先等の変更検知）
+function samePreviewConditions(a: ItemEditState, b: ItemEditState): boolean {
+  return a.title === b.title
+    && a.champion === b.champion
+    && a.enemyChampion === b.enemyChampion
+    && a.lane === b.lane
+    && a.includeLaneGuide === b.includeLaneGuide
+    && a.includeFactMerge === b.includeFactMerge
+    && a.content === b.content;
+}
+
 export default function ReviewPage() {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -86,6 +97,11 @@ export default function ReviewPage() {
   const [lineDestinations, setLineDestinations] = useState<Record<string, LineDestination>>({});
   const [editedLaneSectionText, setEditedLaneSectionText] = useState<string>('');
   const [modalError, setModalError] = useState<string | null>(null);
+  // SPEC 68 #211: 直近のプレビュー生成に使った条件。再計算が成功するまで更新しない
+  const [previewBaseline, setPreviewBaseline] = useState<{ id: number; edit: ItemEditState } | null>(null);
+  // SPEC 68 #198: 直近の1件承認の取り消し導線（rollback_auto）。次の統合操作で無効化する
+  const [lastApproval, setLastApproval] = useState<{ id: number; title: string } | null>(null);
+  const [undoingApproval, setUndoingApproval] = useState(false);
 
   // ✂️ 攻略メモの分解モーダル用ステート
   const [decomposeModalItem, setDecomposeModalItem] = useState<ReviewItem | null>(null);
@@ -267,6 +283,8 @@ export default function ReviewPage() {
       return nextItems;
     });
     setTotal((t) => Math.max(0, t - ids.length));
+    // SPEC 68 #191: 全体件数も楽観的消去に合わせて減らし、再取得まで古い件数を出さない
+    setTotalAll((t) => Math.max(0, t - ids.length));
     setSelected((prev) => new Set(Array.from(prev).filter((id) => !s.has(id))));
   };
 
@@ -324,9 +342,21 @@ export default function ReviewPage() {
 
   // 1件承認（楽観的UI更新で即座に一覧から消去して二重承認を根絶）
   // 1件承認（通常クリックは即時承認、複数チャンプ自動分解またはキーボードA経由時は確認あり）
+  // SPEC 68 #211: プレビュー条件を変更した後、再計算が成功するまでは未確認内容として扱う
+  const previewConditionsDirty = !!previewModalItem && (
+    !previewBaseline
+    || previewBaseline.id !== previewModalItem.id
+    || !samePreviewConditions(previewBaseline.edit, edits[previewModalItem.id] || defaultEdit(previewModalItem))
+  );
+
   const approveOne = async (item: ReviewItem | null, options?: { fromKeyboard?: boolean }) => {
     if (!item) return;
     const isPreviewing = previewModalItem?.id === item.id;
+    // SPEC 68 #211: モーダルのボタン無効化に加え、経路によらずここでも止める
+    if (isPreviewing && (previewLoading || !previewData || previewConditionsDirty)) {
+      showMessage('プレビュー条件を変更したため、再計算して内容を確認するまで承認できません。「プレビューを再計算」を押してください。', 'error');
+      return;
+    }
     // ✂️ 複数チャンプ記事の場合、中身確認不要の自動分解＆教本直接統合を実行（2026-10-28）
     const isAutoDecompose = !isPreviewing && item.isMultiChampion && !item.is_atomic;
 
@@ -341,6 +371,8 @@ export default function ReviewPage() {
     }
 
     setModalError(null);
+    // SPEC 68 #198: 前回の承認の取り消しは、今回の統合で上書きされうるためここで無効化する
+    setLastApproval(null);
     const edit = edits[item.id] || defaultEdit(item);
 
     // ⚡ 楽観的消去: ユーザーの操作感（Vibe）最優先で0秒消去
@@ -394,6 +426,41 @@ export default function ReviewPage() {
         title: isAutoDecompose ? '自動分解して承認した結果' : '承認の実行結果',
         lines: resultLinesFromData(result.data, `#${item.id} ${item.title || '(無題)'}`),
       });
+      // SPEC 68 #198: 実際に承認された場合だけ、直後の取り消し導線を出す
+      // （対象外で0件・別ゲーム見送り等、統合されていない場合は出さない）
+      const actuallyApproved = result.data?.success !== false
+        && (isAutoDecompose || (typeof result.data?.count === 'number' ? result.data.count > 0 : true));
+      if (actuallyApproved) {
+        setLastApproval({ id: item.id, title: item.title || '(無題)' });
+      }
+    }
+  };
+
+  // SPEC 68 #198: 直近の1件承認を取り消し、未承認一覧へ戻す（既存 rollback_auto を流用）。
+  // 実態: 教本・辞典項目の変更前テキストと記事ステータスは復元されるが、
+  // レーンガイド・対面DBへの追記は記事IDに紐付いていないため戻らない。
+  const undoLastApproval = async () => {
+    if (!lastApproval || undoingApproval) return;
+    if (!confirm(
+      `「${lastApproval.title}」の承認を取り消して未承認一覧へ戻しますか？\n`
+      + '教本・辞典項目は統合前の内容に復元されます。\n'
+      + '※レーンガイド・対面DBへ追記された分は戻りません。\n'
+      + '※承認後に同じ教本・辞典へ別の統合をしていた場合、その分も上書きされるため、直後の取り消し専用です。'
+    )) return;
+    setUndoingApproval(true);
+    try {
+      const result = await post({ action: 'rollback_auto', id: lastApproval.id, nextStatus: 'pending' });
+      if (result.ok) {
+        setLastApproval(null);
+        setActionResult({
+          title: '承認を取り消した結果',
+          lines: [{ id: lastApproval.id, title: lastApproval.title, detail: '統合を取り消し、未承認一覧へ戻しました（レーンガイド・対面DBへの追記は戻りません）', tone: 'warning' }],
+        });
+        setRecentAutoRefresh((n) => n + 1);
+        load({ silent: true, bypassCache: true });
+      }
+    } finally {
+      setUndoingApproval(false);
     }
   };
 
@@ -425,7 +492,8 @@ export default function ReviewPage() {
     if (!confirm(action === 'approve'
       ? `選択した${ids.length}件を承認して統合しますか？（複数チャンプ記事は自動分解、その他は教本・レーンガイドへ自動分配されます）`
       : `選択した${ids.length}件を却下して削除しますか？`)) return;
-    
+    if (action === 'approve') setLastApproval(null); // SPEC 68 #198: 次の統合で前回の取り消しを無効化
+
     // ⚡ 0秒楽観的消去
     removeFromList(ids);
 
@@ -511,6 +579,7 @@ export default function ReviewPage() {
     if (!confirm(`表示中の${autoPassPreview.totalEligible}件（第一パス${autoPassPreview.passBreakdown.pass1}件・第二パス${autoPassPreview.passBreakdown.pass2}件）を自動で教本・レーンガイド・対面情報へ一括承認して統合しますか？`)) {
       return;
     }
+    setLastApproval(null); // SPEC 68 #198
     try {
       setAutoPassRunning(true);
       let remaining = autoPassPreview.totalEligible;
@@ -710,6 +779,7 @@ export default function ReviewPage() {
       return;
     }
     const allResults: AutoDecomposeResultItem[] = [];
+    setLastApproval(null); // SPEC 68 #198
     try {
       setAutoDecomposeRunning(true);
       setAutoDecomposeResults([]);
@@ -790,6 +860,8 @@ export default function ReviewPage() {
         throw new Error(json.error || 'プレビューの生成に失敗しました');
       }
       setPreviewData(json);
+      // SPEC 68 #211: このプレビューを生成した条件を記録し、以後の変更を検知する
+      setPreviewBaseline({ id: item.id, edit: { ...edit } });
       setEditedLaneSectionText(json.laneGuidePreview?.sectionText || '');
 
       // 各フィールドの選択ステート初期化（更新がある項目はデフォルトでチェックON）
@@ -857,6 +929,7 @@ export default function ReviewPage() {
   // ✂️ 分割知見の保存実行
   const saveDecomposed = async (selectedInsights: DecomposedInsight[]) => {
     if (!decomposeModalItem || selectedInsights.length === 0) return;
+    setLastApproval(null); // SPEC 68 #198
     setBusy(true);
     try {
       const res = await fetch('/api/knowledge/review', {
@@ -1061,6 +1134,38 @@ export default function ReviewPage() {
           />
         )}
 
+        {/* SPEC 68 #198: 1件承認の直後だけ出す取り消し導線（次の統合操作で消える） */}
+        {lastApproval && (
+          <div
+            role="status"
+            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-40 p-3.5 rounded-2xl bg-zinc-900 border border-emerald-700/70 shadow-2xl space-y-2"
+          >
+            <p className="text-xs text-zinc-200 leading-relaxed">
+              「<span className="font-bold text-white">{lastApproval.title}</span>」を承認しました。
+              誤承認なら今のうちに取り消せます（教本・辞典は統合前に復元。レーンガイド・対面DBへの追記は戻りません）。
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={undoLastApproval}
+                disabled={undoingApproval || busy}
+                className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer disabled:opacity-50 min-h-[44px] inline-flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {undoingApproval ? '取り消し中...' : '承認を取り消して未承認へ戻す'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLastApproval(null)}
+                disabled={undoingApproval}
+                className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold cursor-pointer disabled:opacity-50 min-h-[44px]"
+              >
+                閉じる
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 内訳・優先順位は常時表示し、どこから何件残っているかを見て1件ずつ判断できるようにする */}
         <ReviewBacklogSummary
           summary={backlogSummary || summarizeReviewBacklog(items)}
@@ -1092,7 +1197,7 @@ export default function ReviewPage() {
 
         <ReviewControlBar
           type={type} setType={setType} channel={channel} setChannel={setChannel} channels={channels}
-          totalAll={totalAll} total={total} sort={sort} setSort={setSort} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
+          totalAll={totalAll} total={total} displayedCount={items.length} sort={sort} setSort={setSort} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
           lane={lane} setLane={setLane} laneCounts={laneCounts} loading={loading} onReload={() => load()}
           quality={quality} setQuality={setQuality} qualityCounts={qualityCounts}
           onAutoPass={handleAutoPass} autoPassRunning={autoPassRunning}
@@ -1443,6 +1548,7 @@ export default function ReviewPage() {
             edit={edits[previewModalItem.id]}
             previewData={previewData}
             previewLoading={previewLoading}
+            conditionsDirty={previewConditionsDirty}
             previewTab={previewTab}
             setPreviewTab={setPreviewTab}
             modalError={modalError}

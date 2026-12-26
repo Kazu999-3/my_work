@@ -35,7 +35,13 @@ interface GoalData {
   };
 }
 
-export default function RankGoalCard({ riotId }: { riotId: string }) {
+// SPEC 68 (130): 目標ランクの設定入口は成績の分析タブ補助分析のこのカード（editable）1か所に統一。
+// 他の場所は editable={false} で表示のみ＋設定場所への導線にする。保存先（ktm_settings）・保存値は従来どおり。
+export default function RankGoalCard({ riotId, editable = true, onTargetTierChange }: {
+  riotId: string;
+  editable?: boolean;
+  onTargetTierChange?: (tier: string) => void;
+}) {
   const [data, setData] = useState<GoalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -76,6 +82,7 @@ export default function RankGoalCard({ riotId }: { riotId: string }) {
         const t = json.targetTier || '';
         setTargetTier(t);
         setDraft(t);
+        if (t) onTargetTierChange?.(t);
         await loadGoal(t);
       } catch (e: any) {
         setError(e.message || '目標ランクの取得に失敗しました');
@@ -97,6 +104,7 @@ export default function RankGoalCard({ riotId }: { riotId: string }) {
       if (!res.ok) throw new Error(json.error || '保存に失敗しました');
       setTargetTier(json.targetTier);
       setDraft(json.targetTier);
+      onTargetTierChange?.(json.targetTier);
       setEditing(false);
       await loadGoal(json.targetTier);
     } catch (e: any) {
@@ -113,7 +121,14 @@ export default function RankGoalCard({ riotId }: { riotId: string }) {
         <div className="text-xs text-zinc-400">
           目標: <span className="font-black text-zinc-100">{targetTier || '—'}</span>
         </div>
-        {!editing ? (
+        {!editable ? (
+          <a
+            href="/coach?tab=analyzer#rank-goal-settings"
+            className="text-[11px] px-2.5 py-1 rounded-lg border border-zinc-800 text-amber-400 hover:bg-zinc-900 transition-colors"
+          >
+            変更は成績の分析タブのランク目標カードで
+          </a>
+        ) : !editing ? (
           <button
             onClick={() => setEditing(true)}
             className="text-[11px] px-2.5 py-1 rounded-lg border border-zinc-800 text-zinc-400 hover:bg-zinc-900 transition-colors cursor-pointer"

@@ -526,13 +526,13 @@ export function getClassificationReviewGuidance(
 ): string {
   switch (result.category) {
     case 'unavoidable_loss':
-      return `不可抗力負け（弱点集計重み×${result.weaknessWeight}）：味方事故または他4レーン大幅劣勢が主因のため、チーム敗北の責任を過度に自己帰属させず、自分で制御可能だった序盤の判断・被害最小化に絞って振り返ること。`;
+      return `不可抗力負け：味方事故または他4レーン大幅劣勢が主因のため、チーム敗北の責任を過度に自己帰属させず、自分で制御可能だった序盤の判断・被害最小化に絞って振り返ること。`;
     case 'free_win':
-      return `拾い勝ち（弱点集計重み×${result.weaknessWeight}）：敵事故または他4レーン主導で勝勢になった試合。勝ち結果だけで過信せず、再現性を高めるための自分の序盤関与・ファーム維持を確認すること。`;
+      return `拾い勝ち：敵事故または他4レーン主導で勝勢になった試合。勝ち結果だけで過信せず、再現性を高めるための自分の序盤関与・ファーム維持を確認すること。`;
     case 'contested':
     default: {
       const label = classificationLabel('contested', result.evidence?.win).label;
-      return `${label}（弱点集計重み×${result.weaknessWeight}）：自分の判断が勝敗に直結した試合。勝敗分岐点・オブジェクト判断・デスの質を重点的に振り返ること。`;
+      return `${label}：自分の判断が勝敗に直結した試合。勝敗分岐点・オブジェクト判断・デスの質を重点的に振り返ること。`;
     }
   }
 }
@@ -547,13 +547,13 @@ export function getClassificationVodGuidance(
 ): string {
   switch (result.category) {
     case 'unavoidable_loss':
-      return `不可抗力負け（弱点集計重み×${result.weaknessWeight}）：他レーン崩壊後のデスは深追いせず、15分以前で自分で動かせた初動ルート・オブジェクト見切り判断だけを確認してください。`;
+      return `不可抗力負け：他レーン崩壊後のデスは深追いせず、15分以前で自分で動かせた初動ルート・オブジェクト見切り判断だけを確認してください。`;
     case 'free_win':
-      return `拾い勝ち（弱点集計重み×${result.weaknessWeight}）：チーム有利に頼らず再現できる初動クリア・オブジェクト変換・デス回避ができたかを確認してください。`;
+      return `拾い勝ち：チーム有利に頼らず再現できる初動クリア・オブジェクト変換・デス回避ができたかを確認してください。`;
     case 'contested':
     default: {
       const label = classificationLabel('contested', result.evidence?.win).label;
-      return `${label}（弱点集計重み×${result.weaknessWeight}）：高重要度ポイントと分かれ目直前の30秒（視界・味方距離・寄りの判断）を最優先で検証してください。`;
+      return `${label}：高重要度ポイントと分かれ目直前の30秒（視界・味方距離・寄りの判断）を最優先で検証してください。`;
     }
   }
 }

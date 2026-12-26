@@ -50,7 +50,7 @@ export function PreGameBottom() {
         <TimingHeatmapCard riotId={riotId} />
       </Collapsible>
       <Collapsible title="🎯 ランク目標と到達見込み">
-        <RankGoalCard riotId={riotId} />
+        <RankGoalCard riotId={riotId} editable={false} />
       </Collapsible>
     </div>
   );

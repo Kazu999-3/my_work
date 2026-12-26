@@ -120,9 +120,6 @@ export default function TacticScoreCard({
       {classification && (
         <div className="px-3 py-2 rounded-xl bg-zinc-950/70 border border-zinc-800/80 space-y-1 text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[10px] text-zinc-400">
-              弱点集計重み ×{classification.weaknessWeight}
-            </span>
             {classification.evidenceBadges.slice(0, 3).map((b, i) => (
               <span key={i} className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-300">
                 {b}

@@ -10,10 +10,12 @@ import { LANE_OPTIONS, type ItemEditState, type LaneKey, type LineDestination, t
 
 // 統合先プレビュー＆修正モーダル（記事情報の調整・3種類のプレビュー・承認）
 // 2026-10-07: app/admin/review/page.tsx（1,691行）から分割。表示内容・動作は分割前と同じ。
-export default function PreviewModal({ edit, previewData, previewLoading, previewTab, setPreviewTab, modalError, busy, selectedFactFields, setSelectedFactFields, lineDestinations, setLineDestinations, editedLaneSectionText, setEditedLaneSectionText, onClose, onEdit, onRecalculate, onApprove }: {
+export default function PreviewModal({ edit, previewData, previewLoading, conditionsDirty, previewTab, setPreviewTab, modalError, busy, selectedFactFields, setSelectedFactFields, lineDestinations, setLineDestinations, editedLaneSectionText, setEditedLaneSectionText, onClose, onEdit, onRecalculate, onApprove }: {
   edit: ItemEditState | undefined;
   previewData: PreviewResult | null;
   previewLoading: boolean;
+  /** SPEC 68 #211: 条件変更後、再計算が完了していない */
+  conditionsDirty: boolean;
   previewTab: 'facts' | 'strategy' | 'lane' | 'matchup';
   setPreviewTab: (v: 'facts' | 'strategy' | 'lane' | 'matchup') => void;
   modalError: string | null;
@@ -32,6 +34,14 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
   // 表示の切り替えはこのモーダルの中だけで使う（開き直すと既定に戻る）
   const [factsViewMode, setFactsViewMode] = useState<'highlight' | 'split'>('highlight');
   const [laneViewMode, setLaneViewMode] = useState<'highlight' | 'split' | 'edit'>('highlight');
+  // SPEC 68 #211: 見ていない内容で承認させない。無効化の理由もそのまま表示する
+  const approveDisabledReason = previewLoading
+    ? 'プレビューを生成中です。完了するまで承認できません。'
+    : !previewData
+      ? 'プレビューが生成できていないため承認できません。再計算してください。'
+      : conditionsDirty
+        ? '条件を変更したため、再計算して内容を確認するまで承認できません。'
+        : null;
 
   // ⌨️ モーダル内のキーボードショートカット (1~4:タブ切替 Ctrl+Enter:承認 Esc:閉じる)
   useEffect(() => {
@@ -50,7 +60,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
       // Ctrl + Enter または Cmd + Enter で即時承認
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        if (!busy && !previewLoading) {
+        if (!busy && !approveDisabledReason) {
           onApprove();
         }
         return;
@@ -75,7 +85,7 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [busy, previewLoading, edit, previewData, onClose, onApprove, setPreviewTab]);
+  }, [busy, approveDisabledReason, edit, previewData, onClose, onApprove, setPreviewTab]);
   return (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150">
             <div className="bg-[#141418] border border-zinc-700/80 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
@@ -185,10 +195,19 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                           </label>
                         </div>
                       </div>
-                      <div className="flex justify-end pt-1">
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        {conditionsDirty && (
+                          <span className="text-xs font-bold text-amber-300">
+                            条件を変更しました。再計算して内容を確認するまで承認できません。
+                          </span>
+                        )}
                         <button
                           onClick={() => onRecalculate()}
-                          className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold cursor-pointer min-h-[44px]"
+                          className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer min-h-[44px] ${
+                            conditionsDirty
+                              ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
+                              : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
+                          }`}
                         >
                           プレビューを再計算
                         </button>
@@ -300,9 +319,13 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                     <span className="text-emerald-400">Ctrl+Enter: 承認</span>
                   </span>
                 </div>
+                {approveDisabledReason && !busy && (
+                  <span className="text-xs font-bold text-amber-300">{approveDisabledReason}</span>
+                )}
                 <button
                   onClick={() => onApprove()}
-                  disabled={busy || previewLoading}
+                  disabled={busy || !!approveDisabledReason}
+                  title={approveDisabledReason || undefined}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition min-h-[44px]"
                 >
                   {busy ? (
@@ -314,6 +337,11 @@ export default function PreviewModal({ edit, previewData, previewLoading, previe
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin text-amber-300" />
                       <span>プレビュー生成中...</span>
+                    </>
+                  ) : approveDisabledReason ? (
+                    <>
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>{conditionsDirty ? '再計算するまで承認できません' : '承認できません'}</span>
                     </>
                   ) : (
                     <>

@@ -64,6 +64,31 @@ export default function DecomposeModal({
 
   const selectedCount = items.filter((i) => i.selected).length;
 
+  // SPEC 68 #216: 直接統合の前に、対象件数・統合先・戻せるかどうかを確認表示する。
+  // 実態: 手動分解（decompose_save）は自動承認タグが付かず「最近の自動承認履歴」に載らないため、
+  // この画面から取り消す導線はない。対面DBへの追記も記事IDに紐付かず戻らない。
+  // チャンピオン未特定の知見は教本へ統合されず、分割知見として保存されるだけ。
+  const handleConfirmSave = () => {
+    const selected = items.filter((i) => i.selected);
+    if (busy || loading || selected.length === 0) return;
+    const lines = selected.map((i) => {
+      const dest = i.champion && i.champion !== 'Unknown'
+        ? `${i.championNameJa || i.champion}の教本${i.enemyChampion ? `＋対面DB（vs ${i.enemyChampionNameJa || i.enemyChampion}）` : ''}`
+        : '教本統合先なし（分割知見として保存のみ）';
+      return `・「${i.title}」→ ${dest}`;
+    });
+    const unselectedCount = items.length - selected.length;
+    const ok = confirm(
+      `選択した${selected.length}件を、未承認リストを挟まず直接統合しますか？\n\n`
+      + `${lines.join('\n')}\n\n`
+      + (unselectedCount > 0 ? `未選択の${unselectedCount}件は統合されません。\n` : '')
+      + '品質基準に満たない知見は除外される場合があります。\n'
+      + `元記事「${parentTitle}」は完了扱いになります。\n\n`
+      + '※実行後はこの画面から戻せません（自動承認履歴にも載りません）。対面DBへの追記も戻りません。'
+    );
+    if (ok) onSave(selected);
+  };
+
   // キーボードショートカット対応 (Esc: 閉じる, Ctrl+Enter: 即時統合, Space: 全選択トグル)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -81,7 +106,7 @@ export default function DecomposeModal({
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         if (!busy && !loading && selectedCount > 0) {
-          onSave(items.filter((i) => i.selected));
+          handleConfirmSave();
         }
         return;
       }
@@ -96,7 +121,7 @@ export default function DecomposeModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [busy, loading, items, selectedCount, onClose, onSave]);
+  }, [busy, loading, items, selectedCount, onClose, onSave, parentTitle]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150">
@@ -359,7 +384,7 @@ export default function DecomposeModal({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => onSave(items.filter((i) => i.selected))}
+              onClick={handleConfirmSave}
               disabled={busy || loading || selectedCount === 0}
               className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-black text-xs transition cursor-pointer flex items-center gap-1.5 shadow-md disabled:opacity-50 min-h-[44px]"
             >

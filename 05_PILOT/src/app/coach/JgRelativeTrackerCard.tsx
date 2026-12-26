@@ -73,7 +73,7 @@ export default function JgRelativeTrackerCard({ report, classification }: JgRela
           </p>
           {effectiveClassification?.category === 'unavoidable_loss' && (
             <p className="text-[10px] text-rose-300/90">
-              ※ 不可抗力負け（弱点集計重み×{effectiveClassification.weaknessWeight}）：チーム崩壊後の影響を除き、10〜15分の対面JG相対指標単体で序盤テンポを評価してください。
+              ※ 不可抗力負け：チーム崩壊後の影響を除き、10〜15分の対面JG相対指標単体で序盤テンポを評価してください。
             </p>
           )}
         </div>

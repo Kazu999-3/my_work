@@ -1,12 +1,13 @@
 "use client";
 
 import { Search, Sparkles, RefreshCw, Clock } from 'lucide-react';
+import { formatRankJa } from '@/lib/rankDisplay';
 
 // 検索バー・目標ランク・実行ボタン・最近の検索/サンプル候補
 // 2026-10-07: app/analyzer/page.tsx（1,939行）から分割。表示内容・動作は分割前と同じ。
-export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summonerInput, setSummonerInput, loading, hasReport = false, handleRunAnalysis, recentSearches, removeRecentSearch, clearAllRecents }: {
+export default function AnalyzerSearchPanel({ targetTier, onOpenRankGoalSettings, summonerInput, setSummonerInput, loading, hasReport = false, handleRunAnalysis, recentSearches, removeRecentSearch, clearAllRecents }: {
   targetTier: string;
-  setTargetTier: (v: string) => void;
+  onOpenRankGoalSettings: () => void;
   summonerInput: string;
   setSummonerInput: (v: string) => void;
   loading: boolean;
@@ -40,22 +41,18 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
             />
           </div>
 
-          {/* 目標ランクセレクター */}
+          {/* SPEC 68 (130): 目標ランクは表示のみ。設定入口は下の補助分析「ランク目標と到達見込み」カード1か所に統一
+              （以前のセレクターは保存されず、保存済み目標と食い違うことがあった） */}
           <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-2xl border border-border shrink-0">
             <span className="text-[11px] font-bold text-faint">目標:</span>
-            <select
-              value={targetTier}
-              onChange={(e) => {
-                setTargetTier(e.target.value);
-                handleRunAnalysis(summonerInput, e.target.value);
-              }}
-              className="bg-transparent text-xs font-black text-foreground focus:outline-none cursor-pointer"
+            <span className="text-xs font-black text-foreground">{formatRankJa(targetTier)}</span>
+            <button
+              type="button"
+              onClick={onOpenRankGoalSettings}
+              className="text-[10px] font-bold text-primary-700 hover:underline cursor-pointer"
             >
-              <option value="Gold IV">🥇 ゴールドIV</option>
-              <option value="Platinum IV">🥈 プラチナIV</option>
-              <option value="Emerald IV">💎 エメラルドIV</option>
-              <option value="Diamond IV">💠 ダイアモンドIV</option>
-            </select>
+              変更はこちら
+            </button>
           </div>
 
           {/* 実行ボタン（SPEC 54: 解析完了後は「更新する」へ切替えて状態を明示） */}

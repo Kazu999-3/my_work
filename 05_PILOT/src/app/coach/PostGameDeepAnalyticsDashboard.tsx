@@ -482,10 +482,6 @@ export default function PostGameDeepAnalyticsDashboard({
               }`}>
                 {data.match_classification.label}
               </span>
-              <span className="text-[10px] font-mono text-stone-400">
-                弱点集計重み ×{data.match_classification.weaknessWeight}
-                {data.match_classification.category === 'unavoidable_loss' ? '（軽減）' : ''}
-              </span>
             </div>
             {data.match_classification.evidenceBadges.length > 0 && (
               <div className="flex items-center gap-1.5 flex-wrap">

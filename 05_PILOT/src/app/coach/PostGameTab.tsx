@@ -337,6 +337,10 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
                   {sharedClassification.category === 'unavoidable_loss' ? '（軽減）' : ''}
                 </span>
               </div>
+              {/* SPEC 68 (105): 分類・重みの説明はこの分類バー1か所に集約する */}
+              <span className="w-full text-[10px] text-zinc-400 leading-relaxed">
+                弱点集計重みは、弱点の集計でこの試合をどれだけ重く数えるかの倍率です（×1が通常、不可抗力負けは×0.35で軽く数えます）。他のカードでは分類名だけを表示します。
+              </span>
               {sharedClassification.evidenceBadges.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {sharedClassification.evidenceBadges.slice(0, 4).map((badge, i) => (
@@ -382,7 +386,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
                     }`}
                     title={sharedClassification.summaryLine}
                   >
-                    {sharedClassification.label}（重み×{sharedClassification.weaknessWeight}）
+                    {sharedClassification.label}
                   </span>
                 ) : null
               }

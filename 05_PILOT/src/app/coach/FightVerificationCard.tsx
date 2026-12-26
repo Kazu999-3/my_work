@@ -146,7 +146,7 @@ export default function FightVerificationCard({
                 }`}
                 title={classification.summaryLine}
               >
-                {classification.label}（重み×{classification.weaknessWeight}）
+                {classification.label}
               </span>
             )}
           </div>
