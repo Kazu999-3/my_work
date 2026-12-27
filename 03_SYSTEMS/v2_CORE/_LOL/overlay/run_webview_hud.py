@@ -1,0 +1,270 @@
+"""
+Sovereign HUD v3.0 - Edge WebView2 透過・最前面・マウス貫通ランチャー (run_webview_hud.py)
+========================================================================================
+Windows 標準の Microsoft Edge WebView2 (pywebview) 上で 05_PILOT の React/Tailwind HUD を
+フレームレス・最前面・完全透過・戦闘中マウス貫通（クリックスルー）で描画する次世代シェル。
+
+特徴:
+  1. ローカル npm run dev (3005) 不要でも、裏スレッドで 127.0.0.1:2999 を取得して
+     本番 https://ktm-pilot.vercel.app/overlay?native=1 へ JS Bridge で 0ms 注入可能。
+  2. Win32 API (WS_EX_LAYERED | WS_EX_TRANSPARENT) による戦闘中マウス貫通（誤クリックゼロ）。
+  3. グローバルホットキー:
+     - [F8] HUD 表示 / 非表示 トグル
+     - [F9] マウス貫通 ON / OFF（設定ボタン操作モード）切替
+"""
+
+import argparse
+import ctypes
+import json
+import os
+import sys
+import threading
+import time
+from typing import Optional
+
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+from v2_CORE.settings import settings
+from v2_CORE._LOL.overlay.lol_live_client import LiveClient
+
+# Win32 ウィンドウスタイル定数
+GWL_EXSTYLE = -20
+WS_EX_LAYERED = 0x00080000
+WS_EX_TRANSPARENT = 0x00000020
+WS_EX_TOOLWINDOW = 0x00000080
+VK_F8 = 0x77
+VK_F9 = 0x78
+
+
+def compute_exstyle_for_clickthrough(current_style: int, clickthrough: bool) -> int:
+    """マウス貫通（WS_EX_TRANSPARENT）を切り替えた拡張スタイル値を返す純粋関数。"""
+    base = current_style | WS_EX_LAYERED | WS_EX_TOOLWINDOW
+    if clickthrough:
+        return base | WS_EX_TRANSPARENT
+    return base & (~WS_EX_TRANSPARENT)
+
+
+def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
+    """
+    Riot Live Client Data API (127.0.0.1:2999) の生データを
+    05_PILOT /overlay 画面の LiveGameData 型へ 100% 互換変換する純粋関数。
+    """
+    if not isinstance(raw_data, dict) or not raw_data.get("activePlayer"):
+        return {"inGame": False}
+
+    active_player = raw_data.get("activePlayer") or {}
+    all_players = raw_data.get("allPlayers") or []
+    events = (raw_data.get("events") or {}).get("Events") or []
+    game_data = raw_data.get("gameData") or {}
+
+    active_summoner = str(active_player.get("summonerName") or "")
+    my_player = next(
+        (p for p in all_players if p.get("summonerName") == active_summoner),
+        all_players[0] if all_players else {},
+    )
+    my_team = my_player.get("team")
+    my_pos = my_player.get("position")
+
+    enemy_player = next(
+        (
+            p
+            for p in all_players
+            if p.get("team") != my_team
+            and my_pos
+            and my_pos != "NONE"
+            and p.get("position") == my_pos
+        ),
+        next((p for p in all_players if p.get("team") != my_team), None),
+    )
+
+    enemy_riot_id = None
+    if enemy_player:
+        if enemy_player.get("riotId"):
+            enemy_riot_id = str(enemy_player["riotId"])
+        elif enemy_player.get("riotIdGameName") and enemy_player.get("riotIdTagLine"):
+            enemy_riot_id = f"{enemy_player['riotIdGameName']}#{enemy_player['riotIdTagLine']}"
+        elif "#" in str(enemy_player.get("summonerName") or ""):
+            enemy_riot_id = str(enemy_player["summonerName"])
+
+    my_scores = my_player.get("scores") or {}
+    mapped_players = []
+    for p in all_players:
+        sc = p.get("scores") or {}
+        mapped_players.append({
+            "championName": p.get("championName", "Unknown"),
+            "team": p.get("team", "ORDER"),
+            "position": p.get("position", "NONE"),
+            "level": p.get("level", 1),
+            "isDead": bool(p.get("isDead", False)),
+            "kills": sc.get("kills", 0),
+            "deaths": sc.get("deaths", 0),
+            "assists": sc.get("assists", 0),
+            "cs": sc.get("creepScore", 0),
+            "items": [it.get("itemID") for it in (p.get("items") or []) if isinstance(it, dict) and it.get("itemID") is not None],
+        })
+
+    return {
+        "inGame": True,
+        "gameTimeSec": int(game_data.get("gameTime", 0) or 0),
+        "activePlayer": {
+            "championName": my_player.get("championName") or active_player.get("championName") or "Unknown",
+            "summonerName": active_summoner,
+            "level": active_player.get("level", 1),
+            "currentGold": int(active_player.get("currentGold", 0) or 0),
+            "kills": my_scores.get("kills", 0),
+            "deaths": my_scores.get("deaths", 0),
+            "assists": my_scores.get("assists", 0),
+            "cs": my_scores.get("creepScore", 0),
+            "wardScore": my_scores.get("wardScore", 0),
+        },
+        "enemyPlayer": {
+            "championName": enemy_player.get("championName", "Unknown"),
+            "summonerName": enemy_player.get("summonerName", ""),
+            "position": enemy_player.get("position", "NONE"),
+            "kills": (enemy_player.get("scores") or {}).get("kills", 0),
+            "deaths": (enemy_player.get("scores") or {}).get("deaths", 0),
+            "assists": (enemy_player.get("scores") or {}).get("assists", 0),
+            "cs": (enemy_player.get("scores") or {}).get("creepScore", 0),
+            "riotId": enemy_riot_id,
+        } if enemy_player else None,
+        "allPlayers": mapped_players,
+        "recentEvents": events[-5:],
+        "events": events,
+    }
+
+
+def _find_window_hwnd(title: str) -> int:
+    try:
+        return int(ctypes.windll.user32.FindWindowW(None, title))
+    except Exception:
+        return 0
+
+
+def _apply_clickthrough(hwnd: int, clickthrough: bool) -> None:
+    if not hwnd:
+        return
+    try:
+        user32 = ctypes.windll.user32
+        cur = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        new_style = compute_exstyle_for_clickthrough(cur, clickthrough)
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_style)
+    except Exception:
+        pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Sovereign HUD v3.0 (WebView2 透過ランチャー)")
+    parser.add_argument(
+        "--url",
+        default="",
+        help="表示先オーバーレイURL（省略時は PILOT_BASE_URL/overlay?native=1）",
+    )
+    parser.add_argument("--local", action="store_true", help="ローカル開発サーバー (http://localhost:3005/overlay?native=1) を開く")
+    parser.add_argument("--mock", action="store_true", help="モック試合データを注入して表示テストを行う")
+    args = parser.parse_args()
+
+    import webview
+
+    if args.url:
+        target_url = args.url
+    elif args.local:
+        target_url = "http://localhost:3005/overlay?native=1"
+    else:
+        base = (settings.PILOT_BASE_URL or "https://ktm-pilot.vercel.app").rstrip("/")
+        token = (settings.PILOT_SECRET_TOKEN or "").strip()
+        # 本番URLは ?token= でセッションCookieを自動発行してログイン不要で開く
+        target_url = f"{base}/overlay?native=1" + (f"&token={token}" if token else "")
+
+    window_title = "Sovereign HUD v3.0"
+    user32 = ctypes.windll.user32
+    screen_w = int(user32.GetSystemMetrics(0))
+    screen_h = int(user32.GetSystemMetrics(1))
+
+    win = webview.create_window(
+        window_title,
+        url=target_url,
+        x=0,
+        y=0,
+        width=screen_w,
+        height=screen_h,
+        frameless=True,
+        on_top=True,
+        transparent=True,
+        background_color="#000000",
+    )
+
+    state = {"visible": True, "clickthrough": True, "running": True}
+
+    def _background_loop():
+        # WebView2 ウィンドウ生成を待ってマウス貫通を適用
+        hwnd = 0
+        for _ in range(30):
+            hwnd = _find_window_hwnd(window_title)
+            if hwnd:
+                _apply_clickthrough(hwnd, True)
+                break
+            time.sleep(0.2)
+
+        live_client = LiveClient()
+        prev_f8 = False
+        prev_f9 = False
+        last_poll = 0.0
+
+        while state["running"]:
+            # グローバルホットキー監視 (F8: 表示切替 / F9: マウス貫通切替)
+            f8_down = bool(user32.GetAsyncKeyState(VK_F8) & 0x8000)
+            f9_down = bool(user32.GetAsyncKeyState(VK_F9) & 0x8000)
+
+            if f8_down and not prev_f8:
+                state["visible"] = not state["visible"]
+                try:
+                    if state["visible"]:
+                        win.show()
+                    else:
+                        win.hide()
+                except Exception:
+                    pass
+            if f9_down and not prev_f9:
+                state["clickthrough"] = not state["clickthrough"]
+                _apply_clickthrough(hwnd, state["clickthrough"])
+                try:
+                    interactive = "false" if state["clickthrough"] else "true"
+                    win.evaluate_js(f"window.__SOVEREIGN_SET_INTERACTIVE__ && window.__SOVEREIGN_SET_INTERACTIVE__({interactive});")
+                except Exception:
+                    pass
+
+            prev_f8 = f8_down
+            prev_f9 = f9_down
+
+            # 1秒おきに Live Client Data (127.0.0.1:2999) を裏取得して WebView2 へ注入
+            now = time.time()
+            if now - last_poll >= 1.0:
+                last_poll = now
+                raw = LiveClient.get_mock_game_data() if args.mock else live_client.fetch_all_game_data()
+                payload = transform_live_client_to_web_payload(raw)
+                js_payload = json.dumps(payload, ensure_ascii=False)
+                try:
+                    win.evaluate_js(
+                        f"window.__SOVEREIGN_RECEIVE_LIVE_DATA__ && window.__SOVEREIGN_RECEIVE_LIVE_DATA__({js_payload});"
+                    )
+                except Exception:
+                    pass
+
+            time.sleep(0.08)
+
+    def _on_closed():
+        state["running"] = False
+
+    win.events.closed += _on_closed
+    threading.Thread(target=_background_loop, daemon=True).start()
+
+    print("=" * 65)
+    print("👑 Sovereign HUD v3.0 (Edge WebView2 透過・マウス貫通ランチャー)")
+    print("  [F8] HUD 表示 / 非表示 トグル")
+    print("  [F9] マウス貫通 ON / OFF（設定ボタン操作モード）")
+    print("=" * 65)
+    webview.start(gui="edgechromium")
+
+
+if __name__ == "__main__":
+    main()

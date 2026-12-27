@@ -17,6 +17,13 @@ from v2_CORE._LOL.overlay.pilot_coach_bridge import (
     evaluate_trinket_and_vision_alerts,
 )
 from v2_CORE._LOL.overlay.chat_spell_detector import ChatSpellDetector
+from v2_CORE._LOL.overlay.run_webview_hud import (
+    WS_EX_LAYERED,
+    WS_EX_TRANSPARENT,
+    compute_exstyle_for_clickthrough,
+    transform_live_client_to_web_payload,
+)
+from v2_CORE._LOL.overlay.lol_live_client import LiveClient
 
 
 class TestPilotCoachBridge(unittest.TestCase):
@@ -139,6 +146,23 @@ class TestPilotCoachBridge(unittest.TestCase):
         )
         self.assertEqual(swapped["trinket_swap_hint"], "")
         self.assertEqual(swapped["vision_stale_alert"], "")
+
+    def test_webview_hud_clickthrough_and_payload_transform(self):
+        # マウス貫通 ON / OFF の Win32 拡張スタイルビット演算
+        on_style = compute_exstyle_for_clickthrough(0, True)
+        self.assertTrue(bool(on_style & WS_EX_LAYERED))
+        self.assertTrue(bool(on_style & WS_EX_TRANSPARENT))
+
+        off_style = compute_exstyle_for_clickthrough(on_style, False)
+        self.assertTrue(bool(off_style & WS_EX_LAYERED))
+        self.assertFalse(bool(off_style & WS_EX_TRANSPARENT))
+
+        # Live Client Data -> Web /overlay 互換変換
+        self.assertEqual(transform_live_client_to_web_payload(None), {"inGame": False})
+        mock_payload = transform_live_client_to_web_payload(LiveClient.get_mock_game_data())
+        self.assertTrue(mock_payload["inGame"])
+        self.assertIn("activePlayer", mock_payload)
+        self.assertGreaterEqual(len(mock_payload["allPlayers"]), 2)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,9 @@ import { loadKnowledgeCardsFromStorage, selectMissionKnowledgeCard } from "@/lib
 import { buildOverlayMissionLine } from "@/lib/overlayMission";
 import Image from "next/image";
 import { formatChampId, getChampIcon } from "@/lib/ddragonClient";
-import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles } from "lucide-react";
+import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles, ShoppingBag, AlertTriangle } from "lucide-react";
 import type { HabitRadarSummary } from "@/lib/habitRadar";
+import { evaluateOverlayShopAndVision, isNativeOverlayQuery } from "@/lib/overlayNativeBridge";
 import { calculateLanePriority, MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import { getLiveTacticalInsight, TacticalInsight } from "@/lib/referenceSearch";
 import { findEnemyJungler } from "@/lib/hudEnemyJgTracker";
@@ -131,6 +132,11 @@ export default function OverlayPage() {
     scouterTags?: Array<{ label: string; tone: 'positive' | 'warning' | 'info' }>;
   } | null>(null);
   const [postgameSyncMsg, setPostgameSyncMsg] = useState<string | null>(null);
+  const [isNativeMode, setIsNativeMode] = useState<boolean>(false);
+  const [nativeInteractive, setNativeInteractive] = useState<boolean>(false);
+  const nativeBridgeActiveRef = useRef<boolean>(false);
+  const lastVisionScoreRef = useRef<number>(0);
+  const lastVisionChangeSecRef = useRef<number>(0);
   const coachBridgeFetchedForRef = useRef<string | null>(null);
   const [pinnedMissionCard, setPinnedMissionCard] = useState<{ actionTrigger: string } | null>(null);
   const missionFetchedForRef = useRef<string | null>(null);
@@ -139,6 +145,14 @@ export default function OverlayPage() {
 
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const nativeFlag = isNativeOverlayQuery(window.location.search);
+      setIsNativeMode(nativeFlag);
+      if (nativeFlag) {
+        document.documentElement.style.background = 'transparent';
+        document.body.style.background = 'transparent';
+      }
+    }
     setNextRule(loadNextMatchRule());
     // 試合前は自チャンピオン未定のためカードは出さない（試合開始検知後に再選定）
     syncNextMatchRuleFromCloud().then((r) => {
@@ -239,7 +253,104 @@ export default function OverlayPage() {
     let consecutiveNotInGame = 0;
     const NOT_IN_GAME_CONFIRM_COUNT = 5;
 
+    const applyIncomingData = (json: any) => {
+      if (!mounted) return;
+      if (json?.inGame) {
+        consecutiveNotInGame = 0;
+        const gSec = Number(json.gameTimeSec || 0);
+        const wScore = Number(json.activePlayer?.wardScore || 0);
+        if (wScore > lastVisionScoreRef.current || gSec < lastVisionChangeSecRef.current) {
+          lastVisionScoreRef.current = wScore;
+          lastVisionChangeSecRef.current = gSec;
+        }
+        setData(json);
+        setLastUpdated(Date.now());
+        setConnError(null);
+      } else if (json?.error) {
+        consecutiveNotInGame = 0;
+        setConnError(String(json.error));
+      } else if (dataRef.current.inGame) {
+        consecutiveNotInGame += 1;
+        if (consecutiveNotInGame >= NOT_IN_GAME_CONFIRM_COUNT) {
+          // 試合終了が確認できた場合のみ待機画面へ落とす
+          const endedState = dataRef.current;
+          consecutiveNotInGame = 0;
+          coachBridgeFetchedForRef.current = null;
+          lastVisionScoreRef.current = 0;
+          lastVisionChangeSecRef.current = 0;
+          setData({ inGame: false });
+          setLastUpdated(Date.now());
+          setConnError(null);
+
+          // 案D: 5分以上の試合終了時に共通ブリッジへ自動振り返り＆ミッション更新トリガー
+          const endedSec = Number(endedState?.gameTimeSec || 0);
+          if (endedSec >= 300) {
+            setPostgameSyncMsg('試合終了を検知しました。25秒後に自動振り返り＆1課題更新を実行します…');
+            const payload = {
+              action: 'postgame_sync',
+              myChampion: endedState.activePlayer?.championName || '',
+              enemyChampion: endedState.enemyPlayer?.championName || '',
+              gameTimeSec: endedSec,
+              riotId: endedState.activePlayer?.summonerName || '',
+            };
+            const runSync = async (attempt: number) => {
+              if (!mounted) return;
+              try {
+                const sRes = await fetch('/api/overlay/coach-bridge', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                });
+                const sJson = await sRes.json().catch(() => null);
+                if (!mounted) return;
+                if (sJson?.ok && sJson?.pending && attempt === 0) {
+                  setPostgameSyncMsg('Riot戦績の反映待ちです。45秒後に1回だけ再同期します…');
+                  setTimeout(() => { void runSync(1); }, 45000);
+                  return;
+                }
+                if (sJson?.ok) {
+                  const cnt = Number(sJson?.reviewSync?.analyzedCount || 0);
+                  const nextLine = sJson?.missionSync?.mission?.summaryLine;
+                  setPostgameSyncMsg(
+                    `勝利ループ同期完了（振り返り ${cnt}戦${nextLine ? ` / 次戦課題: ${nextLine}` : ''}）`,
+                  );
+                } else {
+                  setPostgameSyncMsg('自動同期に失敗しました。/coach の「今すぐ同期」をお試しください。');
+                }
+              } catch {
+                if (mounted) {
+                  setPostgameSyncMsg('自動同期に接続できませんでした。/coach から手動同期できます。');
+                }
+              }
+            };
+            setTimeout(() => { void runSync(0); }, 25000);
+          }
+        } else {
+          // 一時的な取得失敗の可能性を残し、直前の試合中表示を保持する
+          setConnError('試合データを取得できません');
+        }
+      } else {
+        consecutiveNotInGame = 0;
+        setData(json && typeof json === 'object' ? json : { inGame: false });
+        setLastUpdated(Date.now());
+        setConnError(null);
+      }
+    };
+
+    // WebView2 ネイティブ透過シェルからの直接データ注入フック
+    if (typeof window !== 'undefined') {
+      (window as any).__SOVEREIGN_RECEIVE_LIVE_DATA__ = (payload: any) => {
+        nativeBridgeActiveRef.current = true;
+        applyIncomingData(payload);
+      };
+      (window as any).__SOVEREIGN_SET_INTERACTIVE__ = (enabled: boolean) => {
+        if (mounted) setNativeInteractive(Boolean(enabled));
+      };
+    }
+
     const poll = async () => {
+      // WebView2 ネイティブシェルから直接注入されている間はサーバーAPIポーリングを停止
+      if (nativeBridgeActiveRef.current) return;
       // 画面が非表示（裏タブ）の時はCPUとネットワークを節約するためスキップ
       if (typeof document !== 'undefined' && document.hidden) return;
       // 前回の取得が終わる前に重ねて投げると応答順序が入れ替わり得るため直列化する
@@ -255,79 +366,7 @@ export default function OverlayPage() {
           return;
         }
         const json = await res.json();
-        if (!mounted) return;
-        if (json?.inGame) {
-          consecutiveNotInGame = 0;
-          setData(json);
-          setLastUpdated(Date.now());
-          setConnError(null);
-        } else if (json?.error) {
-          consecutiveNotInGame = 0;
-          setConnError(String(json.error));
-        } else if (dataRef.current.inGame) {
-          consecutiveNotInGame += 1;
-          if (consecutiveNotInGame >= NOT_IN_GAME_CONFIRM_COUNT) {
-            // 試合終了が確認できた場合のみ待機画面へ落とす
-            const endedState = dataRef.current;
-            consecutiveNotInGame = 0;
-            coachBridgeFetchedForRef.current = null;
-            setData({ inGame: false });
-            setLastUpdated(Date.now());
-            setConnError(null);
-
-            // 案D: 5分以上の試合終了時に共通ブリッジへ自動振り返り＆ミッション更新トリガー
-            const endedSec = Number(endedState?.gameTimeSec || 0);
-            if (endedSec >= 300) {
-              setPostgameSyncMsg('⏳ 試合終了を検知しました。25秒後に自動振り返り＆1課題更新を実行します…');
-              const payload = {
-                action: 'postgame_sync',
-                myChampion: endedState.activePlayer?.championName || '',
-                enemyChampion: endedState.enemyPlayer?.championName || '',
-                gameTimeSec: endedSec,
-                riotId: endedState.activePlayer?.summonerName || '',
-              };
-              const runSync = async (attempt: number) => {
-                if (!mounted) return;
-                try {
-                  const sRes = await fetch('/api/overlay/coach-bridge', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                  });
-                  const sJson = await sRes.json().catch(() => null);
-                  if (!mounted) return;
-                  if (sJson?.ok && sJson?.pending && attempt === 0) {
-                    setPostgameSyncMsg('⏳ Riot戦績の反映待ちです。45秒後に1回だけ再同期します…');
-                    setTimeout(() => { void runSync(1); }, 45000);
-                    return;
-                  }
-                  if (sJson?.ok) {
-                    const cnt = Number(sJson?.reviewSync?.analyzedCount || 0);
-                    const nextLine = sJson?.missionSync?.mission?.summaryLine;
-                    setPostgameSyncMsg(
-                      `✅ 勝利ループ同期完了（振り返り ${cnt}戦${nextLine ? ` / 次戦課題: ${nextLine}` : ''}）`,
-                    );
-                  } else {
-                    setPostgameSyncMsg('⚠️ 自動同期に失敗しました。/coach の「今すぐ同期」をお試しください。');
-                  }
-                } catch {
-                  if (mounted) {
-                    setPostgameSyncMsg('⚠️ 自動同期に接続できませんでした。/coach から手動同期できます。');
-                  }
-                }
-              };
-              setTimeout(() => { void runSync(0); }, 25000);
-            }
-          } else {
-            // 一時的な取得失敗の可能性を残し、直前の試合中表示を保持する
-            setConnError('試合データを取得できません');
-          }
-        } else {
-          consecutiveNotInGame = 0;
-          setData(json && typeof json === 'object' ? json : { inGame: false });
-          setLastUpdated(Date.now());
-          setConnError(null);
-        }
+        applyIncomingData(json);
       } catch (err) {
         if (mounted) {
           // 以前はここで setData({ inGame: false }) して待機画面へ落ちていた。
@@ -409,6 +448,27 @@ export default function OverlayPage() {
 
   // ゲーム未起動時の待機画面（SPEC 53: 表示プレビュー・ステータス色点凡例・コントラスト改善）
   if (!data.inGame) {
+    // WebView2 ネイティブ透過シェル時は画面を塞がない極小ガラスピルのみ表示
+    if (isNativeMode) {
+      return (
+        <div className="fixed inset-0 pointer-events-none select-none flex flex-col items-center pt-2">
+          <div className="flex items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/75 px-3.5 py-1 text-[11px] text-slate-200 backdrop-blur-md shadow-lg">
+            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span className="font-bold tracking-tight">Sovereign HUD 待機中</span>
+            <span className="text-slate-600">|</span>
+            <span className="text-[10px] text-slate-400 font-mono tabular-nums">
+              F8:表示 / F9:{nativeInteractive ? '操作中' : '貫通'}
+            </span>
+          </div>
+          {postgameSyncMsg && (
+            <div className="mt-1.5 rounded-full border border-emerald-500/40 bg-emerald-950/85 px-3.5 py-1 text-[11px] font-bold text-emerald-200 backdrop-blur-md shadow-lg">
+              {postgameSyncMsg}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="flex min-h-screen w-screen items-center justify-center bg-zinc-950/95 select-none p-4">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-lg w-full text-center">
@@ -759,7 +819,7 @@ export default function OverlayPage() {
           </div>
         )}
 
-        {/* 🎯 試合中ミッション & リアルタイムペース（案A・D: 目標ランク比較＋悪癖Top3＋開幕90秒スカウター） */}
+        {/* 🎯 試合中ミッション & リアルタイムペース（v3.0: 等幅数字・目標ランク比較・悪癖Top3・Zar.gg買い物・Blitz視界） */}
         {data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (() => {
           const mins = Math.max(1, data.gameTimeSec / 60);
           const curCs = data.activePlayer.cs / mins;
@@ -767,9 +827,21 @@ export default function OverlayPage() {
           const bench = coachBridge?.benchmark;
           const csDiff = bench?.csPerMin != null ? Number((curCs - bench.csPerMin).toFixed(1)) : null;
           const visDiff = bench?.visionPerMin != null ? Number((curVis - bench.visionPerMin).toFixed(2)) : null;
+          const myPlayerRow = (data.allPlayers || []).find(
+            (p) => p.championName === data.activePlayer?.championName,
+          );
+          const shopAndVision = evaluateOverlayShopAndVision({
+            gameTimeSec: data.gameTimeSec,
+            level: data.activePlayer.level || 1,
+            currentGold: data.activePlayer.currentGold || 0,
+            isDead: Boolean(myPlayerRow?.isDead),
+            isJungle: String(myPlayerRow?.position || '').toUpperCase() === 'JUNGLE',
+            items: myPlayerRow?.items || [],
+            lastVisionChangeSec: lastVisionChangeSecRef.current,
+          });
           return (
             <div className="mt-1.5 flex flex-col items-center gap-1">
-              <div className="flex w-fit flex-wrap items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
+              <div className="flex w-fit flex-wrap items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto tabular-nums">
                 {bench && (
                   <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">
                     {bench.tier}比
@@ -789,36 +861,67 @@ export default function OverlayPage() {
                 {nextRule && (
                   <>
                     <span className="text-slate-600">|</span>
-                    <span className="font-bold text-amber-300 truncate max-w-xs" title={nextRule.actionRule}>
-                      🎯 {nextRule.title}
+                    <span className="flex items-center gap-1 font-bold text-amber-300 truncate max-w-xs" title={nextRule.actionRule}>
+                      <Target className="h-3 w-3 shrink-0" />
+                      {nextRule.title}
                     </span>
                   </>
                 )}
               </div>
 
-              {/* ⚠️ 自分の悪癖Top3 ＆ あなたの対面メモ */}
+              {/* 自分の悪癖Top3 ＆ あなたの対面メモ（Lucide SVG統一） */}
               {((coachBridge?.topWeaknesses && coachBridge.topWeaknesses.length > 0) || (coachBridge?.matchupNotes && coachBridge.matchupNotes.length > 0)) && (
                 <div className="flex w-fit max-w-2xl flex-wrap items-center gap-2 rounded-full border border-rose-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
                   {coachBridge?.topWeaknesses && coachBridge.topWeaknesses.length > 0 && (
-                    <span className="font-bold text-rose-300">
-                      ⚠️ 悪癖Top3: {coachBridge.topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(' / ')}
+                    <span className="flex items-center gap-1 font-bold text-rose-300">
+                      <AlertTriangle className="h-3 w-3 shrink-0 text-rose-400" />
+                      悪癖Top3: {coachBridge.topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(' / ')}
                     </span>
                   )}
                   {coachBridge?.matchupNotes && coachBridge.matchupNotes.length > 0 && (
                     <>
                       <span className="text-slate-600">|</span>
                       <span className="font-bold text-amber-200 truncate max-w-xs" title={coachBridge.matchupNotes[0]}>
-                        📝 {coachBridge.matchupNotes[0]}
+                        メモ: {coachBridge.matchupNotes[0]}
                       </span>
                     </>
                   )}
                 </div>
               )}
 
-              {/* 🏷️ 案C: 試合開始90秒限定スカウタータグ */}
+              {/* Zar.gg式 リコール/デス中買い物ガイド ＆ Blitz式 視界/トリンケット警告 */}
+              {(shopAndVision.showShopGuide || shopAndVision.visionStaleAlert) && (
+                <div className="flex w-fit flex-wrap items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-950/85 px-3.5 py-1 text-[10px] font-bold text-emerald-100 backdrop-blur-md pointer-events-auto shadow-lg">
+                  {shopAndVision.showShopGuide && (
+                    <span className="flex items-center gap-1 text-emerald-300">
+                      <ShoppingBag className="h-3 w-3 shrink-0" />
+                      {shopAndVision.controlWardMissing
+                        ? 'ピンクワード(75G)買い忘れ注意'
+                        : shopAndVision.trinketSwapHint || `所持 ${data.activePlayer.currentGold}G（買い物検討）`}
+                    </span>
+                  )}
+                  {shopAndVision.showShopGuide && shopAndVision.trinketSwapHint && shopAndVision.controlWardMissing && (
+                    <>
+                      <span className="text-emerald-700">|</span>
+                      <span className="text-cyan-200">{shopAndVision.trinketSwapHint}</span>
+                    </>
+                  )}
+                  {shopAndVision.visionStaleAlert && (
+                    <>
+                      {shopAndVision.showShopGuide && <span className="text-emerald-700">|</span>}
+                      <span className="flex items-center gap-1 text-amber-300">
+                        <Eye className="h-3 w-3 shrink-0" />
+                        {shopAndVision.visionStaleAlert}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* 案C: 試合開始90秒限定スカウタータグ */}
               {data.gameTimeSec <= 90 && coachBridge?.scouterTags && coachBridge.scouterTags.length > 0 && (
                 <div className="flex w-fit flex-wrap items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-950/80 px-3 py-1 text-[10px] font-bold text-purple-100 backdrop-blur-md pointer-events-auto">
-                  <span className="text-purple-300">🏷️ 開幕スカウター:</span>
+                  <span className="text-purple-300">開幕スカウター:</span>
                   {coachBridge.scouterTags.map((t, idx) => (
                     <span
                       key={idx}

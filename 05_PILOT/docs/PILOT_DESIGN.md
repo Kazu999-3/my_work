@@ -268,6 +268,7 @@ flowchart LR
   - **実装**: `src/lib/overlayCoachBridge.ts`・`src/app/api/overlay/coach-bridge/route.ts`（`src/proxy.ts` の `BEARER_ALLOWED_PATHS` に登録、Bearer / Cookie 認証保護）。
   - **`GET /api/overlay/coach-bridge?my=&enemy=&role=&riotId=`**: LLM不使用・1リクエストで「挑戦中の1課題（`coach_missions`）」「次戦ルール（`ktm_settings['pilot_next_match_rule']`）」「自分の悪癖トップ3（`coach_analyses` 直近20戦の重み付け集計、`computeTrendAggregates` 共通利用）」「あなたの対面メモ（`matchup_sentinel` 最大3行）」「Knowledge Card `actionTrigger` 1行」「目標ランク基準（`rank_benchmark_averages`：Mobalytics式ペース比較用）」「試合開始90秒限定スカウタータグ（`coach_analyses` 実戦ログ由来・推測ゼロ）」を返却。PyQt6 HUD（`03_SYSTEMS/v2_CORE/_LOL/overlay/pilot_coach_bridge.py`）および Web版 `/overlay` が共通参照する。
   - **Sovereign HUD v2.0 規約準拠 ＆ UX強化（2026-12-28 実装）**: 2025年3月 Riot Third-Party Policy 改定に準拠し、PyQt6 HUD（`spell_tracker_widget.py` / `chat_spell_detector.py` / `run_overlay.py`）から禁止対象の**敵Ult(R)クールダウンタイマーを完全撤去**。代わりに Mobalytics式 目標ランク比較ペースバー、Zar.gg式 リコール/デス中限定スマート買い物＆コントロールワード買い忘れガイド、Porofessor式 開幕90秒限定スカウタータグ、および Web版 `/overlay` の共通ブリッジ統合＆試合終了自動同期を搭載。
+  - **Sovereign HUD v3.0 WebView2 透過・マウス貫通シェル（2026-12-28 実装）**: `03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`（`pywebview` Edge WebView2）を新設。Win32 API（`WS_EX_TRANSPARENT`）による戦闘中マウス貫通（`F8` 表示切替・`F9` 操作モード切替）と、裏スレッド `127.0.0.1:2999` → JS Bridge 注入（`window.__SOVEREIGN_RECEIVE_LIVE_DATA__`）により、ローカル `3005` 不要で本番 `/overlay?native=1`（完全透過・Lucide SVG統一・等幅数字・Zar.gg/Blitz警告）を LoL 最前面へ直接描画できる。
   - **`POST /api/overlay/coach-bridge`**: PyQt6 HUD の試合終了検知から呼び出される同期トリガー（`gameTimeSec < 300` のリメイクはスキップ）。既存の `/api/cron/soloq-coach`（最新試合の自動振り返り・デス前15秒監査）および `/api/coach/mission`（ミッション達成判定・次課題生成）を実行し、更新結果を返す。
 
 ### 3.5 VOD解析（知識吸収の本命）
@@ -287,6 +288,21 @@ flowchart LR
 - **実装**: `src/lib/knowledgeCard.ts`・`src/components/KnowledgeCardStrip.tsx`。
 - **構造**: `category`（`build` / `matchup` / `decision_reason`）、`championId`、`enemyChampionId`、`role`、`situationTag`（固定10語彙）、`targetEntities`、`timePhase`（`early` / `mid` / `late` / `all`）、`ruleSummary`（1行結論）、`condition`（前提条件）、`exception`（例外）、`actionTrigger`（思考トリガー1行）、`source`（`videoId`, `timestampSec`, `timestampLabel`, 引用）、`metrics`、`status`（`active` / `demoted` / `archived`）。
 - **5接続先の厳格ルール（「出さない勇気」＝0件時は `null` で非表示）**:
+  - ①試合後（`queryPostGameCards`）・②ミッション（`selectMissionKnowledgeCard`）・③試合前（`queryPreGameCards`）・④辞典（`queryBibleCards`）・⑤オーバーレイ（`view=overlay`）。
+
+### 3.7 再生時刻付きミス集（2026-12-28 MVP 新設）
+
+- **目的**: 自分の実戦死亡シーン（`coach_analyses.death_timeline` および単発試合 `VodReviewPointsCard`）と、ライブラリ動画の同状況解説箇所（再生時刻 `?t=` リンク）を対にして振り返り効率を高める。
+- **実装**:
+  - 純粋ロジック: `src/lib/mistakeClips.ts`（テスト: `src/lib/__tests__/mistakeClips.test.ts`）
+  - API: `GET /api/coach/mistake-clips`（セッション必須・LLM 0回・DB読取のみ）
+  - UI（A＋B 両方展開）:
+    - **A. 横断ミス集（`src/app/coach/MistakeClipsCard.tsx`）**: `/coach?tab=postgame` の自動振り返り直下に配置。直近最大20試合の `death_timeline` から悪質デス（孤立・序盤・連続・不利状況）を優先抽出し、対になる解説動画の再生時刻リンクを最大2件提示（初期5件表示＋もっと見る、状況フィルタ、375pxスマホ対応）。
+    - **B. 単発試合VOD連動（`src/app/coach/VodReviewPointsCard.tsx`）**: 単発試合の各VOD検証ポイント（`OBJECTIVE_DEATH` / `RAPID_DEATH` / `FARM_LOSS_GANK` 等）の下に、同状況の解説動画時刻リンクを最大2件連動表示。
+- **二段構え決定論的照合（LLM追加コスト0）**:
+  1. **第1優先（`knowledge_cards`）**: `status='active'` かつ `videoId`・`timestampSec > 0` を持つカードから、自チャンプ（または同ロール＋状況一致）× `situationTag` × `timePhase` で厳格スコアリング照合。既存の `knowledge_card_feedback`（「刺さった／ズレた／既知」1クリック評価）をそのまま連動し、評価ログ蓄積を促進する。
+  2. **第2補完（`personal_knowledge` 時刻リンク）**: `knowledge_cards` の蓄積過渡期（2026-12-28実測9件・2体）を補うため、承認済み YouTube 記事内の `[▶ MM:SS](https://youtu.be/<id>?t=<sec>)`（実測1,306件）を決定論的パースで抽出し、チャンプ/ロール一致＋状況キーワード一致のみを補完表示（ソース種別バッジを明示）。
+  3. **出さない勇気**: 閾値未満の無関係動画は表示せず、0件時は正直に「該当する時刻付き解説はまだありません」と案内する。
 
 | 接続先 | 実装関数 / コンポーネント | 表示条件（AND条件・優先順位） | 最大件数・重複制御 |
 | :--- | :--- | :--- | :--- |
@@ -429,6 +445,7 @@ flowchart LR
 | `/api/lol/postgame-deep-analytics` | `GET` | セッション必須 | 直近6試合一覧＋選択1試合の深層分析（15分対面比較、テンポ、JG相対指標、What-If、ファイト検証、事故マッチ検知、接続率、オブジェクト争奪可否）<br/>入力: Query `?summoner=<名前#タグ>`（または `?puuid=`）`&matchId=`（任意） |
 | `/api/coach/reviews` | `POST` | セッション必須 | 自動振り返りの履歴取得（`mode: 'history'`・DB読込のみ。通信失敗時はクライアントが1回だけ自動再試行）、傾向分析（`mode: 'trends'`・Gemini実行）、単試合再生成（`mode: 'regenerate'`）。エラー応答は生の例外文を返さず平易な文言を返す（SPEC 67追補）<br/>入力: JSON `{ mode: 'history'\|'trends'\|'regenerate', summoner, limit?, matchId? }` |
 | `/api/coach/mission` | `GET` / `POST` | セッション必須 | 1試合1課題の自動判定・次課題生成（`GET`）、スキップ・根拠紐づけ（`POST`）<br/>入力: GET=Query `?riotId=`（省略時環境変数） / POST=JSON `{ action: 'skip'\|'attach_evidence', riotId?, sourceType?, evidenceSummary?, evidenceRef?, actionRule? }` |
+| `/api/coach/mistake-clips` | `GET` | セッション必須 | 再生時刻付きミス集（LLM 0回・DB読取のみ）。横断モード（`?summoner=&limit=`）では `coach_analyses.death_timeline` から悪質デスを抽出し、単発VOD連動モード（`?mode=vod&champion=&role=`）では対象チャンプ/ロールの時刻クリップ候補を返し、`knowledge_cards` 優先＋`personal_knowledge` 時刻リンク補完で照合する<br/>入力: Query `?summoner=<名前#タグ>&limit=1..30` または `?mode=vod&champion=<ChampId>&role=<Role>&enemy=<任意>` |
 | `/api/cron/soloq-coach` | `GET` | セッション / **Bearer可 ✅** | ソロQ・ノーマル・フレックスの新着試合自動振り返り生成＋ベル通知起票（時間予算240秒、各対象の最新1件を先行処理、ノーマル取得エラーは応答 `normalFetchErrors` と `soloq_coach_last_run` に記録。Bot `runCoachDailyJob`・`soloq-coach-poll.yml`・コーチ画面「今すぐ同期」ボタンから呼出、SPEC 76）<br/>入力: なし（`ktm_settings['pilot_profile']` 優先、未設定時は環境変数 `RIOT_GAME_NAME`/`RIOT_TAG_LINE`・`COACH_NORMAL_RIOT_IDS` 参照） |
 | `/api/cron/soloq-trends` | `GET` | セッション / **Bearer可 ✅** | 週次ソロQ傾向集計（2026-12-24 04_PORTAL から移設、`coachTrends.ts`＋`geminiClient.ts` 利用、`portal-weekly-crons.yml` から呼出）<br/>入力: なし |
 | `/api/cron/freshness-check` | `GET` | セッション / **Bearer可 ✅** | ナレッジ7テーブル鮮度監視＆`dict_fact_check_queue` 滞留検知アラート（2026-12-24 04_PORTAL から移設、`portal-weekly-crons.yml` から呼出）<br/>入力: なし |

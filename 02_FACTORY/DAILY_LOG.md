@@ -1,5 +1,22 @@
 ## 📅 2026-12-28（日）
 
+### ✨ 【Sovereign HUD v3.0】Edge WebView2 透過・マウス貫通ランチャー × React/Tailwind プロ級UI刷新
+
+- **背景**: 現行 PyQt6 HUD の描画・CPU制約と二重管理を解消し、Windows 標準の Edge WebView2（`pywebview` 導入済みを確認）上で `05_PILOT` の React/Tailwind UI を透過・最前面・戦闘中マウス貫通（`WS_EX_TRANSPARENT`）で直接描画する次世代構成へアップグレード（将来 Tauri v2 で `.exe` 化する際も UI は1行も書き直し不要）。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/src/lib/overlayNativeBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayNativeBridge.ts) / [`overlayNativeBridge.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/overlayNativeBridge.test.ts): `?native=1` 判定および Zar.gg式リコール買い物・Blitz式視界/トリンケット警告の純粋関数＆境界値テスト。
+  2. [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): `?native=1` 完全透過モード（極小ガラス待機ピル）、JS Bridge 受信（`window.__SOVEREIGN_RECEIVE_LIVE_DATA__` で本番URLのままローカル `127.0.0.1:2999` 描画可能）、等幅数字（`tabular-nums`）、Lucide SVG 統一、Zar.gg/Blitz 警告ピルを統合。
+  3. [`03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py) / [`run_webview_hud.bat`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.bat): WebView2 透過・最前面・Win32 マウス貫通・`F8`（表示切替）/`F9`（操作モード切替）・裏スレッド `127.0.0.1:2999` 注入ランチャー（既存 PyQt6 版は非破壊温存）。
+  4. [`test_pilot_coach_bridge.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/test_pilot_coach_bridge.py) / [`PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): Win32 貫通ビット演算・LiveData 互換変換テスト追加および設計書同期。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、HUD系単体テスト **7 / 7 パス**。
+  - `Python`: `py_compile` 通過、`test_pilot_coach_bridge.py` **8 / 8 パス**。
+- **再利用可能な3行ナレッジ**:
+  - Windows には Edge WebView2 Runtime が標準搭載されているため、Rust/MSVC 環境が無くても `pywebview`＋Win32 `WS_EX_TRANSPARENT` だけで React/Tailwind 製の透過・マウス貫通HUDを即座に動かせる。
+  - ローカルランチャーが裏スレッドで `127.0.0.1:2999` を取得して `evaluate_js` で本番 React ページへ注入する構成にすると、ローカルの `npm run dev` を起動し忘れても常に最新UIが動く。
+  - `?native=1` モードと通常ブラウザモードを分離することで、透過シェル上では画面を塞がない極小ピル、通常ブラウザでは従来の詳細ガイド＆プレビューを両立できる。
+- `[要検証]`: `run_webview_hud.bat`（または `run_webview_hud.py --mock`）を起動し、ガラス透過・最前面表示・`F8`表示切替・`F9`マウス貫通切替を実機確認する。
+
 ### 🧱 【基盤リファクタ完結】`04_PORTAL` ⇔ `05_PILOT` 共通パッケージ化 Wave 2b（`championKitTactics.ts`・`riot.ts`＋テスト1件統合）
 
 - **背景**: 残りの純粋・外部API系ファイルを精査し、全リポジトリ再帰検索の結果 `championKitTactics.ts`（620行）が両アプリの `/api/analyzer/deep-intel` から現役参照されていることを確認（削除せず SSoT 化へ方針転換）。`riot.ts` は Pilot 最新版に Portal の `AbortSignal.timeout(10_000)` 7箇所と `prefer-const` 修正を統合し、共通パッケージ化を完結させた（累計：正本18ファイル × 2アプリ＝36ファイル同期）。
