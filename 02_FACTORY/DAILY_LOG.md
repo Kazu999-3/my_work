@@ -1,5 +1,12 @@
 ## 📅 2026-12-28（日）
 
+### 📚 【運用・ナレッジ統合】Xリサーチ追加6件の評価 ＆ Muse向け指示書への統合
+
+- **背景**: `@uchita_success`（動き24選）、`@edosan_ai`（デザイン資源11選）、`@neropursue` / `@SLT_OFFICIAL_JP`（UI脱スロップ10選）、`@sora_biz`（見えないインフラ12選）、`@kawai_design`（改行12則）の6件を追加精査し、既存ガイドとの統合を実施。
+- **更新ファイル**:
+  - [`02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md): 第3章（UI脱スロップ語彙・参照リスト）、第4章（日本語改行12則）、第5章（見えないインフラ12点検）を追記。
+- **捨てた案**: Xで紹介された外部GitHubリポジトリ群を無検証で一括インストールする案 → コンテキスト肥大化・セキュリティリスク回避のため、エッセンス（語彙・観点・チェック項目）のみを抽出統合。
+
 ### 🧭 【運用・ガイド整備】Antigravity 自律ループ・Apps 基準追記 ＆ Muse 向け指示書作成
 
 - **背景**: `@antigravity`（Antigravity Apps）および `@Akki_AI7`（`/goal`・`/loop`・`/schedule` 使い分け＋安全ブレーキ）の X 投稿調査を受け、プロジェクト標準ガイドへの反映と Muse（Claude Code）向け提案書を整備。
