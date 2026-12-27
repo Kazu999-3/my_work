@@ -5,7 +5,7 @@ import { parseMessageData, parseStartTime, normalizeLaneInput, normalizeWeightIn
 import { createRecruitment, getAdminDiscordIds } from '../utils/recruitPermission.js';
 import { fetchSupabase } from '../utils/supabase.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
-import { postAdhocRecruitmentCard, getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
+import { postAdhocRecruitmentCard, getDiscordAvatarUrl, refreshRecruitEntryPanel } from '../utils/recruitEntryPanel.js';
 import { fetchGuildEmojiMap } from '../utils/guildEmojis.js';
 
 export async function handleModalSubmit(interaction, env, ctx) {
@@ -438,6 +438,8 @@ export async function handleModalSubmit(interaction, env, ctx) {
             updated_at: new Date().toISOString(),
           }
         ).catch((e) => console.warn('edit_recruit_modal: recruitments 更新失敗:', e))
+          // 入口パネルの募集中リストへ編集内容を反映（BOT_DESIGN 決定17）
+          .then(() => refreshRecruitEntryPanel(env).catch(() => {}))
       );
     }
     

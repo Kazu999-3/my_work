@@ -6,7 +6,7 @@ import { parseMessageData, parseStartTime, parseSmartRecruitInput } from '../uti
 import { createRecruitment } from '../utils/recruitPermission.js';
 import { getTierEmoji, getPlayerActiveMark } from '../utils/ktmRank.js';
 import { recordParticipant, fetchPlayerRowsMap, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
-import { getDiscordAvatarUrl } from '../utils/recruitEntryPanel.js';
+import { getDiscordAvatarUrl, refreshRecruitEntryPanel } from '../utils/recruitEntryPanel.js';
 import { fetchGuildEmojiMap } from '../utils/guildEmojis.js';
 
 export function handleRecruitDirect(interaction, env, ctx) {
@@ -148,6 +148,8 @@ export function handleRecruitDirect(interaction, env, ctx) {
           } catch (bErr) {
             console.warn('Initial badges patch error:', bErr);
           }
+          // 入口パネルの募集中リストへ今回分を反映（BOT_DESIGN 決定17）
+          await refreshRecruitEntryPanel(env).catch(() => {});
         }
       } catch (e) {
         console.error("recruit(slash) の recruitments 記録に失敗:", e);

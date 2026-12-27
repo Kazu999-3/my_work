@@ -89,7 +89,7 @@ export function getDiscordAvatarUrl(memberOrUser) {
 /**
  * セレクト方式の募集作成パネル（2026-12-27 本人承認のイメージ図）。
  * 入口パネルは公開メッセージで利用者ごとの選択状態を持てないため、
- * 「📣 随時募集を作成」ボタン押下で本人だけに見えるこのパネルを開き、
+ * 「📣 メンバー募集を作成」ボタン押下で本人だけに見えるこのパネルを開き、
  * 選択状態は各コンポーネントの custom_id に埋め込んで保持する。
  * ゴールド以下はモードではなく条件のため、ランク条件セレクトで扱う。
  */
@@ -143,7 +143,7 @@ export function buildRecruitSelectPanelPayload(state = {}, now = new Date()) {
   return {
     embeds: [
       {
-        title: '📣 随時募集を作成',
+        title: '📣 メンバー募集を作成',
         description: 'モードと開始時刻を選んでください。詳細はあとから編集できます。',
         color: 0x3498db,
         footer: { text: `選択中: ${modeLabel}・${timeLabel}・${rankLabel}` },
@@ -217,15 +217,122 @@ export function buildRecruitSelectPanelPayload(state = {}, now = new Date()) {
   };
 }
 
-export function buildRecruitEntryPanelPayload() {
+/**
+ * 入口パネル埋め込み用「いま募集中」リスト（2026-12-27 本人指示、BOT_DESIGN 決定17）。
+ * 取得元・期限切れ基準はポータルトップ一覧（04_PORTAL activeRecruitments.ts）と同一:
+ * recruitments 台帳 status='open'・定期カスタム以外、開始予定（なければ投稿）から
+ * 3時間経過は除外。参加操作は募集カード側のみで、ここは表示とリンクだけ。
+ */
+export const PANEL_RECRUITMENT_STALE_MS = 3 * 60 * 60 * 1000;
+export const PANEL_RECRUITMENT_LIST_MAX = 10;
+
+/** 開始予定（なければ投稿）から3時間過ぎたら期限切れ（自動消灯と同じ基準） */
+export function isStalePanelRecruitment(row, now = new Date()) {
+  const base = row?.start_at ? Date.parse(row.start_at) : Date.parse(row?.created_at || '');
+  if (!Number.isFinite(base)) return true;
+  return now.getTime() - base > PANEL_RECRUITMENT_STALE_MS;
+}
+
+/** 開始予定の JST 表示。未定・不正は「集まり次第」 */
+export function formatPanelStartLabel(startAt, now = new Date()) {
+  const t = startAt ? Date.parse(startAt) : NaN;
+  if (!Number.isFinite(t)) return '集まり次第';
+  const jst = new Date(t + 9 * 3600 * 1000);
+  const nowJst = new Date(now.getTime() + 9 * 3600 * 1000);
+  const hhmm = `${String(jst.getUTCHours()).padStart(2, '0')}:${String(jst.getUTCMinutes()).padStart(2, '0')}`;
+  const sameDay =
+    jst.getUTCFullYear() === nowJst.getUTCFullYear() &&
+    jst.getUTCMonth() === nowJst.getUTCMonth() &&
+    jst.getUTCDate() === nowJst.getUTCDate();
+  return sameDay ? `今日 ${hhmm}〜` : `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${hhmm}〜`;
+}
+
+/** 台帳行＋参加者行から表示用リストへ（純関数・テスト対象） */
+export function buildPanelRecruitmentList(rows, participants, now = new Date()) {
+  const byRecruitment = new Map();
+  for (const p of participants || []) {
+    if (p.is_cancelled) continue;
+    const list = byRecruitment.get(p.recruitment_id) || [];
+    list.push(p);
+    byRecruitment.set(p.recruitment_id, list);
+  }
+  return (rows || [])
+    .filter((r) => r.mode !== '定期カスタム' && !isStalePanelRecruitment(r, now))
+    .map((r) => {
+      const parts = byRecruitment.get(r.id) || [];
+      return {
+        id: r.id,
+        mode: r.mode || 'ノーマル',
+        maxCount: r.max_count || 5,
+        joinedCount: parts.filter((p) => p.style !== 'spectator').length,
+        spectatorCount: parts.filter((p) => p.style === 'spectator').length,
+        ownerDiscordId: r.owner_discord_id || null,
+        startLabel: formatPanelStartLabel(r.start_at, now),
+        messageUrl:
+          r.discord_channel_id && r.discord_message_id
+            ? `https://discord.com/channels/${CONFIG.GUILD_ID}/${r.discord_channel_id}/${r.discord_message_id}`
+            : null,
+      };
+    });
+}
+
+/** リスト欄の本文（見出し込み）。list が null（取得失敗）の場合は null を返し欄自体を出さない */
+export function formatPanelRecruitmentListSection(list) {
+  if (!Array.isArray(list)) return null;
+  if (list.length === 0) {
+    return '**📋 いま募集中**\nいま募集中の募集はありません。下のボタンから立てられます！';
+  }
+  const lines = list.slice(0, PANEL_RECRUITMENT_LIST_MAX).map((r) => {
+    const mode = r.messageUrl ? `[${r.mode}](${r.messageUrl})` : r.mode;
+    const spectator = r.spectatorCount > 0 ? `（見学${r.spectatorCount}）` : '';
+    const owner = r.ownerDiscordId ? ` 募集主 <@${r.ownerDiscordId}>` : '';
+    return `・${mode} ${r.startLabel} ${r.joinedCount}/${r.maxCount}人${spectator}${owner}`;
+  });
+  if (list.length > PANEL_RECRUITMENT_LIST_MAX) {
+    lines.push(`・ほか${list.length - PANEL_RECRUITMENT_LIST_MAX}件`);
+  }
+  return `**📋 いま募集中**\n${lines.join('\n')}`;
+}
+
+/**
+ * 募集中リストを台帳から取得する。取得失敗時は null（パネル投稿は止めず、欄を出さない）。
+ * 0件は空配列。
+ */
+export async function fetchPanelRecruitmentList(env, now = new Date()) {
+  try {
+    const rows = await fetchSupabase(
+      env,
+      'recruitments',
+      `status=eq.open&mode=neq.${encodeURIComponent('定期カスタム')}` +
+        '&select=id,discord_message_id,discord_channel_id,owner_discord_id,mode,max_count,start_at,created_at' +
+        '&order=created_at.desc&limit=20'
+    );
+    const fresh = (rows || []).filter((r) => !isStalePanelRecruitment(r, now));
+    if (fresh.length === 0) return [];
+    const ids = fresh.map((r) => `"${r.id}"`).join(',');
+    const parts = await fetchSupabase(
+      env,
+      'recruitment_participants',
+      `recruitment_id=in.(${ids})&is_cancelled=eq.false&select=recruitment_id,discord_id,style,is_cancelled`
+    );
+    return buildPanelRecruitmentList(fresh, parts || [], now);
+  } catch (e) {
+    console.warn('[RecruitEntryPanel] 募集中リスト取得失敗（欄なしで投稿）:', e?.message || e);
+    return null;
+  }
+}
+
+export function buildRecruitEntryPanelPayload(list = null) {
+  const listSection = formatPanelRecruitmentListSection(list);
   return {
     flags: 4096, // SUPPRESS_NOTIFICATIONS: パネル再投稿時の通知音を鳴らさない
     embeds: [
       {
-        title: '📣 随時募集を作成',
+        title: '📣 メンバー募集を作成',
         description:
           '下のボタンから **モードと開始時刻を選ぶだけ** で募集を立てられます！\n' +
-          '細かく設定したい場合は **「⚙️ 細かく設定」** を押してください。',
+          '細かく設定したい場合は **「⚙️ 細かく設定」** を押してください。' +
+          (listSection ? `\n\n${listSection}` : ''),
         color: 0x3498db,
         footer: { text: '投稿後もカード下の「募集主メニュー」から時刻やメモを変更できます' },
       },
@@ -234,7 +341,7 @@ export function buildRecruitEntryPanelPayload() {
       {
         type: 1,
         components: [
-          { type: 2, label: '📣 随時募集を作成', style: 3, custom_id: 'portal_recruit' },
+          { type: 2, label: '📣 メンバー募集を作成', style: 3, custom_id: 'portal_recruit' },
           { type: 2, label: RECRUIT_PRESETS.detail.label, style: RECRUIT_PRESETS.detail.style, custom_id: 'recruit_preset:detail' },
         ],
       },
@@ -398,7 +505,8 @@ export async function refreshRecruitEntryPanel(env, channelId = CONFIG.RECRUIT_C
     console.warn('[RecruitEntryPanel] 旧パネル取得/削除スキップ:', e?.message || e);
   }
 
-  const res = await sendDiscordMessage(`channels/${channelId}/messages`, botToken, 'POST', buildRecruitEntryPanelPayload());
+  const list = await fetchPanelRecruitmentList(env).catch(() => null);
+  const res = await sendDiscordMessage(`channels/${channelId}/messages`, botToken, 'POST', buildRecruitEntryPanelPayload(list));
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     return { ok: false, error: `HTTP ${res.status}: ${detail.slice(0, 200)}`, deletedOldMessageId };
@@ -523,6 +631,9 @@ export async function postAdhocRecruitmentCard(env, {
   } catch (e) {
     console.error('recruitments テーブルへの記録に失敗しました（埋め込みメタデータ側は投稿済み）:', e);
   }
+
+  // 入口パネルを末尾へ再投稿し、埋め込みの募集中リストへ今回分を反映する（決定17）
+  await refreshRecruitEntryPanel(env).catch(() => {});
 
   return { ok: true, messageId: sentMessage?.id || null, metadata };
 }

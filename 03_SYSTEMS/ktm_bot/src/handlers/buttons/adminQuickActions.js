@@ -4,7 +4,7 @@ import { handleLaneCommand, handleStatsCommand } from '../commands.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
-import { buildRecruitSelectPanelPayload } from '../../utils/recruitEntryPanel.js';
+import { buildRecruitSelectPanelPayload, refreshRecruitEntryPanel } from '../../utils/recruitEntryPanel.js';
 import { fetchGuildEmojiMap } from '../../utils/guildEmojis.js';
 import { normalizeRecruitMode, defaultMaxForMode } from '../../utils/helpers.js';
 
@@ -119,6 +119,8 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
           messageId: sentMessage.id, channelId: CONFIG.RECRUIT_CHANNEL_ID,
           ownerDiscordId: userId, mode: qMode, maxCount: parseInt(qMax) || 10,
         });
+        // 入口パネルの募集中リストへ今回分を反映（BOT_DESIGN 決定17）
+        await refreshRecruitEntryPanel(env).catch(() => {});
       } catch (e) {
         console.error("quick_recruit error:", e);
         await patchInteractionResponse(quickAppId, quickToken, {
