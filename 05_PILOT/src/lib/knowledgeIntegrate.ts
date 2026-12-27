@@ -53,7 +53,9 @@ async function recordRevision(
       target_key: key,
       field,
       before_text: before,
-      after_text: after,
+      // 復元は before_text のみ使用。after_text は履歴画面の冒頭確認用に切り詰め、
+      // 教本全文の二重保存によるDB肥大を抑える（SPEC 74、2026-12-27）
+      after_text: after.slice(0, 500),
       source_title: sourceTitle,
       source_id: sourceId != null ? String(sourceId) : null,
     });
