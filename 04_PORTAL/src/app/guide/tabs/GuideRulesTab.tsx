@@ -55,7 +55,7 @@ export default function GuideRulesTab() {
             </h2>
             <p className="text-xs md:text-sm text-muted mt-1 leading-relaxed font-medium">
               KTMコミュニティで定期開催されるカスタムマッチのレギュレーション一覧です。<br />
-              通常カスタムから日曜お祭りマッチ、アラームカスタム、BO3シリーズまで、安心して楽しくプレイするためのルールをまとめています。
+              通常カスタムから日曜お祭りマッチ、ARAM（1本道で5対5がぶつかり合うお祭りモード）カスタム、BO3（最大3試合で2本先取）シリーズまで、安心して楽しくプレイするためのルールをまとめています。
             </p>
           </div>
         </div>
@@ -98,7 +98,7 @@ export default function GuideRulesTab() {
             </div>
             <h4 className="text-sm font-black text-foreground dark:text-white">戦力は五分五分に、対面は守れる</h4>
             <p className="text-xs text-muted leading-relaxed">
-              バランサーが<strong>KTM MMR（独自レート）</strong>で両チームの戦力を五分五分に組みます。<br />
+              バランサー（自動チーム分け）が<strong>KTM MMR（KTMカスタムの成績だけで動く独自レート）</strong>で両チームの戦力を五分五分に組みます。<br />
               「格上との対面」を<strong>🛡️守ってほしい</strong>にした人は、格上と対面しにくいように配置し、「希望レーンの強さ」で行きたいレーンを守ります（マイページの設定から変更できます）。
             </p>
           </div>
@@ -182,7 +182,7 @@ export default function GuideRulesTab() {
               </li>
               <li className="flex items-center gap-1.5 font-bold">
                 <CheckCircle2 size={14} className="text-primary-600 shrink-0" />
-                <span>オフメタピック・新チャンピオン練習大歓迎✨</span>
+                <span>オフメタ（定番ではない珍しい）ピック・新チャンピオン練習大歓迎✨</span>
               </li>
             </ul>
           </div>
@@ -282,7 +282,7 @@ export default function GuideRulesTab() {
               <span className="text-xs font-bold text-muted-strong">（2本先取・サイド交代）</span>
             </div>
             <p className="text-xs text-muted leading-relaxed font-medium">
-              同一メンバーで2本先取（最大3試合）を戦う本格シリーズ。第1試合で敗北したチームが第2試合の<strong>「サイド選択権（Blue / Red）」</strong>を獲得します。
+              BO3＝Best of 3。同一メンバーで2本先取（最大3試合）を戦う本格シリーズ。第1試合で敗北したチームが第2試合の<strong>「サイド選択権（Blue / Red）」</strong>を獲得します。
               ポータルのバランサー画面からスコアボード・サイド交代をワンクリックで管理できます。
             </p>
           </div>

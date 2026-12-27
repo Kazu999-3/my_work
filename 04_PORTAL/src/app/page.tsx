@@ -226,7 +226,7 @@ export default function HomePage() {
               },
               {
                 title: 'お祭りピック',
-                sub: '全50種特殊縛り・抽選',
+                sub: '全19種特殊縛り・抽選',
                 href: '/festival/pick',
                 icon: <Dices className="w-5 h-5 text-amber-500" />,
                 borderHover: 'hover:border-amber-500',

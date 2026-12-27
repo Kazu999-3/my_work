@@ -63,6 +63,9 @@ export default function AdminToolbar({
           <p className="text-faint mt-2 text-sm">
             管理者用: プレイヤー名簿の管理とMMRの手動調整
           </p>
+          <p className="text-[11px] text-muted-strong mt-1 leading-relaxed">
+            用語：Active＝参加中チェック済みのメンバー／IGN＝LoLのゲーム内名（Riot ID）／全員メンテ＝全員のSoloQランク取得とDiscordロール更新の一括実行
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
@@ -71,6 +74,7 @@ export default function AdminToolbar({
             <input
               type="text"
               placeholder="名前・IGN・Discord IDで検索..."
+              title="IGNはLoLのゲーム内名（Riot ID）です"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-surface border border-border rounded-lg px-4 py-2 pl-9 text-xs text-foreground focus:outline-none focus:border-primary-edge-strong transition"

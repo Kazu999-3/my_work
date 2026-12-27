@@ -379,7 +379,7 @@ export default function OpsSummaryPanel() {
                           {l.style && <span className="text-[10px] text-faint">({l.style})</span>}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${a.cls}`}>{a.text}</span>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${a.cls}`} title={l.action === 'COMBINED_PROMOTE' ? '合同卓繰上＝中初級ベースの卓に上位帯メンバーが繰り上がって参加した記録' : undefined}>{a.text}</span>
                           <span className="font-mono text-[10px] text-muted-strong">{fmtTime(l.created_at).slice(5)}</span>
                         </div>
                       </div>
@@ -431,6 +431,7 @@ export default function OpsSummaryPanel() {
                 </span>
               )}
             </div>
+            <p className="text-[11px] text-muted-strong">合同卓繰上＝中初級ベースの卓に上位帯メンバーが繰り上がって参加した記録です。その後4週間以内にまた参加したかを見ています。</p>
             {!data.combinedPromotions || data.combinedPromotions.items.length === 0 ? null : (
               <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                 {data.combinedPromotions.items.map((item) => (
@@ -590,6 +591,7 @@ export default function OpsSummaryPanel() {
                     <PeriodBadge>最新30件（新しい順）</PeriodBadge>
                     {data.botRuns.length === 0 && !data.botRunsError && <span className="text-xs text-muted-strong">まだ記録がありません</span>}
                   </div>
+                  <p className="text-[11px] text-muted-strong">実行経路の表示：本命＝通常の実行（Cloudflare）／保険＝本命が動かなかったときの予備実行（pg_cron）／手動＝人が実行した記録です。</p>
                   {data.botRunsError && <div className="text-xs text-danger-700">記録の読み込みに失敗: {data.botRunsError}</div>}
                   <div className="space-y-1.5 max-h-60 overflow-y-auto">
                     {data.botRuns.map((r) => {

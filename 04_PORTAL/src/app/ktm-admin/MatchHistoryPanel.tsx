@@ -3,10 +3,11 @@ import { toast } from '../../components/Toaster';
 import { History, Swords, Trophy, Calendar, RefreshCw, Edit, Trash2, Search, AlertCircle, X, Target, GripVertical, PartyPopper, MoreVertical } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { getItemIcon, getSummonerSpellIcon } from '../../lib/ddragonClient';
+import { getSummonerSpellIcon } from '../../lib/ddragonClient';
 import { calculateKdaScore, type MmrBreakdown } from '../../lib/mmr';
 import { isEventMatch, isNormalMatch, getMatchType } from '../../lib/matchType';
 import ChampionIcon from '../../components/ChampionIcon';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 import MatchItemSlots from './_parts/MatchItemSlots';
 import MatchChampSelectorModal from './_parts/MatchChampSelectorModal';
 import type { Match, Participant } from './_parts/types';
@@ -64,8 +65,11 @@ function MmrDeltaCell({ breakdown, delta }: { breakdown?: MmrBreakdown | null; d
         <span aria-hidden="true" className="block text-[9px] font-bold text-faint leading-none">{open ? '▲ 内訳' : '▼ 内訳'}</span>
       </button>
       {open && text && (
-        <div className="basis-full w-full text-[11px] font-bold text-foreground-subtle bg-surface-subtle border border-border/60 rounded-lg px-2.5 py-1.5">
-          MMR内訳: {text}
+        <div className="basis-full w-full text-[11px] font-bold text-foreground-subtle bg-surface-subtle border border-border/60 rounded-lg px-2.5 py-1.5 space-y-1">
+          <div>MMR内訳: {text}</div>
+          {breakdownGlosses(breakdown).map((g) => (
+            <div key={g} className="font-medium text-muted-strong">※ {g}</div>
+          ))}
         </div>
       )}
     </>
@@ -93,19 +97,66 @@ function DamageBar({ damage, maxDamage, team }: { damage?: number; maxDamage: nu
   );
 }
 
+// サモナースペルID→日本語名（ddragonClient の SPELL_ID_TO_NAME に対応する範囲）
+const SUMMONER_SPELL_NAMES: Record<number, string> = {
+  1: 'クレンズ',
+  3: 'イグゾースト',
+  4: 'フラッシュ',
+  6: 'ゴースト',
+  7: 'ヒール',
+  11: 'スマイト',
+  12: 'テレポート',
+  13: 'クラリティ',
+  14: 'イグナイト',
+  21: 'バリア',
+  32: 'マーク',
+};
+
 function SummonerSpells({ spells }: { spells?: number[] }) {
   if (!spells || spells.length === 0 || spells.every(s => !s || s <= 0)) return null;
   return (
     <div className="flex flex-col gap-0.5 shrink-0">
       {spells.slice(0, 2).map((spellId, i) => {
         const icon = getSummonerSpellIcon(spellId);
-        if (!icon) return <div key={i} className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded bg-black/30 border border-border/30" />;
+        const name = SUMMONER_SPELL_NAMES[spellId] || (spellId > 0 ? `サモナースペル（ID: ${spellId}）` : 'サモナースペルなし');
+        if (!icon) return <div key={i} title={name} aria-label={name} role="img" className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded bg-black/30 border border-border/30" />;
         return (
-          <img key={i} src={icon} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded object-cover border border-black/40 shadow-2xs" />
+          <img key={i} src={icon} alt={name} title={name} className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded object-cover border border-black/40 shadow-2xs" />
         );
       })}
     </div>
   );
+}
+
+// アイテムアイコン群に名称を付けるラッパー。
+// アイコン自体は _parts/MatchItemSlots が描画するため、ここでは取得済みの
+// アイテム名一覧を title / aria-label として添える（名称が取れないIDはID表記）。
+function ItemSlotsWithNames({ items, itemNames }: { items?: number[]; itemNames: Record<string, string> }) {
+  if (!items || items.length === 0 || items.every((id) => !id || id <= 0)) return null;
+  const names = items
+    .filter((id) => id && id > 0)
+    .map((id) => itemNames[String(id)] || `アイテム（ID: ${id}）`);
+  const label = `アイテム: ${names.join(' / ')}`;
+  return (
+    <div title={label} aria-label={label} role="img" className="shrink-0">
+      <MatchItemSlots items={items} />
+    </div>
+  );
+}
+
+// MMR内訳に出てきた用語だけの短い説明（スマホでも読めるよう行内展開に添える）
+function breakdownGlosses(b?: MmrBreakdown | null): string[] {
+  if (!b) return [];
+  const glosses: string[] = [];
+  if ((b as any).isExhibition) glosses.push('お祭り＝戦績・MMRの対象外（参加試合数だけ数えます）');
+  if (b.elo > 0) glosses.push('格上補正＝対面相手のMMRが自分より高かった分の調整（勝ち幅が増え、負け幅が減ります）');
+  if (b.elo < 0) glosses.push('格下補正＝対面相手のMMRが自分より低かった分の調整（勝ち幅が減り、負け幅が増えます）');
+  if (b.wrAdjust) glosses.push('高勝率補正＝勝率60%超の人のMMRが膨らみすぎないよう抑えるマイナス補正');
+  if (b.kda) glosses.push('KDA加点＝同じロールの基準よりKDA（キル＋アシスト÷デス）が高かった分の加点');
+  if (b.dampener && b.dampener < 1.0) glosses.push('対面減衰＝同じ相手との対戦回数が多いときに変動を抑える係数（現在は廃止され、過去の試合の内訳にだけ残ります）');
+  if (b.placement) glosses.push('プレースメント＝そのレーンでの試合数が5未満のため、適正レートへ早く寄せるよう変動を1.5倍にしています');
+  if ((b as any).surrenderMitigated) glosses.push('早期投了緩和＝18分未満で終わった試合のため、敗北側のMMR減少を半減しています');
+  return glosses;
 }
 
 const ROLES = ['TOP', 'JG', 'MID', 'ADC', 'SUP'];
@@ -116,6 +167,9 @@ interface MatchHistoryPanelProps {
 
 export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistoryPanelProps = {}) {
   const [isAdmin, setIsAdmin] = useState(propIsAdmin ?? false);
+  // ログイン中の自分のプレイヤー名（取得できない場合は検索名の強調のみ）
+  const { user: currentUser } = useCurrentUser();
+  const myNames = [currentUser?.playerName, currentUser?.displayName].filter(Boolean) as string[];
 
   useEffect(() => {
     if (propIsAdmin !== undefined) {
@@ -137,6 +191,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
   const [draggedParticipantIndex, setDraggedParticipantIndex] = useState<number | null>(null);
   const [playersPool, setPlayersPool] = useState<{ name: string }[]>([]);
   const [championsList, setChampionsList] = useState<{ id: string, name: string }[]>([]);
+  const [itemNames, setItemNames] = useState<Record<string, string>>({});
   const [activeChampSelectorPlayer, setActiveChampSelectorPlayer] = useState<string | null>(null);
   const [champSearchQuery, setChampSearchQuery] = useState('');
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
@@ -238,6 +293,19 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
         }));
         list.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
         setChampionsList(list);
+
+        // アイテムアイコンに名称を付けるための日本語名一覧（失敗しても履歴表示は続行）
+        try {
+          const iRes = await fetch(`https://ddragon.leagueoflegends.com/cdn/${versions[0]}/data/ja_JP/item.json`);
+          const itemData = await iRes.json();
+          const names: Record<string, string> = {};
+          for (const [id, item] of Object.entries<any>(itemData.data || {})) {
+            if (item?.name) names[id] = item.name;
+          }
+          setItemNames(names);
+        } catch (itemErr) {
+          console.error('Failed to load item names:', itemErr);
+        }
       } catch (err) {
         console.error('Failed to load initial data:', err);
       }
@@ -446,6 +514,34 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
           </p>
         </div>
       </div>
+
+      {/* 用語の凡例（スマホでも読めるよう折りたたみでその場に置く） */}
+      <details className="bg-surface/80 border border-border/80 rounded-2xl px-4 py-3 shadow-xs">
+        <summary className="text-xs font-black text-foreground cursor-pointer">
+          📖 用語の見方（KDA・MMR変動・補正・お祭りなど）
+        </summary>
+        <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-[11px] sm:text-xs leading-relaxed text-muted-strong">
+          {[
+            ['KDA', '（キル＋アシスト）÷デス。高いほど好成績です（デス0の場合は（キル＋アシスト）×1.2で計算）。'],
+            ['MMR変動', '実力値MMRがこの試合で増減した量です（＋で上昇、−で下降）。数字をタップすると内訳が見られます。'],
+            ['格上補正／格下補正', '対面相手とのMMR差による調整です。格上相手だと勝ち幅が増えて負け幅が減り、格下相手だと逆になります。'],
+            ['高勝率補正', '勝率60%超の人のMMRが膨らみすぎないよう抑えるマイナス補正です。'],
+            ['対面減衰', '同じ相手との対戦回数が多いときに変動を抑える係数です。現在は廃止され、過去の試合の内訳にだけ残ります。'],
+            ['プレースメント', 'そのレーンでの試合数が5未満の間、適正レートへ早く寄せるためMMR変動が1.5倍になります。'],
+            ['早期投了緩和', '18分未満で終わった試合では、敗北側のMMR減少が半減されます。'],
+            ['お祭りカスタム', '戦績・MMRの対象外の試合です。勝敗は記録されず、参加試合数だけが数えられます。'],
+            ['公式戦', '勝敗とMMR変動が公式記録に反映される通常のカスタム試合です。'],
+            ['CS', 'ミニオンなどを倒した数（ファーム量）です。'],
+            ['与ダメージの「k」表示', 'ダメージ量を千単位で表しています（例: 12.3k＝約12,300）。下のバーはチーム内最大ダメージとの比です。'],
+            ['アイテム／サモナースペルのアイコン', 'アイコンにカーソルを合わせる（PC）と名称が表示されます。'],
+          ].map(([term, desc]) => (
+            <div key={term} className="flex gap-2 min-w-0">
+              <dt className="font-black text-foreground shrink-0">{term}</dt>
+              <dd className="min-w-0">{desc}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
 
       {actionMessage && (
         <div className={`p-4 rounded-lg flex items-center gap-3 ${actionMessage.type === 'error' ? 'bg-danger-100 text-danger-700 border border-danger-edge-soft' : 'bg-success-100 text-success-700 border-success-edge-soft'}`}>
@@ -798,6 +894,28 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
           const redKills = redTeam.reduce((sum, p) => sum + (p.kills || 0), 0);
           const hasKillData = blueKills > 0 || redKills > 0;
 
+          // 見出し行の参加者名（開かなくても誰の試合か分かるように両チーム分を出す）
+          const searchQ = playerFilter.trim().toLowerCase();
+          const renderHeaderNames = (list: Participant[]) => (
+            <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0">
+              {list.map((p, i) => {
+                const isSearched = Boolean(searchQ) && p.player_name.toLowerCase().includes(searchQ);
+                const isMe = myNames.includes(p.player_name);
+                return (
+                  <span key={`${p.player_name}-${i}`} className="inline-flex items-center gap-1 max-w-full">
+                    {i > 0 && <span aria-hidden="true" className="text-faint">・</span>}
+                    <span className={`break-all rounded px-0.5 ${isSearched ? 'bg-primary-500/25 text-foreground font-black' : ''} ${isMe ? 'bg-amber-500/25 text-foreground font-black ring-1 ring-amber-500/60' : ''}`}>
+                      {p.player_name}
+                    </span>
+                    {isMe && (
+                      <span className="text-[9px] font-black bg-amber-500 text-stone-950 rounded-full px-1.5 py-px shrink-0">あなた</span>
+                    )}
+                  </span>
+                );
+              })}
+            </span>
+          );
+
           const dateObj = new Date(match.created_at);
           const dateStr = `${dateObj.getFullYear()}/${String(dateObj.getMonth()+1).padStart(2, '0')}/${String(dateObj.getDate()).padStart(2, '0')} ${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
 
@@ -806,7 +924,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
               {/* Header (タップで開閉可能なアコーディオンヘッダー) */}
               <div 
                 onClick={() => toggleAccordion(match.id)}
-                className={`p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border-b cursor-pointer transition select-none ${
+                className={`p-3 sm:p-4 flex flex-col gap-2 border-b cursor-pointer transition select-none ${
                   isFestival
                     ? 'bg-amber-950/20 hover:bg-amber-950/30 border-amber-500/30'
                     : match.winning_team === 'BLUE' 
@@ -814,6 +932,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                       : 'bg-danger-950/20 hover:bg-danger-950/30 border-danger-edge-strong/30'
                 }`}
               >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 w-full min-w-0">
                 {/* 上段 (PCでは左側): 勝敗 + スコア + 試合時間 */}
                 <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black shrink-0 ${
@@ -849,7 +968,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                     {match.game_duration && match.game_duration < 18 * 60 && match.game_duration > 0 ? (
                       <span className="text-[10px] font-black text-amber-500 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-md flex items-center gap-1">
                         <span>⚡</span>
-                        <span>早期投了 ({Math.round(match.game_duration / 60)}分)</span>
+                        <span>早期投了 ({Math.round(match.game_duration / 60)}分・敗北側のMMR減少半減)</span>
                       </span>
                     ) : null}
                   </div>
@@ -925,6 +1044,28 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                       {isExpanded ? '▲ 閉じる' : '▼ 詳細'}
                     </span>
                   </div>
+                </div>
+                </div>
+
+                {/* 参加者名（両チーム）。375pxでも横スクロールにならないよう折り返す */}
+                <div className="w-full min-w-0 space-y-0.5 text-[11px] sm:text-xs font-bold text-muted-strong leading-relaxed">
+                  {isFestival || (blueSorted.length === 0 && redSorted.length === 0) ? (
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <span className="shrink-0 text-amber-500">参加:</span>
+                      {renderHeaderNames(match.participants)}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-start gap-1.5 min-w-0">
+                        <span className="shrink-0 text-secondary-500">🟦 BLUE:</span>
+                        {renderHeaderNames(blueSorted)}
+                      </div>
+                      <div className="flex items-start gap-1.5 min-w-0">
+                        <span className="shrink-0 text-danger-500">🟥 RED:</span>
+                        {renderHeaderNames(redSorted)}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1003,7 +1144,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                           </div>
 
                           <DamageBar damage={p.damage_dealt} maxDamage={blueMaxDmg} team="BLUE" />
-                          <MatchItemSlots items={p.items} />
+                          <ItemSlotsWithNames items={p.items} itemNames={itemNames} />
 
                           <div className="flex flex-col items-end justify-center shrink-0">
                             <div className="text-xs font-bold text-foreground-subtle font-mono">
@@ -1057,7 +1198,7 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
                           </div>
 
                           <DamageBar damage={p.damage_dealt} maxDamage={redMaxDmg} team="RED" />
-                          <MatchItemSlots items={p.items} />
+                          <ItemSlotsWithNames items={p.items} itemNames={itemNames} />
 
                           <div className="flex flex-col items-end justify-center shrink-0">
                             <div className="text-xs font-bold text-foreground-subtle font-mono">

@@ -69,7 +69,7 @@ export default function GuideBotTab() {
             Discord Bot コマンド ＆ パネル操作ガイド
           </h2>
           <p className="text-foreground-subtle text-xs md:text-sm max-w-2xl font-medium leading-relaxed">
-            募集作成からチーム分け、希望レーンの登録まで、Discord内で完結する便利なBotコマンドとボタン操作をすべて解説します。
+            募集作成からチーム分け、希望レーンの登録まで、Discord内で完結する便利なBot（登録や募集を自動で手伝うプログラム）のコマンドとボタン操作をすべて解説します。
           </p>
         </div>
       </div>
@@ -80,6 +80,9 @@ export default function GuideBotTab() {
           <Terminal size={18} className="text-primary-600" />
           よく使うスラッシュコマンド一覧
         </h3>
+        <p className="text-[11px] text-muted-strong leading-relaxed">
+          スラッシュコマンドとは「/」から始まるBotへの命令です。Discordの入力欄に「/」と打つと候補が出るので、選んで必要な項目を入れるだけです。ARAMは1本道で5対5がぶつかり合うお祭りモード、メンションは「@名前」で相手に通知を飛ばすことです。
+        </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[
             {
@@ -236,7 +239,7 @@ export default function GuideBotTab() {
                       <tr>
                         <td className="p-2.5 font-bold text-foreground">⏳ 待機 / 👁️ 観戦希望</td>
                         <td className="p-2.5">誰でも</td>
-                        <td className="p-2.5">対戦枠には入らず、待機枠に入ります（観戦Pityが貯まります）。</td>
+                        <td className="p-2.5">対戦枠には入らず、待機枠に入ります（観戦Pity＝次回優先されやすくなる譲り合いポイントが貯まります）。</td>
                       </tr>
                       <tr>
                         <td className="p-2.5 font-bold text-foreground">🏃 離脱</td>

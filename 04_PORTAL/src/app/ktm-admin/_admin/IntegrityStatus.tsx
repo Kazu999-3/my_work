@@ -18,6 +18,7 @@ export default function IntegrityStatus({ integrityData, onRebuild, playerCount 
                     </div>
                     <div>
                       <h4 className="font-bold text-sm">MMR整合性ステータス</h4>
+                      <p className="text-[11px] text-muted-strong mt-0.5">現在のMMRと、過去の全試合から計算し直した値が合っているかの点検です。</p>
                       <p className="text-xs text-faint mt-0.5">
                         {integrityData.hasDiscrepancy 
                           ? `⚠️ ${integrityData.discrepancyCount}名のプレイヤーのMMRに過去の対戦履歴（累積値）とのズレが発生しています。「MMRを再計算（全試合）」を押してください。` 

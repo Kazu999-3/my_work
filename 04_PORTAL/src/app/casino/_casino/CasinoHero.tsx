@@ -28,10 +28,10 @@ export default function CasinoHero({ betStats }: {
 
           <Link
             href="/casino/rules"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface/70 hover:bg-surface border border-border text-foreground-subtle hover:text-foreground text-xs font-black transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface/70 hover:bg-surface border border-border text-foreground-subtle hover:text-foreground text-xs font-black transition-colors max-w-full text-left"
           >
             <Info size={13} />
-            ルール・還元率(RTP)・期待値を見る
+            <span className="min-w-0">ルール・還元率(RTP＝賭けた分が平均どれだけ戻るかの割合)・期待値(平均の増減見込み)を見る</span>
           </Link>
 
           {/* ジャックポット金庫バナー */}
@@ -48,7 +48,7 @@ export default function CasinoHero({ betStats }: {
               </span>
             </div>
             <p className="text-[10px] font-medium text-amber-900/80 dark:text-amber-200/80 relative z-10">
-              各ゲームやベットの5%が積立！カスタム公式戦で勝利側がペンタキルを達成すると全額総取りできます。
+              ジャックポット＝みんなで積み立てる共有賞金プール。勝敗予想ベットの5%・宝くじ売上の60%などが積立！カスタム公式戦で勝利側がペンタキル（1人で敵5人を連続撃破）を達成すると全額総取りできます。
             </p>
             {betStats.jackpot?.lastWinner && (
               <div className="text-[10px] text-muted-strong font-medium relative z-10 flex items-center gap-1">

@@ -88,7 +88,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                     {col.label}
                   </label>
                 ))}
-                <span className="text-faint">名前列は横スクロールしても左に固定されます／行クリックでメンバーの詳細を開きます</span>
+                <span className="text-faint">名前列は横スクロールしても左に固定されます／行クリックでメンバーの詳細を開きます／Active＝参加中チェック</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
@@ -353,7 +353,7 @@ export default function PlayerTableDesktop({ sortedPlayers, playerCount, loading
                                 </div>
 
                                 <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1">
-                                  <span className="text-[11px] text-muted-strong font-bold">Riot IGN:</span>
+                                  <span className="text-[11px] text-muted-strong font-bold whitespace-nowrap">Riot IGN（ゲーム内名）:</span>
                                   <input
                                     type="text"
                                     value={p.ign || ""}

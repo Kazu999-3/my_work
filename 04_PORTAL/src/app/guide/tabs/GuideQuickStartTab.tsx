@@ -95,7 +95,7 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
             </div>
             <h3 className="text-base font-black text-foreground">LoL ID（自己紹介）登録</h3>
             <p className="text-muted text-xs leading-relaxed">
-              Discordの <strong className="text-foreground font-bold">「#📝自己紹介」</strong> にテンプレを貼るだけで、Botが自動でID・ランク・希望レーン・NGレーンを全自動登録！
+              Discordの <strong className="text-foreground font-bold">「#📝自己紹介」</strong> にテンプレを貼るだけで、Bot（Discord内で登録や募集を自動で手伝うプログラム）が自動でID・ランク・希望レーン・NGレーンを全自動登録！
             </p>
             
             {/* 自己紹介テンプレ・ワンタップコピーボックス */}
@@ -123,7 +123,7 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
                 <CheckCircle2 size={12} className="text-success-600" />
                 登録完了のメリット
               </div>
-              <p>・過去ランク自動取得＆初期MMR算出</p>
+              <p>・過去ランク自動取得＆初期MMR（KTM内だけの実力レート）算出</p>
               <p>・初期 <strong className="text-primary-700 font-bold">{NEW_PLAYER_INITIAL_COINS.toLocaleString()}{COIN_UNIT}</strong> の自動付与</p>
             </div>
           </div>
@@ -157,12 +157,12 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
                 <Sliders size={13} className="text-primary-600" />
                 設定の3大要素
               </div>
-              <p>・<strong className="text-foreground-soft">メイン</strong>: 最優先で配属（待機優先度Pity＝譲り合いポイントを使用）</p>
+              <p>・<strong className="text-foreground-soft">メイン</strong>: 最優先で配属（待機優先度Pity（希望が通らなかった分だけ貯まり、次回優先されやすくなる譲り合いポイント）を使用）</p>
               <p>・<strong className="text-foreground-soft">サブ</strong>: 2番目に得意なレーン</p>
               <p>・<strong className="text-foreground-soft">NGレーン</strong>: <span className="text-danger-600 font-bold">絶対に避けたい位置を最大2つ除外</span></p>
             </div>
             <p className="text-[11px] text-muted-strong leading-relaxed">
-              ※後から変更したいときは、Discordで <code className="bg-surface-subtle text-primary-900 px-1 py-0.5 rounded font-mono font-bold">/lane</code> と打つか、マイページからいつでも変更できます。
+              ※後から変更したいときは、Discordでスラッシュコマンド（「/」から始まるBotへの命令）<code className="bg-surface-subtle text-primary-900 px-1 py-0.5 rounded font-mono font-bold">/lane</code> と打つか、マイページからいつでも変更できます。
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">
@@ -189,7 +189,7 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
             </div>
             <h3 className="text-base font-black text-foreground">Discord募集にワンタップ参加！</h3>
             <p className="text-muted text-xs leading-relaxed">
-              Discordの募集チャンネルにパネルが出たら、お好みの参加ボタンを押すだけ！当日は主催者がバランサーで公平にチーム分けします。
+              Discordの募集チャンネルにパネルが出たら、お好みの参加ボタンを押すだけ！当日は主催者がバランサー（MMRや希望レーンで戦力が釣り合うよう自動でチーム分けする仕組み）で公平にチーム分けします。
             </p>
             <div className="bg-background border border-border/80 rounded-2xl p-3 text-[11px] text-muted space-y-1">
               <div className="font-bold text-foreground-soft flex items-center gap-1">
@@ -281,7 +281,7 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
                 👀 見学・応援
               </span>
               <span className="text-[10px] font-bold text-muted bg-background px-2 py-0.5 rounded-full">
-                VC聞き専OK
+                VC聞き専（聞くだけ・話さなくてOK）
               </span>
             </div>
             <p className="text-xs font-black text-foreground">観戦・勝敗予想</p>
@@ -357,7 +357,7 @@ export default function GuideQuickStartTab({ onSelectTab }: { onSelectTab?: (tab
               <span>🎪</span> 日曜日のお祭りカスタムは戦績に影響しますか？
             </h4>
             <p className="text-[11px] text-muted leading-relaxed">
-              日曜日はランク不問のお祭りカスタムです。主催者が「お祭り扱い」にした試合は、MMRが動かず勝率にも数えません。普段使わないチャンピオンの練習やオフメタ構成も気軽に楽しめます！
+              日曜日はランク不問のお祭りカスタムです。主催者が「お祭り扱い」にした試合は、MMRが動かず勝率にも数えません。普段使わないチャンピオンの練習やオフメタ（定番ではない珍しい構成）も気軽に楽しめます！
             </p>
           </div>
         </div>

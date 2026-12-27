@@ -350,7 +350,7 @@ function GuideContent() {
               </span>
             </div>
             <p className="text-xs text-muted-strong font-medium mt-0.5">
-              Botコマンド・ポータル機能・カスタム参加手順をまとめています
+              Bot（Discord内で登録や募集を自動で手伝うプログラム）のコマンド・ポータル機能・カスタム参加手順をまとめています
             </p>
           </div>
         </div>
@@ -359,12 +359,15 @@ function GuideContent() {
         <PlayerSearchBox />
       </div>
 
-      {/* 参加3ステップ表示 */}
+      {/* 参加3ステップ表示（各ステップは対応タブへの入口。タブ切替挙動は従来どおり） */}
+      <p className="text-[11px] sm:text-xs font-bold text-muted-strong leading-relaxed">
+        参加3ステップ（押すと対応するタブが開きます）。Discord Botのコマンド一覧は、ステップとは別に下の「🤖 Discord Bot 使い方」タブにまとめています。
+      </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
-          { step: 'STEP 1', title: '希望レーン登録', desc: 'マイページで希望/NGレーンを設定', tab: 'quickstart' },
-          { step: 'STEP 2', title: 'カスタム参加・ルール確認', desc: 'Discord募集に参加し、試合形式を確認', tab: 'rules' },
-          { step: 'STEP 3', title: '戦績・MMR振り返り', desc: 'カルテや順位表で成長を確認', tab: 'portal' },
+          { step: 'STEP 1', title: '希望レーン登録', desc: 'マイページで希望/NGレーンを設定', tab: 'quickstart', tabLabel: '⚡ クイックスタート' },
+          { step: 'STEP 2', title: 'カスタム参加・ルール確認', desc: 'Discord募集に参加し、試合形式を確認', tab: 'rules', tabLabel: '📜 公式ルール ＆ 特殊マッチ' },
+          { step: 'STEP 3', title: '戦績・MMR（KTM内だけの実力レート）振り返り', desc: 'カルテ（個人の戦績ページ）や順位表で成長を確認', tab: 'portal', tabLabel: '🌐 ポータル機能ガイド' },
         ].map((s) => (
           <button
             key={s.step}
@@ -382,6 +385,9 @@ function GuideContent() {
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-black text-foreground">{s.title}</div>
               <div className="text-xs text-muted-strong mt-0.5">{s.desc}</div>
+              <div className="text-[11px] font-black text-primary-700 dark:text-primary-300 mt-1.5 break-words">
+                → 詳しくは「{s.tabLabel}」タブ
+              </div>
             </div>
           </button>
         ))}
@@ -410,6 +416,38 @@ function GuideContent() {
           );
         })}
       </div>
+
+      {/* 初心者向け用語ミニ辞典（専門用語の短い説明） */}
+      <details className="bg-surface dark:bg-stone-900 border border-border dark:border-stone-800 rounded-2xl text-xs shadow-2xs group">
+        <summary className="p-3.5 cursor-pointer font-black text-primary-700 dark:text-primary-300 list-none select-none break-words">
+          🔰 初心者向け用語ミニ辞典（Bot・MMR・Pityなどの意味。押して開く）
+        </summary>
+        <dl className="px-3.5 pb-3.5 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2 border-t border-border/60 text-[11px] leading-relaxed">
+          {[
+            ['Bot（ボット）', 'Discord内で自己紹介の登録や募集パネルの作成などを自動で手伝うプログラム。人ではありません。'],
+            ['スラッシュコマンド', '「/lane」のように「/」から始まるBotへの命令。Discordの入力欄に「/」と打つと候補が出ます。'],
+            ['MMR', 'KTMカスタムの成績だけで動く実力レート。公平なチーム分けに使います（ソロQのランクとは別物）。'],
+            ['Pity（ピティ／待機優先度）', '見学に回ったり希望外レーンになったりした分だけ貯まる「譲り合いポイント」。次回、出場や希望レーンで優先されやすくなります。'],
+            ['ARAM（アラーム）', '1本道のマップで5対5がぶつかり合うお祭りモード。KTMでは交代制の企画マッチでも使われます。'],
+            ['BO3（ビーオースリー）', 'Best of 3＝最大3試合で2本先取したチームの勝ち、というシリーズ形式。'],
+            ['VC聞き専', 'VC（ボイスチャット）に入って聞くだけで、話さなくてよい参加の仕方。マイクなしでもOKです。'],
+            ['プレースメント', 'そのレーンで5戦未満のあいだ、MMRの変動が1.5倍になって早く適正レートに寄る期間。'],
+            ['メンション', 'Discordで「@名前」と付けて相手に通知を飛ばすこと。募集終了の通知などで使われます。'],
+            ['バランサー', 'MMRや希望レーンをもとに、両チームの戦力が釣り合うよう自動でチーム分けする仕組み。'],
+            ['カルテ', 'その人の勝率や得意チャンピオンなどをまとめた個人の戦績ページ。'],
+            ['レーン／ロール', 'TOP・JG・MID・ADC・SUPの5つの担当位置のこと。'],
+            ['チャンプ／ピック', 'チャンプ＝チャンピオン（使うキャラクター）の略。ピック＝試合で使うチャンピオンを選ぶこと。'],
+            ['オフメタ', '定番（メタ）ではない珍しいチャンピオンや構成のこと。お祭りでは大歓迎です。'],
+            ['KDA', '（キル＋アシスト）÷デスで表す活躍度の目安。'],
+            ['ティア／ソロQ', 'ティア＝GOLDやSILVERなどのランク帯。ソロQ＝LoL公式の1人用ランク戦のこと。'],
+          ].map(([term, desc]) => (
+            <div key={term} className="min-w-0">
+              <dt className="font-black text-foreground inline">{term}：</dt>
+              <dd className="text-muted-strong inline">{desc}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
 
       {/* タブコンテンツ */}
       <div className="transition-all duration-200">

@@ -107,7 +107,7 @@ export default function ProfileModal({ player, onClose, onSyncSinglePlayer, reSy
             <div>
               <h2 className="text-3xl font-extrabold text-foreground">{player.name}</h2>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <span className="text-faint text-sm font-medium">{player.ign || "IGN未登録"}</span>
+                <span className="text-faint text-sm font-medium">{player.ign ? `IGN: ${player.ign}` : "IGN（LoLのゲーム内名）未登録"}</span>
                 {onSyncSinglePlayer && player.ign && player.ign.includes('#') && (
                   <button
                     type="button"

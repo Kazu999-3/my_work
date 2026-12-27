@@ -171,7 +171,7 @@ export default function KtmMinesGame({ userCoins, onBalanceChange }: KtmMinesGam
               ブッシュ・スカウト
             </h2>
             <p className="text-xs text-faint">
-              キノコを避けてブッシュにワードを刺す。1マスごとに倍率アップ、いつでも引き返せます。
+              キノコを避けてブッシュにワードを刺す。1マスごとに倍率（賭け金が何倍になって戻るか）がアップし、いつでも引き返してその時点の払い戻しを受け取れます（利確）。
             </p>
           </div>
         </div>
@@ -415,7 +415,7 @@ export default function KtmMinesGame({ userCoins, onBalanceChange }: KtmMinesGam
         )}
 
         <p className="text-[10px] text-muted-strong leading-relaxed pt-1 border-t border-stone-800/80">
-          還元率95%。どのマス数で引き返しても期待値は同じなので、「何マスまで開けるのが得か」という正解はありません。
+          還元率95%（長期的に平均して、賭けたコインの95%が戻ってくる割合）。どのマス数で引き返しても期待値（1回あたり平均して戻ってくる見込み額）は同じなので、「何マスまで開けるのが得か」という正解はありません。
           1ラウンドの払い戻しは {MINES_MAX_PAYOUT.toLocaleString()}🪙 が上限で、到達すると自動で引き返します
           （ベット額が小さいほど高い倍率まで伸ばせます）。キノコの位置はラウンド開始時にサーバー側で確定し、
           決着するまで誰にも見えません。

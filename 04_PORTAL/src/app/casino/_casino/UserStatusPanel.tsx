@@ -140,12 +140,16 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
                 )}
               </div>
 
-              <div className="text-[11px] font-bold text-muted-strong flex items-center gap-1.5">
-                <span>👑 自己ベスト:</span>
+              <div className="text-[11px] font-bold text-muted-strong flex flex-wrap items-center gap-1.5 min-w-0">
+                <span>👑 自己ベスト（過去最高の連勝数）:</span>
                 <strong className="text-primary-600 dark:text-primary-400">{userMaxStreak}連勝</strong>
                 <span className="text-[10px] text-faint font-normal">（2連勝:+5% / 3連勝:+10% / 5連勝:+20%）</span>
               </div>
             </div>
+
+            <p className="text-[10px] text-muted-strong font-medium">
+              ※ 連勝ストリーク＝勝敗予想を連続で当てている回数です。連勝が伸びるほど、次に的中したときの配当ボーナスが大きくなります。
+            </p>
 
             {/* 🎒 所持特権チケット（インベントリ） ＆ 発動宣言ボタン */}
             <div className="pt-3 border-t border-primary-edge-strong/20">

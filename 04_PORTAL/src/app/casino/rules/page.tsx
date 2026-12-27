@@ -134,8 +134,8 @@ export default function CasinoRulesPage() {
             ルール ＆ 確率一覧
           </h1>
           <p className="text-foreground-subtle text-xs md:text-sm font-medium max-w-2xl">
-            各ゲームの当選確率と還元率（RTP）をすべて公開しています。数値は実際の抽選コードを
-            200万回試行して実測したものです。
+            各ゲームの当選確率と還元率（RTP＝賭けた分が長期的に平均どれだけ戻ってくるかの割合）をすべて公開しています。
+            数値は実際の抽選コードをもとに、シミュレーション（200万回試行）や解析計算で検証したものです。
           </p>
         </div>
       </div>
@@ -279,7 +279,7 @@ export default function CasinoRulesPage() {
           </h2>
           <p className="text-xs text-muted mb-3">
             ボールを上から落とし、10段のピンをランダムに跳ねながら11個のポケットのいずれかに落ちます。
-            二項分布（コインの裏表を10回振るのと同等の数学的確率）に基づく公平性で設計されており、ベット額は 10 / 50 / 100 / 500 / 1000 コインから選択できます。
+            落下先は二項分布（コインの裏表を10回振るのと同等の数学的確率。真ん中に落ちやすく、端ほど落ちにくい分布）で決まるため、端のポケットほど高配当になっています。ベット額は 10 / 50 / 100 / 500 / 1000 コインから選択できます。
             リスク設定を「低（堅実）」「中（バランス）」「高（ハイリスク・一攫千金）」の3段階から切り替え可能です。
           </p>
           <div className="overflow-x-auto">
@@ -318,7 +318,7 @@ export default function CasinoRulesPage() {
           </h2>
           <p className="text-xs text-muted mb-3">
             5×5の25個のブッシュのうち、選んだ数だけ<strong>敵のキノコ（トラップ）</strong>が隠れています。
-            ブッシュを1つ開けるたびに倍率が上がり、<strong>いつでも引き返して（利確して）その時点の倍率を受け取れます</strong>。
+            ブッシュを1つ開けるたびに倍率が上がり、<strong>いつでも引き返してその時点の倍率を受け取れます（利確＝利益を確定させて受け取ること）</strong>。
             キノコを踏んだ時点でベット額は没収。キノコの数は 1 / 3 / 5 / 10 個、ベット額は 100 / 500 / 1000 コインから選びます。
           </p>
           <div className="overflow-x-auto">
@@ -374,7 +374,7 @@ export default function CasinoRulesPage() {
             🃏 KTMバカラ <RtpBadge rtp={0.991} label="RTP 99.1% (BANKER)" />
           </h2>
           <p className="text-xs text-muted mb-3">
-            8デッキを使った本格ルール（ナチュラル8・9、プレイヤー5以下ドロー、バンカーの3枚目条件表）で進行します。
+            8デッキ（トランプ8組）を使った本格ルールで進行します。最初の2枚で8・9点が出ると「ナチュラル」といって3枚目を引かずに即勝負になり、プレイヤー側が5点以下なら3枚目をドロー（＝もう1枚引く。引くかどうかは自動で決まります）します。
             最低ベットは10コイン。<strong>TIE が出たとき、PLAYER / BANKER に賭けていた場合は掛け金が全額返還</strong>されます。
           </p>
           <div className="overflow-x-auto">
@@ -419,8 +419,9 @@ export default function CasinoRulesPage() {
           </p>
           <ul className="text-xs md:text-sm text-foreground-subtle space-y-1.5 list-disc list-inside leading-relaxed">
             <li>
-              オッズはパリミュチュエル方式（<span className="font-mono">0.95 ÷ その陣営への投票比率</span>）で、
-              <strong>人気のない側ほど高配当</strong>になります。
+              オッズ（的中したときに賭け金が何倍になって戻るか）はパリミュチュエル方式
+              （投票比率で倍率が決まる方式。<span className="font-mono">0.95 ÷ その陣営への投票比率</span>）で、
+              <strong>人気のない側ほど高配当</strong>になります。両方のチームに賭けること（両建て）はできません。
             </li>
             <li>
               オッズの範囲は <span className="font-mono font-black">1.15倍 〜 10.0倍</span>。
@@ -431,7 +432,7 @@ export default function CasinoRulesPage() {
               あとから投票が偏っても、確定済みのオッズは変わりません。
             </li>
             <li>
-              連勝ボーナス: 2連勝 +5% / 3連勝 +10% / 5連勝以上 +20%（配当倍率に上乗せ）。
+              連勝ボーナス（連勝ストリーク＝勝敗予想を連続で当てている回数に応じて付く上乗せ）: 2連勝 +5% / 3連勝 +10% / 5連勝以上 +20%（配当倍率に上乗せ）。
             </li>
             <li>ベット額の5%がサーバー共有ジャックポット金庫へ積み立てられます。</li>
           </ul>
@@ -474,7 +475,7 @@ export default function CasinoRulesPage() {
             🥠 闇のスクラッチくじ <RtpBadge rtp={0.957} />
           </h2>
           <p className="text-xs text-muted mb-3">
-            ショップにて1回150コインで購入し、その場で銀色の膜を削る即時抽選スピードくじです。
+            ショップにて1回150コインで購入し、その場で銀色の膜を削る即時抽選スピードくじです。特等の「ジャックポット」はこのくじの最高額の賞金のことです。
             特等・1等に当選した場合はDiscordへ自動祝賀アナウンスが送信されます。
           </p>
           <div className="overflow-x-auto">
@@ -508,11 +509,11 @@ export default function CasinoRulesPage() {
         <section id="shop" className={CARD}>
           <h2 className={H2}>🛒 ショップアイテム＆ブースター</h2>
           <p className="text-xs text-muted mb-3">
-            貯めたコインを使って勝敗予想やカスタム試合を有利に進められるアイテム一覧です。
+            貯めたコインを使って勝敗予想やカスタム試合を有利に進められるアイテム（ブースター＝効果を上乗せするアイテム）の一覧です。
           </p>
           <ul className="text-xs md:text-sm text-foreground-subtle space-y-2 list-disc list-inside leading-relaxed">
             <li>
-              <strong>💎 全損保険チケット（100🪙）</strong>: 次回の勝敗予想が不的中になった際、インベントリから自動消費されて<strong>賭け金の50%を即時キャッシュバック</strong>します。
+              <strong>💎 全損保険チケット（100🪙）</strong>: 次回の勝敗予想が不的中になった際、インベントリ（所持アイテム欄）から自動消費されて<strong>賭け金の50%が即時返金（キャッシュバック）</strong>されます。
             </li>
             <li>
               <strong>⚔️ 勝利ボーナス激闘チケット（150コイン）</strong>: 次回カスタムに選手として出場し勝利した際、通常ボーナス（+250コイン）が<strong>【合計+600コイン】へ大幅増量</strong>します（差引純増 +450コイン）。
@@ -552,7 +553,7 @@ export default function CasinoRulesPage() {
           </p>
           <ul className="text-xs md:text-sm text-foreground-subtle space-y-1.5 list-disc list-inside leading-relaxed">
             <li>
-              <strong>🔥 カスタムでペンタキルを達成し、その試合に勝利する</strong>: 試合結果がRiot APIと
+              <strong>🔥 カスタムでペンタキル（1人で敵5人を連続撃破）を達成し、その試合に勝利する</strong>: 試合結果がRiot APIと
               同期された時点で判定され、条件を満たした人が金庫を全額獲得します。
               <span className="text-muted-strong">※ペンタキルを取っても負けた試合は対象外です。</span>
             </li>
@@ -571,8 +572,8 @@ export default function CasinoRulesPage() {
           <p className="text-[11px] md:text-xs text-muted leading-relaxed">
             コインはKTM内でのみ使える遊び用のコインで、現金や現金価値のあるものとは一切交換できません。
             抽選はすべてサーバー側で行われ、結果は確定するまでクライアントへ送信されません。
-            このページの数値は内部シミュレーターによる理論・実測検証値です
-            （2026-09-22 時点）。
+            このページの数値は、現在の抽選コードをもとにした理論・実測検証値です
+            （還元率・平均獲得はラッキーデー以外の日の値。配当や確率を変更した場合は、このページの数値もあわせて更新します）。
           </p>
         </div>
       </div>

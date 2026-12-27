@@ -264,8 +264,13 @@ export default function FestivalPickPage() {
               </span>
               お祭りピックセレクター
             </h1>
-            <p className="text-xs sm:text-sm text-muted mt-1">
-              出身地・ロール・クラス別にアイコンを一覧表示。クリックでピック候補から除外（❌）し、ルーレットで抽選！
+            <p className="text-xs sm:text-sm text-muted mt-1 leading-relaxed">
+              出身地・ロール・クラス別にアイコンを一覧表示。ピック（使うチャンピオンを選ぶこと）の候補プール（候補一覧）を絞って、ルーレットで抽選します。
+              <strong className="text-danger-600 dark:text-danger-400">アイコンを押すと「選択」ではなく候補から除外（❌）</strong>
+              されます（もう一度押すと戻ります）。
+            </p>
+            <p className="text-[11px] text-muted-strong mt-1 leading-relaxed">
+              💾 一時保存は自分のブラウザ内（localStorage）のみで、全員共有ではありません。他の人の画面には反映されないので、共有したいときは「🔗 設定共有」のURLを使ってください。
             </p>
           </div>
 
@@ -293,7 +298,7 @@ export default function FestivalPickPage() {
               onClick={handleRandomThemeDice}
               disabled={isThemeRolling}
               className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-600 hover:from-purple-500 hover:to-amber-500 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition disabled:opacity-50 cursor-pointer animate-pulse hover:animate-none"
-              title="全19テーマの中から今日の縛りをランダム選出して即座にプール絞り込み！"
+              title={`全${FESTIVAL_THEMES.length}種のテーマの中から今日の縛りをランダム選出して即座にプール（候補一覧）を絞り込み！`}
             >
               <Dices className={`w-3.5 h-3.5 ${isThemeRolling ? "animate-spin" : ""}`} />
               <span>🎲 テーマおまかせダイス</span>
@@ -305,7 +310,7 @@ export default function FestivalPickPage() {
               onClick={() => setShowTournamentDraftModal(true)}
               disabled={activeCount === 0}
               className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-rose-600 hover:from-blue-500 hover:to-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              title={activeCount === 0 ? '対象チャンピオンが0件のため開始できません' : 'プロ大会形式（Blue 1体目 ➔ Red 1・2体目 ➔ Blue 2・3体目...）で5v5のチャンピオンピックをシミュレート'}
+              title={activeCount === 0 ? '対象チャンピオンが0件のため開始できません' : 'プロ大会形式（Blue 1体目 ➔ Red 1・2体目 ➔ Blue 2・3体目...）で5v5のチャンピオンピック（順番に選ぶドラフト方式）をシミュレート。BAN（使用禁止の指定）はありません'}
             >
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
               <span>⚔️ 大会式ドラフト (5v5)</span>
@@ -344,7 +349,7 @@ export default function FestivalPickPage() {
               type="button"
               onClick={handleSaveState}
               className="px-3.5 py-1.5 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border text-foreground text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-              title="除外設定やドラフト結果をブラウザに一時保存します"
+              title="除外設定やドラフト結果を自分のブラウザ内（localStorage）に一時保存します。全員共有ではなく、他の人の画面には反映されません"
             >
               <Save className="w-3.5 h-3.5 text-blue-500" />
               <span>💾 一時保存</span>
@@ -441,8 +446,30 @@ export default function FestivalPickPage() {
             <div className="bg-surface-subtle p-3 rounded-xl border border-border space-y-1">
               <span className="font-black text-purple-600 block">🎲 テーマおまかせダイス</span>
               <p className="text-muted leading-relaxed">
-                全19種類の特殊縛りテーマ（地域縛り、AP過多、タンク祭り等）から、今日のお題をランダム決定して一発でプールを絞り込みます。
+                全{FESTIVAL_THEMES.length}種の特殊縛りテーマ（デマーシア vs ノクサス、ヨードル軍団、超回復・ゾンビシールド合戦等）から、今日のお題をランダム決定して一発でプール（候補一覧）を絞り込みます。
               </p>
+            </div>
+            <div className="bg-surface-subtle p-3 rounded-xl border border-border space-y-1 md:col-span-2">
+              <span className="font-black text-foreground block">🔰 用語ミニ辞典</span>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5 text-muted leading-relaxed">
+                {[
+                  ['ピック', '試合で使うチャンピオンを選ぶこと。'],
+                  ['ドラフト', '両チームが決まった順番で交互にチャンピオンを選んでいく方式。'],
+                  ['プール', 'ピック候補の一覧（候補プール）のこと。除外（❌）されていないものが抽選対象です。'],
+                  ['BAN（バン）', '大会形式で「このチャンピオンは使わせない」と禁止すること。このページの候補除外（❌）とは別物で、大会式ドラフトはBANなしです。'],
+                  ['候補除外（❌）', 'アイコンを押して候補プールから外すこと。もう一度押すと戻ります。'],
+                  ['リロール（再抽選）', '気に入らない候補だけを引き直すこと。ドラフト結果の「リロール（再抽選）」ボタンがこれです。'],
+                  ['オフメタ', '定番（メタ）ではない珍しいチャンピオンや構成。ロール別表示ではピック率の低い枠として分けています。'],
+                  ['AP／AP過多', 'APは魔法ダメージ系の能力値。AP過多は魔法ダメージに偏った構成のことで、物理ダメージ役が不足しがちです。'],
+                  ['テーマ（縛り）', '「ヨードル軍団」のように使えるチャンピオンを絞るお題のこと。'],
+                  ['一時保存', '自分のブラウザ内（localStorage）にだけ保存されます。全員共有ではなく、他の人の画面には反映されません。'],
+                ].map(([term, desc]) => (
+                  <div key={term} className="min-w-0">
+                    <dt className="font-black text-foreground inline">{term}：</dt>
+                    <dd className="inline">{desc}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </details>
@@ -626,7 +653,7 @@ export default function FestivalPickPage() {
                 </span>
               </div>
               <p className="text-[10px] text-muted-strong px-1 leading-snug">
-                ※ <strong>★</strong>＝標準おすすめ。スライダー/1v1〜5v5で参加人数を決め、必要数（人数×候補数）以上の候補を残して抽選します。一時保存はこのブラウザのみ有効です。
+                ※ <strong>★</strong>＝標準おすすめ。スライダー/1v1〜5v5で参加人数を決め、必要数（人数×候補数）以上の候補を残して抽選します。一時保存は自分のブラウザ内（localStorage）のみで全員共有ではありません。
               </p>
             </div>
           </div>
@@ -990,7 +1017,7 @@ export default function FestivalPickPage() {
                   type="button"
                   onClick={handleSaveState}
                   className="px-3.5 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover border border-border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                  title="現在のピック確定状況・ドラフト結果を一時保存します"
+                  title="現在のピック確定状況・ドラフト結果を自分のブラウザ内（localStorage）に一時保存します。全員共有ではありません"
                 >
                   <Save className="w-4 h-4 text-blue-500" />
                   <span>💾 一時保存</span>

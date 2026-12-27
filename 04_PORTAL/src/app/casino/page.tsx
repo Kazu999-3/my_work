@@ -284,7 +284,7 @@ export default function CasinoPage() {
       const data = await res.json();
       if (res.ok && data.success) {
         triggerCelebration();
-        setBetMessage(`🎉 【ベット完了】 ${data.playerName} さんが ${data.team} に ${data.amount}コイン 賭けました！ (確定オッズ: x${data.odds}倍 / 残高: ${data.remainingCoins}コイン)`);
+        setBetMessage(`🎉 【ベット完了】 ${data.playerName} さんが ${data.team} に ${data.amount}コイン 賭けました！ (確定オッズ: x${data.odds}倍＝的中時の払い戻し倍率 / 残高: ${data.remainingCoins}コイン)`);
         fetchBetData();
         refreshUser();
       } else {

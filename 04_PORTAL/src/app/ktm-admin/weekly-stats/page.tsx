@@ -254,7 +254,7 @@ export default function WeeklyStatsAdminPage() {
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-bold text-sm truncate">{m.name}</span>
                     {!m.isActive && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-black/10 text-foreground-muted border border-border whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-black/10 text-foreground-muted border border-border whitespace-nowrap shrink-0" title="名簿のActive（参加中）チェックが外れているメンバー">
                         非アクティブ
                       </span>
                     )}
@@ -338,7 +338,7 @@ export default function WeeklyStatsAdminPage() {
                       <div className="flex items-center gap-2">
                         <span>{m.name}</span>
                         {!m.isActive && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/10 text-foreground-muted border border-border">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/10 text-foreground-muted border border-border" title="名簿のActive（参加中）チェックが外れているメンバー">
                             非アクティブ
                           </span>
                         )}

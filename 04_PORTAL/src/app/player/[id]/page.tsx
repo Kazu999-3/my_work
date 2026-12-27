@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import dynamic from 'next/dynamic';
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Spinner, SkeletonList } from "../../../components/Feedback";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
@@ -26,6 +26,8 @@ import {
   Flame, 
   Award, 
   Settings,
+  ChevronDown,
+  ChevronUp,
   HeartHandshake,
   Gift,
   Coins
@@ -102,6 +104,47 @@ export default function PlayerMyPage() {
     return 'summary';
   };
   const [activeTab, setActiveTab] = useState<'summary' | 'analytics' | 'soloq' | 'chemistry' | 'history' | 'settings'>(normalizeTab(rawTab));
+
+  // タブとURL（?tab=）の同期（ポータル第3弾 項目8）: 切替でURLが変わり、再読み込み・
+  // ブックマーク・共有で同じタブが開く。router.replace + scroll:false でページ全体の
+  // 再読み込み・スクロール位置リセットは起こさない（guide / leaderboard と同じ方式）。
+  const router = useRouter();
+  const pathname = usePathname();
+  // 上部サマリー（ヘッダーカード＋要約カード）の折りたたみ（項目9）。
+  // 設定タブでは目的のフォームまでスクロールしなくて済むよう最初から畳み、
+  // 設定タブを離れたら（自動で畳んだ分だけ）開き直す。手動で開閉した分はそのまま残す。
+  const [summaryCollapsed, setSummaryCollapsed] = useState(normalizeTab(rawTab) === 'settings');
+  const [summaryAutoCollapsed, setSummaryAutoCollapsed] = useState(normalizeTab(rawTab) === 'settings');
+  const syncSummaryForTab = (tab: string) => {
+    if (tab === 'settings') {
+      setSummaryCollapsed(true);
+      setSummaryAutoCollapsed(true);
+    } else if (summaryAutoCollapsed) {
+      setSummaryCollapsed(false);
+      setSummaryAutoCollapsed(false);
+    }
+  };
+  const selectTab = (tab: 'summary' | 'analytics' | 'soloq' | 'chemistry' | 'history' | 'settings') => {
+    if (tab !== activeTab) {
+      setActiveTab(tab);
+      syncSummaryForTab(tab);
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', tab);
+    router.replace(`${pathname ?? ''}?${params.toString()}`, { scroll: false });
+  };
+  // URL側の変化（同じカルテへの ?tab= 付きリンク遷移等）にもタブを追従させる。
+  // 自分の selectTab によるURL更新では同じタブになるため実質何もしない。
+  const urlTab = normalizeTab(rawTab);
+  const lastUrlTabRef = useRef(urlTab);
+  useEffect(() => {
+    if (urlTab === lastUrlTabRef.current) return;
+    lastUrlTabRef.current = urlTab;
+    setActiveTab(urlTab);
+    syncSummaryForTab(urlTab);
+    // syncSummaryForTab は summaryAutoCollapsed を読むが、URL変化のたびに1回だけ効けばよい
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlTab]);
 
   // 🎁 デイリーボーナス関連ステート
   const [claimingDaily, setClaimingDaily] = useState(false);
@@ -927,7 +970,7 @@ export default function PlayerMyPage() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('settings')}
+                onClick={() => selectTab('settings')}
                 className={`px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 transition border cursor-pointer ${
                   activeTab === 'settings'
                     ? 'bg-stone-900 text-white border-stone-800 dark:bg-primary-600 dark:border-primary-edge-strong'
@@ -941,7 +984,24 @@ export default function PlayerMyPage() {
           </div>
         )}
 
+        {/* 上部サマリーの開閉（項目9）: 畳むとヘッダーカードと要約カードが隠れ、タブと本文がすぐ見える */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-muted-strong truncate">
+            {summaryCollapsed ? `${player.name} のサマリー（畳んでいます）` : 'プレイヤーサマリー'}
+          </span>
+          <button
+            type="button"
+            aria-expanded={!summaryCollapsed}
+            onClick={() => { setSummaryCollapsed((v) => !v); setSummaryAutoCollapsed(false); }}
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border bg-surface/80 hover:bg-surface text-xs font-black text-foreground-soft transition cursor-pointer"
+          >
+            {summaryCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+            <span>{summaryCollapsed ? 'サマリーを表示' : 'サマリーを畳む'}</span>
+          </button>
+        </div>
+
         {/* Header / Control Panel (得意チャンピオンの公式スプラッシュアート背景 ＆ グラスモルフィズム) */}
+        {!summaryCollapsed && (
         <div className="bg-surface/60 backdrop-blur-xl border border-black/10 rounded-3xl p-6 shadow-[0_8px_32px_0_rgba(32,28,43,0.08)] relative overflow-hidden group">
           {/* 公式スプラッシュアート背景 */}
           {topChampSplash && (
@@ -1106,6 +1166,7 @@ export default function PlayerMyPage() {
             </div>
           </div>
         </div>
+        )}
 
         {/* 昇降格バナー(L-04) */}
         {tierChange && (
@@ -1119,7 +1180,7 @@ export default function PlayerMyPage() {
         )}
 
         {/* 👑 サマリーカード（総合カルテ以外のタブで要約として常駐表示、総合カルテでは下部詳細との重複を防ぐため非表示） */}
-        {activeTab !== 'summary' && Boolean(
+        {!summaryCollapsed && activeTab !== 'summary' && Boolean(
           (champPool.filter((c: any) => c.name && c.name !== 'Unknown').length > 0) ||
           (recentForm && recentForm.seq && recentForm.seq.length > 0) ||
           (topPartners && topPartners.length > 0) ||
@@ -1285,7 +1346,7 @@ export default function PlayerMyPage() {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
+                  onClick={() => selectTab(tab.id as any)}
                   title={tab.name}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center justify-center gap-1.5 shrink-0 px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap cursor-pointer ${
@@ -1463,7 +1524,7 @@ export default function PlayerMyPage() {
                       )}
                       <button
                         type="button"
-                        onClick={() => setActiveTab('soloq')}
+                        onClick={() => selectTab('soloq')}
                         className="px-3.5 py-1.5 rounded-xl bg-secondary-50 hover:bg-secondary-100 text-secondary-900 text-xs font-black transition-all border border-secondary-edge-soft cursor-pointer"
                       >
                         <span>ソロキュー詳細を見る →</span>

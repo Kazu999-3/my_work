@@ -214,11 +214,12 @@ export default function KtmAdminPage() {
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500/10 hover:bg-primary-500/20 text-primary-600 dark:text-primary-400 font-bold border border-primary-edge text-xs transition"
-              title="KTM 管理画面 パイロット管制塔（ワーカー・募集監査・総合ヘルス）を開く"
+              title="パイロット管制塔（外部サイト ktm-pilot.vercel.app：ワーカー・募集監査・総合ヘルスの管理画面）を新しいタブで開く"
+              aria-label="パイロット管制塔（外部サイト：ワーカー・募集監査・総合ヘルスの管理画面）を新しいタブで開く"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">パイロット管制塔</span>
-              <span className="sm:hidden">05</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap hidden sm:inline">パイロット管制塔（外部）↗</span>
+              <span className="whitespace-nowrap sm:hidden">管制塔（外部）↗</span>
             </a>
             <span className="text-faint hidden sm:inline">
               ログイン中: <strong className="text-foreground font-bold">管理者</strong>
@@ -284,7 +285,7 @@ export default function KtmAdminPage() {
             {/* UX改善第3弾: メンター関連は案内対象の一覧・一斉送信文と小見出しで分ける */}
             <div className="pt-1">
               <h3 className="text-sm font-black text-foreground">メンター関連</h3>
-              <p className="text-[11px] text-muted-strong mt-0.5">教えて先輩のお見合い便と、初参加者向けメンター（お世話係）の設定です。</p>
+              <p className="text-[11px] text-muted-strong mt-0.5">教えて先輩のお見合い便（後輩に合う先輩を紹介する案内）と、初参加者向けメンター（お世話係）の設定です。</p>
             </div>
             <MatchmakerSection />
             <MentorSettingsSection players={players} />

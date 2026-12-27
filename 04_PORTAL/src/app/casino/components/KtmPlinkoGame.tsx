@@ -452,7 +452,7 @@ export default function KtmPlinkoGame({ userCoins, onBalanceChange }: KtmPlinkoG
               </span>
             </h3>
             <p className="text-[11px] text-muted-strong">
-              ピンに跳ねる爆弾の行方を見届けろ！端っこポケットで一攫千金（最大75倍）
+              ピンに跳ねる爆弾の行方を見届けろ！端っこのポケット（落下先のマス）で一攫千金（最大75倍）。マスに書かれた数字が払い戻し倍率です。
             </p>
           </div>
         </div>
@@ -495,8 +495,8 @@ export default function KtmPlinkoGame({ userCoins, onBalanceChange }: KtmPlinkoG
         {/* リスク選択 */}
         <div className="space-y-1.5">
           <div className="flex justify-between items-center text-xs">
-            <span className="font-bold text-foreground">リスク設定 (脳汁調節)</span>
-            <span className="text-[10px] text-amber-500 font-bold">最高配当: {riskMeta.maxPayout}</span>
+            <span className="font-bold text-foreground min-w-0">リスク設定 (脳汁調節：高いほど端の高配当が大きく、真ん中の戻りは小さくなります)</span>
+            <span className="text-[10px] text-amber-500 font-bold shrink-0 whitespace-nowrap">最高配当: {riskMeta.maxPayout}</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {(['low', 'medium', 'high'] as PlinkoRisk[]).map((r) => (

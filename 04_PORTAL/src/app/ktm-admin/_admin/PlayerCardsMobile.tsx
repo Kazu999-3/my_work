@@ -36,13 +36,14 @@ export default function PlayerCardsMobile({ sortedPlayers, handleInputChange, ha
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         {/* Active チェックボックス（スマホで押しやすいサイズ） */}
-                        <label className="flex items-center cursor-pointer p-0.5 -m-0.5" title="Active（参加）の切り替え">
+                        <label className="flex items-center gap-1 cursor-pointer p-0.5 -m-0.5" title="Active（参加中）の切り替え">
                           <input
                             type="checkbox"
                             checked={!!p.is_active}
                             onChange={(e) => handleInputSave(uid, "is_active", e.target.checked)}
                             className="h-5 w-5 rounded border-border text-primary-600 focus:ring-primary-500 bg-black/5 cursor-pointer accent-primary-600"
                           />
+                          <span className="text-[10px] font-bold text-muted-strong whitespace-nowrap">参加</span>
                         </label>
                         <input
                           type="text"
@@ -107,7 +108,7 @@ export default function PlayerCardsMobile({ sortedPlayers, handleInputChange, ha
                     {/* IGN & 単体再同期 */}
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40 text-[11px]">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[10px] text-faint font-bold shrink-0">Riot:</span>
+                        <span className="text-[10px] text-faint font-bold shrink-0">IGN（Riot）:</span>
                         <input
                           type="text"
                           value={p.ign || ""}

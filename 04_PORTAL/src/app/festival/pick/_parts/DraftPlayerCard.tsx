@@ -61,10 +61,10 @@ export default function DraftPlayerCard({
           type="button"
           onClick={onReroll}
           className="text-[10px] text-muted-strong hover:text-primary-600 bg-surface hover:bg-surface-hover active:scale-95 px-2.5 py-1 rounded-lg border border-border flex items-center gap-1 transition cursor-pointer shadow-2xs"
-          title="このプレイヤーの候補だけを余りプールから再抽選"
+          title="リロール：このプレイヤーの候補だけを余りプール（残りの候補一覧）から再抽選します"
         >
           <RotateCcw className="w-3 h-3" />
-          <span>再抽選</span>
+          <span>リロール（再抽選）</span>
         </button>
       </div>
 
@@ -77,6 +77,9 @@ export default function DraftPlayerCard({
               key={`${player.playerNumber}-${champ.id}`}
               type="button"
               onClick={() => onSelect(champ.id)}
+              aria-pressed={isSelected}
+              aria-label={`${champ.name}をこのプレイヤーのピック候補として確定する（候補一覧の除外❌とは逆で、こちらは選択です）`}
+              title={`${champ.name}を確定候補として選択します（候補一覧でのクリック＝除外❌とは逆の操作です）`}
               className={`relative flex flex-col items-center p-2 rounded-xl border text-center transition-all active:scale-95 cursor-pointer select-none ${
                 isSelected
                   ? 'bg-gradient-to-b from-amber-500/20 to-amber-500/5 border-amber-500/80 shadow-md ring-1 ring-amber-500/30'

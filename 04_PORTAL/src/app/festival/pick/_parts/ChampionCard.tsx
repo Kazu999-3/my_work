@@ -14,12 +14,18 @@ export default function ChampionCard({ meta, isExcluded, onClick }: ChampionCard
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={isExcluded}
+      aria-label={
+        isExcluded
+          ? `${meta.name}は候補から除外中（❌）。押すと除外を解除して候補に戻します`
+          : `${meta.name}を候補から除外（❌）する。選択ではなく除外です`
+      }
       className={`group relative flex flex-col items-center p-1 sm:p-1.5 rounded-xl border transition-all text-center cursor-pointer select-none ${
         isExcluded
           ? 'bg-danger-500/5 border-danger-500/30 opacity-35 hover:opacity-70'
           : 'bg-surface-subtle hover:bg-surface-hover border-border/80 hover:border-primary-500/60 shadow-2xs hover:shadow-sm'
       }`}
-      title={`${meta.name} (${REGIONS[meta.region]?.name || meta.region})\nクリックで${isExcluded ? '解除' : '❌除外'}`}
+      title={`${meta.name} (${REGIONS[meta.region]?.name || meta.region})\n${isExcluded ? '除外中（❌）です。クリックで除外を解除して候補に戻します' : 'クリックで候補から除外（❌）します（選択ではありません）'}`}
     >
       {/* アイコン枠（ChampionIcon耐障害性対応） */}
       <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-border/80 group-hover:scale-105 transition-transform shadow-xs">
@@ -46,6 +52,15 @@ export default function ChampionCard({ meta, isExcluded, onClick }: ChampionCard
         }`}
       >
         {meta.name}
+      </span>
+      {/* 押す前に分かる操作表示：クリックは選択ではなく除外（❌） */}
+      <span
+        aria-hidden="true"
+        className={`mt-0.5 text-[8px] font-black leading-tight break-words w-full ${
+          isExcluded ? 'text-danger-500' : 'text-muted-strong'
+        }`}
+      >
+        {isExcluded ? '除外中❌ 押すと戻る' : '押すと除外❌'}
       </span>
     </button>
   );

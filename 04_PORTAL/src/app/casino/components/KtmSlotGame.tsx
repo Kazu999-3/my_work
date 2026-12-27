@@ -116,7 +116,7 @@ export default function KtmSlotGame({ userCoins, onBalanceChange }: KtmSlotGameP
               KTMスロット
             </h2>
             <p className="text-xs text-faint">
-              3つの絵柄を揃えて一攫千金！ジェム揃いで最大 <strong className="text-primary-300 font-black">50倍</strong> ジャックポット！
+              3つの絵柄を揃えて一攫千金！ジェム揃いで最大 <strong className="text-primary-300 font-black">50倍</strong> ジャックポット（このゲームの最高配当）！
             </p>
           </div>
         </div>
@@ -232,7 +232,7 @@ export default function KtmSlotGame({ userCoins, onBalanceChange }: KtmSlotGameP
       <div className="bg-stone-950/60 border border-stone-800/80 rounded-2xl p-4 space-y-2.5 text-xs">
         <h4 className="font-extrabold text-faint flex items-center gap-1.5 text-xs">
           <Trophy size={14} className="text-primary-400" />
-          <span>絵柄と配当倍率一覧</span>
+          <span>絵柄と配当倍率一覧（倍率＝賭け金が何倍になって戻るか）</span>
         </h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
           <div className="bg-stone-900/70 p-2 rounded-xl border border-stone-800/80 flex items-center justify-between">

@@ -263,7 +263,7 @@ export default function GuidePortalTab() {
                   <span>📊</span> チャンプ別メタ統計
                 </div>
                 <p className="text-[11px] text-muted">
-                  各チャンプの勝率・ピック率と使用プレイヤー一覧を切替表示。
+                  各チャンプの勝率・ピック率（選ばれた割合）と使用プレイヤー一覧を切替表示。
                 </p>
               </div>
             </div>
@@ -439,7 +439,7 @@ export default function GuidePortalTab() {
             </div>
             <h3 className="text-base font-black text-foreground">お祭りピック ＆ 大会ドラフト</h3>
             <p className="text-muted text-xs leading-relaxed">
-              全19種類の特殊縛りテーマ（例: デマーシア vs ノクサス、ヨードル軍団、超回復・ゾンビシールド合戦等）をワンタップで反映し、ピック候補プールを絞り込めます。
+              全19種の特殊縛りテーマ（例: デマーシア vs ノクサス、ヨードル軍団、超回復・ゾンビシールド合戦等）をワンタップで反映し、ピック（使うチャンピオンを選ぶこと）の候補プール（候補一覧）を絞り込めます。
             </p>
             <div className="bg-background rounded-2xl p-3.5 border border-border/80 text-xs text-foreground-subtle space-y-1.5">
               <div className="font-bold text-foreground-soft flex items-center gap-1.5 text-[11px]">
@@ -448,8 +448,8 @@ export default function GuidePortalTab() {
               </div>
               <p>・🎲 <strong>お祭り縛りテーマ抽選ルーレット</strong>（ランダムでテーマ即決定）</p>
               <p>・「このテーマのみ残す」ボタンで対象外チャンプを一発全除外</p>
-              <p>・地域・ロール・クラス別の候補一覧とクリック除外（❌）</p>
-              <p>・大会式5v5ドラフトと、候補プールの1枚プレビュー・設定共有</p>
+              <p>・地域・ロール・クラス別の候補一覧とクリック除外（❌＝押したチャンピオンを候補から外す。もう一度押すと戻ります）</p>
+              <p>・大会式5v5ドラフト（両チームが順番にチャンピオンを選ぶ方式）と、候補プールの1枚プレビュー・設定共有</p>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-surface-subtle">

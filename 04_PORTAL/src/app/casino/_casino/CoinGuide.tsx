@@ -81,7 +81,7 @@ export default function CoinGuide() {
               <span className="text-xs font-mono font-black text-primary-600">投票比率連動 (1.15〜10.0倍)</span>
             </div>
             <p className="text-[11px] text-muted leading-relaxed">
-              カスタムの勝利チームを予想して的中すると、投票比率に応じた倍率（パリミュチュエル方式）でコインが払い戻されます！
+              カスタムの勝利チームを予想して的中すると、投票比率に応じた倍率（オッズ）でコインが払い戻されます。人気のない側ほど倍率が高くなる方式をパリミュチュエル方式といいます。
             </p>
           </div>
         </div>

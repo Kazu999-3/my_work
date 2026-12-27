@@ -15,7 +15,7 @@ export default function MatchmakerSection() {
           <Sparkles className="h-4 w-4 text-primary-600" /> 教えて先輩のお見合い便
         </div>
         <p className="text-[11px] text-muted-strong mt-1">
-          後輩とおすすめの先輩の組み合わせを出して、後輩の個別案内チャンネルへ案内を送ります。見送っても相手には通知されません。
+          お見合い便＝後輩に合う先輩の紹介案内です。組み合わせを出して、後輩の個別案内チャンネルへ送ります。見送っても相手には通知されません。
         </p>
       </div>
       <button

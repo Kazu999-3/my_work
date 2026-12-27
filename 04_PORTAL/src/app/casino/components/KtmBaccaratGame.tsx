@@ -276,7 +276,8 @@ export default function KtmBaccaratGame({
           <Sparkles size={12} className="text-primary-600" />
           KTM バカラ
         </div>
-        <p className="text-xs text-muted-strong font-medium">本格8デッキ / PLAYER・BANKER×1.95倍 / TIE×8.0倍</p>
+        <p className="text-xs text-muted-strong font-medium">本格8デッキ（トランプ8組を使用） / PLAYER×2.00倍 / BANKER×1.95倍 / TIE×9.0倍</p>
+        <p className="text-[11px] text-muted-strong font-medium">PLAYER＝プレイヤー側の勝ち、 BANKER＝バンカー側の勝ち、 TIE＝引き分けに賭けます（自分がカードを引くわけではありません）。「×◯倍」は当たったときの払い戻し倍率です。</p>
       </div>
 
       {/* エラー表示 */}
@@ -444,7 +445,9 @@ export default function KtmBaccaratGame({
       {/* ルール説明 */}
       <div className="p-3 rounded-2xl bg-surface-subtle border border-border text-[10px] text-muted-strong font-medium leading-relaxed">
         <strong className="text-foreground-subtle">🃏 バカラ基本ルール:</strong> PLAYER・BANKERに各2枚配り、合計の下一桁（9が最高）が大きい方が勝ち。
-        0〜5点の場合は3枚目をドロー（本格ルール準拠）。8・9点は「ナチュラル」で即勝負。TIEは引き分け（PLAYER/BANKERはプッシュ＝掛け金返還）。
+        0〜5点の場合は3枚目をドロー（＝もう1枚引く。本格ルール準拠で、引くかどうかは自動で決まります）。
+        最初の2枚で8・9点が出ると「ナチュラル」といって3枚目を引かずに即勝負になります。
+        TIEは引き分け（PLAYER/BANKERに賭けていた場合はプッシュ＝掛け金がそのまま返還されます）。
       </div>
     </div>
   );

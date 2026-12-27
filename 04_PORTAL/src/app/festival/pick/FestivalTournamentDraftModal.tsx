@@ -273,7 +273,7 @@ export default function FestivalTournamentDraftModal({
               <h2 className="text-sm sm:text-base font-black tracking-wider text-white flex items-center gap-2">
                 大会式 5v5 ドラフトピック
                 <span className="text-[10px] bg-primary-500/20 text-primary-400 font-bold px-2 py-0.5 rounded-full border border-primary-500/30">
-                  BANなし / チャンピオンピックのみ
+                  BAN（使用禁止の指定）なし / ピック（順番に選ぶ）のみ
                 </span>
               </h2>
             </div>
@@ -335,7 +335,7 @@ export default function FestivalTournamentDraftModal({
               type="button"
               onClick={handleSaveState}
               className="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold border border-stone-700 flex items-center gap-1 cursor-pointer transition"
-              title="現在のピック進行状態を一時保存します"
+              title="現在のピック進行状態を自分のブラウザ内（localStorage）に一時保存します。全員共有ではなく、他の人の画面には反映されません"
             >
               <Save className="w-3.5 h-3.5 text-blue-400" />
               <span>保存</span>
@@ -345,7 +345,7 @@ export default function FestivalTournamentDraftModal({
               type="button"
               onClick={handleRestoreState}
               className="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold border border-stone-700 flex items-center gap-1 cursor-pointer transition"
-              title="保存されていたドラフト状態を復元します"
+              title="自分のブラウザ内（localStorage）に一時保存されていたドラフト状態を復元します"
             >
               <FolderOpen className="w-3.5 h-3.5 text-blue-400" />
               <span>復元</span>
@@ -534,7 +534,12 @@ export default function FestivalTournamentDraftModal({
                         ? "bg-stone-900/40 border-stone-800/60 opacity-30 cursor-not-allowed filter grayscale"
                         : "bg-[#161a26] hover:bg-[#1f2436] border-stone-800/80 hover:border-primary-500 shadow-2xs hover:shadow-md cursor-pointer hover:scale-[1.03]"
                     }`}
-                    title={`${champ.name} (${REGIONS[champ.region]?.name || champ.region})`}
+                    aria-label={
+                      isPicked
+                        ? `${champ.name}はピック済みです`
+                        : `${champ.name}を現在の手番のピックとして選択する（候補一覧の除外❌とは逆で、こちらは選択です）`
+                    }
+                    title={`${champ.name} (${REGIONS[champ.region]?.name || champ.region})\n${isPicked ? 'ピック済み' : 'クリックで現在の手番のピックとして選択します'}`}
                   >
                     {/* アイコン */}
                     <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-stone-700/80 group-hover:border-primary-400 shrink-0">

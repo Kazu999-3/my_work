@@ -219,7 +219,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                     <div className="p-3.5 rounded-2xl bg-primary-50/80 border-2 border-primary-edge-soft space-y-2">
                       <div className="flex items-center justify-between border-b border-primary-edge-soft pb-1.5">
                         <span className="text-xs font-black text-primary-700">🟦 BLUE TEAM</span>
-                        <span className="text-[10px] font-mono text-primary-600 font-bold">MMR: {activeMatch.teamBlue ? Math.round(activeMatch.teamBlue.reduce((s: number, p: any) => s + (p.mmr || 1200), 0) / activeMatch.teamBlue.length) : '-'}</span>
+                        <span className="text-[10px] font-mono text-primary-600 font-bold">平均MMR（実力値）: {activeMatch.teamBlue ? Math.round(activeMatch.teamBlue.reduce((s: number, p: any) => s + (p.mmr || 1200), 0) / activeMatch.teamBlue.length) : '-'}</span>
                       </div>
                       <div className="space-y-1.5 text-xs">
                         {(activeMatch.teamBlue || []).map((p: any, i: number) => (
@@ -235,7 +235,7 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                     <div className="p-3.5 rounded-2xl bg-danger-50/80 border-2 border-danger-edge-soft space-y-2">
                       <div className="flex items-center justify-between border-b border-danger-edge-soft pb-1.5">
                         <span className="text-xs font-black text-danger-700">🟥 RED TEAM</span>
-                        <span className="text-[10px] font-mono text-danger-600 font-bold">MMR: {activeMatch.teamRed ? Math.round(activeMatch.teamRed.reduce((s: number, p: any) => s + (p.mmr || 1200), 0) / activeMatch.teamRed.length) : '-'}</span>
+                        <span className="text-[10px] font-mono text-danger-600 font-bold">平均MMR（実力値）: {activeMatch.teamRed ? Math.round(activeMatch.teamRed.reduce((s: number, p: any) => s + (p.mmr || 1200), 0) / activeMatch.teamRed.length) : '-'}</span>
                       </div>
                       <div className="space-y-1.5 text-xs">
                         {(activeMatch.teamRed || []).map((p: any, i: number) => (
@@ -324,6 +324,11 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                             <label className="block text-xs font-black text-foreground-subtle mb-2">
                               👉 どちらのチームが勝つか選んでください:
                             </label>
+                            <p className="text-[11px] text-muted-strong font-medium mb-2 leading-relaxed">
+                              ボタン内の「x◯倍」はオッズ（的中したときに賭け金が何倍になって戻るか）です。
+                              人気のない側ほど倍率が高くなるパリミュチュエル方式で、投票状況によって変わります。
+                              適用される倍率はベットした時点で確定します。両方のチームに賭けること（両建て）はできません。
+                            </p>
                             <div className="grid grid-cols-2 gap-2 md:gap-4">
                               <button
                                 type="button"
@@ -340,8 +345,8 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                                 <span className="text-xl md:text-2xl">🟦</span>
                                 <span className="truncate max-w-full">BLUE TEAM</span>
                                 {myBet && myBet.team === 'RED' ? (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 font-bold">
-                                    🚫 両建て不可
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 font-bold max-w-full whitespace-normal text-center leading-tight">
+                                    🚫 両建て不可（反対側には賭けられません）
                                   </span>
                                 ) : (
                                   <span className="text-[10px] md:text-xs px-2 md:px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-800 font-mono font-black">
@@ -365,8 +370,8 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                                 <span className="text-xl md:text-2xl">🟥</span>
                                 <span className="truncate max-w-full">RED TEAM</span>
                                 {myBet && myBet.team === 'BLUE' ? (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 font-bold">
-                                    🚫 両建て不可
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 font-bold max-w-full whitespace-normal text-center leading-tight">
+                                    🚫 両建て不可（反対側には賭けられません）
                                   </span>
                                 ) : (
                                   <span className="text-[10px] md:text-xs px-2 md:px-2.5 py-0.5 rounded-full bg-danger-100 text-danger-800 font-mono font-black">

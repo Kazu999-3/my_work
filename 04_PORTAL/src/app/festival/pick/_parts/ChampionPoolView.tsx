@@ -61,6 +61,20 @@ export default function ChampionPoolView({
 }: ChampionPoolViewProps) {
   return (
     <>
+        {/* 凡例：アイコンクリックは選択ではなく候補除外（❌） */}
+        <div
+          role="note"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 bg-danger-500/5 border border-danger-500/30 rounded-2xl px-3.5 py-2.5 text-[11px] leading-relaxed"
+        >
+          <span className="font-black text-danger-600 dark:text-danger-400 break-words">
+            ⚠️ チャンピオンアイコンを押すと「選択」ではなく候補プールから除外（❌）されます
+          </span>
+          <span className="text-muted-strong break-words">通常表示＝候補に入っています（押すと除外❌）</span>
+          <span className="text-muted-strong break-words">
+            <span className="text-danger-500 font-black">✕＋打ち消し線＝除外中</span>（もう一度押すと候補に戻ります）
+          </span>
+        </div>
+
         {/* ① 出身地別モード */}
         {viewMode === "region" && (
           <div className="space-y-4">
@@ -209,7 +223,7 @@ export default function ChampionPoolView({
                           type="button"
                           onClick={() => handleExcludeGroup(offmetaIds)}
                           className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-[11px] font-black border border-amber-500/30 transition cursor-pointer"
-                          title="Lolalytics過去30日でピック率0.5%未満のオフメタ・トロール枠を一括で除外します"
+                          title="オフメタ（定番ではない珍しい枠。Lolalytics過去30日でピック率0.5%未満）を一括で候補除外（❌）します"
                         >
                           🎭 オフメタ一括 ❌
                         </button>
@@ -269,7 +283,7 @@ export default function ChampionPoolView({
                     <div className="space-y-2 pt-3 border-t border-border/50">
                       <div className="flex items-center gap-2 text-xs font-black text-amber-600 dark:text-amber-400">
                         <span className="p-1 rounded bg-amber-500/10 text-amber-500">🎭</span>
-                        <span>オフメタ枠</span>
+                        <span>オフメタ枠（定番ではない珍しい枠）</span>
                         <span className="text-[10px] text-muted-strong font-normal font-mono">
                           (Lolalytics過去30日: ピック率 &lt; 0.5% ｜ {offmetaChamps.length}体)
                         </span>
