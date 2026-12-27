@@ -266,7 +266,8 @@ flowchart LR
   - `src/lib/nextMatchRule.ts`: 試合後処方箋・振り返りからピン留めした1行ルールを `localStorage['pilot_next_match_rule_v1']` とクラウド `ktm_settings['pilot_next_match_rule']` に同期し、`/pregame`・`/overlay` へ引き継ぐ。
 - **AIコーチ × 自作オーバーレイ共通ブリッジAPI（2026-12-28 新設・案4 MVP）**:
   - **実装**: `src/lib/overlayCoachBridge.ts`・`src/app/api/overlay/coach-bridge/route.ts`（`src/proxy.ts` の `BEARER_ALLOWED_PATHS` に登録、Bearer / Cookie 認証保護）。
-  - **`GET /api/overlay/coach-bridge?my=&enemy=&riotId=`**: LLM不使用・1リクエストで「挑戦中の1課題（`coach_missions`）」「次戦ルール（`ktm_settings['pilot_next_match_rule']`）」「自分の悪癖トップ3（`coach_analyses` 直近20戦の重み付け集計、`computeTrendAggregates` 共通利用）」「あなたの対面メモ（`matchup_sentinel` 最大3行）」「Knowledge Card `actionTrigger` 1行」を返却。PyQt6 HUD（`03_SYSTEMS/v2_CORE/_LOL/overlay/pilot_coach_bridge.py`）および将来の Web版 `/overlay` が共通参照する。
+  - **`GET /api/overlay/coach-bridge?my=&enemy=&role=&riotId=`**: LLM不使用・1リクエストで「挑戦中の1課題（`coach_missions`）」「次戦ルール（`ktm_settings['pilot_next_match_rule']`）」「自分の悪癖トップ3（`coach_analyses` 直近20戦の重み付け集計、`computeTrendAggregates` 共通利用）」「あなたの対面メモ（`matchup_sentinel` 最大3行）」「Knowledge Card `actionTrigger` 1行」「目標ランク基準（`rank_benchmark_averages`：Mobalytics式ペース比較用）」「試合開始90秒限定スカウタータグ（`coach_analyses` 実戦ログ由来・推測ゼロ）」を返却。PyQt6 HUD（`03_SYSTEMS/v2_CORE/_LOL/overlay/pilot_coach_bridge.py`）および Web版 `/overlay` が共通参照する。
+  - **Sovereign HUD v2.0 規約準拠 ＆ UX強化（2026-12-28 実装）**: 2025年3月 Riot Third-Party Policy 改定に準拠し、PyQt6 HUD（`spell_tracker_widget.py` / `chat_spell_detector.py` / `run_overlay.py`）から禁止対象の**敵Ult(R)クールダウンタイマーを完全撤去**。代わりに Mobalytics式 目標ランク比較ペースバー、Zar.gg式 リコール/デス中限定スマート買い物＆コントロールワード買い忘れガイド、Porofessor式 開幕90秒限定スカウタータグ、および Web版 `/overlay` の共通ブリッジ統合＆試合終了自動同期を搭載。
   - **`POST /api/overlay/coach-bridge`**: PyQt6 HUD の試合終了検知から呼び出される同期トリガー（`gameTimeSec < 300` のリメイクはスキップ）。既存の `/api/cron/soloq-coach`（最新試合の自動振り返り・デス前15秒監査）および `/api/coach/mission`（ミッション達成判定・次課題生成）を実行し、更新結果を返す。
 
 ### 3.5 VOD解析（知識吸収の本命）

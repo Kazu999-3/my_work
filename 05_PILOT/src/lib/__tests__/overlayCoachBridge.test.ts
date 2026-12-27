@@ -7,6 +7,9 @@ import {
   extractMatchupNotesFromStrategy,
   formatBridgeMission,
   normalizeNextMatchRuleForBridge,
+  formatBridgeBenchmark,
+  buildScouterTags,
+  normalizeRoleForBenchmark,
 } from '../overlayCoachBridge';
 
 test('境界値分析: isRemakeDuration は 300秒未満のみ true を返す', () => {
@@ -99,4 +102,39 @@ test('formatBridgeMission と normalizeNextMatchRuleForBridge の正常系・異
     actionRule: '1200G溜まったら即リコールしてオブジェクト前に合流',
     savedAt: '2026-12-28T00:00:00Z',
   });
+});
+
+test('案A・C: formatBridgeBenchmark と buildScouterTags（推測ゼロの事実タグ）', () => {
+  assert.equal(normalizeRoleForBenchmark('jg'), 'JUNGLE');
+  assert.equal(normalizeRoleForBenchmark('sup'), 'UTILITY');
+  assert.equal(formatBridgeBenchmark(null, 'EMERALD IV', 'JG'), null);
+
+  const bench = formatBridgeBenchmark(
+    { cs_per_min: 6.44, vision_per_min: 1.126, deaths: 4.82 },
+    'EMERALD IV',
+    'JG',
+  );
+  assert.deepEqual(bench, {
+    tier: 'EMERALD IV',
+    role: 'JUNGLE',
+    csPerMin: 6.4,
+    visionPerMin: 1.13,
+    deaths: 4.8,
+  });
+
+  assert.deepEqual(buildScouterTags({ analyses: [] }), []);
+
+  const tags = buildScouterTags({
+    myChampion: 'Zyra',
+    enemyChampion: 'LeeSin',
+    analyses: [
+      { win: true, champion: 'Zyra', enemy_champion: 'LeeSin' },
+      { win: true, champion: 'Zyra', enemy_champion: 'Vi' },
+      { win: false, champion: 'Zyra', enemy_champion: 'LeeSin' },
+    ],
+  });
+  assert.equal(tags.length, 3);
+  assert.equal(tags[0].label, 'vs対面 1勝1敗(50%)');
+  assert.equal(tags[1].label, '自チャンプ直近3戦 67%');
+  assert.equal(tags[2].label, '🔥 2連勝中');
 });

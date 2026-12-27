@@ -1,5 +1,25 @@
 ## 📅 2026-12-28（日）
 
+### 🚀 【Sovereign HUD v2.0】Riot最新規約準拠（敵Ult撤去）× 他社トップ4機能融合（案A〜D 全実装）
+
+- **背景**: Porofessor / Blitz / Mobalytics / U.GG / Zar.gg の最新トレンドと 2025〜2026年 Riot Third-Party Policy（2025/03/13〜敵Ultタイマー全面禁止、2026/10/06〜ゲームメモリ直接読み取り遮断）を調査し、規約リスクの完全排除と視認性・実戦価値の大幅引き上げを実施。
+- **変更ファイル一覧**:
+  1. **案A（規約準拠＋Mobalytics式ペースバー）**: [`spell_tracker_widget.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/spell_tracker_widget.py) / [`chat_spell_detector.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/chat_spell_detector.py) / [`run_overlay.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_overlay.py) から禁止対象の敵Ult(R)タイマー＆チャットUlt検知を完全撤去。[`coach-bridge/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/coach-bridge/route.ts) に `rank_benchmark_averages` の目標ランク基準を追加し、PyQt6/Web双方に色分けペースバー（CS/分・視界/分・デス数）を配備。
+  2. **案B（Zar.gg式リコール買い物ガイド）**: [`hud_state_engine.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/hud_state_engine.py) / [`matchup_card_widget.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/matchup_card_widget.py) に、戦闘中は非表示・リコール/デス中のみ自動展開する「🛒 リコール買い物ガイド（所持G購入可否・重傷提案・ピンクワード買い忘れ警告）」を追加。
+  3. **案C（Porofessor式90秒限定スカウター）**: [`overlayCoachBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayCoachBridge.ts) に過去実戦ログ由来の推測ゼロタグ（vs対面勝敗・自チャンプ直近勝率・連勝/連敗）生成を追加し、試合開始90秒間のみ表示。
+  4. **案D（Web版 `/overlay` 統合）**: [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx) に共通ブリッジ取得（悪癖Top3・目標ランク比較・対面メモ・90秒スカウター）と、試合終了検知（5回連続確認・5分未満リメイク除外）からの自動同期トリガーを結線。
+  5. **設計書同期**: [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md) を更新。
+- **捨てた案**:
+  - 敵Ultタイマーを「手動クリックだけ残す」案 → 2025年3月の Riot 規約改定で手動入力型も明示禁止されているため完全撤去を選択。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`overlayCoachBridge.test.ts` **5 / 5 パス**。
+  - `PyQt6 HUD`: `py_compile` 全6ファイル通過、`test_pilot_coach_bridge.py` **6 / 6 パス**、`HudStateEngine` モック実動（`MOCK_OK: True SHOP_COACH: True PACE: True`）確認。
+- **再利用可能な3行ナレッジ**:
+  - 2025年3月以降の Riot 規約では敵Ultタイマー（自動・手動とも）が禁止対象のため、サードパーティHUDは公式 Live Client Data API＋自分の目標ペース・買い物支援へ軸足を置くのが最も安全で強い。
+  - リコール／デス中だけ買い物ガイドを展開し、開幕90秒だけスカウターを出す「時間・状態ゲート型UI」にすると、戦闘中の画面ゴチャつきをゼロに保てる。
+  - PyQt6版とWeb版 `/overlay` を単一API（`/api/overlay/coach-bridge`）で統一したことで、新機能（ベンチマーク・スカウター）が両方に同時展開できた。
+- `[要検証]`: デプロイ後、実戦1試合で「敵Ult列が消えたコンパクトな右下HUD」「目標ランクペースバーの色分け」「デス/リコール時の買い物ガイド展開」「試合終了後の自動同期」を確認する。
+
 ### 🧱 【基盤リファクタ】`04_PORTAL` ⇔ `05_PILOT` 共通パッケージ化 Wave 2a（5ファイル＋テスト1件を上位互換統合）
 
 - **背景**: Wave 1 に続き、仕様差分のある純粋・外部API系ファイル群を精査し、完全上位互換で安全に統合できる5ファイル＋テスト1件を `packages/shared/src/lib/` へ昇格（累計：正本15ファイル × 2アプリ＝30ファイル同期）。

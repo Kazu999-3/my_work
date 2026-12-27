@@ -496,6 +496,60 @@ class MatchupCardWidget(QWidget):
         card_layout.addWidget(self.coach_bridge_frame)
 
         # =====================================================================
+        # 5.6 🏷️ 案C (Porofessor式): 試合開始90秒限定 スカウタータグバー
+        # =====================================================================
+        self.scouter_frame = QFrame(self.card_frame)
+        self.scouter_frame.setStyleSheet("""
+            QFrame {
+                background-color: rgba(25, 20, 48, 0.80);
+                border: 1px solid rgba(168, 85, 247, 0.55);
+                border-radius: 6px;
+            }
+        """)
+        scouter_layout = QVBoxLayout(self.scouter_frame)
+        scouter_layout.setContentsMargins(7, 4, 7, 4)
+        scouter_layout.setSpacing(2)
+
+        self.scouter_title = QLabel("🏷️ 開幕90秒スカウター（実戦ログ）", self.scouter_frame)
+        self.scouter_title.setStyleSheet("color: #D8B4FE; font-size: 9.5px; font-weight: 900; background: transparent; border: none;")
+        scouter_layout.addWidget(self.scouter_title)
+
+        self.scouter_body = QLabel("", self.scouter_frame)
+        self.scouter_body.setStyleSheet("color: #F3E8FF; font-size: 10px; font-weight: 700; background: transparent; border: none;")
+        self.scouter_body.setWordWrap(True)
+        scouter_layout.addWidget(self.scouter_body)
+
+        self.scouter_frame.setVisible(False)
+        card_layout.addWidget(self.scouter_frame)
+
+        # =====================================================================
+        # 5.7 🛒 案B (Zar.gg式): リコール・デス中限定 スマート買い物ガイド
+        # =====================================================================
+        self.shop_coach_frame = QFrame(self.card_frame)
+        self.shop_coach_frame.setStyleSheet("""
+            QFrame {
+                background-color: rgba(16, 36, 28, 0.88);
+                border: 1.5px solid rgba(34, 197, 94, 0.65);
+                border-radius: 6px;
+            }
+        """)
+        shop_layout = QVBoxLayout(self.shop_coach_frame)
+        shop_layout.setContentsMargins(7, 5, 7, 5)
+        shop_layout.setSpacing(2)
+
+        self.shop_coach_title = QLabel("🛒 リコール買い物ガイド", self.shop_coach_frame)
+        self.shop_coach_title.setStyleSheet("color: #4ADE80; font-size: 10px; font-weight: 900; background: transparent; border: none;")
+        shop_layout.addWidget(self.shop_coach_title)
+
+        self.shop_coach_body = QLabel("", self.shop_coach_frame)
+        self.shop_coach_body.setStyleSheet("color: #ECFDF5; font-size: 10px; font-weight: 600; line-height: 1.25; background: transparent; border: none;")
+        self.shop_coach_body.setWordWrap(True)
+        shop_layout.addWidget(self.shop_coach_body)
+
+        self.shop_coach_frame.setVisible(False)
+        card_layout.addWidget(self.shop_coach_frame)
+
+        # =====================================================================
         # 6. 🟢 待機中フレーム
         # =====================================================================
         self.waiting_frame = QFrame(self.card_frame)
@@ -536,6 +590,8 @@ class MatchupCardWidget(QWidget):
             self.trap_frame.setVisible(False)
             self.compass_frame.setVisible(False)
             self.coach_bridge_frame.setVisible(False)
+            self.scouter_frame.setVisible(False)
+            self.shop_coach_frame.setVisible(False)
             self.adjustSize()
             return
 
@@ -840,6 +896,28 @@ class MatchupCardWidget(QWidget):
             self.coach_bridge_frame.setVisible(True)
         else:
             self.coach_bridge_frame.setVisible(False)
+
+        # 4.6 🏷️ 案C (Porofessor式): 試合開始90秒限定スカウタータグ
+        scouter_tags = coach_bridge.get("scouter_tags") or []
+        game_time_sec = float(state.get("game_time_sec", 0.0) or 0.0)
+        if scouter_tags and game_time_sec <= 90.0:
+            tag_txt = "  |  ".join(str(t.get("label", "")) for t in scouter_tags[:3] if t.get("label"))
+            if tag_txt:
+                self.scouter_body.setText(tag_txt)
+                self.scouter_frame.setVisible(True)
+            else:
+                self.scouter_frame.setVisible(False)
+        else:
+            self.scouter_frame.setVisible(False)
+
+        # 4.7 🛒 案B (Zar.gg式): リコール・デス中限定スマート買い物ガイド
+        shop_coach = state.get("shop_coach") or {}
+        shop_lines = shop_coach.get("lines") or []
+        if shop_coach.get("visible") and shop_lines:
+            self.shop_coach_body.setText("\n".join(shop_lines[:3]))
+            self.shop_coach_frame.setVisible(True)
+        else:
+            self.shop_coach_frame.setVisible(False)
 
         self.adjustSize()
 

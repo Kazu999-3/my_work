@@ -3,12 +3,17 @@ import { supabase } from '@/lib/supabaseClient';
 import { normalizePilotProfile, normalizeRiotIdString } from '@/lib/pilotProfile';
 import { fetchPuuidByRiotId } from '@/lib/riot';
 import {
+  buildScouterTags,
   extractMatchupNotesFromStrategy,
   extractTopWeaknesses,
+  formatBridgeBenchmark,
   formatBridgeMission,
   isRemakeDuration,
   normalizeNextMatchRuleForBridge,
+  normalizeRoleForBenchmark,
 } from '@/lib/overlayCoachBridge';
+import { getTargetTier, tierNeedsDivision } from '@/lib/coachSettings';
+import { BENCHMARK_WINDOW_DAYS } from '@/lib/coachTargetMetrics';
 import { GET as runSoloqCoachCron } from '@/app/api/cron/soloq-coach/route';
 import { GET as runCoachMission } from '@/app/api/coach/mission/route';
 
@@ -91,13 +96,20 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const myChamp = (searchParams.get('my') || '').trim();
     const enemyChamp = (searchParams.get('enemy') || '').trim();
+    const roleParam = (searchParams.get('role') || '').trim();
     const riotId = await resolveOwnerRiotId(searchParams.get('riotId'));
     const puuid = await resolveOwnerPuuid(riotId);
 
     const matchupId = myChamp && enemyChamp ? `${myChamp}_vs_${enemyChamp}` : '';
 
+    // 目標ランク（ベンチマーク比較用）を解決
+    const targetTierRaw = await getTargetTier().catch(() => 'EMERALD IV');
+    const [tierToken, divToken] = targetTierRaw.toUpperCase().split(/\s+/);
+    const tierDiv = tierNeedsDivision(tierToken) ? divToken || 'IV' : '';
+    const tierDisplay = `${tierToken}${tierDiv ? ` ${tierDiv}` : ''}`;
+
     // 並列で確定実測データのみを軽量取得
-    const [ruleRes, missionRes, analysesRes, matchupRes, cardRes] = await Promise.all([
+    const [ruleRes, missionRes, analysesRes, matchupRes, cardRes, benchRes] = await Promise.all([
       supabase
         .from('ktm_settings')
         .select('value')
@@ -116,10 +128,10 @@ export async function GET(req: NextRequest) {
       puuid
         ? supabase
             .from('coach_analyses')
-            .select('win, weaknesses, match_classification, death_timeline')
+            .select('win, champion, enemy_champion, weaknesses, match_classification, death_timeline')
             .eq('puuid', puuid)
             .order('created_at', { ascending: false })
-            .limit(20)
+            .limit(30)
         : Promise.resolve({ data: [] }),
       matchupId
         ? supabase
@@ -139,12 +151,22 @@ export async function GET(req: NextRequest) {
             .limit(1)
             .maybeSingle()
         : Promise.resolve({ data: null }),
+      supabase.rpc('rank_benchmark_averages', {
+        p_tier: tierToken,
+        p_division: tierDiv,
+        p_days: BENCHMARK_WINDOW_DAYS,
+      }),
     ]);
 
     const nextMatchRule = normalizeNextMatchRuleForBridge(ruleRes.data?.value);
     const mission = formatBridgeMission(missionRes.data);
     const analysesRows = Array.isArray(analysesRes.data) ? analysesRes.data : [];
-    const topWeaknesses = extractTopWeaknesses(analysesRows, 3);
+    const topWeaknesses = extractTopWeaknesses(analysesRows.slice(0, 20), 3);
+    const scouterTags = buildScouterTags({
+      analyses: analysesRows,
+      myChampion: myChamp,
+      enemyChampion: enemyChamp,
+    });
     const matchupNotes = extractMatchupNotesFromStrategy(
       (matchupRes.data as { strategy?: string } | null)?.strategy,
       3,
@@ -154,6 +176,11 @@ export async function GET(req: NextRequest) {
         ? String((cardRes.data as { action_trigger?: string }).action_trigger).trim() || null
         : null;
 
+    const targetRole = normalizeRoleForBenchmark(roleParam || mission?.role || 'JUNGLE');
+    const benchRows = Array.isArray(benchRes.data) ? benchRes.data : [];
+    const matchedBench = benchRows.find((r: any) => r?.role === targetRole) || null;
+    const benchmark = formatBridgeBenchmark(matchedBench, tierDisplay, targetRole);
+
     return NextResponse.json({
       ok: true,
       mission,
@@ -161,10 +188,13 @@ export async function GET(req: NextRequest) {
       topWeaknesses,
       matchupNotes,
       knowledgeTrigger,
+      benchmark,
+      scouterTags,
       meta: {
         riotId: riotId || null,
         myChampion: myChamp || null,
         enemyChampion: enemyChamp || null,
+        role: targetRole,
         sampleMatchCount: analysesRows.length,
         fetchedAt: new Date().toISOString(),
       },

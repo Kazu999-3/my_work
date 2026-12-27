@@ -11,9 +11,10 @@ from typing import Optional, Tuple, Dict
 
 class ChatSpellDetector:
     # スペル種別の判定正規表現パターン
+    # ※ 2025年3月13日 Riot Third-Party Policy 改定により、敵Ult(R)クールダウンのトラッキングは
+    #    自動・手動ともに正式禁止となったため、ULTパターンを完全撤去（完全合法化）。
     SPELL_PATTERNS: Dict[str, list] = {
         "FLASH": [r"\bflash\b", r"フラッシュ", r"\bf\b", r"\bno\s*f\b", r"\bf\s*used\b"],
-        "ULT": [r"\br\b", r"\bult\b", r"アルティメット", r"ウルト", r"\bno\s*r\b", r"\br\s*used\b"],
         "TELEPORT": [r"\btp\b", r"\bteleport\b", r"テレポ", r"テレポート"],
         "IGNITE": [r"\bignite\b", r"\bign\b", r"イグナイト", r"イグ"],
         "GHOST": [r"\bghost\b", r"ゴースト"],

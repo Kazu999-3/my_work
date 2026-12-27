@@ -53,6 +53,26 @@ def parse_coach_context_response(payload: object) -> dict:
 
     matchup_notes = [str(n).strip() for n in notes_raw[:3] if isinstance(n, str) and str(n).strip()]
 
+    bench_raw = payload.get("benchmark") if isinstance(payload.get("benchmark"), dict) else None
+    benchmark = None
+    if bench_raw:
+        benchmark = {
+            "tier": str(bench_raw.get("tier", "EMERALD IV")),
+            "role": str(bench_raw.get("role", "JUNGLE")),
+            "cs_per_min": bench_raw.get("csPerMin"),
+            "vision_per_min": bench_raw.get("visionPerMin"),
+            "deaths": bench_raw.get("deaths"),
+        }
+
+    tags_raw = payload.get("scouterTags") if isinstance(payload.get("scouterTags"), list) else []
+    scouter_tags = []
+    for t in tags_raw[:3]:
+        if isinstance(t, dict) and t.get("label"):
+            scouter_tags.append({
+                "label": str(t["label"]),
+                "tone": str(t.get("tone", "info")),
+            })
+
     return {
         "mission_line": str(mission_raw.get("summaryLine", "")).strip() if mission_raw else "",
         "mission_action": str(mission_raw.get("actionRule", "")).strip() if mission_raw else "",
@@ -61,8 +81,62 @@ def parse_coach_context_response(payload: object) -> dict:
         "top_weaknesses": top_weaknesses,
         "matchup_notes": matchup_notes,
         "knowledge_trigger": str(trigger_raw).strip() if isinstance(trigger_raw, str) else "",
+        "benchmark": benchmark,
+        "scouter_tags": scouter_tags,
         "sample_match_count": int(meta_raw.get("sampleMatchCount", 0) or 0),
         "fetched_at": str(meta_raw.get("fetchedAt", "")),
+    }
+
+
+def evaluate_pace_vs_benchmark(
+    current_cs_per_min: float,
+    current_vision_per_min: float,
+    current_deaths: int,
+    benchmark: Optional[dict],
+) -> dict:
+    """
+    Mobalytics式: 現在の実測値と目標ランク基準(benchmark)を比較し、
+    差分テキストと色コード(#22c55e 緑 / #facc15 黄 / #f87171 赤)を返す純粋関数。
+    """
+    if not isinstance(benchmark, dict):
+        return {}
+    tier = str(benchmark.get("tier") or "目標")
+    parts = []
+    statuses = []
+
+    b_cs = benchmark.get("cs_per_min")
+    if isinstance(b_cs, (int, float)) and b_cs > 0:
+        diff = round(float(current_cs_per_min) - float(b_cs), 1)
+        sign = "+" if diff >= 0 else ""
+        parts.append(f"CS {current_cs_per_min:.1f}({sign}{diff:.1f})")
+        statuses.append("good" if diff >= 0 else ("warn" if diff >= -0.6 else "bad"))
+
+    b_vis = benchmark.get("vision_per_min")
+    if isinstance(b_vis, (int, float)) and b_vis > 0:
+        diff = round(float(current_vision_per_min) - float(b_vis), 2)
+        sign = "+" if diff >= 0 else ""
+        parts.append(f"視界 {current_vision_per_min:.2f}({sign}{diff:.2f})")
+        statuses.append("good" if diff >= 0 else ("warn" if diff >= -0.15 else "bad"))
+
+    b_deaths = benchmark.get("deaths")
+    if isinstance(b_deaths, (int, float)) and b_deaths > 0:
+        parts.append(f"D {int(current_deaths)}/{b_deaths:.1f}")
+        statuses.append("good" if current_deaths <= b_deaths else "bad")
+
+    if not parts:
+        return {}
+
+    if "bad" in statuses:
+        color = "#f87171"
+    elif "warn" in statuses:
+        color = "#facc15"
+    else:
+        color = "#22c55e"
+
+    return {
+        "tier": tier,
+        "summary": f"📊 {tier}比: " + " | ".join(parts),
+        "color": color,
     }
 
 

@@ -68,7 +68,10 @@ from v2_CORE._LOL.overlay.macro_analytics import (
     MAGE_CHAMPIONS,
 )
 from v2_CORE._LOL.overlay.matchup_intel_provider import MatchupIntelProvider
-from v2_CORE._LOL.overlay.pilot_coach_bridge import PilotCoachBridge
+from v2_CORE._LOL.overlay.pilot_coach_bridge import (
+    PilotCoachBridge,
+    evaluate_pace_vs_benchmark,
+)
 from v2_CORE._LOL.overlay.early_pathing_engine import analyze_early_jungle_pathing
 
 TYPICAL_TOP_CHAMPIONS = {
@@ -808,6 +811,46 @@ class HudStateEngine:
             riot_id=my_riot_id if "#" in my_riot_id else None,
         )
 
+        # --- 21. 【案A】Mobalytics式: 目標ランク比較ペース計算 ---
+        my_scores = (my_player_obj.get("scores") or {}) if my_player_obj else {}
+        my_deaths = int(my_scores.get("deaths", 0) or 0)
+        my_ward_score = float(my_scores.get("wardScore", 0.0) or 0.0)
+        vision_per_min = round(my_ward_score / max(1.0, game_time_min), 2)
+        pace_vs_benchmark = evaluate_pace_vs_benchmark(
+            current_cs_per_min=float(cs_per_min or 0.0),
+            current_vision_per_min=vision_per_min,
+            current_deaths=my_deaths,
+            benchmark=coach_bridge_data.get("benchmark") if isinstance(coach_bridge_data, dict) else None,
+        )
+
+        # --- 22. 【案B】Zar.gg式: リコール・デス中限定スマート買い物＆ワード買い忘れガイド ---
+        is_dead_now = bool(my_player_obj.get("isDead", False)) if my_player_obj else False
+        in_shop_window = bool(is_dead_now or shop_alert or game_time_sec <= 60.0)
+        next_price = int((next_item_advice or {}).get("price", 0) or 0)
+        next_name = str((next_item_advice or {}).get("item_name", "") or "")
+        can_buy_next = bool(next_name and next_price > 0 and my_gold >= next_price)
+        control_ward_missing = bool(
+            game_time_sec >= 180.0
+            and int(ward_stats.get("my_current", 0)) == 0
+            and my_gold >= 75
+        )
+        shop_coach_lines = []
+        if can_buy_next:
+            shop_coach_lines.append(f"✅ 購入可: {next_name} ({next_price}G)")
+        elif next_name and next_price > 0:
+            shop_coach_lines.append(f"🛍️ 次目標: {next_name} (あと{max(0, next_price - int(my_gold))}G)")
+        if grievous_wounds and grievous_wounds.get("needed"):
+            shop_coach_lines.append("🩸 重傷アイテム検討（敵回復多め）")
+        if control_ward_missing:
+            shop_coach_lines.append("👁️ コントロールワード(75G)買い忘れ注意！")
+        shop_coach = {
+            "visible": in_shop_window and len(shop_coach_lines) > 0,
+            "is_dead": is_dead_now,
+            "can_buy_next": can_buy_next,
+            "control_ward_missing": control_ward_missing,
+            "lines": shop_coach_lines[:3],
+        }
+
         # 時間フォーマット
         min_part = int(game_time_sec // 60)
         sec_part = int(game_time_sec % 60)
@@ -815,8 +858,12 @@ class HudStateEngine:
 
         return {
             "active": True,
+            "is_dead": is_dead_now,
             "my_riot_id": my_riot_id,
+            "vision_per_min": vision_per_min,
             "coach_bridge": coach_bridge_data,
+            "pace_vs_benchmark": pace_vs_benchmark,
+            "shop_coach": shop_coach,
             "is_jg": is_jg,
             "smite_damage": smite_damage,
             "smite_tier_name": smite_tier_name,

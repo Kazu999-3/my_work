@@ -300,9 +300,11 @@ def main():
         if not parsed:
             return
         target, spell_type = parsed
+        if spell_type == "ULT":
+            return
         success = spell_tracker.trigger_spell_by_target(target, spell_type)
         if success:
-            spell_label = "Flash" if spell_type == "FLASH" else ("Ult(R)" if spell_type == "ULT" else spell_type)
+            spell_label = "Flash" if spell_type == "FLASH" else spell_type
             toast_alert.show_alert("⚡", f"🎯 [{target}] {spell_label} 使用検知！タイマー自動始動", alert_type="spike", duration_ms=4000)
             print(f"🎯 [Chat Auto-Sync] {target} の {spell_label} タイマーを自動始動しました！")
 
@@ -400,8 +402,8 @@ def main():
                 print("💬 [デモチャット検知] 「Darius: Flash」を自動検知しました！")
                 on_chat_spell_event("darius flash")
             elif tick_count == 7:
-                print("💬 [デモチャット検知] 「Zed: R」を自動検知しました！")
-                on_chat_spell_event("zed r")
+                print("💬 [デモチャット検知] 「Zed: Ignite」を自動検知しました！")
+                on_chat_spell_event("zed ign")
             state = state_engine.analyze_frame(raw_data)
             # 🔔 デモ用: 新設した左下通知パネルのリアルタイム表示
             if not state.get("spike_details"):

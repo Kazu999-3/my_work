@@ -28,6 +28,121 @@ export interface BridgeNextMatchRule {
   savedAt: string | null;
 }
 
+export interface BridgeBenchmark {
+  tier: string;
+  role: string;
+  csPerMin: number | null;
+  visionPerMin: number | null;
+  deaths: number | null;
+}
+
+export interface BridgeScouterTag {
+  label: string;
+  tone: 'positive' | 'warning' | 'info';
+}
+
+export function normalizeRoleForBenchmark(raw: unknown): string {
+  const up = String(raw || '').trim().toUpperCase();
+  if (up === 'JG' || up === 'JUNGLE') return 'JUNGLE';
+  if (up === 'MID' || up === 'MIDDLE') return 'MIDDLE';
+  if (up === 'ADC' || up === 'BOT' || up === 'BOTTOM') return 'BOTTOM';
+  if (up === 'SUP' || up === 'SUPPORT' || up === 'UTILITY') return 'UTILITY';
+  if (up === 'TOP') return 'TOP';
+  return 'JUNGLE';
+}
+
+export function formatBridgeBenchmark(
+  row: any,
+  tier: string,
+  role: string,
+): BridgeBenchmark | null {
+  if (!row || typeof row !== 'object') return null;
+  const toNum = (v: unknown, digits: number): number | null => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    const f = 10 ** digits;
+    return Math.round(n * f) / f;
+  };
+  const csPerMin = toNum(row.cs_per_min, 1);
+  const visionPerMin = toNum(row.vision_per_min, 2);
+  const deaths = toNum(row.deaths, 1);
+  if (csPerMin === null && visionPerMin === null && deaths === null) return null;
+  return {
+    tier: tier || 'EMERALD IV',
+    role: normalizeRoleForBenchmark(role),
+    csPerMin,
+    visionPerMin,
+    deaths,
+  };
+}
+
+/**
+ * 確定済みの過去実戦ログ（coach_analyses）のみから、試合開始90秒限定の
+ * Porofessor式スカウタータグ（最大3件・推測ゼロ）を生成する。
+ */
+export function buildScouterTags(params: {
+  analyses: any[];
+  myChampion?: string | null;
+  enemyChampion?: string | null;
+}): BridgeScouterTag[] {
+  const rows = Array.isArray(params.analyses) ? params.analyses : [];
+  if (rows.length === 0) return [];
+
+  const tags: BridgeScouterTag[] = [];
+  const myNorm = String(params.myChampion || '').trim().toLowerCase();
+  const enemyNorm = String(params.enemyChampion || '').trim().toLowerCase();
+
+  // 1. vs 対面チャンピオンの過去実戦勝敗（1戦以上）
+  if (enemyNorm) {
+    const vsRows = rows.filter(
+      (r) => String(r?.enemy_champion || '').trim().toLowerCase() === enemyNorm,
+    );
+    if (vsRows.length > 0) {
+      const wins = vsRows.filter((r) => r?.win === true).length;
+      const losses = vsRows.length - wins;
+      const wr = Math.round((wins / vsRows.length) * 100);
+      tags.push({
+        label: `vs対面 ${wins}勝${losses}敗(${wr}%)`,
+        tone: wr >= 55 ? 'positive' : wr <= 40 ? 'warning' : 'info',
+      });
+    }
+  }
+
+  // 2. 自チャンピオンの直近勝率（2戦以上）
+  if (myNorm) {
+    const myRows = rows.filter(
+      (r) => String(r?.champion || '').trim().toLowerCase() === myNorm,
+    );
+    if (myRows.length >= 2) {
+      const wins = myRows.filter((r) => r?.win === true).length;
+      const wr = Math.round((wins / myRows.length) * 100);
+      tags.push({
+        label: `自チャンプ直近${myRows.length}戦 ${wr}%`,
+        tone: wr >= 60 ? 'positive' : wr <= 40 ? 'warning' : 'info',
+      });
+    }
+  }
+
+  // 3. 現在の連勝 / 連敗バイオリズム（2連続以上）
+  const firstWin = rows[0]?.win;
+  if (typeof firstWin === 'boolean') {
+    let streak = 0;
+    for (const r of rows) {
+      if (r?.win === firstWin) streak += 1;
+      else break;
+    }
+    if (streak >= 2) {
+      tags.push({
+        label: firstWin ? `🔥 ${streak}連勝中` : `⚠️ ${streak}連敗中(冷静重視)`,
+        tone: firstWin ? 'positive' : 'warning',
+      });
+    }
+  }
+
+  return tags.slice(0, 3);
+}
+
 export function isRemakeDuration(gameTimeSec: unknown): boolean {
   if (gameTimeSec === null || gameTimeSec === undefined || gameTimeSec === '') return false;
   const n = Number(gameTimeSec);

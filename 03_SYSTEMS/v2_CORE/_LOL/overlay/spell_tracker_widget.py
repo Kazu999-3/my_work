@@ -1,10 +1,11 @@
 """
-Sovereign HUD - 敵サモナースペル ＆ Ultトラッカー (動的クールダウン計算対応版)
-=============================================================================
-1. 敵のレベル（Lv6/11/16）およびスキルヘイスト（所持アイテム）に応じたUltクールダウン自動短縮。
-2. 明敏の靴（アイオニアブーツ）所持時のサモナースペル短縮（300s ➔ 267s）の自動計算。
-3. 大きなチャンピオン顔アイコン (36px) ＋ Ult(R) ＋ Flash ＋ Spell2。
-4. クリック時の位置ズレ完全防止 ＆ 位置自動記憶。
+Sovereign HUD - 敵サモナースペル ＆ 目標ランク比較ペースウィジェット (2025-2026 Riot規約完全準拠版)
+==================================================================================================
+1. ※ 2025年3月13日 Riot Third-Party Policy 改定に完全準拠し、禁止対象の敵Ult(R)タイマーを撤去。
+2. Mobalytics式「目標ランク平均 vs 今の自分」リアルタイムペースバー（CS/分・視界/分・デス数）を搭載。
+3. 明敏の靴（アイオニアブーツ）所持時のサモナースペル短縮（300s ➔ 267s）の自動計算。
+4. 大きなチャンピオン顔アイコン (32px) ＋ Flash ＋ Spell2 ＋ 対面ゴールド差バッジ。
+5. クリック時の位置ズレ完全防止 ＆ 位置自動記憶。
 """
 
 import time
@@ -17,7 +18,6 @@ from PyQt6.QtGui import QIcon, QPixmap
 from v2_CORE._LOL.overlay.hud_config import save_widget_position
 from v2_CORE._LOL.overlay.spell_asset_manager import (
     SpellAssetManager,
-    calculate_effective_ult_cd,
     calculate_effective_spell_cd,
     SPELL_COOLDOWNS,
 )
@@ -259,17 +259,12 @@ class EnemyColumn(QWidget):
         self.avatar_label.setStyleSheet("border-radius: 3px; border: 1px solid #C89B3C; background: #010A13;")
         col_layout.addWidget(self.avatar_label, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        # 2. [ R (Ult) ] ボタン
-        ult_cd = calculate_effective_ult_cd(self.champion, self.level, self.items)
-        self.btn_ult = CoolDownButton("ULT", "Ult", ult_cd, self)
-        col_layout.addWidget(self.btn_ult, alignment=Qt.AlignmentFlag.AlignCenter)
-
-        # 3. [ Flash ] ボタン
+        # 2. [ Flash ] ボタン（※ 2025/03 Riot規約準拠により敵Ultタイマーは撤去済み）
         flash_cd = calculate_effective_spell_cd(self.spell1, self.items)
         self.btn_spell1 = CoolDownButton("SPELL", self.spell1, flash_cd, self)
         col_layout.addWidget(self.btn_spell1, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        # 4. [ Spell 2 (TP / Ignite等) ] ボタン
+        # 3. [ Spell 2 (TP / Ignite等) ] ボタン
         spell2_cd = calculate_effective_spell_cd(self.spell2, self.items)
         self.btn_spell2 = CoolDownButton("SPELL", self.spell2, spell2_cd, self)
         col_layout.addWidget(self.btn_spell2, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -375,17 +370,14 @@ class EnemyColumn(QWidget):
         self.level = level or 6
         self.items = items or []
 
-        # 動的CD再計算
-        eff_ult = calculate_effective_ult_cd(self.champion, self.level, self.items)
+        # 動的CD再計算（サモナースペルのみ）
         eff_sp1 = calculate_effective_spell_cd(self.spell1, self.items)
         eff_sp2 = calculate_effective_spell_cd(self.spell2, self.items)
 
-        self.btn_ult.set_max_cd(eff_ult)
         self.btn_spell1.set_max_cd(eff_sp1)
         self.btn_spell2.set_max_cd(eff_sp2)
 
     def update_tick(self):
-        self.btn_ult.update_tick()
         self.btn_spell1.update_tick()
         self.btn_spell2.update_tick()
 
@@ -518,6 +510,25 @@ class SpellTrackerWidget(QWidget):
         item_layout.addWidget(self.progress_bar)
         card_layout.addWidget(item_box)
 
+        # ==============================================================
+        # Mobalytics式: 目標ランク比較ペースバー (案A)
+        # ==============================================================
+        self.pace_label = QLabel("", self.card_frame)
+        self.pace_label.setStyleSheet("""
+            QLabel {
+                background-color: rgba(10, 22, 38, 0.85);
+                border: 1px solid rgba(10, 200, 185, 0.40);
+                border-radius: 4px;
+                color: #22c55e;
+                font-size: 9px;
+                font-weight: 800;
+                padding: 2px 4px;
+            }
+        """)
+        self.pace_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.pace_label.setVisible(False)
+        card_layout.addWidget(self.pace_label)
+
         # 区切りライン
         line = QFrame(self.card_frame)
         line.setFrameShape(QFrame.Shape.HLine)
@@ -626,6 +637,26 @@ class SpellTrackerWidget(QWidget):
                 }
             """)
 
+        # 2.5 Mobalytics式: 目標ランク比較ペースバー更新
+        pace = state.get("pace_vs_benchmark") or {}
+        if pace.get("summary"):
+            p_col = pace.get("color", "#22c55e")
+            self.pace_label.setText(pace["summary"])
+            self.pace_label.setStyleSheet(f"""
+                QLabel {{
+                    background-color: rgba(10, 22, 38, 0.85);
+                    border: 1px solid {p_col};
+                    border-radius: 4px;
+                    color: {p_col};
+                    font-size: 9px;
+                    font-weight: 800;
+                    padding: 2px 4px;
+                }}
+            """)
+            self.pace_label.setVisible(True)
+        else:
+            self.pace_label.setVisible(False)
+
         # 3. 敵ステータス
         self.update_enemy_status(state)
 
@@ -702,10 +733,9 @@ class SpellTrackerWidget(QWidget):
         sp1_name = str(getattr(matched_column, "spell1", "") or "").lower()
         sp2_name = str(getattr(matched_column, "spell2", "") or "").lower()
 
-        # スペル種別ごとのトリガー
+        # スペル種別ごとのトリガー（※ 2025/03 Riot規約準拠によりULTは無効化）
         if spell_type == "ULT":
-            matched_column.btn_ult.trigger_cooldown()
-            return True
+            return False
         elif spell_type == "FLASH":
             if "flash" in sp1_name:
                 matched_column.btn_spell1.trigger_cooldown()

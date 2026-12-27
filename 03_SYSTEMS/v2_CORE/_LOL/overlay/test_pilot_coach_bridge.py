@@ -13,7 +13,9 @@ from v2_CORE._LOL.overlay.pilot_coach_bridge import (
     build_auth_headers,
     parse_coach_context_response,
     format_postgame_toast_message,
+    evaluate_pace_vs_benchmark,
 )
+from v2_CORE._LOL.overlay.chat_spell_detector import ChatSpellDetector
 
 
 class TestPilotCoachBridge(unittest.TestCase):
@@ -97,6 +99,23 @@ class TestPilotCoachBridge(unittest.TestCase):
             self.assertIn("振り返り 1戦を更新", msg)
             self.assertIn("1課題 達成！", msg)
             self.assertIn("次戦課題: デス数 4回以下", msg)
+
+    def test_riot_policy_ult_chat_detection_removed(self):
+        # 2025/03 Riot規約準拠: 敵Ult(R)は検知しないがFlashは検知する
+        self.assertIsNone(ChatSpellDetector.parse_chat_message("zed r"))
+        self.assertIsNone(ChatSpellDetector.parse_chat_message("darius ult"))
+        parsed_flash = ChatSpellDetector.parse_chat_message("darius flash")
+        self.assertEqual(parsed_flash, ("Darius", "FLASH"))
+
+    def test_evaluate_pace_vs_benchmark(self):
+        bench = {"tier": "EMERALD IV", "cs_per_min": 6.5, "vision_per_min": 1.1, "deaths": 4.5}
+        good = evaluate_pace_vs_benchmark(7.0, 1.2, 2, bench)
+        self.assertEqual(good["color"], "#22c55e")
+        self.assertIn("EMERALD IV比", good["summary"])
+
+        bad = evaluate_pace_vs_benchmark(5.0, 0.7, 6, bench)
+        self.assertEqual(bad["color"], "#f87171")
+        self.assertEqual(evaluate_pace_vs_benchmark(6.0, 1.0, 2, None), {})
 
 
 if __name__ == "__main__":

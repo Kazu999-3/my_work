@@ -124,6 +124,14 @@ export default function OverlayPage() {
     mission?: { metric: string; target: number; action_rule?: string | null } | null;
     stats?: { total: number; achieved: number } | null;
   } | null>(null);
+  const [coachBridge, setCoachBridge] = useState<{
+    topWeaknesses?: Array<{ label: string; count: number; weightedScore: number }>;
+    matchupNotes?: string[];
+    benchmark?: { tier: string; role: string; csPerMin: number | null; visionPerMin: number | null; deaths: number | null } | null;
+    scouterTags?: Array<{ label: string; tone: 'positive' | 'warning' | 'info' }>;
+  } | null>(null);
+  const [postgameSyncMsg, setPostgameSyncMsg] = useState<string | null>(null);
+  const coachBridgeFetchedForRef = useRef<string | null>(null);
   const [pinnedMissionCard, setPinnedMissionCard] = useState<{ actionTrigger: string } | null>(null);
   const missionFetchedForRef = useRef<string | null>(null);
   const [flashEndGameTimeSec, setFlashEndGameTimeSec] = useState<number | null>(null);
@@ -185,6 +193,26 @@ export default function OverlayPage() {
       .catch(() => {});
   }, [data.inGame, data.activePlayer?.summonerName]);
 
+  // 案D: 共通ブリッジAPI（/api/overlay/coach-bridge）を試合中に1回取得（悪癖Top3・目標ランク基準・スカウター・対面メモ）
+  const overlayEnemyChamp = data.inGame ? data.enemyPlayer?.championName || '' : '';
+  useEffect(() => {
+    if (!data.inGame || !overlayChampionName) return;
+    const myId = formatChampId(overlayChampionName);
+    const enemyId = overlayEnemyChamp ? formatChampId(overlayEnemyChamp) : '';
+    const key = `${myId}_vs_${enemyId}`;
+    if (coachBridgeFetchedForRef.current === key) return;
+    coachBridgeFetchedForRef.current = key;
+    const riotId = data.activePlayer?.summonerName || '';
+    const qs = new URLSearchParams({ my: myId, enemy: enemyId });
+    if (riotId.includes('#')) qs.set('riotId', riotId);
+    fetch(`/api/overlay/coach-bridge?${qs.toString()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.ok) setCoachBridge(json);
+      })
+      .catch(() => {});
+  }, [data.inGame, overlayChampionName, overlayEnemyChamp, data.activePlayer?.summonerName]);
+
   // M キーでミニモード/通常モードをトグル切替
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -240,10 +268,56 @@ export default function OverlayPage() {
           consecutiveNotInGame += 1;
           if (consecutiveNotInGame >= NOT_IN_GAME_CONFIRM_COUNT) {
             // 試合終了が確認できた場合のみ待機画面へ落とす
+            const endedState = dataRef.current;
             consecutiveNotInGame = 0;
+            coachBridgeFetchedForRef.current = null;
             setData({ inGame: false });
             setLastUpdated(Date.now());
             setConnError(null);
+
+            // 案D: 5分以上の試合終了時に共通ブリッジへ自動振り返り＆ミッション更新トリガー
+            const endedSec = Number(endedState?.gameTimeSec || 0);
+            if (endedSec >= 300) {
+              setPostgameSyncMsg('⏳ 試合終了を検知しました。25秒後に自動振り返り＆1課題更新を実行します…');
+              const payload = {
+                action: 'postgame_sync',
+                myChampion: endedState.activePlayer?.championName || '',
+                enemyChampion: endedState.enemyPlayer?.championName || '',
+                gameTimeSec: endedSec,
+                riotId: endedState.activePlayer?.summonerName || '',
+              };
+              const runSync = async (attempt: number) => {
+                if (!mounted) return;
+                try {
+                  const sRes = await fetch('/api/overlay/coach-bridge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                  });
+                  const sJson = await sRes.json().catch(() => null);
+                  if (!mounted) return;
+                  if (sJson?.ok && sJson?.pending && attempt === 0) {
+                    setPostgameSyncMsg('⏳ Riot戦績の反映待ちです。45秒後に1回だけ再同期します…');
+                    setTimeout(() => { void runSync(1); }, 45000);
+                    return;
+                  }
+                  if (sJson?.ok) {
+                    const cnt = Number(sJson?.reviewSync?.analyzedCount || 0);
+                    const nextLine = sJson?.missionSync?.mission?.summaryLine;
+                    setPostgameSyncMsg(
+                      `✅ 勝利ループ同期完了（振り返り ${cnt}戦${nextLine ? ` / 次戦課題: ${nextLine}` : ''}）`,
+                    );
+                  } else {
+                    setPostgameSyncMsg('⚠️ 自動同期に失敗しました。/coach の「今すぐ同期」をお試しください。');
+                  }
+                } catch {
+                  if (mounted) {
+                    setPostgameSyncMsg('⚠️ 自動同期に接続できませんでした。/coach から手動同期できます。');
+                  }
+                }
+              };
+              setTimeout(() => { void runSync(0); }, 25000);
+            }
           } else {
             // 一時的な取得失敗の可能性を残し、直前の試合中表示を保持する
             setConnError('試合データを取得できません');
@@ -367,6 +441,12 @@ export default function OverlayPage() {
               ? 'Pilotサーバー自体に接続できていません。サーバーが起動しているか確認してください。再接続を自動試行しています。'
               : 'LoLを起動して試合（またはプラクティス）に入ると自動でHUDへ切り替わります。'}
           </p>
+
+          {postgameSyncMsg && (
+            <div className="w-full rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3.5 py-2 text-[11px] font-bold text-emerald-200">
+              {postgameSyncMsg}
+            </div>
+          )}
 
           {/* 前提条件と設定手順（コード上の実際の接続方法に基づく） */}
           <div className="w-full rounded-xl bg-zinc-950/80 border border-zinc-800 px-3.5 py-3 text-left space-y-2.5">
@@ -679,30 +759,85 @@ export default function OverlayPage() {
           </div>
         )}
 
-        {/* 🎯 試合中ミッション & リアルタイムペース */}
-        {data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (
-          <div className="mt-1.5 flex w-fit flex-wrap items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
-            <span className="font-mono font-bold text-cyan-300">
-              CS/分 {(data.activePlayer.cs / Math.max(1, data.gameTimeSec / 60)).toFixed(1)}
-            </span>
-            <span className="text-slate-600">|</span>
-            <span className="font-mono font-bold text-rose-300">
-              デス {data.activePlayer.deaths}
-            </span>
-            <span className="text-slate-600">|</span>
-            <span className="font-mono font-bold text-teal-300">
-              視界/分 {(data.activePlayer.wardScore / Math.max(1, data.gameTimeSec / 60)).toFixed(2)}
-            </span>
-            {nextRule && (
-              <>
-                <span className="text-slate-600">|</span>
-                <span className="font-bold text-amber-300 truncate max-w-xs" title={nextRule.actionRule}>
-                  🎯 {nextRule.title}
+        {/* 🎯 試合中ミッション & リアルタイムペース（案A・D: 目標ランク比較＋悪癖Top3＋開幕90秒スカウター） */}
+        {data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (() => {
+          const mins = Math.max(1, data.gameTimeSec / 60);
+          const curCs = data.activePlayer.cs / mins;
+          const curVis = data.activePlayer.wardScore / mins;
+          const bench = coachBridge?.benchmark;
+          const csDiff = bench?.csPerMin != null ? Number((curCs - bench.csPerMin).toFixed(1)) : null;
+          const visDiff = bench?.visionPerMin != null ? Number((curVis - bench.visionPerMin).toFixed(2)) : null;
+          return (
+            <div className="mt-1.5 flex flex-col items-center gap-1">
+              <div className="flex w-fit flex-wrap items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
+                {bench && (
+                  <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">
+                    {bench.tier}比
+                  </span>
+                )}
+                <span className={`font-mono font-bold ${csDiff == null ? 'text-cyan-300' : csDiff >= 0 ? 'text-emerald-300' : csDiff >= -0.6 ? 'text-amber-300' : 'text-rose-300'}`}>
+                  CS/分 {curCs.toFixed(1)}{csDiff != null ? ` (${csDiff >= 0 ? '+' : ''}${csDiff.toFixed(1)})` : ''}
                 </span>
-              </>
-            )}
-          </div>
-        )}
+                <span className="text-slate-600">|</span>
+                <span className="font-mono font-bold text-rose-300">
+                  デス {data.activePlayer.deaths}{bench?.deaths != null ? `/${bench.deaths.toFixed(1)}` : ''}
+                </span>
+                <span className="text-slate-600">|</span>
+                <span className={`font-mono font-bold ${visDiff == null ? 'text-teal-300' : visDiff >= 0 ? 'text-emerald-300' : visDiff >= -0.15 ? 'text-amber-300' : 'text-rose-300'}`}>
+                  視界/分 {curVis.toFixed(2)}{visDiff != null ? ` (${visDiff >= 0 ? '+' : ''}${visDiff.toFixed(2)})` : ''}
+                </span>
+                {nextRule && (
+                  <>
+                    <span className="text-slate-600">|</span>
+                    <span className="font-bold text-amber-300 truncate max-w-xs" title={nextRule.actionRule}>
+                      🎯 {nextRule.title}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* ⚠️ 自分の悪癖Top3 ＆ あなたの対面メモ */}
+              {((coachBridge?.topWeaknesses && coachBridge.topWeaknesses.length > 0) || (coachBridge?.matchupNotes && coachBridge.matchupNotes.length > 0)) && (
+                <div className="flex w-fit max-w-2xl flex-wrap items-center gap-2 rounded-full border border-rose-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
+                  {coachBridge?.topWeaknesses && coachBridge.topWeaknesses.length > 0 && (
+                    <span className="font-bold text-rose-300">
+                      ⚠️ 悪癖Top3: {coachBridge.topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(' / ')}
+                    </span>
+                  )}
+                  {coachBridge?.matchupNotes && coachBridge.matchupNotes.length > 0 && (
+                    <>
+                      <span className="text-slate-600">|</span>
+                      <span className="font-bold text-amber-200 truncate max-w-xs" title={coachBridge.matchupNotes[0]}>
+                        📝 {coachBridge.matchupNotes[0]}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* 🏷️ 案C: 試合開始90秒限定スカウタータグ */}
+              {data.gameTimeSec <= 90 && coachBridge?.scouterTags && coachBridge.scouterTags.length > 0 && (
+                <div className="flex w-fit flex-wrap items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-950/80 px-3 py-1 text-[10px] font-bold text-purple-100 backdrop-blur-md pointer-events-auto">
+                  <span className="text-purple-300">🏷️ 開幕スカウター:</span>
+                  {coachBridge.scouterTags.map((t, idx) => (
+                    <span
+                      key={idx}
+                      className={`px-2 py-0.5 rounded-full border ${
+                        t.tone === 'positive'
+                          ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
+                          : t.tone === 'warning'
+                          ? 'bg-rose-950/80 border-rose-500/40 text-rose-200'
+                          : 'bg-slate-900/80 border-slate-600 text-slate-200'
+                      }`}
+                    >
+                      {t.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* 画面左上: 全レーン主導権 ＆ パワースパイク HUD */}
