@@ -47,6 +47,10 @@ import {
   type MatchClassificationCategory,
   type MatchClassificationResult,
 } from './matchClassification';
+import {
+  buildLaneGoldBreakdownBlock,
+  deriveLowInvolvementAction,
+} from './coachLaneGoldBreakdown';
 
 const supabase = supabaseClient!;
 
@@ -365,6 +369,9 @@ export interface PostGameReviewResult {
   earlyLaneDeaths15m?: EarlyLaneDeaths15m | null;
   deathGroundings?: DeathGroundingInfo[];
   matchClassification?: MatchClassificationResult;
+  /** SPEC 75: 15分時点（15分前に終わった試合は最終フレーム）のレーン別対面ゴールド差。取れない場合は空配列。 */
+  laneGoldAt15?: { role: string; ally: string; enemy: string; diff: number; isMe: boolean }[];
+  laneGoldMinute?: number | null;
   validationSummary?: {
     initialViolations: ReviewViolation[];
     retried: boolean;
@@ -1154,6 +1161,7 @@ ${teamBlock}
 【試合分類（数値根拠による決定的判定）】
 ・${matchClassification.summaryLine}
 ${matchClassification.evidenceBadges.length > 0 ? `・根拠数値: ${matchClassification.evidenceBadges.join(' / ')}` : ''}
+・自分の関与: KP（キル関与率）${matchClassification.evidence.selfKillParticipationPct != null ? `${matchClassification.evidence.selfKillParticipationPct}%` : 'データなし'} / 与ダメ割合 ${matchClassification.evidence.selfDamageSharePct != null ? `${matchClassification.evidence.selfDamageSharePct}%` : 'データなし'}
 ・振り返り指針: ${classificationGuidance}
 
 ${groundingBlock}
@@ -1188,11 +1196,11 @@ ${focus ? `\n=== この試合で意識すると宣言した「今日の焦点」
 
 【コーチング指示】
 以下の構成で日本語750字程度でアドバイスし、最後に必ずJSONブロックを出力してください:
-0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【試合分類（数値根拠による決定的判定）】（${matchClassification.label}）と【チーム状況】を踏まえ、結果が自分の動きによるものか、他レーンの有利不利・事故によるものかを明確に分けて評価すること（${classificationGuidance}）。
+0. ${me.win ? 'この試合は【勝利】です。「崩れた」「敗北した」とは書かず、勝因と「もっと楽に・早く勝てた点」を述べること。' : 'この試合は【敗北】です。'}【試合分類（数値根拠による決定的判定）】（${matchClassification.label}）と【チーム状況】を踏まえ、結果が自分の動きによるものか、他レーンの有利不利・事故によるものかを明確に分けて評価すること（${classificationGuidance}）。その際、【チーム状況】のレーン別ゴールド差を使い、どのレーンが勝っていた／負けていたかをレーン名と数値で具体的に述べること（集計値だけで済ませないこと。内訳が示されていない場合は推測せず「データなし」と書くこと）。
 1. ${me.win ? '勝因' : '負けた根本要因'}と序盤〜中盤の数値分析: ${isJungle ? 'JG視点での最序盤(Lv1〜6)のルート・スカトル争奪・ガンク成否、および【チャンピオン辞典の基準タイム（フルクリアや1コア完成時間）との実測時間差】を数値で比較して評価すること' : '序盤のレーン主導権（CS・ゴールド差）とターニングポイント、アイテム完成時間の実測と基準比較'}。
 2. ${isJungle ? '対面JGとのパワースパイク比較＆デス判断の検証: 自分と相手のどちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、「仕掛け/バーストを狙ってよかった場面」と「ギブすべきだった場面」を具体的に切り分けること。なお、デス総数だけで弱点と断定することは禁止し、必ず【デスの質サマリー】の数値（孤立デス数・150秒以内連続デス回数・直後90秒以内オブジェクト喪失・ソロキル回数・交戦圏内デス数）を根拠に述べ、孤立デスおよび直後オブジェクト喪失の該当場面（時刻と最寄り味方距離・喪失オブジェクト）を本文中に一覧で明記すること。' : '対面とのレーン戦＆デス判断の検証: Lv2・Lv3・Lv6や最初のコア完成など、どちらがどの時間帯に強かったか。デス発生時の直前HP％や相手当時の耐久装備を踏まえ、仕掛けるべきだったか引くべきだったかを具体的に述べること。なお、デス総数だけで弱点と断定することは禁止し、必ず【デスの質サマリー】の数値を根拠に述べ、孤立デスおよび直後オブジェクト喪失の該当場面（時刻と最寄り味方距離・喪失オブジェクト）を本文中に一覧で明記すること。'}
 3. ビルド選択の振り返り: 【ビルド選択と相手装備】の実測購入順・時刻と敵の耐久装備（MR靴・シールドボウ・デスダンス・ゾーニャ等の個数と所持者）を実数値で比較し、2nd/3rdコアの順序や代替アイテム案（バースト vs 貫通・継続火力・防御）の妥当性を根拠数値付きで検証すること（数値根拠なしに「最適」と断定しないこと）。
-4. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動（※入力データに存在する根拠のみから選び、ワード設置場所・ディープワード等データ不在のテーマは採用しないこと）。
+4. 次戦の修正アクション（1〜2点）: 次の試合ですぐ実践できる具体的な行動（※入力データに存在する根拠のみから選び、ワード設置場所・ディープワード等データ不在のテーマは採用しないこと）。KPが40%以下で関与が低い場合は、【チーム状況】のレーン別ゴールド差でリードしていたレーン側への合流など、内訳に基づく具体的な行動を根拠数値（KP・そのレーンのゴールド差）付きで含めること。
 ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】または【未達成】と明記した上で根拠を述べる。` : ''}
 
 必ず末尾に以下のJSONを出力してください:
@@ -1272,12 +1280,31 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     weaknesses = validation.cleanedWeaknesses;
   }
 
+  // SPEC 75: 関与が低い試合（KP40%以下）では、15分時点で最もリードしていたレーン側への
+  // 合流を決定的に次戦アクションへ追加する（AI生成分に同じ趣旨があれば重複させない）。
+  const lowInvolvementAction = deriveLowInvolvementAction({
+    laneGold: laneGoldAt15,
+    minute: laneGoldMinute,
+    killParticipationPct: matchClassification.evidence.selfKillParticipationPct,
+  });
+  if (
+    lowInvolvementAction &&
+    !actionItems.some((a) => a?.action && String(a.action).includes('合流')) &&
+    !advice.includes(lowInvolvementAction.action.slice(0, 12))
+  ) {
+    actionItems = [...actionItems, lowInvolvementAction];
+  }
+
   // 次戦のアクションは JSON の中にしか無いことがある（本文が「以下の2点を徹底してください。」で終わる）。
   // JSON は保存も表示もしていなかったため、本文に無いアクションを末尾に書き足す（2026-10-20）
   const missingActions = actionItems.filter((a) => a?.action && !advice.includes(String(a.action).slice(0, 12)));
   if (missingActions.length > 0) {
     advice += `\n\n**次戦のアクション**\n${missingActions.map((a, i) => `${i + 1}. ${a.action}${a.why ? `（${a.why}）` : ''}`).join('\n')}`;
   }
+
+  // SPEC 75: レーン別ゴールド差の内訳はAIが省略しても本文に残るよう決定的に追記する。
+  // 取れない場合は「データなし」を明記し、どのレーンが勝っていたかを断定しない。
+  advice += `\n\n${buildLaneGoldBreakdownBlock(laneGoldAt15, laneGoldMinute)}`;
 
   let focusAchieved: boolean | null = null;
   if (focus) {
@@ -1350,6 +1377,8 @@ ${focus ? `5. 今日の焦点の達成度: 「${focus}」を【達成】また�
     earlyLaneDeaths15m,
     deathGroundings,
     matchClassification,
+    laneGoldAt15,
+    laneGoldMinute,
     validationSummary: {
       initialViolations,
       retried,
