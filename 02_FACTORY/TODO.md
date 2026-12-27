@@ -14,7 +14,6 @@
   - **決めること**: 投稿先チャンネル、投稿タイミング、文面など詳細は本人が決める。決定までは `LOWBAND_CHAT_CHANNEL_ID` 未設定のままで自動投稿は始まらない。
   - **やり方**: [`config.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/config.js) の `LOWBAND_CHAT_CHANNEL_ID` に投稿先チャンネルIDを設定してデプロイ。初回のみ案内文＋アンケートカードが自動投稿される（`/post-lowband-poll` エンドポイントは未実装）。
 
-- [ ] **再生時刻付きミス集［大］**: 死亡シーンと、ライブラリ動画の同じ状況の解説箇所（時刻付き）を対にする。記事の時刻リンク蓄積が前提。
 - [ ] **note有料記事のX拡散・導線構築**: `jg_tempo_carry_bible.md` の拡散文案（[`jg_tempo_carry_bible_promo.md`](file:///d:/my_work/02_FACTORY/PROMO/THREADS/jg_tempo_carry_bible_promo.md)：Xツリー3本＋Discord告知）は作成済み。note公開後に `[note URL]` を差し替えて投稿する。
 
 ---

@@ -873,6 +873,10 @@ export default function PostGameDeepAnalyticsDashboard({
               <VodReviewPointsCard
                 points={data.jg_analysis.vodReviewPoints || []}
                 classification={data.match_classification ?? null}
+                champion={data.my_champion}
+                enemyChampion={data.enemy_champion}
+                role={data.my_position}
+                matchId={data.selected_match_id}
               />
             </>
           ) : (

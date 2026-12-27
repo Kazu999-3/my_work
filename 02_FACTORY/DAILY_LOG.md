@@ -1,5 +1,26 @@
 ## 📅 2026-12-28（日）
 
+### 🎬 【05_PILOT MVP】再生時刻付きミス集［大］（設計書先行 × 二段構え決定論的照合 × 評価ログ連動）
+
+- **背景**: 自分の実戦死亡シーン（`coach_analyses.death_timeline` および単発試合 `VodReviewPointsCard`）と、ライブラリ動画の同状況解説箇所（再生時刻 `?t=` リンク）を対にして振り返り効率を高める MVP を設計書先行で構築。本番DB実測（`knowledge_cards` 9件・2体のみ / `personal_knowledge` 時刻リンク付き 1,306件 / `coach_analyses` `death_timeline` 付き 138件 / `knowledge_card_feedback` 0件）に基づき、LLM追加コスト0の二段構え照合を採用した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 「3.7 再生時刻付きミス集（MVP）」および「5.2 `/api/coach/mistake-clips`」を先行追記。
+  2. [`05_PILOT/src/lib/mistakeClips.ts`](file:///d:/my_work/05_PILOT/src/lib/mistakeClips.ts) ＋ [`mistakeClips.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/mistakeClips.test.ts): 悪質デス優先抽出（孤立・序盤・連続・不利状況）、Markdown時刻リンク抽出（5秒未満・メタ行除外）、`knowledge_cards` 優先→`personal_knowledge` 補完の二段構え照合（閾値未満0件非表示）、`VodReviewPoint` 変換の純粋関数＆単体テスト。
+  3. [`05_PILOT/src/app/api/coach/mistake-clips/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/coach/mistake-clips/route.ts): 横断ミス集モード（`?summoner=&limit=`）と単発VOD連動モード（`?mode=vod&champion=&role=`）を1本に統合（5分メモリキャッシュで Supabase Egress 抑制）。
+  4. [`05_PILOT/src/app/coach/MistakeClipsCard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/MistakeClipsCard.tsx) ＋ [`PostGameTab.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameTab.tsx): 試合後タブに横断ミス集カードを新設（初期5件＋もっと見る、状況フィルタ、`Knowledge Card` 由来への「刺さった／既知／ズレた」評価ボタン連動、深掘りジャンプ）。
+  5. [`05_PILOT/src/app/coach/VodReviewPointsCard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/VodReviewPointsCard.tsx) ＋ [`PostGameDeepAnalyticsDashboard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameDeepAnalyticsDashboard.tsx): 単発試合のVOD検証ポイント各行下に同状況の解説動画時刻リンク（最大2件）＋評価ボタンを連動。
+- **捨てた案**:
+  - `knowledge_cards` のみを参照する案 → 本番実測が9件・2体（Zeri / Renekton）のみのため99%の試合で0件になり実用性が立たないため不採用。`personal_knowledge` の `[▶ MM:SS]` 付き1,306件を第2補完ソースとして併用しつつソースバッジで明確に区別する方式を選択。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **394 / 394 パス**（`mistakeClips.test.ts` 5/5含む）、`npm run build` 成功（`/api/coach/mistake-clips` 生成確認）。
+- **再利用可能な3行ナレッジ**:
+  1. 新機能の設計前に本番DBのテーブル別実件数（`knowledge_cards` 9件 vs `personal_knowledge` 時刻付き1,306件）を実測することで、0件空振りを防ぐ二段構え設計に即決できた。
+  2. 横断画面と単発画面で照合ロジックを単一の純粋関数（`matchClipsForContext`）＋単一API（`mode=cross|vod`）に寄せると、5分メモリキャッシュも共有でき Egress と保守コストを同時に抑えられる。
+  3. 既存の `POST /api/knowledge-cards/feedback` を新UIへそのまま配線することで、未蓄積（0件）だった評価ログの収集導線を増やしつつ SPEC 62 の30件到達を早められる。
+- `[要検証]`: デプロイ後、`/coach?tab=postgame` の「再生時刻付きミス集」カードと単発試合VODタブで、PC幅・375pxスマホ幅の表示、YouTube `?t=` ジャンプ、および評価ボタン保存を実機確認する。
+- `[継続ウォッチ]`: 今後 `knowledge_cards` が増えた際に第1優先ソースのヒット率がどう伸びるか、および `knowledge_card_feedback` が30件に到達するタイミング。
+- `[発信候補]`: 「自分のLoL死亡シーンと解説動画の該当秒数をLLMコスト0で自動マッチングする仕組み」の設計ノート。
+
 ### ✨ 【Sovereign HUD v3.0】Edge WebView2 透過・マウス貫通ランチャー × React/Tailwind プロ級UI刷新
 
 - **背景**: 現行 PyQt6 HUD の描画・CPU制約と二重管理を解消し、Windows 標準の Edge WebView2（`pywebview` 導入済みを確認）上で `05_PILOT` の React/Tailwind UI を透過・最前面・戦闘中マウス貫通（`WS_EX_TRANSPARENT`）で直接描画する次世代構成へアップグレード（将来 Tauri v2 で `.exe` 化する際も UI は1行も書き直し不要）。

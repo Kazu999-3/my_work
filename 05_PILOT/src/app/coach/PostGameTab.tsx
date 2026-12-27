@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp, AlertTriangle, TrendingUp, Eye } from 'lucide-react';
 import PostGameDeepAnalyticsDashboard from './PostGameDeepAnalyticsDashboard';
 import CoachReviewPanel from './CoachReviewPanel';
+import MistakeClipsCard from './MistakeClipsCard';
 import MySoloQDashboard from './MySoloQDashboard';
 import MissionCard from './MissionCard';
 import LaneDiffCard from './LaneDiffCard';
@@ -264,6 +265,10 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               ② 自動振り返り（結論・メモ）
             </a>
             <span className="text-zinc-600">→</span>
+            <a href="#postgame-mistake-clips" className="text-zinc-200 hover:text-cyan-300 font-bold transition">
+              再生時刻付きミス集
+            </a>
+            <span className="text-zinc-600">→</span>
             <a href="#postgame-deep-analytics" className="text-zinc-200 hover:text-amber-300 font-bold transition">
               ③ 試合を選んで深掘り分析
             </a>
@@ -298,6 +303,12 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </div>
             <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
           </section>
+
+          {/* 再生時刻付きミス集（自分の死亡シーン × ライブラリ動画の再生時刻リンク） */}
+          <MistakeClipsCard
+            summonerName={activeRiotId}
+            onOpenDeepAnalytics={handleOpenDeepAnalytics}
+          />
 
           {/* SPEC 67 (104): 読む順①②の後、③深掘りの前に置く補助情報（番号なし） */}
           <KnowledgeCardStrip

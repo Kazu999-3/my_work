@@ -1,18 +1,40 @@
 'use client';
 
-import React from 'react';
-import { Video, AlertCircle, CheckCircle2, Clock, Lightbulb, PlayCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Video,
+  AlertCircle,
+  Clock,
+  Lightbulb,
+  PlayCircle,
+  ExternalLink,
+  ThumbsUp,
+  ThumbsDown,
+  Check,
+} from 'lucide-react';
 import type { VodReviewPoint } from '@/lib/postgameJgMetrics';
 import {
   getClassificationVodGuidance,
   type MatchClassificationResult,
 } from '@/lib/matchClassification';
 import { localizeCoachText } from '@/lib/localizeCoachText';
+import type { KnowledgeCard, KnowledgeFeedbackType } from '@/lib/knowledgeCard';
+import {
+  mapVodPointToSituation,
+  matchClipsForContext,
+  normalizeRoleForMistake,
+  type LibraryTimestampClip,
+  type MatchedExplanationClip,
+} from '@/lib/mistakeClips';
 
 interface VodReviewPointsCardProps {
   points: VodReviewPoint[];
   unavailableReason?: string | null;
   classification?: MatchClassificationResult | null;
+  champion?: string | null;
+  enemyChampion?: string | null;
+  role?: string | null;
+  matchId?: string | null;
 }
 
 // SPEC 67 (111): 出典未確認のモデル名は見出しから外し、文中の小数%は整数%に丸めて表示する
@@ -29,7 +51,68 @@ export default function VodReviewPointsCard({
   points,
   unavailableReason,
   classification,
+  champion,
+  enemyChampion,
+  role,
+  matchId,
 }: VodReviewPointsCardProps) {
+  const [vodSources, setVodSources] = useState<{
+    knowledgeCards: KnowledgeCard[];
+    libraryClips: LibraryTimestampClip[];
+  } | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState<Record<string, KnowledgeFeedbackType>>({});
+
+  useEffect(() => {
+    if (!champion || points.length === 0) {
+      setVodSources(null);
+      return;
+    }
+    let cancelled = false;
+    const qs = new URLSearchParams({
+      mode: 'vod',
+      champion,
+      role: role || 'JUNGLE',
+    });
+    fetch(`/api/coach/mistake-clips?${qs.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { knowledgeCards?: KnowledgeCard[]; libraryClips?: LibraryTimestampClip[] } | null) => {
+        if (cancelled || !json) return;
+        setVodSources({
+          knowledgeCards: Array.isArray(json.knowledgeCards) ? json.knowledgeCards : [],
+          libraryClips: Array.isArray(json.libraryClips) ? json.libraryClips : [],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [champion, role, points.length]);
+
+  const handleFeedback = async (
+    clip: MatchedExplanationClip,
+    feedbackType: KnowledgeFeedbackType
+  ) => {
+    if (!clip.cardId) return;
+    setFeedbackSent((prev) => ({ ...prev, [clip.cardId!]: feedbackType }));
+    try {
+      const res = await fetch('/api/knowledge-cards/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cardId: clip.cardId,
+          feedbackType,
+          matchId: matchId ?? undefined,
+        }),
+      });
+      if (!res.ok) throw new Error('failed');
+    } catch {
+      setFeedbackSent((prev) => {
+        const next = { ...prev };
+        delete next[clip.cardId!];
+        return next;
+      });
+    }
+  };
   if (unavailableReason) {
     return (
       <section className="p-5 rounded-2xl bg-stone-900/90 border border-amber-800/60 space-y-3">
@@ -195,6 +278,106 @@ export default function VodReviewPointsCard({
                   {roundPercentText(localizeCoachText(p.vodTip))}
                 </span>
               </div>
+
+              {/* 同状況の解説動画（再生時刻リンク連動・0件時は非表示） */}
+              {(() => {
+                if (!vodSources || !champion) return null;
+                const situation = mapVodPointToSituation(p);
+                const matched = matchClipsForContext(
+                  {
+                    champion,
+                    enemyChampion: enemyChampion ?? null,
+                    role: normalizeRoleForMistake(role),
+                    situationTags: situation.situationTags,
+                    timePhase: situation.timePhase,
+                  },
+                  vodSources,
+                  { maxClips: 2 }
+                );
+                if (matched.length === 0) return null;
+                return (
+                  <div className="space-y-1.5 pt-1.5 border-t border-stone-800/70">
+                    <div className="text-[10px] font-bold text-cyan-300 flex items-center gap-1">
+                      <PlayCircle className="w-3 h-3" />
+                      <span>同状況の解説動画（再生時刻リンク）</span>
+                    </div>
+                    {matched.map((clip) => {
+                      const sent = clip.cardId ? feedbackSent[clip.cardId] : undefined;
+                      return (
+                        <div
+                          key={clip.id}
+                          className="p-2 rounded-lg bg-stone-950/90 border border-cyan-900/50 space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <a
+                                href={clip.youtubeUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/50 text-cyan-200 text-[11px] font-mono font-black transition"
+                              >
+                                <PlayCircle className="w-3 h-3" />
+                                <span>{clip.timestampLabel}</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                  clip.sourceKind === 'knowledge_card'
+                                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                                    : 'bg-stone-800 text-stone-300 border-stone-700'
+                                }`}
+                              >
+                                {clip.sourceKind === 'knowledge_card'
+                                  ? 'Knowledge Card'
+                                  : 'ライブラリ時刻'}
+                              </span>
+                              {clip.matchReasons.map((r, i) => (
+                                <span
+                                  key={i}
+                                  className="px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] text-stone-400"
+                                >
+                                  {r}
+                                </span>
+                              ))}
+                            </div>
+                            {clip.sourceKind === 'knowledge_card' && clip.cardId && (
+                              <div className="flex items-center gap-1">
+                                {(
+                                  [
+                                    { type: 'helpful', label: '刺さった' },
+                                    { type: 'known', label: '既知' },
+                                    { type: 'miss', label: 'ズレた' },
+                                  ] as const
+                                ).map((btn) => (
+                                  <button
+                                    key={btn.type}
+                                    type="button"
+                                    disabled={Boolean(sent)}
+                                    onClick={() => void handleFeedback(clip, btn.type)}
+                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer disabled:cursor-default ${
+                                      sent === btn.type
+                                        ? 'bg-emerald-600/30 text-emerald-200 border-emerald-500/60'
+                                        : 'bg-stone-900 text-stone-400 border-stone-800 hover:text-stone-200 disabled:opacity-40'
+                                    }`}
+                                  >
+                                    {btn.type === 'helpful' && <ThumbsUp className="w-2.5 h-2.5" />}
+                                    {btn.type === 'known' && <Check className="w-2.5 h-2.5" />}
+                                    {btn.type === 'miss' && <ThumbsDown className="w-2.5 h-2.5" />}
+                                    <span>{btn.label}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-stone-200 leading-relaxed break-words">
+                            {clip.title}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

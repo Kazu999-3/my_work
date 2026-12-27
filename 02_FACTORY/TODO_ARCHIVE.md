@@ -9,6 +9,7 @@
 - [x] **YouTube OAuth 認証情報の設定 ＆ 終端エラー自動クローズ検証**（2026-12-24完了。終端エラー13件→4件、残り4件は動画削除・非公開等で残存、本人の判断で残置）
 - [x] **`05_PILOT/src/proxy.ts` の `/tools/*` 認証除外残骸の撤去 ＆ Bot管理ボタンのPortal一本化**（2026-12-28完了）
 - [x] **`Knowledge Weekly Optimize`（12/20・12/27実行分）の本番 `lane_guides` 品質実測確認**（2026-12-28完了。JG 99,576字/動画ID 72本/時刻86件・MID 21,552字/動画ID 40本/時刻14件をはじめ全6レーンで章立て維持・旧仕様ワード0件をSQL実測合格）
+- [x] **再生時刻付きミス集［大］MVP実装（`05_PILOT`）**（2026-12-28完了。`PILOT_DESIGN.md` 先行更新、`mistakeClips.ts` 決定論的二段構え照合＋単体テスト5件、`/api/coach/mistake-clips`、横断ミス集 `MistakeClipsCard`＋単発試合 `VodReviewPointsCard` 連動＋`knowledge_card_feedback` 評価ボタン連動。`tsc` / `npm test` 394/394 / `npm run build` 通過）
 
 ## ✅ 2026-11-21 セッションで対応済み（動的RAGエンジン・HUD刷新・対戦履歴・Discord自浄・note販売・Post-Game連動）
 
