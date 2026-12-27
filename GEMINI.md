@@ -21,4 +21,4 @@
 4. **ルール追加の歯止め・8割運転**: 新規ルール追加時は「置き換える既存ルール」か「見直し時期」を添える。常時指示ファイルには「次回の判断が変わるもの」だけを残し、2割の空き枠を維持する。効いていないルールは月1回棚卸しで統合・引退候補を提示する（勝手な削除禁止）。
 5. **見送り決定の尊重**: [DECISIONS_DEFERRED.md](file:///d:/my_work/.agent/DECISIONS_DEFERRED.md) の項目は再検討条件を満たすまで再提案しない。
 6. **部屋替え判断と引き継ぎ型**: 「同じ訂正の繰り返し・ルール漏れ・話題転換・要約圧縮」をセッション切替の信号とし、引き継ぎは「目的・決定済み・未決・正本ポインタ」のみに絞る。
-7. **画面改修時**: [04_usability_rules.md](file:///d:/my_work/.agent/rules/04_usability_rules.md) のUIチェックリスト10点と必ず照合する。
+7. **画面改修時**: [04_usability_rules.md](file:///d:/my_work/.agent/rules/04_usability_rules.md) のUIチェックリスト10点と照合し、完了報告前に [05_implementation_workflow.md](file:///d:/my_work/.agent/rules/05_implementation_workflow.md) の「ブラウザ自動検証ループ（PC 1280px・スマホ 390px 必須）」6項目を順に実施する。
