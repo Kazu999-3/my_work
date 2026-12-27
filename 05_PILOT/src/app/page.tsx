@@ -58,8 +58,16 @@ function PilotApp() {
   const [showCdTable, setShowCdTable] = useState(false);
 
   // ⚔️ 対面VS直接比較モード (Split View)
-  const [vsMode, setVsMode] = useState(false);
-  const [vsEnemyId, setVsEnemyId] = useState("");
+  const enemyParam = (searchParams.get("enemy") || "").trim();
+  const [vsMode, setVsMode] = useState(Boolean(enemyParam));
+  const [vsEnemyId, setVsEnemyId] = useState(enemyParam);
+
+  useEffect(() => {
+    if (enemyParam) {
+      setVsEnemyId(enemyParam);
+      setVsMode(true);
+    }
+  }, [enemyParam]);
 
   // 🎯 対面相性チェッカー (Matchup Picker) モード
   const [showMatchupPicker, setShowMatchupPicker] = useState(false);
@@ -148,6 +156,7 @@ function PilotApp() {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("c");
     params.delete("t");
+    params.delete("enemy");
     setVsMode(false);
     setVsEnemyId("");
     router.push(`/?${params.toString()}`);

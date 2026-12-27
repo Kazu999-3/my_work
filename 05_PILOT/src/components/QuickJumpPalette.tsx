@@ -33,12 +33,10 @@ export default function QuickJumpPalette({
     }
   }, [isOpen]);
 
+  // Ctrl+K の開閉トグルは GlobalNavbar 側に一本化し、ここでは Escape 閉じのみ担当する（二重発火防止）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) onClose();
-      } else if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };

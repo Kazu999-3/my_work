@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   ShieldAlert,
@@ -99,17 +99,23 @@ export default function MyPoolCountersClient() {
     }
   }, [poolMode, favorites]);
 
+  const initializedPoolModeRef = useRef(false);
+
   useEffect(() => {
     const saved = profile.riotId || readSavedRiotId();
     if (saved) {
       setRiotId(saved);
       setRiotIdDraft(saved);
     }
-    const nextMode =
-      favorites.length > 0 && (profile.poolMode === 'favorites' || profile.onboardedAt)
-        ? 'favorites'
-        : poolMode;
-    if (nextMode !== poolMode) setPoolMode(nextMode);
+    let nextMode = poolMode;
+    // 初回同期のみプロフィール設定を反映し、手動で「JG 固定6体」等へ切り替えた後は上書きしない
+    if (!initializedPoolModeRef.current && favorites.length > 0) {
+      initializedPoolModeRef.current = true;
+      if (profile.poolMode === 'favorites' || profile.onboardedAt) {
+        nextMode = 'favorites';
+        if (nextMode !== poolMode) setPoolMode(nextMode);
+      }
+    }
     fetchCounters(saved, nextMode, favorites);
   }, [fetchCounters, poolMode, favorites, profile.riotId, profile.poolMode, profile.onboardedAt]);
 

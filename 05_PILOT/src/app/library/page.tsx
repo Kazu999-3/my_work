@@ -141,9 +141,9 @@ function LibraryApp() {
   useEffect(() => {
     if (initialQ) {
       setSearch(initialQ);
-      fetchArticles(initialQ, "lol", "", "date_desc", false, 0, initialLane, initialMatchup);
+      fetchArticles(initialQ, "lol", initialChannel, "date_desc", false, 0, initialLane, initialMatchup);
     } else {
-      fetchArticles("", "lol", "", "date_desc", false, 0, initialLane, initialMatchup);
+      fetchArticles("", "lol", initialChannel, "date_desc", false, 0, initialLane, initialMatchup);
     }
 
     if (initialId) {
