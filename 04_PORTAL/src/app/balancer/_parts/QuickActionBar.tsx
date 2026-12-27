@@ -94,9 +94,9 @@ export default function QuickActionBar({
               ? "bg-surface-subtle text-muted border-border cursor-not-allowed opacity-50"
               : "bg-gradient-to-r from-primary-600 to-danger-600 hover:from-primary-500 hover:to-danger-500 text-white border-primary-500/30 shadow-primary-500/20"
           }`}
-          title="完全ランダムでお祭りチーム分け（MMRなし）"
+          title="完全ランダムでお祭りチーム分け（MMR無視）"
         >
-          <span>🎲 お祭りランダム<span className="hidden md:inline font-normal text-[10px] opacity-85"> (MMR無視)</span></span>
+          <span>🎲 お祭りランダム<span className="font-normal text-[10px] opacity-85"> (MMR無視)</span></span>
         </button>
 
         <button

@@ -306,13 +306,13 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
         mmrInfo +
         `\n🔵 **BLUEチーム**:\n${blueList}\n\n` +
         `🔴 **REDチーム**:\n${redList}\n\n` +
-        `👀 **観戦・待機枠 (次戦確定出場)**: ${benchNames}`
+        `👀 **待機枠 (次戦確定出場)**: ${benchNames}`
       : `🎉 **【${titleMode} 第${roundNumber}試合】**\n` +
         ruleText +
         mmrInfo +
         `🔵 **BLUEチーム**: ${blueList}\n` +
         `🔴 **REDチーム**: ${redList}\n` +
-        `👀 **観戦・待機枠 (次戦確定出場)**: ${benchNames}`;
+        `👀 **待機枠 (次戦確定出場)**: ${benchNames}`;
 
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -327,11 +327,11 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
         <div>
           <h2 className="text-xl font-black text-foreground flex items-center gap-2">
             <Shuffle className="w-5 h-5 text-primary-600" />
-            <span>🔄 10人以上 お祭り・ARAM公平ローテーション ＆ 観戦シャッフル</span>
+            <span>🔄 10人以上 お祭り・ARAM公平ローテーション ＆ 待機シャッフル</span>
           </h2>
           <p className="text-xs sm:text-sm text-muted mt-1 leading-relaxed">
-            大人数が集まった時に、毎試合自動で観戦者をスタメン交代させながら全員が均等にプレイできます。
-            <strong className="text-primary-700"> 観戦したメンバーは次の試合で100%スタメン出場します。</strong>
+            大人数が集まった時に、毎試合自動で待機者をスタメン交代させながら全員が均等にプレイできます。
+            <strong className="text-primary-700"> 待機したメンバーは次の試合で100%スタメン出場します。</strong>
           </p>
         </div>
 
@@ -448,7 +448,7 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
                 <span className="text-danger-400 font-bold">⚠️ 10人以上選択してください（あと {10 - selectedIds.length}人）</span>
               ) : (
                 <span className="text-success-400 font-bold">
-                  ✨ {selectedIds.length}人選択中（スタメン10人 ＋ 観戦待機 {selectedIds.length - 10}人）
+                  ✨ {selectedIds.length}人選択中（スタメン10人 ＋ 待機 {selectedIds.length - 10}人）
                 </span>
               )}
             </div>
@@ -514,7 +514,7 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
               <div>
                 <h3 className="text-base font-black text-foreground">第 {roundNumber} 試合</h3>
                 <p className="text-xs text-muted">
-                  総参加者: {rotationPool.length}名 (スタメン10名 / 観戦{currentRound.benchedPlayers.length}名)
+                  総参加者: {rotationPool.length}名 (スタメン10名 / 待機{currentRound.benchedPlayers.length}名)
                 </p>
               </div>
             </div>
@@ -666,13 +666,13 @@ export default function AramRotationPanel({ availablePlayers, isAdmin = false }:
             </div>
           </div>
 
-          {/* 観戦・待機枠 */}
+          {/* 待機枠 */}
           {currentRound.benchedPlayers.length > 0 && (
             <div className="bg-primary-50/70 border border-primary-edge-soft rounded-2xl p-5 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-primary-edge-soft">
                 <span className="text-xs font-black text-primary-800 uppercase tracking-wider flex items-center gap-2">
                   <Eye className="w-4 h-4 text-primary-700" />
-                  <span>👀 観戦・待機枠 ({currentRound.benchedPlayers.length}名)</span>
+                  <span>👀 待機枠 ({currentRound.benchedPlayers.length}名)</span>
                 </span>
                 <span className="text-[11px] text-primary-900 font-bold bg-primary-200/60 px-2 py-0.5 rounded border border-primary-edge">
                   次戦 100% スタメン確定出場

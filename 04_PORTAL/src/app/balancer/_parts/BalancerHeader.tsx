@@ -272,7 +272,7 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
             {spectatorCount > 0 && (
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-primary-edge-soft bg-primary-100 text-primary-700 font-bold text-sm">
                 <span className="w-2 h-2 rounded-full bg-primary-400"></span>
-                <span className="text-xs">観戦</span>
+                <span className="text-xs">見学</span>
                 <span className="text-xl font-black text-primary-700">{spectatorCount}</span>
                 <span className="text-xs opacity-60">人</span>
               </div>

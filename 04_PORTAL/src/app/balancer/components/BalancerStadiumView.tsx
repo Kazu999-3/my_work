@@ -22,6 +22,8 @@ interface BalancerStadiumViewProps {
   currentUserName?: string;
   onOpenAdminModal?: () => void;
   isAdmin?: boolean;
+  // 見学固定かどうかを判定して「見学／待機」を出し分けるための参加者リスト
+  players?: Array<{ name: string; is_spectator_fixed?: boolean }>;
 }
 
 export default function BalancerStadiumView({
@@ -29,6 +31,7 @@ export default function BalancerStadiumView({
   currentUserName,
   onOpenAdminModal,
   isAdmin,
+  players,
 }: BalancerStadiumViewProps) {
   const [briefingOpen, setBriefingOpen] = useState(true);
   const briefing: TacticalBriefing | null = useMemo(() => generatePreMatchBriefing(result), [result]);
@@ -310,22 +313,29 @@ export default function BalancerStadiumView({
         })}
       </div>
 
-      {/* 待機・観戦者 (Spectators) */}
+      {/* 見学・待機者 (Spectators: 見学固定＋出場希望で枠外の待機) */}
       {spectators.length > 0 && (
         <div className="pt-2 border-t border-stone-800 flex items-center justify-between flex-wrap gap-2 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-faint font-bold flex items-center gap-1">
               <Users size={13} className="text-faint" />
-              <span>待機・観戦 ({spectators.length}人):</span>
+              <span>見学・待機 ({spectators.length}人):</span>
             </span>
-            {spectators.map((s: any, idx: number) => (
-              <span key={idx} className="bg-stone-800 text-faint px-2 py-0.5 rounded-lg text-[11px] font-bold border border-stone-700">
-                {typeof s === 'string' ? s : s.name}
-              </span>
-            ))}
+            {spectators.map((s: any, idx: number) => {
+              const specName = typeof s === 'string' ? s : s.name;
+              const isSpectatorFixed = players?.find((p) => p.name === specName)?.is_spectator_fixed;
+              return (
+                <span key={idx} className="bg-stone-800 text-faint px-2 py-0.5 rounded-lg text-[11px] font-bold border border-stone-700">
+                  {specName}
+                  {players && (
+                    <span className="ml-1 text-[10px] text-stone-400">{isSpectatorFixed ? '（見学）' : '（待機）'}</span>
+                  )}
+                </span>
+              );
+            })}
           </div>
           <span className="text-[10px] text-primary-400 font-bold">
-            ※次戦優先選出Pity付与中
+            ※待機（出場希望で枠外）の人は次戦優先選出の対象です
           </span>
         </div>
       )}

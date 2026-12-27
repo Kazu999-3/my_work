@@ -27,6 +27,7 @@ import {
   Gift,
   Check,
   History,
+  FileEdit,
   Library,
   Download,
   Inbox,
@@ -34,6 +35,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import PushOptIn from './PushOptIn';
+import { toast } from './Toaster';
 import ThemeToggle from './ThemeToggle';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 
@@ -67,15 +69,14 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
             colors: ['#f59e0b', '#10b981', '#3b82f6', '#ec4899']
           });
         } catch {}
-        if (data.message) {
-          alert(data.message);
-        }
+        // 結果はalertではなく画面内トーストで知らせる（受取後はボタンも「受取済」に変わる）
+        toast.success(data.message || '🎁 デイリー受取が完了しました！');
         refreshUser();
       } else {
-        alert(data.error || '受取に失敗しました');
+        toast.error(data.error || 'デイリー受取に失敗しました');
       }
     } catch {
-      alert('通信エラーが発生しました');
+      toast.error('通信エラーが発生しました。時間をおいて再度お試しください');
     } finally {
       setClaiming(false);
     }
@@ -128,12 +129,12 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
               type="button"
               onClick={handleQuickDailyClaim}
               disabled={claiming}
-              className="px-2 py-1 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-stone-950 font-black text-[10px] rounded-xl shadow-xs transition-all animate-pulse flex items-center gap-1 cursor-pointer shrink-0 border border-primary-edge"
+              className="px-2 py-1 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-stone-950 font-black text-[10px] rounded-xl shadow-xs transition-all animate-pulse flex items-center gap-1 cursor-pointer shrink-0 border border-primary-edge whitespace-nowrap"
               title="本日のデイリーおみくじを受け取る（抽選100〜300コイン、ラッキーデー7・17・27日は2倍／カジノ・カルテと同じ1日1回枠）"
               aria-label="本日のデイリーおみくじを受け取る（抽選100〜300コイン、カジノ・カルテと同じ1日1回枠）"
             >
               <Gift size={12} className="shrink-0" />
-              <span>{claiming ? '...' : '100〜300'}</span>
+              <span>{claiming ? '受取中…' : 'デイリー受取'}</span>
             </button>
           )
         )}
@@ -229,8 +230,9 @@ const MENU_GROUPS: { key: Exclude<MenuGroupKey, 'main'>; title: string }[] = [
 const GENERAL_MENU_ITEMS: MenuItem[] = [
   { id: 'home', label: 'ホーム', shortLabel: 'ホーム', icon: Home, href: '/', color: 'text-primary-500', activeBg: 'bg-primary-500/15', group: 'main' },
   { id: 'mypage', label: 'マイページ', shortLabel: 'マイページ', icon: Users, href: '/mypage', color: 'text-primary-500', activeBg: 'bg-primary-500/15', group: 'main' },
-  // カスタムで遊ぶ（画面の上でも「チーム分け／過去の試合／お祭りピック」を切り替えられる: CustomSubNav）
+  // カスタムで遊ぶ（画面の上でも「チーム分け／試合記録／過去の試合／お祭りピック」を切り替えられる: CustomSubNav と同じ4項目・同じ名前）
   { id: 'balancer', label: 'チーム分け', shortLabel: 'チーム分け', icon: Swords, href: '/balancer', color: 'text-danger-600', activeBg: 'bg-danger-500/15', group: 'play' },
+  { id: 'balancer-record', label: '試合記録', shortLabel: '試合記録', icon: FileEdit, href: '/balancer/record', color: 'text-primary-600', activeBg: 'bg-primary-500/15', group: 'play' },
   { id: 'history', label: '過去の試合', shortLabel: '過去の試合', icon: History, href: '/history', color: 'text-success-600', activeBg: 'bg-success-500/15', group: 'play' },
   { id: 'festival-pick', label: 'お祭りピック', shortLabel: 'お祭りピック', icon: Sparkles, href: '/festival/pick', color: 'text-amber-500', activeBg: 'bg-amber-500/15', group: 'play' },
   // みんなの記録
@@ -249,6 +251,9 @@ const ADMIN_EXTRA_ITEMS: MenuItem[] = [
 ];
 
 function isItemActive(item: MenuItem, pathname: string): boolean {
+  // チーム分け(/balancer)は完全一致のみ。前方一致だと試合記録(/balancer/record)でも
+  // 「チーム分け」が現在地表示になり、CustomSubNav の「試合記録」と食い違う
+  if (item.id === 'balancer') return pathname === '/balancer';
   if (pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))) return true;
   if (item.id === 'mypage' && pathname.startsWith('/player/')) return true;
   return (item.activePrefixes || []).some((p) => pathname.startsWith(p));
@@ -256,7 +261,7 @@ function isItemActive(item: MenuItem, pathname: string): boolean {
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { user, loading: userLoading } = useCurrentUser();
+  const { user, loading: userLoading, loginWithDiscord } = useCurrentUser();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState(false);
   const [adminChecked, setAdminChecked] = useState(false);
@@ -389,13 +394,20 @@ export default function Sidebar() {
     ...(adminChecked && isAdminUser ? [{ title: '管理者', items: ADMIN_EXTRA_ITEMS }] : []),
   ];
 
-  // スマホ用ボトムバー（2026-10-20 ユーザー判断: ホーム／カスタム／教えて先輩／マイページ／メニュー）
+  // スマホ用ボトムバー（ホーム／チーム分け／教えて先輩／マイページ／メニュー）。
+  // 名前と現在地表示はメニュー（GENERAL_MENU_ITEMS）にそろえる: 遷移先 /balancer は「チーム分け」。
+  // 過去の試合・お祭りピック・試合記録ではここを光らせず、下の「メニュー」側を現在地表示にする
   const mobileBottomBarItems: MenuItem[] = [
     { id: 'home', label: 'ホーム', shortLabel: 'ホーム', icon: Home, href: '/', color: 'text-primary-500', activeBg: 'bg-primary-500/15', group: 'main' },
-    { id: 'custom', label: 'カスタム', shortLabel: 'カスタム', icon: Swords, href: '/balancer', color: 'text-danger-600', activeBg: 'bg-danger-500/15', group: 'play', activePrefixes: ['/history', '/festival'] },
+    { id: 'balancer', label: 'チーム分け', shortLabel: 'チーム分け', icon: Swords, href: '/balancer', color: 'text-danger-600', activeBg: 'bg-danger-500/15', group: 'play' },
     { id: 'mentorship', label: '教えて先輩', shortLabel: '教えて先輩', icon: HeartHandshake, href: '/mentorship', color: 'text-success-500', activeBg: 'bg-success-500/15', group: 'social' },
     { id: 'mypage', label: 'マイページ', shortLabel: 'マイページ', icon: Users, href: '/mypage', color: 'text-primary-500', activeBg: 'bg-primary-500/15', group: 'main' },
   ];
+
+  // 下部バーに無い画面（試合記録・過去の試合・カジノ等）にいる時は「メニュー」を現在地表示にする
+  const mobileMenuActive = [...GENERAL_MENU_ITEMS, ...(adminChecked && isAdminUser ? ADMIN_EXTRA_ITEMS : [])]
+    .filter((i) => !mobileBottomBarItems.some((b) => b.id === i.id))
+    .some((i) => isItemActive(i, pathname));
 
   return (
     <>
@@ -494,6 +506,25 @@ export default function Sidebar() {
           const Icon = item.icon;
           const isActive = isItemActive(item, pathname);
           const isMentorship = item.id === 'mentorship';
+          // 未ログイン時はマイページ枠を「ログイン」に差し替える（ログイン導線がメニュー内だけだと気づけないため）。
+          // 未ログインでマイページを開いても「ログインが必要です」になるだけなので、直接ログインへつなぐ
+          if (item.id === 'mypage' && !userLoading && !user) {
+            return (
+              <button
+                key="login"
+                type="button"
+                onClick={() => loginWithDiscord()}
+                aria-label="Discordでログイン"
+                title="Discordアカウントでログイン"
+                className="flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all duration-150 touch-manipulation select-none text-[#5865F2] font-black active:bg-black/5 dark:active:bg-surface/5"
+              >
+                <div className="relative p-1 rounded-xl bg-[#5865F2]/15">
+                  <LogIn size={20} className="text-[#5865F2]" />
+                </div>
+                <span className="text-[11px] tracking-tight mt-0.5 leading-none whitespace-nowrap">ログイン</span>
+              </button>
+            );
+          }
           return (
             <Link
               key={item.id}
@@ -512,7 +543,7 @@ export default function Sidebar() {
                   </span>
                 )}
               </div>
-              <span className="text-[11px] tracking-tight mt-0.5 leading-none">{item.shortLabel || item.label}</span>
+              <span className="text-[11px] tracking-tight mt-0.5 leading-none whitespace-nowrap">{item.shortLabel || item.label}</span>
             </Link>
           );
         })}
@@ -521,12 +552,15 @@ export default function Sidebar() {
         <button
           type="button"
           onClick={() => setShowMobileDrawer(true)}
-          className="flex flex-col items-center justify-center flex-1 py-1 rounded-xl text-muted-strong active:bg-black/5 dark:active:bg-surface/5 font-medium touch-manipulation select-none"
+          aria-current={mobileMenuActive ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl active:bg-black/5 dark:active:bg-surface/5 touch-manipulation select-none ${
+            mobileMenuActive ? 'text-primary-600 font-black scale-105' : 'text-muted-strong font-medium'
+          }`}
         >
-          <div className="p-1 rounded-xl">
-            <MenuIcon size={20} className="text-faint" />
+          <div className={`p-1 rounded-xl transition-colors ${mobileMenuActive ? 'bg-primary-500/15' : ''}`}>
+            <MenuIcon size={20} className={mobileMenuActive ? 'text-primary-600' : 'text-faint'} />
           </div>
-          <span className="text-[10px] tracking-tight mt-0.5 leading-none">メニュー</span>
+          <span className="text-[11px] tracking-tight mt-0.5 leading-none whitespace-nowrap">メニュー</span>
         </button>
       </nav>
 

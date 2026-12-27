@@ -61,8 +61,7 @@ export function LaneMatchupRow({
         onDragOver={(e) => handleDragOver(e, bKey)}
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDropPlayer(e, 'teamBlue', role)}
-        onClick={() => { if (pB?.name) handleSelectSwapPlayer('teamBlue', role, pB.name); }}
-        className={`md:col-span-5 flex flex-wrap items-center gap-2 p-2 rounded-xl border transition cursor-pointer select-none ${
+        className={`md:col-span-5 flex flex-wrap items-center gap-2 p-2 rounded-xl border transition select-none ${
           dragOverSlot === bKey
             ? 'border-secondary-edge-strong bg-secondary-100 border-dashed'
             : 'bg-secondary-50 dark:bg-secondary-950/20 border-secondary-edge-soft hover:bg-secondary-100 dark:hover:bg-secondary-900/30'
@@ -78,12 +77,13 @@ export function LaneMatchupRow({
               e.stopPropagation();
               handleSelectSwapPlayer('teamBlue', role, pB.name);
             }}
-            className={`p-1 rounded transition-colors text-xs font-black shrink-0 ${
+            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg transition-colors text-sm font-black shrink-0 cursor-pointer ${
               swapSource?.name === pB.name
                 ? 'bg-primary-500 text-black'
                 : 'text-secondary-700 hover:text-foreground hover:bg-secondary-200'
             }`}
-            title="タップして入れ替え"
+            title={swapSource?.name === pB.name ? '入れ替えの選択を解除' : swapSource ? `${swapSource.name} さんと入れ替える` : '入れ替え相手を選ぶ'}
+            aria-label={swapSource?.name === pB.name ? `${pB.name} さんの入れ替え選択を解除` : swapSource ? `${swapSource.name} さんと ${pB.name} さんを入れ替える` : `${pB.name} さんを入れ替え相手に選ぶ`}
           >
             ⇄
           </button>
@@ -161,8 +161,7 @@ export function LaneMatchupRow({
         onDragOver={(e) => handleDragOver(e, rKey)}
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDropPlayer(e, 'teamRed', role)}
-        onClick={() => { if (pR?.name) handleSelectSwapPlayer('teamRed', role, pR.name); }}
-        className={`md:col-span-5 flex flex-wrap items-center gap-2 p-2 rounded-xl border transition cursor-pointer select-none ${
+        className={`md:col-span-5 flex flex-wrap items-center gap-2 p-2 rounded-xl border transition select-none ${
           dragOverSlot === rKey
             ? 'border-danger-edge-strong bg-danger-100 border-dashed'
             : 'bg-danger-50 dark:bg-danger-950/20 border-danger-edge-soft hover:bg-danger-100 dark:hover:bg-danger-900/30'
@@ -217,12 +216,13 @@ export function LaneMatchupRow({
               e.stopPropagation();
               handleSelectSwapPlayer('teamRed', role, pR.name);
             }}
-            className={`p-1 rounded transition-colors text-xs font-black shrink-0 ${
+            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg transition-colors text-sm font-black shrink-0 cursor-pointer ${
               swapSource?.name === pR.name
                 ? 'bg-primary-500 text-black'
                 : 'text-danger-700 hover:text-foreground hover:bg-danger-200'
             }`}
-            title="タップして入れ替え"
+            title={swapSource?.name === pR.name ? '入れ替えの選択を解除' : swapSource ? `${swapSource.name} さんと入れ替える` : '入れ替え相手を選ぶ'}
+            aria-label={swapSource?.name === pR.name ? `${pR.name} さんの入れ替え選択を解除` : swapSource ? `${swapSource.name} さんと ${pR.name} さんを入れ替える` : `${pR.name} さんを入れ替え相手に選ぶ`}
           >
             ⇄
           </button>

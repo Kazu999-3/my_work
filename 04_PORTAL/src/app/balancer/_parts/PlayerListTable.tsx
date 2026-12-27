@@ -53,7 +53,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
     });
   };
 
-  // 詳細設定（第2希望・NG 1/2・希望の強さ・格上挑戦・レーン別MMR）。
+  // 詳細設定（第2希望・NG 1/2・希望の強さ・格上対面OK・レーン別MMR）。
   // デスクトップ表の展開行と1024px未満カード表示の展開で、同じ項目・同じ保存経路
   // （handleInputChange）を共有する。
   const renderDetailSettings = (p: any) => {
@@ -126,15 +126,15 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
             </select>
           </div>
 
-          {/* 格上対面挑戦 */}
-          <label className="flex items-center gap-1.5 bg-surface border border-border rounded px-2.5 py-1 min-h-[44px] cursor-pointer hover:bg-surface-hover transition shadow-2xs" title="格上との対面: チェックあり=⚔️挑戦したい（MMR差200以上の相手ともレーンで当たってよい）/ なし=🛡️守ってほしい">
+          {/* 格上対面OK */}
+          <label className="flex items-center gap-1.5 bg-surface border border-border rounded px-2.5 py-1 min-h-[44px] cursor-pointer hover:bg-surface-hover transition shadow-2xs" title="格上対面: チェックあり=⚔️挑戦したい（MMR差200以上の相手ともレーンで当たってよい）/ なし=🛡️守ってほしい">
             <input
               type="checkbox"
               checked={!!p.allow_higher}
               onChange={e => handleInputChange(p.id, 'allow_higher', e.target.checked)}
               className="w-3.5 h-3.5 rounded border-border bg-surface text-danger-700 focus:ring-danger-500/50 cursor-pointer"
             />
-            <span className="text-[11px] font-bold text-foreground-soft">⚔️ 格上挑戦</span>
+            <span className="text-[11px] font-bold text-foreground-soft">⚔️ 格上対面OK</span>
           </label>
         </div>
 
@@ -284,10 +284,10 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
 
           {/* 表操作のミニ注記 */}
           <div className="px-3 md:px-4 py-2 bg-surface-subtle/70 border-b border-border text-[11px] text-muted flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-foreground-soft">💡 各行の「設定 ▼」で第2希望・NG・格上挑戦・全レーンMMRを展開できます</span>
+            <span className="font-bold text-foreground-soft">💡 各行の「設定 ▼」で第2希望・NG・格上対面OK・全レーンMMRを展開できます</span>
             <div className="flex items-center gap-3">
               <span>🔒 <strong>希望の強さ:</strong> 管理者のみ変更可</span>
-              <span>⚔️ <strong>格上挑戦:</strong> MMR差200以上対面許可</span>
+              <span>⚔️ <strong>格上対面OK:</strong> MMR差200以上対面許可</span>
             </div>
           </div>
 
@@ -316,7 +316,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                   const curGroup = getGroup(p);
                   const prevGroup = idx > 0 ? getGroup(filteredPlayers[idx - 1]) : -1;
                   const isBoundary = idx > 0 && curGroup !== prevGroup;
-                  const groupLabelMap: Record<number,string> = { 0:'👑 固定メンバー', 2:'👁 観戦固定', 3:'⚫ 不参加' };
+                  const groupLabelMap: Record<number,string> = { 0:'👑 固定メンバー', 2:'👁 見学固定', 3:'⚫ 不参加' };
                   const groupColorMap: Record<number,string> = { 0:'text-primary-700 bg-primary-100', 2:'text-primary-700 bg-primary-100', 3:'text-muted-strong bg-black/[0.03]' };
                   return (
                     <Fragment key={`balancer-row-${p.id}`}>
@@ -511,7 +511,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                                 )}
                                 {p.allow_higher && (
                                   <span className="text-[9px] font-bold px-1 py-0.2 rounded bg-surface-subtle border border-border whitespace-nowrap" title="同じ試合での格上対面もOK">
-                                    ⚔️対面OK
+                                    ⚔️格上対面OK
                                   </span>
                                 )}
                               </div>
@@ -527,7 +527,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                                   ? 'bg-primary-100 border-primary-edge text-primary-800'
                                   : 'bg-surface-subtle hover:bg-surface-hover border-border text-muted-strong hover:text-foreground'
                               }`}
-                              title={isExpanded ? '詳細設定を閉じる' : '詳細設定（第2希望・NG・格上挑戦など）を開く'}
+                              title={isExpanded ? '詳細設定を閉じる' : '詳細設定（第2希望・NG・格上対面OKなど）を開く'}
                             >
                               <span>設定</span>
                               {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -580,7 +580,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
               const curGroup = getGroup(p);
               const prevGroup = idx > 0 ? getGroup(filteredPlayers[idx - 1]) : -1;
               const isBoundary = idx > 0 && curGroup !== prevGroup;
-              const groupLabelMap: Record<number,string> = { 0:'👑 固定メンバー', 2:'👁 観戦固定', 3:'⚫ 不参加' };
+              const groupLabelMap: Record<number,string> = { 0:'👑 固定メンバー', 2:'👁 見学固定', 3:'⚫ 不参加' };
               const groupBgMap: Record<number,string> = { 0:'bg-primary-100 text-primary-700', 2:'bg-primary-100 text-primary-700', 3:'bg-surface-subtle text-muted-strong' };
               const isExpanded = expandedPlayerIds.has(p.id);
               const repMmr = p.mmr || 1200;
@@ -634,9 +634,9 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                           );
                         })()}
                         <span className={`text-xs font-semibold ${getColorFromRankName(p.highest_rank)}`}>{p.highest_rank && p.highest_rank !== 'UNRANKED' ? p.highest_rank.split(' ')[0] : 'ランクなし'}</span>
-                        {/* 格上との対面OKの人だけ印を付ける（保護ありが大多数のため。2026-10-17） */}
+                        {/* 格上対面OKの人だけ印を付ける（保護ありが大多数のため。2026-10-17） */}
                         {p.allow_higher && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded border bg-danger-100 text-danger-700 border-danger-edge-soft" title="格上との対面: ⚔️挑戦したい（保護なし）">⚔️挑戦</span>
+                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded border bg-danger-100 text-danger-700 border-danger-edge-soft" title="格上対面OK（🛡️保護なし）">⚔️格上対面OK</span>
                         )}
                         
                         {/* MMR ＆ KTMランクバッジ */}
@@ -688,7 +688,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                               ? 'bg-primary-100 border-primary-edge text-primary-800'
                               : 'bg-surface-subtle hover:bg-surface-hover border-border text-muted-strong hover:text-foreground'
                           }`}
-                          title={isExpanded ? '詳細設定を閉じる' : '詳細設定（第2希望・NG・格上挑戦など）を開く'}
+                          title={isExpanded ? '詳細設定を閉じる' : '詳細設定（第2希望・NG・格上対面OKなど）を開く'}
                         >
                           <span>設定</span>
                           {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}

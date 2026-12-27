@@ -491,13 +491,14 @@ function CustomRecordPageContent() {
         <div className="bg-surface border border-border rounded-xl p-6 shadow-2xl">
           {message.text && (
             <div
+              role={message.type === 'error' ? 'alert' : undefined}
               className={`mb-6 p-4 rounded-lg text-sm font-bold border ${
                 message.type === 'success'
                   ? 'bg-success-100 text-success-700 border-success-edge-soft'
-                  : 'bg-primary-100 border-primary-edge-soft text-primary-700'
+                  : 'bg-danger-100 border-danger-edge text-danger-700 dark:bg-danger-950/40 dark:text-danger-300'
               }`}
             >
-              {message.text}
+              {message.type === 'error' ? `⚠️ ${message.text}` : message.text}
             </div>
           )}
 

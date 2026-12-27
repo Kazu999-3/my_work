@@ -41,7 +41,7 @@ export default function GapDiagnosisPanel({ handicapIds, handleInputChange, togg
                     <button
                       onClick={() => handleInputChange(p.id, 'is_spectator_fixed', true)}
                       className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-primary-100 text-primary-700 border border-primary-edge-soft hover:bg-primary-100">
-                      観戦に回す
+                      見学に回す
                     </button>
                     <button
                       onClick={() => toggleHandicap(p.id)}
@@ -53,7 +53,7 @@ export default function GapDiagnosisPanel({ handicapIds, handleInputChange, togg
               ))}
             </div>
             <p className="text-[10px] text-muted-strong">
-              観戦に回した人は待機優先度 (Pity) が溜まり次回は優先出場します。ハンデ参加は<strong className="text-primary-700">チーム分けの計算上のみMMRを{HANDICAP_MMR_PENALTY}下げて</strong>格差を緩和します（実際のMMR・戦績は変わりません）。結果とDiscord通知にも🎗️で明示されます。
+              「見学に回す」と今回は出場しません（見学固定のため待機優先度は付きません。待機優先度が付くのは、出場希望で10人枠に入れなかった「待機」の人です）。ハンデ参加は<strong className="text-primary-700">チーム分けの計算上のみMMRを{HANDICAP_MMR_PENALTY}下げて</strong>格差を緩和します（実際のMMR・戦績は変わりません）。結果とDiscord通知にも🎗️で明示されます。
             </p>
           </div>
   );

@@ -27,6 +27,8 @@ export default function SynergyPanel() {
   const [minGames, setMinGames] = useState(2); // デフォルト2戦以上（1戦のみの偶然100%排除）
   const [displayLimit, setDisplayLimit] = useState(24);
   const [filterPlayer, setFilterPlayer] = useState<string>('ALL');
+  // 並び替え（順位表タブの「勝率順／試合数順」ボタンと同じ仕組み）
+  const [sortMetric, setSortMetric] = useState<'winRate' | 'games'>('winRate');
   
   // シミュレーター用ステート
   const [simPlayer1, setSimPlayer1] = useState('');
@@ -83,8 +85,10 @@ export default function SynergyPanel() {
         if (filterPlayer !== 'ALL' && a.p1 !== filterPlayer && a.p2 !== filterPlayer) return false;
         return true;
       })
-      .sort((a, b) => b.winRate === a.winRate ? b.games - a.games : b.winRate - a.winRate);
-  }, [allyStats, minGames, filterPlayer]);
+      .sort((a, b) => sortMetric === 'games'
+        ? (b.games === a.games ? b.winRate - a.winRate : b.games - a.games)
+        : (b.winRate === a.winRate ? b.games - a.games : b.winRate - a.winRate));
+  }, [allyStats, minGames, filterPlayer, sortMetric]);
 
   const simResult = useMemo(() => {
     if (!simPlayer1 || !simPlayer2 || simPlayer1 === simPlayer2) return null;
@@ -147,8 +151,29 @@ export default function SynergyPanel() {
           )}
         </div>
 
-        <div className="text-xs text-muted-strong font-mono self-end sm:self-auto">
-          全 {filteredBestAlly.length} 組中 {Math.min(displayLimit, filteredBestAlly.length)} 組表示
+        <div className="flex flex-wrap items-center gap-3">
+          {/* 並び替え切替 */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-muted">ソート:</span>
+            {(['winRate', 'games'] as const).map((metric) => (
+              <button
+                key={metric}
+                type="button"
+                aria-pressed={sortMetric === metric}
+                onClick={() => setSortMetric(metric)}
+                className={`px-3 py-1 rounded-xl text-xs font-black transition cursor-pointer ${
+                  sortMetric === metric
+                    ? 'bg-stone-800 text-white dark:bg-primary-600'
+                    : 'bg-surface-subtle hover:bg-surface-hover text-muted'
+                }`}
+              >
+                {metric === 'winRate' ? '勝率順' : '試合数順'}
+              </button>
+            ))}
+          </div>
+          <div className="text-xs text-muted-strong font-mono">
+            全 {filteredBestAlly.length} 組中 {Math.min(displayLimit, filteredBestAlly.length)} 組表示
+          </div>
         </div>
       </div>
 
@@ -156,8 +181,11 @@ export default function SynergyPanel() {
       <div className="bg-surface rounded-3xl p-6 border border-border shadow-xs space-y-4">
         <h3 className="text-base font-black text-foreground flex items-center gap-2">
           <Crown className="w-5 h-5 text-primary-500" />
-          最強デュオ相性ランキング (勝率順)
+          最強デュオ相性ランキング ({sortMetric === 'games' ? '試合数順' : '勝率順'})
         </h3>
+        <p className="text-[11px] text-muted font-medium">
+          ※同じチーム（味方同士）で組んだ試合だけを集計しています。対戦相手として当たった試合は含みません。勝率は味方同士で組んだ試合の勝率です。
+        </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {filteredBestAlly.slice(0, displayLimit).map((item, idx) => {
@@ -182,7 +210,7 @@ export default function SynergyPanel() {
                       <Link href={`/player/${encodeURIComponent(item.p2)}`} className="hover:underline hover:text-primary-700" title={`${item.p2} の選手カルテを見る`}>{item.p2}</Link>
                     </div>
                     <div className="text-[10px] text-muted-strong font-medium">
-                      {item.games}戦 {item.wins}勝
+                      味方として{item.games}戦 {item.wins}勝
                     </div>
                   </div>
                 </div>

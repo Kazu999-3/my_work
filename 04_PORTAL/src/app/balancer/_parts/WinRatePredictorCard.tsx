@@ -23,12 +23,25 @@ export function WinRatePredictorCard({ balanceResult }: WinRatePredictorCardProp
   const redMmr = Number(balanceResult.teamRedMMR ?? balanceResult.redMmr ?? Math.round(redAvg * teamRed.length));
   const mmrDiff = Math.abs(blueMmr - redMmr);
   const isCloseMatch = mmrDiff <= 50;
+  // 接戦度（100点満点）: 既存の品質統計（useBalancerAdminStats）と同じ計算式。
+  // 予測勝率50%で100点、0%/100%で0点。判定ロジック・数値は変更しない。
+  const closenessScore = Math.round(100 - Math.abs(pBlue - 0.5) * 200);
 
   return (
     <div className="p-4 rounded-2xl border border-border bg-surface shadow-xs">
       <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
           <span className="text-xs font-black text-foreground">🔮 実力予測 (Elo) ＆ 接戦度診断（90点以上で接戦目安）</span>
+          <span
+            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+              closenessScore >= 90
+                ? 'bg-success-100 text-success-800 border-success-edge'
+                : 'bg-surface-subtle text-foreground-subtle border-border'
+            }`}
+            title="接戦度は100点満点です。予測勝率が50%に近いほど高くなります（90点以上が接戦の目安）"
+          >
+            接戦度: {closenessScore}点 / 100点
+          </span>
           {isCloseMatch ? (
             <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-success-100 text-success-800 border border-success-edge">
               🔥 超接戦（名勝負の予感！）

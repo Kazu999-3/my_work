@@ -92,14 +92,14 @@ export function useResultSwap({ balanceResult, setBalanceResult, setProposals, s
         {(!currentPlayerName) && <option value="" className="text-foreground">選択</option>}
         {balanceResult && (
           <>
-            <optgroup label="Blue Team" className="text-foreground font-bold bg-secondary-100">
+            <optgroup label="青チーム（BLUE）" className="text-foreground font-bold bg-secondary-100">
               {balanceResult.teamBlue.map((p:any) => (
                 <option key={`blue-${p.name}`} value={p.name} className="text-foreground bg-surface">
                   {p.name}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Red Team" className="text-foreground font-bold bg-danger-100">
+            <optgroup label="赤チーム（RED）" className="text-foreground font-bold bg-danger-100">
               {balanceResult.teamRed.map((p:any) => (
                 <option key={`red-${p.name}`} value={p.name} className="text-foreground bg-surface">
                   {p.name}
@@ -107,7 +107,7 @@ export function useResultSwap({ balanceResult, setBalanceResult, setProposals, s
               ))}
             </optgroup>
             {balanceResult.spectators && balanceResult.spectators.length > 0 && (
-              <optgroup label="Spectators" className="text-foreground font-bold bg-surface-hover">
+              <optgroup label="見学・待機メンバー" className="text-foreground font-bold bg-surface-hover">
                 {balanceResult.spectators.map((name:string) => (
                   <option key={`spec-${name}`} value={name} className="text-foreground bg-surface">
                     {name}

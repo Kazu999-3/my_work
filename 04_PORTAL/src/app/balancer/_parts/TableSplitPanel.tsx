@@ -14,10 +14,13 @@ export default function TableSplitPanel({
   selectedTable,
   setSelectedTable,
   tableSplit,
+  readOnly = false,
 }: {
   selectedTable: TableSplit | null;
   setSelectedTable: React.Dispatch<React.SetStateAction<TableSplit | null>>;
   tableSplit: TierBandSplitResult;
+  /** 一般ユーザー向けの閲覧専用表示（帯の選択操作は出さない） */
+  readOnly?: boolean;
 }) {
   const promotedSet = new Set(tableSplit.promotedIds);
   const supportSet = new Set(tableSplit.downwardSupportIds);
@@ -55,6 +58,11 @@ export default function TableSplitPanel({
             <span className="text-sm font-black text-primary-700">
               🏟️ 帯分けロビー編成（参加 {tableSplit.total}人 / 代表MMR {TIER_BAND_THRESHOLD}基準）
             </span>
+            {readOnly && (
+              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-surface-subtle text-foreground-subtle border border-border">
+                閲覧専用
+              </span>
+            )}
             <span className="text-[10px] text-muted-strong">
               上位帯不足時は上の帯OK優先で繰り上げ ／ 中初級帯への上位補充はオフレーン制限
             </span>
@@ -63,7 +71,7 @@ export default function TableSplitPanel({
             {tableSplit.reasonText}
           </div>
         </div>
-        {selectedTable && (
+        {!readOnly && selectedTable && (
           <button
             type="button"
             onClick={() => setSelectedTable(null)}
@@ -125,6 +133,7 @@ export default function TableSplitPanel({
                   )}
                 </div>
 
+                {!readOnly && (
                 <button
                   type="button"
                   disabled={!canSelect}
@@ -139,6 +148,7 @@ export default function TableSplitPanel({
                 >
                   {isSelected ? "選択中 ✓" : canSelect ? "この帯を選ぶ" : "10人未満"}
                 </button>
+                )}
               </div>
 
               <div className="text-[10px] text-faint space-y-0.5 max-h-44 overflow-y-auto">

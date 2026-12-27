@@ -32,6 +32,9 @@ export const BalancerBo3Manager = memo(function BalancerBo3Manager({
 }: BalancerBo3ManagerProps) {
   if (!bo3State) return null;
 
+  const currentGameRecord = bo3State.history.find((h) => h.game === bo3State.gameNumber);
+  const currentGameRecorded = Boolean(currentGameRecord);
+
 
   return (
     <div className="p-4 rounded-2xl bg-gradient-to-r from-primary-50 via-primary-50 to-primary-50 border-2 border-primary-edge shadow-md space-y-3">
@@ -61,11 +64,16 @@ export const BalancerBo3Manager = memo(function BalancerBo3Manager({
         </button>
       </div>
 
+      <p className="text-[11px] font-bold text-muted-strong leading-relaxed break-words">
+        ※ 勝利ボタンは画面上の進行メモです。MMRは更新されません（MMRの更新は「試合結果を記録」で行います）。
+        進行はこの端末のブラウザに保存され、ページを再読み込みしても残ります。「BO3を終了」で消えます。
+      </p>
+
       {/* チーム別スコア比較 */}
       <div className="grid grid-cols-2 gap-3 bg-surface p-3 rounded-xl border border-primary-edge-soft">
         {/* BLUEチーム */}
-        <div className="text-center space-y-1">
-          <span className="text-[11px] font-extrabold text-secondary-700 block">
+        <div className="text-center space-y-1 min-w-0">
+          <span className="text-[11px] font-extrabold text-secondary-700 block break-words">
             🔵 BLUE: {bo3State.team1IsCurrentlyBlue ? bo3State.team1Name : bo3State.team2Name}
           </span>
           <div className="flex items-center justify-center gap-1.5 text-lg font-black">
@@ -79,7 +87,8 @@ export const BalancerBo3Manager = memo(function BalancerBo3Manager({
             <button
               type="button"
               onClick={() => onRecordBo3Win('BLUE')}
-              className="mt-1 px-2.5 py-1 rounded-lg bg-secondary-100 hover:bg-secondary-200 text-secondary-900 font-bold text-[11px] border border-secondary-edge transition cursor-pointer"
+              disabled={currentGameRecorded}
+              className="mt-1 px-2.5 py-1 min-h-[44px] max-w-full whitespace-normal break-words rounded-lg bg-secondary-100 hover:bg-secondary-200 disabled:opacity-50 disabled:cursor-not-allowed text-secondary-900 font-bold text-[11px] border border-secondary-edge transition cursor-pointer"
             >
               🔵 この試合 Blue勝利
             </button>
@@ -87,8 +96,8 @@ export const BalancerBo3Manager = memo(function BalancerBo3Manager({
         </div>
 
         {/* REDチーム */}
-        <div className="text-center space-y-1 border-l border-border">
-          <span className="text-[11px] font-extrabold text-danger-700 block">
+        <div className="text-center space-y-1 border-l border-border min-w-0">
+          <span className="text-[11px] font-extrabold text-danger-700 block break-words">
             🔴 RED: {!bo3State.team1IsCurrentlyBlue ? bo3State.team1Name : bo3State.team2Name}
           </span>
           <div className="flex items-center justify-center gap-1.5 text-lg font-black">
@@ -102,7 +111,8 @@ export const BalancerBo3Manager = memo(function BalancerBo3Manager({
             <button
               type="button"
               onClick={() => onRecordBo3Win('RED')}
-              className="mt-1 px-2.5 py-1 rounded-lg bg-danger-100 hover:bg-danger-200 text-danger-900 font-bold text-[11px] border border-danger-edge transition cursor-pointer"
+              disabled={currentGameRecorded}
+              className="mt-1 px-2.5 py-1 min-h-[44px] max-w-full whitespace-normal break-words rounded-lg bg-danger-100 hover:bg-danger-200 disabled:opacity-50 disabled:cursor-not-allowed text-danger-900 font-bold text-[11px] border border-danger-edge transition cursor-pointer"
             >
               🔴 この試合 Red勝利
             </button>
@@ -112,15 +122,23 @@ export const BalancerBo3Manager = memo(function BalancerBo3Manager({
 
       {/* 次戦へ進むボタン */}
       {!bo3State.isFinished && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={onNextBo3Game}
-            className="w-full bg-gradient-to-r from-primary-600 to-primary-600 hover:from-primary-500 hover:to-primary-500 text-white px-4 py-2.5 rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            第{bo3State.gameNumber + 1}戦へ進む (陣営サイド交代)
-          </button>
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold text-center break-words" role="status">
+            {currentGameRecorded
+              ? `✅ 第${bo3State.gameNumber}戦の勝敗を記録済みです（${currentGameRecord?.winnerTeamName} の勝利）。次戦へ進めます。`
+              : `先に第${bo3State.gameNumber}戦の勝利チームを記録してください。記録するまで次戦へ進めません。`}
+          </p>
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onNextBo3Game}
+              disabled={!currentGameRecorded}
+              className="w-full bg-gradient-to-r from-primary-600 to-primary-600 hover:from-primary-500 hover:to-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2.5 min-h-[44px] rounded-xl font-black text-xs transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-normal break-words"
+            >
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+              第{bo3State.gameNumber + 1}戦へ進む (陣営サイド交代)
+            </button>
+          </div>
         </div>
       )}
     </div>

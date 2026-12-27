@@ -212,6 +212,7 @@ export default function PlayerMyPage() {
   // 🎁 デイリーボーナス関連ステート
   const [claimingDaily, setClaimingDaily] = useState(false);
   const [dailyBonusMsg, setDailyBonusMsg] = useState<string | null>(null);
+  const [dailyBonusError, setDailyBonusError] = useState<string | null>(null);
 
   const todayStr = useMemo(() => {
     return new Intl.DateTimeFormat('ja-JP', {
@@ -226,6 +227,7 @@ export default function PlayerMyPage() {
   const handleClaimDaily = async () => {
     if (claimingDaily || claimedDailyToday) return;
     setClaimingDaily(true);
+    setDailyBonusError(null);
     try {
       const res = await fetch('/api/bet', {
         method: 'PUT',
@@ -258,10 +260,11 @@ export default function PlayerMyPage() {
         }));
         if (refreshUser) refreshUser();
       } else {
-        alert(data.error || 'デイリーボーナスの受取に失敗しました');
+        // 失敗もalertではなく画面内（受取ボタンの近く）に表示する
+        setDailyBonusError(data.error || 'デイリー受取に失敗しました。時間をおいて再度お試しください');
       }
     } catch (err: any) {
-      alert('通信エラーが発生しました');
+      setDailyBonusError('通信エラーが発生しました。時間をおいて再度お試しください');
     } finally {
       setClaimingDaily(false);
     }
@@ -1004,6 +1007,11 @@ export default function PlayerMyPage() {
                 {dailyBonusMsg && (
                   <p className="text-xs font-black text-success-700 animate-pulse mt-1">
                     {dailyBonusMsg}
+                  </p>
+                )}
+                {dailyBonusError && (
+                  <p role="alert" className="text-xs font-black text-danger-600 mt-1 break-words">
+                    {dailyBonusError}
                   </p>
                 )}
               </div>

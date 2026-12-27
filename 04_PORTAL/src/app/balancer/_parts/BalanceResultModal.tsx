@@ -245,7 +245,7 @@ export default function BalanceResultModal({
                 <span>⚠️ 【管理者確認】格上対面が許可されていないプレイヤーが含まれています</span>
               </div>
               <p className="text-xs text-danger-800/90 dark:text-danger-300/90 leading-relaxed">
-                以下の対面はMMR差が{KTM_RULE_CONSTANTS.LANE_PROTECT_MMR_DIFF}以上（シルバーvsプラチナ等）ありますが、下位側プレイヤーの「格上との対面」が「🛡️守ってほしい」になっています。10人構成の都合上やむを得ずマッチングされた可能性があります。
+                以下の対面はMMR差が{KTM_RULE_CONSTANTS.LANE_PROTECT_MMR_DIFF}以上（シルバーvsプラチナ等）ありますが、下位側プレイヤーの「格上対面」が「🛡️守ってほしい」になっています。10人構成の都合上やむを得ずマッチングされた可能性があります。
               </p>
               <div className="space-y-1 bg-white/80 dark:bg-black/40 p-2.5 rounded-lg border border-danger-200 dark:border-danger-800 text-xs">
                 {unallowedHigherMatchups.map((m: { role: string; weakerName: string; weakerMmr: number; strongerName: string; strongerMmr: number; diff: number }, idx: number) => (
@@ -399,6 +399,26 @@ export default function BalanceResultModal({
             </div>
           )}
 
+          {/* 選手入れ替え: 発火は各選手の ⇄ ボタンだけ（選手枠クリックでは待機に入らない） */}
+          {swapSource ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-primary-edge-strong bg-primary-100 px-3 py-2" role="status">
+              <span className="text-xs font-black text-primary-900 min-w-0 break-words">
+                ⇄ {swapSource.name} さんを選択中 — 入れ替えたい選手の ⇄ ボタンを押してください
+              </span>
+              <button
+                type="button"
+                onClick={() => handleSelectSwapPlayer(swapSource.team, swapSource.role, swapSource.name)}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-surface border border-primary-edge text-primary-900 text-xs font-black cursor-pointer shrink-0"
+              >
+                選択を解除
+              </button>
+            </div>
+          ) : (
+            <p className="text-[11px] font-bold text-muted-strong">
+              選手を入れ替える場合は、選手名の横の ⇄ ボタンを押してから、入れ替えたい相手の ⇄ ボタンを押してください。
+            </p>
+          )}
+
           {/* チーム表示ヘッダー ＆ 各レーンの対面行 */}
           <div className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-center border-b border-border pb-3">
@@ -512,11 +532,12 @@ export default function BalanceResultModal({
             </div>
           )}
 
-          {/* 観戦 / 待機メンバー */}
+          {/* 見学・待機メンバー（見学固定と、出場希望で枠外の待機が混ざるため個別に表示） */}
           {balanceResult.spectators && balanceResult.spectators.length > 0 && (
             <div className="pt-3 border-t border-border">
-              <h3 className="text-xs font-bold text-muted-strong mb-2 flex items-center gap-1">
-                <Activity className="h-3.5 w-3.5" /> 観戦 / 待機メンバー
+              <h3 className="text-xs font-bold text-muted-strong mb-2 flex flex-wrap items-center gap-1">
+                <Activity className="h-3.5 w-3.5 shrink-0" /> 見学・待機メンバー
+                <span className="text-[10px] font-medium text-muted">見学＝出場しない固定／待機＝出場希望で10人枠の外</span>
               </h3>
               <div className="flex flex-wrap gap-2">
                 {balanceResult.spectators.map((specItem, index) => {
@@ -540,6 +561,9 @@ export default function BalanceResultModal({
                     >
                       <div className="flex-1 min-w-0">{renderSwapSelect('spectators', index.toString(), name)}</div>
                       <NgLaneBadge player={specP} />
+                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded border border-border bg-surface text-muted-strong shrink-0">
+                        {specP?.is_spectator_fixed ? '見学' : '待機'}
+                      </span>
                       <span className="font-mono text-[10px] font-bold text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-950/40 px-1.5 py-0.5 rounded shrink-0" title="KTM代表MMR">
                         {specMmr}
                       </span>
@@ -550,12 +574,13 @@ export default function BalanceResultModal({
                             e.stopPropagation();
                             handleSelectSwapPlayer('spectators', index.toString(), name);
                           }}
-                          className={`p-0.5 rounded transition-colors text-xs font-black shrink-0 ${
+                          className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg transition-colors text-sm font-black shrink-0 cursor-pointer ${
                             swapSource?.name === name
                               ? 'bg-primary-500 text-black'
                               : 'text-primary-700 hover:text-foreground hover:bg-surface-subtle'
                           }`}
-                          title="タップして入れ替え"
+                          title={swapSource?.name === name ? '入れ替えの選択を解除' : swapSource ? `${swapSource.name} さんと入れ替える` : '入れ替え相手を選ぶ'}
+                          aria-label={swapSource?.name === name ? `${name} さんの入れ替え選択を解除` : swapSource ? `${swapSource.name} さんと ${name} さんを入れ替える` : `${name} さんを入れ替え相手に選ぶ`}
                         >
                           ⇄
                         </button>

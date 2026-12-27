@@ -24,6 +24,7 @@ import QuickActionBar from "./_parts/QuickActionBar";
 import TodayCustomStatsBar from "./_parts/TodayCustomStatsBar";
 import { BalancerVcManager } from "./components/BalancerVcManager";
 import CustomSubNav from "../../components/CustomSubNav";
+import ConfirmDialog from "../../components/ConfirmDialog";
 import ScrollToTopButton from "../../components/ScrollToTopButton";
 import type {
   BalancerPlayer,
@@ -133,6 +134,8 @@ export default function BalancerPage() {
   const { players, setPlayers, loading, saving, flashingPlayerIds, fetchPlayers, handleInputChange } = usePlayerRoster(isAdmin, setMessage);
 
   const [balancing, setBalancing] = useState(false);
+  // お祭りランダムの上書き確認（既存結果がある場合だけ表示）
+  const [festivalOverwriteConfirmOpen, setFestivalOverwriteConfirmOpen] = useState(false);
   const [balanceResult, setBalanceResult] = useState<BalanceResult | null>(null); // モーダルプレビュー用
   const [confirmedResult, setConfirmedResult] = useState<BalanceResult | null>(null); // 正式に確定されたチーム分け
   const [proposals, setProposals] = useState<BalanceResult[]>([]);
@@ -185,6 +188,9 @@ export default function BalancerPage() {
   }, [selectedTable, manualFlatOverride, tableSplit]);
   // SPEC 12: 運営ツール（VC操作・帯分け・格差診断）は初期状態・閉
   const [showOpsTools, setShowOpsTools] = useState(false);
+  // 帯分け不足ダイアログでキャンセルした一般ユーザー向け: 内訳の閲覧専用表示
+  // （運営ツール自体は管理者専用のまま。帯の選択操作は出さない）
+  const [showBandBreakdown, setShowBandBreakdown] = useState(false);
 
   const bo3 = useBo3Series(balanceResult, setBalanceResult, setMessage);
   const swap = useResultSwap({ balanceResult, setBalanceResult, setProposals, selectedProposalIdx, players });
@@ -263,10 +269,13 @@ export default function BalancerPage() {
       const proceedFlat = confirm(
         `厳格保護（上の帯NG）により、上位ベース（${tableSplit.upper.members.length}名）・中初級ベース（${tableSplit.lower.members.length}名）とも10名未満です。\n` +
         `このまま帯分けを無視して全員フラット（${allActive.filter((p) => !p.is_spectator_fixed).length}名）でチーム分けしますか？\n` +
-        `（[キャンセル] を押すと内訳を確認できます）`
+        (isAdmin
+          ? `（[キャンセル] を押すと内訳を確認できます）`
+          : `（[キャンセル] を押すと帯分けの内訳を閲覧専用で確認できます）`)
       );
       if (!proceedFlat) {
         if (isAdmin) setShowOpsTools(true);
+        else setShowBandBreakdown(true);
         return;
       }
     }
@@ -335,7 +344,23 @@ export default function BalancerPage() {
     }
   };
 
-  // 🎪 日曜お祭り用: 完全ランダム・闇鍋シャッフル（MMR計算なし / 公式勝敗除外）
+  // 🎪 日曜お祭り用: 完全ランダム・闇鍋シャッフル（MMR無視 / 公式勝敗除外）
+  const executeFestivalRandomBalance = () => {
+    const allActive = players.filter((p: any) => p.is_active && !p.is_spectator_fixed);
+    const activePlayers = selectedTable ? allActive.filter(p => selectedTable.ids.includes(p.id)) : allActive;
+    if (activePlayers.length < 10) {
+      setMessage({ type: "error", text: `お祭りシャッフルには最低10人の参加チェックが必要です。(現在 ${activePlayers.length}人)` });
+      return;
+    }
+    try { localStorage.setItem('balancer_active_ids', JSON.stringify(activePlayers.map(p => p.id))); } catch {}
+    const festivalResult = buildFestivalResult(activePlayers, players);
+    setProposals([festivalResult]);
+    setSelectedProposalIdx(0);
+    setBalanceResult(festivalResult);
+    setShowResultModal(true);
+    setMessage({ type: "success", text: "🎉 【日曜お祭り】完全ランダムシャッフルを実行しました！（MMR無視）" });
+  };
+
   const handleFestivalRandomBalance = () => {
     const allActive = players.filter((p: any) => p.is_active && !p.is_spectator_fixed);
     const activePlayers = selectedTable ? allActive.filter(p => selectedTable.ids.includes(p.id)) : allActive;
@@ -343,15 +368,13 @@ export default function BalancerPage() {
       setMessage({ type: "error", text: `お祭りシャッフルには最低10人の参加チェックが必要です。(現在 ${activePlayers.length}人)` });
       return;
     }
-    // お祭りシャッフルも前回結果（未送信案を含む）を上書きするため同じ確認を挟む
-    if (!confirmOverwriteResult()) return;
-    try { localStorage.setItem('balancer_active_ids', JSON.stringify(activePlayers.map(p => p.id))); } catch {}
-    const festivalResult = buildFestivalResult(activePlayers, players);
-    setProposals([festivalResult]);
-    setSelectedProposalIdx(0);
-    setBalanceResult(festivalResult);
-    setShowResultModal(true);
-    setMessage({ type: "success", text: "🎉 【日曜お祭り】完全ランダムシャッフルを実行しました！（MMR変動なし）" });
+    // 既存結果（未送信案・確定済みのどちらか）がある場合だけ上書き確認を挟む。
+    // 結果がない場合は確認なしでそのまま実行する。
+    if (balanceResult || confirmedResult) {
+      setFestivalOverwriteConfirmOpen(true);
+      return;
+    }
+    executeFestivalRandomBalance();
   };
 
   const requestSort = (key: string) => {
@@ -389,6 +412,27 @@ export default function BalancerPage() {
     <div className="min-h-screen bg-background text-foreground-soft p-4 pb-28 md:p-8 md:pb-28 lg:p-10 lg:pb-28 max-w-[1680px] w-full mx-auto space-y-6">
       <CustomSubNav />
 
+      {/* お祭りランダムの上書き確認（既存結果がある場合のみ開く） */}
+      <ConfirmDialog
+        open={festivalOverwriteConfirmOpen}
+        title="既存のチーム分け結果を上書きしますか？"
+        message={
+          hasUnsentResult
+            ? "Discord未送信のチーム分け案があります。\nお祭りランダム（MMR無視）を実行すると、未送信の案は上書きされます。"
+            : "既存のチーム分け結果があります。\nお祭りランダム（MMR無視）を実行すると、新しいランダム案が表示されます。前回の試合結果は記録済みですか？"
+        }
+        confirmLabel="上書きして実行する"
+        onCancel={() => {
+          setFestivalOverwriteConfirmOpen(false);
+          // キャンセル時は既存結果を再表示できるようにする
+          if (balanceResult || confirmedResult) setShowResultModal(true);
+        }}
+        onConfirm={() => {
+          setFestivalOverwriteConfirmOpen(false);
+          executeFestivalRandomBalance();
+        }}
+      />
+
       {/* 🏆 直前の試合結果 ＆ MMR変動サマリーハイライト */}
       {lastMatchResult && (
         <div className="max-w-[1900px] mx-auto p-3 md:p-6 pb-0">
@@ -416,9 +460,9 @@ export default function BalancerPage() {
                     <span className="text-[10px] text-muted font-mono">{u.role}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-muted-strong font-mono">{u.newMmr}pt</span>
+                    <span className="text-[11px] text-muted-strong font-mono">{u.newMmr} pt</span>
                     <span className={`font-black font-mono text-xs ${u.mmrDelta > 0 ? 'text-emerald-500' : u.mmrDelta < 0 ? 'text-rose-500' : 'text-muted'}`}>
-                      {u.mmrDelta > 0 ? `+${u.mmrDelta}` : u.mmrDelta}
+                      {u.mmrDelta > 0 ? `+${u.mmrDelta}` : u.mmrDelta} pt
                     </span>
                   </div>
                 </div>
@@ -468,6 +512,7 @@ export default function BalancerPage() {
           <div className="mb-2">
             <BalancerStadiumView
               result={confirmedResult}
+              players={players}
               currentUserName={currentUser?.playerName || currentUser?.displayName}
               isAdmin={isAdmin}
               onOpenAdminModal={() => {
@@ -540,6 +585,28 @@ export default function BalancerPage() {
                 </button>
               )}
             </div>
+          </div>
+        )}
+
+        {/* 🏟️ 帯分け内訳（一般ユーザー向け・閲覧専用。不足ダイアログのキャンセルで開く） */}
+        {!isAdmin && showBandBreakdown && tableSplit && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black text-foreground">帯分けの内訳（閲覧専用）</span>
+              <button
+                type="button"
+                onClick={() => setShowBandBreakdown(false)}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-surface-subtle hover:bg-surface-hover border border-border text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" />内訳を閉じる
+              </button>
+            </div>
+            <TableSplitPanel
+              selectedTable={selectedTable}
+              setSelectedTable={setSelectedTable}
+              tableSplit={tableSplit}
+              readOnly
+            />
           </div>
         )}
 

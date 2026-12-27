@@ -47,6 +47,10 @@ function LeaderboardContent() {
     TOP: [], JG: [], MID: [], ADC: [], SUP: []
   });
   const [loading, setLoading] = useState(true);
+  // 初回取得が終わったか（最低試合数の変更時は全画面ローディングにしないための判定）
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initialTab);
 
   useEffect(() => {
@@ -64,6 +68,7 @@ function LeaderboardContent() {
   // メタ統計
   const [metaData, setMetaData] = useState<any[] | null>(null);
   const [metaLoading, setMetaLoading] = useState(false);
+  const [metaError, setMetaError] = useState<string | null>(null);
   const [metaMinGames, setMetaMinGames] = useState(2);
   const [metaSortKey, setMetaSortKey] = useState<'games' | 'winRate' | 'avgKda'>('games');
   const [metaSortDir, setMetaSortDir] = useState<'asc' | 'desc'>('desc');
@@ -83,23 +88,34 @@ function LeaderboardContent() {
     return metaSortDir === 'desc' ? sorted.reverse() : sorted;
   };
 
+  // 最低試合数で絞り込んだ後のメタ統計（0件案内の判定にも使う）
+  const filteredMetaRows = metaData
+    ? sortedMetaData(metaData.filter((r) => r.games >= metaMinGames))
+    : [];
+
+  const fetchMetaData = async () => {
+    setMetaLoading(true);
+    setMetaError(null);
+    try {
+      const res = await fetch('/api/leaderboard/meta');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '取得に失敗しました');
+      setMetaData(data.rows || []);
+    } catch (e) {
+      console.error('meta stats fetch failed', e);
+      // 失敗を「集計対象なし（0件）」と混同しないよう、エラーとして保持する
+      setMetaError(e instanceof Error ? e.message : 'メタ統計の取得に失敗しました');
+    } finally {
+      setMetaLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (activeTab !== 'meta' || metaData !== null || metaLoading) return;
-    (async () => {
-      setMetaLoading(true);
-      try {
-        const res = await fetch('/api/leaderboard/meta');
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || '取得に失敗しました');
-        setMetaData(data.rows || []);
-      } catch (e) {
-        console.error('meta stats fetch failed', e);
-        setMetaData([]);
-      } finally {
-        setMetaLoading(false);
-      }
-    })();
-  }, [activeTab, metaData, metaLoading]);
+    if (activeTab !== 'meta' || metaData !== null || metaLoading || metaError) return;
+    fetchMetaData();
+    // fetchMetaData は再読み込みボタンからも呼ぶため依存には含めない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, metaData, metaLoading, metaError]);
 
   const [minGames, setMinGames] = useState<number>(3);
   const [search, setSearch] = useState('');
@@ -123,24 +139,34 @@ function LeaderboardContent() {
   const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchLeaderboard() {
       setLoading(true);
       try {
         const res = await fetch(`/api/leaderboard?minGames=${minGames}`);
         const newLeaderboard = await res.json();
         if (!res.ok) throw new Error(newLeaderboard.error || '取得に失敗しました');
+        if (cancelled) return;
         setData(newLeaderboard);
+        setLoadError(null);
+        setHasLoaded(true);
       } catch (e) {
+        if (cancelled) return;
         console.error("fetchLeaderboard Error:", e);
+        // 失敗を「対象データなし」と混同しないよう、エラーとして保持する
+        setLoadError(e instanceof Error ? e.message : '順位表の取得に失敗しました');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     fetchLeaderboard();
-  }, [minGames]);
+    return () => { cancelled = true; };
+  }, [minGames, reloadKey]);
 
-  if (loading) {
+  // 全画面ローディングは初回取得時だけ。最低試合数の変更など再取得時は
+  // タブ内の表示だけを更新し、画面全体を隠さない。
+  if (loading && !hasLoaded && !loadError) {
     return (
       <div className="min-h-screen bg-background py-6 md:py-10 px-4 sm:px-6 lg:px-10">
         <div className="max-w-4xl mx-auto space-y-4">
@@ -299,19 +325,75 @@ function LeaderboardContent() {
               </span>
             </div>
 
+            {/* KDAの読み方（スマホでは表見出しの注釈が見えないため常時表示） */}
+            <p className="text-[11px] text-muted font-medium">
+              ※平均KDA＝全試合合計の（キル＋アシスト）÷デスです。3.0以上が好成績の目安です（デス合計が0の場合はキル＋アシストの合計を表示します）。
+            </p>
+
+            {/* スマホ用並び替え（デスクトップは表見出しクリックで並び替え） */}
+            <div className="flex md:hidden flex-wrap items-center gap-1.5">
+              <span className="text-xs font-bold text-muted">並び替え:</span>
+              {([
+                { key: 'games', label: 'ピック数順' },
+                { key: 'winRate', label: '勝率順' },
+                { key: 'avgKda', label: '平均KDA順' },
+              ] as const).map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={metaSortKey === key}
+                  onClick={() => toggleMetaSort(key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    metaSortKey === key
+                      ? 'bg-stone-800 text-white dark:bg-primary-600'
+                      : 'bg-surface-subtle hover:bg-surface-hover text-muted'
+                  }`}
+                >
+                  {label}{metaSortKey === key ? (metaSortDir === 'desc' ? ' ▼' : ' ▲') : ''}
+                </button>
+              ))}
+            </div>
+
             {metaLoading ? (
               <div className="py-12 text-center text-xs font-bold text-muted-strong animate-pulse">
                 メタ統計を集計中...
               </div>
+            ) : metaError ? (
+              <div role="alert" className="py-10 px-4 text-center bg-danger-100 dark:bg-danger-950/40 rounded-2xl border border-danger-edge space-y-3">
+                <p className="text-sm font-black text-danger-700 dark:text-danger-300">⚠️ メタ統計の取得に失敗しました</p>
+                <p className="text-xs font-bold text-danger-700/80 dark:text-danger-300/80 break-words">{metaError}</p>
+                <button
+                  type="button"
+                  onClick={fetchMetaData}
+                  className="px-4 py-2 min-h-[44px] rounded-xl bg-danger-600 hover:bg-danger-500 text-white text-xs font-black transition cursor-pointer"
+                >
+                  再読み込み
+                </button>
+              </div>
             ) : !metaData || metaData.length === 0 ? (
-              <div className="py-12 text-center text-xs font-bold text-faint bg-surface rounded-2xl border border-border">
-                集計対象の試合データがありません
+              <div className="py-12 px-4 text-center bg-surface rounded-2xl border border-border space-y-1.5">
+                <p className="text-xs font-bold text-faint">集計対象の試合データがありません</p>
+                <p className="text-[11px] text-muted">チャンピオンが記録されたカスタム試合が記録されると、ここにピック数・勝率・平均KDAが表示されます。</p>
+              </div>
+            ) : filteredMetaRows.length === 0 ? (
+              <div className="py-12 px-4 text-center bg-surface rounded-2xl border border-border space-y-3">
+                <p className="text-xs font-bold text-faint">最低試合数「{metaMinGames}戦以上」に一致するチャンピオンがいません</p>
+                <p className="text-[11px] text-muted">最低試合数を下げると表示される場合があります。</p>
+                {metaMinGames > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setMetaMinGames(1)}
+                    className="px-4 py-2 min-h-[44px] rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-black transition cursor-pointer"
+                  >
+                    1戦以上で表示する
+                  </button>
+                )}
               </div>
             ) : (
               <>
               {/* スマホ用カード表示 */}
               <div className="md:hidden space-y-3">
-                {sortedMetaData(metaData.filter(r => r.games >= metaMinGames)).map((row) => (
+                {filteredMetaRows.map((row) => (
                   <div key={row.champion} className="bg-surface rounded-2xl border border-border p-4 shadow-xs space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -372,7 +454,7 @@ function LeaderboardContent() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 text-foreground-subtle">
-                      {sortedMetaData(metaData.filter(r => r.games >= metaMinGames)).map((row) => (
+                      {filteredMetaRows.map((row) => (
                         <tr key={row.champion} className="hover:bg-background transition">
                           <td className="p-3 font-black text-foreground whitespace-nowrap sticky left-0 z-10 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)] align-middle">
                             <div className="flex items-center gap-2">
@@ -492,6 +574,35 @@ function LeaderboardContent() {
               </span>
             </div>
 
+            {/* 再取得中はタブ内だけに読み込み表示（全画面ローディングにしない） */}
+            {loading && (hasLoaded || loadError) && (
+              <div aria-live="polite" className="flex items-center gap-2 text-[11px] font-bold text-muted-strong bg-surface-subtle px-3.5 py-2 rounded-xl border border-border">
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-primary-500 border-t-transparent animate-spin shrink-0" />
+                <span>最低試合数「{minGames}戦以上」で順位表を更新中...</span>
+              </div>
+            )}
+
+            {/* 取得失敗時は「対象データなし」に見せず、エラーと再読み込みを出す */}
+            {loadError && !loading && (
+              <div role="alert" className="py-8 px-4 text-center bg-danger-100 dark:bg-danger-950/40 rounded-2xl border border-danger-edge space-y-3">
+                <p className="text-sm font-black text-danger-700 dark:text-danger-300">⚠️ 順位表の取得に失敗しました</p>
+                <p className="text-xs font-bold text-danger-700/80 dark:text-danger-300/80 break-words">{loadError}</p>
+                {hasLoaded && (
+                  <p className="text-[11px] text-muted">下の表は前回取得できた内容を表示しています。</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReloadKey((k) => k + 1)}
+                  className="px-4 py-2 min-h-[44px] rounded-xl bg-danger-600 hover:bg-danger-500 text-white text-xs font-black transition cursor-pointer"
+                >
+                  再読み込み
+                </button>
+              </div>
+            )}
+
+            {/* 初回取得に失敗した場合は空の表（対象データなし）を出さない */}
+            {(!loadError || hasLoaded) && (
+            <>
             {/* スマホ用ロール切り替えピル（md以上では非表示） */}
             <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1">
               <button
@@ -522,7 +633,7 @@ function LeaderboardContent() {
             </div>
 
             {/* 5レーングリッド */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
+            <div aria-busy={loading} className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4 ${loading && hasLoaded ? 'opacity-60' : ''}`}>
               {ROLES.filter((role) => mobileRole === 'ALL' || mobileRole === role).map((role) => {
                 const rows = getSortedRows(data[role] || []);
                 return (
@@ -610,6 +721,8 @@ function LeaderboardContent() {
                 );
               })}
             </div>
+            </>
+            )}
           </div>
         )}
 

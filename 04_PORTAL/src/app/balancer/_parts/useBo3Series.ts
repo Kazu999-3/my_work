@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "../../../components/Toaster";
 
 type SetMessage = (m: { type: string; text: string }) => void;
@@ -15,12 +15,51 @@ export interface Bo3State {
   history: Array<{ game: number; winnerTeamName: string; winnerSide: 'BLUE' | 'RED' }>;
 }
 
+const BO3_STORAGE_KEY = 'ktm_bo3_series_state';
+
+function isValidBo3State(v: unknown): v is Bo3State {
+  if (!v || typeof v !== 'object') return false;
+  const b = v as Record<string, unknown>;
+  return (
+    typeof b.gameNumber === 'number' && b.gameNumber >= 1 && b.gameNumber <= 3 &&
+    typeof b.team1Name === 'string' && typeof b.team2Name === 'string' &&
+    typeof b.team1Wins === 'number' && typeof b.team2Wins === 'number' &&
+    typeof b.team1IsCurrentlyBlue === 'boolean' &&
+    typeof b.isFinished === 'boolean' &&
+    Array.isArray(b.history)
+  );
+}
+
 /**
  * 🏆 BO3 (Best of 3) シリーズの進行（開始・勝敗記録・サイド交代・リセット）。
  * 2026-10-07: app/balancer/page.tsx から分離（処理は分離前と同じ）。
+ * 勝利ボタンは画面上の進行メモで、MMRは更新しない（MMR更新は試合結果記録で行う）。
+ * 進行はこの端末の localStorage に保持し、リロードしても残る（終了・リセットで消える）。
  */
 export function useBo3Series(balanceResult: any, setBalanceResult: (r: any) => void, setMessage: SetMessage) {
   const [bo3State, setBo3State] = useState<Bo3State | null>(null);
+  const [bo3Loaded, setBo3Loaded] = useState(false);
+
+  // 保存済みの進行を復元（SSRとの表示差異を避けるためマウント後に読む）
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(BO3_STORAGE_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (isValidBo3State(parsed)) setBo3State({ ...parsed, isActive: true });
+      }
+    } catch {}
+    setBo3Loaded(true);
+  }, []);
+
+  // 進行を保持（復元完了前は保存済みデータを上書きしない）
+  useEffect(() => {
+    if (!bo3Loaded) return;
+    try {
+      if (bo3State) window.localStorage.setItem(BO3_STORAGE_KEY, JSON.stringify(bo3State));
+      else window.localStorage.removeItem(BO3_STORAGE_KEY);
+    } catch {}
+  }, [bo3State, bo3Loaded]);
 
   // BO3シリーズ開始
   const handleStartBo3 = () => {
@@ -44,6 +83,11 @@ export function useBo3Series(balanceResult: any, setBalanceResult: (r: any) => v
   // BO3ゲーム勝敗記録
   const handleRecordBo3Win = (side: 'BLUE' | 'RED') => {
     if (!bo3State || bo3State.isFinished) return;
+    // 同じ試合の勝敗を二重に記録しない
+    if (bo3State.history.some((h) => h.game === bo3State.gameNumber)) {
+      setMessage({ type: 'error', text: `第${bo3State.gameNumber}戦の勝敗は記録済みです。次戦へ進んでください。` });
+      return;
+    }
 
     const isTeam1Winner = (side === 'BLUE' && bo3State.team1IsCurrentlyBlue) || (side === 'RED' && !bo3State.team1IsCurrentlyBlue);
     const winnerName = isTeam1Winner ? bo3State.team1Name : bo3State.team2Name;
@@ -78,6 +122,11 @@ export function useBo3Series(balanceResult: any, setBalanceResult: (r: any) => v
   const handleNextBo3Game = () => {
     if (!bo3State || !balanceResult) return;
     if (bo3State.isFinished) return;
+    // 勝敗未記録のまま次戦へ進めない
+    if (!bo3State.history.some((h) => h.game === bo3State.gameNumber)) {
+      setMessage({ type: 'error', text: `先に第${bo3State.gameNumber}戦の勝利チームを記録してください（勝利ボタンは進行メモで、MMRは更新されません）。` });
+      return;
+    }
 
     // 陣営を交代
     setBalanceResult({

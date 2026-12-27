@@ -151,9 +151,9 @@ export function MatchingGlossary() {
           </p>
         </div>
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">
-          <span className="font-black text-danger-700 block">格上との対面（🛡️保護 / ⚔️挑戦）</span>
+          <span className="font-black text-danger-700 block">格上対面（🛡️保護 / ⚔️挑戦）</span>
           <p className="text-muted leading-relaxed">
-            MMR差が大きい相手（差200以上、シルバーvsプラチナ等）と対面してよいかの設定。「🛡️保護」の人はチーム分けで格差対面を回避します。「⚔️挑戦」の人は格上との直接対決を許可します。
+            MMR差が大きい相手（差200以上、シルバーvsプラチナ等）と対面してよいかの設定。「🛡️保護」の人はチーム分けで格上対面を回避します。「⚔️挑戦」の人は格上対面を許可します。
           </p>
         </div>
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">
@@ -171,7 +171,7 @@ export function MatchingGlossary() {
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">
           <span className="font-black text-amber-700 dark:text-amber-400 block">🎟️ 待機優先度 (Pity / 試合出場優先度)</span>
           <p className="text-muted leading-relaxed">
-            10人以上集まった際に「見学・待機枠」に回った人に貯まるポイント。次回、最優先で10人の出場枠へ選出されます（※初参加の方は0ポイントでも100%最優先で自動選出されます）。
+            出場希望で10人枠に入れなかった「待機」の人に貯まるポイント（出場しない「見学固定」の人には付きません）。次回、最優先で10人の出場枠へ選出されます（※初参加の方は0ポイントでも100%最優先で自動選出されます）。
           </p>
         </div>
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">

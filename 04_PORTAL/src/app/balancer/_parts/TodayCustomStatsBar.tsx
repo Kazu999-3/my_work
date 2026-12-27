@@ -69,7 +69,7 @@ export default function TodayCustomStatsBar({ currentUserName }: { currentUserNa
                     : "text-primary-800"
                 }`}
               >
-                ({myStat.lpChange > 0 ? `+${myStat.lpChange}` : myStat.lpChange === 0 ? "±0" : myStat.lpChange} LP)
+                ({myStat.lpChange > 0 ? `+${myStat.lpChange}` : myStat.lpChange === 0 ? "±0" : myStat.lpChange} pt)
               </span>
             </span>
           )}
@@ -145,7 +145,7 @@ export default function TodayCustomStatsBar({ currentUserName }: { currentUserNa
                         : "text-muted-strong"
                     }`}
                   >
-                    ({s.lpChange > 0 ? `+${s.lpChange}` : s.lpChange === 0 ? "±0" : s.lpChange} LP)
+                    ({s.lpChange > 0 ? `+${s.lpChange}` : s.lpChange === 0 ? "±0" : s.lpChange} pt)
                   </span>
                 </div>
               );
