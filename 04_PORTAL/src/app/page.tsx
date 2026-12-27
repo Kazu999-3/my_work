@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { MENTORSHIP_FIRST_PROFILE_BONUS_COINS, COIN_UNIT } from '../lib/constants/rewards';
 import { loadActiveRecruitments } from '../lib/activeRecruitments';
+import { FESTIVAL_THEMES } from '../lib/championMetadata';
 import { 
   Swords, 
   Users, 
@@ -40,9 +41,6 @@ export default async function HomePage() {
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground dark:text-white">
                   KTM カスタムポータル
                 </h1>
-                <span className="text-[10px] bg-gradient-to-r from-primary-500 to-primary-600 text-white font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
-                  Official
-                </span>
               </div>
               <p className="text-xs sm:text-sm text-muted font-bold mt-1">
                 League of Legends の週末定期カスタム対戦コミュニティ「KTM」の公式ポータルです。公平なチーム分け・戦績確認・先輩後輩マッチングを行えます。
@@ -64,7 +62,7 @@ export default async function HomePage() {
         {/* 2026-10-16: 「月刊KTMスポーツ速報」(MatchNewsTicker) はユーザー判断で非表示。AI記事は Discord の試合結果投稿で引き続き使う */}
 
         {/* 📅 週末カスタムの固定案内（人数・受付状況のライブ表示ではない）＆ 最初の主CTA（導線一本化：まずは希望レーン登録へ） */}
-        <section className="bg-surface/95 backdrop-blur-md border-2 border-primary-edge rounded-3xl p-6 shadow-md space-y-4">
+        <section className="bg-surface/95 backdrop-blur-md border-2 border-primary-edge rounded-3xl p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-primary-500/20 border border-primary-edge flex items-center justify-center text-2xl shrink-0">
@@ -94,19 +92,22 @@ export default async function HomePage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
               <div className="text-xs font-bold text-muted-strong">開催日時</div>
-              <div className="text-sm font-black text-foreground mt-0.5">毎週末 21:00〜</div>
+              <div className="text-sm font-black text-foreground mt-0.5 whitespace-nowrap">毎週末 21:00〜</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
               <div className="text-xs font-bold text-muted-strong">開催条件</div>
-              <div className="text-sm font-black text-success-700 dark:text-success-400 mt-0.5">10名以上で確定</div>
+              <div className="text-sm font-black text-success-700 dark:text-success-400 mt-0.5">
+                <span className="whitespace-nowrap">10名確定</span>
+                <span className="block text-[11px] font-bold text-muted-strong mt-0.5">5〜9名は代替開催</span>
+              </div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-xs font-bold text-muted-strong">帯内訳（MMR1450基準）</div>
-              <div className="text-sm font-black text-foreground mt-0.5">上位帯 / 中初級帯</div>
+              <div className="text-xs font-bold text-muted-strong">帯分け（MMR 1450基準）</div>
+              <div className="text-sm font-black text-foreground mt-0.5 whitespace-nowrap">上位帯 / 中初級帯</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
               <div className="text-xs font-bold text-muted-strong">参加受付</div>
-              <div className="text-sm font-black text-primary-700 dark:text-primary-300 mt-0.5">Discord募集カード</div>
+              <div className="text-sm font-black text-primary-700 dark:text-primary-300 mt-0.5 whitespace-nowrap">Discord募集カード</div>
             </div>
           </div>
 
@@ -127,7 +128,7 @@ export default async function HomePage() {
 
         {/* 📣 いま募集中（Discord随時募集のライブ一覧。参加はDiscordカードから。2026-12-27） */}
         {activeRecruitments !== null && (
-          <section className="bg-surface/95 backdrop-blur-md border border-border rounded-3xl p-6 shadow-md space-y-3">
+          <section className="bg-surface/95 backdrop-blur-md border border-border rounded-3xl p-6 shadow-xs space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-base sm:text-lg font-black text-foreground">📣 いま募集中</span>
               <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500/15 text-success-700 dark:text-success-300 border border-success-edge whitespace-nowrap">
@@ -136,7 +137,7 @@ export default async function HomePage() {
             </div>
             {activeRecruitments.length === 0 ? (
               <p className="text-xs sm:text-sm text-muted-strong font-medium">
-                いま募集中の募集はありません。Discordの #募集 チャンネルの「募集を立てる」ボタンから、ノーマル・フレックス・ARAM・5vs5・カスタムを立てられます。
+                いま募集中の募集はありません。Discordの #募集 チャンネルの「メンバー募集を作成」ボタンから、ノーマル・フレックス・ARAM・5vs5・カスタムを立てられます。
               </p>
             ) : (
               <ul className="space-y-2">
@@ -181,9 +182,6 @@ export default async function HomePage() {
                   <div className="w-10 h-10 rounded-xl bg-danger-500/15 border border-danger-edge-strong/30 flex items-center justify-center text-xl">
                     ⚔️
                   </div>
-                  <span className="text-xs font-black text-danger-800 dark:text-danger-300 bg-danger-100 dark:bg-danger-500/20 border border-danger-edge px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                    公平チーム分け
-                  </span>
                 </div>
                 <h2 className="text-base font-black text-foreground dark:text-white group-hover:text-danger-600 transition-colors">
                   チーム分けバランサー
@@ -235,9 +233,6 @@ export default async function HomePage() {
                   <div className="w-10 h-10 rounded-xl bg-primary-500/15 border border-primary-edge-strong/30 flex items-center justify-center text-xl">
                     🪙
                   </div>
-                  <span className="text-xs font-black text-primary-800 dark:text-primary-300 bg-primary-100 dark:bg-primary-500/20 border border-primary-edge px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                    コイン＆予想
-                  </span>
                 </div>
                 <h2 className="text-base font-black text-foreground dark:text-white group-hover:text-primary-600 transition-colors">
                   カジノ（勝敗予想）
@@ -285,7 +280,7 @@ export default async function HomePage() {
               },
               {
                 title: 'お祭りピック',
-                sub: '全19種特殊縛り・抽選',
+                sub: `全${FESTIVAL_THEMES.length}種・少人数ドラフト`,
                 href: '/festival/pick',
                 icon: <Dices className="w-5 h-5 text-amber-500" />,
                 borderHover: 'hover:border-amber-500',

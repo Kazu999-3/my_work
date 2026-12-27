@@ -50,16 +50,29 @@ export function buildAltMenuVoteEmbed({
   };
 }
 
-/** 6〜9名時の2択投票ボタン＋お祭りピックリンクを生成する */
-export function buildAltMenuVoteComponents(portalUrl = CONFIG.PORTAL_URL) {
+/** 代替開催人数に応じた /festival/pick プリセットURLを生成する純粋関数 */
+export function buildAltFestivalPickUrl(portalUrl = CONFIG.PORTAL_URL, count = 6) {
   const baseUrl = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
+  const n = Number(count) || 0;
+  if (n >= 8) {
+    return `${baseUrl}/festival/pick?players=8&picks=3&team=1&view=theme`;
+  }
+  if (n >= 6) {
+    return `${baseUrl}/festival/pick?players=6&picks=3&team=1&view=theme`;
+  }
+  return `${baseUrl}/festival/pick?players=5&picks=3&team=0&view=theme`;
+}
+
+/** 6〜9名時の2択投票ボタン＋お祭りピックリンクを生成する */
+export function buildAltMenuVoteComponents(portalUrl = CONFIG.PORTAL_URL, count = 6) {
+  const pickUrl = buildAltFestivalPickUrl(portalUrl, count);
   return [
     {
       type: 1,
       components: [
         { type: 2, label: '🅰️ ARAMカスタムに投票', style: 1, custom_id: ALT_VOTE_CUSTOM_IDS.aram },
         { type: 2, label: '🅱️ 縛りノーマルに投票', style: 3, custom_id: ALT_VOTE_CUSTOM_IDS.normal },
-        { type: 2, label: '🎲 お祭りピックを開く', style: 5, url: `${baseUrl}/festival/pick` },
+        { type: 2, label: '🎲 お祭りピックを開く', style: 5, url: pickUrl },
       ],
     },
   ];

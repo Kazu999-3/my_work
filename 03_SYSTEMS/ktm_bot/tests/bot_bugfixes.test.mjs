@@ -726,11 +726,13 @@ describe('SPEC 48: 助っ人募集自動化と20:30判定延長', () => {
     assert.equal(alt7[0].type, 'ALT_EVENT');
     assert.ok(alt7[0].content.includes('【代替メニュー投票】'));
     assert.ok(alt7[0].embeds?.[0]?.description.includes('3v3 ハウリングアビス'));
+    assert.ok(alt7[0].components[0].components[2].url.includes('players=6&picks=3&team=1&view=theme'));
 
     const alt5 = transformCheckDecisions([cancelDecision(5)], 'main2000', { def, cardMessageId: 'card1' });
     assert.equal(alt5[0].type, 'ALT_EVENT');
     assert.ok(alt5[0].content.includes('【代替開催】'));
     assert.ok(alt5[0].content.includes('5人フルパ'));
+    assert.ok(alt5[0].components[0].components[0].url.includes('players=5&picks=3&team=0&view=theme'));
 
     const cancelled = transformCheckDecisions([cancelDecision(4)], 'main2000', { def, cardMessageId: 'card1' });
     assert.equal(cancelled[0].type, 'CANCEL');
@@ -780,6 +782,7 @@ describe('SPEC 48: 助っ人募集自動化と20:30判定延長', () => {
     assert.equal(out[0].type, 'ALT_EVENT');
     assert.ok(out[0].content.includes('20:30 最終判定'));
     assert.ok(out[0].embeds?.[0]?.description.includes('4v4 ハウリングアビス'));
+    assert.ok(out[0].components[0].components[2].url.includes('players=8&picks=3&team=1&view=theme'));
     assert.deepEqual(out[0].allowed_mentions.users, ['333']);
 
     const out4 = transformCheckDecisions([{ ...spectator, firstMatchCount: 4 }], 'final2030', {

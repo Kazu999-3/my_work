@@ -8,7 +8,7 @@ import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, r
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 import { applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { fetchInterestedUsers } from '../../utils/recruitmentLedger.js';
-import { buildAltMenuVoteEmbed, buildAltMenuVoteComponents } from '../buttons/altMenuVote.js';
+import { buildAltMenuVoteEmbed, buildAltMenuVoteComponents, buildAltFestivalPickUrl } from '../buttons/altMenuVote.js';
 
 import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
 // 開催前の中間アナウンス・リマインドと、土日20:00の開催判定
@@ -221,7 +221,7 @@ export function buildAltMenuDecision(decision, { def, phase = 'main2000', portal
         {
           type: 1,
           components: [
-            { type: 2, label: '🎲 お祭りピックを開く', style: 5, url: `${baseUrl}/festival/pick` },
+            { type: 2, label: '🎲 お祭りピックを開く', style: 5, url: buildAltFestivalPickUrl(baseUrl, ALT_EVENT_MIN_COUNT) },
             { type: 2, label: '📣 メンバー募集を立てる', style: 1, custom_id: 'portal_recruit' },
           ],
         },
@@ -246,7 +246,7 @@ export function buildAltMenuDecision(decision, { def, phase = 'main2000', portal
         targetLabel: decision?.targetLabel || '',
       }),
     ],
-    components: buildAltMenuVoteComponents(baseUrl),
+    components: buildAltMenuVoteComponents(baseUrl, count),
     allowed_mentions: { users: entryIds },
   };
 }
