@@ -4,10 +4,10 @@ export interface Participant {
   player_name: string;
   team: 'BLUE' | 'RED' | 'FESTIVAL';
   role: string;
-  kills: number;
-  deaths: number;
-  assists: number;
-  kda_score: number;
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
+  kda_score: number | null;
   mmr_delta: number;
   mmr_breakdown?: MmrBreakdown | null;
   champion_name?: string;

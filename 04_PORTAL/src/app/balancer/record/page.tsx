@@ -377,9 +377,10 @@ function CustomRecordPageContent() {
             name: s.name,
             team: s.team,
             role: s.currentRole,
-            kills: Number(s.kills) || 0,
-            deaths: Number(s.deaths) || 0,
-            assists: Number(s.assists) || 0,
+            // 空欄は未入力(null)として保存し、0と区別する(2026-12-27確定)
+            kills: s.kills === '' ? null : Number(s.kills),
+            deaths: s.deaths === '' ? null : Number(s.deaths),
+            assists: s.assists === '' ? null : Number(s.assists),
             vision_score: s.vision,
             champion_name: s.champion_name,
             damage_dealt: s.damage_dealt,

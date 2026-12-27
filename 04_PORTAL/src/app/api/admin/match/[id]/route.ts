@@ -236,11 +236,14 @@ export async function PUT(
       role: p.role,
       team: p.team,
       player_name: p.player_name,
-      kills: Number(p.kills) || 0,
-      deaths: Number(p.deaths) || 0,
-      assists: Number(p.assists) || 0,
+      // 未入力(null/空欄)は0と区別して保存する(2026-12-27確定)
+      kills: p.kills === null || p.kills === undefined || p.kills === '' ? null : Number(p.kills),
+      deaths: p.deaths === null || p.deaths === undefined || p.deaths === '' ? null : Number(p.deaths),
+      assists: p.assists === null || p.assists === undefined || p.assists === '' ? null : Number(p.assists),
       champion_name: p.champion_name || null,
-      kda_score: Number(p.deaths) === 0 ? (Number(p.kills) + Number(p.assists)) * 1.2 : Number(((Number(p.kills) + Number(p.assists)) / Number(p.deaths)).toFixed(2)),
+      kda_score: (p.kills == null || p.kills === '' || p.deaths == null || p.deaths === '' || p.assists == null || p.assists === '')
+        ? null
+        : Number(p.deaths) === 0 ? (Number(p.kills) + Number(p.assists)) * 1.2 : Number(((Number(p.kills) + Number(p.assists)) / Number(p.deaths)).toFixed(2)),
       cs: p.cs !== undefined ? Number(p.cs) : null,
       // 0・空欄は「記録なし」（null）。記録画面と同じ扱い（2026-10-18）
       gold: Number(p.gold) > 0 && Number(p.gold) < 100000 ? Math.round(Number(p.gold)) : null,

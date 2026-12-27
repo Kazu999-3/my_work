@@ -7,9 +7,10 @@ export interface ParticipantInput {
   name: string;
   team: Team;
   role: Role;
-  kills: number;
-  deaths: number;
-  assists: number;
+  // 未入力はnull(0と区別。2026-12-27確定)
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
   champion_name?: string | null;
   vision_score?: number;
   cs?: number;
@@ -37,9 +38,10 @@ export interface PlayerSettlementResult {
   team: Team;
   role: Role;
   dbPlayer: any;
-  kills: number;
-  deaths: number;
-  assists: number;
+  // 未入力はnull(0と区別。2026-12-27確定)
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
   champion_name?: string | null;
   vision_score?: number;
   cs?: number;
@@ -49,7 +51,7 @@ export interface PlayerSettlementResult {
   objective_damage?: number;
   heal_shield?: number;
   penta_kills?: number;
-  kdaScore: number;
+  kdaScore: number | null;
   mmrDelta: number;
   mmrBreakdown: any;
   currentMmr: number;

@@ -23,15 +23,15 @@ export default function MmrInfoPanel({ onClose }: { onClose: () => void }) {
         <div className="space-y-3">
           <div>
             <h3 className="font-bold text-foreground text-base">1. 勝敗の基本点と相手の強さ</h3>
-            <p>勝ちは <span className="text-primary-700 font-mono">+18</span>、負けは <span className="text-primary-700 font-mono">-20</span> が基本。同じレーンの対面とのMMR差で補正します（格上相手は最大 <span className="text-primary-700 font-mono">+15</span>、格下相手は最大 <span className="text-primary-700 font-mono">-10</span>）。負けても最低 <span className="font-mono">-2</span> は下がります。</p>
+            <p>勝ちは <span className="text-primary-700 font-mono">+14</span>、負けは <span className="text-primary-700 font-mono">-22</span> が基本（2026-12-27確定。KDAボーナスで全体が膨らむ分を相殺）。同じレーンの対面とのMMR差で補正します（格上相手は最大 <span className="text-primary-700 font-mono">+15</span>、格下相手は最大 <span className="text-primary-700 font-mono">-10</span>）。</p>
           </div>
           <div>
             <h3 className="font-bold text-foreground text-base">2. KDAボーナス</h3>
-            <p>KDA が 2.0 を超えた分を <span className="text-primary-700 font-mono">(KDA - 2.0) × 5</span> で加点（<span className="font-mono">0〜+15</span>、マイナスにはならない）。サポートは KDA に <span className="font-mono">+0.8</span> の補正。デス0のときは (キル+アシスト)×1.2 を KDA とみなします。</p>
+            <p>同じロール・同じ勝敗の基準KDAを超えた分を <span className="text-primary-700 font-mono">(KDA - 基準KDA) × 5</span> で加点（<span className="font-mono">0〜+15</span>、マイナスにはならない）。基準は勝ち TOP3.0/JG7.0/MID4.5/ADC5.8/SUP4.5、負け 1.2/1.6/1.0/1.4/1.1。デス0の単試合KDAは (キル+アシスト)×1.2（正式仕様）。集計KDAは別定義で、合計(K+A)÷合計デス（デス合計0ならK+A合計）。K/D/A未入力の試合はボーナス・デス0特例を適用しません。</p>
           </div>
           <div>
             <h3 className="font-bold text-foreground text-base">3. 格上撃破ボーナス</h3>
-            <p>対面が自分より MMR <span className="font-mono">200</span> 以上高く、勝利または KDA 3.0 以上のとき <span className="font-mono">+2〜+6</span>。</p>
+            <p>対面が自分より MMR <span className="font-mono">200</span> 以上高く、勝利または敗北時KDAが負け基準+1.0以上のとき <span className="font-mono">+2〜+6</span>。内訳にも「格上撃破」として表示します。</p>
           </div>
           <div>
             <h3 className="font-bold text-foreground text-base">4. 高勝率の補正</h3>
@@ -49,7 +49,7 @@ export default function MmrInfoPanel({ onClose }: { onClose: () => void }) {
           </div>
           <div>
             <h3 className="font-bold text-foreground text-base">7. 他のレーンへの波及</h3>
-            <p>プレイしたレーンの増減の <span className="text-primary-700 font-mono">25%</span> を他の4レーンにも反映します（各レーン 800〜3000 の範囲）。</p>
+            <p>プレイしたレーンの増減の <span className="text-primary-700 font-mono">25%</span> を、試合数が10未満の他のレーンにだけ反映します（各レーン 800〜3000 の範囲）。実績のあるレーンは他レーンの勝敗では動きません。</p>
           </div>
           <div>
             <h3 className="font-bold text-foreground text-base">初期値</h3>

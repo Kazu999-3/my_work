@@ -370,9 +370,10 @@ export default function GuidePortalTab() {
           <div className="bg-background rounded-2xl p-4 border border-border/80 space-y-2.5">
             <div className="font-bold text-foreground-soft text-xs">🔢 勝敗でどれだけ動くか</div>
             <ul className="text-xs text-foreground-subtle space-y-1.5 list-disc list-inside leading-relaxed">
-              <li><strong>勝利で +18 / 敗北で -20</strong> が基本。ここから下の補正が乗ります。</li>
+              <li><strong>勝利で +14 / 敗北で -22</strong> が基本。ここから下の補正が乗ります。</li>
               <li><strong>格差補正（格上相手で最大+15／格下相手で最大-10）</strong>: 対面が自分より強いほど、勝ったときの上がり幅が大きくなります。格下に勝っても上がり幅は小さめです。</li>
-              <li><strong>KDAボーナス（最大 +15）</strong>: (キル+アシスト)÷デス が「同じロール・同じ勝敗の基準KDA」を超えた分だけ加点します（基準はロールと勝敗で異なります）。</li>
+              <li><strong>KDAボーナス（最大 +15）</strong>: (キル+アシスト)÷デス が「同じロール・同じ勝敗の基準KDA」を超えた分だけ加点します（基準はロールと勝敗で異なります）。デス0の試合は (キル+アシスト)×1.2 をその試合のKDAとみなします。K/D/Aが未入力の試合はボーナスが付きません。</li>
+              <li><strong>格上撃破（+2〜+6）</strong>: 対面が自分よりMMR200以上高く、勝利または敗北時KDAが負け基準+1.0以上のときに付く快挙ボーナスです。</li>
               <li><strong>プレースメント（×1.5）</strong>: <strong>そのレーンで5戦未満</strong>のあいだは変動が1.5倍になり、早く適正レートへ寄ります。慣れないレーンを試したときに大きく動くのはこのためです。</li>
               <li><strong>高勝率の抑制</strong>: 通算勝率が60%を超えると、上がり幅が最大8ポイント抑えられます。</li>
               <li>1試合の変動幅は <strong>勝利 +50 / 敗北 -40</strong> が上限（プレースメント中は +70 / -60）。敗北時は必ず3ポイント以上下がります。</li>
@@ -421,7 +422,7 @@ export default function GuidePortalTab() {
               🎟️ <strong>待機優先度 (Pity):</strong> 見学枠に回った場合や希望外レーンになった場合にポイントが貯まり、次回優先して出場・希望レーンに割り当てられます。
             </p>
             <p>
-              ⚔️ <strong>KDAとは:</strong> 「(キル数 + アシスト数) ÷ デス数」で表す活躍度指標です。3.0以上で好成績、5.0以上で圧巻の活躍の目安です。
+              ⚔️ <strong>KDAとは:</strong> 「(キル数 + アシスト数) ÷ デス数」で表す活躍度指標です。3.0以上で好成績、5.0以上で圧巻の活躍の目安です。デス0の試合は (キル+アシスト)×1.2、複数試合をまとめた集計KDAは合計(キル+アシスト)÷合計デス（デス合計0ならキル+アシストの合計）で、定義が異なります。
             </p>
           </div>
         </div>

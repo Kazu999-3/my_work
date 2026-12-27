@@ -34,6 +34,10 @@ function formatMmrBreakdown(b?: MmrBreakdown | null, delta?: number): string {
   if (b.kda) {
     parts.push(`KDA+${b.kda}`);
   }
+  const giantKilling = b.giantKilling ?? 0; // 旧レコードには無い(2026-12-27追加)
+  if (giantKilling) {
+    parts.push(`格上撃破+${giantKilling}`);
+  }
   if (b.dampener && b.dampener < 1.0) {
     parts.push(`対面減衰×${b.dampener}`);
   }
@@ -152,7 +156,8 @@ function breakdownGlosses(b?: MmrBreakdown | null): string[] {
   if (b.elo > 0) glosses.push('格上補正＝対面相手のMMRが自分より高かった分の調整（勝ち幅が増え、負け幅が減ります）');
   if (b.elo < 0) glosses.push('格下補正＝対面相手のMMRが自分より低かった分の調整（勝ち幅が減り、負け幅が増えます）');
   if (b.wrAdjust) glosses.push('高勝率補正＝勝率60%超の人のMMRが膨らみすぎないよう抑えるマイナス補正');
-  if (b.kda) glosses.push('KDA加点＝同じロールの基準よりKDA（キル＋アシスト÷デス）が高かった分の加点');
+  if (b.kda) glosses.push('KDA加点＝同じロールの基準よりKDA（キル＋アシスト÷デス、デス0は（キル＋アシスト）×1.2）が高かった分の加点');
+  if ((b.giantKilling ?? 0) > 0) glosses.push('格上撃破＝対面が自分よりMMR200以上高く、勝利または高KDAだった場合の快挙ボーナス（+2〜+6）');
   if (b.dampener && b.dampener < 1.0) glosses.push('対面減衰＝同じ相手との対戦回数が多いときに変動を抑える係数（現在は廃止され、過去の試合の内訳にだけ残ります）');
   if (b.placement) glosses.push('プレースメント＝そのレーンでの試合数が5未満のため、適正レートへ早く寄せるよう変動を1.5倍にしています');
   if ((b as any).surrenderMitigated) glosses.push('早期投了緩和＝18分未満で終わった試合のため、敗北側のMMR減少を半減しています');
@@ -406,7 +411,10 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin, showRecordLink
     setEditingMatch(prev => {
       if (!prev) return null;
       const nextParticipants = [...prev.participants];
-      if (field === 'kills' || field === 'deaths' || field === 'assists' || field === 'cs') {
+      if (field === 'kills' || field === 'deaths' || field === 'assists') {
+        // 空欄は未入力(null)。0とは区別する(2026-12-27確定)
+        nextParticipants[index] = { ...nextParticipants[index], [field]: value === '' ? null : (parseInt(value) || 0) };
+      } else if (field === 'cs') {
         nextParticipants[index] = { ...nextParticipants[index], [field]: parseInt(value) || 0 };
       } else if (field === 'gold') {
         // 空欄は「記録なし」（null）。0 とは区別する
@@ -1160,10 +1168,10 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin, showRecordLink
 
                           <div className="flex flex-col items-end justify-center shrink-0">
                             <div className="text-xs font-bold text-foreground-subtle font-mono">
-                              {p.kills} / <span className="text-danger-700">{p.deaths}</span> / {p.assists}
+                              {p.kills ?? '-'} / <span className="text-danger-700">{p.deaths ?? '-'}</span> / {p.assists ?? '-'}
                             </div>
                             <div className="text-[10px] font-mono text-faint">
-                              KDA {p.kda_score ? p.kda_score.toFixed(2) : calculateKdaScore(p.kills, p.deaths, p.assists).toFixed(2)}
+                              KDA {(p.kda_score ?? calculateKdaScore(p.kills, p.deaths, p.assists))?.toFixed(2) ?? '未入力'}
                             </div>
                           </div>
 
@@ -1214,10 +1222,10 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin, showRecordLink
 
                           <div className="flex flex-col items-end justify-center shrink-0">
                             <div className="text-xs font-bold text-foreground-subtle font-mono">
-                              {p.kills} / <span className="text-danger-700">{p.deaths}</span> / {p.assists}
+                              {p.kills ?? '-'} / <span className="text-danger-700">{p.deaths ?? '-'}</span> / {p.assists ?? '-'}
                             </div>
                             <div className="text-[10px] font-mono text-faint">
-                              KDA {p.kda_score ? p.kda_score.toFixed(2) : calculateKdaScore(p.kills, p.deaths, p.assists).toFixed(2)}
+                              KDA {(p.kda_score ?? calculateKdaScore(p.kills, p.deaths, p.assists))?.toFixed(2) ?? '未入力'}
                             </div>
                           </div>
 
@@ -1378,11 +1386,11 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin, showRecordLink
                           </button>
                           {/* 2段目: K/D/A（1行に詰めると枠からはみ出していた。2026-10-18） */}
                           <div className="basis-full flex flex-wrap gap-1 justify-end items-center" onDragStart={e => e.stopPropagation()}>
-                            <input type="number" value={p.kills} onChange={e => handleEditingParticipantChange(idx, 'kills', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="K" />
+                            <input type="number" value={p.kills ?? ''} onChange={e => handleEditingParticipantChange(idx, 'kills', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="K" />
                             <span className="text-muted-strong text-xs self-center">/</span>
-                            <input type="number" value={p.deaths} onChange={e => handleEditingParticipantChange(idx, 'deaths', e.target.value)} className="w-10 bg-surface border border-danger-edge-soft text-danger-700 text-center rounded text-xs py-0.5" placeholder="D" />
+                            <input type="number" value={p.deaths ?? ''} onChange={e => handleEditingParticipantChange(idx, 'deaths', e.target.value)} className="w-10 bg-surface border border-danger-edge-soft text-danger-700 text-center rounded text-xs py-0.5" placeholder="D" />
                             <span className="text-muted-strong text-xs self-center">/</span>
-                            <input type="number" value={p.assists} onChange={e => handleEditingParticipantChange(idx, 'assists', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="A" />
+                            <input type="number" value={p.assists ?? ''} onChange={e => handleEditingParticipantChange(idx, 'assists', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="A" />
                           </div>
                         </div>
                       );
@@ -1463,11 +1471,11 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin, showRecordLink
                         </button>
                         {/* 2段目: K/D/A（1行に詰めると枠からはみ出していた。2026-10-18） */}
                         <div className="basis-full flex flex-wrap gap-1 justify-end items-center" onDragStart={e => e.stopPropagation()}>
-                          <input type="number" value={p.kills} onChange={e => handleEditingParticipantChange(idx, 'kills', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="K" />
+                          <input type="number" value={p.kills ?? ''} onChange={e => handleEditingParticipantChange(idx, 'kills', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="K" />
                           <span className="text-muted-strong text-xs self-center">/</span>
-                          <input type="number" value={p.deaths} onChange={e => handleEditingParticipantChange(idx, 'deaths', e.target.value)} className="w-10 bg-surface border border-danger-edge-soft text-danger-700 text-center rounded text-xs py-0.5" placeholder="D" />
+                          <input type="number" value={p.deaths ?? ''} onChange={e => handleEditingParticipantChange(idx, 'deaths', e.target.value)} className="w-10 bg-surface border border-danger-edge-soft text-danger-700 text-center rounded text-xs py-0.5" placeholder="D" />
                           <span className="text-muted-strong text-xs self-center">/</span>
-                          <input type="number" value={p.assists} onChange={e => handleEditingParticipantChange(idx, 'assists', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="A" />
+                          <input type="number" value={p.assists ?? ''} onChange={e => handleEditingParticipantChange(idx, 'assists', e.target.value)} className="w-10 bg-surface border border-border text-foreground text-center rounded text-xs py-0.5" placeholder="A" />
                         </div>
                       </div>
                     );

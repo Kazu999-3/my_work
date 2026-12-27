@@ -521,7 +521,7 @@ flowchart TD
     1. **⚡ クイックスタート（`GuideQuickStartTab`）**
     2. **📜 公式ルール ＆ 特殊マッチ（`GuideRulesTab`）**
     3. **🤖 Discord Bot 使い方（`GuideBotTab`）**
-    4. **🌐 ポータル機能ガイド（`GuidePortalTab`、`#portal-mmr` アンカー対応）**
+    4. **🌐 ポータル機能ガイド（`GuidePortalTab`、`#portal-mmr` アンカー対応。MMR説明は基本点 `+14/-22`・KDAボーナス・デス0特例・格上撃破・集計KDA定義を実装どおり表示）**
 - **操作**: タブ切替、Riot ID検索フォーム送信。
 - **表示データ**: 静的ドキュメントコンテンツ（各タブコンポーネント内定義）。
 - **権限**: 全員閲覧可能（認証不要）。

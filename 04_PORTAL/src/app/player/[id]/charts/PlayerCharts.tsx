@@ -151,6 +151,7 @@ export function MainMmrChart({
                 {d.breakdown && d.role === activeLane && (
                   <div className="text-[9px] text-faint mb-1 bg-black/5 rounded px-1.5 py-1">
                     内訳: 勝敗{d.breakdown.base > 0 ? '+' : ''}{d.breakdown.base} / 相手{d.breakdown.elo >= 0 ? '+' : ''}{d.breakdown.elo} / KDA+{d.breakdown.kda}
+                    {(d.breakdown.giantKilling ?? 0) !== 0 && ` / 格上撃破+${d.breakdown.giantKilling}`}
                     {d.breakdown.wrAdjust !== 0 && ` / 勝率補正${d.breakdown.wrAdjust}`}
                     {d.breakdown.dampener < 1 && ` / ×${d.breakdown.dampener}`}
                     {d.breakdown.placement && ' / 🔰×1.5'}

@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import {
   calculateInitialMmr,
   calculateNewMMR,
+  calculateNewMMRDetailed,
   calculateKdaScore,
   getKtmRank,
   computeRepresentativeMmr,
@@ -101,9 +102,38 @@ test('calculateNewMMR: 互角の勝利は正の変動', () => {
   assert.ok(d <= 50, '上限50を超えない');
 });
 
-test('calculateNewMMR: 互角の敗北で低KDAはベース-20', () => {
+test('calculateNewMMR: 互角の敗北で低KDAはベース-22(2026-12-27確定)', () => {
   const d = calculateNewMMR(baseCtx({ isWin: false, kills: 0, deaths: 5, assists: 0 }));
-  assert.equal(d, -20);
+  assert.equal(d, -22);
+});
+
+test('calculateNewMMR: 互角の勝利で低KDAはベース+14(2026-12-27確定)', () => {
+  const d = calculateNewMMR(baseCtx({ isWin: true, kills: 0, deaths: 5, assists: 0 }));
+  assert.equal(d, 14);
+});
+
+test('calculateNewMMR: KDA未入力はボーナス・デス0特例なし(0入力のデス0と区別)', () => {
+  // 未入力: 基本点のみ
+  assert.equal(calculateNewMMR(baseCtx({ isWin: true, kills: null, deaths: null, assists: null })), 14);
+  assert.equal(calculateNewMMR(baseCtx({ isWin: false, kills: null, deaths: 0, assists: null })), -22);
+  // 0/0/10 はデス0特例でKDA=12となりボーナスが付く
+  assert.ok(calculateNewMMR(baseCtx({ isWin: true, kills: 0, deaths: 0, assists: 10 })) > 14);
+});
+
+test('calculateNewMMRDetailed: 内訳に格上撃破が入り合計が最終変動と合う', () => {
+  const { delta, breakdown } = calculateNewMMRDetailed(
+    baseCtx({ isWin: true, opponentMmr: 1500, kills: 5, deaths: 3, assists: 5 }),
+  );
+  assert.equal(breakdown.base, 14);
+  assert.ok((breakdown.giantKilling ?? 0) >= 2 && (breakdown.giantKilling ?? 0) <= 6);
+  const sum = breakdown.base + breakdown.elo + breakdown.wrAdjust + breakdown.kda + (breakdown.giantKilling ?? 0);
+  assert.equal(Math.round(sum), delta);
+  assert.equal(breakdown.final, delta);
+});
+
+test('calculateKdaScore: 未入力はnull', () => {
+  assert.equal(calculateKdaScore(null, 0, 5), null);
+  assert.equal(calculateKdaScore(5, null, 5), null);
 });
 
 test('calculateNewMMR: 敗北時の下限は-40', () => {

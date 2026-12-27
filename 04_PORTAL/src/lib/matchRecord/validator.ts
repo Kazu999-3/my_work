@@ -34,6 +34,8 @@ export function validateMatchRecordInput(body: any): ValidationResult {
       return { ok: false, error: `不正なrole値です: ${p.name}` };
     }
     for (const key of ['kills', 'deaths', 'assists'] as const) {
+      // 未入力(null/空欄)は0と区別して許可する(2026-12-27確定)
+      if (p[key] === null || p[key] === undefined || p[key] === '') continue;
       const v = Number(p[key]);
       if (!Number.isFinite(v) || v < 0 || v > 100) {
         return { ok: false, error: `${p.name}の${key}が不正な値です。` };

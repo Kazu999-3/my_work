@@ -189,9 +189,10 @@ export interface MmrCalcContext {
   currentMmr: number;
   opponentMmr: number;
   isWin: boolean;
-  kills: number;
-  deaths: number;
-  assists: number;
+  // K/D/A は未入力(null)と0を区別する(2026-12-27確定)。いずれか未入力ならKDAボーナス・デス0特例は適用しない
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
   matchupCount: number; // 相手との対面回数
   totalWinRate: number; // 全体勝率 (0~100)
   role: string;
@@ -240,6 +241,36 @@ export const kdaBaseline = (role: string | undefined, isWin: boolean) =>
 export const calculateKdaBonus = (kdaScore: number, role: string | undefined, isWin: boolean) =>
   Math.max(0, Math.min(KDA_BONUS_MAX, (kdaScore - kdaBaseline(role, isWin)) * 5));
 
+/**
+ * 勝敗の基本点(2026-12-27確定: 勝ち+14/負け-22、旧+18/-20)。
+ * KDA記録100試合で1人1試合平均約+4膨らんでいた分(主因KDAボーナス平均+4.6)を相殺する。
+ * calculateNewMMR と calculateNewMMRDetailed の両方がこの定数を使う(片方だけ変えると最終値と内訳がずれる)。
+ */
+export const MMR_BASE_WIN = 14;
+export const MMR_BASE_LOSS = -22;
+
+/**
+ * 単試合KDA。デス0は (キル+アシスト)×1.2 が正式仕様(2026-12-27確定、MMR・履歴表示共通)。
+ * K/D/Aのいずれかが未入力(null/undefined)なら null を返し、ボーナス・デス0特例を適用しない。
+ * ※集計KDA(合計(K+A)÷合計デス、デス合計0ならK+A合計)は別定義。
+ */
+export function kdaScoreOrNull(
+  kills: number | null | undefined,
+  deaths: number | null | undefined,
+  assists: number | null | undefined,
+): number | null {
+  if (kills == null || deaths == null || assists == null) return null;
+  return deaths === 0 ? (kills + assists) * 1.2 : (kills + assists) / deaths;
+}
+
+/** 格上撃破ボーナス(+2〜+6)。対面MMR+200以上で、勝利または敗北時KDAが負け基準+1.0以上。KDA未入力の敗北は条件を満たさない。 */
+export function calculateGiantKillingBonus(mmrDiff: number, isWin: boolean, kdaScore: number | null, role: string | undefined): number {
+  if (mmrDiff >= 200 && (isWin || (kdaScore != null && kdaScore >= kdaBaseline(role, false) + 1.0))) {
+    return Math.min(6, Math.max(2, Math.round(mmrDiff / 80)));
+  }
+  return 0;
+}
+
 export function calculateNewMMR(ctx: MmrCalcContext): number {
   const { currentMmr, opponentMmr, isWin, kills, deaths, assists, role, matchupCount } = ctx;
 
@@ -248,7 +279,7 @@ export function calculateNewMMR(ctx: MmrCalcContext): number {
   const isPlacement = (ctx.numGames ?? 0) < 5;
 
   // ① 勝敗のベースポイント (スタッツ加点がなくなった分、ベースを少し底上げ)
-  let baseDelta = isWin ? 18 : -20;
+  let baseDelta = isWin ? MMR_BASE_WIN : MMR_BASE_LOSS;
 
   // ② 格差補正 (Elo Gravity)
   // 相手チームの同ロールとのMMR差分を計算
@@ -288,17 +319,14 @@ export function calculateNewMMR(ctx: MmrCalcContext): number {
   }
 
   // ③ KDAボーナス (手動入力パラメータのキル・デス・アシストから実力を正しく評価)
-  const kdaScore = deaths === 0 ? (kills + assists) * 1.2 : (kills + assists) / deaths;
+  // 未入力(null)と0を区別し、未入力時はボーナス・デス0特例を適用しない(2026-12-27確定)
+  const kdaScore = kdaScoreOrNull(kills, deaths, assists);
 
   // 同じロール・同じ結果（勝ち／負け）の基準KDAから加点（最大 +KDA_BONUS_MAX）。考え方は calculateKdaBonus の説明を参照
-  const kdaBonus = calculateKdaBonus(kdaScore, role, isWin);
+  const kdaBonus = kdaScore == null ? 0 : calculateKdaBonus(kdaScore, role, isWin);
 
   // ③-B ジャイアントキリング加点 (格上対面 MMR+200以上に勝利・高KDAを達成した際の快挙ボーナス)
-  // 負けた時の高KDA = 負けた時の基準 +1.0 以上（旧: 一律 3.0 = 当時の基準 2.0 +1.0）
-  let giantKillingBonus = 0;
-  if (mmrDiff >= 200 && (isWin || kdaScore >= kdaBaseline(role, false) + 1.0)) {
-    giantKillingBonus = Math.min(6, Math.max(2, Math.round(mmrDiff / 80)));
-  }
+  const giantKillingBonus = calculateGiantKillingBonus(mmrDiff, isWin, kdaScore, role);
 
   // ④ 対面回数補正 (案A: 完全撤廃)
   // 身内カスタムでの勝利の達成感・手応えを最大化するため、対面回数による減衰(0.9~0.7倍)は完全廃止(1.0倍固定)。
@@ -365,10 +393,11 @@ export function propagateCrossLaneMmr(
 
 // M-03: MMR変動の内訳。「なぜ+18なのか」をUIで見せるための構造。
 export interface MmrBreakdown {
-  base: number;        // 勝敗ベース(+18/-20)
+  base: number;        // 勝敗ベース(+14/-22)
   elo: number;         // 格差補正(相手の強さ)
   wrAdjust: number;    // 高勝率補正(N6/M2)
   kda: number;         // KDAボーナス
+  giantKilling?: number; // 格上撃破(+2〜+6)。旧レコードには無いため表示側は ?? 0(2026-12-27追加)
   dampener: number;    // 対面回数係数(0.7〜1.0)
   placement: boolean;  // プレースメント(×1.5)適用か
   final: number;       // クランプ後の最終変動
@@ -378,7 +407,7 @@ export interface MmrBreakdown {
 export function calculateNewMMRDetailed(ctx: MmrCalcContext): { delta: number; breakdown: MmrBreakdown } {
   const { currentMmr, opponentMmr, kills, deaths, assists, role, matchupCount, isWin } = ctx as any;
   const placement = (ctx.numGames ?? 999) < 5;
-  const base = ctx.isWin ? 18 : -20;
+  const base = ctx.isWin ? MMR_BASE_WIN : MMR_BASE_LOSS;
   const mmrDiff = ctx.opponentMmr - ctx.currentMmr;
   let elo = 0;
   if (mmrDiff > 0) elo = Math.min(15, mmrDiff / 15);
@@ -390,15 +419,16 @@ export function calculateNewMMRDetailed(ctx: MmrCalcContext): { delta: number; b
     ? calculateSmoothedWinRate(Math.round((rawWr / 100) * numG), numG)
     : rawWr;
   if (effectiveWinRate > 60) wrAdjust = -Math.min(8, (effectiveWinRate - 60) * 0.5);
-  const kdaScore = ctx.deaths === 0 ? (ctx.kills + ctx.assists) * 1.2 : (ctx.kills + ctx.assists) / ctx.deaths;
-  const kda = calculateKdaBonus(kdaScore, ctx.role, ctx.isWin);
+  const kdaScore = kdaScoreOrNull(ctx.kills, ctx.deaths, ctx.assists);
+  const kda = kdaScore == null ? 0 : calculateKdaBonus(kdaScore, ctx.role, ctx.isWin);
+  const giantKilling = calculateGiantKillingBonus(mmrDiff, ctx.isWin, kdaScore, ctx.role);
   const dampener = 1.0;
   const delta = calculateNewMMR(ctx); // 最終値は本体ロジックで算出（挙動の一貫性を保証）
   return {
     delta,
     breakdown: {
       base, elo: Math.round(elo * 10) / 10, wrAdjust: Math.round(wrAdjust * 10) / 10,
-      kda: Math.round(kda * 10) / 10, dampener, placement, final: delta,
+      kda: Math.round(kda * 10) / 10, giantKilling, dampener, placement, final: delta,
     },
   };
 }
@@ -434,9 +464,13 @@ export function computeRepresentativeMmr(mmrs: LaneMmrs, games?: LaneGames | nul
   return Math.round(weightedAvg * confidence + flatAvg * (1 - confidence));
 }
 
-export function calculateKdaScore(kills: number, deaths: number, assists: number): number {
-  if (deaths === 0) return (kills + assists) * 1.2;
-  return Number(((kills + assists) / deaths).toFixed(2));
+export function calculateKdaScore(
+  kills: number | null | undefined,
+  deaths: number | null | undefined,
+  assists: number | null | undefined,
+): number | null {
+  const score = kdaScoreOrNull(kills, deaths, assists);
+  return score == null ? null : Number(score.toFixed(2));
 }
 
 /**
@@ -557,7 +591,7 @@ export async function replayMmrHistory(supabase: SupabaseClient) {
       pkey: string;
       role: string;
       delta: number;
-      kdaScore: number;
+      kdaScore: number | null;
       isWin: boolean;
     }[] = [];
 
@@ -597,7 +631,7 @@ export async function replayMmrHistory(supabase: SupabaseClient) {
       // calculateNewMMR が実際に使う項目のみ渡す（未使用スタッツの無駄計算を廃止 M1）
       const ctx: MmrCalcContext = {
         currentMmr: playerSnapshot[mmrKey] || 1200, opponentMmr, isWin,
-        kills: p.kills || 0, deaths: p.deaths || 0, assists: p.assists || 0,
+        kills: p.kills ?? null, deaths: p.deaths ?? null, assists: p.assists ?? null,
         matchupCount,
         totalWinRate: playerSnapshot.totalGames > 0 ? (playerSnapshot.totalWins / playerSnapshot.totalGames) * 100 : 50,
         numGames: playerSnapshot.laneGames[role] || 0, // プレースメント判定用(N5)
@@ -618,7 +652,7 @@ export async function replayMmrHistory(supabase: SupabaseClient) {
         breakdown.finalDelta = delta;
         breakdown.note = `早期投了(${Math.round(durationSec / 60)}分)による敗北ペナルティ半減緩和`;
       }
-      const kdaScore = calculateKdaScore(p.kills || 0, p.deaths || 0, p.assists || 0);
+      const kdaScore = calculateKdaScore(p.kills ?? null, p.deaths ?? null, p.assists ?? null);
 
       matchDeltas.push({
         playerName: p.player_name,

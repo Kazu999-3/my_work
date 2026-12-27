@@ -22,6 +22,10 @@ function formatMmrBreakdown(b?: any, delta?: number): string {
   if (b.kda) {
     parts.push(`KDA+${b.kda}`);
   }
+  const giantKilling = b.giantKilling ?? 0;
+  if (giantKilling) {
+    parts.push(`格上撃破+${giantKilling}`);
+  }
   if (b.dampener && b.dampener < 1.0) {
     parts.push(`対面減衰×${b.dampener}`);
   }
@@ -69,4 +73,11 @@ test('formatMmrBreakdown: breakdownがnullの場合はフォールバック表�
 test('formatMmrBreakdown: お祭りカスタム・特殊ノート', () => {
   assert.equal(formatMmrBreakdown({ isExhibition: true }), 'お祭りカスタム（戦績ノーカウント）: 変動0');
   assert.equal(formatMmrBreakdown({ note: 'カスタム特別戦: 変動なし' }), 'カスタム特別戦: 変動なし');
+});
+
+test('formatMmrBreakdown: 格上撃破を含む内訳と、旧レコード(giantKilling無し)のフォールバック', () => {
+  const withGiant = { base: 14, elo: 15, wrAdjust: 0, kda: 1.7, giantKilling: 4, dampener: 1.0, placement: false, final: 35 };
+  assert.equal(formatMmrBreakdown(withGiant, 35), '勝利+14 / 格上補正+15 / KDA+1.7 / 格上撃破+4 / 計 +35');
+  const legacy = { base: 18, elo: 0, wrAdjust: 0, kda: 0, dampener: 1.0, placement: false, final: 18 };
+  assert.equal(formatMmrBreakdown(legacy, 18), '勝利+18 / 計 +18');
 });
