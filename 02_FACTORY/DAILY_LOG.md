@@ -1,5 +1,14 @@
 ## 📅 2026-12-28（日）
 
+### 🧭 【運用・ガイド整備】Antigravity 自律ループ・Apps 基準追記 ＆ Muse 向け指示書作成
+
+- **背景**: `@antigravity`（Antigravity Apps）および `@Akki_AI7`（`/goal`・`/loop`・`/schedule` 使い分け＋安全ブレーキ）の X 投稿調査を受け、プロジェクト標準ガイドへの反映と Muse（Claude Code）向け提案書を整備。
+- **変更・作成ファイル一覧**:
+  1. [`02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md): 第4章（`/goal`・`/schedule`・`schedule` ツールの使い分けと自己修復3回上限ブレーキ）および第5章（Antigravity Apps の単発ミニアプリ限定方針）を追記。
+  2. [`02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md)（新規作成）: ミューさん（Claude Code）の役割（軸・設計・memory管理）を尊重し、`.claude/rules/` を直接編集せず `03_ASSETS/` に提案兼指示書として配置。
+  3. [`01_INTEL/NEXUS_INDEX.md`](file:///d:/my_work/01_INTEL/NEXUS_INDEX.md): `03_ASSETS` 一覧へ上記2件のリンク・説明を同期。
+- `[要検証]`: 次回ミューさんとのセッションで `muse_autonomous_loop_and_audit_guide.md` を渡し、`.claude/rules/` 等への取り込み可否を判断してもらう。
+
 ### 🧹 【横断】Egress削減・二重管理調査・CI高速化（第3バッチ：3ファイル）
 
 - **背景**: 残りのEgress削減対象、`04_PORTAL` ⇔ `05_PILOT` 間の二重管理ドリフト17ファイル、およびCI/履歴保存（Theo氏プロンプト #1 / #10）を一括点検・改善。

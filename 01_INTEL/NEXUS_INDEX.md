@@ -106,7 +106,8 @@
   - **[note記事スケルトン (template_note_skeleton.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/template_note_skeleton.md)**: 記事執筆時のマークアップ用基本テンプレート。
   - **[OLE セールス戦略 (ole_sales_strategy.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/ole_sales_strategy.md)**: メールマガジンやセールスレターの収益動線設計。
   - **[Google AI Pro 連携ワークフロー・定型プロンプト集 (google_ai_pro_workflow_templates.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/google_ai_pro_workflow_templates.md)**: Chrome Skills（求人確認・比較・カンペ）・Geminiノートブック・Sheets `=AI()`・検索AI Mode継続監視の定型集。
-  - **[Antigravity Remote Agents / /swarm 運用ガイド (antigravity_parallel_and_remote_guide.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md)**: 既存3者分担と週間枠30%防衛ルールに沿った Remote Agents と `/swarm` の適用基準。
+  - **[Antigravity Remote Agents / /swarm 運用ガイド (antigravity_parallel_and_remote_guide.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md)**: 既存3者分担と週間枠30%防衛ルールに沿った Remote Agents・`/swarm`・`/goal`・`/schedule`・Antigravity Apps の適用基準。
+  - **[Muse（みゅーさん / Claude Code）向け：自律ループ＆定期監査 指示書 (muse_autonomous_loop_and_audit_guide.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md)**: `/goal`・`/loop`・`/schedule` 使い分け＋安全ブレーキ、および Egress/Slop 定期監査テンプレート。
 
 ---
 
