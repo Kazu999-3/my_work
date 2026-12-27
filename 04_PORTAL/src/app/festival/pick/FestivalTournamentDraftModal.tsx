@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { toast } from "../../../components/Toaster";
+import ConfirmDialog from "../../../components/ConfirmDialog";
 import { getChampSplash } from "../../../lib/ddragonClient";
 import { ChampionIcon } from "../../../components/ChampionIcon";
 import {
@@ -78,6 +79,8 @@ export default function FestivalTournamentDraftModal({
   const [selectedRole, setSelectedRole] = useState<ChampionRole | "ALL">("ALL");
   const [copied, setCopied] = useState(false);
   const [isMobileTeamsOpen, setIsMobileTeamsOpen] = useState(false);
+  // リセット・復元は現在のピックを上書きするため、実行前に確認を挟む（第8弾12）
+  const [pendingConfirm, setPendingConfirm] = useState<"reset" | "restore" | null>(null);
 
   // ピック済みチャンピオンのID集合
   const pickedChampIds = useMemo(() => {
@@ -204,6 +207,21 @@ export default function FestivalTournamentDraftModal({
     }
   }, [bluePicks, redPicks, currentStep, linkPoolWithFestival]);
 
+  // 復元の確認（保存データが無いときは確認を出さず、その旨だけ伝える）
+  const requestRestoreState = useCallback(() => {
+    let hasSaved = false;
+    try {
+      hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
+    } catch {
+      hasSaved = false;
+    }
+    if (!hasSaved) {
+      toast.info("一時保存されたデータはありません");
+      return;
+    }
+    setPendingConfirm("restore");
+  }, []);
+
   // 一時保存からの復元
   const handleRestoreState = useCallback(() => {
     try {
@@ -321,7 +339,7 @@ export default function FestivalTournamentDraftModal({
             {/* リセット */}
             <button
               type="button"
-              onClick={handleReset}
+              onClick={() => setPendingConfirm("reset")}
               disabled={history.length === 0}
               className="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 disabled:opacity-40 text-xs font-bold border border-stone-700 flex items-center gap-1 cursor-pointer transition"
               title="ドラフトをリセットします"
@@ -343,7 +361,7 @@ export default function FestivalTournamentDraftModal({
 
             <button
               type="button"
-              onClick={handleRestoreState}
+              onClick={requestRestoreState}
               className="px-2.5 py-1 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold border border-stone-700 flex items-center gap-1 cursor-pointer transition"
               title="自分のブラウザ内（localStorage）に一時保存されていたドラフト状態を復元します"
             >
@@ -614,6 +632,25 @@ export default function FestivalTournamentDraftModal({
           </div>
         </div>
       </div>
+
+      {/* リセット・復元の確認（現在のピック進行を上書きするため。第8弾12） */}
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={pendingConfirm === "reset" ? "ドラフトをリセットしますか？" : "一時保存から復元しますか？"}
+        message={
+          pendingConfirm === "reset"
+            ? `現在のピック（${history.length}手分）をすべて消して、最初からやり直します。\n一時保存したデータは消えません。`
+            : "一時保存されたドラフト状態を読み込み、現在のピック進行を上書きします。\n現在の進行を残したい場合は、先に「保存」してください。"
+        }
+        confirmLabel={pendingConfirm === "reset" ? "リセットする" : "復元する"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const action = pendingConfirm;
+          setPendingConfirm(null);
+          if (action === "reset") handleReset();
+          else if (action === "restore") handleRestoreState();
+        }}
+      />
     </div>
   );
 }

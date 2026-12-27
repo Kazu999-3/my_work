@@ -15,6 +15,7 @@ import type { PlinkoApiResult } from '../../api/bet/plinko/route';
 
 interface KtmPlinkoGameProps {
   userCoins: number;
+  isLoggedIn: boolean;
   onBalanceChange: (newBalance: number) => void;
 }
 
@@ -50,7 +51,7 @@ interface SlotBounce {
   lit: number;
 }
 
-export default function KtmPlinkoGame({ userCoins, onBalanceChange }: KtmPlinkoGameProps) {
+export default function KtmPlinkoGame({ userCoins, isLoggedIn, onBalanceChange }: KtmPlinkoGameProps) {
   const [betAmount, setBetAmount] = useState<number>(100);
   const [risk, setRisk] = useState<PlinkoRisk>('medium');
   const [isDropping, setIsDropping] = useState<boolean>(false);
@@ -379,15 +380,20 @@ export default function KtmPlinkoGame({ userCoins, onBalanceChange }: KtmPlinkoG
     };
   }, [risk, playBounceSound, playWinSound]);
 
-  // ドロップ実行
+  // ドロップ実行（専用ボタンからのみ。盤面タップでは発火させない＝誤タップでコイン消費しない）
   const handleDrop = async () => {
+    if (isDropping) return;
+    if (!isLoggedIn) {
+      toast.error('プレイするにはDiscordログインが必要です。');
+      return;
+    }
     if (userCoins < betAmount) {
       toast.error(`コインが不足しています (所持: ${userCoins}🪙 / 必要: ${betAmount}🪙)`);
       return;
     }
 
     setIsDropping(true);
-    // 即時残高を仮引きして連打できるようにする
+    // 即時残高を仮引きする（通信中はボタン無効化で二重投下を防ぐ）
     onBalanceChange(userCoins - betAmount);
 
     try {
@@ -464,8 +470,10 @@ export default function KtmPlinkoGame({ userCoins, onBalanceChange }: KtmPlinkoG
 
       {/* ゲームエリア (Canvas) */}
       <div className="flex justify-center bg-stone-950 rounded-2xl p-2 border border-stone-800 shadow-inner overflow-hidden">
-        <canvas ref={canvasRef} className="rounded-xl shadow-2xl max-w-full h-auto cursor-pointer" onClick={handleDrop} />
+        {/* 盤面タップでは投下しない（誤タップ防止）。投下は下の専用ボタンのみ */}
+        <canvas ref={canvasRef} className="rounded-xl shadow-2xl max-w-full h-auto" aria-label="Plinko盤面（タップでは投下されません）" />
       </div>
+      <p className="text-[11px] text-muted-strong text-center">盤面をタップしても投下されません。投下は下の「爆弾を投下する」ボタンから行ってください。</p>
 
       {/* 直近の当たり履歴 */}
       {recentWins.length > 0 && (
@@ -539,19 +547,29 @@ export default function KtmPlinkoGame({ userCoins, onBalanceChange }: KtmPlinkoG
           </div>
         </div>
 
-        {/* ドロップボタン (連打可能) */}
+        {/* ドロップボタン（専用ボタン。通信中・未ログイン・残高不足では無効化） */}
         <button
           type="button"
           onClick={handleDrop}
-          disabled={userCoins < betAmount}
-          className={`w-full py-3.5 rounded-xl font-black text-sm tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-2 cursor-pointer ${
-            userCoins < betAmount
+          disabled={isDropping || !isLoggedIn || userCoins < betAmount}
+          className={`w-full py-3.5 rounded-xl font-black text-sm tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-2 ${
+            isDropping || !isLoggedIn || userCoins < betAmount
               ? 'bg-stone-800 text-stone-500 cursor-not-allowed'
-              : 'bg-gradient-to-r from-red-600 via-amber-600 to-red-600 hover:from-red-500 hover:to-amber-500 text-white shadow-red-900/30 active:scale-98'
+              : 'bg-gradient-to-r from-red-600 via-amber-600 to-red-600 hover:from-red-500 hover:to-amber-500 text-white shadow-red-900/30 active:scale-98 cursor-pointer'
           }`}
         >
-          <span>💣 爆弾を投下する！</span>
-          <span className="text-xs font-mono opacity-90 font-normal">(-{betAmount}🪙 / 連打OK)</span>
+          {isDropping ? (
+            <span>通信中…</span>
+          ) : !isLoggedIn ? (
+            <span>ログインが必要です</span>
+          ) : userCoins < betAmount ? (
+            <span>コインが不足しています</span>
+          ) : (
+            <>
+              <span>💣 爆弾を投下する！</span>
+              <span className="text-xs font-mono opacity-90 font-normal">(-{betAmount}🪙)</span>
+            </>
+          )}
         </button>
       </div>
     </div>

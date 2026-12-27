@@ -13,6 +13,7 @@ import { SecretMatchmakerModal, formatOfferDate } from './SecretMatchmakerModal'
 import { toast } from '../../components/Toaster';
 import { MENTORSHIP_FIRST_PROFILE_BONUS_COINS, COIN_UNIT } from '../../lib/constants/rewards';
 import ScrollToTopButton from '../../components/ScrollToTopButton';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 import { HeartHandshake, Sparkles, Plus, Search, Shield, Award, Users, Swords, BookOpen, MessageSquare, Rocket, Leaf, Star, ExternalLink, RefreshCw } from 'lucide-react';
 
@@ -85,6 +86,16 @@ export default function MentorshipHubPanel() {
 
   // 🤝 承諾処理中ステート（二重クリック・多重送信完全防止）
   const [acceptingMatchId, setAcceptingMatchId] = useState<string | null>(null);
+  // ⚡ 期間延長処理中ステート（送信中は無効化して二重送信を防ぐ。第8弾5）
+  const [extendingMatchId, setExtendingMatchId] = useState<string | null>(null);
+  // 承諾・期間延長の実行前確認（相手名・実行内容・スレッド作成の有無を明示。第8弾5）
+  const [confirmAction, setConfirmAction] = useState<{
+    kind: 'accept' | 'proposal' | 'extend';
+    matchId: string;
+    partnerName: string;
+    durationLabel?: string;
+    isMentor?: boolean;
+  } | null>(null);
   // 🎓 フォーラム専用スレッド作成中ステート
   const [creatingThreadMatchId, setCreatingThreadMatchId] = useState<string | null>(null);
   // 👑 先輩資格ステート（常連・経験者判定）
@@ -93,6 +104,7 @@ export default function MentorshipHubPanel() {
 
   // お見合い回答処理（承諾 / 個別見送り / 全て見送り）
   const handleRespondProposal = async (decision: 'ACCEPT' | 'DECLINE' | 'DECLINE_ALL', targetMatchId?: string) => {
+    if (isRespondingProposal) return; // 送信中の二重送信ガード（第8弾5）
     if (decision === 'DECLINE') {
       if (!confirm('このお見合いを見送りますか？\n※見送っても相手には一切通知されません。')) return;
     } else if (decision === 'DECLINE_ALL') {
@@ -316,10 +328,11 @@ export default function MentorshipHubPanel() {
         }
         fetchProfiles();
       } else {
-        toast.error(data.error || '保存に失敗しました');
+        // 失敗をモーダル側へ伝える（閉じずに入力を保持してエラー表示するため。第8弾14）
+        throw new Error(data.error || '保存に失敗しました');
       }
-    } catch (err) {
-      toast.error('エラーが発生しました');
+    } catch (err: any) {
+      throw new Error(err?.message || 'エラーが発生しました');
     }
   };
 
@@ -416,10 +429,11 @@ export default function MentorshipHubPanel() {
         toast.success(data.message || '申請を送信しました！');
         fetchMatches();
       } else {
-        toast.error(data.error || '申請の送信に失敗しました');
+        // 失敗をモーダル側へ伝える（閉じずに入力を保持してエラー表示するため。第8弾14）
+        throw new Error(data.error || '申請の送信に失敗しました');
       }
-    } catch (err) {
-      toast.error('エラーが発生しました');
+    } catch (err: any) {
+      throw new Error(err?.message || 'エラーが発生しました');
     }
   };
 
@@ -492,8 +506,10 @@ export default function MentorshipHubPanel() {
     }
   };
 
-  // ⚡ 期間をそのまま実行（期間延長）
+  // ⚡ 期間を14日延長する（確認ダイアログ経由で呼ばれる）
   const handleExtendMatch = async (matchId: string, days: number = 14) => {
+    if (extendingMatchId) return; // 送信中の二重送信ガード（第8弾5）
+    setExtendingMatchId(matchId);
     try {
       const res = await fetch('/api/mentorship/matches', {
         method: 'POST',
@@ -513,6 +529,8 @@ export default function MentorshipHubPanel() {
       }
     } catch (err) {
       toast.error('エラーが発生しました');
+    } finally {
+      setExtendingMatchId(null);
     }
   };
 
@@ -1011,7 +1029,12 @@ export default function MentorshipHubPanel() {
                 <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                   <button
                     type="button"
-                    onClick={() => handleRespondProposal('ACCEPT', myProposals[0].matchId)}
+                    onClick={() => setConfirmAction({
+                      kind: 'proposal',
+                      matchId: myProposals[0].matchId,
+                      partnerName: myProposals[0].partnerName || '相手',
+                      isMentor: isUserMentor,
+                    })}
                     disabled={isRespondingProposal}
                     className="px-4 py-2.5 rounded-xl bg-success-600 hover:bg-success-500 text-white font-black text-xs transition shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
@@ -1074,7 +1097,12 @@ export default function MentorshipHubPanel() {
                       <div className="pt-2 border-t border-border/50 flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => handleRespondProposal('ACCEPT', p.matchId)}
+                          onClick={() => setConfirmAction({
+                            kind: 'proposal',
+                            matchId: p.matchId,
+                            partnerName: p.partnerName || '相手',
+                            isMentor: Boolean(p.isMentor),
+                          })}
                           disabled={isRespondingProposal}
                           className="flex-1 py-2 rounded-xl bg-success-600 hover:bg-success-500 text-white font-black text-xs transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
@@ -1295,7 +1323,12 @@ export default function MentorshipHubPanel() {
                       type="button"
                       title="このオファーを承諾してペアを結成します。初めて組む相手なら双方に+300コインが付与されます"
                       disabled={Boolean(acceptingMatchId)}
-                      onClick={() => handleAcceptRequest(req.id)}
+                      onClick={() => setConfirmAction({
+                        kind: 'accept',
+                        matchId: req.id,
+                        partnerName: partner?.player_name || 'プレイヤー',
+                        durationLabel,
+                      })}
                       className={`px-4 py-1.5 rounded-xl font-black text-xs transition flex items-center gap-1.5 ${
                         acceptingMatchId === req.id
                           ? 'bg-stone-400 text-white cursor-not-allowed'
@@ -1678,11 +1711,26 @@ export default function MentorshipHubPanel() {
                       <div className="flex items-center justify-end gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => handleExtendMatch(match.id, 14)}
-                          className="px-3 py-1.5 rounded-xl font-black text-xs bg-primary-600 hover:bg-primary-500 text-white shadow-xs transition flex items-center gap-1 cursor-pointer"
-                          title="現在の期間をさらに14日間そのまま延長します"
+                          onClick={() => {
+                            const partner = match.mentor_discord_id === myDiscordId ? match.pupil : match.mentor;
+                            setConfirmAction({
+                              kind: 'extend',
+                              matchId: match.id,
+                              partnerName: partner?.player_name || '相手',
+                            });
+                          }}
+                          disabled={Boolean(extendingMatchId)}
+                          className="px-3 py-1.5 rounded-xl font-black text-xs bg-primary-600 hover:bg-primary-500 text-white shadow-xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          title="現在の期間をさらに14日間延長します（実行前に確認が表示されます）"
                         >
-                          <span>⚡ そのまま実行（+14日延長）</span>
+                          {extendingMatchId === match.id ? (
+                            <>
+                              <RefreshCw size={13} className="animate-spin" />
+                              <span>延長中...</span>
+                            </>
+                          ) : (
+                            <span>⚡ 期間を14日延長する</span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -1977,6 +2025,49 @@ export default function MentorshipHubPanel() {
           </div>
         </div>
       )}
+
+      {/* 承諾・期間延長の実行前確認（相手名・実行内容・スレッド作成の有無。第8弾5） */}
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={
+          confirmAction?.kind === 'extend'
+            ? '期間を14日延長しますか？'
+            : confirmAction?.kind === 'proposal'
+              ? confirmAction.isMentor
+                ? '相談に乗ることを承諾しますか？'
+                : '「話してみたい」を伝えますか？'
+              : 'オファーを承諾しますか？'
+        }
+        message={
+          !confirmAction
+            ? ''
+            : confirmAction.kind === 'extend'
+              ? `${confirmAction.partnerName} さんとの先輩・後輩期間を14日間延長します。\nこの操作で新しいスレッドは作成されません。`
+              : confirmAction.kind === 'proposal'
+                ? confirmAction.isMentor
+                  ? `${confirmAction.partnerName} さんの相談に乗ることを承諾し、マッチングを成立させます。\n成立するとDiscordに専用チャット（スレッド）が作成されます。`
+                  : `${confirmAction.partnerName} さんに「話してみたい」を伝えます。\n相手も「話してみたい」を選んだ場合にマッチングが成立し、その時点でDiscordに専用チャット（スレッド）が作成されます（この時点ではまだ作成されません）。`
+                : `${confirmAction.partnerName} さんからのオファーを承諾し、先輩・後輩ペアを結成します。\n希望期間: ${confirmAction.durationLabel || '約1ヶ月（標準コース）'}\n承諾するとDiscordに専用の相談スレッドが作成されます。初めて組む相手なら双方に+300コインが付与されます。`
+        }
+        confirmLabel={
+          confirmAction?.kind === 'extend'
+            ? '⚡ 期間を14日延長する'
+            : confirmAction?.kind === 'proposal'
+              ? confirmAction.isMentor
+                ? '承諾してマッチング成立'
+                : '話してみたいを伝える'
+              : '承諾してペア結成'
+        }
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          if (!action) return;
+          if (action.kind === 'extend') void handleExtendMatch(action.matchId, 14);
+          else if (action.kind === 'proposal') void handleRespondProposal('ACCEPT', action.matchId);
+          else void handleAcceptRequest(action.matchId);
+        }}
+      />
 
       {/* トップへ戻る */}
       <ScrollToTopButton />

@@ -233,18 +233,22 @@ export function isNormalSrQueue(queueId: number | null | undefined): boolean {
   return typeof queueId === 'number' && NORMAL_SR_QUEUE_IDS.has(queueId);
 }
 
-/** ノーマル戦（type=normal）の試合ID一覧を取得する */
+/** ノーマル戦（type=normal）の試合ID一覧を取得する。
+ * 429以外の失敗は空配列を返すが、SPEC 76 で onError へ理由を伝える形にした
+ * （「新試合なし」と取得失敗を区別するため）。onError 未指定の呼び出し元は従来どおり。 */
 export async function fetchNormalMatchIds(
   puuid: string,
   apiKey: string,
   count: number = 20,
   start: number = 0,
   retryOptions?: RateLimitRetryOptions,
+  onError?: (error: unknown) => void,
 ): Promise<string[]> {
   try {
     return await fetchRecentMatchIds(puuid, apiKey, count, undefined, start, retryOptions, 'normal');
   } catch (e) {
     if (e instanceof RiotRateLimitError) throw e;
+    onError?.(e);
     return [];
   }
 }

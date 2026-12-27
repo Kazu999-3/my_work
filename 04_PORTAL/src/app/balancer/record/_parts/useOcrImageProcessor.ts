@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { resizeAndCompressImage, matchPlayer, matchChampion, getOcrAliases, normalizeRole } from './ocrUtils';
 import { ROLES, type PlayerStat, type PlayerPoolItem, type ChampionItem } from './types';
 
@@ -49,6 +49,13 @@ export function useOcrImageProcessor({
     setOcrApplied((prev) => (prev[field] ? { ...prev, [field]: false } : prev));
   // OCR反映直後の信頼度サマリー（手修正では更新しない反映時点の内訳。次のOCR開始時に消す）
   const [ocrSummary, setOcrSummary] = useState<OcrConfidenceSummary | null>(null);
+  // OCR解析（非同期）の完了時点で最新の入力を参照するための ref。
+  // 集計は setStats アップデータ内の副作用に頼らず、この最新スナップショットから
+  // 決定的に計算する（アップデータは実行タイミング・再実行が保証されず集計が不安定になるため）。
+  const statsRef = useRef(stats);
+  useEffect(() => {
+    statsRef.current = stats;
+  }, [stats]);
 
   const handleImageUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -157,18 +164,12 @@ export function useOcrImageProcessor({
         const currentAliases = getOcrAliases();
 
         // ★ 定位置固定ではない問題の解決（名前最優先 ➔ ロール一致 ➔ 空き枠割り当て）
-        setStats((prev) => {
-          // updater が再実行されても二重に数えないよう毎回数え直す
-          resolvedCount = 0;
-          aliasHitCount = 0;
-          unresolvedCount = 0;
-          preservedBalancerCount = 0;
-          unfilledChampionCount = 0;
-          unfilledKdaCount = 0;
+        // 次の stats とサマリー集計を同じ1回の決定的な計算で求め、結果をそのまま反映する。
+        const nextStats = (() => {
           const usedBlueOcr = new Set<number>();
           const usedRedOcr = new Set<number>();
 
-          return prev.map((currentStat) => {
+          return statsRef.current.map((currentStat) => {
             const isBlue = currentStat.team === 'BLUE';
             const ocrPool = isBlue ? ocrBluePlayers : ocrRedPlayers;
             const usedSet = isBlue ? usedBlueOcr : usedRedOcr;
@@ -270,7 +271,8 @@ export function useOcrImageProcessor({
             if (currentStat.assists === '') unfilledKdaCount++;
             return currentStat;
           });
-        });
+        })();
+        setStats(nextStats);
 
         setOcrSummary({
           resolvedCount,

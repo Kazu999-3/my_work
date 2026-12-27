@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { Search, User, Trophy, Activity, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -30,26 +30,34 @@ export default function RosterPanel() {
   const { user: currentUser } = useCurrentUser();
   const [players, setPlayers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // 取得失敗を「0件」と誤表示しないためのエラー状態（第8弾10）
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
   const [sortKey, setSortKey] = useState<"lastPlayed" | "games" | "name" | "rank">("lastPlayed");
 
-  useEffect(() => {
-    async function fetchPlayers() {
-      try {
-        const res = await fetch('/api/players/list');
-        const data = await res.json();
-        if (res.ok && data.players) {
-          setPlayers(data.players);
-        }
-      } catch (err) {
-        console.error(err);
+  const fetchPlayers = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await fetch('/api/players/list');
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data.players)) {
+        throw new Error(data.error || '名簿データの取得に失敗しました');
       }
+      setPlayers(data.players);
+    } catch (err: any) {
+      console.error(err);
+      setLoadError(err?.message || '名簿データの取得に失敗しました');
+    } finally {
       setLoading(false);
     }
-    fetchPlayers();
   }, []);
+
+  useEffect(() => {
+    fetchPlayers();
+  }, [fetchPlayers]);
 
   const filteredPlayers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -107,6 +115,24 @@ export default function RosterPanel() {
 
   return (
     <div className="space-y-6">
+      {/* 取得失敗は「0件」と分け、再読み込みできるようにする（第8弾10・他タブと同じパターン） */}
+      {loadError && (
+        <div role="alert" className="py-8 px-4 text-center bg-danger-100 dark:bg-danger-950/40 rounded-2xl border border-danger-edge space-y-3">
+          <p className="text-sm font-black text-danger-700 dark:text-danger-300">⚠️ 名簿データの取得に失敗しました</p>
+          <p className="text-xs font-bold text-danger-700/80 dark:text-danger-300/80 break-words">{loadError}</p>
+          {players.length > 0 && (
+            <p className="text-[11px] text-muted">下の一覧は前回取得できた内容を表示しています。</p>
+          )}
+          <button
+            type="button"
+            onClick={fetchPlayers}
+            className="px-4 py-2 min-h-[44px] rounded-xl bg-danger-600 hover:bg-danger-500 text-white text-xs font-black transition cursor-pointer"
+          >
+            再読み込み
+          </button>
+        </div>
+      )}
+
       {/* 検索 ＆ フィルターバー */}
       <div className="bg-surface/90 backdrop-blur-md rounded-2xl p-4 md:p-5 border border-border/90 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         {/* 検索窓 */}
@@ -246,7 +272,7 @@ export default function RosterPanel() {
         })}
       </div>
 
-      {filteredPlayers.length === 0 && (
+      {filteredPlayers.length === 0 && !loadError && (
         <div className="text-center py-12 bg-surface rounded-2xl border border-border text-muted-strong text-xs font-bold">
           該当するプレイヤーが見つかりませんでした。
         </div>

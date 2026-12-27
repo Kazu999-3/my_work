@@ -39,9 +39,12 @@ export function MentorshipRequestModal({
   // 情報が失われていた（選択肢 COMMUNICATION_STYLES は定義だけで参照0件だった）。
   const [commStyle, setCommStyle] = useState('VC_ACTIVE');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // 申請失敗時はモーダルを開いたままエラー表示し、入力を保持する（第8弾14）
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (targetProfile) {
+      setSubmitError(null);
       const partnerDuration = (targetProfile.tags || []).find((t) => t.startsWith('duration:'))?.replace('duration:', '') || targetProfile.preferred_duration;
       if (partnerDuration && DURATION_OPTIONS[partnerDuration]) {
         setDurationKey(partnerDuration);
@@ -58,13 +61,17 @@ export function MentorshipRequestModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError(null);
     setIsSubmitting(true);
     try {
       await onSubmit(targetProfile.id, message, durationKey, autoRenew, commStyle);
       setMessage('');
       onClose();
-    } catch (err) {
+    } catch (err: any) {
+      // 失敗時は閉じない（メッセージ等の入力を保持）。エラーはフォーム内に表示する（第8弾14）
       console.error('Request submit error:', err);
+      setSubmitError(err?.message || '申請の送信に失敗しました。入力内容はそのまま残っています。もう一度お試しください。');
     } finally {
       setIsSubmitting(false);
     }
@@ -208,6 +215,14 @@ export function MentorshipRequestModal({
               className="w-full bg-background border border-border rounded-2xl p-3 text-foreground text-xs focus:border-primary-edge-strong focus:bg-surface focus:outline-hidden font-medium leading-relaxed"
             />
           </div>
+
+          {/* 申請失敗時のエラー（入力は保持したまま。第8弾14） */}
+          {submitError && (
+            <div role="alert" className="rounded-xl border border-danger-edge-soft bg-danger-100 px-3.5 py-2.5 text-xs font-bold text-danger-700 leading-relaxed break-words">
+              ⚠️ 申請の送信に失敗しました: {submitError}
+              <span className="block font-medium mt-0.5">入力内容はそのまま残っています。内容を確認してもう一度送信してください。</span>
+            </div>
+          )}
 
           {/* フッターアクション */}
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-surface-subtle shrink-0">

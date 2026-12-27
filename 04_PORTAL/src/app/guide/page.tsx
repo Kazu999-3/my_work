@@ -260,12 +260,23 @@ function PlayerSearchBox() {
   );
 }
 
+// ハッシュ（#portal-mmr 等）から、その解説があるタブを引く（第8弾7）。
+// 各タブ内の見出しIDの接頭辞で対応付ける。対応が無いハッシュは従来どおり ?tab= に任せる。
+const HASH_TAB_PREFIXES: Array<[string, string]> = [
+  ['qs-', 'quickstart'],
+  ['rules-', 'rules'],
+  ['bot-', 'bot'],
+  ['portal-', 'portal'],
+];
+
 function GuideContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') || 'quickstart';
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  // ハッシュで指定された到達先。対応タブを開いた後にこの位置へスクロールする
+  const [pendingHashId, setPendingHashId] = useState<string | null>(null);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -273,6 +284,32 @@ function GuideContent() {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
+
+  // /guide#portal-mmr のようなリンクは ?tab= が無いため既定タブ先頭に着地していた。
+  // ハッシュに対応するタブを自動で開き、対象位置までスクロールする（?tab= の挙動は維持）。
+  useEffect(() => {
+    const applyHash = () => {
+      const id = window.location.hash.replace(/^#/, '');
+      if (!id) return;
+      const matched = HASH_TAB_PREFIXES.find(([prefix]) => id.startsWith(prefix));
+      if (!matched) return;
+      setActiveTab(matched[1]);
+      setPendingHashId(id);
+    };
+    applyHash();
+    window.addEventListener('hashchange', applyHash);
+    return () => window.removeEventListener('hashchange', applyHash);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingHashId) return;
+    // タブ切替後の描画を待ってから対象位置へ移動する（見出し側の scroll-mt-20 が効く）
+    const raf = window.requestAnimationFrame(() => {
+      document.getElementById(pendingHashId)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      setPendingHashId(null);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [activeTab, pendingHashId]);
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);

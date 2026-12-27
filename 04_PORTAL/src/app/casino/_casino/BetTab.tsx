@@ -35,6 +35,9 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
   myBet?: { team: 'BLUE' | 'RED'; amount: number } | null;
   setActiveTab?: (t: 'bet' | 'games' | 'shop' | 'profit') => void;
 }) {
+  // Discord発表前は isBetLocked も true になるため、発表待ちを先に分岐しないと
+  // 上部バナー「発表待ち」と見出し・フォーム欄「締め切られました（試合進行中）」が真逆になる。
+  const isWaitingAnnounce = Boolean(activeMatch && activeMatch.isAnnounced === false && !activeMatch.announcedAt);
   return (
     <>
           <div className="bg-surface rounded-3xl p-6 md:p-8 border border-black/10 shadow-sm space-y-6">
@@ -108,7 +111,6 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
 
                 {/* ⏱️ 受付カウントダウン・ステータスバナー */}
                 {(() => {
-                  const isWaitingAnnounce = Boolean(activeMatch && activeMatch.isAnnounced === false && !activeMatch.announcedAt);
                   return (
                     <div className={`p-4 rounded-3xl border-2 flex flex-wrap items-center justify-between gap-3 shadow-xs transition-all ${
                       isWaitingAnnounce
@@ -196,16 +198,16 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                     <div className="flex items-center gap-2">
                       <span className="flex h-2.5 w-2.5 relative">
                         <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                          isBetLocked ? 'bg-stone-400' : (timeLeftSeconds !== null && timeLeftSeconds <= 180) ? 'bg-danger-400' : 'bg-success-400'
+                          isWaitingAnnounce ? 'bg-amber-400' : isBetLocked ? 'bg-stone-400' : (timeLeftSeconds !== null && timeLeftSeconds <= 180) ? 'bg-danger-400' : 'bg-success-400'
                         }`}></span>
                         <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                          isBetLocked ? 'bg-stone-500' : (timeLeftSeconds !== null && timeLeftSeconds <= 180) ? 'bg-danger-500' : 'bg-success-500'
+                          isWaitingAnnounce ? 'bg-amber-500' : isBetLocked ? 'bg-stone-500' : (timeLeftSeconds !== null && timeLeftSeconds <= 180) ? 'bg-danger-500' : 'bg-success-500'
                         }`}></span>
                       </span>
                       <span className={`text-xs font-black tracking-wider ${
-                        isBetLocked ? 'text-muted-strong' : (timeLeftSeconds !== null && timeLeftSeconds <= 180) ? 'text-danger-600' : 'text-success-700'
+                        isWaitingAnnounce ? 'text-amber-700' : isBetLocked ? 'text-muted-strong' : (timeLeftSeconds !== null && timeLeftSeconds <= 180) ? 'text-danger-600' : 'text-success-700'
                       }`}>
-                        {isBetLocked ? 'LOCK 試合進行中' : 'LIVE MATCH 受付中'}
+                        {isWaitingAnnounce ? '📢 Discordでのチーム発表待ち（発表後に受付開始）' : isBetLocked ? 'LOCK 試合進行中' : 'LIVE MATCH 受付中'}
                       </span>
                     </div>
                     <div className="text-xs font-bold text-primary-700 font-mono">
@@ -310,13 +312,13 @@ export default function BetTab({ user, betStats, setTipToPlayer, setIsTipModalOp
                       {isBetLocked ? (
                         <div className="p-4 rounded-2xl bg-primary-500/10 border-2 border-primary-edge-strong/30 text-primary-900 flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="text-lg">🔒</span>
+                            <span className="text-lg">{isWaitingAnnounce ? '📢' : '🔒'}</span>
                             <div>
-                              <div className="font-extrabold text-xs">勝敗予想は締め切られました（試合進行中）</div>
-                              <div className="text-[11px] text-muted">試合終了後のコイン精算をお待ちください！</div>
+                              <div className="font-extrabold text-xs">{isWaitingAnnounce ? '📢 Discordでのチーム発表待ち（発表後に受付開始）' : '勝敗予想は締め切られました（試合進行中）'}</div>
+                              <div className="text-[11px] text-muted">{isWaitingAnnounce ? 'チーム発表後に勝敗予想の受付が始まります。' : '試合終了後のコイン精算をお待ちください！'}</div>
                             </div>
                           </div>
-                          <span className="text-[10px] bg-primary-200 text-primary-900 font-bold px-2 py-0.5 rounded-full">LOCK</span>
+                          <span className="text-[10px] bg-primary-200 text-primary-900 font-bold px-2 py-0.5 rounded-full">{isWaitingAnnounce ? '発表待ち' : 'LOCK'}</span>
                         </div>
                       ) : (
                         <>

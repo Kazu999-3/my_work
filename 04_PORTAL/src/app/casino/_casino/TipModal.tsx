@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from 'react';
 import { Gift, Send, MessageSquare } from 'lucide-react';
+import ConfirmDialog from '../../../components/ConfirmDialog';
 
 // チップ送金モーダル
 // 2026-10-07: app/casino/page.tsx（1,635行）から分割。表示内容・動作は分割前と同じ。
@@ -16,8 +18,21 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
   setTipMessage: (v: string) => void;
   isTipSubmitting: boolean;
   allPlayersList: Array<{ name: string; rank: string }>;
-  handleSendTip: (e: React.FormEvent) => void;
+  handleSendTip: () => void;
 }) {
+  const [showConfirm, setShowConfirm] = useState(false);
+  const balance = typeof user?.coins === 'number' ? user.coins : null;
+  const isOverBalance = balance !== null && tipAmount > balance;
+  const isValidTip =
+    Boolean(user) &&
+    Boolean(tipToPlayer.trim()) &&
+    Number.isFinite(tipAmount) &&
+    tipAmount > 0 &&
+    !isOverBalance;
+  const balancePercent =
+    balance !== null && balance > 0 && Number.isFinite(tipAmount)
+      ? Math.round((tipAmount / balance) * 1000) / 10
+      : null;
   return (
     <>
         <div className="fixed inset-0 overflow-y-auto z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -41,7 +56,14 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
               </button>
             </div>
 
-            <form onSubmit={handleSendTip} className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!isValidTip || isTipSubmitting) return;
+                setShowConfirm(true);
+              }}
+              className="space-y-4"
+            >
               {/* 相手選択 */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-black text-foreground-subtle">
@@ -111,9 +133,15 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
                   min="1"
                   max={user?.coins ?? 0}
                   value={tipAmount}
+                  aria-invalid={isOverBalance || !Number.isFinite(tipAmount) || tipAmount <= 0}
                   onChange={(e) => setTipAmount(Number(e.target.value))}
                   className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm font-black text-foreground focus:outline-none focus:border-primary-edge-strong font-mono"
                 />
+                {isOverBalance && (
+                  <p className="text-[11px] font-bold text-danger-700" role="alert">
+                    残高（{balance?.toLocaleString()}コイン）を超える金額は贈れません。
+                  </p>
+                )}
               </div>
 
               {/* メッセージ */}
@@ -142,16 +170,36 @@ export default function TipModal({ user, setTipToPlayer, setIsTipModalOpen, acti
                 </button>
                 <button
                   type="submit"
-                  disabled={isTipSubmitting || !tipToPlayer.trim() || tipAmount <= 0}
-                  className="flex-1 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  disabled={isTipSubmitting || !isValidTip}
+                  className="flex-1 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={14} />
-                  <span>{isTipSubmitting ? '送信中...' : `🪙 ${tipAmount}コインを贈る`}</span>
+                  <span>{isTipSubmitting ? '送信中...' : isOverBalance ? '残高を超えています' : `🪙 ${tipAmount}コインを贈る`}</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
+
+        {/* 贈呈前の確認（取消不可・Discord公開通知） */}
+        <ConfirmDialog
+          open={showConfirm}
+          title="コイン贈呈の確認"
+          message={[
+            `相手: ${tipToPlayer.trim()} さん`,
+            `金額: ${Number.isFinite(tipAmount) ? tipAmount.toLocaleString() : '—'}コイン${balancePercent !== null ? `（残高 ${balance?.toLocaleString()}コインの約${balancePercent}%）` : ''}`,
+            ...(tipMessage.trim() ? [`メッセージ: ${tipMessage.trim()}`] : []),
+            '',
+            '贈呈するとDiscordに公開通知が投稿されます。送信後の取消はできません。この内容で贈りますか？',
+          ].join('\n')}
+          confirmLabel="贈る"
+          onCancel={() => setShowConfirm(false)}
+          onConfirm={() => {
+            setShowConfirm(false);
+            if (!isValidTip || isTipSubmitting) return;
+            handleSendTip();
+          }}
+        />
     </>
   );
 }

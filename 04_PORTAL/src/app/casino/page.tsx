@@ -88,8 +88,8 @@ export default function CasinoPage() {
     } catch {}
   };
 
-  const handleSendTip = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // 贈呈前の確認（相手・金額・残高%・Discord公開通知・取消不可）は TipModal 側で挟む。
+  const handleSendTip = async () => {
     if (!user) {
       toast.error('コインを贈るにはDiscordログインが必要です。');
       return;
@@ -98,8 +98,12 @@ export default function CasinoPage() {
       toast.error('コインを贈る相手を選択または入力してください。');
       return;
     }
-    if (tipAmount <= 0) {
+    if (!Number.isFinite(tipAmount) || tipAmount <= 0) {
       toast.error('贈るコインは1コイン以上で指定してください。');
+      return;
+    }
+    if (typeof user.coins === 'number' && tipAmount > user.coins) {
+      toast.error(`残高（${user.coins.toLocaleString()}コイン）を超える金額は贈れません。`);
       return;
     }
 
@@ -459,6 +463,7 @@ export default function CasinoPage() {
                 return (
                   <KtmPlinkoGame
                     userCoins={user?.coins ?? 0}
+                    isLoggedIn={!!user}
                     onBalanceChange={() => {
                       fetchBetData();
                       refreshUser();

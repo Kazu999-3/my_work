@@ -7,6 +7,8 @@ import {
   parseNormalCoachRiotIds,
   buildNormalCoachTargets,
   coachQueueGroupOf,
+  orderUnanalyzedForProcessing,
+  contiguousMarkerAfter,
   QUEUE_SOLO_DUO,
   QUEUE_FLEX,
   QUEUE_NORMAL_DRAFT,
@@ -144,5 +146,50 @@ describe('coachQueueGroupOf (SPEC 65)', () => {
     assert.equal(coachQueueGroupOf(480), 'normal');
     assert.equal(coachQueueGroupOf(490), 'normal');
     assert.equal(coachQueueGroupOf(450), 'other'); // ARAM
+  });
+});
+
+describe('orderUnanalyzedForProcessing (SPEC 76)', () => {
+  it('最新1件を先にし、残りは古い順のままにする', () => {
+    assert.deepEqual(
+      orderUnanalyzedForProcessing(['JP1_101', 'JP1_102', 'JP1_103', 'JP1_104']),
+      ['JP1_104', 'JP1_101', 'JP1_102', 'JP1_103'],
+    );
+  });
+
+  it('0件・1件はそのまま返す。元の配列を破壊しない', () => {
+    assert.deepEqual(orderUnanalyzedForProcessing([]), []);
+    const one = ['JP1_101'];
+    assert.deepEqual(orderUnanalyzedForProcessing(one), ['JP1_101']);
+    const ids = ['JP1_101', 'JP1_102'];
+    orderUnanalyzedForProcessing(ids);
+    assert.deepEqual(ids, ['JP1_101', 'JP1_102']);
+  });
+});
+
+describe('contiguousMarkerAfter (SPEC 76)', () => {
+  const unanalyzed = ['JP1_101', 'JP1_102', 'JP1_103', 'JP1_104'];
+
+  it('最新1件だけ先行完了してもマーカーは進めない', () => {
+    assert.equal(contiguousMarkerAfter(unanalyzed, new Set(['JP1_104']), 'JP1_100'), 'JP1_100');
+    assert.equal(contiguousMarkerAfter(unanalyzed, new Set(['JP1_104']), null), null);
+  });
+
+  it('古い側から連続完了した範囲の末尾まで進める', () => {
+    assert.equal(
+      contiguousMarkerAfter(unanalyzed, new Set(['JP1_104', 'JP1_101', 'JP1_102']), 'JP1_100'),
+      'JP1_102',
+    );
+  });
+
+  it('途中の1件が未完了ならその手前で止める（失敗分を飛び越えない）', () => {
+    assert.equal(
+      contiguousMarkerAfter(unanalyzed, new Set(['JP1_101', 'JP1_103', 'JP1_104']), 'JP1_100'),
+      'JP1_101',
+    );
+  });
+
+  it('全件完了なら最新試合を返す', () => {
+    assert.equal(contiguousMarkerAfter(unanalyzed, new Set(unanalyzed), 'JP1_100'), 'JP1_104');
   });
 });

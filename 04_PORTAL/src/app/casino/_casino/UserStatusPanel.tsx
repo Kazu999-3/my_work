@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from 'react';
 import { Flame, Gift, LogIn } from 'lucide-react';
+import ConfirmDialog from '../../../components/ConfirmDialog';
 
 // ログイン状態（残高・おみくじ・破産救済・チップ・連勝・所持チケット）／未ログイン時の案内
 // 2026-10-07: app/casino/page.tsx（1,635行）から分割。表示内容・動作は分割前と同じ。
@@ -18,6 +20,7 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
   handleAnnounceTicket: (item: any) => void;
   loginWithDiscord: (redirect?: string) => void;
 }) {
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   return (
     <>
         {userLoading ? (
@@ -107,10 +110,11 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
                   <span>コインを贈る</span>
                 </button>
 
+                {/* 「コインを贈る」との誤タップ防止のため間隔を空け、確認を挟む */}
                 <button
                   type="button"
-                  onClick={logout}
-                  className="text-xs text-foreground-subtle hover:text-stone-950 font-black px-3 py-1.5 rounded-xl bg-surface/90 hover:bg-surface border border-primary-edge shadow-2xs transition"
+                  onClick={() => setShowLogoutConfirm(true)}
+                  className="ml-4 sm:ml-8 text-xs text-foreground-subtle hover:text-stone-950 font-black px-3 py-1.5 rounded-xl bg-surface/90 hover:bg-surface border border-primary-edge shadow-2xs transition cursor-pointer"
                 >
                   ログアウト
                 </button>
@@ -234,6 +238,18 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
             </button>
           </div>
         )}
+
+        <ConfirmDialog
+          open={showLogoutConfirm}
+          title="ログアウトの確認"
+          message={'Discordログインを解除してログアウトしますか？\n再度遊ぶには再ログインが必要です。'}
+          confirmLabel="ログアウトする"
+          onCancel={() => setShowLogoutConfirm(false)}
+          onConfirm={() => {
+            setShowLogoutConfirm(false);
+            logout();
+          }}
+        />
     </>
   );
 }

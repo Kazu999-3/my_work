@@ -11,13 +11,15 @@ type SetMessage = (m: { type: string; text: string }) => void;
  * 募集状況のDiscord通知。
  * 2026-10-07: app/balancer/page.tsx から分離（処理は分離前と同じ）。
  */
-export function useResultActions({ balanceResult, proposals, players, handicapNames, setMessage, bo3State, onConfirm }: {
+export function useResultActions({ balanceResult, proposals, players, handicapNames, setMessage, bo3State, isDiscordSent, onConfirm }: {
   balanceResult: any;
   proposals: any[];
   players: any[];
   handicapNames: Set<string>;
   setMessage: SetMessage;
   bo3State?: any;
+  /** 表示中の編成がDiscord送信済みか（再送信確認で二重投稿を明示するため） */
+  isDiscordSent?: boolean;
   onConfirm?: (result: any) => void;
 }) {
   const router = useRouter();
@@ -85,7 +87,9 @@ export function useResultActions({ balanceResult, proposals, players, handicapNa
 
   const handleSendDiscord = async () => {
     if (!balanceResult) return;
-    if (!confirm("チーム分けの結果をDiscordのKTMチャンネルへ通知しますか？")) return;
+    if (!confirm(isDiscordSent
+      ? "この編成はDiscord送信済みです。再送信すると、同じチーム分け結果がDiscordのKTMチャンネルへもう一度投稿されます。\n再送信しますか？"
+      : "チーム分けの結果をDiscordのKTMチャンネルへ通知しますか？")) return;
     setSendingDiscord(true);
     try {
       const res = await fetch('/api/discord', {

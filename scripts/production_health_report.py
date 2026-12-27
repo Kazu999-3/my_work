@@ -338,11 +338,43 @@ def check_integration_backlog(r: Report, cur):
 def check_soloq_coach(r: Report, cur):
     # 2026-11-02: poll-soloq-coach は Vercel無料枠保護のため停止（migration 124適用済）。
     # 定期自動ポーリングではなくオンデマンド運用のため、最新試合との日数差によるWARNを廃止。
-    newest_game, newest_analysis = q1(cur, """
+    # SPEC 76: ノーマル最新分析の経過日数を表示し、直近実行のノーマル取得エラーと
+    # ノーマル残りありの時間予算打ち切りをWARNにする。プレイしていない期間は
+    # ノーマル分析が古くなるのが正常なため、経過日数だけでは警告しない。
+    newest_game, newest_analysis, newest_normal_analysis = q1(cur, """
         select (select max(game_start_timestamp) from soloq_match_history),
-               (select max(created_at) from coach_analyses)
+               (select max(created_at) from coach_analyses),
+               (select max(created_at) from coach_analyses
+                 where queue_id in (400, 430, 480, 490))
     """)
-    r.add(OK, "ソロQ振り返り", f"最新試合 {fmt_age(newest_game)}・最新分析 {fmt_age(newest_analysis)} (定期実行は停止中・オンデマンド運用)")
+    last_run_row = q1(cur, "select value from ktm_settings where key = %s",
+                      ("soloq_coach_last_run",))
+    last_run = last_run_row[0] if last_run_row else None
+    if isinstance(last_run, str):
+        try:
+            last_run = json.loads(last_run)
+        except (ValueError, TypeError):
+            last_run = None
+    problems = []
+    if isinstance(last_run, dict):
+        fetch_errors = last_run.get("normalFetchErrors") or []
+        if fetch_errors:
+            targets = "、".join(str(e.get("riotId", "?")) for e in fetch_errors
+                                 if isinstance(e, dict))
+            problems.append(f"直近実行でノーマル取得エラー {len(fetch_errors)}件"
+                            f"（{targets}）。新試合なしと区別できていない可能性")
+        remaining = last_run.get("remaining") or {}
+        normal_remaining = remaining.get("normal") or 0
+        if last_run.get("truncated") and normal_remaining > 0:
+            problems.append(f"直近実行が時間予算で打ち切られ、ノーマル未解析が"
+                            f"{normal_remaining}件残っている（最新試合は先行処理済みのはず）")
+    detail = (f"最新試合 {fmt_age(newest_game)}・最新分析 {fmt_age(newest_analysis)}"
+              f"・ノーマル最新分析 {fmt_age(newest_normal_analysis)}"
+              f" (定期実行は停止中・オンデマンド運用)")
+    if problems:
+        r.add(WARN, "ソロQ振り返り", detail + " / " + " / ".join(problems))
+    else:
+        r.add(OK, "ソロQ振り返り", detail)
 
 
 # pg_cron（migration 93）で動かしている定期呼び出し。消えた・止まった・呼び出し先がエラーを返す、を検知する。

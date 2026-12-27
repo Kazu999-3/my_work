@@ -176,6 +176,10 @@ export interface BalanceResultModalProps {
   } | Record<string, any> | null;
   swapSource: { team: string; role: string; name: string } | null;
   sendingDiscord: boolean;
+  /** ページ側の成否バナー（モーダル背後に隠れるためモーダル内にも表示する） */
+  message: { type: string; text: string };
+  /** 表示中の編成がDiscord送信済みか（balanceResult と confirmedResult の同一性で判定） */
+  discordSent: boolean;
   setShowResultModal: (show: boolean) => void;
   selectedTable: { label: string; ids: (string | number)[] } | null;
   dragOverSlot: string | null;

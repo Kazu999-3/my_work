@@ -223,6 +223,8 @@ export function PlayerCompareView({ recentSearches, onSaveRecent }: PlayerCompar
               className="px-3 py-2.5 bg-background border border-border rounded-2xl text-xs font-black text-foreground focus:outline-none cursor-pointer"
             >
               <option value={15}>直近 15 試合</option>
+              {/* 初期値・API既定値とも18試合のため、表示も実挙動（18）に合わせる（第8弾13） */}
+              <option value={18}>直近 18 試合</option>
               <option value={20}>直近 20 試合</option>
               <option value={25}>直近 25 試合</option>
             </select>

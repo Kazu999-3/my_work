@@ -3,6 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { Sparkles, RefreshCw, Trophy, AlertCircle, Zap } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import ConfirmDialog from '../../../components/ConfirmDialog';
 import type { Card, BetTarget, GameResult } from '../../api/bet/baccarat/route';
 
 // ============================================================
@@ -134,7 +135,10 @@ export default function KtmBaccaratGame({
 }: BaccaratGameProps) {
   const [phase, setPhase] = useState<GamePhase>('IDLE');
   const [selectedBet, setSelectedBet] = useState<BetTarget>('PLAYER');
-  const [betAmount, setBetAmount] = useState<number>(100);
+  // 入力中は空欄を許容するため文字列で保持し、送信時に検証する（空欄・不正値は送信不可）。
+  const [betAmountInput, setBetAmountInput] = useState<string>('100');
+  const [lastBetAmount, setLastBetAmount] = useState<number>(0);
+  const [showHighBetConfirm, setShowHighBetConfirm] = useState(false);
   const [lastResult, setLastResult] = useState<BaccaratResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // アニメーション用の「現在何枚見えているか」
@@ -149,23 +153,60 @@ export default function KtmBaccaratGame({
   const QUICK_BETS = [10, 100, 500, 1000];
 
   // ============================================================
+  // ベット額の検証（表示・確認用。判定・保存値は従来どおりサーバー側）
+  // ============================================================
+  const isLoggedIn = Boolean(userDiscordId || userDisplayName);
+  const parsedBetAmount = betAmountInput.trim() === '' ? NaN : Number(betAmountInput);
+  const isValidBetAmount =
+    Number.isInteger(parsedBetAmount) && parsedBetAmount >= 10 && parsedBetAmount <= userCoins;
+  const betAmountError =
+    betAmountInput.trim() === ''
+      ? 'ベット額を入力してください（最低10コイン）。'
+      : !Number.isInteger(parsedBetAmount)
+        ? 'ベット額は整数で入力してください。'
+        : parsedBetAmount < 10
+          ? '最低10コイン以上でベットしてください。'
+          : parsedBetAmount > userCoins
+            ? `コインが足りません（所持: ${userCoins.toLocaleString()}🪙 / 必要: ${parsedBetAmount.toLocaleString()}🪙）`
+            : null;
+  // MAX（全額）を含む、残高の50%超の高額ベットは確認を挟む。
+  const isHighBet = isValidBetAmount && userCoins > 0 && parsedBetAmount > userCoins * 0.5;
+  const highBetPercent = userCoins > 0 && Number.isFinite(parsedBetAmount)
+    ? Math.round((parsedBetAmount / userCoins) * 1000) / 10
+    : 0;
+
+  // ============================================================
   // ゲーム実行
   // ============================================================
-  const handleDeal = async () => {
+  const handleDealClick = () => {
     if (phase !== 'IDLE') return;
-    if (!userDiscordId && !userDisplayName) {
+    if (!isLoggedIn) {
       setErrorMsg('Discordログインが必要です。');
       return;
     }
-    if (userCoins < betAmount) {
-      setErrorMsg(`コインが足りません（所持: ${userCoins}🪙 / 必要: ${betAmount}🪙）`);
+    if (!isValidBetAmount) {
+      setErrorMsg(betAmountError || 'ベット額を確認してください。');
       return;
     }
-    if (betAmount < 10) {
-      setErrorMsg('最低10コイン以上でベットしてください。');
+    if (isHighBet) {
+      setShowHighBetConfirm(true);
+      return;
+    }
+    void executeDeal(parsedBetAmount);
+  };
+
+  const executeDeal = async (betAmount: number) => {
+    if (phase !== 'IDLE') return;
+    if (!isLoggedIn) {
+      setErrorMsg('Discordログインが必要です。');
+      return;
+    }
+    if (!Number.isInteger(betAmount) || betAmount < 10 || betAmount > userCoins) {
+      setErrorMsg(betAmountError || 'ベット額を確認してください。');
       return;
     }
 
+    setLastBetAmount(betAmount);
     setErrorMsg(null);
     setLastResult(null);
     setPhase('DEALING');
@@ -336,7 +377,7 @@ export default function KtmBaccaratGame({
         <div className={`px-4 py-3 rounded-2xl border-2 text-sm font-black text-center ${resultAccent}`}>
           {lastResult.message}
           {lastResult.isPush && (
-            <div className="text-xs font-normal mt-0.5 opacity-70">掛け金 {betAmount.toLocaleString()}コインは返還されます</div>
+            <div className="text-xs font-normal mt-0.5 opacity-70">掛け金 {lastBetAmount.toLocaleString()}コインは返還されます</div>
           )}
         </div>
       )}
@@ -368,15 +409,21 @@ export default function KtmBaccaratGame({
           <label className="text-xs font-black text-foreground-subtle whitespace-nowrap">ベット額:</label>
           <input
             type="number"
-            value={betAmount}
+            inputMode="numeric"
+            value={betAmountInput}
             min={10}
             max={userCoins}
-            onChange={e => setBetAmount(Math.max(10, Math.floor(Number(e.target.value))))}
+            placeholder="10以上"
+            aria-invalid={phase === 'IDLE' && !isValidBetAmount}
+            onChange={e => setBetAmountInput(e.target.value)}
             disabled={phase !== 'IDLE'}
             className="flex-1 px-3 py-2 rounded-xl border-2 border-border bg-surface text-foreground font-black text-sm text-right focus:border-primary-edge-strong focus:outline-none disabled:opacity-50"
           />
           <span className="text-xs text-muted-strong font-bold whitespace-nowrap">🪙</span>
         </div>
+        {phase === 'IDLE' && isLoggedIn && betAmountError && (
+          <p className="text-[11px] font-bold text-danger-700" role="alert">{betAmountError}</p>
+        )}
 
         {/* クイックベットボタン */}
         <div className="flex gap-1.5 flex-wrap">
@@ -384,7 +431,7 @@ export default function KtmBaccaratGame({
             <button
               key={q}
               type="button"
-              onClick={() => setBetAmount(Math.min(q, userCoins))}
+              onClick={() => setBetAmountInput(String(Math.min(q, userCoins)))}
               disabled={phase !== 'IDLE' || userCoins < q}
               className="px-2.5 py-1 rounded-xl bg-surface-hover hover:bg-stone-300 text-foreground-subtle font-black text-xs transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
@@ -393,8 +440,8 @@ export default function KtmBaccaratGame({
           ))}
           <button
             type="button"
-            onClick={() => setBetAmount(userCoins)}
-            disabled={phase !== 'IDLE'}
+            onClick={() => setBetAmountInput(String(userCoins))}
+            disabled={phase !== 'IDLE' || !isLoggedIn || userCoins < 10}
             className="px-2.5 py-1 rounded-xl bg-primary-200 hover:bg-primary-300 text-primary-900 font-black text-xs transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             MAX
@@ -406,8 +453,8 @@ export default function KtmBaccaratGame({
       {phase === 'IDLE' || phase === 'DEALING' ? (
         <button
           type="button"
-          onClick={handleDeal}
-          disabled={phase === 'DEALING'}
+          onClick={handleDealClick}
+          disabled={phase === 'DEALING' || !isLoggedIn || !isValidBetAmount}
           className="w-full py-4 rounded-2xl bg-gradient-to-r from-primary-500 to-primary-500 hover:from-primary-600 hover:to-primary-600 disabled:opacity-60 disabled:cursor-not-allowed text-stone-950 font-black text-base shadow-md transition transform active:scale-95 cursor-pointer flex items-center justify-center gap-2"
         >
           {phase === 'DEALING' ? (
@@ -415,10 +462,14 @@ export default function KtmBaccaratGame({
               <RefreshCw size={18} className="animate-spin" />
               ディーリング中...
             </>
+          ) : !isLoggedIn ? (
+            <>Discordログインが必要です</>
+          ) : !isValidBetAmount ? (
+            <>{betAmountInput.trim() === '' ? 'ベット額を入力してください' : 'ベット額を確認してください'}</>
           ) : (
             <>
               <Zap size={18} />
-              DEAL（{betAmount.toLocaleString()}🪙 ベット）
+              DEAL（{parsedBetAmount.toLocaleString()}🪙 ベット）
             </>
           )}
         </button>
@@ -449,6 +500,24 @@ export default function KtmBaccaratGame({
         最初の2枚で8・9点が出ると「ナチュラル」といって3枚目を引かずに即勝負になります。
         TIEは引き分け（PLAYER/BANKERに賭けていた場合はプッシュ＝掛け金がそのまま返還されます）。
       </div>
+
+      {/* 高額ベット（MAX含む・残高50%超）の確認 */}
+      <ConfirmDialog
+        open={showHighBetConfirm}
+        title="高額ベットの確認"
+        message={[
+          `ベット先: ${selectedBet}`,
+          `ベット額: ${Number.isFinite(parsedBetAmount) ? parsedBetAmount.toLocaleString() : '—'}コイン（残高 ${userCoins.toLocaleString()}コインの約${highBetPercent}%）`,
+          '',
+          '負けた場合、ベット額は戻りません。この金額でDEALしますか？',
+        ].join('\n')}
+        confirmLabel="この金額でDEALする"
+        onCancel={() => setShowHighBetConfirm(false)}
+        onConfirm={() => {
+          setShowHighBetConfirm(false);
+          void executeDeal(parsedBetAmount);
+        }}
+      />
     </div>
   );
 }

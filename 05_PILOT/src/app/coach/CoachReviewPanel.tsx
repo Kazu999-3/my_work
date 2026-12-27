@@ -84,6 +84,9 @@ export default function CoachReviewPanel({
   const [pinnedMatchId, setPinnedMatchId] = useState<string | null>(null);
   const [regenerating, setRegenerating] = useState<Record<string, boolean>>({});
   const [regenError, setRegenError] = useState<Record<string, string>>({});
+  // SPEC 76: 手動同期（毎朝の自動実行を待たずに新着試合を取り込む）
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const pinNextMatchRuleFromReview = (a: Analysis) => {
     const actionMatch = (a.advice || '').match(/次戦のアクション[\s\S]*?(?:\n1\.\s*|・)([^\n]+)/);
@@ -213,6 +216,56 @@ export default function CoachReviewPanel({
     }
   };
 
+  const runSync = async () => {
+    if (syncing || isSampleSummoner) return;
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      // 認証はセッションCookieで通る（proxy.ts は Bearer が無ければセッション検証へ進む）。
+      const res = await fetch('/api/cron/soloq-coach', {
+        method: 'GET',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => null);
+      if (!data) throw new Error('サーバーから正常な応答がありませんでした。再試行してください。');
+      if (!res.ok) throw new Error(plainErrorMessage(data.error, '同期に失敗しました。再試行してください。'));
+      const fetchErrors: { riotId: string; message: string }[] = Array.isArray(data.normalFetchErrors)
+        ? data.normalFetchErrors
+        : [];
+      const errorNote = fetchErrors.length > 0
+        ? `ノーマルの取得でエラーがありました（${fetchErrors.map((e) => e.riotId).join('、')}）。`
+        : '';
+      if (data.skipped) {
+        setSyncMessage({ ok: false, text: plainErrorMessage(data.reason, '同期を見送りました。しばらくしてから再試行してください。') });
+      } else if (data.noGame) {
+        setSyncMessage({ ok: fetchErrors.length === 0, text: `取り込める試合が見つかりませんでした。${errorNote}` });
+      } else if (data.noNew) {
+        setSyncMessage({ ok: fetchErrors.length === 0, text: `新しい試合はありませんでした。${errorNote}` });
+      } else {
+        const remainingTotal = data.remaining
+          ? (data.remaining.solo || 0) + (data.remaining.flex || 0) + (data.remaining.normal || 0)
+          : 0;
+        const remainingNote = remainingTotal > 0
+          ? `残り${remainingTotal}件は次回の自動実行か、もう一度同期すると取り込めます。`
+          : '';
+        setSyncMessage({
+          ok: fetchErrors.length === 0,
+          text: `同期しました。新しい振り返りを${data.count ?? 0}件生成しました。${remainingNote}${errorNote}`,
+        });
+      }
+      await loadHistory();
+    } catch (e: any) {
+      setSyncMessage({
+        ok: false,
+        text: e instanceof TypeError
+          ? '通信に失敗しました。接続を確認して再試行してください。'
+          : plainErrorMessage(e?.message, '同期に失敗しました。再試行してください。'),
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const regenerateReview = async (a: Analysis) => {
     if (!summonerName || regenerating[a.matchId]) return;
     setRegenerating((prev) => ({ ...prev, [a.matchId]: true }));
@@ -275,9 +328,32 @@ export default function CoachReviewPanel({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-zinc-400">
-        試合終了が検知されるたびに自動生成された振り返りです。通知では要点だけが届くので、全文はここで読めます。
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="text-sm text-zinc-400 min-w-0 flex-1">
+          毎朝の自動実行で生成された振り返りです。まだ解析されていない試合は履歴に出ません。通知では要点だけが届くので、全文はここで読めます。
+        </p>
+        <button
+          type="button"
+          onClick={() => runSync()}
+          disabled={syncing || isSampleSummoner || !summonerName}
+          className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          {syncing ? '同期中…' : '今すぐ同期'}
+        </button>
+      </div>
+      {syncing && (
+        <p className="text-[11px] text-zinc-400">
+          新しい試合を探して振り返りを生成しています。数分かかる場合があります。この画面のままお待ちください。
+        </p>
+      )}
+      {syncMessage && (
+        <p
+          role={syncMessage.ok ? 'status' : 'alert'}
+          className={`text-xs ${syncMessage.ok ? 'text-emerald-300' : 'text-rose-400'}`}
+        >
+          {syncMessage.ok ? '✅' : '❌'} {syncMessage.text}
+        </p>
+      )}
 
       {/* 傾向分析（Geminiを使うのでボタン実行） */}
       <div className="rounded-xl border border-zinc-800 dark:border-stone-700/60 bg-zinc-900/60 dark:bg-stone-900/60 p-3.5 space-y-2">

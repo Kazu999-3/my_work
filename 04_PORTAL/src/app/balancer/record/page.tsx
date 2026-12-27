@@ -52,6 +52,8 @@ function CustomRecordPageContent() {
   const [activeChampSelector, setActiveChampSelector] = useState<ActiveChampSelector | null>(null);
   // 構成反映の上書き確認（画面内モーダル）。確認待ちの反映先構成を保持する。
   const [pendingRestore, setPendingRestore] = useState<any | null>(null);
+  // 試合結果の保存確認（確定前に勝者・入力状況・実行される処理を明示する）
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
 
   // 10人分のステートを初期化
   const [stats, setStats] = useState<PlayerStat[]>(() => {
@@ -326,23 +328,35 @@ function CustomRecordPageContent() {
   };
 
   // 試合結果の送信・保存
-  const handleSubmit = async () => {
+  // 既存バリデーション（保存ボタン押下時と確定時の両方で同じ判定を通す）
+  const validateSubmit = (): boolean => {
     if (!winningTeam) {
       setMessage({ type: 'error', text: '勝利チームを選択してください。' });
-      return;
+      return false;
     }
 
     const unselected = stats.find((s) => !s.name);
     if (unselected) {
       setMessage({ type: 'error', text: `全員のプレイヤー名を入力してください。（${unselected.team} ${unselected.currentRole} が未選択）` });
-      return;
+      return false;
     }
 
     const uniqueNames = new Set(stats.map((s) => s.name));
     if (uniqueNames.size < 10) {
       setMessage({ type: 'error', text: '同じプレイヤーが重複して登録されています。10人全員別のプレイヤーを選択してください。' });
-      return;
+      return false;
     }
+    return true;
+  };
+
+  // 保存ボタン: バリデーションを通ったら即送信せず、確定確認ダイアログを出す
+  const handleSubmit = () => {
+    if (!validateSubmit()) return;
+    setSaveConfirmOpen(true);
+  };
+
+  const executeSubmit = async () => {
+    if (!validateSubmit()) return;
 
     setSubmitting(true);
     setMessage({ type: '', text: '' });
@@ -444,6 +458,38 @@ function CustomRecordPageContent() {
           } else {
             setMessage({ type: 'error', text: '直前のチーム分け情報が見つかりませんでした。' });
           }
+        }}
+      />
+      {/* 試合結果の保存確認モーダル */}
+      <ConfirmDialog
+        open={saveConfirmOpen}
+        title="試合結果を保存して確定しますか？"
+        message={(() => {
+          const enteredCount = stats.filter((s) => s.name?.trim()).length;
+          const kdaMissingCount = stats.filter((s) => s.kills === '' || s.deaths === '' || s.assists === '').length;
+          const poolNames = new Set(playersPool.map((p) => p.name));
+          const offRosterNames =
+            playersPool.length > 0
+              ? stats.map((s) => s.name?.trim()).filter((n): n is string => Boolean(n) && !poolNames.has(n as string))
+              : null;
+          return [
+            `勝者: ${winningTeam ?? '未選択'}`,
+            `入力人数: ${enteredCount} / 10名`,
+            `K/D/A空欄: ${kdaMissingCount}名分（空欄は0として保存されます）`,
+            offRosterNames === null
+              ? '名簿外の名前: 名簿未取得のため未確認'
+              : offRosterNames.length > 0
+                ? `名簿外の名前: あり（${offRosterNames.join('、')}）`
+                : '名簿外の名前: なし',
+            '',
+            '確定するとMMR更新・ベット精算・Discord通知が実行されます。',
+          ].join('\n');
+        })()}
+        confirmLabel="保存して確定する"
+        onCancel={() => setSaveConfirmOpen(false)}
+        onConfirm={() => {
+          setSaveConfirmOpen(false);
+          void executeSubmit();
         }}
       />
       <div className="max-w-6xl mx-auto space-y-6">

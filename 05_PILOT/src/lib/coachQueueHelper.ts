@@ -4,8 +4,9 @@
  * - ソロ (420) とフレックス (440) で独立したマーカーを管理する（Pilot 指示文29）。
  * - 取得済みの直近 matchIds（新しい順）から、マーカーより新しい未分析試合を
  *   古い順（過去 → 最新）で返す。
- * - マーカーは1試合分析が完了するたびに進めるため、途中で時間予算により打ち切られても
- *   次回実行時に残りの試合から再開できる。
+ * - 実際の処理順は最新1件先行＋残り古い順（SPEC 76、orderUnanalyzedForProcessing）。
+ * - マーカーは古い側から連続完了した範囲の末尾だけを指す（contiguousMarkerAfter）。
+ *   途中で時間予算により打ち切られても、次回実行時に残りの試合から再開できる。
  */
 
 export const QUEUE_SOLO_DUO = 420;
@@ -129,6 +130,38 @@ export function selectUnanalyzedMatchIds(
 
   // lastAnalyzed より新しくプレイされた試合を古い順（過去 → 最新）に並べる
   return matchIds.slice(0, idx).reverse();
+}
+
+/**
+ * SPEC 76: 未分析試合（古い順）の処理順を決める。
+ * 最新1件を先に処理し、残りは古い順のままにする。
+ * 時間予算で打ち切られても最新試合はその日の実行で解析され、
+ * 弱点再発集計の時系列逆転は最新1件分に限定される。
+ */
+export function orderUnanalyzedForProcessing(unanalyzedOldestFirst: string[]): string[] {
+  if (unanalyzedOldestFirst.length <= 1) return [...unanalyzedOldestFirst];
+  const newest = unanalyzedOldestFirst[unanalyzedOldestFirst.length - 1];
+  return [newest, ...unanalyzedOldestFirst.slice(0, -1)];
+}
+
+/**
+ * SPEC 76: マーカーとして保存してよい matchId を返す。
+ * マーカーは「古い側から連続して完了している範囲の末尾」だけを指す。
+ * 最新1件を先行完了しても間の未完了分がある間は進めず、
+ * 途中の1件が失敗したらその手前で止める（翌日その試合から再試行できる）。
+ * 連続完了が1件もなければ fallback（従来のマーカー）を返す。
+ */
+export function contiguousMarkerAfter(
+  unanalyzedOldestFirst: string[],
+  completed: ReadonlySet<string>,
+  fallback: string | null | undefined,
+): string | null {
+  let marker: string | null = fallback ?? null;
+  for (const matchId of unanalyzedOldestFirst) {
+    if (!completed.has(matchId)) break;
+    marker = matchId;
+  }
+  return marker;
 }
 
 export function getQueueDisplayLabel(queueId: number | null | undefined): string {

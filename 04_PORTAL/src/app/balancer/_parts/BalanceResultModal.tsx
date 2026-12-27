@@ -28,6 +28,8 @@ export default function BalanceResultModal({
   analysis,
   swapSource,
   sendingDiscord,
+  message,
+  discordSent,
   setShowResultModal,
   selectedTable,
   dragOverSlot,
@@ -92,8 +94,9 @@ export default function BalanceResultModal({
       }}
     >
       <div className="bg-surface border border-border rounded-2xl w-full max-w-4xl shadow-2xl my-4">
-        {/* モーダルヘッダー */}
-        <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm border-b border-border px-4 md:px-6 py-3 flex items-center justify-between rounded-t-2xl">
+        {/* モーダルヘッダー（成否バナーを含め常時見える位置に固定） */}
+        <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm border-b border-border rounded-t-2xl">
+        <div className="px-4 md:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-lg md:text-xl font-black text-foreground flex items-center gap-2">
               <Globe className="h-5 w-5 text-primary-700" />
@@ -166,7 +169,10 @@ export default function BalanceResultModal({
             {handleSwapWholeTeams && (
               <button
                 type="button"
-                onClick={handleSwapWholeTeams}
+                onClick={() => {
+                  handleSwapWholeTeams();
+                  setMessage({ type: 'success', text: '🔄 BLUE ⇄ RED の陣営を入れ替えました！' });
+                }}
                 className="flex items-center gap-1.5 bg-surface-subtle hover:bg-surface-hover text-foreground-soft px-3 py-1.5 min-h-[44px] rounded-xl font-bold transition text-xs border border-border shadow-2xs cursor-pointer"
                 title="BlueチームとRedチームの陣営を丸ごと反転入れ替えします"
               >
@@ -183,6 +189,24 @@ export default function BalanceResultModal({
               <X className="h-5 w-5" />閉じる
             </button>
           </div>
+        </div>
+        {/* 送信・コピー・陣営入替の成否（ページ側バナーはモーダル背後に隠れるためモーダル内に表示） */}
+        {message?.text && (
+          <div
+            role={message.type === 'error' ? 'alert' : 'status'}
+            className={`mx-4 md:mx-6 mb-3 p-3 rounded-lg font-bold border text-sm flex items-start justify-between gap-3 ${message.type === 'error' ? 'bg-danger-100 border-danger-edge text-danger-700 dark:bg-danger-950/40 dark:text-danger-300' : 'bg-success-100 border-success-edge-strong text-success-700'}`}
+          >
+            <span className="min-w-0 break-words">{message.text}</span>
+            <button
+              type="button"
+              onClick={() => setMessage({ type: '', text: '' })}
+              className="flex-shrink-0 opacity-60 hover:opacity-100 transition px-2 min-h-[44px] inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
+              title="メッセージを閉じる"
+            >
+              <X className="h-4 w-4" />閉じる
+            </button>
+          </div>
+        )}
         </div>
 
         {/* 🏁 進行ナビゲーションバー（1➔2で迷わないガイド） */}
@@ -205,11 +229,19 @@ export default function BalanceResultModal({
                 onClick={handleSendDiscord}
                 disabled={sendingDiscord}
                 className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] text-white px-3 py-1.5 rounded-xl font-bold transition text-xs shadow-xs cursor-pointer"
-                title="チーム分け結果をDiscordの#定期カスタムへ送信してメンバーに周知します（VCも自動更新）"
+                title={discordSent
+                  ? 'この編成はDiscord送信済みです。押すと再送信の確認が出ます（同じ結果がもう一度投稿されます）'
+                  : 'チーム分け結果をDiscordの#定期カスタムへ送信してメンバーに周知します（VCも自動更新）'}
               >
                 {sendingDiscord ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
-                <span>① Discordに結果送信</span>
+                <span>{discordSent ? '① Discord送信済み（再送信）' : '① Discordに結果送信'}</span>
               </button>
+              {discordSent && (
+                <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-success-100 text-success-700 border border-success-edge-strong flex items-center gap-1 shadow-xs shrink-0">
+                  <Check className="h-3 w-3" />
+                  送信済み
+                </span>
+              )}
 
               {/* Step 2: 結果記録への誘導 */}
               <button

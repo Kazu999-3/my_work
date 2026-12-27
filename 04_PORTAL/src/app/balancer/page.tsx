@@ -201,6 +201,8 @@ export default function BalancerPage() {
     handicapNames,
     setMessage,
     bo3State: bo3.bo3State,
+    // 表示中の編成が送信済みか（同一オブジェクト判定。入れ替え等で別オブジェクトになれば未送信に戻る）
+    isDiscordSent: Boolean(balanceResult) && balanceResult === confirmedResult,
     onConfirm: (res) => setConfirmedResult(res),
   });
 
@@ -488,7 +490,9 @@ export default function BalancerPage() {
           players={players} savingPending={actions.savingPending} copiedResult={actions.copiedResult} setMessage={setMessage}
           balanceResult={balanceResult || confirmedResult} setBalanceResult={setBalanceResult} proposals={proposals}
           selectedProposalIdx={selectedProposalIdx} setSelectedProposalIdx={setSelectedProposalIdx} analysis={analysis}
-          swapSource={swap.swapSource} sendingDiscord={actions.sendingDiscord} setShowResultModal={setShowResultModal}
+          swapSource={swap.swapSource} sendingDiscord={actions.sendingDiscord} message={message}
+          discordSent={Boolean(confirmedResult) && (balanceResult || confirmedResult) === confirmedResult}
+          setShowResultModal={setShowResultModal}
           selectedTable={selectedTable} dragOverSlot={swap.dragOverSlot}
           bo3State={bo3.bo3State} handleStartBo3={bo3.handleStartBo3} handleRecordBo3Win={bo3.handleRecordBo3Win}
           handleNextBo3Game={bo3.handleNextBo3Game} handleResetBo3={bo3.handleResetBo3}

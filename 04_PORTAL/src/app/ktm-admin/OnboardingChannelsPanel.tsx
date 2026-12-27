@@ -185,6 +185,9 @@ export default function OnboardingChannelsPanel() {
   const [nextCustom, setNextCustom] = useState<NextCustom | null>(null);
   const [broadcastHistory, setBroadcastHistory] = useState<BroadcastHistoryEntry[]>([]);
   const [cleaningDeparted, setCleaningDeparted] = useState(false);
+  // 退出者整理の結果はタブ上部の常時見える位置に出す（一斉送信ツールの内側だと
+  // 初期状態で閉じていて見えなかった。第8弾9）
+  const [cleanupResult, setCleanupResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [processingIntros, setProcessingIntros] = useState(false);
   const [introResult, setIntroResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -554,6 +557,7 @@ export default function OnboardingChannelsPanel() {
   const handleCleanupDeparted = async () => {
     if (!window.confirm(`現在の個別案内チャンネル全${rows.length}件を走査し、Discordサーバーを既に退出したメンバーの部屋だけを検知して削除します。よろしいですか？`)) return;
     setCleaningDeparted(true);
+    setCleanupResult(null);
     try {
       const res = await fetch('/api/admin/onboarding-channels/cleanup-departed', {
         method: 'POST',
@@ -563,10 +567,11 @@ export default function OnboardingChannelsPanel() {
       if (!res.ok) throw new Error(data.error || 'クリーンアップに失敗しました');
       const delCount = data.deleted?.length || 0;
       setError(null);
-      setResult({ ok: true, message: `クリーンアップ完了: ${delCount}件の退出者チャンネルを削除しました（スキップ: ${data.skipped || 0}件）` } as any);
+      // 表示側は result.text を読むため、プロパティ名は text に揃える（旧: message で表示されなかった）
+      setCleanupResult({ ok: true, text: `🧹 クリーンアップ完了: ${delCount}件の退出者チャンネルを削除しました（スキップ: ${data.skipped || 0}件）` });
       load();
     } catch (e: any) {
-      setError(`エラー: ${e.message}`);
+      setCleanupResult({ ok: false, text: `❌ 退出者の部屋の整理に失敗しました: ${e.message}` });
     } finally {
       setCleaningDeparted(false);
     }
@@ -649,6 +654,23 @@ export default function OnboardingChannelsPanel() {
         }`}>
           <span>{introResult.text}</span>
           <button type="button" onClick={() => setIntroResult(null)} className="opacity-60 hover:opacity-100 cursor-pointer" aria-label="閉じる">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 退出者の部屋の整理の完了バナー（タブ上部の常時見える位置。第8弾9） */}
+      {cleanupResult && (
+        <div
+          role={cleanupResult.ok ? 'status' : 'alert'}
+          className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+            cleanupResult.ok
+              ? 'bg-emerald-500/10 text-emerald-800 border-emerald-500/30'
+              : 'bg-danger-100 text-danger-700 border-danger-edge-soft'
+          }`}
+        >
+          <span className="break-words min-w-0">{cleanupResult.text}</span>
+          <button type="button" onClick={() => setCleanupResult(null)} className="opacity-60 hover:opacity-100 cursor-pointer shrink-0" aria-label="閉じる">
             <X className="h-4 w-4" />
           </button>
         </div>

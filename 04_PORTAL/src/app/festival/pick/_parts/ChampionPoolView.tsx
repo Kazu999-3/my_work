@@ -530,7 +530,8 @@ export default function ChampionPoolView({
                   全チャンピオン一覧（五十音順）
                 </h2>
                 <span className="text-[11px] text-muted-strong bg-surface-subtle px-2 py-0.5 rounded-full border border-border">
-                  {filteredChamps.length - excludedIds.size} / {filteredChamps.length} 体
+                  {/* 除外数は検索で絞り込んだ表示範囲の中で数える（全体の除外数を引くと検索中にマイナス表示になる。第8弾12） */}
+                  {filteredChamps.filter((c) => !excludedIds.has(c.id)).length} / {filteredChamps.length} 体
                 </span>
               </div>
             </div>

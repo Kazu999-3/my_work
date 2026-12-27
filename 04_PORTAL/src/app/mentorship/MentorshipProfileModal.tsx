@@ -116,6 +116,8 @@ export function MentorshipProfileModal({
   const [activeHours, setActiveHours] = useState('');
   const [maxPupils, setMaxPupils] = useState<number>(3);
   const [isSaving, setIsSaving] = useState(false);
+  // 保存失敗時はモーダルを開いたままエラー表示し、入力を保持する（第8弾14）
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -197,6 +199,7 @@ export function MentorshipProfileModal({
   // 初期値のロード
   useEffect(() => {
     if (!isOpen) return;
+    setSubmitError(null);
     const targetRole = initialProfile?.role_type || defaultRole;
     const targetProf = initialProfile || (myProfiles ? myProfiles[targetRole] : null);
     loadProfileData(targetRole, targetProf);
@@ -257,6 +260,8 @@ export function MentorshipProfileModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
+    setSubmitError(null);
     setIsSaving(true);
     try {
       // 通話・指導スタイルと他のタグ、活動期間タグを統合
@@ -279,8 +284,10 @@ export function MentorshipProfileModal({
         player_name: initialProfile?.player_name || user?.displayName || user?.username,
       });
       onClose();
-    } catch (err) {
+    } catch (err: any) {
+      // 失敗時は閉じない（入力保持）。エラーはフッター上部に表示する（第8弾14）
       console.error('Failed to save mentorship profile:', err);
+      setSubmitError(err?.message || '保存に失敗しました。入力内容はそのまま残っています。もう一度お試しください。');
     } finally {
       setIsSaving(false);
     }
@@ -940,6 +947,14 @@ export function MentorshipProfileModal({
             </form>
           )}
         </div>
+
+        {/* 保存失敗時のエラー（入力は保持したまま。第8弾14） */}
+        {submitError && (
+          <div role="alert" className="mx-4 md:mx-6 mb-3 rounded-xl border border-danger-edge-soft bg-danger-100 px-3.5 py-2.5 text-xs font-bold text-danger-700 leading-relaxed break-words">
+            ⚠️ 保存に失敗しました: {submitError}
+            <span className="block font-medium mt-0.5">入力内容はそのまま残っています。内容を確認してもう一度「カードを保存・公開する」を押してください。</span>
+          </div>
+        )}
 
         {/* モーダルフッター */}
         <div className="p-4 md:px-6 md:py-3.5 bg-background border-t border-border flex items-center justify-between gap-3">

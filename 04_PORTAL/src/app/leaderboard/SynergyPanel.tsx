@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { Users, HeartHandshake, Crown, Skull, Filter, Search, UserCheck, ArrowRight, Trophy } from 'lucide-react';
 
@@ -21,6 +21,8 @@ interface GroupStat {
 
 export default function SynergyPanel() {
   const [loading, setLoading] = useState(true);
+  // 取得失敗を「0組」と誤表示しないためのエラー状態（第8弾10）
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [allyStats, setAllyStats] = useState<AllyStat[]>([]);
   const [allPlayersList, setAllPlayersList] = useState<string[]>([]);
   const [totalMatches, setTotalMatches] = useState(0);
@@ -34,24 +36,27 @@ export default function SynergyPanel() {
   const [simPlayer1, setSimPlayer1] = useState('');
   const [simPlayer2, setSimPlayer2] = useState('');
 
-  useEffect(() => {
-    async function fetchData() {
-      setLoading(true);
-      try {
-        const res = await fetch('/api/synergy');
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || '取得に失敗しました');
-        setAllyStats(data.allyStats || []);
-        setAllPlayersList(data.allPlayers || []);
-        setTotalMatches(data.totalMatches || 0);
-      } catch (err) {
-        console.error("Synergy fetchData Error:", err);
-      } finally {
-        setLoading(false);
-      }
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await fetch('/api/synergy');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '相性データの取得に失敗しました');
+      setAllyStats(data.allyStats || []);
+      setAllPlayersList(data.allPlayers || []);
+      setTotalMatches(data.totalMatches || 0);
+    } catch (err: any) {
+      console.error("Synergy fetchData Error:", err);
+      setLoadError(err?.message || '相性データの取得に失敗しました');
+    } finally {
+      setLoading(false);
     }
-    fetchData();
   }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const allPlayerNames = useMemo(() => {
     return Array.from(
@@ -111,6 +116,24 @@ export default function SynergyPanel() {
 
   return (
     <div className="space-y-6">
+      {/* 取得失敗は「0組」と分け、再読み込みできるようにする（第8弾10・他タブと同じパターン） */}
+      {loadError && (
+        <div role="alert" className="py-8 px-4 text-center bg-danger-100 dark:bg-danger-950/40 rounded-2xl border border-danger-edge space-y-3">
+          <p className="text-sm font-black text-danger-700 dark:text-danger-300">⚠️ 相性データの取得に失敗しました</p>
+          <p className="text-xs font-bold text-danger-700/80 dark:text-danger-300/80 break-words">{loadError}</p>
+          {allyStats.length > 0 && (
+            <p className="text-[11px] text-muted">下のランキングは前回取得できた内容を表示しています。</p>
+          )}
+          <button
+            type="button"
+            onClick={fetchData}
+            className="px-4 py-2 min-h-[44px] rounded-xl bg-danger-600 hover:bg-danger-500 text-white text-xs font-black transition cursor-pointer"
+          >
+            再読み込み
+          </button>
+        </div>
+      )}
+
       {/* フィルター・コントロールバー */}
       <div className="bg-surface/90 border border-border/80 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -171,9 +194,11 @@ export default function SynergyPanel() {
               </button>
             ))}
           </div>
-          <div className="text-xs text-muted-strong font-mono">
-            全 {filteredBestAlly.length} 組中 {Math.min(displayLimit, filteredBestAlly.length)} 組表示
-          </div>
+          {!loadError && (
+            <div className="text-xs text-muted-strong font-mono">
+              全 {filteredBestAlly.length} 組中 {Math.min(displayLimit, filteredBestAlly.length)} 組表示
+            </div>
+          )}
         </div>
       </div>
 
@@ -225,7 +250,7 @@ export default function SynergyPanel() {
           })}
         </div>
 
-        {filteredBestAlly.length === 0 && (
+        {filteredBestAlly.length === 0 && !loadError && (
           <div className="text-center py-8 text-faint text-xs font-bold">
             条件に一致する相性データがありません。
           </div>

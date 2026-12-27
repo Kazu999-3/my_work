@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Camera, Copy, Check, Maximize2, Shield } from 'lucide-react';
 import { toast } from '../../../../components/Toaster';
 import { OfficialLaneIcon } from '../../../../components/OfficialLaneIcon';
@@ -68,6 +68,15 @@ export default function CapturePreviewModal({
   const [copiedPool, setCopiedPool] = useState(false);
   const [scaleMode, setScaleMode] = useState<'auto' | 'compact' | 'tiny' | 'micro'>('auto');
 
+  // Escキーで閉じる（ボタン表記「閉じる (Esc)」の実処理。第8弾8）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   // ピック可能なチャンピオンのみを抽出
   const pool = useMemo(() => {
     return filteredChamps.filter((c) => !excludedIds.has(c.id));
@@ -124,20 +133,40 @@ export default function CapturePreviewModal({
   }, [scaleMode, pool.length]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md animate-fade-in select-none">
-      <div className="bg-[#0b0d13] text-[#f1f3f5] border-2 border-primary-500/60 rounded-2xl w-full max-w-[1440px] max-h-[96vh] shadow-2xl flex flex-col overflow-hidden">
-        {/* モーダル上部操作バー */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#141822] border-b border-stone-800 text-xs shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="font-black flex items-center gap-1.5 text-primary-400">
-              <Camera className="w-4 h-4" /> 1枚キャプチャ用プレビュー
-            </span>
-            <span className="text-[11px] text-stone-400 hidden sm:inline">
-              （全体が美しく収まり、はみ出し時はスクロールして全体を確認できます）
-            </span>
+    // 背景クリックで閉じる（内側のクリックは止める。第8弾8）
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md animate-fade-in select-none"
+      onClick={onClose}
+    >
+      <div
+        className="bg-[#0b0d13] text-[#f1f3f5] border-2 border-primary-500/60 rounded-2xl w-full max-w-[1440px] max-h-[96vh] shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="1枚キャプチャ用プレビュー"
+      >
+        {/* モーダル上部操作バー: 1行目=見出し＋閉じる（常時押せる位置に独立配置）、
+            2行目=操作ボタン群（折り返しあり）。375pxでも「閉じる」が画面外に切れない（第8弾8） */}
+        <div className="flex flex-col gap-2 px-3 py-2 bg-[#141822] border-b border-stone-800 text-xs shrink-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-black flex items-center gap-1.5 text-primary-400 whitespace-nowrap">
+                <Camera className="w-4 h-4 shrink-0" /> 1枚キャプチャ用プレビュー
+              </span>
+              <span className="text-[11px] text-stone-400 hidden sm:inline">
+                （全体が美しく収まり、はみ出し時はスクロールして全体を確認できます）
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="shrink-0 text-stone-200 hover:text-white bg-stone-800 hover:bg-stone-700 px-3 py-1.5 min-h-[36px] rounded-lg border border-stone-600 font-bold transition cursor-pointer whitespace-nowrap"
+            >
+              閉じる (Esc)
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 bg-stone-900/80 p-0.5 rounded-lg border border-stone-800">
               <button
                 type="button"
@@ -200,14 +229,6 @@ export default function CapturePreviewModal({
               {copiedPool ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedPool ? 'コピー完了' : '名前一覧コピー'}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-stone-400 hover:text-white bg-stone-800 hover:bg-stone-700 px-2.5 py-1 rounded-lg border border-stone-700 transition cursor-pointer"
-            >
-              閉じる (Esc)
-            </button>
           </div>
         </div>
 
@@ -225,7 +246,8 @@ export default function CapturePreviewModal({
                   </span>
                 </h2>
                 <p className="text-[10px] sm:text-xs text-stone-400">
-                  全 {filteredChamps.length} 体中 {excludedIds.size} 体除外済み
+                  {/* 除外数は表示範囲（検索で絞り込み後）の中で数える（第8弾12と同種の食い違い防止） */}
+                  全 {filteredChamps.length} 体中 {filteredChamps.length - pool.length} 体除外済み
                 </p>
               </div>
             </div>

@@ -136,7 +136,7 @@ export default function PlayerMyPage() {
   const { id } = useParams(); // Discord ID or Player Name
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as any) || "summary";
-  const { user: currentUser, refreshUser } = useCurrentUser();
+  const { user: currentUser, loading: currentUserLoading, refreshUser } = useCurrentUser();
   const [player, setPlayer] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<any>(null);
@@ -2664,6 +2664,58 @@ export default function PlayerMyPage() {
               )}
 
               {/* 6. 希望設定タブ (自分自身のみ表示)。教えて先輩の設定項目はここには無い（項目3） */}
+              {/* 未ログイン・非本人で ?tab=settings を開いた場合の案内（空画面にしない。第8弾11） */}
+              {activeTab === 'settings' && !isMe && (
+                <div className="rounded-3xl border border-border bg-surface/80 px-5 py-10 text-center space-y-3">
+                  <div className="text-4xl" aria-hidden="true">⚙️</div>
+                  {currentUserLoading ? (
+                    <>
+                      <h2 className="text-base font-black text-foreground">ログイン状態を確認中...</h2>
+                      <p className="text-xs sm:text-sm text-muted-strong leading-relaxed">
+                        希望設定は本人のみ編集できます。確認が終わるまで少しお待ちください。
+                      </p>
+                    </>
+                  ) : !currentUser ? (
+                    <>
+                      <h2 className="text-base font-black text-foreground">希望設定にはログインが必要です</h2>
+                      <p className="text-xs sm:text-sm text-muted-strong leading-relaxed break-words">
+                        希望レーンなどの設定は、ログインした本人のみ編集できます。Discordでログインすると、このページに戻ります。
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <a
+                          href={`/api/auth/discord?returnTo=${encodeURIComponent(`${pathname ?? ''}?tab=settings`)}`}
+                          className="inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] rounded-2xl text-xs font-black bg-[#5865F2] hover:bg-[#4752C4] text-white transition"
+                        >
+                          Discordでログインする
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => selectTab('summary')}
+                          className="inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] rounded-2xl text-xs font-black border bg-surface hover:bg-surface-hover text-foreground-soft border-border transition cursor-pointer"
+                        >
+                          総合カルテを見る
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="text-base font-black text-foreground">希望設定は本人のみ編集できます</h2>
+                      <p className="text-xs sm:text-sm text-muted-strong leading-relaxed break-words">
+                        このカルテは{player?.name ? `「${player.name}」さん` : '他のメンバー'}のものです。自分の希望レーンなどは、自分のカルテの希望設定から変更できます。
+                      </p>
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => selectTab('summary')}
+                          className="inline-flex items-center justify-center px-4 py-2.5 min-h-[44px] rounded-2xl text-xs font-black border bg-surface hover:bg-surface-hover text-foreground-soft border-border transition cursor-pointer"
+                        >
+                          総合カルテを見る
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
               {activeTab === 'settings' && isMe && (
                 <div className="space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-border bg-surface/80 px-4 py-3.5 sm:px-5">
