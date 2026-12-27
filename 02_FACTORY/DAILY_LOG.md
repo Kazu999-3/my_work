@@ -1,5 +1,12 @@
 ## 📅 2026-12-28（日）
 
+### 🛠️ 【ルール ＆ TODO整理】UIルールへの改行・インフラ防衛反映 ＆ TODO最新化
+
+- **変更内容**:
+  1. [`.agent/rules/04_usability_rules.md`](file:///d:/my_work/.agent/rules/04_usability_rules.md): 第7章「日本語改行 ＆ 見えないインフラ防衛」をコンパクト（6行）に追記。
+  2. [`02_FACTORY/TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md): `Knowledge Weekly Optimize` の期限経過反映（12/20・12/27実行分の結果確認へ更新）および `jg_tempo_carry_bible_promo.md` 作成済み反映（`[note URL]` 差し替え・投稿待ちへ更新）。
+- **見送り（安全優先）**: 第4バッチ候補（`knowledge-cards` / `coach/mission` / `discord/members`）は返却オブジェクト全体を参照しているため、無理な列削減を見送り。
+
 ### 📚 【運用・ナレッジ統合】Xリサーチ追加6件の評価 ＆ Muse向け指示書への統合
 
 - **背景**: `@uchita_success`（動き24選）、`@edosan_ai`（デザイン資源11選）、`@neropursue` / `@SLT_OFFICIAL_JP`（UI脱スロップ10選）、`@sora_biz`（見えないインフラ12選）、`@kawai_design`（改行12則）の6件を追加精査し、既存ガイドとの統合を実施。
