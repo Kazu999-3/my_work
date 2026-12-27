@@ -4,6 +4,56 @@ import { fetchWithTimeout } from "./adminUtils";
 
 export type AdminMessage = { type: string; text: string };
 
+/** 直前に保存した（しようとした）名簿の変更1件。取り消しは元の値を再保存する形で行う。 */
+export type LastRosterChange = {
+  uid: string;
+  field: string;
+  fieldLabel: string;
+  playerName: string;
+  prevValue: any;
+  newValue: any;
+  status: "saving" | "saved" | "error" | "undoing";
+  savedAt?: number;
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  name: "名前",
+  ign: "IGN",
+  discord_id: "Discord ID",
+  notes: "メモ",
+  is_active: "参加中チェック",
+  primary_role: "第1希望レーン",
+  secondary_role: "第2希望レーン",
+  ng_lane_1: "NGレーン1",
+  ng_lane_2: "NGレーン2",
+  highest_rank: "最高ランク",
+  mmr: "MMR",
+  mmr_top: "MMR（TOP）",
+  mmr_jg: "MMR（JG）",
+  mmr_mid: "MMR（MID）",
+  mmr_adc: "MMR（ADC）",
+  mmr_sup: "MMR（SUP）",
+};
+
+// 画面の入力欄が扱う形にそろえた現在値（取り消し時にそのまま再保存できる形）
+function getFieldValue(p: any, field: string): any {
+  switch (field) {
+    case "primary_role": return p.role_preferences?.primary || "ALL";
+    case "secondary_role": return p.role_preferences?.secondary || "-";
+    case "notes": return p.metadata?.notes || "";
+    case "ng_lane_1": return p.ng_lane_1 || "-";
+    case "ng_lane_2": return p.ng_lane_2 || "-";
+    case "highest_rank": return p.highest_rank || "UNRANKED";
+    case "is_active": return Boolean(p.is_active);
+    case "name": return p.name || "";
+    case "ign": return p.ign || "";
+    case "discord_id": return p.discord_id || "";
+    default:
+      if (field === "mmr" || field.startsWith("mmr_")) return p[field] || 1200;
+      return p[field];
+  }
+}
+
 /**
  * 管理画面の名簿: 取得、Realtime で他端末の変更を反映、編集の保存、MMR整合性チェック、Rebuild。
  * 2026-10-07: app/ktm-admin/page.tsx から分離（処理は分離前と同じ）。
@@ -14,7 +64,17 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
   const [saving, setSaving] = useState(false);
   const [flashingPlayerIds, setFlashingPlayerIds] = useState<Array<string | number>>([]);
   const [integrityData, setIntegrityData] = useState<any>(null);
+  const [lastChange, setLastChange] = useState<LastRosterChange | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // players の最新値を同期的に読むための写し。連続編集（第1希望=ALL→第2希望を自動で「-」等）で
+  // 古い描画時点の値を上書きしないよう、編集・保存はこの写しを起点にする。
+  const playersRef = useRef<any[]>([]);
+  const updatePlayers = (next: any[]) => {
+    playersRef.current = next;
+    setPlayers(next);
+  };
+  // テキスト入力中（保存はフォーカスアウト時）の、入力開始時点の値
+  const pendingTextRef = useRef<{ uid: string; field: string; prevValue: any; playerName: string } | null>(null);
   // ★ 2026-10-07: 変更したプレイヤーだけを保存する。以前は1項目変えるたびに名簿の全員分を送っており、
   // その間に別の端末（メンバーがバランサーで希望レーンを変える等）が保存した値を、管理画面の古い値で上書きしうる状態だった。
   const dirtyIdsRef = useRef<Set<string | number>>(new Set());
@@ -43,7 +103,7 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
       const res = await fetch('/api/admin/players/list', { credentials: 'include' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '取得に失敗しました');
-      setPlayers(data.players || []);
+      updatePlayers(data.players || []);
       // 名簿リフレッシュ時に整合性も再確認
       checkIntegrity();
     } catch (err: any) {
@@ -79,14 +139,15 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
-  const handleSave = async (currentPlayers?: any[]) => {
+  // 保存できたら true。保存表示（保存中／保存済み／失敗）と取り消しの成否判定に使う。
+  const handleSave = async (currentPlayers?: any[]): Promise<boolean> => {
     setSaving(true);
     setMessage({ type: "", text: "" });
     try {
       const dirty = dirtyIdsRef.current;
       // 既存プレイヤーは変更したものだけ、新規（idなし）は常に送る
-      const targetPlayers = (currentPlayers || players).filter(p => !p.id || dirty.has(p.id));
-      if (targetPlayers.length === 0) return;
+      const targetPlayers = (currentPlayers || playersRef.current).filter(p => !p.id || dirty.has(p.id));
+      if (targetPlayers.length === 0) return true;
       // ktm_players はRLSで名前・MMR・weight等がanon直書き不可になったため(migration 12)、
       // 管理者フルカラム書き込みは /api/admin/players/save（サービスロール）に集約する。
       const toRow = (p: any) => ({
@@ -129,57 +190,113 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
 
       // 自動保存時は全体リロード(fetchPlayers)をせずチラつきを防ぐ
       checkIntegrity();
+      return true;
     } catch (err: any) {
       setMessage({ type: "error", text: "❌ 保存エラー: " + err.message });
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
+  const findPlayer = (uid: string) =>
+    playersRef.current.find(p => (p.id || p.discord_id) === uid);
+
+  const applyField = (p: any, field: string, value: any) => {
+    if (field === "primary_role") return { ...p, role_preferences: { ...p.role_preferences, primary: value } };
+    if (field === "secondary_role") return { ...p, role_preferences: { ...p.role_preferences, secondary: value } };
+    if (field === "ng_lane_1") {
+      // ng_lane_1 を正として更新し、role_preferences.ignore_role にも同期する
+      return {
+        ...p,
+        ng_lane_1: value === "-" ? null : value,
+        role_preferences: { ...p.role_preferences, ignore_role: value === "-" ? "-" : value }
+      };
+    }
+    if (field === "ng_lane_2") return { ...p, ng_lane_2: value === "-" ? null : value };
+    if (field === "notes") return { ...p, metadata: { ...p.metadata, notes: value } };
+    return { ...p, [field]: value };
+  };
+
+  // 変更1件を「直前の変更」として記録する（値が変わっていない場合は記録しない）
+  const recordChange = (uid: string, field: string, prevValue: any, newValue: any, playerName: string): LastRosterChange | null => {
+    if (Object.is(prevValue, newValue)) return null;
+    const change: LastRosterChange = {
+      uid, field, fieldLabel: FIELD_LABELS[field] || field, playerName,
+      prevValue, newValue, status: "saving",
+    };
+    setLastChange(change);
+    return change;
+  };
+
+  const settleChange = (change: LastRosterChange | null, ok: boolean) => {
+    if (!change) return;
+    // 保存中にさらに新しい変更が記録されていたら、そちらを直前の変更として残す
+    setLastChange(prev => (prev === change
+      ? { ...change, status: ok ? "saved" : "error", savedAt: ok ? Date.now() : prev.savedAt }
+      : prev));
+  };
+
   // 単にローカルの players ステートを更新する関数（テキスト入力中。保存はフォーカスアウト時）
   const handleInputChange = (uid: string, field: string, value: any) => {
     dirtyIdsRef.current.add(uid);
-    setPlayers(prevPlayers => prevPlayers.map(p => {
-      if ((p.id || p.discord_id) !== uid) return p;
-      if (field === "primary_role") return { ...p, role_preferences: { ...p.role_preferences, primary: value } };
-      if (field === "secondary_role") return { ...p, role_preferences: { ...p.role_preferences, secondary: value } };
-      if (field === "notes") return { ...p, metadata: { ...p.metadata, notes: value } };
-      return { ...p, [field]: value };
-    }));
+    // 入力開始時点の値を控える（取り消し用。同じ欄の入力中は上書きしない）
+    const pending = pendingTextRef.current;
+    if (!pending || pending.uid !== uid || pending.field !== field) {
+      const player = findPlayer(uid);
+      if (player) {
+        pendingTextRef.current = { uid, field, prevValue: getFieldValue(player, field), playerName: player.name || "" };
+      }
+    }
+    updatePlayers(playersRef.current.map(p => ((p.id || p.discord_id) === uid ? applyField(p, field, value) : p)));
   };
 
   // 即時セーブをトリガーする関数 (Select, Checkbox, MmrBadgeInput 用)
-  const handleInputSave = async (uid: string, field: string, value: any) => {
+  const handleInputSave = async (uid: string, field: string, value: any, opts?: { record?: boolean }): Promise<boolean> => {
     dirtyIdsRef.current.add(uid);
-    setPlayers(prevPlayers => {
-      const nextPlayers = prevPlayers.map(p => {
-        if ((p.id || p.discord_id) !== uid) return p;
-        if (field === "primary_role") return { ...p, role_preferences: { ...p.role_preferences, primary: value } };
-        if (field === "secondary_role") return { ...p, role_preferences: { ...p.role_preferences, secondary: value } };
-        if (field === "ng_lane_1") {
-          // ng_lane_1 を正として更新し、role_preferences.ignore_role にも同期する
-          return {
-            ...p,
-            ng_lane_1: value === "-" ? null : value,
-            role_preferences: { ...p.role_preferences, ignore_role: value === "-" ? "-" : value }
-          };
-        }
-        if (field === "ng_lane_2") return { ...p, ng_lane_2: value === "-" ? null : value };
-        if (field === "notes") return { ...p, metadata: { ...p.metadata, notes: value } };
-        return { ...p, [field]: value };
-      });
-
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-      handleSave(nextPlayers).then(() => triggerRowFlash(uid));
-
-      return nextPlayers;
-    });
+    const player = findPlayer(uid);
+    const change = opts?.record === false || !player?.id
+      ? null
+      : recordChange(uid, field, getFieldValue(player, field), value, player.name || "");
+    const nextPlayers = playersRef.current.map(p => ((p.id || p.discord_id) === uid ? applyField(p, field, value) : p));
+    updatePlayers(nextPlayers);
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    const ok = await handleSave(nextPlayers);
+    if (ok) triggerRowFlash(uid);
+    settleChange(change, ok);
+    return ok;
   };
 
   // フォーカスアウト時 (onBlur) に即時保存を実行する関数 (Text Input用)
-  const handleBlurSave = () => {
+  const handleBlurSave = async () => {
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    handleSave();
+    const pending = pendingTextRef.current;
+    pendingTextRef.current = null;
+    let change: LastRosterChange | null = null;
+    if (pending) {
+      const player = findPlayer(pending.uid);
+      if (player?.id) {
+        change = recordChange(pending.uid, pending.field, pending.prevValue, getFieldValue(player, pending.field), pending.playerName);
+      }
+    }
+    const ok = await handleSave();
+    settleChange(change, ok);
+  };
+
+  // 直前の変更1件を取り消す（元の値を再保存する。保存仕様・APIは通常の編集と同じ）
+  const undoLastChange = async () => {
+    if (!lastChange || saving || lastChange.status === "saving" || lastChange.status === "undoing") return;
+    const change = lastChange;
+    if (!findPlayer(change.uid)) {
+      setLastChange(null);
+      setMessage({ type: "error", text: "❌ 取り消し対象が名簿に見つからないため、取り消せませんでした。" });
+      return;
+    }
+    setLastChange({ ...change, status: "undoing" });
+    const ok = await handleInputSave(change.uid, change.field, change.prevValue, { record: false });
+    // 成功したら取り消し済みとして消す。失敗したら残して再試行できるようにする
+    setLastChange(ok ? null : { ...change, status: "error" });
+    if (ok) setMessage({ type: "success", text: `↩ ${change.playerName}さんの${change.fieldLabel}を元に戻しました。` });
   };
 
   const handleAddFestivalAttendance = async () => {
@@ -228,7 +345,7 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
     try {
       const nextPlayers = players.map(p => ({ ...p, is_active: false }));
       nextPlayers.forEach(p => { if (p.id) dirtyIdsRef.current.add(p.id); });
-      setPlayers(nextPlayers);
+      updatePlayers(nextPlayers);
       await handleSave(nextPlayers);
       setMessage({ type: "success", text: "全員を非アクティブに設定しました。" });
     } catch (err: any) {
@@ -258,6 +375,6 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
 
   return {
     players, loading, setLoading, saving, setSaving, flashingPlayerIds, triggerRowFlash, integrityData,
-    fetchPlayers, checkIntegrity, handleInputChange, handleInputSave, handleBlurSave, handleDeactivateAll, handleAddFestivalAttendance, handleRebuildMmr,
+    fetchPlayers, checkIntegrity, handleInputChange, handleInputSave, handleBlurSave, lastChange, undoLastChange, handleDeactivateAll, handleAddFestivalAttendance, handleRebuildMmr,
   };
 }

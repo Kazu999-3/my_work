@@ -226,11 +226,11 @@ export default function WeeklyStatsAdminPage() {
         <ul className="list-disc pl-5 space-y-0.5">
           <li>
             <span className="font-bold text-foreground">「非アクティブ」バッジ</span>
-            ＝名簿のActive（参加中）チェック（is_active）が外れているメンバーです。期間内に出場があればこの一覧にも表示されます。
+            ＝名簿で「参加中」になっていないメンバーです。期間内に出場があればこの一覧にも表示されます。
           </li>
           <li>
             <span className="font-bold text-foreground">「現在MMR」</span>
-            ＝名簿に登録されている現在のMMR値（ktm_players.mmr）です。期間内の増減とは別に、いまの値を表示しています。
+            ＝名簿に登録されている、いまのMMRです。期間内の増減とは別に、現在の値を表示しています。
           </li>
           <li>
             <span className="font-bold text-foreground">並び替え「MMR増減の大きい順」</span>
@@ -282,7 +282,7 @@ export default function WeeklyStatsAdminPage() {
                       {m.name}
                     </Link>
                     {!m.isActive && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-black/10 text-foreground-muted border border-border whitespace-nowrap shrink-0" title="名簿のActive（参加中）チェックが外れているメンバー">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-black/10 text-foreground-muted border border-border whitespace-nowrap shrink-0" title="名簿で「参加中」になっていないメンバー">
                         非アクティブ
                       </span>
                     )}
@@ -372,7 +372,7 @@ export default function WeeklyStatsAdminPage() {
                           {m.name}
                         </Link>
                         {!m.isActive && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/10 text-foreground-muted border border-border" title="名簿のActive（参加中）チェックが外れているメンバー">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/10 text-foreground-muted border border-border" title="名簿で「参加中」になっていないメンバー">
                             非アクティブ
                           </span>
                         )}

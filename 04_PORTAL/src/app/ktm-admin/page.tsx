@@ -60,50 +60,23 @@ export default function KtmAdminPage() {
   const [showMmrInfo, setShowMmrInfo] = useState(false);
   const [showRoleSyncModal, setShowRoleSyncModal] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<any>(null);
-  const [processingIntros, setProcessingIntros] = useState(false);
-
-  const handleProcessIntros = async () => {
-    setProcessingIntros(true);
-    setMessage({ type: "info", text: "⏳ 自己紹介チャンネルの新着を確認しています..." });
-    try {
-      const res = await fetch('/api/onboarding/process-intro', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const data = await res.json();
-      if (!res.ok || data.status === 'ERROR') {
-        throw new Error(data.message || data.error || '取り込み処理に失敗しました');
-      }
-      if (data.processed > 0) {
-        const rebuildNote = data.rebuild?.success
-          ? '（MMR再計算完了⚡）'
-          : (data.rebuild ? '（※MMR再計算失敗）' : '');
-        setMessage({
-          type: "success",
-          text: `🎉 新メンバー ${data.processed} 名の自己紹介を取り込み、名簿登録・ロール付与・個別案内部屋を開通しました！${rebuildNote}`
-        });
-        roster.fetchPlayers();
-        roster.checkIntegrity();
-      } else {
-        setMessage({
-          type: "info",
-          text: `ℹ️ 未処理の新着自己紹介はありませんでした（スキップ: ${data.skipped}件）。`
-        });
-      }
-    } catch (err: any) {
-      setMessage({ type: "error", text: `❌ エラー: ${err.message}` });
-    } finally {
-      setProcessingIntros(false);
-    }
-  };
 
   // タブ（URLクエリ ?tab=history / ?tab=players と同期）
-  const [activeTab, setActiveTab] = useState<'players' | 'history' | 'onboarding' | 'ops' | 'analyzer'>('players');
+  const [activeTab, setActiveTab] = useState<'players' | 'history' | 'onboarding' | 'ops'>('players');
   useEffect(() => {
     const tabParam = new URLSearchParams(window.location.search).get('tab');
-    if (tabParam === 'history' || tabParam === 'players' || tabParam === 'onboarding' || tabParam === 'ops' || tabParam === 'analyzer') setActiveTab(tabParam);
+    if (tabParam === 'history' || tabParam === 'players' || tabParam === 'onboarding' || tabParam === 'ops') {
+      setActiveTab(tabParam);
+    } else if (tabParam) {
+      // 描画対象のないタブ指定（旧 ?tab=analyzer 等）で空画面にせず、既定タブ（名簿）へ案内する
+      setActiveTab('players');
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'players');
+      window.history.replaceState({}, '', url.toString());
+      setMessage({ type: "info", text: "ℹ️ 指定されたタブは現在ありません。名簿の編集を表示しています。" });
+    }
   }, []);
-  const handleTabChange = (tab: 'players' | 'history' | 'onboarding' | 'ops' | 'analyzer') => {
+  const handleTabChange = (tab: 'players' | 'history' | 'onboarding' | 'ops') => {
     setActiveTab(tab);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', tab);
@@ -277,14 +250,14 @@ export default function KtmAdminPage() {
           </button>
         </div>
 
-        {activeTab === 'history' && <MatchHistoryPanel />}
+        {activeTab === 'history' && <MatchHistoryPanel showRecordLink />}
         {activeTab === 'ops' && <OpsSummaryPanel />}
         {activeTab === 'onboarding' && (
           <div className="space-y-6">
             <OnboardingChannelsPanel />
             {/* UX改善第3弾: メンター関連は案内対象の一覧・一斉送信文と小見出しで分ける */}
             <div className="pt-1">
-              <h3 className="text-sm font-black text-foreground">メンター関連</h3>
+              <h3 className="text-sm font-black text-foreground">4. メンター関連</h3>
               <p className="text-[11px] text-muted-strong mt-0.5">教えて先輩のお見合い便（後輩に合う先輩を紹介する案内）と、初参加者向けメンター（お世話係）の設定です。</p>
             </div>
             <MatchmakerSection />
@@ -301,7 +274,6 @@ export default function KtmAdminPage() {
               loading={loading}
               syncingDiscord={sync.syncingDiscord}
               syncingMaintenance={sync.syncingMaintenance}
-              processingIntros={processingIntros}
               syncData={sync.syncData}
               onAddFestivalAttendance={roster.handleAddFestivalAttendance}
               onOpenRoleSync={() => setShowRoleSyncModal(true)}
@@ -309,12 +281,12 @@ export default function KtmAdminPage() {
               totalCount={players.length}
               onSyncCheck={sync.handleSyncCheck}
               onSyncAllMaintenance={sync.handleSyncAllMaintenance}
-              onProcessIntros={handleProcessIntros}
+              lastChange={roster.lastChange}
+              onUndoLastChange={roster.undoLastChange}
               onForceReset={() => {
                 sync.resetSyncFlags();
                 roster.setSaving(false);
                 roster.setLoading(false);
-                setProcessingIntros(false);
                 setMessage({ type: "info", text: "⚠️ 処理のローディング状態を強制解除しました。" });
               }}
             />

@@ -112,12 +112,12 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
           )}
         </Link>
 
-        {/* 🎁 デイリーボーナス ワンタップ受取ボタン または 受取済バッジ */}
+        {/* 🎁 デイリーおみくじ（カジノ・カルテと同一の1日1回枠、抽選100〜300コイン）ワンタップ受取ボタン または 受取済バッジ */}
         {(!collapsed || inDrawer) && (
           user.claimedDaily ? (
             <div
               className="px-2 py-1 bg-surface-hover/80 text-muted-strong font-bold text-[10px] rounded-xl flex items-center gap-1 shrink-0 border border-border/60 select-none shadow-2xs"
-              title="本日のデイリーボーナス受取済みです（毎日0:00更新）"
+              title="本日のデイリー受取済みです（カジノのおみくじ・カルテと同じ1日1回枠／毎日0:00更新）"
             >
               <Check size={11} className="text-success-600 stroke-[3]" />
               <span className="font-mono text-muted-strong">受取済</span>
@@ -128,10 +128,11 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
               onClick={handleQuickDailyClaim}
               disabled={claiming}
               className="px-2 py-1 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-stone-950 font-black text-[10px] rounded-xl shadow-xs transition-all animate-pulse flex items-center gap-1 cursor-pointer shrink-0 border border-primary-edge"
-              title="本日のデイリーボーナス (+100コイン) を受け取る"
+              title="本日のデイリーおみくじを受け取る（抽選100〜300コイン、ラッキーデー7・17・27日は2倍／カジノ・カルテと同じ1日1回枠）"
+              aria-label="本日のデイリーおみくじを受け取る（抽選100〜300コイン、カジノ・カルテと同じ1日1回枠）"
             >
               <Gift size={12} className="shrink-0" />
-              <span>{claiming ? '...' : '+100'}</span>
+              <span>{claiming ? '...' : '100〜300'}</span>
             </button>
           )
         )}
@@ -141,7 +142,7 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
           user.claimedDaily ? (
             <div
               className="absolute -top-1 -right-1 w-4 h-4 bg-surface text-success-600 rounded-full flex items-center justify-center text-[9px] font-black border border-border/80 shadow-2xs"
-              title="本日のデイリーボーナス受取済"
+              title="本日のデイリー受取済（カジノのおみくじ・カルテと同じ1日1回枠）"
             >
               <Check size={10} className="stroke-[3]" />
             </div>
@@ -151,7 +152,8 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
               onClick={handleQuickDailyClaim}
               disabled={claiming}
               className="absolute -top-1 -right-1 w-4 h-4 bg-primary-500 text-stone-950 rounded-full flex items-center justify-center text-[9px] font-black border border-white animate-pulse"
-              title="本日のデイリーボーナス受取可能！"
+              title="本日のデイリーおみくじ受取可能（抽選100〜300コイン、ラッキーデー7・17・27日は2倍／カジノ・カルテと同じ1日1回枠）"
+              aria-label="本日のデイリーおみくじを受け取る（抽選100〜300コイン、カジノ・カルテと同じ1日1回枠）"
             >
               🎁
             </button>

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Users, RefreshCw, Filter, X, Zap, PartyPopper, UserPlus, Shield, TrendingUp } from "lucide-react";
+import { Users, RefreshCw, Filter, X, Zap, PartyPopper, Shield, TrendingUp, Undo2 } from "lucide-react";
+import type { LastRosterChange } from "./useAdminRoster";
 
 // 名簿タブの見出し・検索・自動保存の状態・操作ボタン。
 // UX改善第2弾（2026-12-24）: 操作ボタンは日常／取込・同期／一括・危険の3グループに分け、
@@ -16,6 +17,14 @@ function Group({ title, danger = false, children }: { title: string; danger?: bo
   );
 }
 
+function formatValue(v: any): string {
+  if (v === true) return "ON";
+  if (v === false) return "OFF";
+  if (v === null || v === undefined || v === "" || v === "-") return "なし";
+  const text = String(v);
+  return text.length > 24 ? `${text.slice(0, 24)}…` : text;
+}
+
 export default function AdminToolbar({
   searchQuery,
   setSearchQuery,
@@ -23,12 +32,12 @@ export default function AdminToolbar({
   loading,
   syncingDiscord,
   syncingMaintenance,
-  processingIntros,
   syncData,
   onForceReset,
   onSyncCheck,
   onSyncAllMaintenance,
-  onProcessIntros,
+  lastChange,
+  onUndoLastChange,
   onAddFestivalAttendance,
   onOpenRoleSync,
   activeCount = 0,
@@ -40,18 +49,18 @@ export default function AdminToolbar({
   loading: boolean;
   syncingDiscord?: boolean;
   syncingMaintenance?: boolean;
-  processingIntros?: boolean;
   syncData?: any;
   onForceReset: () => void;
   onSyncCheck?: () => void;
   onSyncAllMaintenance?: () => void;
-  onProcessIntros?: () => void;
+  lastChange?: LastRosterChange | null;
+  onUndoLastChange?: () => void;
   onAddFestivalAttendance?: () => void;
   onOpenRoleSync?: () => void;
   activeCount?: number;
   totalCount?: number;
 }) {
-  const busy = syncingDiscord || syncingMaintenance || processingIntros || saving;
+  const busy = syncingDiscord || syncingMaintenance || saving;
   return (
     <div className="border-b border-border pb-6 space-y-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -82,18 +91,45 @@ export default function AdminToolbar({
             <Filter className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-strong" />
           </div>
 
-          {/* 自動保存ステータス */}
-          <div className="flex items-center gap-2 text-xs text-muted-strong font-medium">
-            {saving ? (
+          {/* 自動保存ステータス＋直前の変更の取り消し（第5弾3） */}
+          <div aria-live="polite" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-strong font-medium min-w-0 max-w-full">
+            {!lastChange && !saving && (
+              <span>名簿を編集すると自動で保存されます</span>
+            )}
+            {(saving || lastChange?.status === "saving") && lastChange?.status !== "undoing" && (
               <span className="flex items-center gap-1.5 text-primary-700">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                自動保存中...
+                <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+                保存中…{lastChange ? `（${lastChange.playerName}さんの${lastChange.fieldLabel}）` : ""}
               </span>
-            ) : (
-              <span className="flex items-center gap-1.5 text-success-700">
-                <span>✓</span>
-                自動保存済み
+            )}
+            {lastChange?.status === "undoing" && (
+              <span className="flex items-center gap-1.5 text-primary-700">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+                取り消し中…（{lastChange.playerName}さんの{lastChange.fieldLabel}）
               </span>
+            )}
+            {lastChange && lastChange.status === "saved" && !saving && (
+              <span className="text-success-700 break-words min-w-0">
+                ✓ 保存済み{lastChange.savedAt ? ` ${new Date(lastChange.savedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
+                ：{lastChange.playerName}さんの{lastChange.fieldLabel}を「{formatValue(lastChange.prevValue)}」→「{formatValue(lastChange.newValue)}」
+              </span>
+            )}
+            {lastChange && lastChange.status === "error" && !saving && (
+              <span className="text-danger-700 break-words min-w-0">
+                ⚠ 保存に失敗しました（{lastChange.playerName}さんの{lastChange.fieldLabel}）。画面の値は未保存です。再編集するか、取り消して元の値に戻してください
+              </span>
+            )}
+            {lastChange && onUndoLastChange && (
+              <button
+                type="button"
+                onClick={onUndoLastChange}
+                disabled={saving || lastChange.status === "saving" || lastChange.status === "undoing"}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface hover:bg-black/5 text-foreground font-bold transition cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                title={`直前の変更（${lastChange.playerName}さんの${lastChange.fieldLabel}）を元の値「${formatValue(lastChange.prevValue)}」に戻して保存し直します`}
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                直前の変更を取り消す
+              </button>
             )}
           </div>
         </div>
@@ -138,23 +174,6 @@ export default function AdminToolbar({
         </Group>
 
         <Group title="取込・同期">
-          {/* 📝 自己紹介取り込みボタン */}
-          {onProcessIntros && (
-            <button
-              onClick={onProcessIntros}
-              disabled={processingIntros || syncingDiscord || syncingMaintenance || loading}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold transition border text-xs shadow-sm whitespace-nowrap ${
-                processingIntros
-                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-700 cursor-not-allowed'
-                  : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 border-emerald-500/40 hover:border-emerald-500/60 cursor-pointer'
-              }`}
-              title="#📝自己紹介の未処理投稿を今すぐチェックし、名簿登録・ロール付与・個別案内部屋を開通します"
-            >
-              <UserPlus className={`h-4 w-4 ${processingIntros ? 'animate-pulse' : ''}`} />
-              {processingIntros ? "取込中..." : "📝 自己紹介取込"}
-            </button>
-          )}
-
           {/* 👤 Discord & Riot同期ボタン（実行前に差分プレビュー＝削除対象人数を確認） */}
           {onSyncCheck && (
             <button

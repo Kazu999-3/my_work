@@ -169,10 +169,10 @@ export default function WinrateMatrixPanel() {
           {winrate.toFixed(1)}%
         </div>
         <div className="text-[10px] text-muted-strong font-medium mb-1 flex gap-1">
-          <span>{stats.games}戦</span> <span className="text-success-600">{stats.wins}W</span>
+          <span>{stats.games}戦</span> <span className="text-success-600">{stats.wins}勝</span>
         </div>
         <div className="text-xs font-mono font-bold text-foreground-subtle bg-black/5 px-1.5 py-0.5 rounded border border-black/10">
-          {stats.mmr.toLocaleString()}
+          {stats.mmr.toLocaleString()} <span className="text-[10px] text-muted-strong font-normal">MMR</span>
         </div>
       </div>
     );
@@ -193,7 +193,7 @@ export default function WinrateMatrixPanel() {
           </div>
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-foreground tracking-tight">レーン別勝率</h2>
-            <p className="text-sm text-muted-strong mt-1">ヘッダーのレーン名や勝率をクリックして、自由自在にランキングをソートできます！</p>
+            <p className="text-sm text-muted-strong mt-1">プレイヤーごとに、各レーンの勝率・試合数・レーンMMRと総合勝率を表示しています。並び替えボタンや表の見出しを押すとその項目順に並び替わり、もう一度押すと逆順になります。</p>
           </div>
         </div>
 
@@ -212,6 +212,7 @@ export default function WinrateMatrixPanel() {
             <button
               key={k}
               type="button"
+              aria-pressed={sortKey === k}
               onClick={() => handleHeaderClick(k as any)}
               className={`px-2.5 py-1 rounded-xl text-xs font-black transition-all ${
                 sortKey === k
@@ -223,6 +224,28 @@ export default function WinrateMatrixPanel() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* 読み方・凡例（色分けの閾値は renderCell / カード表示の実装どおり。数値・並びは不変） */}
+      <div className="mb-5 rounded-2xl border border-black/10 bg-black/2 px-4 py-3 text-xs leading-relaxed text-muted-strong space-y-2">
+        <p>
+          <span className="font-bold text-foreground">読み方：</span>
+          各レーンの大きな数字がそのレーンの勝率、その下が試合数と勝利数、枠内の数字がそのレーンのMMRです。
+          「0戦」はそのレーンでの出場がありません。名前を押すと選手カルテへ移動します。
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-bold text-foreground">レーン勝率の色分け（3試合以上のみ）：</span>
+          <span className="rounded-md border px-1.5 py-0.5 font-bold bg-success-100 border-success-edge-soft text-success-700">60%以上</span>
+          <span className="rounded-md border px-1.5 py-0.5 font-bold bg-secondary-100 border-secondary-edge-soft text-secondary-700">50%超〜60%未満</span>
+          <span className="rounded-md border px-1.5 py-0.5 font-bold bg-black/5 border-black/10 text-foreground-subtle">45%〜50%</span>
+          <span className="rounded-md border px-1.5 py-0.5 font-bold bg-primary-100 border-primary-edge-soft text-primary-700">40%〜45%未満</span>
+          <span className="rounded-md border px-1.5 py-0.5 font-bold bg-danger-100 border-danger-edge-soft text-danger-700">40%未満</span>
+        </div>
+        <ul className="list-disc pl-5 space-y-0.5">
+          <li>1〜2試合のレーンは、試合数が少なく勝率が大きく振れるため色を付けていません。勝率だけでなく試合数もあわせて見てください。</li>
+          <li>スマホのカードでは、レーン勝率は整数%で表示し、3試合以上で60%以上／40%以下のときだけ色で強調します。</li>
+          <li>総合勝率は全レーン合計で、55%以上を強調し、45%未満を赤系で表示します。総合の枠内は総合MMR、ランクのバッジは一番高いレーンMMRを基準にしたKTMランクです。</li>
+        </ul>
       </div>
 
       {/* スマホ用カード表示（横スクロール表の代わり。2026-12-27） */}
@@ -281,28 +304,34 @@ export default function WinrateMatrixPanel() {
             <tr>
               <th
                 onClick={() => handleHeaderClick('name')}
+                title="名前順に並び替え"
                 className="px-2.5 sm:px-4 py-3 text-left text-xs font-bold text-muted-strong hover:text-foreground cursor-pointer tracking-wider w-32 sm:w-48 sticky left-0 z-20 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)]"
               >
                 プレイヤー {renderSortIndicator('name')}
+                <span className="block text-[10px] font-medium tracking-normal">名前順に並び替え</span>
               </th>
               {(['TOP', 'JG', 'MID', 'ADC', 'SUP'] as const).map(role => (
                 <th
                   key={role}
                   onClick={() => handleHeaderClick(role)}
+                  title={`${role}の勝率順に並び替え`}
                   className={`px-2 py-3 text-center text-xs font-bold cursor-pointer transition-colors ${
                     sortKey === role ? 'text-secondary-700 font-black bg-secondary-100 rounded-t-xl' : 'text-muted-strong hover:text-foreground'
                   }`}
                 >
                   {role} {renderSortIndicator(role)}
+                  <span className="block text-[10px] font-medium">勝率順</span>
                 </th>
               ))}
               <th
                 onClick={() => handleHeaderClick('overall')}
+                title="総合勝率（全レーン合計）順に並び替え"
                 className={`px-4 py-3 text-right text-xs font-bold cursor-pointer transition-colors border-l border-black/10 ${
                   sortKey === 'overall' ? 'text-primary-700 font-black bg-primary-100 rounded-t-xl' : 'text-muted-strong hover:text-foreground'
                 }`}
               >
-                総合 {renderSortIndicator('overall')}
+                総合勝率 {renderSortIndicator('overall')}
+                <span className="block text-[10px] font-medium">全レーン合計</span>
               </th>
             </tr>
           </thead>

@@ -53,7 +53,7 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
                 {user?.claimedDaily ? (
                   <div
                     className="px-3 py-1.5 rounded-xl bg-surface-hover/80 text-muted-strong font-bold text-xs flex items-center gap-1.5 border border-border cursor-not-allowed select-none"
-                    title="本日のデイリーおみくじは受取済みです（毎日0:00更新）"
+                    title="本日のデイリーおみくじは受取済みです（サイドバー・カルテのデイリー受取と同じ1日1回枠／毎日0:00更新）"
                   >
                     <span className="text-sm text-success-600">✅</span>
                     <span>デイリーおみくじ (本日受取済)</span>
@@ -63,10 +63,10 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
                     type="button"
                     onClick={() => handleClaimBonus('daily')}
                     className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-primary-500 to-primary-500 hover:from-primary-600 hover:to-primary-600 text-stone-950 font-black text-xs shadow transition flex items-center gap-1.5 cursor-pointer transform active:scale-95 animate-pulse"
-                    title="1日1回おみくじを引いてボーナスを獲得します（最大+300コイン）"
+                    title="1日1回おみくじ抽選で100〜300コイン（ラッキーデー7・17・27日は2倍）。サイドバーやカルテのデイリー受取と同じ枠で、どこで受け取ってもその日は終了します"
                   >
                     <span className="text-sm">🎰</span>
-                    <span>デイリーおみくじ (最大+300コイン)</span>
+                    <span>デイリーおみくじ (抽選100〜300コイン)</span>
                   </button>
                 )}
 
@@ -116,6 +116,11 @@ export default function UserStatusPanel({ user, userLoading, lastRescueMonth, us
                 </button>
               </div>
             </div>
+
+            <p className="text-[11px] text-muted-strong font-medium leading-relaxed break-words">
+              ※ デイリーおみくじは、サイドバーのデイリー受取やカルテの「今日のボーナス受取」と同じ1日1回枠です。どこで受け取ってもその日は終了します。
+              受取額は固定ではなくおみくじ抽選で100〜300コイン（小吉100・中吉150・大吉200・大大吉300）、ラッキーデー（毎月7・17・27日）は2倍になります。
+            </p>
 
             {/* 🔥 勝敗予想 連勝ストリークバナー */}
             <div className="pt-3 border-t border-primary-edge-strong/20 flex items-center justify-between flex-wrap gap-2 text-xs">

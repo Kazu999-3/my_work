@@ -238,7 +238,7 @@ export default function PlayerMyPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setDailyBonusMsg(data.message || '🎁 デイリーボーナス +100コイン を獲得しました！');
+        setDailyBonusMsg(data.message || '🎁 デイリーおみくじを受け取りました！');
         try {
           confetti({
             particleCount: 70,
@@ -998,6 +998,9 @@ export default function PlayerMyPage() {
                 <p className="text-xs text-muted">
                   希望レーン設定・所持コインの確認が可能です。教えて先輩の募集・カード作成は専用ページからどうぞ。
                 </p>
+                <p className="text-[11px] text-muted leading-relaxed break-words">
+                  ※「今日のボーナス」はカジノのデイリーおみくじと同じ1日1回枠です。受取額は固定ではなく抽選で100〜300コイン（ラッキーデー7・17・27日は2倍）で、どこで受け取ってもその日は終了します。
+                </p>
                 {dailyBonusMsg && (
                   <p className="text-xs font-black text-success-700 animate-pulse mt-1">
                     {dailyBonusMsg}
@@ -1012,6 +1015,7 @@ export default function PlayerMyPage() {
                 type="button"
                 onClick={handleClaimDaily}
                 disabled={claimingDaily || claimedDailyToday}
+                title="カジノのデイリーおみくじと同じ1日1回枠（抽選100〜300コイン、ラッキーデー7・17・27日は2倍）"
                 className={`px-4 py-2.5 rounded-2xl font-black text-xs transition-all shadow-sm flex items-center gap-1.5 ${
                   claimedDailyToday
                     ? 'bg-surface-hover/90 text-success-700 border border-success-edge-soft/60 cursor-not-allowed select-none'
@@ -1027,8 +1031,8 @@ export default function PlayerMyPage() {
                   {claimingDaily
                     ? '受取中...'
                     : claimedDailyToday
-                    ? '本日デイリー受取済み (+100コイン)'
-                    : '🎁 今日のボーナス受取 (+100コイン)'}
+                    ? '本日デイリー受取済み'
+                    : '🎁 今日のボーナス受取 (抽選100〜300コイン)'}
                 </span>
               </button>
 

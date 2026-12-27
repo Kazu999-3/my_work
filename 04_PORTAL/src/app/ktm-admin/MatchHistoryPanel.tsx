@@ -163,9 +163,11 @@ const ROLES = ['TOP', 'JG', 'MID', 'ADC', 'SUP'];
 
 interface MatchHistoryPanelProps {
   isAdmin?: boolean;
+  /** 管理画面の戦績タブからだけ、新規試合登録（/balancer/record）への導線を出す */
+  showRecordLink?: boolean;
 }
 
-export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistoryPanelProps = {}) {
+export default function MatchHistoryPanel({ isAdmin: propIsAdmin, showRecordLink = false }: MatchHistoryPanelProps = {}) {
   const [isAdmin, setIsAdmin] = useState(propIsAdmin ?? false);
   // ログイン中の自分のプレイヤー名（取得できない場合は検索名の強調のみ）
   const { user: currentUser } = useCurrentUser();
@@ -499,11 +501,11 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-success-100 rounded-xl">
+      <div className="flex flex-wrap items-center gap-3 mb-6">
+        <div className="p-3 bg-success-100 rounded-xl shrink-0">
           <History className="h-6 w-6 text-success-700" />
         </div>
-        <div>
+        <div className="min-w-0 flex-1 basis-60">
           <h2 className="text-2xl font-extrabold text-foreground">試合履歴</h2>
           <p className="text-xs text-muted-strong mt-0.5">
             KDA＝(キル+アシスト)÷デス（3.0以上で好成績）。MMR変動は格上/格下補正・早期投了緩和などを反映しています。
@@ -513,6 +515,16 @@ export default function MatchHistoryPanel({ isAdmin: propIsAdmin }: MatchHistory
             {loading ? '戦績データを取得中...' : matches.length > 0 ? `最新${matches.length}件の試合結果とMMR変動履歴` : '試合結果とMMR変動履歴'}
           </p>
         </div>
+        {showRecordLink && (
+          <Link
+            href="/balancer/record"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm bg-success-600 hover:bg-success-500 text-white shadow-sm transition whitespace-nowrap shrink-0"
+            title="新しい試合の勝敗を登録する画面（バランサーの勝敗登録）を開きます"
+          >
+            <Swords className="h-4 w-4" />
+            ＋ 新規試合を登録
+          </Link>
+        )}
       </div>
 
       {/* 用語の凡例（スマホでも読めるよう折りたたみでその場に置く） */}

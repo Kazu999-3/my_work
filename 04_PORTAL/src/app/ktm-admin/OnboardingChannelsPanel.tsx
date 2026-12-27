@@ -178,7 +178,8 @@ export default function OnboardingChannelsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [content, setContent] = useState('');
-  const [mention, setMention] = useState(true);
+  // 初期値はOFF（第5弾5）。必要なときだけチェックしてメンションを付ける
+  const [mention, setMention] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [nextCustom, setNextCustom] = useState<NextCustom | null>(null);
@@ -529,9 +530,12 @@ export default function OnboardingChannelsPanel() {
         throw new Error(data.message || data.error || '取り込み処理に失敗しました');
       }
       if (data.processed > 0) {
+        const rebuildNote = data.rebuild?.success
+          ? '（MMR再計算完了⚡）'
+          : (data.rebuild ? '（※MMR再計算失敗）' : '');
         setIntroResult({
           ok: true,
-          text: `🎉 新メンバー ${data.processed} 名の自己紹介を取り込み、名簿登録・ロール付与・個別案内部屋を開通しました！`,
+          text: `🎉 新メンバー ${data.processed} 名の自己紹介を取り込み、名簿登録・ロール付与・個別案内部屋を開通しました！${rebuildNote}`,
         });
         load();
       } else {
@@ -599,7 +603,7 @@ export default function OnboardingChannelsPanel() {
         <div>
           <h2 className="text-lg font-bold text-foreground">🤝 個別案内（{rows.length}件）</h2>
           <p className="text-xs text-muted-strong mt-0.5">
-            未読 <span className="font-bold text-danger-700">{unreadCount}件</span> ／ 既読・未返信 <span className="font-bold text-primary-700">{readNoReplyCount}件</span>。「開く」で既読になります。自己紹介の新着は15分おきに省エネ自動確認しており、「📝 自己紹介を取り込む」で今すぐ即時反映できます
+            「開く」で既読になります。自己紹介の新着は15分おきに省エネ自動確認しており、「📝 自己紹介を取り込む」で今すぐ即時反映できます
           </p>
         </div>
         {/* 操作グループ: 日常／取込・同期／一括・危険（UX改善第2弾） */}
@@ -652,7 +656,7 @@ export default function OnboardingChannelsPanel() {
 
       {/* UX改善第3弾: 目的ごとに小見出しで分ける（案内対象の状況／一斉送信文／案内対象の一覧。メンター関連は page.tsx 側） */}
       <div className="pt-1">
-        <h3 className="text-sm font-black text-foreground">案内対象の状況</h3>
+        <h3 className="text-sm font-black text-foreground">1. 案内対象の状況</h3>
         <p className="text-[11px] text-muted-strong mt-0.5">カードを押すと、下の「案内対象の一覧」がその条件で絞り込まれます。</p>
       </div>
 
@@ -694,12 +698,13 @@ export default function OnboardingChannelsPanel() {
 
       {/* 📣 一斉連絡・対面抽出トグルバー */}
       <div className="pt-1">
-        <h3 className="text-sm font-black text-foreground">一斉送信文・対面抽出</h3>
-        <p className="text-[11px] text-muted-strong mt-0.5">下の一覧でチェックした人へ、定型文や対面募集の案内をまとめて送ります。</p>
+        <h3 className="text-sm font-black text-foreground">2. 一斉送信（送り先抽出・文面・送信）</h3>
+        <p className="text-[11px] text-muted-strong mt-0.5">送り先を決めて（対面抽出、または下の一覧でチェック）、文面を作ってまとめて送ります。必要な時だけ開いてください。</p>
       </div>
       <div className="flex items-center justify-between pt-1">
         <button
           type="button"
+          aria-expanded={showBroadcast}
           onClick={() => setShowBroadcast(!showBroadcast)}
           className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-2xs ${
             showBroadcast || selected.size > 0
@@ -715,16 +720,12 @@ export default function OnboardingChannelsPanel() {
           )}
           <ChevronDown className={`w-3.5 h-3.5 transform transition-transform duration-300 ${showBroadcast ? 'rotate-180' : ''}`} />
         </button>
-
-        <span className="text-xs text-muted-strong">
-          {showBroadcast ? 'クリックで折りたたむ' : '必要な時だけ開いて送信・対面抽出できます'}
-        </span>
       </div>
 
       {/* 一斉連絡（折りたたみ式） */}
       {showBroadcast && (
       <div className="rounded-xl border border-border bg-black/5 p-4 space-y-3 animate-fade-in">
-        <div className="text-sm font-bold text-foreground">📣 一斉連絡</div>
+        <div className="text-xs font-black text-foreground">① 送り先を決める</div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted-strong">送り先: 下の一覧でチェックした人（{selected.size}件）</span>
           <button onClick={selectVisible} className="px-2.5 py-1 rounded-full border border-border hover:bg-black/5">表示中の{visible.length}件をすべて選択</button>
@@ -754,7 +755,7 @@ export default function OnboardingChannelsPanel() {
               <span className="text-muted-strong flex items-center gap-1 font-bold">
                 <Target className="h-3.5 w-3.5 text-primary-600" /> 実力判定:
               </span>
-              <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+              <div className="flex flex-wrap max-w-full rounded-lg border border-border bg-surface p-0.5">
                 {[
                   { value: 0 as RankTolerance, label: '🎯 完全同格 (±0)', hint: '同じランクのみ' },
                   { value: 1 as RankTolerance, label: '⚔️ 近い実力 (±1) [推奨]', hint: '±1ティア（例: プラチナならゴールド〜エメラルド）' },
@@ -876,6 +877,7 @@ export default function OnboardingChannelsPanel() {
             )}
           </div>
         )}
+        <div className="text-xs font-black text-foreground pt-1">② 文面を作る</div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted-strong">📝 定型文:</span>
           {MESSAGE_TEMPLATES.map((t) => (
@@ -900,10 +902,11 @@ export default function OnboardingChannelsPanel() {
           placeholder="各メンバーの個別案内チャンネルに Bot として投稿します"
           className="w-full rounded-lg border border-border bg-surface p-3 text-sm text-foreground placeholder:text-faint"
         />
+        <div className="text-xs font-black text-foreground pt-1">③ 送信する</div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2 text-xs text-muted-strong">
             <input type="checkbox" checked={mention} onChange={(e) => setMention(e.target.checked)} />
-            本人にメンションする（その人に通知が届きます）
+            本人にメンションする（その人に通知が届きます・初期値はOFF）
           </label>
           <button
             onClick={send}
@@ -920,12 +923,11 @@ export default function OnboardingChannelsPanel() {
         )}
         {/* 📜 直近の送信履歴 */}
         {broadcastHistory.length > 0 && (
-          <div className="rounded-lg border border-border bg-black/2 p-3 space-y-2 text-xs">
-            <div className="font-bold text-foreground flex items-center gap-1.5">
-              <span>📜</span>
-              <span>直近の配信履歴（最新{Math.min(broadcastHistory.length, 5)}件）</span>
-            </div>
-            <div className="space-y-1.5">
+          <details className="rounded-lg border border-border bg-black/2 p-3 text-xs">
+            <summary className="font-bold text-foreground cursor-pointer">
+              📜 直近の配信履歴（最新{Math.min(broadcastHistory.length, 5)}件）
+            </summary>
+            <div className="space-y-1.5 mt-2">
               {broadcastHistory.slice(0, 5).map((h, i) => (
                 <div key={h.id || i} className="flex flex-wrap items-center justify-between gap-1 p-2 rounded bg-surface border border-border">
                   <div className="flex items-center gap-2">
@@ -936,11 +938,11 @@ export default function OnboardingChannelsPanel() {
                     {h.failedCount > 0 && <span className="text-danger-600 font-bold">({h.failedCount}件失敗)</span>}
                     {h.mention && <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-600 font-bold">メンション有</span>}
                   </div>
-                  <div className="text-muted-strong truncate max-w-xs">{h.contentSnippet}…</div>
+                  <div className="text-muted-strong truncate max-w-full sm:max-w-xs min-w-0">{h.contentSnippet}…</div>
                 </div>
               ))}
             </div>
-          </div>
+          </details>
         )}
       </div>
       )}
@@ -948,7 +950,7 @@ export default function OnboardingChannelsPanel() {
       {error && <div className="text-sm rounded-lg border px-3 py-2 bg-danger-100 text-danger-700 border-danger-edge-soft">{error}</div>}
 
       <div className="pt-1">
-        <h3 className="text-sm font-black text-foreground">案内対象の一覧</h3>
+        <h3 className="text-sm font-black text-foreground">3. 案内対象の一覧</h3>
         <p className="text-[11px] text-muted-strong mt-0.5">フィルターで絞り込み、チェックした人が一斉送信の送り先になります。</p>
       </div>
 

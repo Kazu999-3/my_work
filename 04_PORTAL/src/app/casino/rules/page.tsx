@@ -443,6 +443,8 @@ export default function CasinoRulesPage() {
           <h2 className={H2}>🎋 デイリーおみくじ</h2>
           <p className="text-xs text-muted mb-3">
             1日1回、無料で引けます。日本時間の 0:00 に切り替わります。平均獲得は 165コイン/日です。
+            サイドバーのデイリー受取やカルテの「今日のボーナス受取」と同じ1日1回枠で、どこで受け取ってもその日は終了します。
+            受取額は固定ではなく下表のおみくじ抽選で100〜300コイン、ラッキーデー（毎月7・17・27日）は2倍になります。
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs md:text-sm border-collapse">
