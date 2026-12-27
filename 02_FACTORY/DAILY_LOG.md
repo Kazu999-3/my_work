@@ -1,5 +1,13 @@
 ## 📅 2026-12-28（日）
 
+### ✨ 【KTM Phase 3】Portal トップUI脱スロップ ＆ Bot⇔お祭りピック1タップ連動
+
+- **背景**: `04_usability_rules.md`（10点チェック＆日本語改行）および Phase 2（5〜9名代替開催）との整合を取り、Portalトップ画面の視認性向上と Discord→`/festival/pick` の人数プリセット連動を実施。
+- **変更ファイル一覧**:
+  1. [`04_PORTAL/src/app/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/page.tsx): 開催条件を「10名確定（5〜9名は代替開催）」へ更新、「いま募集中」案内を実ボタン名「メンバー募集を作成」へ統一、重複装飾バッジ3箇所削除、`shadow-md`→`shadow-xs`抑制、お祭りピック件数を `FESTIVAL_THEMES.length` 動的表示化、自然な改行整備。
+  2. [`03_SYSTEMS/ktm_bot/src/handlers/buttons/altMenuVote.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/altMenuVote.js) / [`eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js): 代替開催・2択投票カードの「🎲 お祭りピックを開く」リンクに人数別クエリ（`players=8/6/5&picks=3&team=1/0&view=theme`）を自動付与。
+  3. [`03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs): 5名・6〜7名・8〜9名のプリセットURL検証を追加。
+
 ### 🔒 【セキュリティ】Dependabot 警告3件（high 1 / moderate 2）の全件解消
 
 - **背景**: `git push` 時の GitHub Dependabot 警告（high 1・moderate 2）を全4パッケージの `npm audit` で棚卸しし、`04_PORTAL`（`es-toolkit` high / `semver` moderate）および `05_PILOT`（`semver` moderate）の計3件を特定。
