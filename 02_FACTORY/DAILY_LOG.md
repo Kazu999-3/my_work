@@ -3,6 +3,25 @@
 
 ## 📅 2026-12-28（日）
 
+### 🧱 【巨大モノリス解体 Step 3-③】`ktm_bot/eventNotify.js`（1,646行）＆ `04_PORTAL/MentorshipHubPanel.tsx`（2,078行）の非破壊分割
+
+- **背景**: BotとPortalでそれぞれ最大の保守ボトルネックになっていた2ファイルを、挙動・export・UIを一切変えずに責務別モジュールへ分割。
+- **変更・作成ファイル一覧**:
+  1. **`03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js`**（1,646行 → 1,014行、全29 exportを後方互換 `re-export` 維持）:
+     - [`_eventNotify/checkDecisions.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/_eventNotify/checkDecisions.js)（330行）：開催判定・ヘルプ募集・代替メニュー変換の純粋関数群
+     - [`_eventNotify/combinedDmNotifier.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/_eventNotify/combinedDmNotifier.js)（370行）：合同卓 昇格・除外・フォローアップDM送信群
+  2. **`04_PORTAL/src/app/mentorship/MentorshipHubPanel.tsx`**（2,078行 → 1,652行）:
+     - [`_components/ProposalInboxBanner.tsx`](file:///d:/my_work/04_PORTAL/src/app/mentorship/_components/ProposalInboxBanner.tsx)：お見合い便バナー＆候補カードリスト
+     - [`_components/RecommendedBuddiesSection.tsx`](file:///d:/my_work/04_PORTAL/src/app/mentorship/_components/RecommendedBuddiesSection.tsx)：AI相性マッチング・おすすめバディセクション
+     - [`_components/MentorshipConfirmModals.tsx`](file:///d:/my_work/04_PORTAL/src/app/mentorship/_components/MentorshipConfirmModals.tsx)：先輩引き受け・円満解散・承諾/延長の3確認モーダル
+- **検証結果**:
+  - `ktm_bot`: `combinedProtection.test.mjs` 等 関連テスト **5 / 5 パス（fail 0）**、ESM export 29件確認。
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **277 / 277 パス（fail 0）**、`npm run build` 成功（59/59ページ生成）。
+- **再利用可能な3行ナレッジ**:
+  1. Bot の巨大ハンドラを分割する際は、元ファイルから全関数を `re-export` することで既存の呼び出し元・テストを1行も書き換えずに完全後方互換を保てる。
+  2. 大型UIコンポーネントの分割は「独立したモーダル群」「条件表示バナー」「独立セクション」から切り出すと、state の持ち上げコスト最小で一気に400行以上スリム化できる。
+  3. JSファイル分割時は、実行時 `ReferenceError` を防ぐためテストで実際に全分岐を踏みつつ import 漏れを機械検証することが必須。
+
 ### 🧱 【巨大モノリス解体 Step 3-②】`05_PILOT` `api/knowledge/review/route.ts`（2,217行 → 34行＋責務別5モジュールへ非破壊分割）
 
 - **背景**: リポジトリ内APIで最大の `api/knowledge/review/route.ts`（2,217行）に `GET` 一覧取得と13種の `POST` アクションが混在していた保守ボトルネックを、挙動を1ミリも変えずに責務別ハンドラへ分割。

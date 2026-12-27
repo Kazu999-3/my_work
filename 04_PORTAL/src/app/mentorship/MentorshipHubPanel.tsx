@@ -13,7 +13,9 @@ import { SecretMatchmakerModal, formatOfferDate } from './SecretMatchmakerModal'
 import { toast } from '../../components/Toaster';
 import { MENTORSHIP_FIRST_PROFILE_BONUS_COINS, COIN_UNIT } from '../../lib/constants/rewards';
 import ScrollToTopButton from '../../components/ScrollToTopButton';
-import ConfirmDialog from '../../components/ConfirmDialog';
+import { ProposalInboxBanner } from './_components/ProposalInboxBanner';
+import { RecommendedBuddiesSection } from './_components/RecommendedBuddiesSection';
+import { MentorshipConfirmModals, type MentorshipConfirmAction } from './_components/MentorshipConfirmModals';
 import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 import { HeartHandshake, Sparkles, Plus, Search, Shield, Award, Users, Swords, BookOpen, MessageSquare, Rocket, Leaf, Star, ExternalLink, RefreshCw } from 'lucide-react';
 
@@ -89,13 +91,7 @@ export default function MentorshipHubPanel() {
   // ⚡ 期間延長処理中ステート（送信中は無効化して二重送信を防ぐ。第8弾5）
   const [extendingMatchId, setExtendingMatchId] = useState<string | null>(null);
   // 承諾・期間延長の実行前確認（相手名・実行内容・スレッド作成の有無を明示。第8弾5）
-  const [confirmAction, setConfirmAction] = useState<{
-    kind: 'accept' | 'proposal' | 'extend';
-    matchId: string;
-    partnerName: string;
-    durationLabel?: string;
-    isMentor?: boolean;
-  } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<MentorshipConfirmAction | null>(null);
   // 🎓 フォーラム専用スレッド作成中ステート
   const [creatingThreadMatchId, setCreatingThreadMatchId] = useState<string | null>(null);
   // 👑 先輩資格ステート（常連・経験者判定）
@@ -947,193 +943,12 @@ export default function MentorshipHubPanel() {
       )}
 
       {/* 🎒 届いたお見合い便バナー（ダブルオプトイン・まとめ便対応） */}
-      {myProposals.length > 0 && (() => {
-        const isUserMentor = myProposals[0]?.isMentor ?? false;
-        const targetRole = isUserMentor ? '後輩候補' : '先輩';
-
-        return (
-          <div className="bg-gradient-to-r from-secondary-500/15 via-success-500/10 to-secondary-500/15 border-2 border-secondary-500/30 rounded-3xl p-5 md:p-6 shadow-sm space-y-4 animate-in fade-in duration-200">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-secondary-500/20 text-secondary-800 text-xs font-black">
-                    <Sparkles size={13} className="text-secondary-600" />
-                    {myProposals.length > 1
-                      ? isUserMentor
-                        ? `あなたへ後輩からの相談オファーが届いています！（${myProposals.length}名）`
-                        : `あなたへのお見合い便が届いています！（${myProposals.length}名の先輩をご紹介）`
-                      : isUserMentor
-                        ? '後輩から「教えてほしい」オファーが届いています！'
-                        : 'あなたへのお見合い便が届いています！'}
-                  </div>
-                  {myProposals[0]?.proposedAt && (() => {
-                    const dateInfo = formatOfferDate(myProposals[0].proposedAt);
-                    if (!dateInfo) return null;
-                    return (
-                      <span className="text-[11px] font-bold text-foreground-subtle px-2 py-0.5 rounded-md bg-surface border border-border/60">
-                        📨 {dateInfo.text} 受信 ({dateInfo.relative})
-                      </span>
-                    );
-                  })()}
-                </div>
-                <h3 className="text-base md:text-lg font-black text-foreground">
-                  {myProposals.length > 1
-                    ? isUserMentor
-                      ? '後輩たちから「話してみたい」のオファーが届きました！相談に乗る後輩を選んでみてください✨'
-                      : '相性の良い先輩がピックアップされました！気になる先輩を選んでみてください✨'
-                    : isUserMentor
-                      ? `${myProposals[0].partnerName?.endsWith('さん') ? myProposals[0].partnerName : `${myProposals[0].partnerName} さん`} から相談オファーが届きました！`
-                      : `おすすめの先輩：${myProposals[0].partnerName?.endsWith('さん') ? myProposals[0].partnerName : `${myProposals[0].partnerName} さん`}`}
-                </h3>
-                <p className="text-[11px] text-muted mt-1">
-                  ※ 登録された希望レーンや目標をもとに、AIが相性の良い相手を自動でマッチングして届けています（お見合い便）。
-                </p>
-              </div>
-
-              {myProposals.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => handleRespondProposal('DECLINE_ALL')}
-                  disabled={isRespondingProposal}
-                  className="px-3.5 py-2 rounded-xl bg-surface hover:bg-surface-subtle text-foreground-subtle font-bold text-xs transition border border-border cursor-pointer self-start sm:self-auto disabled:opacity-50"
-                >
-                  🍃 今回はすべて見送る
-                </button>
-              )}
-            </div>
-
-            {/* 先輩/後輩候補カードリスト */}
-            {myProposals.length === 1 ? (
-              /* 単一ペア表示 */
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface/80 p-4 rounded-2xl border border-border/60">
-                <div className="space-y-1.5">
-                  <div className="text-sm font-black text-foreground">
-                    🛡️ 担当: <span className="text-secondary-600 font-bold">{displayLaneLabel(myProposals[0].lane)}</span>
-                    <span className="text-xs text-foreground-subtle ml-2">
-                      相性スコア: <span className="text-secondary-600 font-black">{myProposals[0].matchScore}%</span>
-                    </span>
-                  </div>
-                  {myProposals[0].reasons && myProposals[0].reasons.length > 0 && (
-                    <div className="flex items-center gap-1.5 flex-wrap text-xs text-foreground-subtle">
-                      {myProposals[0].reasons.map((r: string, i: number) => {
-                        const displayReason = isUserMentor ? r.replace('教わるのに最適な実力差', '指導に適した実力差') : r;
-                        return (
-                          <span key={i} className="px-2 py-0.5 rounded-md bg-surface-subtle text-foreground-subtle border border-border/60">
-                            {displayReason}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmAction({
-                      kind: 'proposal',
-                      matchId: myProposals[0].matchId,
-                      partnerName: myProposals[0].partnerName || '相手',
-                      isMentor: isUserMentor,
-                    })}
-                    disabled={isRespondingProposal}
-                    className="px-4 py-2.5 rounded-xl bg-success-600 hover:bg-success-500 text-white font-black text-xs transition shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <HeartHandshake size={14} />
-                    <span>{isUserMentor ? '🤝 相談に乗る（マッチング成立）' : '🤝 ちょっと話してみたい'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRespondProposal('DECLINE', myProposals[0].matchId)}
-                    disabled={isRespondingProposal}
-                    className="px-3 py-2.5 rounded-xl bg-surface hover:bg-surface-subtle text-foreground-subtle font-bold text-xs transition border border-border cursor-pointer disabled:opacity-50"
-                  >
-                    <span>🍃 今回は見送る</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* まとめ便（複数候補カードグリッド） */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {myProposals.map((p: any) => {
-                  const cleanName = p.partnerName || '';
-                  const hasSan = cleanName.endsWith('さん') || cleanName.endsWith('サン');
-                  const partnerDisplay = p.isMentor
-                    ? (hasSan ? cleanName : `${cleanName} さん`)
-                    : `${cleanName} 先輩`;
-
-                  return (
-                    <div
-                      key={p.matchId}
-                      className="bg-surface/90 border border-border/80 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-2xs hover:border-secondary-500/50 transition"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-black text-sm text-foreground">
-                            {partnerDisplay}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-secondary-500/15 text-secondary-800 text-[11px] font-black">
-                            ★ {p.matchScore}%
-                          </span>
-                        </div>
-                        <div className="text-xs text-foreground-subtle">
-                          🛡️ レーン: <strong className="text-foreground">{displayLaneLabel(p.lane)}</strong>
-                        </div>
-                        {p.reasons && p.reasons.length > 0 && (
-                          <div className="flex flex-wrap gap-1 text-[11px] text-foreground-subtle pt-1">
-                            {p.reasons.map((r: string, i: number) => {
-                              const displayReason = p.isMentor
-                                ? r.replace('教わるのに最適な実力差', '指導に適した実力差')
-                                : r;
-                              return (
-                                <span key={i} className="px-1.5 py-0.5 rounded bg-surface-subtle border border-border/50">
-                                  {displayReason}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="pt-2 border-t border-border/50 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmAction({
-                            kind: 'proposal',
-                            matchId: p.matchId,
-                            partnerName: p.partnerName || '相手',
-                            isMentor: Boolean(p.isMentor),
-                          })}
-                          disabled={isRespondingProposal}
-                          className="flex-1 py-2 rounded-xl bg-success-600 hover:bg-success-500 text-white font-black text-xs transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          <HeartHandshake size={13} />
-                          <span>{p.isMentor ? '🤝 相談に乗る（マッチング成立）' : '🤝 話してみたい'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRespondProposal('DECLINE', p.matchId)}
-                          disabled={isRespondingProposal}
-                          className="px-2.5 py-2 rounded-xl bg-surface-subtle hover:bg-surface-hover text-foreground-subtle font-bold text-xs transition border border-border/60 cursor-pointer disabled:opacity-50"
-                          title={p.isMentor ? 'この後輩を見送る' : 'この先輩を見送る'}
-                        >
-                          <span>🍃</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="pt-2 border-t border-border/50 flex items-center gap-2 text-xs text-emerald-800 font-medium">
-              <Shield size={14} className="text-emerald-600 shrink-0" />
-              <span>
-                <strong>🔒 安心ルール:</strong> 「今回は見送る」を選んでも、相手には一切通知されません。{isUserMentor ? '「相談に乗る」を選ぶと専用チャットが開きます。' : '双方が「話してみたい」を選んだ時だけ専用チャットが開きます。'}
-              </span>
-            </div>
-          </div>
-        );
-      })()}
+      <ProposalInboxBanner
+        myProposals={myProposals}
+        isRespondingProposal={isRespondingProposal}
+        onRespondProposal={handleRespondProposal}
+        onRequestConfirm={(payload) => setConfirmAction(payload)}
+      />
 
       {/* タブ切り替えバー */}
       <div className="space-y-3 bg-surface/90 p-4 rounded-2xl border border-border/90 shadow-2xs">
@@ -1355,110 +1170,28 @@ export default function MentorshipHubPanel() {
 
 
       {/* 🎯 AI相性マッチング・おすすめバディセクション */}
-      {activeTab !== 'MATCHES' && (
-        baseProfileForRecommendation ? (
-          recommendedProfiles.length > 0 && (
-            <div className="p-5 rounded-3xl bg-gradient-to-r from-primary-500/15 via-primary-500/10 to-primary-500/15 border-2 border-primary-edge/40 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-primary-600 animate-bounce" />
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-black text-foreground dark:text-stone-100 break-words">
-                      🎯 あなたと相性抜群の相手（AI相性分析）
-                    </h3>
-                    <p className="text-[11px] text-muted font-medium break-words">
-                      AI相性スコア＝ランク差・レーン・得意チャンピオンなどの登録内容から算出した相性の目安（％）です。
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold bg-surface/90 dark:bg-surface text-primary-900 dark:text-primary-300 border border-primary-edge dark:border-primary-edge-strong px-2 py-0.5 rounded-full">
-                  リアルタイムマッチング
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {recommendedProfiles.map(({ profile: p, score, reason }) => {
-                  const isPendingSent = pendingSent.some(
-                    (s) => s.mentor_profile_id === p.id || s.pupil_profile_id === p.id
-                  );
-                  const revKey = `${p.discord_id}_${p.role_type}`;
-                  return (
-                    <MentorshipCard
-                      key={`rec-${p.id}`}
-                      profile={p}
-                      isMine={p.discord_id === myDiscordId}
-                      isAdmin={isAdmin}
-                      currentUserId={myDiscordId}
-                      isLoggedOut={isLoggedOut}
-                      matchScore={score}
-                      matchReason={reason}
-                      isPendingSent={isPendingSent}
-                      onOffer={handleOffer}
-                      onEdit={() => {
-                        setEditingProfile(p);
-                        setIsModalOpen(true);
-                      }}
-                      onDelete={() => handleDeleteProfile(p.id)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )
-        ) : (
-          <div className="p-4 md:p-5 rounded-3xl bg-gradient-to-r from-success-500/10 via-secondary-500/10 to-success-500/10 border border-success-edge/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-success-100 text-success-800 flex items-center justify-center text-xl shrink-0 font-bold shadow-2xs">
-                💡
-              </div>
-              <div className="space-y-0.5 text-center sm:text-left">
-                <h4 className="text-xs font-black text-foreground">
-                  {activeTab === 'PUPIL'
-                    ? '後輩としての自己紹介カードを登録して、相性の良い先輩を探そう！'
-                    : '先輩としての自己紹介カードを登録して、教えたい後輩を募集しよう！'}
-                </h4>
-                <p className="text-[11px] text-muted font-medium">
-                  得意チャンプや目標を登録すると、あなたにぴったりの相手が自動表示されます（初回ボーナス +{MENTORSHIP_FIRST_PROFILE_BONUS_COINS}{COIN_UNIT}🎁）。
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (isLoggedOut) {
-                  window.location.href = MENTORSHIP_LOGIN_HREF;
-                  return;
-                }
-                if (activeTab === 'MENTOR' && !canBeMentor) {
-                  toast.error(
-                    `先輩カードは定期カスタム15戦以上の「👑 常連／🎖️ 経験者」限定です（現在: ${userTier?.label || 'ライト層'} / 通算${userTier?.totalGames || 0}戦）。まずは後輩カードからご参加ください！`
-                  );
-                  return;
-                }
-                setEditingProfile(null);
-                setIsModalOpen(true);
-              }}
-              className={`px-4 py-2 rounded-xl text-white font-black text-xs transition shadow-sm shrink-0 flex items-center gap-1.5 cursor-pointer active:scale-95 ${
-                activeTab === 'MENTOR' && !canBeMentor
-                  ? 'bg-stone-500 hover:bg-stone-600'
-                  : 'bg-success-600 hover:bg-success-500'
-              }`}
-            >
-              <Plus size={14} />
-              <span>
-                {isLoggedOut
-                  ? '🔑 ログインしてカードを登録'
-                  : activeTab === 'PUPIL'
-                  ? '後輩カードを登録'
-                  : !canBeMentor
-                  ? '先輩カード（👑常連・経験者限定）'
-                  : '先輩カードを登録'}
-              </span>
-            </button>
-          </div>
-        )
-      )}
+      <RecommendedBuddiesSection
+        activeTab={activeTab}
+        baseProfileForRecommendation={baseProfileForRecommendation}
+        recommendedProfiles={recommendedProfiles}
+        pendingSent={pendingSent}
+        myDiscordId={myDiscordId}
+        isAdmin={isAdmin}
+        isLoggedOut={isLoggedOut}
+        canBeMentor={canBeMentor}
+        userTier={userTier}
+        loginHref={MENTORSHIP_LOGIN_HREF}
+        onOffer={handleOffer}
+        onEditProfile={(profile) => {
+          setEditingProfile(profile);
+          setIsModalOpen(true);
+        }}
+        onDeleteProfile={handleDeleteProfile}
+        onOpenNewProfileModal={() => {
+          setEditingProfile(null);
+          setIsModalOpen(true);
+        }}
+      />
 
       {/* コンテンツ一覧 */}
       {fetchError && !isLoading ? (
@@ -1881,188 +1614,29 @@ export default function MentorshipHubPanel() {
 
       {/* ⭐ 匿名レビューモーダル */}
 
-      {/* 先輩引き受け確認モーダル */}
-      {claimTargetProfile && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-          onClick={() => {
-            if (!isSubmittingClaim) {
-              setClaimTargetProfile(null);
-              setClaimMessageInput('');
-            }
-          }}
-        >
-          <div
-            className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-xl p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="space-y-1">
-              <h3 className="text-base font-black text-foreground">
-                🎉 {claimTargetProfile.player_name} さんのサポートを引き受けますか？
-              </h3>
-              <p className="text-xs text-muted leading-relaxed">
-                あなたの先輩登録が自動で完了します（初めて組む相手なら +300{COIN_UNIT}）。
-              </p>
-              {/* 後輩カードの引き受けは「申請→承認」ではなく即成立であることを、実行前に明示する（2026-12-27） */}
-              <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 px-3 py-2.5 text-xs font-bold text-amber-900 dark:text-amber-200 leading-relaxed break-words">
-                ⚠️ これは申請ではありません。「引き受けてペアを成立させる」を押すと、{claimTargetProfile.player_name} さんの承認を待たずにその場で先輩・後輩ペアが成立し、Discordの専用スレッド作成まで進みます。
-                <span className="block mt-1 font-medium">
-                  （先輩カードへの「相談してみる」は申請を送り、先輩が承認して初めて成立するのとは違います）
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-foreground">
-                {claimTargetProfile.player_name} さんへのひとこと（任意）
-              </label>
-              <textarea
-                value={claimMessageInput}
-                onChange={(e) => setClaimMessageInput(e.target.value)}
-                rows={3}
-                disabled={isSubmittingClaim}
-                placeholder="指導方針や得意分野を書くと、相手が安心できます。例: 「JGのルート設計を中心に見ます。週末の夜なら通話できます」"
-                className="w-full rounded-xl border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-              <p className="text-[11px] text-muted">
-                ※ 空欄のままでも引き受けできます。「キャンセル」を押すと引き受け自体を中止します。
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={isSubmittingClaim}
-                onClick={() => {
-                  setClaimTargetProfile(null);
-                  setClaimMessageInput('');
-                }}
-                className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-xs font-bold text-foreground transition cursor-pointer disabled:opacity-50"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                disabled={isSubmittingClaim}
-                onClick={handleConfirmClaimMentor}
-                className="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black transition shadow-sm cursor-pointer disabled:opacity-50"
-              >
-                {isSubmittingClaim ? '送信中...' : '引き受けてペアを成立させる'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 🍃 円満解散確認モーダル（ブラウザ標準 prompt() の置き換え。2026-12-27） */}
-      {cancelTargetMatch && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-          onClick={() => {
-            if (!isSubmittingCancel) {
-              setCancelTargetMatch(null);
-              setCancelReasonInput('');
-            }
-          }}
-        >
-          <div
-            className="w-full max-w-md min-w-0 bg-surface border border-border rounded-2xl shadow-xl p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label="円満解散の確認"
-          >
-            <div className="space-y-1">
-              <h3 className="text-base font-black text-foreground break-words">
-                🍃 円満解散（活動終了）を行いますか？
-              </h3>
-              <p className="text-xs text-muted leading-relaxed break-words">
-                {cancelTargetMatch.mentor?.player_name || '先輩'}（先輩）× {cancelTargetMatch.pupil?.player_name || '後輩'}（後輩）のペアを解散します。お互いのカードが再公開され、ペナルティなく新しい相手を探せます。
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="mentorship-cancel-reason" className="block text-xs font-bold text-foreground">
-                理由
-              </label>
-              <textarea
-                id="mentorship-cancel-reason"
-                value={cancelReasonInput}
-                onChange={(e) => setCancelReasonInput(e.target.value)}
-                rows={3}
-                disabled={isSubmittingCancel}
-                placeholder="例: 🗓️ スケジュール・活動時間の都合"
-                className="w-full rounded-xl border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-              {!cancelReasonInput.trim() && (
-                <p className="text-[11px] font-bold text-danger-600 dark:text-danger-400">
-                  理由を入力してください（空欄のままでは実行できません）。
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={isSubmittingCancel}
-                onClick={() => {
-                  setCancelTargetMatch(null);
-                  setCancelReasonInput('');
-                }}
-                className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-xs font-bold text-foreground transition cursor-pointer disabled:opacity-50"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                disabled={isSubmittingCancel || !cancelReasonInput.trim()}
-                onClick={handleConfirmCancelMatch}
-                className="px-4 py-2 rounded-xl bg-danger-600 hover:bg-danger-700 text-white text-xs font-black transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSubmittingCancel ? '解散中...' : '🍃 円満解散を実行する'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 承諾・期間延長の実行前確認（相手名・実行内容・スレッド作成の有無。第8弾5） */}
-      <ConfirmDialog
-        open={confirmAction !== null}
-        title={
-          confirmAction?.kind === 'extend'
-            ? '期間を14日延長しますか？'
-            : confirmAction?.kind === 'proposal'
-              ? confirmAction.isMentor
-                ? '相談に乗ることを承諾しますか？'
-                : '「話してみたい」を伝えますか？'
-              : 'オファーを承諾しますか？'
-        }
-        message={
-          !confirmAction
-            ? ''
-            : confirmAction.kind === 'extend'
-              ? `${confirmAction.partnerName} さんとの先輩・後輩期間を14日間延長します。\nこの操作で新しいスレッドは作成されません。`
-              : confirmAction.kind === 'proposal'
-                ? confirmAction.isMentor
-                  ? `${confirmAction.partnerName} さんの相談に乗ることを承諾し、マッチングを成立させます。\n成立するとDiscordに専用チャット（スレッド）が作成されます。`
-                  : `${confirmAction.partnerName} さんに「話してみたい」を伝えます。\n相手も「話してみたい」を選んだ場合にマッチングが成立し、その時点でDiscordに専用チャット（スレッド）が作成されます（この時点ではまだ作成されません）。`
-                : `${confirmAction.partnerName} さんからのオファーを承諾し、先輩・後輩ペアを結成します。\n希望期間: ${confirmAction.durationLabel || '約1ヶ月（標準コース）'}\n承諾するとDiscordに専用の相談スレッドが作成されます。初めて組む相手なら双方に+300コインが付与されます。`
-        }
-        confirmLabel={
-          confirmAction?.kind === 'extend'
-            ? '⚡ 期間を14日延長する'
-            : confirmAction?.kind === 'proposal'
-              ? confirmAction.isMentor
-                ? '承諾してマッチング成立'
-                : '話してみたいを伝える'
-              : '承諾してペア結成'
-        }
-        onCancel={() => setConfirmAction(null)}
-        onConfirm={() => {
-          const action = confirmAction;
-          setConfirmAction(null);
-          if (!action) return;
+      {/* 先輩引き受け・円満解散・承諾/延長の各種確認モーダル */}
+      <MentorshipConfirmModals
+        claimTargetProfile={claimTargetProfile}
+        claimMessageInput={claimMessageInput}
+        isSubmittingClaim={isSubmittingClaim}
+        onChangeClaimMessage={setClaimMessageInput}
+        onCloseClaimModal={() => {
+          setClaimTargetProfile(null);
+          setClaimMessageInput('');
+        }}
+        onConfirmClaimMentor={handleConfirmClaimMentor}
+        cancelTargetMatch={cancelTargetMatch}
+        cancelReasonInput={cancelReasonInput}
+        isSubmittingCancel={isSubmittingCancel}
+        onChangeCancelReason={setCancelReasonInput}
+        onCloseCancelModal={() => {
+          setCancelTargetMatch(null);
+          setCancelReasonInput('');
+        }}
+        onConfirmCancelMatch={handleConfirmCancelMatch}
+        confirmAction={confirmAction}
+        onCancelConfirmAction={() => setConfirmAction(null)}
+        onExecuteConfirmAction={(action) => {
           if (action.kind === 'extend') void handleExtendMatch(action.matchId, 14);
           else if (action.kind === 'proposal') void handleRespondProposal('ACCEPT', action.matchId);
           else void handleAcceptRequest(action.matchId);
