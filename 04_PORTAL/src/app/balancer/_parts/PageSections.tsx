@@ -171,7 +171,7 @@ export function MatchingGlossary() {
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">
           <span className="font-black text-amber-700 dark:text-amber-400 block">🎟️ 待機優先度 (Pity / 試合出場優先度)</span>
           <p className="text-muted leading-relaxed">
-            出場希望で10人枠に入れなかった「待機」の人に貯まるポイント（出場しない「見学固定」の人には付きません）。次回、最優先で10人の出場枠へ選出されます（※初参加の方は0ポイントでも100%最優先で自動選出されます）。
+            出場希望で10人枠に入れなかった「待機」の人に貯まるpt（出場しない「見学固定」の人には付きません）。次回、最優先で10人の出場枠へ選出されます（※初参加の方は0ptでも100%最優先で自動選出されます）。
           </p>
         </div>
         <div className="bg-surface-subtle p-3.5 rounded-xl border border-border space-y-1">

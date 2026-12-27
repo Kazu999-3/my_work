@@ -294,7 +294,7 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
                   : selectionMode === 'high'
                     ? 'MMRの高い順（「出る人: 高レート優先」選択中）'
                     : '待機優先度（前回待機した人ほど優先、同点の場合はランダム）順'}
-                に選出します。待機になった人には次回優先されるポイントが付きます。
+                に選出します。待機になった人には次回優先されるpt（待機優先度）が付きます。
               </p>
             )}
 

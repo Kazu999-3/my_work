@@ -645,6 +645,11 @@ export default function BalanceResultModal({
                 サイド交代 (BLUE ⇄ RED)
               </button>
             </div>
+            {!bo3State && (
+              <p className="text-[11px] font-bold text-muted-strong text-center leading-relaxed break-words">
+                ※ BO3は画面上の進行メモです。勝利を記録してもMMRは更新されません（MMRの更新は「この編成で試合結果を記録」で行います）。
+              </p>
+            )}
           </div>
         </div>
       </div>
