@@ -26,7 +26,7 @@ type Summary = {
   monthly: { month: string; firstTime: number; cameBack: number }[];
   lapsed: { name: string; days: number; lastDay: string }[];
   oneTimeFollowups?: { name: string; firstDay: string; daysSince: number }[];
-  distribution: { all: Dist; active: Dist };
+  distribution: { laneSource?: 'discord' | 'prefs'; all: Dist; active: Dist };
   combinedPromotions?: { total: number; rejoinedCount: number; retentionPct: number; items: CombinedPromotionItem[] };
   lowerBaseCandidates?: {
     shortageLanes: string[];
@@ -96,7 +96,8 @@ function Bars({ items, labelOf }: { items: { key: string; count: number }[]; lab
   );
 }
 
-const CROSS_RANKS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER', 'UNRANKED'];
+// 列はランクなしを一番左に置き、アイアン〜ダイヤモンドまで（ダイヤより上は現状いないため省略。2026-12-27 本人指示）
+const CROSS_RANKS = ['UNRANKED', 'IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
 const CROSS_LANES = ['TOP', 'JG', 'MID', 'ADC', 'SUP'];
 
 /**
@@ -104,7 +105,7 @@ const CROSS_LANES = ['TOP', 'JG', 'MID', 'ADC', 'SUP'];
  * 「プラチナJGが少ない」のような特定ランク×レーンの薄さを見るためのクロス集計。
  * 0人は赤系・1人は黄系で強調。表は枠内横スクロール（レーン列固定）で、ページ全体は横スクロールさせない。
  */
-function LaneRankCrossTable({ dist }: { dist: Dist }) {
+function LaneRankCrossTable({ dist, laneSource }: { dist: Dist; laneSource?: 'discord' | 'prefs' }) {
   if (!dist.cross) return null;
   const rowOf = (lane: string) => dist.cross!.find((r) => r.lane === lane)?.counts || {};
   const rowTotal = (lane: string) => CROSS_RANKS.reduce((s, r) => s + (rowOf(lane)[r] || 0), 0);
@@ -160,13 +161,14 @@ function LaneRankCrossTable({ dist }: { dist: Dist }) {
               {CROSS_RANKS.map((r) => (
                 <td key={r} className="p-1.5 text-center font-mono">{colTotal(r)}</td>
               ))}
-              <td className="p-1.5 text-center font-mono font-black">{dist.total}</td>
+              {/* 総計は表示列（ランクなし〜ダイヤモンド）の範囲で数える */}
+              <td className="p-1.5 text-center font-mono font-black">{CROSS_RANKS.reduce((s, r) => s + colTotal(r), 0)}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p className="text-[11px] text-muted-strong">
-        例: プラチナ列のJG行が0〜1人なら、その帯でJGを任せられる人が薄いという見方です。対象の切り替え（直近60日／名簿全員）は上の分布と共通です。
+        例: プラチナ列のJG行が0〜1人なら、その帯でJGを任せられる人が薄いという見方です。対象の切り替え（直近60日／名簿全員）は上の分布と共通です。メインレーンは{laneSource === 'prefs' ? 'Discordから取得できなかったため希望設定の第1希望で代用しています' : 'Discordのレーンロールから取得しています'}。
       </p>
     </div>
   );
@@ -503,12 +505,12 @@ export default function OpsSummaryPanel() {
                         <Bars items={dist.rank} labelOf={(k) => RANK_LABELS[k] || k} />
                       </div>
                       <div className="space-y-2">
-                        <div className="text-xs font-bold text-muted-strong">メインレーン（第1希望）</div>
+                        <div className="text-xs font-bold text-muted-strong">メインレーン（{data?.distribution.laneSource === 'prefs' ? '希望設定の第1希望で代用中' : 'Discordのレーンロール'}）</div>
                         <Bars items={dist.lane} labelOf={(k) => (k === 'ALL' ? 'どこでも' : k)} />
                       </div>
                     </div>
                   )}
-                  {dist && dist.total > 0 && <LaneRankCrossTable dist={dist} />}
+                  {dist && dist.total > 0 && <LaneRankCrossTable dist={dist} laneSource={data?.distribution.laneSource} />}
                 </section>
 
                 {/* 週ごとの詳細数字テーブル（APIは直近8週分） */}

@@ -4,6 +4,8 @@ import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { fetchAllRows } from '../../../../lib/fetchAll';
 import { summarizeCombinedPromotions, extractOneTimeFollowups } from '../../../../lib/opsCombinedRetention';
 import { extractCurrentSatParticipantIds, computeLowerBaseCandidates } from '../../../../lib/opsCombinedCandidates';
+import { discordFetch } from '../../../../lib/discordFetch';
+import { getLaneFromDiscordRoles } from '../../../../lib/discordRoleSync';
 
 // 管理画面「運営の状況」タブ（2026-10-20）。
 // - Bot の定期実行の記録（bot_cron_runs、migration 115/116）
@@ -44,6 +46,38 @@ function laneOf(prefs: any): string {
   return LANE_ORDER.includes(l) ? l : '未設定';
 }
 
+/**
+ * Discord のギルドメンバー一覧から discord_id → メインレーン（レーンロール）の対応表を作る（2026-12-27）。
+ * DBにロール所持のコピーは無いため、その場で1回引く。取得できない場合は null を返し、
+ * 呼び出し側が希望設定の第1希望で代用する。
+ */
+async function fetchDiscordLaneMap(): Promise<Map<string, string> | null> {
+  const token = process.env.DISCORD_BOT_TOKEN;
+  const guildId = process.env.DISCORD_GUILD_ID || '1485636149379858567';
+  if (!token) return null;
+  try {
+    const res = await discordFetch(`https://discord.com/api/v10/guilds/${guildId}/members?limit=1000`, {
+      headers: { Authorization: `Bot ${token}` },
+    });
+    if (!res.ok) {
+      console.warn(`[ops-summary] Discordメンバー一覧の取得に失敗 (${res.status})。メインレーンは希望設定で代用します`);
+      return null;
+    }
+    const members: Array<{ user?: { id?: string }; roles?: string[] }> = await res.json();
+    const map = new Map<string, string>();
+    for (const m of members) {
+      const id = m.user?.id;
+      if (!id) continue;
+      const lane = getLaneFromDiscordRoles(m.roles || []);
+      if (lane) map.set(id, lane);
+    }
+    return map;
+  } catch (err: any) {
+    console.warn('[ops-summary] Discordメンバー一覧の取得で例外。メインレーンは希望設定で代用します:', err?.message);
+    return null;
+  }
+}
+
 function countBy(values: string[], order: string[]) {
   const map = new Map<string, number>();
   for (const v of values) map.set(v, (map.get(v) || 0) + 1);
@@ -58,7 +92,7 @@ export async function GET(req: Request) {
   try {
     const now = Date.now();
     const sevenDaysAgoIso = new Date(now - 7 * DAY).toISOString();
-    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, satLogsRes, combinedLogsRes] = await Promise.all([
+    const [runsRes, playersRes, partsRes, matchesRes, recruitRes, satLogsRes, combinedLogsRes, discordLaneMap] = await Promise.all([
       supabase
         .from('bot_cron_runs')
         .select('id, job, source, status, detail, started_at, finished_at')
@@ -91,6 +125,8 @@ export async function GET(req: Request) {
         .in('action', ['COMBINED_PROMOTE', 'JOIN'])
         .order('created_at', { ascending: false })
         .limit(1000),
+      // メインレーンは Discord のレーンロールから取得（2026-12-27）。失敗時は null で希望設定に代用
+      fetchDiscordLaneMap(),
     ]);
     if (playersRes.error) throw playersRes.error;
     if (partsRes.error) throw partsRes.error;
@@ -178,16 +214,25 @@ export async function GET(req: Request) {
     const activeNames = new Set(
       [...daysOf.entries()].filter(([, days]) => now - dayMs(days[days.length - 1]) < 60 * DAY).map(([name]) => name)
     );
+    // メインレーンの取得元: Discord のレーンロール（2026-12-27 本人指示）。
+    // ロールが付いていない人・サーバーにいない人・Discord ID が無い人は「未設定」。
+    // Discord取得自体に失敗した場合のみ、希望設定の第1希望で代用する。
+    const laneOfPlayer = (p: any): string => {
+      if (!discordLaneMap) return laneOf(p.role_preferences);
+      const id = p.discord_id ? String(p.discord_id).trim() : '';
+      return (id && discordLaneMap.get(id)) || '未設定';
+    };
     const dist = (list: any[]) => ({
       total: list.length,
       rank: countBy(list.map((p) => tierOf(p.highest_rank)), RANK_ORDER),
-      lane: countBy(list.map((p) => laneOf(p.role_preferences)), [...LANE_ORDER, '未設定']),
+      lane: countBy(list.map((p) => laneOfPlayer(p)), [...LANE_ORDER, '未設定']),
       // レーン×ランクのクロス集計（2026-12-27）。定義は上の分布と同一（メインレーン×最高ランク）。
       // 「プラチナJGが少ない」のような特定ランク×レーンの薄さを見るため。
+      // 集計値は全ティア分を返し、表示列（ランクなし＋アイアン〜ダイヤモンド）は画面側で絞る。
       cross: [...LANE_ORDER, '未設定'].map((lane) => {
         const counts: Record<string, number> = {};
         for (const p of list) {
-          if (laneOf(p.role_preferences) !== lane) continue;
+          if (laneOfPlayer(p) !== lane) continue;
           const tier = tierOf(p.highest_rank);
           counts[tier] = (counts[tier] || 0) + 1;
         }
@@ -211,6 +256,8 @@ export async function GET(req: Request) {
       lapsed,
       oneTimeFollowups,
       distribution: {
+        // メインレーンの取得元（discord=レーンロール / prefs=取得失敗時の希望設定代用）
+        laneSource: discordLaneMap ? 'discord' : 'prefs',
         all: dist(players),
         active: dist((players as any[]).filter((p) => activeNames.has(p.name))),
       },

@@ -599,7 +599,7 @@ flowchart TD
        - `SyncPreviewModal`、`MmrInfoPanel`、`DiscordRoleSyncModal`
     2. **戦績履歴・勝敗登録（`history`）**: 共用 `MatchHistoryPanel`（管理者権限で編集・お祭りトグル・削除が有効）
     3. **個別案内（`onboarding`）**: `OnboardingChannelsPanel`（個別案内チャンネル一覧・未読/要返信/未出場新人/初参加2回目未達/休眠常連/不足対面候補フィルタ・実力Tier差許容幅・直近4日案内済除外・定型文4種・一斉連絡・送信履歴・退会整理・自己紹介取込）、`MatchmakerSection`（お見合い便）、`MentorSettingsSection`（メンター設定）
-    4. **運営（`ops`）**: `OpsSummaryPanel`（今週アクティブ・新規定着率・要フォロー常連30日以上未参加の3KPIカード、週次/月次推移、合同卓繰上定着、下位ベース補充候補、最高ランク/メインレーン分布＋レーン×ランク分布表（行=メインレーンTOP/JG/MID/ADC/SUP＋どこでも/未設定、列=最高ランク全ティア＋ランクなし、0人=赤・1人=黄で強調、対象切替は分布と共通、表は枠内横スクロールでレーン列固定）、Bot定期実行ログ、募集アクティビティログ）
+    4. **運営（`ops`）**: `OpsSummaryPanel`（今週アクティブ・新規定着率・要フォロー常連30日以上未参加の3KPIカード、週次/月次推移、合同卓繰上定着、下位ベース補充候補、最高ランク/メインレーン分布＋レーン×ランク分布表（メインレーンはDiscordのレーンロールから取得、取得失敗時のみ希望設定の第1希望で代用。行=メインレーンTOP/JG/MID/ADC/SUP＋未設定、列=ランクなし（一番左）＋アイアン〜ダイヤモンド、0人=赤・1人=黄で強調、対象切替は分布と共通、表は枠内横スクロールでレーン列固定）、Bot定期実行ログ、募集アクティビティログ）
 - **操作**: 名簿インライン編集（自動保存：`POST /api/admin/players/save`）、Discord/Riot同期（`/api/admin/riot-sync` 等）、自己紹介取込（`POST /api/onboarding/process-intro`）、MMR再計算（`POST /api/mmr/rebuild`）、戦績修正、個別案内一斉送信（`POST /api/admin/onboarding-channels/broadcast`、既読化は `POST /api/admin/onboarding-channels/read`、退会整理は `POST /api/admin/onboarding-channels/cleanup-departed` ※`/api/admin/onboarding-channels` 本体は `GET` のみで `POST` は 405）、ログアウト（`POST /api/auth/logout` → `/login`）。
 - **表示データ**: 名簿全件（`useAdminRoster` / Realtime購読）、MMR整合性、試合履歴、個別案内チャンネル＆次回募集情報（`GET /api/admin/onboarding-channels`）、運営サマリー（`GET /api/admin/ops-summary`）。
 - **状態・エラー/空表示**: 認証判定（`authLoading`）を名簿読込より先に評価し、非管理者は即座に `/login` 誘導カードを表示。処理結果は `message` バナー（`error`/`info`/`success`）で通知し、Riot同期失敗時は `RiotErrorPanel` で個別修正可能。ローディング固着時はツールバーの強制解除ボタンでリセット可能。

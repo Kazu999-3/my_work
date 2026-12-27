@@ -38,6 +38,33 @@ export const DISCORD_RANK_ROLES: Record<string, string> = {
   '1485998032259645490': 'IRON',
 };
 
+/**
+ * Discordサーバー上のレーンロールIDとレーン名の対応表。
+ * 付与は自己紹介取込（onboardingProcessor.ts の ONBOARDING_ROLES.LANE_*）で第1希望の1つだけ排他付与される。
+ * ロールを作り直した時は両方のIDを揃えること。
+ */
+export const DISCORD_LANE_ROLES: Record<string, string> = {
+  '1486761227064705256': 'TOP',
+  '1486761458233770144': 'JG',
+  '1486761575191806074': 'MID',
+  '1486761696574963992': 'ADC',
+  '1486761816980979722': 'SUP',
+};
+
+/**
+ * メンバーの所持ロール一覧からメインレーンを検出する。
+ * 複数のレーンロールが付いている場合は TOP→JG→MID→ADC→SUP の順で先に当たったものを返す。
+ * レーンロールが無ければ null。
+ */
+export function getLaneFromDiscordRoles(roles?: Set<string> | string[]): string | null {
+  if (!roles) return null;
+  const roleSet = roles instanceof Set ? roles : new Set(roles);
+  for (const [roleId, lane] of Object.entries(DISCORD_LANE_ROLES)) {
+    if (roleSet.has(roleId)) return lane;
+  }
+  return null;
+}
+
 export const DISCORD_RANK_NAMES: Record<string, string> = {
   EMERALD: 'エメラルド',
   PLATINUM: 'プラチナ',
