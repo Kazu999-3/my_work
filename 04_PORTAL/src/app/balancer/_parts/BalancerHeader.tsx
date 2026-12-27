@@ -95,9 +95,12 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
   useEffect(() => {
     setHasBulkBackup(readBulkBackup() !== null);
   }, []);
-  // Discord募集の取得中に参加チェックが変わっても、反映直前の構成を退避できるよう最新を保持
+  // Discord募集の取得中に参加チェックが変わっても、反映直前の構成を退避できるよう最新を保持。
+  // 描画中の ref 更新は react-hooks/refs 違反（CI portal-test 失敗）のため effect で更新する。
   const playersRef = useRef(players);
-  playersRef.current = players;
+  useEffect(() => {
+    playersRef.current = players;
+  }, [players]);
 
   // 変更前の構成を退避する。退避できなければ一括操作自体を中止する（戻せないまま進めない）。
   // 既存の復元用保存 balancer_active_ids（前回構成）は上書きしない。

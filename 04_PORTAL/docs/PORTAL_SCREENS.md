@@ -765,3 +765,7 @@ flowchart TD
 - `/leaderboard?tab=roster`・`?tab=synergy`: 取得失敗時はエラー枠＋再読み込み（0件と区別）。
 - `/player/[id]?tab=settings`: 未ログイン・非本人では案内表示（空画面にしない）。
 - `/analyzer`: 比較モードの対象試合数の初期値と表示を一致。
+
+## CI portal-test 是正（2026-12-27）
+
+画面の見た目・操作は不変。`BalancerHeader` の ref 更新を描画中から `useEffect` へ移し、ESLint `react-hooks/refs` エラーを解消した。詳細は `PORTAL_DESIGN.md` 同節を正とする。

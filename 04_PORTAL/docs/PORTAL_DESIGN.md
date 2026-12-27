@@ -677,3 +677,10 @@ sequenceDiagram
 15. **試合記録OCRサマリーの集計**: `/balancer/record` のOCRサマリー集計が `setStats` アップデータ内加算に依存し表示が不安定になり得た。集計を決定的な計算に置き換える。
 
 - 状態: 実装済み（tsc --noEmit通過、既存テスト250件全通過、git diff --check通過。375px・本番表示はプッシュ・デプロイ後確認）。補足: 結果モーダル内バナーはページ側メッセージをそのまま表示するため、開いた時点で残っていた無関係なメッセージも出る場合がある（閉じるボタンで消せる）。バカラ初期額100が残高未満だと開いた直後から不足エラーと無効化表示になる。アナライザー比較は選択肢に「直近18試合」を追加して表示を実挙動に合わせた（初期値・送信値は不変）。
+
+## CI portal-test 是正（2026-12-27）
+
+- 症状: master 8d63ffa の CI `portal-test` が失敗（pilot-test・bot-syntax・Portalデプロイは成功）。
+- 原因: `npx eslint src` のエラー1件。第6弾で入れた `BalancerHeader.tsx` の `playersRef.current = players`（描画中の ref 更新）が `react-hooks/refs` に違反していた。テスト250件と tsc は通過していたため、ローカル検証（tsc＋テスト）では検出できなかった。
+- 是正: ref の更新を `useEffect` 内へ移す。Discord募集取得中の最新構成保持という目的は、描画確定後の effect 更新で満たす。判定ロジック・保存値・API契約は不変。
+- 教訓: Portal の検証は CI と同じく tsc＋eslint＋テストの3点で行う。
