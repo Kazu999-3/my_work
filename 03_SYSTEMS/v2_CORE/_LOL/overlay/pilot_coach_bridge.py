@@ -140,6 +140,55 @@ def evaluate_pace_vs_benchmark(
     }
 
 
+YELLOW_TRINKET_ID = 3340
+VISION_STALE_SEC = 180.0
+
+
+def evaluate_trinket_and_vision_alerts(
+    game_time_sec: float,
+    my_level: int,
+    is_jg: bool,
+    my_items: list,
+    last_vision_change_sec: float,
+) -> dict:
+    """
+    Blitz式: トリンケット切替忘れ＆ワード置き忘れ（直近3分間視界スコア増加なし）を判定する純粋関数。
+    """
+    item_ids = set()
+    for it in (my_items or []):
+        if isinstance(it, dict):
+            iid = it.get("itemID")
+            if iid is not None:
+                try:
+                    item_ids.add(int(iid))
+                except (TypeError, ValueError):
+                    pass
+        elif isinstance(it, int):
+            item_ids.add(it)
+
+    has_yellow_trinket = YELLOW_TRINKET_ID in item_ids
+
+    trinket_swap_hint = ""
+    if has_yellow_trinket:
+        if is_jg and game_time_sec >= 240.0:
+            trinket_swap_hint = "🔴 赤レンズ(オラクル)への切替を検討"
+        elif (not is_jg) and my_level >= 9:
+            trinket_swap_hint = "🔵 青/🔴 赤トリンケットへの切替を検討"
+
+    vision_stale_sec = max(0.0, float(game_time_sec) - float(last_vision_change_sec))
+    vision_stale_alert = ""
+    if game_time_sec >= 210.0 and vision_stale_sec >= VISION_STALE_SEC:
+        stale_min = int(vision_stale_sec // 60)
+        vision_stale_alert = f"👁️ {stale_min}分間視界増加なし — トリンケット置き忘れ注意！"
+
+    return {
+        "has_yellow_trinket": has_yellow_trinket,
+        "trinket_swap_hint": trinket_swap_hint,
+        "vision_stale_alert": vision_stale_alert,
+        "vision_stale_sec": int(vision_stale_sec),
+    }
+
+
 def format_postgame_toast_message(result: dict, my_champ: str, enemy_champ: str) -> str:
     """試合終了同期の結果からシステムトレイ通知用の短い日本語メッセージを生成する。"""
     if not isinstance(result, dict):

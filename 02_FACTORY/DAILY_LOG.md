@@ -21,6 +21,7 @@
   3. **案C（Porofessor式90秒限定スカウター）**: [`overlayCoachBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayCoachBridge.ts) に過去実戦ログ由来の推測ゼロタグ（vs対面勝敗・自チャンプ直近勝率・連勝/連敗）生成を追加し、試合開始90秒間のみ表示。
   4. **案D（Web版 `/overlay` 統合）**: [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx) に共通ブリッジ取得（悪癖Top3・目標ランク比較・対面メモ・90秒スカウター）と、試合終了検知（5回連続確認・5分未満リメイク除外）からの自動同期トリガーを結線。
   5. **設計書同期**: [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md) を更新。
+  6. **案2追補（Blitz式 ワード置き忘れ＆トリンケット切替アラート）**: [`pilot_coach_bridge.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/pilot_coach_bridge.py) に `evaluate_trinket_and_vision_alerts` を追加し、3:30以降3分間視界増加なし時の左下トースト通知（180秒CD）と、JG 4分以降/他レーンLv9以降の黄色トリンケット(3340)切替提案をリコール買い物ガイドへ統合（単体テスト **7 / 7 パス**）。
 - **捨てた案**:
   - 敵Ultタイマーを「手動クリックだけ残す」案 → 2025年3月の Riot 規約改定で手動入力型も明示禁止されているため完全撤去を選択。
 - **検証結果**:

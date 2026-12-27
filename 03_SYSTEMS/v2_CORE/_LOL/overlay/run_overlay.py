@@ -387,9 +387,10 @@ def main():
     # 定期更新ループ (1秒おき)
     last_reported_status = None
     tick_count = 0
+    last_vision_toast_sec = -999.0
 
     def update_all():
-        nonlocal game_state_tracker, last_reported_status, tick_count, state_engine, hud_visible
+        nonlocal game_state_tracker, last_reported_status, tick_count, state_engine, hud_visible, last_vision_toast_sec
         tick_count += 1
 
         if args.demo:
@@ -520,6 +521,13 @@ def main():
             spell_tracker.update_data(state)
             matchup_card.update_data(state)
             toast_alert.update_events(state)
+
+            # 案2 (Blitz式): ワード置き忘れ検知時の左下トースト通知（180秒クールダウン付き）
+            v_alert = (state.get("vision_alerts") or {}).get("vision_stale_alert")
+            g_sec = float(state.get("game_time_sec", 0.0) or 0.0)
+            if v_alert and (g_sec - last_vision_toast_sec >= 180.0 or g_sec < last_vision_toast_sec):
+                last_vision_toast_sec = g_sec
+                toast_alert.show_alert("👁️", v_alert, alert_type="info", duration_ms=4500)
 
     timer = QTimer()
     timer.timeout.connect(update_all)

@@ -14,6 +14,7 @@ from v2_CORE._LOL.overlay.pilot_coach_bridge import (
     parse_coach_context_response,
     format_postgame_toast_message,
     evaluate_pace_vs_benchmark,
+    evaluate_trinket_and_vision_alerts,
 )
 from v2_CORE._LOL.overlay.chat_spell_detector import ChatSpellDetector
 
@@ -116,6 +117,28 @@ class TestPilotCoachBridge(unittest.TestCase):
         bad = evaluate_pace_vs_benchmark(5.0, 0.7, 6, bench)
         self.assertEqual(bad["color"], "#f87171")
         self.assertEqual(evaluate_pace_vs_benchmark(6.0, 1.0, 2, None), {})
+
+    def test_blitz_trinket_and_vision_stale_alerts(self):
+        # 境界値: 3:30未満・180秒未満は発火しない
+        early = evaluate_trinket_and_vision_alerts(
+            game_time_sec=209.0, my_level=4, is_jg=True, my_items=[{"itemID": 3340}], last_vision_change_sec=0.0
+        )
+        self.assertEqual(early["vision_stale_alert"], "")
+        self.assertEqual(early["trinket_swap_hint"], "")
+
+        # JG 4分以降＋黄色トリンケット(3340)＋180秒視界変化なし -> 両方発火
+        stale = evaluate_trinket_and_vision_alerts(
+            game_time_sec=300.0, my_level=5, is_jg=True, my_items=[{"itemID": 3340}], last_vision_change_sec=120.0
+        )
+        self.assertIn("赤レンズ", stale["trinket_swap_hint"])
+        self.assertIn("3分間視界増加なし", stale["vision_stale_alert"])
+
+        # 赤レンズ(3364)に切替済みならトリンケット切替ヒントは出ない
+        swapped = evaluate_trinket_and_vision_alerts(
+            game_time_sec=600.0, my_level=10, is_jg=True, my_items=[{"itemID": 3364}], last_vision_change_sec=550.0
+        )
+        self.assertEqual(swapped["trinket_swap_hint"], "")
+        self.assertEqual(swapped["vision_stale_alert"], "")
 
 
 if __name__ == "__main__":

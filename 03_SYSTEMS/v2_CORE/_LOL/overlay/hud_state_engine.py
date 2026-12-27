@@ -71,6 +71,7 @@ from v2_CORE._LOL.overlay.matchup_intel_provider import MatchupIntelProvider
 from v2_CORE._LOL.overlay.pilot_coach_bridge import (
     PilotCoachBridge,
     evaluate_pace_vs_benchmark,
+    evaluate_trinket_and_vision_alerts,
 )
 from v2_CORE._LOL.overlay.early_pathing_engine import analyze_early_jungle_pathing
 
@@ -279,6 +280,9 @@ class HudStateEngine:
 
         # コントロールワード追跡 (各サモナーの購入数・使用数・所持数)
         self.ward_tracker = {}  # {summoner_name: {"purchased": int, "used": int, "prev_count": int}}
+        # Blitz式: 視界スコア最終変化時刻の追跡
+        self.last_vision_score = 0.0
+        self.last_vision_change_sec = 0.0
 
     @property
     def cached_matchup_memo(self):
@@ -815,12 +819,29 @@ class HudStateEngine:
         my_scores = (my_player_obj.get("scores") or {}) if my_player_obj else {}
         my_deaths = int(my_scores.get("deaths", 0) or 0)
         my_ward_score = float(my_scores.get("wardScore", 0.0) or 0.0)
+        if my_ward_score > self.last_vision_score:
+            self.last_vision_score = my_ward_score
+            self.last_vision_change_sec = float(game_time_sec)
+        elif game_time_sec < self.last_vision_change_sec:
+            # リセット・別試合遷移ガード
+            self.last_vision_score = my_ward_score
+            self.last_vision_change_sec = float(game_time_sec)
+
         vision_per_min = round(my_ward_score / max(1.0, game_time_min), 2)
         pace_vs_benchmark = evaluate_pace_vs_benchmark(
             current_cs_per_min=float(cs_per_min or 0.0),
             current_vision_per_min=vision_per_min,
             current_deaths=my_deaths,
             benchmark=coach_bridge_data.get("benchmark") if isinstance(coach_bridge_data, dict) else None,
+        )
+
+        # --- 21.5 【案2】Blitz式: ワード置き忘れ＆トリンケット切替アラート ---
+        vision_alerts = evaluate_trinket_and_vision_alerts(
+            game_time_sec=float(game_time_sec),
+            my_level=int(my_level or 1),
+            is_jg=bool(is_jg),
+            my_items=my_items,
+            last_vision_change_sec=self.last_vision_change_sec,
         )
 
         # --- 22. 【案B】Zar.gg式: リコール・デス中限定スマート買い物＆ワード買い忘れガイド ---
@@ -843,6 +864,8 @@ class HudStateEngine:
             shop_coach_lines.append("🩸 重傷アイテム検討（敵回復多め）")
         if control_ward_missing:
             shop_coach_lines.append("👁️ コントロールワード(75G)買い忘れ注意！")
+        if vision_alerts.get("trinket_swap_hint"):
+            shop_coach_lines.append(vision_alerts["trinket_swap_hint"])
         shop_coach = {
             "visible": in_shop_window and len(shop_coach_lines) > 0,
             "is_dead": is_dead_now,
@@ -863,6 +886,7 @@ class HudStateEngine:
             "vision_per_min": vision_per_min,
             "coach_bridge": coach_bridge_data,
             "pace_vs_benchmark": pace_vs_benchmark,
+            "vision_alerts": vision_alerts,
             "shop_coach": shop_coach,
             "is_jg": is_jg,
             "smite_damage": smite_damage,
