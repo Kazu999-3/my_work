@@ -1,0 +1,103 @@
+"""
+pilot_coach_bridge.py 単体テスト（境界値分析・同値分割）
+"""
+import os
+import sys
+import unittest
+from unittest.mock import patch, MagicMock
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))
+
+from v2_CORE._LOL.overlay.pilot_coach_bridge import (
+    PilotCoachBridge,
+    build_auth_headers,
+    parse_coach_context_response,
+    format_postgame_toast_message,
+)
+
+
+class TestPilotCoachBridge(unittest.TestCase):
+    def test_build_auth_headers(self):
+        h1 = build_auth_headers("secret-val")
+        self.assertEqual(h1["Authorization"], "Bearer secret-val")
+        h2 = build_auth_headers(None)
+        self.assertNotIn("Authorization", h2)
+
+    def test_parse_coach_context_response_valid_and_empty(self):
+        self.assertEqual(parse_coach_context_response(None), {})
+        self.assertEqual(parse_coach_context_response({"ok": False}), {})
+
+        parsed = parse_coach_context_response({
+            "ok": True,
+            "mission": {
+                "summaryLine": "視界スコア/分 1.25以上",
+                "actionRule": "リコール毎にピンク1個",
+            },
+            "nextMatchRule": {
+                "title": "リコール徹底",
+                "actionRule": "1200G溜まったら即リコール",
+            },
+            "topWeaknesses": [
+                {"label": "視界不足", "count": 4, "weightedScore": 3.35},
+                {"label": "孤立デス", "count": 2, "weightedScore": 2.0},
+                {"label": "ガンク遅れ", "count": 1, "weightedScore": 1.0},
+                {"label": "4位以下は切り捨て", "count": 1, "weightedScore": 0.35},
+            ],
+            "matchupNotes": ["Lv6前は1v1しない", "赤バフ側にワード"],
+            "knowledgeTrigger": "2:55カニ前にスマイト温存",
+            "meta": {"sampleMatchCount": 20, "fetchedAt": "2026-12-28T00:00:00Z"},
+        })
+        self.assertEqual(parsed["mission_line"], "視界スコア/分 1.25以上")
+        self.assertEqual(parsed["next_rule_text"], "1200G溜まったら即リコール")
+        self.assertEqual(len(parsed["top_weaknesses"]), 3)
+        self.assertEqual(parsed["top_weaknesses"][0]["label"], "視界不足")
+        self.assertEqual(len(parsed["matchup_notes"]), 2)
+        self.assertEqual(parsed["knowledge_trigger"], "2:55カニ前にスマイト温存")
+
+    def test_remake_boundary_skips_postgame_sync(self):
+        bridge = PilotCoachBridge(base_url="https://example.test", token="dummy")
+        with patch("v2_CORE._LOL.overlay.pilot_coach_bridge.httpx.post") as mock_post:
+            res = bridge.trigger_postgame_sync(
+                my_champion="Zyra",
+                enemy_champion="LeeSin",
+                game_time_sec=299.0,
+                initial_delay_sec=0,
+                retry_delay_sec=0,
+            )
+            self.assertTrue(res["skipped"])
+            self.assertEqual(res["reason"], "remake")
+            mock_post.assert_not_called()
+
+    def test_pending_retries_once_then_succeeds(self):
+        bridge = PilotCoachBridge(base_url="https://example.test", token="dummy")
+        first_resp = MagicMock(status_code=200)
+        first_resp.json.return_value = {"ok": True, "pending": True, "reviewSync": {"analyzedCount": 0}, "missionSync": {}}
+        second_resp = MagicMock(status_code=200)
+        second_resp.json.return_value = {
+            "ok": True,
+            "pending": False,
+            "reviewSync": {"analyzedCount": 1},
+            "missionSync": {
+                "evaluated": {"status": "achieved"},
+                "mission": {"summaryLine": "デス数 4回以下"},
+            },
+        }
+        with patch("v2_CORE._LOL.overlay.pilot_coach_bridge.httpx.post", side_effect=[first_resp, second_resp]) as mock_post:
+            res = bridge.trigger_postgame_sync(
+                my_champion="Zyra",
+                enemy_champion="LeeSin",
+                game_time_sec=1800.0,
+                riot_id="Kazurin#4036",
+                initial_delay_sec=0,
+                retry_delay_sec=0.01,
+            )
+            self.assertEqual(mock_post.call_count, 2)
+            self.assertFalse(res["pending"])
+            msg = format_postgame_toast_message(res, "Zyra", "LeeSin")
+            self.assertIn("振り返り 1戦を更新", msg)
+            self.assertIn("1課題 達成！", msg)
+            self.assertIn("次戦課題: デス数 4回以下", msg)
+
+
+if __name__ == "__main__":
+    unittest.main()

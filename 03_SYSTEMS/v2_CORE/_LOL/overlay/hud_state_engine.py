@@ -68,6 +68,7 @@ from v2_CORE._LOL.overlay.macro_analytics import (
     MAGE_CHAMPIONS,
 )
 from v2_CORE._LOL.overlay.matchup_intel_provider import MatchupIntelProvider
+from v2_CORE._LOL.overlay.pilot_coach_bridge import PilotCoachBridge
 from v2_CORE._LOL.overlay.early_pathing_engine import analyze_early_jungle_pathing
 
 TYPICAL_TOP_CHAMPIONS = {
@@ -251,6 +252,7 @@ class HudStateEngine:
         self.supabase_url = settings.SUPABASE_URL
         self.supabase_key = settings.SUPABASE_KEY
         self.intel_provider = MatchupIntelProvider(self.supabase_url, self.supabase_key)
+        self.pilot_bridge = PilotCoachBridge()
         
         # 集団戦・ファイト分析
         self.fight_tracker = FightTracker()
@@ -794,6 +796,18 @@ class HudStateEngine:
         # --- 19. 【天狐ハク×ほけんじじ】60秒前オブジェクト・ダウンテンポ警報 ---
         downtempo_alerts = calculate_objective_downtempo_alerts(game_time_sec, events)
 
+        # --- 20. 【案4】05_PILOT AIコーチ共通ブリッジ（非ブロッキング1回取得） ---
+        my_riot_id = str(
+            active_player.get("riotId")
+            or active_player.get("summonerName")
+            or ""
+        ).strip()
+        coach_bridge_data = self.pilot_bridge.get_coach_context(
+            my_champion=my_champion,
+            enemy_champion=enemy_champion,
+            riot_id=my_riot_id if "#" in my_riot_id else None,
+        )
+
         # 時間フォーマット
         min_part = int(game_time_sec // 60)
         sec_part = int(game_time_sec % 60)
@@ -801,6 +815,8 @@ class HudStateEngine:
 
         return {
             "active": True,
+            "my_riot_id": my_riot_id,
+            "coach_bridge": coach_bridge_data,
             "is_jg": is_jg,
             "smite_damage": smite_damage,
             "smite_tier_name": smite_tier_name,

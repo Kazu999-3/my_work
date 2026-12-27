@@ -50,6 +50,7 @@ export async function proxy(request: NextRequest) {
     '/api/cron/freshness-check',
     '/api/soloq/history-sync',
     '/api/coach/feedback-scout',
+    '/api/overlay/coach-bridge',
     '/api/push/notify-admin',
   ]);
   if (BEARER_ALLOWED_PATHS.has(nextUrl.pathname)) {

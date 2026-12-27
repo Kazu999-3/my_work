@@ -45,6 +45,10 @@ class SovereignSettings(BaseSettings):
     # Supabase Cloud Sync Settings
     SUPABASE_URL: Optional[str] = None
     SUPABASE_KEY: Optional[str] = None
+
+    # 05_PILOT AIコーチ 共通ブリッジAPI設定
+    PILOT_BASE_URL: str = "https://ktm-pilot.vercel.app"
+    PILOT_SECRET_TOKEN: Optional[str] = None
     
     # PULSE: Lolalytics 監視設定
     WATCH_CHAMPIONS: list[str] = ["JarvanIV", "MonkeyKing", "Zyra", "Lillia", "Nocturne"]

@@ -1,5 +1,27 @@
 ## 📅 2026-12-28（日）
 
+### 🎯 【案4 MVP】AIコーチ × 自作オーバーレイ（Sovereign HUD）完全勝利ループ統合
+
+- **背景**: 個人ソロQ向けの最優先領域として、`05_PILOT` のAIコーチ（1試合1課題・次戦ルール・自分の悪癖Top3・対面メモ）と PyQt6 デスクトップ透過HUD（`03_SYSTEMS/v2_CORE/_LOL/overlay/`）を共通API 1本で直結し、「試合前表示 → 試合中 → 試合終了自動検知 → 自動振り返り（デス前15秒監査）＆ミッション更新」のループを貫通させた。
+- **変更・作成ファイル一覧**:
+  1. [`ANTIGRAVITY.md`](file:///d:/my_work/ANTIGRAVITY.md) / [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 案4 MVPおよび `/api/overlay/coach-bridge` の仕様を設計書先行で反映。
+  2. [`05_PILOT/src/lib/overlayCoachBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayCoachBridge.ts) / [`overlayCoachBridge.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/overlayCoachBridge.test.ts): 5分未満リメイク判定・不可抗力負け0.35重み考慮の悪癖Top3抽出・対面メモ本人優先抽出・1課題サマリー整形の純粋関数＆境界値/同値分割テスト。
+  3. [`05_PILOT/src/app/api/overlay/coach-bridge/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/coach-bridge/route.ts) / [`05_PILOT/src/proxy.ts`](file:///d:/my_work/05_PILOT/src/proxy.ts): PyQt6・Web版 `/overlay` 共通の軽量 `GET`（LLM 0回）および試合終了トリガー `POST`（`/api/cron/soloq-coach` ＋ `/api/coach/mission` 連動）を新設し、`BEARER_ALLOWED_PATHS` で認証保護。
+  4. [`03_SYSTEMS/v2_CORE/settings.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/settings.py) / [`pilot_coach_bridge.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/pilot_coach_bridge.py) / [`test_pilot_coach_bridge.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/test_pilot_coach_bridge.py): 試合中1回の非ブロッキング取得と、試合終了後25秒待機＋`pending`時1回再試行のバックグラウンド同期クライアントを実装。
+  5. [`hud_state_engine.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/hud_state_engine.py) / [`matchup_card_widget.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/matchup_card_widget.py) / [`run_overlay.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_overlay.py): 左側カードに「🎯 AIコーチ 勝利ループ」枠を追加し、旧 `localhost:3000` ハードコードダミー送信を撤去して `05_PILOT` 自動同期＆トレイ通知へ置換。
+- **捨てた案**:
+  - PyQt6 HUD から Supabase テーブル（`coach_missions` / `coach_analyses`）へ直接SQLクエリを複製する案 → 試合分類の重み計算（0.35）や `pilot_profile` 解決が二重管理になるため不採用。`05_PILOT` の共通API 1本（`/api/overlay/coach-bridge`）へ集約した。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`overlayCoachBridge.test.ts` **4 / 4 パス**（全スイート **386 / 386 パス**相当）。
+  - `PyQt6 HUD`: `py_compile` 全5ファイル通過、`test_pilot_coach_bridge.py` **4 / 4 パス**、`HudStateEngine` モック実動（`HAS_BRIDGE: True`）確認。
+- **再利用可能な3行ナレッジ**:
+  - JS/TS の `Number(null)` は `0` になるため、数値の境界値判定（`n < 300`）の前には必ず `null / undefined / ''` の明示ガードを入れること（境界値テストで即検知）。
+  - 試合終了直後は Riot Match-V5 に結果が載るまで 15〜45 秒のラグがあるため、HUD 側で 25 秒待機＋`pending` 時 1 回再試行を挟むことで空振りを防げる。
+  - `05_PILOT` の Route Handler を共通ブリッジ API から直接呼ぶ構成にすると、認証・集計ロジックの二重管理をゼロにできる。
+- `[要検証]`: デプロイ後、実際のソロQ 1試合で PyQt6 HUD の「🎯 AIコーチ 勝利ループ」枠表示と、試合終了後の自動振り返り＆トレイ通知を実機確認する。
+- `[継続ウォッチ]`: 25秒待機＋45秒再試行で Riot Match-V5 反映に間に合う率（遅い時間帯があるか実測で調整）。
+- `[発信候補]`: 「LoL試合中HUDに自分の悪癖Top3と1課題を出し、試合終了25秒後に自動で振り返り＆次戦課題を回す仕組み」の技術解説記事。
+
 ### 🧱 【基盤リファクタ】`04_PORTAL` ⇔ `05_PILOT` 共通パッケージ化 Wave 1（`packages/shared` SSoT ＋ 同期スクリプト ＋ CIドリフト検知）
 
 - **背景**: `04_PORTAL` と `05_PILOT` 間で二重管理されている `src/lib/`（重複25ファイル）のドリフトと保守コストを、Vercel の Root Directory 分離・Turbopack ルート固定制約を壊さずに解消する。

@@ -205,6 +205,14 @@ note記事や発信コンテンツの制作において、**「AIが単独で勝
       2. **プレイヤー単体Riot即時同期**: `PlayerTableDesktop`, `PlayerCardsMobile`, `ProfileModal` の各行・ヘッダーに「🔄 単体再同期」ボタンを設置。`/api/admin/riot-sync`（`playerIds: [id]`）経由でSoloQランク・PUUID・マスタリー・Discord高位ロールを即座に更新。
     - **技術スタック**: Next.js (`04_PORTAL`), TypeScript, TailwindCSS, Supabase, Riot Games API, Discord API
     - **現在のステップ**: 実装中
+19. **AIコーチ × 自作オーバーレイ（Sovereign HUD）完全勝利ループ統合（案4）[NEW]**:
+    - **目的**: `05_PILOT` のAIコーチ（1試合1課題ミッション・次戦ルール・自分の悪癖トップ3・対面メモ）と自作オーバーレイ（PyQt6 デスクトップ透過HUD / Web版 `/overlay`）を共通API 1本で直結し、「試合前表示 → 試合中 → 試合終了自動検知 → 自動振り返り（デス前15秒監査）＆ミッション更新」の完全勝利ループを稼働させる。
+    - **MVPの範囲**:
+      1. 共通ブリッジAPI（`GET/POST /api/overlay/coach-bridge`）を `05_PILOT` に新設（`proxy.ts` Bearer/Cookie認証保護・LLM 0回の軽量GET＋試合終了トリガーPOST）
+      2. PyQt6 HUD（`pilot_coach_bridge.py` / `hud_state_engine.py` / `matchup_card_widget.py`）に「🎯 今の1課題・📌 次戦ルール・⚠️ 自分の悪癖Top3・📝 あなたの対面メモ」を表示
+      3. `run_overlay.py` の旧 `localhost:3000` ダミー送信を撤去し、試合終了（5分未満リメイク除外）から25秒待機→自動振り返り＆ミッション自動更新→トレイ通知へ直結
+    - **技術スタック**: Next.js (`05_PILOT`), TypeScript, Supabase, Python / PyQt6 (`03_SYSTEMS/v2_CORE/_LOL/overlay/`)
+    - **現在のステップ**: Step 1（MVP実装中）
 
 ---
 

@@ -345,25 +345,39 @@ def main():
     def async_sync_worker(last_state):
         if not last_state or not last_state.get("my_champion"):
             return
+        if args.demo or args.mock:
+            return
         try:
-            import urllib.request, json
-            my_champ = last_state.get("my_champion", "Aatrox")
-            enemy_champ = last_state.get("enemy_champion", "Darius")
-            req_data = json.dumps({
-                "myChampion": my_champ,
-                "enemyChampion": enemy_champ,
-                "keyLearning": f"Lv3で敵のE空振りに合わせたショートトレードが極めて有効だった",
-                "bottleneck": "視界スコア"
-            }).encode('utf-8')
-            req = urllib.request.Request(
-                "http://localhost:3000/api/lol/sync-match-feedback",
-                data=req_data,
-                headers={'Content-Type': 'application/json'}
+            from v2_CORE._LOL.overlay.pilot_coach_bridge import (
+                PilotCoachBridge,
+                format_postgame_toast_message,
             )
-            urllib.request.urlopen(req, timeout=3)
-            print(f"🚀 [Auto-Sync Thread] 試合終了を自動検知: {my_champ} vs {enemy_champ} の教訓を完全非同期転送完了！")
-        except Exception:
-            pass
+            my_champ = last_state.get("my_champion", "")
+            enemy_champ = last_state.get("enemy_champion", "")
+            game_time_sec = float(last_state.get("game_time_sec", 0) or 0)
+            riot_id = last_state.get("my_riot_id") or None
+
+            bridge = PilotCoachBridge()
+            result = bridge.trigger_postgame_sync(
+                my_champion=my_champ,
+                enemy_champion=enemy_champ,
+                game_time_sec=game_time_sec,
+                riot_id=riot_id,
+            )
+            msg = format_postgame_toast_message(result, my_champ, enemy_champ)
+            print(f"🚀 [Auto-Sync Thread] 05_PILOT 勝利ループ同期完了: {msg}")
+            if not args.stealth:
+                QTimer.singleShot(
+                    0,
+                    lambda m=msg: tray_icon.showMessage(
+                        "👑 Sovereign 勝利ループ同期",
+                        m,
+                        QSystemTrayIcon.MessageIcon.Information,
+                        5000,
+                    ),
+                )
+        except Exception as e:
+            print(f"⚠️ [Auto-Sync Thread] 05_PILOT 同期エラー: {e}")
 
     def on_game_ended(last_state):
         threading.Thread(target=async_sync_worker, args=(last_state,), daemon=True).start()

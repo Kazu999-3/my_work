@@ -462,6 +462,40 @@ class MatchupCardWidget(QWidget):
         card_layout.addWidget(self.compass_frame)
 
         # =====================================================================
+        # 5.5 🎯 05_PILOT AIコーチ連携フレーム (1課題・次戦ルール・悪癖Top3・対面メモ)
+        # =====================================================================
+        self.coach_bridge_frame = QFrame(self.card_frame)
+        self.coach_bridge_frame.setStyleSheet("""
+            QFrame {
+                background-color: rgba(12, 24, 42, 0.82);
+                border: 1px solid rgba(10, 200, 185, 0.55);
+                border-radius: 6px;
+            }
+        """)
+        coach_layout = QVBoxLayout(self.coach_bridge_frame)
+        coach_layout.setContentsMargins(7, 5, 7, 6)
+        coach_layout.setSpacing(3)
+
+        coach_header = QHBoxLayout()
+        coach_header.setContentsMargins(0, 0, 0, 0)
+        self.coach_bridge_title = QLabel("🎯 AIコーチ 勝利ループ", self.coach_bridge_frame)
+        self.coach_bridge_title.setStyleSheet("color: #0AC8B9; font-size: 10.5px; font-weight: 900; background: transparent; border: none;")
+        coach_header.addWidget(self.coach_bridge_title)
+
+        self.coach_bridge_badge = QLabel("PILOT SYNC", self.coach_bridge_frame)
+        self.coach_bridge_badge.setStyleSheet("color: #C89B3C; font-size: 8.5px; font-weight: 900; background: transparent; border: none;")
+        coach_header.addWidget(self.coach_bridge_badge, alignment=Qt.AlignmentFlag.AlignRight)
+        coach_layout.addLayout(coach_header)
+
+        self.coach_bridge_body = QLabel("", self.coach_bridge_frame)
+        self.coach_bridge_body.setStyleSheet("color: #F0E6D2; font-size: 10px; font-weight: 600; line-height: 1.3; background: transparent; border: none;")
+        self.coach_bridge_body.setWordWrap(True)
+        coach_layout.addWidget(self.coach_bridge_body)
+
+        self.coach_bridge_frame.setVisible(False)
+        card_layout.addWidget(self.coach_bridge_frame)
+
+        # =====================================================================
         # 6. 🟢 待機中フレーム
         # =====================================================================
         self.waiting_frame = QFrame(self.card_frame)
@@ -501,6 +535,7 @@ class MatchupCardWidget(QWidget):
             self.counter_frame.setVisible(False)
             self.trap_frame.setVisible(False)
             self.compass_frame.setVisible(False)
+            self.coach_bridge_frame.setVisible(False)
             self.adjustSize()
             return
 
@@ -775,6 +810,36 @@ class MatchupCardWidget(QWidget):
             self.compass_frame.setVisible(True)
         else:
             self.compass_frame.setVisible(False)
+
+        # 4.5 🎯 05_PILOT AIコーチ連携 (1課題・次戦ルール・自分の悪癖Top3・あなたの対面メモ)
+        coach_bridge = state.get("coach_bridge") or {}
+        bridge_lines = []
+        mission_line = coach_bridge.get("mission_line") or ""
+        if mission_line:
+            bridge_lines.append(f"🎯 1課題: {mission_line}")
+        next_rule_text = coach_bridge.get("next_rule_text") or ""
+        if next_rule_text:
+            clipped_rule = next_rule_text if len(next_rule_text) <= 44 else next_rule_text[:43] + "…"
+            bridge_lines.append(f"📌 ルール: {clipped_rule}")
+        weaknesses = coach_bridge.get("top_weaknesses") or []
+        if weaknesses:
+            w_txt = " / ".join(f"{w['label']}({w['count']})" for w in weaknesses[:3])
+            bridge_lines.append(f"⚠️ 悪癖Top3: {w_txt}")
+        matchup_notes = coach_bridge.get("matchup_notes") or []
+        if matchup_notes:
+            note_first = matchup_notes[0]
+            clipped_note = note_first if len(note_first) <= 46 else note_first[:45] + "…"
+            bridge_lines.append(f"📝 メモ: {clipped_note}")
+        elif coach_bridge.get("knowledge_trigger"):
+            kt = str(coach_bridge["knowledge_trigger"])
+            clipped_kt = kt if len(kt) <= 46 else kt[:45] + "…"
+            bridge_lines.append(f"💡 意識: {clipped_kt}")
+
+        if bridge_lines:
+            self.coach_bridge_body.setText("\n".join(bridge_lines))
+            self.coach_bridge_frame.setVisible(True)
+        else:
+            self.coach_bridge_frame.setVisible(False)
 
         self.adjustSize()
 
