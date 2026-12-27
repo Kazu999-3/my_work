@@ -20,8 +20,10 @@ import UserStatusPanel from './_casino/UserStatusPanel';
 import BetTab from './_casino/BetTab';
 import ShopTab from './_casino/ShopTab';
 import ProfitRankingTab from './_casino/ProfitRankingTab';
+import CardsTab from './_casino/CardsTab';
 import CoinGuide from './_casino/CoinGuide';
 import TipModal from './_casino/TipModal';
+import { CARDS_ADMIN_ONLY } from '../../lib/tradingCards';
 
 // カジノ（勝敗予想・ゲーム・ショップ・長者番付）。データ取得は _casino/useCasinoData、表示は _casino/ の部品が持ち、
 // ここはフォームの状態と操作（チップ・ボーナス受取・発動宣言・ベット・購入）だけを担う。
@@ -31,17 +33,19 @@ export default function CasinoPage() {
   const { user, loading: userLoading, loginWithDiscord, logout, refreshUser } = useCurrentUser();
   const [activeTab, setActiveTab] = useState<CasinoTab>('bet');
   const [activeMiniGame, setActiveMiniGame] = useState<MiniGameType>('slot');
+  const canSeeCardsTab = !CARDS_ADMIN_ONLY || !!user?.isAdmin;
   // ルールページ等からのリンク（/casino?tab=games など）で該当タブを開けるようにする。
   // useSearchParams は Suspense 境界の追加が必要になるため、初回だけ URL を読む形にしている。
   React.useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get('tab');
-    if (tab && ['bet', 'games', 'shop', 'profit', 'slot', 'plinko', 'mines', 'baccarat'].includes(tab)) {
+    if (tab && ['bet', 'games', 'shop', 'cards', 'profit', 'slot', 'plinko', 'mines', 'baccarat'].includes(tab)) {
+      if (tab === 'cards' && !canSeeCardsTab) return;
       setActiveTab(tab as CasinoTab);
       if (['slot', 'plinko', 'mines', 'baccarat'].includes(tab)) {
         setActiveMiniGame(tab as MiniGameType);
       }
     }
-  }, []);
+  }, [canSeeCardsTab]);
   const {
     ranking, activeMatch, loading, inventory, lastRescueMonth, userStreak, userMaxStreak, allPlayersList, betStats,
     timeLeftSeconds, isBetLocked, myBet, fetchBetData, fetchInventory,
@@ -377,7 +381,7 @@ export default function CasinoPage() {
       <CasinoHero betStats={betStats} />
 
       <div className="max-w-[1200px] w-full mx-auto px-4 md:px-8 py-8 space-y-6">
-        <CasinoTabNav activeTab={activeTab} setActiveTab={setActiveTab} />
+        <CasinoTabNav activeTab={activeTab} setActiveTab={setActiveTab} showCardsTab={canSeeCardsTab} />
         <LuckyDayBanner />
 
         <UserStatusPanel
@@ -503,6 +507,15 @@ export default function CasinoPage() {
         )}
 
         {activeTab === 'shop' && <ShopTab shopMessage={shopMessage} handleBuyItem={handleBuyItem} inventory={inventory} user={user} userLoading={userLoading} loginWithDiscord={loginWithDiscord} />}
+        {activeTab === 'cards' && canSeeCardsTab && (
+          <CardsTab
+            userCoins={typeof user?.coins === 'number' ? user.coins : 0}
+            onCoinsChanged={() => {
+              refreshUser();
+              fetchBetData();
+            }}
+          />
+        )}
         {activeTab === 'profit' && <ProfitRankingTab myDiscordId={user?.discordId} />}
 
         <CoinGuide />

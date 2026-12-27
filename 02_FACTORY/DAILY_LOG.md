@@ -1,5 +1,16 @@
 ## 📅 2026-12-28（日）
 
+### 🃏 【KTM Phase 4】KTMデジタルトレカ Phase 1（MVP・管理者限定プレビュー）
+
+- **背景**: 未使用コインの消費先とコミュニティ話題性向上のため、KTMデジタルトレカ Phase 1（パック開封・図鑑・錬金フュージョン）を管理者限定プレビュー（UI非表示＋API 403保護）で実装。
+- **変更ファイル一覧**:
+  1. [`04_PORTAL/supabase/migrations/154_ktm_user_cards.sql`](file:///d:/my_work/04_PORTAL/supabase/migrations/154_ktm_user_cards.sql): `ktm_user_cards` テーブル新設（RLS有効・`anon`/`authenticated` 権限剥奪、本番適用済み）。
+  2. [`04_PORTAL/src/lib/tradingCards.ts`](file:///d:/my_work/04_PORTAL/src/lib/tradingCards.ts) / [`tradingCardsServer.ts`](file:///d:/my_work/04_PORTAL/src/lib/tradingCardsServer.ts) / [`tradingCards.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/tradingCards.test.ts): 実測スタッツ（MMR・直近勝率・KDA・与ダメージ）からの `ATK/DEF/SPD/CONDITION` 算出、1パック3枚（300コイン）・錬金フュージョン（同レア3枚＋100コイン → 1ランク上確定）の純粋ロジック＆テスト、`CARDS_ADMIN_ONLY = true` ガード。
+  3. [`04_PORTAL/src/lib/coinLedger.ts`](file:///d:/my_work/04_PORTAL/src/lib/coinLedger.ts): `CoinReason` に `'card_pack'`・`'card_fusion'` を追加。
+  4. API 3本: [`/api/cards`](file:///d:/my_work/04_PORTAL/src/app/api/cards/route.ts)・[`/api/cards/open-pack`](file:///d:/my_work/04_PORTAL/src/app/api/cards/open-pack/route.ts)・[`/api/cards/fuse`](file:///d:/my_work/04_PORTAL/src/app/api/cards/fuse/route.ts)（すべて `requireCardsAccess`＋原子的コイン更新＋失敗時返金ロールバック）。
+  5. UI: [`CardsTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/CardsTab.tsx)・[`CasinoTabNav.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/CasinoTabNav.tsx)・[`casino/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/page.tsx)（`/casino?tab=cards` を管理者のみ表示）。
+- `[要検証]`: 本番デプロイ後、管理者アカウントで `/casino?tab=cards` を開き、パック開封・図鑑表示・錬金フュージョンを味見して問題なければ `CARDS_ADMIN_ONLY = false` で全体公開する。
+
 ### ✨ 【KTM Phase 3】Portal トップUI脱スロップ ＆ Bot⇔お祭りピック1タップ連動
 
 - **背景**: `04_usability_rules.md`（10点チェック＆日本語改行）および Phase 2（5〜9名代替開催）との整合を取り、Portalトップ画面の視認性向上と Discord→`/festival/pick` の人数プリセット連動を実施。

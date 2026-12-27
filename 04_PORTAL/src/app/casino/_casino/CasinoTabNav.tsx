@@ -4,18 +4,24 @@ import type { CasinoTab } from './types';
 
 // 勝敗予想・スロット・ブッシュスカウト・バカラ・ショップのタブ
 // 2026-10-07: app/casino/page.tsx（1,635行）から分割。表示内容・動作は分割前と同じ。
-export default function CasinoTabNav({ activeTab, setActiveTab }: {
+export default function CasinoTabNav({
+  activeTab,
+  setActiveTab,
+  showCardsTab = false,
+}: {
   activeTab: CasinoTab;
   setActiveTab: (t: CasinoTab) => void;
+  showCardsTab?: boolean;
 }) {
   const isGamesActive = ['games', 'slot', 'plinko', 'mines', 'baccarat'].includes(activeTab);
 
-  const MAIN_TABS = [
+  const MAIN_TABS: Array<{ id: CasinoTab; label: string }> = [
     { id: 'bet', label: '🎯 勝敗予想' },
     { id: 'games', label: '🎮 ミニゲーム (4種)' },
     { id: 'shop', label: '🛒 ショップ' },
+    ...(showCardsTab ? [{ id: 'cards' as CasinoTab, label: '🃏 トレカ (管理限定)' }] : []),
     { id: 'profit', label: '📊 収支ランキング' },
-  ] as const;
+  ];
 
   return (
     <div className="rounded-2xl bg-surface/80 dark:bg-stone-900/90 text-foreground-subtle max-w-2xl mx-auto shadow-md border border-border/80 overflow-x-auto scrollbar-none backdrop-blur-md">
