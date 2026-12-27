@@ -7,6 +7,8 @@ import ConfirmDialog from '../../../components/ConfirmDialog';
 import { toast } from '../../../components/Toaster';
 import { ALL_METADATA_CHAMPIONS } from '../../../lib/championMetadata';
 import { getChampLoadingArt } from '../../../lib/ddragonClient';
+import CardsBattlePanel from './CardsBattlePanel';
+import CardsFantasyPanel from './CardsFantasyPanel';
 import {
   CARD_FUSION_COST,
   CARD_FUSION_REQUIRED_COUNT,
@@ -307,6 +309,7 @@ export default function CardsTab({
   const [isFusing, setIsFusing] = useState(false);
   const [lastFused, setLastFused] = useState<DrawnCardWithStats | null>(null);
 
+  const [subMode, setSubMode] = useState<'gacha' | 'battle' | 'fantasy'>('gacha');
   const [viewMode, setViewMode] = useState<'owned' | 'catalog'>('owned');
   const [rarityFilter, setRarityFilter] = useState<'ALL' | CardRarity>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
@@ -507,6 +510,46 @@ export default function CardsTab({
           </span>
         </div>
       )}
+
+      {/* 3モード切替（ガチャ・図鑑 / 5v5対戦 / ファンタジーKTM） */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {[
+          { id: 'gacha' as const, label: '🎁 ガチャ・図鑑・錬金' },
+          { id: 'battle' as const, label: '⚔️ 5v5ドリームチーム対戦' },
+          { id: 'fantasy' as const, label: '🏆 ファンタジーKTM' },
+        ].map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => setSubMode(m.id)}
+            className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap ${
+              subMode === m.id
+                ? 'bg-primary-600 text-white shadow-xs'
+                : 'bg-surface border border-border text-muted-strong hover:text-foreground hover:bg-surface-hover'
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      {subMode === 'battle' && (
+        <CardsBattlePanel
+          catalogMap={catalogMap}
+          userCards={data?.userCards || []}
+          onCoinsChanged={onCoinsChanged}
+        />
+      )}
+
+      {subMode === 'fantasy' && (
+        <CardsFantasyPanel
+          userCards={data?.userCards || []}
+          onCoinsChanged={onCoinsChanged}
+        />
+      )}
+
+      {subMode === 'gacha' && (
+      <>
 
       {/* 🎁 パック開封 ＆ ⚗️ 錬金フュージョン */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -722,6 +765,8 @@ export default function CardsTab({
           </div>
         )}
       </section>
+      </>
+      )}
 
       <ConfirmDialog
         open={confirmPackOpen}

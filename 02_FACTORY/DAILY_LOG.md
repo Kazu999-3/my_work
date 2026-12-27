@@ -1,5 +1,13 @@
 ## 📅 2026-12-28（日）
 
+### ⚔️ 【KTM トレカ Phase 2 & 3】5v5ドリームチームオートバトル ＆ ファンタジーKTM（管理者限定プレビュー）
+
+- **変更ファイル一覧**:
+  1. [`04_PORTAL/supabase/migrations/155_ktm_cards_phase2_3.sql`](file:///d:/my_work/04_PORTAL/supabase/migrations/155_ktm_cards_phase2_3.sql): `ktm_user_decks` / `ktm_fantasy_entries` テーブル新設（RLS有効・サーバー専用、本番適用済み）。
+  2. [`04_PORTAL/src/lib/tradingCardsBattle.ts`](file:///d:/my_work/04_PORTAL/src/lib/tradingCardsBattle.ts) / [`tradingCardsBattle.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/tradingCardsBattle.test.ts): 5v5実効戦力計算（ロール一致+10%・レアリティ/Foil/調子補正）、CPU 3難易度、3フェーズ実況ログ、ファンタジー採点（勝利+100/高KDA+80/最多ダメ+120）の純粋ロジック＆テスト。
+  3. API 3本: [`/api/cards/deck`](file:///d:/my_work/04_PORTAL/src/app/api/cards/deck/route.ts)・[`/api/cards/battle`](file:///d:/my_work/04_PORTAL/src/app/api/cards/battle/route.ts)・[`/api/cards/fantasy`](file:///d:/my_work/04_PORTAL/src/app/api/cards/fantasy/route.ts)（すべて管理者限定 `requireCardsAccess` 保護＋`coinLedger` 記録）。
+  4. UI: [`CardsBattlePanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/CardsBattlePanel.tsx)・[`CardsFantasyPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/CardsFantasyPanel.tsx)・[`CardsTab.tsx`](file:///d:/my_work/04_PORTAL/src/app/casino/_casino/CardsTab.tsx)（3モード切替統合）。
+
 ### 🃏 【KTM Phase 4】KTMデジタルトレカ Phase 1（MVP・管理者限定プレビュー）
 
 - **背景**: 未使用コインの消費先とコミュニティ話題性向上のため、KTMデジタルトレカ Phase 1（パック開封・図鑑・錬金フュージョン）を管理者限定プレビュー（UI非表示＋API 403保護）で実装。

@@ -42,6 +42,8 @@ export type CoinReason =
   | 'reputation_reward'  // 評判（Kudos）送信の報酬（1日1回。2026-10-19 から記録）
   | 'card_pack'          // KTMデジタルトレカ：パック購入（2026-12-28 新設）
   | 'card_fusion'        // KTMデジタルトレカ：錬金フュージョン（2026-12-28 新設）
+  | 'card_battle'        // KTMデジタルトレカ：5v5オートバトル報酬（2026-12-28 新設）
+  | 'card_fantasy'       // KTMデジタルトレカ：ファンタジーKTM連動報酬（2026-12-28 新設）
   | 'admin_adjust';      // 管理者による手動調整
 
 export interface CoinTxInput {

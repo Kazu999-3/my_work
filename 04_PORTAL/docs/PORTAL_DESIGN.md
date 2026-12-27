@@ -706,4 +706,7 @@ sequenceDiagram
 
 - 置き場所: `/casino?tab=cards`（`CardsTab.tsx`）。`CARDS_ADMIN_ONLY = true`（`src/lib/tradingCards.ts`）の間は、UI上で管理者以外へ非表示かつ API（`/api/cards`, `/api/cards/open-pack`, `/api/cards/fuse`）も `isAdminDiscordId` で 403 拒否する。全体公開時は同フラグを `false` に変更するのみ。
 - DB: `ktm_user_cards`（migration 154、RLS有効・`anon`/`authenticated` 権限剥奪、サーバー専用）。コイン収支は `coin_transactions`（`card_pack` / `card_fusion`）へ記録。
-- バランス: 1パック3枚＝300コイン（N 55% / R 27% / SR 12% / SSR 5% / UR 1%、Foil 10%）、錬金フュージョン＝同レア3枚＋100コインで1ランク上を確定錬成（N→R→SR→SSR→UR）。選手カードは `ktm_players` と `ktm_match_participants` の実測データから `ATK/DEF/SPD/CONDITION` を自動算出。
+- バランス: 1パック3枚＝300コイン（N 55% / R 27% / SR 12% / SSR 5% / UR 1%、Foil 10%）、錬金フュージョン＝同レア3枚＋100コインで1ランク上を確定錬成（N→R→SR→SSR→UR）。選手カードは `ktm_players` と `ktm_match_participants` の実測データから `ATK/DEF/SPD/CONDITION/signatureChamp` を自動算出し、LoL公式縦長アート×Hextech枠で描画。
+- **Phase 2 & 3（2026-12-28 実装・管理者限定プレビュー継続）**:
+  - **⚔️ 5v5ドリームチーム対戦**: `ktm_user_decks`（migration 155、RLS有効・サーバー専用）＋ `/api/cards/deck`・`/api/cards/battle`（`CardsBattlePanel.tsx`）。手持ち5枚編成（得意ロール一致+10%）・CPU 3難易度（初級/中級/王者）・1日3戦上限・3フェーズ実況ログ・報酬コイン（`card_battle`）。
+  - **🏆 ファンタジーKTM**: `ktm_fantasy_entries`（migration 155、RLS有効・サーバー専用）＋ `/api/cards/fantasy`（`CardsFantasyPanel.tsx`）。所持カードから最大3名エントリーし、最新カスタム結果（勝利+100 / 高KDA+80 / 最多ダメ+120）を二重受取防止付きで精算（`card_fantasy`）。
