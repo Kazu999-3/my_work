@@ -244,42 +244,15 @@ export async function handleModalSubmit(interaction, env, ctx) {
     });
   }
 
-  if (customId === 'admin_fix_match_modal') {
-    if (userId !== CONFIG.ADMIN_ID) return Response.json({ type: 4, data: { content: "⚠️ 管理者のみ実行可能です。", flags: 64 } });
-    const winner = interaction.data.components[0].components[0].value.toUpperCase();
-    const appId = interaction.application_id;
-    const token = interaction.token;
-    ctx.waitUntil((async () => {
-      const { fetchPortalAPI, patchInteractionResponse } = await import('../utils/api.js');
-      try {
-        await fetchPortalAPI(env, '/api/admin/fix-match', { winner });
-        await patchInteractionResponse(appId, token, { content: `✅ 直近の試合を **${winner} 勝利** に更新しました。` });
-      } catch (err) {
-        console.error('admin_fix_match_modal error:', err);
-        await patchInteractionResponse(appId, token, { content: '❌ 試合結果の更新に失敗しました。時間をおいて再試行してください。' }).catch(() => {});
-      }
-    })());
-    return Response.json({ type: 5, data: { flags: 64 } });
-  }
-
-  if (customId === 'admin_adjust_mmr_modal') {
-    if (userId !== CONFIG.ADMIN_ID) return Response.json({ type: 4, data: { content: "⚠️ 管理者のみ実行可能です。", flags: 64 } });
-    const targetName = interaction.data.components.find(c => c.components[0].custom_id === 'target').components[0].value;
-    const role = interaction.data.components.find(c => c.components[0].custom_id === 'role').components[0].value;
-    const amount = interaction.data.components.find(c => c.components[0].custom_id === 'amount').components[0].value;
-    const appId = interaction.application_id;
-    const token = interaction.token;
-    ctx.waitUntil((async () => {
-      const { fetchPortalAPI, patchInteractionResponse } = await import('../utils/api.js');
-      try {
-        await fetchPortalAPI(env, '/api/admin/adjust-mmr', { targetName, role, amount });
-        await patchInteractionResponse(appId, token, { content: `✅ ${targetName} の ${role} MMRを更新しました。` });
-      } catch (err) {
-        console.error('admin_adjust_mmr_modal error:', err);
-        await patchInteractionResponse(appId, token, { content: '❌ MMRの更新に失敗しました。入力値を確認して再試行してください。' }).catch(() => {});
-      }
-    })());
-    return Response.json({ type: 5, data: { flags: 64 } });
+  if (customId === 'admin_fix_match_modal' || customId === 'admin_adjust_mmr_modal') {
+    const adminUrl = `${getPortalUrl(env)}/ktm-admin`;
+    return Response.json({
+      type: 4,
+      data: {
+        content: `🛠️ 勝敗修正・MMR調整はポータル管理画面へ一本化されました。\n👉 ${adminUrl}`,
+        flags: 64,
+      },
+    });
   }
 
   // ⚠️ 2026-09-29: ここにあった `broadcast_modal:`（参加者への一括連絡）を削除した。

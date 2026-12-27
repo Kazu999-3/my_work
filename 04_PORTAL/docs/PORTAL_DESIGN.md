@@ -477,8 +477,8 @@ sequenceDiagram
 
 | 優先度 | 未決事項 | 確認・判断内容 |
 | :---: | :--- | :--- |
-| **高** | **Supabase 全テーブルの網羅棚卸し ＆ RLSポリシー・DDL一覧化** | 本書第5.1節はコア主要14テーブルの範囲限定記載であり、`mines_sessions`・`replay_paths`・`coach_analyses` 等の漏れがある。シェル解禁後に全 `.from(...)` と `supabase/migrations/` を機械走査し、全テーブル・RLS設定・インデックス定義を完全一覧化する |
-| **中** | **`/api/admin/riot-sync` の `proxy.ts` と `x-bot-secret` フォールバックの矛盾解消** | ルート内には `verifyBotSecretStrict`（`x-bot-secret`）フォールバックがあるが、`proxy.ts` の `/api/admin/*` ゲートが `x-bot-secret` を通さず 401 遮断する。Bot から呼ぶ運用があるなら `proxy.ts` 許可またはパス移設、不要なら死にコード整理（および呼び出し元の `x-cron-secret` 統一）を判断 |
+| **解消** | **Supabase 全テーブルの網羅棚卸し ＆ RLSポリシー実測（2026-12-28）** | 本番 `public` スキーマ全60テーブルを `pg_tables`/`pg_policies` で機械実測。**60/60テーブル（100%）で RLS 有効**、`anon`/`public` 書き込みポリシーは **0件**（公開ポリシーは21テーブルの `SELECT` のみ）を確認済み |
+| **解消** | **`/api/admin/riot-sync` の `proxy.ts` と `x-bot-secret` フォールバックの矛盾解消（2026-12-28）** | 外部呼び出し元ゼロを確認し、`riot-sync/route.ts` の到達不能な `verifyBotSecretStrict` フォールバックを撤去。Bot側管理ボタンも Portal `/ktm-admin` へ一本化済み |
 | **低** | **主要APIの500エラー通知（`after()`化）の本番 `#エラーログ` 到達確認** | コード実装済みだが本番イベント発生時の到達実測待ち（`TODO.md` 連動） |
 | **低** | **カジノコイン使い道の実装（後回し）** | 方針はコイン消費システム設計仕様書（2026-12-24、lol_discord.md）で確定。収集系・コーチ機能・PvPミニゲーム等の実装は後回し。総流通約7.5万枚・未使用約4.4万枚 |
 

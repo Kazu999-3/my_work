@@ -28,4 +28,4 @@ tags: [Drafts, note, SNS, Content]
 ---
 
 ## 🐦 2. SNS一時下書きドラフト (SNS Drafts)
-- **[SNS一時下書きマスターインデックス (187件)](./sns/INDEX.md)**: パッチ別・チャンピオン別のSNS発信ドラフト一覧。
+- ※ 旧 `./sns/INDEX.md` は整理済み。現行のXスレッド・販促ドラフトは [PROMO/INDEX.md](../PROMO/INDEX.md) へ一本化。

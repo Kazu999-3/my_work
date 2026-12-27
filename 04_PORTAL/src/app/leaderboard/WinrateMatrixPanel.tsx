@@ -163,16 +163,16 @@ export default function WinrateMatrixPanel() {
     }
 
     return (
-      <div className={`flex flex-col items-center justify-center h-full p-2 rounded-xl border border-transparent transition-all hover:bg-black/5 ${bgClass}`}>
-        <div className={`text-lg font-bold flex items-center gap-1 ${colorClass}`}>
-          {winrate >= 60 || winrate <= 40 ? <Icon size={14} /> : null}
+      <div className={`flex flex-col items-center justify-center h-full p-1.5 rounded-xl border border-transparent transition-all hover:bg-black/5 ${bgClass}`}>
+        <div className={`text-base font-bold flex items-center gap-0.5 whitespace-nowrap ${colorClass}`}>
+          {winrate >= 60 || winrate <= 40 ? <Icon size={13} /> : null}
           {winrate.toFixed(1)}%
         </div>
-        <div className="text-[10px] text-muted-strong font-medium mb-1 flex gap-1">
+        <div className="text-[10px] text-muted-strong font-medium mb-1 flex gap-1 whitespace-nowrap">
           <span>{stats.games}戦</span> <span className="text-success-600">{stats.wins}勝</span>
         </div>
-        <div className="text-xs font-mono font-bold text-foreground-subtle bg-black/5 px-1.5 py-0.5 rounded border border-black/10">
-          {stats.mmr.toLocaleString()} <span className="text-[10px] text-muted-strong font-normal">MMR</span>
+        <div className="text-[11px] font-mono font-bold text-foreground-subtle bg-black/5 px-1 py-0.5 rounded border border-black/10 whitespace-nowrap">
+          {stats.mmr.toLocaleString()} <span className="text-[9px] text-muted-strong font-normal">MMR</span>
         </div>
       </div>
     );
@@ -299,13 +299,13 @@ export default function WinrateMatrixPanel() {
       </div>
 
       <div className="hidden sm:block overflow-x-auto pb-4">
-        <table className="w-full min-w-[800px] border-separate border-spacing-y-2">
+        <table className="w-full min-w-[740px] border-separate border-spacing-y-2">
           <thead>
             <tr>
               <th
                 onClick={() => handleHeaderClick('name')}
                 title="名前順に並び替え"
-                className="px-2.5 sm:px-4 py-3 text-left text-xs font-bold text-muted-strong hover:text-foreground cursor-pointer tracking-wider w-32 sm:w-48 sticky left-0 z-20 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)]"
+                className="px-2.5 sm:px-3 py-3 text-left text-xs font-bold text-muted-strong hover:text-foreground cursor-pointer tracking-wider w-32 sm:w-36 lg:w-40 sticky left-0 z-20 bg-surface shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)]"
               >
                 プレイヤー {renderSortIndicator('name')}
                 <span className="block text-[10px] font-medium tracking-normal">名前順に並び替え</span>
@@ -315,7 +315,7 @@ export default function WinrateMatrixPanel() {
                   key={role}
                   onClick={() => handleHeaderClick(role)}
                   title={`${role}の勝率順に並び替え`}
-                  className={`px-2 py-3 text-center text-xs font-bold cursor-pointer transition-colors ${
+                  className={`px-1.5 py-3 text-center text-xs font-bold cursor-pointer transition-colors ${
                     sortKey === role ? 'text-secondary-700 font-black bg-secondary-100 rounded-t-xl' : 'text-muted-strong hover:text-foreground'
                   }`}
                 >
@@ -326,7 +326,7 @@ export default function WinrateMatrixPanel() {
               <th
                 onClick={() => handleHeaderClick('overall')}
                 title="総合勝率（全レーン合計）順に並び替え"
-                className={`px-4 py-3 text-right text-xs font-bold cursor-pointer transition-colors border-l border-black/10 ${
+                className={`px-2.5 lg:px-3 py-3 text-right text-xs font-bold cursor-pointer transition-colors border-l border-black/10 whitespace-nowrap ${
                   sortKey === 'overall' ? 'text-primary-700 font-black bg-primary-100 rounded-t-xl' : 'text-muted-strong hover:text-foreground'
                 }`}
               >
@@ -344,12 +344,12 @@ export default function WinrateMatrixPanel() {
               const tierStyle = getRankBadgeStyle(ktmTier.name);
               return (
                 <tr key={player.name} className="group hover:bg-black/2 transition-colors rounded-2xl">
-                  <td className="px-2.5 sm:px-4 py-3 align-middle rounded-l-2xl border-y border-l border-black/10 bg-surface sticky left-0 z-10 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)]">
-                    <div className="flex items-center gap-2 sm:gap-3">
-                      <div className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 rounded-full bg-black/5 flex items-center justify-center text-xs font-bold text-foreground-subtle border border-black/10">
+                  <td className="px-2.5 sm:px-3 py-2.5 align-middle rounded-l-2xl border-y border-l border-black/10 bg-surface sticky left-0 z-10 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.12)]">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full bg-black/5 flex items-center justify-center text-xs font-bold text-foreground-subtle border border-black/10">
                         {idx + 1}
                       </div>
-                      <Link href={`/player/${encodeURIComponent(player.name)}`} title={`${player.name} の選手カルテを見る`} className="font-bold text-foreground-soft text-xs sm:text-sm truncate max-w-[78px] sm:max-w-none hover:underline hover:text-primary-700">{player.name}</Link>
+                      <Link href={`/player/${encodeURIComponent(player.name)}`} title={`${player.name} の選手カルテを見る`} className="font-bold text-foreground-soft text-xs sm:text-sm truncate max-w-[78px] sm:max-w-[105px] lg:max-w-[125px] hover:underline hover:text-primary-700">{player.name}</Link>
                     </div>
                   </td>
                   <td className={`px-1 py-2 align-middle border-y border-black/10 ${sortKey === 'TOP' ? 'bg-secondary-50' : 'bg-black/2'}`}>
@@ -367,16 +367,16 @@ export default function WinrateMatrixPanel() {
                   <td className={`px-1 py-2 align-middle border-y border-black/10 ${sortKey === 'SUP' ? 'bg-secondary-50' : 'bg-black/2'}`}>
                     {renderCell(player.lanes.SUP)}
                   </td>
-                  <td className={`px-4 py-3 align-middle text-right rounded-r-2xl border-y border-r border-black/10 border-l border-l-black/10 ${sortKey === 'overall' ? 'bg-primary-50' : 'bg-black/2'}`}>
+                  <td className={`px-2.5 lg:px-3 py-2.5 align-middle text-right rounded-r-2xl border-y border-r border-black/10 border-l border-l-black/10 ${sortKey === 'overall' ? 'bg-primary-50' : 'bg-black/2'}`}>
                     <div className="flex flex-col items-end">
-                      <div className={`text-lg font-black ${overallWr >= 55 ? 'text-secondary-700' : overallWr < 45 && player.totalGames > 0 ? 'text-danger-600' : 'text-foreground-subtle'}`}>
+                      <div className={`text-base font-black whitespace-nowrap ${overallWr >= 55 ? 'text-secondary-700' : overallWr < 45 && player.totalGames > 0 ? 'text-danger-600' : 'text-foreground-subtle'}`}>
                         {player.totalGames > 0 ? `${overallWr.toFixed(1)}%` : '-'}
                       </div>
-                      <div className="text-[10px] text-muted-strong mb-1">
+                      <div className="text-[10px] text-muted-strong mb-1 whitespace-nowrap">
                         {player.totalGames}戦
                       </div>
-                      <div className="text-xs font-mono font-bold text-foreground-subtle bg-black/5 px-2 py-0.5 rounded border border-black/10">
-                        {player.overallMmr.toLocaleString()} <span className="text-[10px] text-muted-strong font-normal">MMR</span>
+                      <div className="text-[11px] font-mono font-bold text-foreground-subtle bg-black/5 px-1.5 py-0.5 rounded border border-black/10 whitespace-nowrap">
+                        {player.overallMmr.toLocaleString()} <span className="text-[9px] text-muted-strong font-normal">MMR</span>
                       </div>
                       <div
                         className={`mt-1 inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${tierStyle.bg} ${tierStyle.color} ${tierStyle.border}`}

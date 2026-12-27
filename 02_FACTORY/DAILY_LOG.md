@@ -1,5 +1,49 @@
 ## 📅 2026-12-28（日）
 
+### 🛠️ 【横断】P1・P3・P0 一括対応（認証整合・RLS本番全量実測・ナレッジ0件化・本番ブラウザ検証）
+
+- **背景**: プロジェクト全体の優先課題分析に基づき、P1（認証残骸・Bot矛盾・RLS棚卸し・TODO衛生）、P3（週次最適化結果実測・リンク切れ修復・概念ノート新設）、P0（本番ブラウザ検証・長尺VOD実データ計測）を一括実施。
+- **変更ファイル一覧**:
+  1. [`05_PILOT/src/proxy.ts`](file:///d:/my_work/05_PILOT/src/proxy.ts): `/tools/` 配下0件を機械確認の上、不要な `/tools/*` 認証除外（分岐・`matcher`）を撤去。
+  2. [`03_SYSTEMS/ktm_bot/src/handlers/buttons/adminQuickActions.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/adminQuickActions.js) / [`modals.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/modals.js): A案採用により、Portal `proxy.ts` と矛盾していた旧Discord管理ボタン/モーダル（勝敗修正・MMR調整・MMR初期化）の死んだ `/api/admin/*` 呼び出しを撤去し、Portal `/ktm-admin` 案内へ統一。
+  3. [`04_PORTAL/src/app/api/admin/riot-sync/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/admin/riot-sync/route.ts): 外部呼び出し元ゼロを確認の上、到達不能な `verifyBotSecretStrict` フォールバックを削除。
+  4. [`01_INTEL/concepts/wave_freeze.md`](file:///d:/my_work/01_INTEL/concepts/wave_freeze.md)（新規作成） ＆ [`01_INTEL/NEXUS_INDEX.md`](file:///d:/my_work/01_INTEL/NEXUS_INDEX.md) / [`02_FACTORY/01_DRAFTS/INDEX.md`](file:///d:/my_work/02_FACTORY/01_DRAFTS/INDEX.md) / [`01_INTEL/guides/lol_tactics_master_cheatsheet.md`](file:///d:/my_work/01_INTEL/guides/lol_tactics_master_cheatsheet.md) / [`.agent/skills/note-monetize-pipeline/SKILL.md`](file:///d:/my_work/.agent/skills/note-monetize-pipeline/SKILL.md): 知識ギャップ「ウェーブフリーズ」を概念ノート化し、リンク切れ8件を全件修復。
+  5. [`02_FACTORY/TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md) / [`TODO_ARCHIVE.md`](file:///d:/my_work/02_FACTORY/TODO_ARCHIVE.md) / 3設計書（`PORTAL_DESIGN.md` / `PILOT_DESIGN.md` / `BOT_DESIGN.md`）: 完了項目の退避と実測結果の同期。
+- **実測・検証結果**:
+  - **Supabase 本番RLS全量実測**: `public` スキーマ **60 / 60 テーブル（100%）で RLS 有効**、`anon`/`public` 書き込みポリシー **0件**。
+  - **週次最適化（`lane_guides`）本番実測**: JG 99,576字（動画ID 72本・時刻86件）、MID 21,552字（動画ID 40本・時刻14件）を含む全6レーンで章立て維持・旧仕様ワード0件を合格確認。
+  - **ナレッジLinter**: リンク切れ **0件**（8→0）、Frontmatter未付与 **0件**、知識ギャップ **0件**。
+  - **型チェック＆単体テスト**: `04_PORTAL` **258 / 258**、`05_PILOT` **382 / 382**、`ktm_bot` **23 / 23** すべてパス。
+  - **長尺VOD実データ計測**: `personal_knowledge.id = 44107`（4時間02分35秒・96,340字・632セグメント）で30分×9チャンク（各9,366〜12,662字、上限24,000字以内）・Budget Cap 4チャンク分割整合を確認。
+  - **本番ポータルブラウザ検証（1280px / 375px）**: ページ全体横はみ出し0件・5xx 0件を確認。同時に新規改善点3件（①全画面での `[supabaseAdmin]` クライアント側 `console.error` 出力、②`/festival/pick` スマホ375pxで左上「戻る」ボタンとサブナビ「チーム分け」重なり、③`/leaderboard` PC1280pxのレーン別勝率表で右端「総合」列見切れ）を検出。
+- **再利用可能な3行ナレッジ**:
+  - Supabase のRLS棚卸しはマイグレーションの静的grepだけだと初期作成や動的DOブロックを見落とすため、本番 `pg_tables` ＋ `pg_policies` の直接クエリが最も確実。
+  - BotからPortalの `/api/admin/*` を叩く旧ハンドラが残っていると `proxy.ts` との認証矛盾の温床になるため、Portal管理画面へ一本化した機能は案内メッセージへ縮退すると安全。
+  - 本番ブラウザ自動検証（1280px / 375px）を回すと、単体テストでは見えない「クライアントバンドルへのサーバー専用モジュール混入警告」や「スマホ固定ボタンの重なり」を即座に発見できる。
+- `[要検証]`:
+  - 今回ブラウザ検証で検出した3点（`[supabaseAdmin]` クライアント混入警告・`/festival/pick` スマホ戻るボタン重なり・`/leaderboard` PCレーン別勝率表幅）の修正。
+  - 次回 LoL プレイ時の自作オーバーレイ（`/overlay`）実機確認（`127.0.0.1:2999` 接続・透過・1行ミッション）。
+
+### 🛡️ 【KTM Phase 1】足腰強化・未決解消（Supabase RLS実測 ＆ Bot監査ログ修正・CI強化）
+
+- **背景**: KTMブラッシュアップ4フェーズ計画の第1弾として、後続改修（中初級定着・UI磨き込み・新体験）の土台固めを実施。
+- **調査・実測結果**:
+  - 本番 Supabase（`bhohvjlksezkyujroiow`）全60テーブルを `pg_tables` / `pg_policies` / `get_advisors(security)` で実測：**RLS無効 0件・`anon` 書き込み許可 0件・ERROR 0件**（公開SELECT 22テーブル、`service_role` 専用 37テーブル）。
+  - Bot 管理者クイック操作（`adminQuickActions.js` / `modals.js`）は Portal 管理画面への一本化ガードへ移行済みを確認。
+- **変更ファイル一覧**:
+  1. [`03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js): 都度募集の参加・辞退・見学トグル時に未呼出だった `recordRecruitmentActivity` を `ctx.waitUntil(...)` で呼び出すよう修正。
+  2. [`03_SYSTEMS/ktm_bot/src/handlers/buttons/adminQuickActions.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/adminQuickActions.js): 先行ハンドラ（`portalBasics.js`）で処理済みの到達不能 `portal_*` 4分岐および未使用 import を削除。
+  3. [`03_SYSTEMS/ktm_bot/src/config.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/config.js): 参照ゼロの廃止済み `GAS_URL` を削除。
+  4. [`03_SYSTEMS/ktm_bot/scripts/dry_run_recruitment_status.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/scripts/dry_run_recruitment_status.mjs): 現行のレーン表記（`MID/TOP`）に合わせてアサーションを修復。
+  5. [`.github/workflows/ci.yml`](file:///d:/my_work/.github/workflows/ci.yml): `bot-syntax` ジョブに `node --test tests/bot_bugfixes.test.mjs` と `npm run dryrun:recruitment` を追加。
+  6. 設計書同期: [`02_FACTORY/KTM_DESIGN.md`](file:///d:/my_work/02_FACTORY/KTM_DESIGN.md)・[`03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md`](file:///d:/my_work/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md) を更新。
+- **検証結果**:
+  - `node --check` 通過、`node --test tests/bot_bugfixes.test.mjs` **23 / 23 パス**、`npm run dryrun:recruitment` **全ケース通過（exit 0）**。
+- **再利用可能な3行ナレッジ**:
+  - `dry_run_recruitment_status.mjs` のような重要ドライランが CI に未組込だと、表記仕様変更時のテスト追従漏れが放置される。CI に組み込んで初めて回帰防止として機能する。
+  - `recruitCard.js` のように `auditAction` 変数の代入だけ書いて呼び出しを忘れるバグは構文チェックでは検知できないため、編集後は呼び出し経路まで目視・テストで確認すること。
+- `[要検証]`: なし（Phase 2：中初級定着・人数不足週の代替メニュー設計へ移行）。
+
 ### 🛠️ 【ルール ＆ TODO整理】UIルールへの改行・インフラ防衛反映 ＆ TODO最新化
 
 - **変更内容**:

@@ -28,11 +28,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(link);
   }
 
-  // 静的ツールは認証不要で即座に利用可能
-  if (nextUrl.pathname.startsWith('/tools/')) {
-    return NextResponse.next();
-  }
-
   // SPEC 50: 前日解析ダイジェストAPIはルート側で制御する
   // （保存済みのみシークレットなしで返却、未生成時の生成トリガーは x-digest-secret 照合必須）
   if (nextUrl.pathname === '/api/digest') {
@@ -109,6 +104,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // ログイン画面とその API、静的ファイル・PWA のアイコン/マニフェストは除外する
   matcher: [
-    '/((?!login|tools/|api/auth/|_next/static|_next/image|favicon\\.ico|icon\\.png|icons/|manifest\\.webmanifest|robots\\.txt).*)',
+    '/((?!login|api/auth/|_next/static|_next/image|favicon\\.ico|icon\\.png|icons/|manifest\\.webmanifest|robots\\.txt).*)',
   ],
 };

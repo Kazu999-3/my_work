@@ -2,19 +2,15 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { fetchPuuidByRiotId, fetchChampionMasteryByPuuid, fetchRiotIdByPuuid, fetchLeagueByPuuid } from '../../../../lib/riot';
 import { verifyAdminSession } from '../../../../lib/adminAuth';
-import { verifyBotSecretStrict } from '../../../../lib/botAuth';
 import { higherRank, rankScore } from '../../../../lib/mmr';
 import { updateMemberDiscordRankRole } from '../../../../lib/discordRoleSync';
 
 export async function POST(request: Request) {
   try {
-  // ===== 管理者セッション または Bot Secret 確認 =====
+  // ===== 管理者セッション確認（proxy.ts の /api/admin/* ゲートと整合） =====
   const authResult = await verifyAdminSession(request);
   if (!authResult.ok) {
-    const botAuth = verifyBotSecretStrict(request);
-    if (!botAuth.ok) {
-      return NextResponse.json({ error: authResult.error }, { status: 401 });
-    }
+    return NextResponse.json({ error: authResult.error }, { status: 401 });
   }
   // =================================
     const apiKey = process.env.RIOT_API_KEY;

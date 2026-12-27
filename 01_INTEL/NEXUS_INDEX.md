@@ -45,6 +45,7 @@
 - **[オブジェクト管理論（ドラゴン・ヘラルド・バロンの視界セットアップと主導権）](file:///D:/my_work/01_INTEL/concepts/objective_control.md)**
 - **[スプリットプッシュ戦術論（サイドレーン単独進行・1v1優位・マップ牽引）](file:///D:/my_work/01_INTEL/concepts/split_push.md)**
 - **[スロープッシュ戦術論（ビッグウェーブ構築・ダイブプレッシャー・安全なリコール）](file:///D:/my_work/01_INTEL/concepts/slow_push.md)**
+- **[ウェーブフリーズ戦術論（ミニオン固定・ゾーニング・敵JGへの無力化）](file:///d:/my_work/01_INTEL/concepts/wave_freeze.md)**
 - **[レーンプライオリティ論（先手合流権・プッシュ主導権・JG支援）](file:///D:/my_work/01_INTEL/concepts/lane_priority.md)**
 - **[ディープワード戦術論（敵JG深部視界・ルート早期察知・ガンク無力化）](file:///D:/my_work/01_INTEL/concepts/deep_ward.md)**
 - **[JG意思決定ツリー ＆ ダウンテンポ哲学（天狐ハク監修・4択ツリーとガンク3条件）](file:///D:/my_work/01_INTEL/concepts/jg_macro_decision_tree.md)**
@@ -59,7 +60,7 @@
 - **[システム全体依存関係マップ ＆ ナレッジグラフ (SYSTEM_DEPENDENCY_GRAPH.md)](file:///d:/my_work/01_INTEL/SYSTEM_DEPENDENCY_GRAPH.md)**: UI・API・DBテーブル・Bot・定期タスクの双方向依存関係と逆引きインパクトチェッカー。
 - **[世界水準デザインリソース ＆ メディア自動化ツールボックス (DESIGN_AND_MEDIA_TOOLBOX.md)](file:///d:/my_work/01_INTEL/DESIGN_AND_MEDIA_TOOLBOX.md)**: Web/UI最高峰デザイン集、Marpスライド生成、Remotion動画自動化、MarkItDown変換ツールの総合ガイド。
 - **[帝国オートメーション全体構成図 (AUTOMATION_MAP.md)](file:///d:/my_work/02_FACTORY/AUTOMATION_MAP.md)**: 全自動パイプライン・常駐デーモン・DB連携マップ。
-- **[総合システムデザイン](file:///d:/my_work/SYSTEM_DESIGN_BY_FUNCTION.md)**: Sovereign OS の全体の機能・設計書。
+- **[3大詳細設計書]**: [PORTAL_DESIGN.md](file:///d:/my_work/04_PORTAL/docs/PORTAL_DESIGN.md) / [PILOT_DESIGN.md](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md) / [BOT_DESIGN.md](file:///d:/my_work/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md)
 - **[プロジェクト憲法 (ANTIGRAVITY.md)](file:///d:/my_work/ANTIGRAVITY.md)**: プロジェクトの開発・運営憲法（ルール）。
 - **[KRチャレンジャーの頭脳：LoLの教科書 (kr_challenger_textbook.md)](file:///d:/my_work/01_INTEL/_LOL/tactics/kr_challenger_textbook.md)**:
   - 韓国チャレンジャー1000LP（天狐ハク）監修。全レーン対応の統合マクロ、JGルート12選、ガンク優先度判定、視界奪還3手法、ミッド攻略、思考ドリル80問を網羅した最高峰バイブル。
@@ -93,13 +94,13 @@
 
 - **[01_DRAFTS (作成中の下書き)](file:///d:/my_work/02_FACTORY/01_DRAFTS/)**
 - **[note記事ストック マスター目次 (全224本)](file:///d:/my_work/02_FACTORY/_LOL/note_stocks/INDEX.md)**: 62チャンピオン・224本の即時執筆可能な記事ネタストック。
-  - **[sns/](file:///d:/my_work/02_FACTORY/01_DRAFTS/sns/)**: 宣伝用 X（Twitter）スレッドの下書き（全187件の一覧は [`sns/INDEX.md`](file:///d:/my_work/02_FACTORY/01_DRAFTS/sns/INDEX.md)）。
+  - ※ 旧 `01_DRAFTS/sns/`（Xスレッド一時下書き）は整理済み。現行のXスレッド・販促ドラフトは [`02_FACTORY/PROMO/INDEX.md`](file:///d:/my_work/02_FACTORY/PROMO/INDEX.md) へ一本化。
   - ※ note 記事のドラフトは `02_FACTORY/note_drafts/` に保管（`.gitignore`対象のためリポジトリには含まれません）。公開管理・成績記録はポータルの `/admin/analytics` と `note_articles` テーブル側で行います。
 - ※ 旧 `02_PUBLISHED/`（投稿完了アーカイブ）は現存しません。公開済み記事の管理はポータルの `/admin/analytics` に一本化済みです。
 - **[STRATEGY_ASSETS (戦略アセット)](file:///d:/my_work/02_FACTORY/STRATEGY_ASSETS/INDEX.md)**: リサーチとSNS販促素材の索引。
 - **[PROMO (販促ドラフト)](file:///d:/my_work/02_FACTORY/PROMO/)**: `THREADS/`（Xスレッド自動生成分）・`SOCIAL/`・`FUNNELS/`。個別ファイルは生成物のため索引には列挙しない。
 - **[03_ASSETS (定常アセット・ナレッジ)](file:///d:/my_work/02_FACTORY/03_ASSETS/)**
-  - **[転職管理トラッカー (career_tracker)](file:///d:/my_work/02_FACTORY/career_tracker/index.html)**: 単一HTML・LocalStorage完結型の選考・応募進捗管理ツール（[憲法](file:///d:/my_work/02_FACTORY/career_tracker/ANTIGRAVITY.md)）。
+  - ※ 旧 `career_tracker`（ローカルHTML版）は整理済み。
   - **[アフィリエイト知識 (affiliate_knowledge.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/affiliate_knowledge.md)**: ASPや案件ごとの提携情報・攻略法。
   - **[アフィリエイトリンク集 (affiliate_links.json)](file:///d:/my_work/02_FACTORY/03_ASSETS/affiliate_links.json)**: すぐにコピペで使える計測リンク一覧。
   - **[note執筆プロトコル (forge_note_protocol.md)](file:///d:/my_work/02_FACTORY/03_ASSETS/forge_note_protocol.md)**: 売れる記事構成・トーン＆マナーの強制仕様。

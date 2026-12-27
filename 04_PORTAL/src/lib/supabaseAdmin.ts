@@ -17,10 +17,12 @@ const serviceKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   '';
 
+const isServer = typeof window === 'undefined';
+
 // 安全策: サービスロールキーが未設定のままだと anon キーにフォールバックし、
 // ktm_players のRLS導入後に「原因不明で全書き込みが失敗」する事故になる。
-// 起動時（モジュール読み込み時）にサーバーログへ明確な警告を出して気付けるようにする。
-if (!process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_KEY) {
+// サーバー起動時のみ明確な警告を出す（クライアント側バンドルに間接混入した際の誤警告を防止）。
+if (isServer && !process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_KEY) {
   console.error(
     '[supabaseAdmin] ⚠️ SUPABASE_SERVICE_ROLE_KEY が未設定です。anonキーにフォールバックするため、' +
     'ktm_players のRLS適用後はサーバー側のMMR/ランク/名簿の書き込みがすべて失敗します。' +
@@ -28,7 +30,7 @@ if (!process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_KEY) {
   );
 }
 
-export const supabaseAdmin = (supabaseUrl && serviceKey)
+export const supabaseAdmin = (isServer && supabaseUrl && serviceKey)
   ? createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false },
       global: {

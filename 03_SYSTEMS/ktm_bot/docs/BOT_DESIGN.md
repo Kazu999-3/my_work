@@ -613,10 +613,17 @@ sequenceDiagram
     - 詳細Modal・編集Modal・`/recruit` スマート入力のモード/時刻テキストは表記ゆれを正規化する（未知モードは従来どおりノーマル、編集時は既存モード維持）。保存値・API契約は不変。
     - ポータルトップに「いま募集中」一覧を表示する（`recruitments` 台帳の `open` かつ定期カスタム以外、開始予定+3時間経過は除外。参加はDiscordカードへリンク）。詳細は PORTAL_DESIGN「いま募集中リスト」。
 
-16. **中初級定着策: lowbandPoll有効化（確定）／人数不足週の代替メニューは保留（2026-12-27 AI会議室、本人「1と2を進める」。代替メニューは同日本人「もっと練る必要がある」で保留）**
+16. **中初級定着策: lowbandPoll有効化 ＆ 人数不足週（5〜9名）の代替メニュー公式化（2026-12-27 施策1確定 ／ 2026-12-28 施策2確定）**
     - 背景: 初参加中初級の28日再参加は85%で定着自体は良好だが、直近12週で4週が0試合、新規流入が細り、中堅の静かな離脱が進んでいる（測定: `~/workspace/goals/ktm/files/chukyuu-retention-measurement-2026-12-27.md`）。順番は「開催安定 → 中堅離脱防止 → 新規」。
-    - **施策1（確定）lowbandPoll有効化**: `CONFIG.LOWBAND_CHAT_CHANNEL_ID` に初中級チャット「🌱中初級カスタム相談」（🎮募集カテゴリ、実物確認済み）`1486310115110912060` を設定する。投稿は既存連動のまま毎週水曜12:00の定期募集投稿時（`postWeeklyRecruitment` → `ensureAndSyncLowbandPollOnWeeklyRecruit`）で、有効な未確定アンケート、または未来の確定日が残っていれば新規投稿しない。候補日は直近の土曜から3週分（各21:00）、目標8名（6〜7名でも運営判断でGO可と文面に明記済み）。初回投稿時は案内文（要望受付込み）も自動で先に投稿される。確定済み仮押さえ日が今週の土曜と一致すれば、水曜に一斉参加ボタン付きリマインドを送る（冪等）。文面は2026-12-27本人承認済み（「いい感じ」）で現行実装のまま。
-    - **施策2（保留）人数不足週の代替メニュー公式化**: 「土曜21時に行けば必ず誰かと遊べる」状態を作るため、6〜9人の週は中止にせず代替形式へ移行する案。2026-12-27本人判断で「人数帯ごとの形式をもっと練る必要がある。それによってそもそも可能なのかが悩まれる」ため**保留とし、実装は本番に入れない**（同日実装した分は取り除き済み）。練り直しの材料として当時の案を記録する: 19:30助っ人募集の対象を8〜9名から6〜9名へ拡大、20:00は6〜9名で判定延長・5名以下中止、20:30最終判定で8〜9名はお祭り形式（レート変動なし）・6〜7名はフレックス（5人）＋交代、募集カード本文にも明記。未確定の論点: 人数帯ごとの形式の現実性（特にお祭り形式の具体と交代運用）、5名ちょうどをフレックス確定に含めるか、土曜2ロビー同時不足時の扱い、代替開催時のMMR・コイン報酬の扱い。確定するまでは決定13／SPEC 48の現行判定（8〜9名助っ人募集・20:30最終判定、7名以下20:00中止）を維持する。
+    - **施策1（確定）lowbandPoll有効化**: `CONFIG.LOWBAND_CHAT_CHANNEL_ID` に初中級チャット「🌱中初級カスタム相談」（🎮募集カテゴリ、実物確認済み）`1486310115110912060` を設定する。投稿は既存連動のまま毎週水曜12:00の定期募集投稿時（`postWeeklyRecruitment` → `ensureAndSyncLowbandPollOnWeeklyRecruit`）で、有効な未確定アンケート、または未来の確定日が残っていれば新規投稿しない。候補日は直近の土曜から3週分（各21:00）、目標8名（6〜7名でも運営判断でGO可と文面に明記済み）。初回投稿時は案内文（要望受付込み）も自動で先に投稿される。確定済み仮押さえ日が今週の土曜と一致すれば、水曜に一斉参加ボタン付きリマインドを送る（冪等）。
+    - **施策2（確定・2026-12-28本人承認）人数不足週（5〜9名）の代替メニュー ＆ Bot自動2択投票**:
+      - 「土曜21時に行けば5人以上なら必ず遊べる」状態を作り、開催安定と離脱防止を実現する（代替開催はいずれも **MMR変動なし・公式戦外**）。
+      - **10名以上**: 従来どおり通常カスタム開催確定。
+      - **8〜9名**: 現行（SPEC 48）どおり 19:30助っ人募集 → 20:00判定延長 → 20:30最終判定。20:30でも10名未達（8〜9名）なら中止にせず、**「🎲 代替メニュー2択投票カード（🅰️ 4v4 ハウリングアビスお祭りピック / 🅱️ テーマ縛りノーマル・スイフト）」**を自動投稿する。
+      - **6〜7名**: 20:00時点で中止にせず即 **「🎲 代替メニュー2択投票カード（🅰️ 3v3 ハウリングアビスお祭りピック / 🅱️ テーマ縛りノーマル・スイフト）」**を自動投稿する（20:30時点で6〜7名に減った場合も同様）。
+      - **5名ちょうど**: 20:00（または20:30）時点で即 **「🎯 5人フルパ・テーマ縛りノーマル / スイフトプレイ」案内カード**を自動投稿する（ランク制限なし・投票不要、`/festival/pick` リンク付き）。
+      - **4名以下**: 従来どおり中止（`portal_recruit` ボタン付き）。
+      - **2択投票の実装**: DBテーブルを追加せず、Embed フィールド上のメンション一覧を正として `alt_menu_vote:aram` / `alt_menu_vote:normal` ボタンで1人1票の即時トグル・票移動（`type: 7`）を行う（`src/handlers/buttons/altMenuVote.js`）。二重投稿ガード（`CHECK_2000_DUPLICATE_PHRASES` / `final2030`）には `【代替メニュー投票】` / `【代替開催】` を含め、`resolveCheck2000CardAction` は `CANCEL` / `ALT_EVENT` のみのとき定期カードをクローズする。
 
 17. **募集入口の表示名を「メンバー募集」に統一し、入口パネルへ現在募集中リストを埋め込む（2026-12-27本人指示）**
     - 背景: 「随時募集」という名前が微妙という指摘と、ポータルトップの「いま募集中」一覧（決定15）をDiscord側でもリスト表示できないかという要望。
@@ -638,9 +645,9 @@ sequenceDiagram
 | **高** | **`/welcome` ボタンの本番反映・文言・入力仕様確認** | 実コード `getWelcomeComponents()` には Row 3 に参加登録ボタン（`onboarding_open_modal`）が実装済みだが、①Discord 本番の既設 `/welcome` パネルが最新3行構成で再投稿済みか実機確認が必要、②`getWelcomeContent()` 本文は `#自己紹介`・マイページ・`/lane` `/ign` のみを案内し Row 3 ボタンへの言及がない、③`src/services/onboardingModal.js` の `VALID_LANES` は `FILL` 許可・`ALL`/`BOT` 非許可であり、`src/utils/helpers.js`（`ALL`/`BOT` 許可）と入力仕様が食い違っている |
 | **中** | **`CRON_SECRET` のヘッダ統一とローテーション運用手順** | [`secrets-ledger.md`](../../docs/secrets-ledger.md) の通り 2026-12-08 に4か所（Portal / CF / GH / SV）の統一・旧名削除・ローテーション・HTTP 200 疎通検証は完了済み。残る論点を ①Portal 側の `Authorization: Bearer` vs `x-cron-secret` ヘッダ統一、②今後の定期ローテーション運用手順の2点に絞って確定する（`DISCORD_TOKEN` → `DISCORD_BOT_TOKEN` 移行は同台帳の通り意図的保留） |
 | **中** | **カジノ装飾 revert 理由の確認と方針決定** | 現行 `src/handlers/bet.js` はシンプルな Embed 構成であり、過去に実施されたカジノ装飾 revert の理由がコードコメント・設計書に明文化されていない（シェル禁止のため `git log` 未確認）。revert 理由を確定し、第7章「決定事項（やらないこと）」へ残すか再装飾を検討するかを判断 |
-| **中** | **Bot 管理者クイック操作（`/api/admin/*`）と Portal `src/proxy.ts` の認証矛盾** | `src/handlers/buttons/adminQuickActions.js`・`src/handlers/modals.js` は `fetchPortalAPI`（`X-Bot-Secret`）で Portal の `/api/admin/fix-match`・`/api/admin/adjust-mmr`・`/api/admin/init-mmr` を呼ぶが、Portal 側 `src/proxy.ts` は `/api/admin/*` で `X-Bot-Secret` を許可しておらず到達前に 401 遮断される構造（[`PORTAL_DESIGN.md`](../../../04_PORTAL/docs/PORTAL_DESIGN.md) 第6.2節連動）。Discord 側管理ボタンを廃止して Portal 管理画面へ一本化するか、認証経路を直すかの判断 |
-| **中** | **人数不足週の代替メニューの練り直し（決定16・保留）** | 2026-12-27本人判断で保留。人数帯ごとの形式（8〜9名お祭り形式／6〜7名フレックス＋交代／5名以下中止）の現実性を練ってから、19:30助っ人募集の対象拡大（8〜9名→6〜9名）含め確定する。確定までは実装・告知しない（当時の案は決定16に記録） |
-| **低** | **残存デッドコード・テストCI化の整理** | ①**到達不能分岐**: `src/handlers/buttons/adminQuickActions.js` L20〜24 の `portal_recruit` / `portal_stats` / `portal_lane` / `portal_ign`（`src/handlers/components.js` で先行する `handlePortalBasicsButtons` が全件処理済みのため到達不能）、②**未使用関数・未呼出監査ログ**: `src/handlers/jobs/periodicCards.js` L162 `updateRecruitment()`（非export・未呼出）、`src/handlers/buttons/recruitCard.js` の未呼出 `recordRecruitmentActivity`（`auditAction`/`auditStyle` 代入のみで都度募集の監査ログ未記録）、`src/ui/embeds.js` L402 `extractPlayersFromEmbed()`、`src/utils/supabase.js` L99 `getPlayersByNames()`、および既知残骸（`src/config.js` `GAS_URL`、`src/handlers/commands.js` `handleRolesCommand`）の撤去整理と、`npm run dryrun:recruitment` の GitHub Actions `ci.yml`（`bot-syntax`）組み込み判断 |
+| **解消** | **Bot 管理者クイック操作（`/api/admin/*`）と Portal `src/proxy.ts` の認証矛盾（2026-12-28）** | A案（Portal `/ktm-admin` へ一本化・`proxy.ts` は広げない）を採用。`adminQuickActions.js` および `modals.js` の旧管理ボタン・モーダル応答を `/ktm-admin` 案内へ統一し、死んだ `/api/admin/*` 呼び出しを撤去完了 |
+| **解消** | **人数不足週（5〜9名）の代替メニュー ＆ Bot自動2択投票（決定16・2026-12-28確定）** | 5名＝テーマ縛りフルパノーマル案内、6〜7名＝20:00即2択投票（3v3 ARAM / 縛りノーマル）、8〜9名＝19:30助っ人→20:00延長→20:30未達時に2択投票（4v4 ARAM / 縛りノーマル）、4名以下＝中止で確定・実装 |
+| **低** | **残存デッドコード整理（2026-12-28一部解消）** | **解消済み**: `adminQuickActions.js` の到達不能 `portal_*` 4分岐削除、`recruitCard.js` の `recordRecruitmentActivity` 呼出追加、`config.js` の廃止 `GAS_URL` 削除、`dry_run_recruitment_status.mjs` の現行表記追従、`ci.yml`（`bot-syntax`）へのユニットテスト23件＋ドライラン組込。**残存**: `periodicCards.js` 非export未使用関数、`embeds.js` `extractPlayersFromEmbed()`、`supabase.js` `getPlayersByNames()`、`commands.js` `handleRolesCommand` の撤去整理 |
 
 ---
 
