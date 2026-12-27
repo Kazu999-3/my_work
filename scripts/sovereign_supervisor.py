@@ -55,11 +55,27 @@ CREATE_NO_WINDOW = 0x08000000
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 
 
+MAX_LOG_BYTES = 5 * 1024 * 1024  # 5MB超過でローテーション（最大2世代保持）
+
+
+def _rotate_log_if_needed(path: Path, max_bytes: int = MAX_LOG_BYTES):
+    """ログファイルが上限サイズを超えたら .1 へローテートする（Windowsのロック時は安全にスキップ）。"""
+    try:
+        if path.exists() and path.stat().st_size >= max_bytes:
+            backup = path.with_name(path.name + ".1")
+            if backup.exists():
+                backup.unlink()
+            path.rename(backup)
+    except Exception:
+        pass
+
+
 def log(msg: str):
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{ts}] [Supervisor] {msg}"
     print(line, flush=True)
     try:
+        _rotate_log_if_needed(SUPERVISOR_LOG)
         with open(SUPERVISOR_LOG, "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except Exception:
