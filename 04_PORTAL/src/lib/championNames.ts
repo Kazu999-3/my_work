@@ -1,3 +1,11 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/championNames.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/championNames.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
+import { formatChampId } from './ddragonClient';
+
 /**
  * チャンピオン名の表記揺れ正規化（DataDragon準拠のIDに寄せる）。
  * 元々 src/app/api/coach/analyze/route.ts にだけローカル定義されていたため、
@@ -263,19 +271,19 @@ export const CHAMPION_NAME_MAP: Record<string, string> = {
   'ザイラ': 'Zyra',
 };
 
-export function normalizeChampionName(name: string): string {
+export function normalizeChampionName(name: string | null | undefined): string {
   if (!name) return '';
   const key = name.toLowerCase().trim();
+  if (!key) return '';
   if (CHAMPION_NAME_MAP[key]) return CHAMPION_NAME_MAP[key];
 
-  // 先頭を大文字、それ以降を小文字に（例: graves -> Graves）
-  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+  return formatChampId(name);
 }
 
 /** 検索タグやDB比較用に表記揺れリストを展開する */
 export function getChampionSearchVariations(name: string): string[] {
   const normalized = normalizeChampionName(name);
-  const variations = [normalized];
+  const variations = normalized ? [normalized] : [];
 
   if (normalized === 'Khazix') variations.push("Kha'Zix", "Kha Zix");
   if (normalized === 'LeeSin') variations.push("Lee Sin");

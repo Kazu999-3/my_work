@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/coachQueueHelper.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/coachQueueHelper.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 /**
  * 自動振り返り (soloq-coach) におけるキュー別の未分析試合抽出ヘルパー。
  *

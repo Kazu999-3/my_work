@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/playstyle.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/playstyle.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 export interface PlaystyleSliders {
   aggressive: number;   // 0 - 100
   farming?: number;     // 0 - 100 (CSが信頼できるデータソースの場合のみ)
@@ -13,6 +19,7 @@ export interface PlaystyleTag {
 
 export interface PlaystyleDiffs {
   goldDiff: number; // 9分時点のゴールド差平均 (例: +180)
+  sampleCount?: number; // 実測できた試合数
   xpDiff: number;   // 9分時点の経験値差平均 (例: -50)
   csDiff: number;   // 9分時点のCS差平均 (例: +2.5)
 }
@@ -43,7 +50,6 @@ export function calculatePlaystyle(matches: any[], opts?: CalculatePlaystyleOpti
     return {
       sliders: { aggressive: 50, ...(reliableCsAndFb ? { farming: 50 } : {}), supportive: 50 },
       tags: [],
-      ...(reliableCsAndFb ? { diffs: { goldDiff: 0, xpDiff: 0, csDiff: 0 } } : {}),
       lastUpdated: new Date().toISOString()
     };
   }
@@ -201,50 +207,21 @@ export function calculatePlaystyle(matches: any[], opts?: CalculatePlaystyleOpti
     });
   }
 
-  // 4. 対面スタッツ差分の推定・計算（CSが信頼できるデータソースの場合のみ。
-  //    KTMカスタム戦は実測の9分タイムラインを持たず、CS前提の推定式に頼らざるを
-  //    得なかったため、CSが取得できない場合はこの項目自体を算出しない）
+  // 4. 9分時点の対面差分（タイムラインで実測できた試合だけを平均する）
+  //    05移植時(2026-10-04): 旧版は実測が無い試合について「勝ちなら相手CSは自分の0.88倍」
+  //    「相手キルは勝ち2/負け4」と決め打ちした推定式で数字を作り、9分時点の差分として表示していた。
+  //    推定はやめ、実測が1試合も無ければ差分自体を出さない。
   let diffs: PlaystyleDiffs | undefined;
-  if (reliableCsAndFb) {
-    let totalGoldDiff = 0;
-    let totalXpDiff = 0;
-    let totalCsDiff = 0;
-    let diffsCount = 0;
-
-    matches.forEach(m => {
-      if (m.gold_diff_9 !== undefined && m.xp_diff_9 !== undefined && m.cs_diff_9 !== undefined) {
-        totalGoldDiff += Number(m.gold_diff_9) || 0;
-        totalXpDiff += Number(m.xp_diff_9) || 0;
-        totalCsDiff += Number(m.cs_diff_9) || 0;
-        diffsCount++;
-      } else {
-        // 試合全体のスタッツから 9分時点の差分を推定 (Estimation)
-        const duration = Number(m.game_duration || m.ktm_matches?.game_duration || 1800);
-        const durationMin = duration / 60;
-        if (durationMin > 0) {
-          const myCs = Number(m.cs || m.totalMinionsKilled || 0) + Number(m.neutralMinionsKilled || 0);
-          const myCsPerMin = myCs / durationMin;
-
-          // 勝敗で対面のCS/minとKDAを補正・推定
-          const oppKills = m.win ? 2 : 4;
-          const oppCsPerMin = myCsPerMin * (m.win ? 0.88 : 1.12);
-
-          const csDiffEstimated = (myCsPerMin - oppCsPerMin) * 9 * 0.85;
-          const myKdaDiff = (Number(m.kills) || 0) - (Number(m.deaths) || 0) - (oppKills - (Number(m.kills) || 0));
-
-          totalGoldDiff += csDiffEstimated * 19 + myKdaDiff * 130;
-          totalXpDiff += csDiffEstimated * 60 + myKdaDiff * 90;
-          totalCsDiff += csDiffEstimated;
-          diffsCount++;
-        }
-      }
-    });
-
+  const measured = matches.filter((m) =>
+    typeof m.gold_diff_9 === 'number' && typeof m.xp_diff_9 === 'number' && typeof m.cs_diff_9 === 'number');
+  if (reliableCsAndFb && measured.length > 0) {
+    const avg = (k: string) => measured.reduce((acc, m) => acc + Number(m[k]), 0) / measured.length;
     diffs = {
-      goldDiff: diffsCount > 0 ? Math.round(totalGoldDiff / diffsCount) : 0,
-      xpDiff: diffsCount > 0 ? Math.round(totalXpDiff / diffsCount) : 0,
-      csDiff: diffsCount > 0 ? Number((totalCsDiff / diffsCount).toFixed(1)) : 0
-    };
+      goldDiff: Math.round(avg('gold_diff_9')),
+      xpDiff: Math.round(avg('xp_diff_9')),
+      csDiff: Number(avg('cs_diff_9').toFixed(1)),
+      sampleCount: measured.length,
+    } as PlaystyleDiffs;
   }
 
   return {

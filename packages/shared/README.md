@@ -31,5 +31,6 @@
 ## 移行ロードマップ
 
 - **Wave 1（導入済み）**: `coachBuildContext.ts`, `knowledgeFreshness.ts`, `mapCoordinates.ts`, `notificationScope.ts`, `playerStyleProfile.ts`, `sessionAnalyticsCalculator.ts`, `useVisiblePolling.ts` ＋ 単体テスト2件
-- **Wave 2（次期候補）**: `championNames.ts`, `championKnowledge.ts`, `coachQueueHelper.ts`, `coachTrends.ts`, `playstyle.ts`, `ddragonClient.ts`, `riot.ts`
+- **Wave 2a（導入済み）**: `championKnowledge.ts`, `championNames.ts`, `coachQueueHelper.ts`, `ddragonClient.ts`, `playstyle.ts` ＋ 単体テスト1件（計15ファイル同期）
+- **Wave 2b（次期候補）**: `coachTrends.ts`（`matchClassification.ts` 依存整理が必要）, `riot.ts` ＋ 単体テスト1件
 - **Wave 3（原則分離 / DI検討）**: `supabaseClient.ts`, `coachSettings.ts`, `rankBenchmarks.ts`, `championFactClaims.ts`, `geminiClient.ts`, `coachPostGame.ts`

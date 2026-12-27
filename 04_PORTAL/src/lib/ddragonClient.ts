@@ -1,10 +1,16 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/ddragonClient.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/ddragonClient.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 // ⚠️ 2026-09-29: フェッチ失敗時のフォールバック。**この定数が唯一の正**とする。
 // 調査時点でコードベース内に DDragon バージョンのハードコードが7箇所あり、
 // 値が `14.1.1` / `14.24.1` / `16.15.1` の**3種類にバラけていた**（実際の最新は 16.19.1）。
 // 特に `coachPostGame.ts` の `14.1.1` は約2年前で、アイテムデータが大きく異なる。
 // 「同じものの既定値が複数ある」＝誰も実データを見ていないサインなので、
 // 新しい箇所でハードコードせず `getLatestPatch()` を使うこと。
-export const DDRAGON_FALLBACK_PATCH = "16.19.1";
+export const DDRAGON_FALLBACK_PATCH = "16.21.1";
 
 let cachedLatestPatch = DDRAGON_FALLBACK_PATCH;
 
@@ -20,14 +26,14 @@ export async function initLatestPatch() {
       }
     }
   } catch (e) {
-    console.error("Failed to fetch latest patch version", e);
+    console.warn("Failed to fetch latest patch version, using fallback", e);
   }
 }
 
 // 起動時に非同期で実行。以前はブラウザ限定のガードがあり、サーバー側(SSR/APIルート)の
 // warm instanceではgetChampIcon()等の同期関数が更新前のcachedLatestPatch(フォールバック値)
 // を参照し続けていた。initLatestPatch()はfetchのみで安全なため、環境を問わず起動時に開始する。
-initLatestPatch().catch(console.error);
+initLatestPatch().catch(() => {});
 
 // サーバー側(APIルート等)は上記の起動時フックが効かず、Zaahen/Yunara/Locke等の
 // 新チャンピオンがずっと未追加の14.24.1データのまま扱われ続けるバグがあった

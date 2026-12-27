@@ -1,5 +1,21 @@
 ## 📅 2026-12-28（日）
 
+### 🧱 【基盤リファクタ】`04_PORTAL` ⇔ `05_PILOT` 共通パッケージ化 Wave 2a（5ファイル＋テスト1件を上位互換統合）
+
+- **背景**: Wave 1 に続き、仕様差分のある純粋・外部API系ファイル群を精査し、完全上位互換で安全に統合できる5ファイル＋テスト1件を `packages/shared/src/lib/` へ昇格（累計：正本15ファイル × 2アプリ＝30ファイル同期）。
+- **変更ファイル一覧**:
+  1. [`packages/shared/src/lib/coachQueueHelper.ts`](file:///d:/my_work/packages/shared/src/lib/coachQueueHelper.ts) ＋ [`coachQueueHelper.test.ts`](file:///d:/my_work/packages/shared/src/lib/__tests__/coachQueueHelper.test.ts): Pilot 最新版（完全上位互換）へ統一。
+  2. [`packages/shared/src/lib/playstyle.ts`](file:///d:/my_work/packages/shared/src/lib/playstyle.ts): Pilot のバグ修正済み版（根拠のない9分差分推定式を廃止し実測値＋`sampleCount` のみ返す仕様）へ統一し、Portal 側の古い推定ドリフトを解消。
+  3. [`packages/shared/src/lib/ddragonClient.ts`](file:///d:/my_work/packages/shared/src/lib/ddragonClient.ts): Portal の全ヘルパー関数＋Pilot の最新フォールバックパッチ（`16.21.1`）を統合。
+  4. [`packages/shared/src/lib/championNames.ts`](file:///d:/my_work/packages/shared/src/lib/championNames.ts) ＋ [`championKnowledge.ts`](file:///d:/my_work/packages/shared/src/lib/championKnowledge.ts): Portal の日本語名辞書（`CHAMPION_NAME_MAP`）＋ Pilot の `null | undefined` 許容＆`formatChampId` フォールバックを統合。
+- **Wave 2b へ分離（見送り理由）**:
+  - `coachTrends.ts`: Pilot 版が Portal に未存在の `./matchClassification` に依存しているため、単独統合すると Portal ビルドが壊れる。
+  - `riot.ts`: 413行 vs 505行の外部APIクライアントで差分が大きいため、個別検証とセットで分離。
+- **検証結果**:
+  - `npm run check:shared`: 正本15ファイル × 2アプリ＝計30ファイル完全一致。
+  - `04_PORTAL`: `tsc` 通過、`eslint src` エラー0件、`npm test` **277 / 277 パス**、`npm run build` 成功。
+  - `05_PILOT`: `tsc` 通過、`npm test` **386 / 386 パス**、`npm run build` 成功。
+
 ### 🎯 【案4 MVP】AIコーチ × 自作オーバーレイ（Sovereign HUD）完全勝利ループ統合
 
 - **背景**: 個人ソロQ向けの最優先領域として、`05_PILOT` のAIコーチ（1試合1課題・次戦ルール・自分の悪癖Top3・対面メモ）と PyQt6 デスクトップ透過HUD（`03_SYSTEMS/v2_CORE/_LOL/overlay/`）を共通API 1本で直結し、「試合前表示 → 試合中 → 試合終了自動検知 → 自動振り返り（デス前15秒監査）＆ミッション更新」のループを貫通させた。

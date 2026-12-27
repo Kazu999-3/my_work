@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/playstyle.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/playstyle.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 export interface PlaystyleSliders {
   aggressive: number;   // 0 - 100
   farming?: number;     // 0 - 100 (CSが信頼できるデータソースの場合のみ)

@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/championKnowledge.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/championKnowledge.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 import { getChampionSearchVariations } from './championNames';
 
 // ============================================================

@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/__tests__/coachQueueHelper.test.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/__tests__/coachQueueHelper.test.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
