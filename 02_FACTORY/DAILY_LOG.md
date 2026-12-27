@@ -3,6 +3,24 @@
 
 ## 📅 2026-12-28（日）
 
+### ✂️ 【全プロジェクト横断リサーチ Step 2】04_PORTAL 不要API 6本撤去・ルート16.8MB PDF/旧文書退避・v2_CORE残骸整理
+
+- **背景**: Step 1（12.48GB削除・DAILY_LOG分割・AUTOMATION_MAP同期）に続き、裏取りで誤爆リスクゼロを確認した `04_PORTAL` 残骸API・ルート直下の肥大PDF/旧文書・`v2_CORE` 廃止資産を整理。
+- **変更・実施内容**:
+  1. **`04_PORTAL` 不要API 6本削除（計457行削減）**: `api/champions/favorite`, `api/champions/primary-roles`, `api/lol/sync-match-feedback`, `api/tasks/status`, `api/admin/health`, `api/cron/soloq-trends` および空の親ディレクトリ（`api/lol`, `api/tasks`）を削除。
+  2. **ルート直下の巨大PDF・旧メモ5本を非破壊退避**: `コピー～ LOLの教科書圧縮済み.pdf`（16.8MB）、`HANDOVER_CLAUDE.md`、`CLEANUP_AUDIT.md`、`KTM_実装検討メモ.md`、`KTM_改善バックログ.md` を `99_ARCHIVE/docs_archive/`（`.gitignore`対象）へ移動し git 追跡から分離。
+  3. **`03_SYSTEMS/v2_CORE` 残骸整理**: 廃止済みの `sovereign_sync.py` を `99_ARCHIVE/cleanup_20261228/` へ退避、空ディレクトリ `agents/`・`_MONETIZE/` を削除。
+- **残した理由（裏取り結果）**:
+  - `.github/workflows/ktm-bot-sync-oneoff.yml` は Bot パネル・説明文・突発再オープンの現役手動同期WFだったため維持。
+  - `/api/auth/discord/callback`・`/api/auth/login`（廃止明示スタブ）・`/api/mentorship/reviews`（404吸収スタブ）・`/api/coach/custom` も現役・保護用途のため維持。
+- **検証結果**:
+  - `04_PORTAL`: `npm run build` 成功（59/59ページ生成）、`npx tsc --noEmit` 通過、`npm test` **277 / 277 パス（fail 0）**。
+  - ルート: `npm run check:shared` **正本18ファイル × 2アプリ＝36ファイル一致**。
+- **再利用可能な3行ナレッジ**:
+  1. Next.js の API ルートを削除した直後は `.next/types/validator.ts` に旧ルート参照が残るため、`.next/types` を消してから `next build` → `tsc --noEmit` の順で検証する。
+  2. ワークフロー名に `oneoff` と付いていても現役の手動運用ユーティリティであることがあるため、削除前に必ず中身を1行目から裏取りする。
+  3. 退避先を `.gitignore` 済みの `99_ARCHIVE/` にすると、ローカルに原本を100%残したまま git 追跡とリポジトリ肥大だけを安全に引き算できる。
+
 ### 🧹 【全プロジェクト横断リサーチ ＆ Step 1 即効ダイエット】12.48GB 解放・DAILY_LOG 97.5% 軽量化・AUTOMATION_MAP 実態同期
 
 - **背景**: 全プロジェクト（`04_PORTAL` / `05_PILOT` / `03_SYSTEMS` / GitHub Actions 27本 / 運用基盤）を横断して改善点・引き算ポイントを実測調査し、見送り決定の固定化と最優先の Step 1（即効ダイエット）を実施。
