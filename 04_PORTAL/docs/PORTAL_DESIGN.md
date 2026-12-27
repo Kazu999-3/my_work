@@ -491,7 +491,7 @@ sequenceDiagram
 
 - `/mypage` は独立画面ではなく `/player/[自分の名前]?tab=settings` へのリダイレクト（2026-12-27にsummaryから統一）。
 - デュオ・チーム相性は独立URLではなくタブ（順位表 `?tab=synergy`／選手カルテ相性タブ）。
-- `/login` のログイン済み転送先（現行 `/ktm-admin`）を一般向けにホーム/マイページへ変えるかは未決。
+- `/login` は管理認証専用ページ（一般ユーザーには非管理者案内を表示）のため、ログイン済みデフォルト転送先は現行 `/ktm-admin` 維持（`returnTo` 指定時はそちらを優先）で確定（2026-12-28）。
 - UX指摘8件（導線一本化、表のスマホ対応、スケルトン、文字サイズ、カジノ主役整理、ガイドのステップ表示、タップ領域44px、カルテのタブ強調・単位補足）は `PORTAL_SCREENS.md` 第2.6節に設計として反映済み・未実装。設計書先行のため、実装はこの設計を正として行う。
 
 ## カスタムチーム分けの各案にNGレーンを表示（2026-12-26 本人指示）
@@ -701,3 +701,9 @@ sequenceDiagram
 - KDA未入力と0を区別する: 記録画面の空欄は `null` として保存し、K/D/Aのいずれかが未入力ならKDAボーナスとデス0特例を適用しない（格上撃破は勝利時のみ通常どおり、敗北時はKDA条件を満たさない扱い）。過去データは区別不能のため遡及しない。
 - 管理画面 `MmrInfoPanel` とガイド（`#portal-mmr`）の説明を実装に合わせる。
 - 過去全試合の再計算（Rebuild）と参加者への告知は、プッシュとは別作業として本人の判断で実施する（Rebuild前にDBバックアップ必須）。次回測定はKDA記録200試合到達時。
+
+## KTMデジタルトレカ Phase 1 MVP（2026-12-28 本人承認・管理者限定プレビュー実装）
+
+- 置き場所: `/casino?tab=cards`（`CardsTab.tsx`）。`CARDS_ADMIN_ONLY = true`（`src/lib/tradingCards.ts`）の間は、UI上で管理者以外へ非表示かつ API（`/api/cards`, `/api/cards/open-pack`, `/api/cards/fuse`）も `isAdminDiscordId` で 403 拒否する。全体公開時は同フラグを `false` に変更するのみ。
+- DB: `ktm_user_cards`（migration 154、RLS有効・`anon`/`authenticated` 権限剥奪、サーバー専用）。コイン収支は `coin_transactions`（`card_pack` / `card_fusion`）へ記録。
+- バランス: 1パック3枚＝300コイン（N 55% / R 27% / SR 12% / SSR 5% / UR 1%、Foil 10%）、錬金フュージョン＝同レア3枚＋100コインで1ランク上を確定錬成（N→R→SR→SSR→UR）。選手カードは `ktm_players` と `ktm_match_participants` の実測データから `ATK/DEF/SPD/CONDITION` を自動算出。

@@ -110,10 +110,12 @@ export async function proxy(req: NextRequest) {
     );
   }
 
-  // cronジョブ等、Cookieを持てない呼び出し元向けの抜け道（adminSession.tsのAPI版と同じ条件）
-  const cronSecret = req.headers.get('x-cron-secret') || '';
-  const expectedCronSecret = process.env.CRON_SECRET || '';
-  if (expectedCronSecret && cronSecret === expectedCronSecret) {
+  // cronジョブ等、Cookieを持てない呼び出し元向けの抜け道（Authorization: Bearer / x-cron-secret 両対応）
+  const authHeader = req.headers.get('authorization') || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const cronSecret = (req.headers.get('x-cron-secret') || bearerToken).trim();
+  const expectedCronSecret = (process.env.CRON_SECRET || '').trim();
+  if (expectedCronSecret && cronSecret && cronSecret === expectedCronSecret) {
     return NextResponse.next();
   }
 

@@ -60,10 +60,12 @@ export const ADMIN_SESSION_COOKIE = COOKIE_NAME;
 
 /** APIルート(Route Handler)内でNextRequestから検証する共通関数。adminAuth.tsのDiscord版を置き換える。 */
 export async function verifyAdminSession(req: Request): Promise<{ ok: boolean; error?: string }> {
-  // Cron等、パスワードセッションを持てない呼び出し元用の抜け道は維持
-  const cronSecret = req.headers.get('x-cron-secret') || '';
-  const expectedCronSecret = process.env.CRON_SECRET || '';
-  if (expectedCronSecret && cronSecret === expectedCronSecret) {
+  // Cron等、パスワードセッションを持てない呼び出し元用の抜け道（Authorization: Bearer / x-cron-secret 両対応）
+  const authHeader = req.headers.get('authorization') || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const cronSecret = (req.headers.get('x-cron-secret') || bearerToken).trim();
+  const expectedCronSecret = (process.env.CRON_SECRET || '').trim();
+  if (expectedCronSecret && cronSecret && cronSecret === expectedCronSecret) {
     return { ok: true };
   }
 
