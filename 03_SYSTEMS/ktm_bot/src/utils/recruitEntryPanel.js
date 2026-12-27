@@ -86,22 +86,135 @@ export function getDiscordAvatarUrl(memberOrUser) {
   return `https://cdn.discordapp.com/avatars/${userId}/${avatar}.png?size=128`;
 }
 
-export function buildRecruitPresetRows() {
+/**
+ * セレクト方式の募集作成パネル（2026-12-27 本人承認のイメージ図）。
+ * 入口パネルは公開メッセージで利用者ごとの選択状態を持てないため、
+ * 「📣 随時募集を作成」ボタン押下で本人だけに見えるこのパネルを開き、
+ * 選択状態は各コンポーネントの custom_id に埋め込んで保持する。
+ * ゴールド以下はモードではなく条件のため、ランク条件セレクトで扱う。
+ */
+export const RECRUIT_SELECT_MODES = [
+  { key: 'normal_now', label: 'ノーマル', emoji: '🎮', description: '5人' },
+  { key: 'flex', label: 'フレックス', emoji: '🏆', description: '5人・フレックスランク' },
+  { key: 'aram', label: 'ARAM', emoji: '❄️', description: '5人' },
+  { key: 'custom', label: 'カスタム', emoji: '👥', description: '10人' },
+  { key: 'five_vs_five', label: '5vs5', emoji: '⚔️', description: '10人' },
+];
+
+export const RECRUIT_SELECT_RANKS = [
+  { code: 'none', label: 'ランク条件なし（不問）', emoji: '🍀', rankCondition: '' },
+  { code: 'gold', label: 'ゴールド以下歓迎', emoji: '🌱', rankCondition: 'ゴールド以下歓迎' },
+];
+
+/** ランク条件コードを表示・保存用の条件文字列へ解決する */
+export function resolveRecruitRankCode(rankCode) {
+  return RECRUIT_SELECT_RANKS.find((r) => r.code === rankCode)?.rankCondition || '';
+}
+
+/** 開始時刻の選択肢（過ぎた定刻は除外。相対時刻は作成押下時点で解決する） */
+export function buildRecruitTimeOptions(now = new Date()) {
+  const jstNow = new Date(now.getTime() + 9 * 3600 * 1000);
+  const currentMinutes = jstNow.getUTCHours() * 60 + jstNow.getUTCMinutes();
+  const fixed = [
+    { label: '20:00', emoji: '🕗', code: '2000', minutes: 20 * 60 },
+    { label: '21:00', emoji: '🕘', code: '2100', minutes: 21 * 60 },
+    { label: '21:30', emoji: '🕤', code: '2130', minutes: 21 * 60 + 30 },
+    { label: '22:00', emoji: '🕙', code: '2200', minutes: 22 * 60 },
+    { label: '23:00', emoji: '🕚', code: '2300', minutes: 23 * 60 },
+  ].filter((t) => t.minutes > currentMinutes);
   return [
-    // フレックス・5vs5はプリセット定義を残すが入口パネルには並べない（2026-12-27 本人指示）
-    ...[['normal_now', 'normal_gold', 'aram'], ['custom', 'detail']].map((keys) => ({
-      type: 1,
-      components: keys.map((k) => {
-        const p = RECRUIT_PRESETS[k];
-        return {
-          type: 2,
-          label: p.label,
-          style: p.style,
-          custom_id: `recruit_preset:${p.key}`,
-        };
-      }),
-    })),
+    { label: '集まり次第', emoji: '🚀', code: 'asap' },
+    { label: '30分後', emoji: '⏱️', code: 'plus30' },
+    { label: '1時間後', emoji: '⏰', code: 'plus60' },
+    ...fixed.map(({ label, emoji, code }) => ({ label, emoji, code })),
   ];
+}
+
+export function buildRecruitSelectPanelPayload(state = {}, now = new Date()) {
+  const modeKey = RECRUIT_SELECT_MODES.some((m) => m.key === state.modeKey) ? state.modeKey : 'normal_now';
+  const rankCode = RECRUIT_SELECT_RANKS.some((r) => r.code === state.rankCode) ? state.rankCode : 'none';
+  const timeOptions = buildRecruitTimeOptions(now);
+  const timeCode = timeOptions.some((t) => t.code === state.timeCode) ? state.timeCode : 'asap';
+
+  const modeLabel = RECRUIT_SELECT_MODES.find((m) => m.key === modeKey).label;
+  const timeLabel = timeOptions.find((t) => t.code === timeCode).label;
+  const rankLabel = rankCode === 'gold' ? 'ゴールド以下歓迎' : 'ランク不問';
+
+  return {
+    embeds: [
+      {
+        title: '📣 随時募集を作成',
+        description: 'モードと開始時刻を選んでください。詳細はあとから編集できます。',
+        color: 0x3498db,
+        footer: { text: `選択中: ${modeLabel}・${timeLabel}・${rankLabel}` },
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            custom_id: `recruit_sel_mode:${timeCode}:${rankCode}`,
+            placeholder: 'モードを選択',
+            min_values: 1,
+            max_values: 1,
+            options: RECRUIT_SELECT_MODES.map((m) => ({
+              label: m.label,
+              value: m.key,
+              description: m.description,
+              emoji: { name: m.emoji },
+              default: m.key === modeKey,
+            })),
+          },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            custom_id: `recruit_sel_time:${modeKey}:${rankCode}`,
+            placeholder: '開始時刻を選択',
+            min_values: 1,
+            max_values: 1,
+            options: timeOptions.map((t) => ({
+              label: t.label,
+              value: t.code,
+              emoji: { name: t.emoji },
+              default: t.code === timeCode,
+            })),
+          },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            custom_id: `recruit_sel_rank:${modeKey}:${timeCode}`,
+            placeholder: 'ランク条件を選択（任意）',
+            min_values: 1,
+            max_values: 1,
+            options: RECRUIT_SELECT_RANKS.map((r) => ({
+              label: r.label,
+              value: r.code,
+              emoji: { name: r.emoji },
+              default: r.code === rankCode,
+            })),
+          },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          { type: 2, label: '募集を作成', style: 3, custom_id: `recruit_sel_create:${modeKey}:${timeCode}:${rankCode}` },
+          { type: 2, label: '⚙️ 細かく設定', style: 2, custom_id: `recruit_sel_detail:${modeKey}:${timeCode}:${rankCode}` },
+        ],
+      },
+    ],
+    flags: 64,
+  };
 }
 
 export function buildRecruitEntryPanelPayload() {
@@ -109,23 +222,23 @@ export function buildRecruitEntryPanelPayload() {
     flags: 4096, // SUPPRESS_NOTIFICATIONS: パネル再投稿時の通知音を鳴らさない
     embeds: [
       {
-        title: '🎮 募集を立てる',
+        title: '📣 随時募集を作成',
         description:
-          '下のボタンから **募集の種類と開始時刻を選ぶだけ** で募集を立てられます！\n' +
+          '下のボタンから **モードと開始時刻を選ぶだけ** で募集を立てられます！\n' +
           '細かく設定したい場合は **「⚙️ 細かく設定」** を押してください。',
         color: 0x3498db,
         footer: { text: '投稿後もカード下の「募集主メニュー」から時刻やメモを変更できます' },
       },
     ],
-    components: buildRecruitPresetRows(),
-  };
-}
-
-export function buildRecruitPresetPickerPayload() {
-  return {
-    content: '🎮 **募集の種類を選んでください**（次に開始時刻を選択します）',
-    components: buildRecruitPresetRows(),
-    flags: 64,
+    components: [
+      {
+        type: 1,
+        components: [
+          { type: 2, label: '📣 随時募集を作成', style: 3, custom_id: 'portal_recruit' },
+          { type: 2, label: RECRUIT_PRESETS.detail.label, style: RECRUIT_PRESETS.detail.style, custom_id: 'recruit_preset:detail' },
+        ],
+      },
+    ],
   };
 }
 

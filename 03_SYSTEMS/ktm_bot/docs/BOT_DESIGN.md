@@ -122,7 +122,7 @@ flowchart LR
 | | `src/utils/recruitmentLedger.js` | 募集台帳（`recruitment_participants` / `recruitment_interests`）CRUD、DB→表示行/メタデータ再構築、名簿＋試合履歴マージ取得 |
 | | `src/utils/recruitmentAudit.js` | 募集操作監査ログ（`recruitment_activity_logs`）のベストエフォート記録 |
 | | `src/utils/recruitPermission.js` | 日常運用管理者ID解決（`getAdminDiscordIds`）、`recruitments` 作成およびステータス更新（`markRecruitmentStatus`） |
-| | `src/utils/recruitEntryPanel.js` | `#募集` 末尾入口パネル・プリセット/時刻選択/詳細Modal生成、都度募集カード共通投稿（`postAdhocRecruitmentCard`） |
+| | `src/utils/recruitEntryPanel.js` | `#募集` 末尾入口パネル・セレクト方式募集作成パネル/旧プリセット・時刻選択/詳細Modal生成、都度募集カード共通投稿（`postAdhocRecruitmentCard`） |
 | | `src/utils/periodicChannelTopic.js` | 定期カスタムチャンネルトピック文言生成、10分クールダウン/429回避付き同期（`syncPeriodicChannelTopic`） |
 
 ### 1.4 デプロイ・CI・管理HTTPエンドポイント
@@ -334,9 +334,14 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
 
 | UI種別 | `custom_id` | 起点 | 動作・仕様 |
 | :--- | :--- | :--- | :--- |
-| **ボタン** | `portal_recruit` | `/welcome`・中止告知 | プリセット選択パネル（Ephemeral）を表示 |
-| **ボタン** | `recruit_preset:<key>` | `#募集` 末尾パネル等 | 入口パネルに並ぶのは `normal_now`（ノーマル5人）/ `normal_gold`（ゴールド以下歓迎5人）/ `aram`（5人）/ `custom`（カスタム10人）で、時刻選択パネルを表示。`detail` は詳細Modal（`portal_recruit_modal`）を展開。`flex`（フレックス5人）/ `five_vs_five`（5vs5・10人）のプリセット定義は残すが入口パネルには並べない（2026-12-27 本人指示でボタン撤去。フレックス・5vs5は詳細Modalのモード入力・表記ゆれ正規化で立てる。投稿済み旧パネルのボタンは定義が残るため動作する） |
-| **ボタン** | `recruit_time:<preset>:<code\|asap\|custom>` | 時刻選択パネル | `asap`（集まり次第）/ `plus30`・`plus60`（30分後・1時間後、押下時点JSTで計算）/ 未来の定刻（20:00/21:00/21:30/22:00/23:00、過ぎた時刻は非表示）で即カード投稿（2026-12-27 入力補助追加）。`custom` はプリセット初期値付きで `portal_recruit_modal` を展開 |
+| **ボタン** | `portal_recruit` | `#募集` 末尾入口パネル・`/welcome`・中止告知 | セレクト方式の募集作成パネル（Ephemeral）を表示（2026-12-27 セレクト方式へ移行。入口パネルは「📣 随時募集を作成」＋「⚙️ 細かく設定」の2ボタン） |
+| **セレクト** | `recruit_sel_mode:<timeCode>:<rankCode>` | 募集作成パネル | モード選択（ノーマル/フレックス/ARAM/カスタム/5vs5）。値はプリセットキー（`normal_now`/`flex`/`aram`/`custom`/`five_vs_five`）で、選択のたびにパネル再描画（状態は `custom_id` に保持） |
+| **セレクト** | `recruit_sel_time:<modeKey>:<rankCode>` | 募集作成パネル | 開始時刻選択（集まり次第/30分後/1時間後/20:00/21:00/21:30/22:00/23:00、過ぎた定刻は非表示）。相対時刻は「募集を作成」押下時点JSTで解決 |
+| **セレクト** | `recruit_sel_rank:<modeKey>:<timeCode>` | 募集作成パネル | ランク条件選択（不問/ゴールド以下歓迎）。ゴールド以下はモードではなく条件のため独立セレクトで扱う |
+| **ボタン** | `recruit_sel_create:<modeKey>:<timeCode>:<rankCode>` | 募集作成パネル | 選択内容で即カード投稿（初期選択ノーマル/集まり次第/不問のまま作成も可） |
+| **ボタン** | `recruit_sel_detail:<modeKey>:<timeCode>:<rankCode>` | 募集作成パネル | 選択内容を初期値にして詳細Modal（`portal_recruit_modal`）を展開 |
+| **ボタン** | `recruit_preset:<key>` | 投稿済み旧パネル等 | 旧プリセットボタン互換（入口パネルからは2026-12-27に撤去しセレクト方式へ置換。`detail` は詳細Modalを展開し、入口パネルの「⚙️ 細かく設定」でも使用。プリセット定義が残るため旧パネルのボタンは動作する） |
+| **ボタン** | `recruit_time:<preset>:<code\|asap\|custom>` | 旧時刻選択パネル | `asap`（集まり次第）/ `plus30`・`plus60`（30分後・1時間後、押下時点JSTで計算）/ 未来の定刻（20:00/21:00/21:30/22:00/23:00、過ぎた時刻は非表示）で即カード投稿（2026-12-27 入力補助追加）。`custom` はプリセット初期値付きで `portal_recruit_modal` を展開 |
 | **Modal** | `portal_recruit_modal` | `detail` / `custom` | `mode`, `time`, `max`, `rank_condition`, `memo` で `#募集` へカード投稿＋DB台帳記録。モード表記ゆれ正規化（flex→フレックス、5v5→5vs5等、未知はノーマル）、時刻短縮入力正規化（2130→21:30、21時半→21:30、今から→集まり次第）、初期値入り（2026-12-27） |
 | **ボタン** | `quick_recruit:<mode>:<max>` | 旧クイック募集 | デフォルト設定で即カード投稿 |
 | **ボタン** | `join_any:<owner>` / `toggle_spectate:<owner>` / `leave_recruit:<owner>` | 都度募集カード | 参加（二度押し離脱）・見学/補欠切替・辞退。DB台帳（`recruitment_participants`）を SSoT とし、同時押し定員超過時は作成時刻順で後着を自動ロールバック |
@@ -603,6 +608,7 @@ sequenceDiagram
     - 背景: 随時募集のモードがノーマル/カスタム/ARAMのみで、フレックスや5vs5を立てられなかった。時刻などのテキスト入力も面倒という指摘。
     - Discordモーダルはテキスト入力のみでセレクト不可のため、選択はモーダル前のプリセットボタン＋時刻ボタンで行う。プリセットに `flex`（フレックス5人）・`five_vs_five`（5vs5・10人）を追加し、時刻ボタンに「30分後」「1時間後」と定刻（20:00/21:00/21:30/22:00/23:00）を追加する。
     - ただし同日、本人が「入口パネルは外していいよ」と指示し、`flex` / `five_vs_five` のボタンは入口パネル（プリセット選択パネル含む）から撤去した。モード自体（保存値・正規化・Modal placeholder）とプリセット定義は残し、フレックス・5vs5は詳細Modalのモード入力で立てる。
+    - その後同日、モーダル外の入力方法としてセレクトメニュー方式を本人が承認した（イメージ図提示→「その感じのが良さげかも」）。入口パネル（公開メッセージ）は利用者ごとの選択状態を持てないため、入口は「📣 随時募集を作成」ボタン（`portal_recruit`）＋「⚙️ 細かく設定」ボタンとし、押下で本人だけに見えるセレクトパネルを開く。パネルはモード選択（ノーマル/フレックス/ARAM/カスタム/5vs5）・開始時刻選択（集まり次第/30分後/1時間後/20:00/21:00/21:30/22:00/23:00、過ぎた定刻は非表示）・ランク条件選択（不問/ゴールド以下歓迎。ゴールド以下はモードではなく条件のため3つ目のセレクトで扱い、従来プリセットの導線を失わない）の3セレクト＋「募集を作成」「細かく設定」ボタン。選択状態は各コンポーネントの `custom_id` に埋め込んで保持し、選択のたびにパネルを再描画する。初期選択はノーマル/集まり次第/不問で、そのまま「募集を作成」も可能。「細かく設定」は選択内容を初期値にした詳細Modalへ進む。入口パネルのプリセットボタンはこの方式に置き換えるが、`recruit_preset:` / `recruit_time:` ハンドラとプリセット定義・時刻ボタン・モーダル正規化は投稿済み旧パネル互換のため残す。
     - モード名は保存値として `フレックス` / `5vs5` を新設する。5vs5はカスタムと同じ10人扱い（バランサー導線・希望レーン状況・満員後も受付継続）、フレックスはノーマルと同じ5人扱い（希望ロール選択・満員でDB `closed`）。判定・報酬の既存区分は変えず、この2モードを既存区分へ寄せる。
     - 詳細Modal・編集Modal・`/recruit` スマート入力のモード/時刻テキストは表記ゆれを正規化する（未知モードは従来どおりノーマル、編集時は既存モード維持）。保存値・API契約は不変。
     - ポータルトップに「いま募集中」一覧を表示する（`recruitments` 台帳の `open` かつ定期カスタム以外、開始予定+3時間経過は除外。参加はDiscordカードへリンク）。詳細は PORTAL_DESIGN「いま募集中リスト」。

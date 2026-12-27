@@ -10,10 +10,12 @@ import {
 } from '../src/utils/helpers.js';
 import {
   RECRUIT_PRESETS,
-  buildRecruitPresetRows,
+  buildRecruitEntryPanelPayload,
+  buildRecruitSelectPanelPayload,
   buildRecruitTimePickerPayload,
   buildRecruitDetailModal,
   resolveRecruitTimeCode,
+  resolveRecruitRankCode,
 } from '../src/utils/recruitEntryPanel.js';
 
 test('モード表記ゆれ正規化', () => {
@@ -64,18 +66,59 @@ test('スマート入力でフレックス・5vs5', () => {
   assert.equal(parseSmartRecruitInput('', { mode: 'flex' }).mode, 'フレックス');
 });
 
-test('プリセット定義にフレックス・5vs5は残るが入口パネルには並ばない', () => {
+test('プリセット定義は残り、入口パネルはセレクト方式への入口2ボタン', () => {
   assert.equal(RECRUIT_PRESETS.flex.mode, 'フレックス');
   assert.equal(RECRUIT_PRESETS.five_vs_five.mode, '5vs5');
   assert.equal(RECRUIT_PRESETS.five_vs_five.maxCount, 10);
-  const ids = buildRecruitPresetRows().flatMap((r) => r.components.map((c) => c.custom_id));
-  assert.ok(!ids.includes('recruit_preset:flex'));
-  assert.ok(!ids.includes('recruit_preset:five_vs_five'));
-  assert.ok(ids.includes('recruit_preset:normal_now'));
-  assert.ok(ids.includes('recruit_preset:detail'));
-  for (const row of buildRecruitPresetRows()) {
-    assert.ok(row.components.length <= 5);
-  }
+  const ids = buildRecruitEntryPanelPayload().components.flatMap((r) => r.components.map((c) => c.custom_id));
+  assert.deepEqual(ids, ['portal_recruit', 'recruit_preset:detail']);
+});
+
+test('セレクト方式パネル: 3セレクト＋作成/細かく設定、初期選択と状態保持', () => {
+  // JST 19:00 = UTC 10:00（定刻は全て未来）
+  const now = new Date('2026-12-27T10:00:00Z');
+  const payload = buildRecruitSelectPanelPayload({}, now);
+  assert.equal(payload.flags, 64);
+  const [modeSel, timeSel, rankSel] = payload.components.slice(0, 3).map((r) => r.components[0]);
+  assert.deepEqual(modeSel.options.map((o) => o.value), ['normal_now', 'flex', 'aram', 'custom', 'five_vs_five']);
+  assert.deepEqual(timeSel.options.map((o) => o.value), ['asap', 'plus30', 'plus60', '2000', '2100', '2130', '2200', '2300']);
+  assert.deepEqual(rankSel.options.map((o) => o.value), ['none', 'gold']);
+  // 初期選択: ノーマル / 集まり次第 / 不問
+  assert.equal(modeSel.options.find((o) => o.default).value, 'normal_now');
+  assert.equal(timeSel.options.find((o) => o.default).value, 'asap');
+  assert.equal(rankSel.options.find((o) => o.default).value, 'none');
+  const buttons = payload.components[3].components;
+  assert.deepEqual(buttons.map((b) => b.custom_id), [
+    'recruit_sel_create:normal_now:asap:none',
+    'recruit_sel_detail:normal_now:asap:none',
+  ]);
+
+  // 選択状態は custom_id に保持され、default 表示も追随する
+  const picked = buildRecruitSelectPanelPayload({ modeKey: 'flex', timeCode: '2130', rankCode: 'gold' }, now);
+  const [m2, t2, r2] = picked.components.slice(0, 3).map((r) => r.components[0]);
+  assert.equal(m2.custom_id, 'recruit_sel_mode:2130:gold');
+  assert.equal(t2.custom_id, 'recruit_sel_time:flex:gold');
+  assert.equal(r2.custom_id, 'recruit_sel_rank:flex:2130');
+  assert.equal(m2.options.find((o) => o.default).value, 'flex');
+  assert.equal(t2.options.find((o) => o.default).value, '2130');
+  assert.equal(r2.options.find((o) => o.default).value, 'gold');
+  assert.equal(picked.components[3].components[0].custom_id, 'recruit_sel_create:flex:2130:gold');
+});
+
+test('セレクト方式パネル: 過ぎた定刻は除外され、選択中でも集まり次第へ戻る', () => {
+  // JST 21:45 = UTC 12:45
+  const now = new Date('2026-12-27T12:45:00Z');
+  const payload = buildRecruitSelectPanelPayload({ modeKey: 'custom', timeCode: '2100', rankCode: 'none' }, now);
+  const timeSel = payload.components[1].components[0];
+  assert.deepEqual(timeSel.options.map((o) => o.value), ['asap', 'plus30', 'plus60', '2200', '2300']);
+  assert.equal(timeSel.options.find((o) => o.default).value, 'asap');
+  assert.equal(payload.components[3].components[0].custom_id, 'recruit_sel_create:custom:asap:none');
+});
+
+test('ランク条件コード解決（ゴールド以下は条件として保存）', () => {
+  assert.equal(resolveRecruitRankCode('gold'), 'ゴールド以下歓迎');
+  assert.equal(resolveRecruitRankCode('none'), '');
+  assert.equal(resolveRecruitRankCode('unknown'), '');
 });
 
 test('時刻ピッカー: 相対ボタンと過ぎた定刻の除外', () => {

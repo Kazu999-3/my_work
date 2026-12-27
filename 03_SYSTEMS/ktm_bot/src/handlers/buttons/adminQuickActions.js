@@ -4,7 +4,7 @@ import { handleLaneCommand, handleStatsCommand } from '../commands.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
-import { buildRecruitPresetPickerPayload } from '../../utils/recruitEntryPanel.js';
+import { buildRecruitSelectPanelPayload } from '../../utils/recruitEntryPanel.js';
 import { fetchGuildEmojiMap } from '../../utils/guildEmojis.js';
 import { normalizeRecruitMode, defaultMaxForMode } from '../../utils/helpers.js';
 
@@ -21,7 +21,7 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
     
     if (value === 'portal_recruit') return Response.json({
       type: 4,
-      data: buildRecruitPresetPickerPayload(),
+      data: buildRecruitSelectPanelPayload(),
     });
     if (value === 'portal_stats') return handleStatsCommand(interaction, env, ctx);
     if (value === 'portal_lane') return handleLaneCommand(interaction, env, ctx);

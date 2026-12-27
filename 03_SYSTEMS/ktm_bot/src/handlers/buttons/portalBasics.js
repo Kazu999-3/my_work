@@ -6,14 +6,63 @@ import { handleStatsCommand } from '../commands.js';
 import { getPlaystyleEmbed, getPlaystyleComponents } from '../../ui/embeds.js';
 import {
   RECRUIT_PRESETS,
-  buildRecruitPresetPickerPayload,
+  buildRecruitSelectPanelPayload,
   buildRecruitTimePickerPayload,
   buildRecruitDetailModal,
   resolveRecruitTimeCode,
+  resolveRecruitRankCode,
   postAdhocRecruitmentCard,
   getDiscordAvatarUrl,
 } from '../../utils/recruitEntryPanel.js';
 import { notifyAdminError } from '../../utils/alert.js';
+
+/** 募集カードを投稿し、結果を元のパネル（Ephemeral）へ反映する。旧プリセット時刻ボタンとセレクト方式で共通 */
+function respondCreateRecruitment(interaction, env, ctx, { userId, appId, token }, { mode, maxCount, rankCondition, memo, selectedTime, actionLabel }) {
+  const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || '不明';
+  const ownerAvatarUrl = getDiscordAvatarUrl(interaction.member || interaction.user);
+
+  ctx.waitUntil((async () => {
+    const result = await postAdhocRecruitmentCard(env, {
+      userId,
+      ownerName,
+      ownerAvatarUrl,
+      mode,
+      time: selectedTime,
+      maxCount,
+      rankCondition,
+      memo,
+    });
+
+    if (!result.ok) {
+      await patchInteractionResponse(appId, token, {
+        content: `❌ **募集の投稿に失敗しました**（${result.detail}）\n※募集は作成されていません。時間をおいてもう一度お試しください。`,
+        embeds: [],
+        components: [],
+      }).catch(() => {});
+      await notifyAdminError(env, new Error(`募集カードの投稿に失敗: ${result.detail}`), {
+        action: actionLabel,
+        userId,
+      });
+      return;
+    }
+
+    const rankText = rankCondition ? ` / ${rankCondition}` : '';
+    await patchInteractionResponse(appId, token, {
+      content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${mode} / ${selectedTime} / 最大${maxCount}名${rankText}`,
+      embeds: [],
+      components: [],
+    }).catch(() => {});
+  })());
+
+  return Response.json({
+    type: 7,
+    data: {
+      content: '⌛ 募集を投稿しています...',
+      embeds: [],
+      components: [],
+    },
+  });
+}
 
 // サモナー名登録・レーン・戦績、募集/ハブ/プレイスタイル（ロール選択）
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -73,7 +122,58 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
   if (customId === 'portal_recruit') {
     return Response.json({
       type: 4,
-      data: buildRecruitPresetPickerPayload(),
+      data: buildRecruitSelectPanelPayload(),
+    });
+  }
+
+  // セレクト方式の募集作成パネル: 選択のたびに状態を custom_id へ埋め込んで再描画する
+  if (
+    customId.startsWith('recruit_sel_mode:') ||
+    customId.startsWith('recruit_sel_time:') ||
+    customId.startsWith('recruit_sel_rank:')
+  ) {
+    const [kind, a, b] = customId.split(':');
+    const value = interaction.data.values?.[0];
+    const state =
+      kind === 'recruit_sel_mode'
+        ? { modeKey: value, timeCode: a, rankCode: b }
+        : kind === 'recruit_sel_time'
+          ? { modeKey: a, timeCode: value, rankCode: b }
+          : { modeKey: a, timeCode: b, rankCode: value };
+    const { flags, ...panel } = buildRecruitSelectPanelPayload(state);
+    return Response.json({ type: 7, data: panel });
+  }
+
+  if (customId.startsWith('recruit_sel_detail:')) {
+    const [, modeKey, timeCode, rankCode] = customId.split(':');
+    const preset = RECRUIT_PRESETS[modeKey];
+    if (!preset) {
+      return Response.json({ type: 4, data: { content: '⚠️ 不明な募集モードです。', flags: 64 } });
+    }
+    return Response.json({
+      type: 9,
+      data: buildRecruitDetailModal({
+        mode: preset.mode,
+        time: resolveRecruitTimeCode(timeCode),
+        maxCount: preset.maxCount,
+        rankCondition: resolveRecruitRankCode(rankCode),
+      }),
+    });
+  }
+
+  if (customId.startsWith('recruit_sel_create:')) {
+    const [, modeKey, timeCode, rankCode] = customId.split(':');
+    const preset = RECRUIT_PRESETS[modeKey];
+    if (!preset) {
+      return Response.json({ type: 4, data: { content: '⚠️ 不明な募集モードです。', flags: 64 } });
+    }
+    return respondCreateRecruitment(interaction, env, ctx, { userId, appId, token }, {
+      mode: preset.mode,
+      maxCount: preset.maxCount,
+      rankCondition: resolveRecruitRankCode(rankCode),
+      memo: '',
+      selectedTime: resolveRecruitTimeCode(timeCode),
+      actionLabel: customId,
     });
   }
 
@@ -111,48 +211,13 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
       });
     }
 
-    const selectedTime = resolveRecruitTimeCode(timeCode);
-
-    const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || '不明';
-    const ownerAvatarUrl = getDiscordAvatarUrl(interaction.member || interaction.user);
-
-    ctx.waitUntil((async () => {
-      const result = await postAdhocRecruitmentCard(env, {
-        userId,
-        ownerName,
-        ownerAvatarUrl,
-        mode: preset.mode,
-        time: selectedTime,
-        maxCount: preset.maxCount,
-        rankCondition: preset.rankCondition,
-        memo: preset.memo,
-      });
-
-      if (!result.ok) {
-        await patchInteractionResponse(appId, token, {
-          content: `❌ **募集の投稿に失敗しました**（${result.detail}）\n※募集は作成されていません。時間をおいてもう一度お試しください。`,
-          components: [],
-        }).catch(() => {});
-        await notifyAdminError(env, new Error(`プリセット募集カードの投稿に失敗: ${result.detail}`), {
-          action: `recruit_time:${presetKey}:${timeCode}`,
-          userId,
-        });
-        return;
-      }
-
-      const rankText = preset.rankCondition ? ` / ${preset.rankCondition}` : '';
-      await patchInteractionResponse(appId, token, {
-        content: `✅ **募集を <#${CONFIG.RECRUIT_CHANNEL_ID}> に投下しました！**\n${preset.mode} / ${selectedTime} / 最大${preset.maxCount}名${rankText}`,
-        components: [],
-      }).catch(() => {});
-    })());
-
-    return Response.json({
-      type: 7,
-      data: {
-        content: '⌛ 募集を投稿しています...',
-        components: [],
-      },
+    return respondCreateRecruitment(interaction, env, ctx, { userId, appId, token }, {
+      mode: preset.mode,
+      maxCount: preset.maxCount,
+      rankCondition: preset.rankCondition,
+      memo: preset.memo,
+      selectedTime: resolveRecruitTimeCode(timeCode),
+      actionLabel: `recruit_time:${presetKey}:${timeCode}`,
     });
   }
 
