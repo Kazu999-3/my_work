@@ -20,6 +20,12 @@ import { detectAlliesTroll, detectEnemyTroll } from '@/lib/trollDetector';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+const COACH_HISTORY_COLUMNS =
+  'match_id, queue_id, win, champion, enemy_champion, role, kills, deaths, assists, kda_ratio, cs_per_min, vision_per_min, weaknesses, advice, focus, focus_achieved, death_timeline, match_classification, notes, created_at';
+
+const COACH_TRENDS_COLUMNS =
+  'queue_id, win, role, cs_per_min, vision_per_min, weaknesses, death_timeline, match_classification, timing_comparison';
+
 // 自動振り返りの履歴・傾向分析（旧ポータル /api/coach/analyze の history / trends モードの移植）。2026-10-04
 // coach_analyses は旧ポータルのcron(/api/cron/soloq-coach)が試合ごとに貯めている。
 //   { mode: 'history', summoner, limit } … DB読みだけ（LLMなし）
@@ -40,7 +46,7 @@ export async function POST(req: NextRequest) {
     if (mode === 'history') {
       const limit = Math.min(50, Math.max(1, Number(body.limit) || 20));
       const { data: rows, error } = await supabase
-        .from('coach_analyses').select('*').eq('puuid', puuid)
+        .from('coach_analyses').select(COACH_HISTORY_COLUMNS).eq('puuid', puuid)
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw error;
 
@@ -158,7 +164,7 @@ export async function POST(req: NextRequest) {
 
       const fetchNormalRows = async () => {
         const { data: normalRows, error: normalErr } = await supabase!
-          .from('coach_analyses').select('*').eq('puuid', puuid)
+          .from('coach_analyses').select(COACH_TRENDS_COLUMNS).eq('puuid', puuid)
           .in('queue_id', [400, 430, 480, 490])
           .order('created_at', { ascending: false }).limit(limit);
         if (normalErr) throw normalErr;
@@ -172,7 +178,7 @@ export async function POST(req: NextRequest) {
         analyses = await fetchNormalRows();
       } else {
         const { data: soloRows, error } = await supabase
-          .from('coach_analyses').select('*').eq('puuid', puuid)
+          .from('coach_analyses').select(COACH_TRENDS_COLUMNS).eq('puuid', puuid)
           .or('queue_id.is.null,queue_id.eq.420')
           .order('created_at', { ascending: false }).limit(limit);
         if (error) throw error;

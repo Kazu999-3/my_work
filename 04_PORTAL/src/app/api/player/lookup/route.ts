@@ -14,14 +14,27 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'id が必要です' }, { status: 400 });
     }
 
-    const { data: allPlayers, error } = await supabase.from('ktm_players').select('*');
-    if (error) throw error;
-    if (!allPlayers || allPlayers.length === 0) {
-      return NextResponse.json({ player: null });
+    // PostgREST の .or() フィルタ構文・ilike ワイルドカードを安全にエスケープ
+    const quoteFilterVal = (v: string) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+    const escapedLike = rawId.replace(/[\\%_]/g, '\\$&');
+    const exactFilters = [
+      `discord_id.eq.${quoteFilterVal(rawId)}`,
+      `name.ilike.${quoteFilterVal(escapedLike)}`,
+      `ign.ilike.${quoteFilterVal(escapedLike)}`,
+    ];
+    if (/^\d+$/.test(rawId)) {
+      exactFilters.push(`id.eq.${rawId}`);
     }
 
+    const { data: exactCandidates, error } = await supabase
+      .from('ktm_players')
+      .select('*')
+      .or(exactFilters.join(','))
+      .limit(5);
+    if (error) throw error;
+
     const targetLower = rawId.toLowerCase();
-    let player = allPlayers.find((p: any) =>
+    let player = (exactCandidates || []).find((p: any) =>
       String(p.discord_id || '').trim() === rawId ||
       String(p.name || '').trim().toLowerCase() === targetLower ||
       String(p.ign || '').trim().toLowerCase() === targetLower ||
@@ -30,7 +43,15 @@ export async function GET(req: Request) {
 
     // 部分一致フォールバック（かずき → Kazurin 等の IGN や Name 揺れ対応）
     if (!player) {
-      player = allPlayers.find((p: any) =>
+      const partialLike = `%${escapedLike}%`;
+      const { data: partialCandidates, error: partialErr } = await supabase
+        .from('ktm_players')
+        .select('*')
+        .or(`name.ilike.${quoteFilterVal(partialLike)},ign.ilike.${quoteFilterVal(partialLike)}`)
+        .limit(10);
+      if (partialErr) throw partialErr;
+
+      player = (partialCandidates || []).find((p: any) =>
         String(p.name || '').toLowerCase().includes(targetLower) ||
         String(p.ign || '').toLowerCase().includes(targetLower)
       );

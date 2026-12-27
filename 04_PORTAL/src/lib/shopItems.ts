@@ -49,17 +49,3 @@ export const SHOP_ITEM_LIST: ShopItem[] = [
 
 /** 購入処理用: id から商品を引く表 */
 export const SHOP_ITEMS: Record<string, ShopItem> = Object.fromEntries(SHOP_ITEM_LIST.map((item) => [item.id, item]));
-
-/** 撤去された旧アイテムの定価一覧（10/14 DB復旧時の自動換金用） */
-export const DEPRECATED_SHOP_ITEMS: Record<string, { name: string; price: number; icon: string }> = {
-  force_champ_pick: { name: '👑 下剋上キャラ指定権', price: 500, icon: '👑' },
-  lane_heavy_ban: { name: '🚫 特定レーン複数BAN権', price: 400, icon: '🚫' },
-  force_enemy_roles: { name: '🔀 相手ロール強制配置権', price: 500, icon: '🔀' },
-  all_offmeta_match: { name: '🤡 完全オフメタカスタム開催権', price: 400, icon: '🤡' },
-  all_random_match: { name: '🎲 キャラランダムカスタム開催権', price: 400, icon: '🎲' },
-  ultimate_bravery: { name: '🎲 全員ランダムビルド対決権', price: 300, icon: '🎲' },
-  champ_protect: { name: '🛡️ チャンピオンプロテクト権', price: 500, icon: '🛡️' },
-  ban_free: { name: '🚫 全員BAN禁止マッチ権', price: 400, icon: '🚫' },
-  side_pick: { name: '🟦 サイド選択権', price: 500, icon: '🟦' },
-  bounty_target: { name: '🎯 賞金首ターゲット指定権', price: 300, icon: '🎯' },
-};

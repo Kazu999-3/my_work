@@ -27,23 +27,14 @@ export interface CoinRankingResponse {
 
 export async function GET() {
   try {
-    // 1. ktm_players から登録・未登録・アクティブ有無問わず全プレイヤーを取得
+    // 1. ktm_players から登録・未登録・アクティブ有無問わず全プレイヤーの必要列を取得
     let allPlayers: any[] = [];
     const { data: pData, error: pErr } = await supabase
       .from('ktm_players')
-      .select('*');
+      .select('name, discord_id, highest_rank, coins, role_preferences, metadata, is_active');
 
     if (pErr) {
-      console.warn('[leaderboard/coins] select(*) failed, falling back to minimal columns:', pErr);
-      const { data: minData, error: minErr } = await supabase
-        .from('ktm_players')
-        .select('name, discord_id, highest_rank, role_preferences, metadata, is_active');
-
-      if (minErr) {
-        console.error('[leaderboard/coins] fallback query failed:', minErr);
-      } else {
-        allPlayers = minData || [];
-      }
+      console.error('[leaderboard/coins] query failed:', pErr);
     } else {
       allPlayers = pData || [];
     }

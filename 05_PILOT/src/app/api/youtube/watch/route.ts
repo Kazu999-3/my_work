@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 // 旧ポータルでは別々のAPIだったが、テーブル名と解決タスク名以外は同一なので kind で切り替える。
 // 新規登録は URL→ID の解決に yt-dlp が要るため、PCのエッジワーカーへタスクを起票して任せる。
 const KINDS = {
-  channel: { table: 'youtube_channels', task: 'resolve_youtube_channel', label: 'チャンネル' },
-  playlist: { table: 'youtube_playlists', task: 'resolve_youtube_playlist', label: 'プレイリスト' },
+  channel: { table: 'youtube_channels', task: 'resolve_youtube_channel', label: 'チャンネル', columns: 'id, name, handle, active, last_fetched_at' },
+  playlist: { table: 'youtube_playlists', task: 'resolve_youtube_playlist', label: 'プレイリスト', columns: 'id, name, url, active, last_fetched_at' },
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -26,10 +26,10 @@ export async function GET(req: NextRequest) {
     const kind = getKind(req);
     if (!kind) return NextResponse.json({ error: 'kind は channel か playlist を指定してください' }, { status: 400 });
     if (!supabase) return NextResponse.json({ error: 'Supabaseクライアントが未初期化です' }, { status: 500 });
-    const { table, task } = KINDS[kind];
+    const { table, task, columns } = KINDS[kind];
 
     const [{ data, error }, { data: tasks }] = await Promise.all([
-      supabase.from(table).select('*').order('created_at', { ascending: false }),
+      supabase.from(table).select(columns).order('created_at', { ascending: false }).limit(200),
       // 登録依頼の処理結果（失敗に気づけるよう直近分を返す）
       supabase
         .from('edge_tasks')

@@ -1,3 +1,40 @@
+## 📅 2026-12-28（日）
+
+### 🧹 【横断】コスト・Egress削減 ＆ 仕様ズレ解消（第2バッチ：2ファイル）
+
+- **背景**: 第1バッチに続き、`05_PILOT` の重量テーブル取得と `04_PORTAL` ⇔ `05_PILOT` 間の二重管理ドリフトを是正。
+- **変更ファイル一覧**:
+  1. [`05_PILOT/src/app/api/coach/reviews/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/coach/reviews/route.ts): `coach_analyses` の `.select('*')` 3箇所を `COACH_HISTORY_COLUMNS` / `COACH_TRENDS_COLUMNS` に絞り込み（特に `trends` モードから長文の `advice` / `notes` / `focus` 等を除外）。
+  2. [`04_PORTAL/src/lib/sessionAnalyticsCalculator.ts`](file:///d:/my_work/04_PORTAL/src/lib/sessionAnalyticsCalculator.ts): `05_PILOT` 側との4行差分（旧仕様 `3:30フルクリア` → `2:55フルクリア（スカトル同期）`、およびキル関与率の `Math.round()` 丸め）を同期し、両ファイルがハッシュ完全一致（`MATCH=True`）。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **250 / 250 パス**。
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **358 / 358 パス**。
+- **再利用可能な3行ナレッジ**:
+  - `coachTrends.ts`（`computeTrendAggregates`）のように動的にプロパティ（`timing_comparison` 等）を参照するヘルパーがある場合、呼び出し元のクエリ列を絞る前にヘルパー側も必ず全行確認して参照列を漏らさないこと。
+- `[要検証]`: なし（両アプリ全テスト通過）。
+
+### 🧹 【横断】コスト・Egress削減 ＆ Slop除去（第1バッチ：6ファイル）
+
+- **背景**: Theo氏（`@theo`）のコードベース改善プロンプト集を参考に、`04_PORTAL`・`05_PILOT`・`ktm_bot` に対して「#7 コスト＆アプリ高速化（`.select('*')` 86箇所・全件取得）」および「#6 Slop監査（重複25ファイル・`@deprecated` 残骸・肥大化ファイル）」の非破壊監査を実施。その第1バッチとして低リスク・高効果な6ファイルを修正した。
+- **変更ファイル一覧**:
+  1. [`04_PORTAL/src/app/api/player/lookup/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/player/lookup/route.ts): `ktm_players` 全件 `.select('*')` を廃止し、PostgREST `.or()` による完全一致（`.limit(5)`）→ 部分一致フォールバック（`.limit(10)`）へ変更。
+  2. [`04_PORTAL/src/app/api/leaderboard/coins/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/leaderboard/coins/route.ts): `.select('*')` を必要列（`name, discord_id, highest_rank, coins, role_preferences, metadata, is_active`）に限定。
+  3. [`05_PILOT/src/app/api/youtube/watch/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/youtube/watch/route.ts): `.select('*')` を画面表示に必要な列（`id, name, handle/url, active, last_fetched_at`）＋ `.limit(200)` に限定。
+  4. [`04_PORTAL/src/lib/shopItems.ts`](file:///d:/my_work/04_PORTAL/src/lib/shopItems.ts): 参照元ゼロの `DEPRECATED_SHOP_ITEMS` を削除。
+  5. [`04_PORTAL/src/lib/riot.ts`](file:///d:/my_work/04_PORTAL/src/lib/riot.ts) / [`05_PILOT/src/lib/riot.ts`](file:///d:/my_work/05_PILOT/src/lib/riot.ts): 参照元ゼロ・Riot廃止済みの `fetchLeagueBySummonerId` を削除。
+- **検証結果**:
+  - `04_PORTAL`: `npx next typegen && npx tsc --noEmit` 通過、`npm test` **250 / 250 パス**。
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **357 / 358 パス**（失敗1件 `knowledgeDecomposeHybrid.test.ts:32` は外部AI呼び出しテストで今回変更とは無関係）。
+- **捨てた案**:
+  - `04_PORTAL` と `05_PILOT` 間の `src/lib/` 重複25ファイル（うち18ファイル差分あり）を一気に共通パッケージ化する案 → 影響範囲が広く第1バッチの安全原則に反するため、今回は参照元ゼロの `@deprecated` 削除にとどめた。
+- **再利用可能な3行ナレッジ**:
+  - `ktm_players` のようなプレイヤー台帳を `lookup` 系APIで全件 `.select('*')` すると登録増に比例して Egress が膨らむため、`.or()` と `.limit()` によるDB側絞り込みへ切り替えるのが確実。
+  - `playerCoins.ts` の `getPlayerCoins()` のように `coins` カラムと過去JSON（`role_preferences` / `metadata`）の両方を見る関数がある場合、APIの列絞り込み時に `coins` を落とさないよう呼び出し先まで確認する必要がある。
+  - `04_PORTAL` で削除済みルートがあると `.next/types/validator.ts` が古いキャッシュで `tsc --noEmit` に失敗するため、`npx next typegen` を先に回してから型チェックする。
+- `[要検証]`: 残りの高効果候補（`05_PILOT` `coach/reviews/route.ts` の `coach_analyses` `.select('*')` 絞り込み、`04_PORTAL` `admin/players/list` の列絞り込み、`04_PORTAL`⇔`05_PILOT` 間 `sessionAnalyticsCalculator.ts` 等18ファイルの差分統合）を第2バッチとして検討する。
+- `[継続ウォッチ]`: `05_PILOT` の `knowledgeDecomposeHybrid.test.ts`（外部AI依存テスト）の実行環境条件。
+- `[発信候補]`: なし（内部リファクタリング・コスト削減）。
+
 ## 📅 2026-12-25（金）
 
 ### 🧭 【運用・拡張】Google「70 of our most helpful tips and prompts of 2026」の Antigravity 側取り入れ（00:50 JST）
