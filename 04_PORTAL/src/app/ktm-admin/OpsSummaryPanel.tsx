@@ -9,7 +9,13 @@ import { Skeleton } from "../../components/Feedback";
 
 type Run = { id: number; job: string; source: string; status: string; detail: any; started_at: string; finished_at: string | null };
 type Week = { label: string; matches: number; people: number; firstTime: number; secondTime: number; joined: number };
-type Dist = { total: number; rank: { key: string; count: number }[]; lane: { key: string; count: number }[] };
+type Dist = {
+  total: number;
+  rank: { key: string; count: number }[];
+  lane: { key: string; count: number }[];
+  // レーン×ランクのクロス集計（2026-12-27追加。旧API応答では無い場合があるため任意）
+  cross?: { lane: string; counts: Record<string, number> }[];
+};
 type RecruitLog = { id: string; recruitment_type: string | null; user_name: string | null; action: string; style: string | null; created_at: string };
 type CombinedPromotionItem = { id: string; userId: string; userName: string; messageId: string | null; promotedAt: string; rejoinedWithin4Weeks: boolean; rejoinedAt: string | null };
 type Summary = {
@@ -86,6 +92,82 @@ function Bars({ items, labelOf }: { items: { key: string; count: number }[]; lab
           <span className="w-16 shrink-0 text-right font-mono text-muted-strong">{i.count}人 <span className="text-faint">{Math.round((i.count / total) * 100)}%</span></span>
         </div>
       ))}
+    </div>
+  );
+}
+
+const CROSS_RANKS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER', 'UNRANKED'];
+const CROSS_LANES = ['TOP', 'JG', 'MID', 'ADC', 'SUP'];
+
+/**
+ * レーン×ランク分布表（2026-12-27）。
+ * 「プラチナJGが少ない」のような特定ランク×レーンの薄さを見るためのクロス集計。
+ * 0人は赤系・1人は黄系で強調。表は枠内横スクロール（レーン列固定）で、ページ全体は横スクロールさせない。
+ */
+function LaneRankCrossTable({ dist }: { dist: Dist }) {
+  if (!dist.cross) return null;
+  const rowOf = (lane: string) => dist.cross!.find((r) => r.lane === lane)?.counts || {};
+  const rowTotal = (lane: string) => CROSS_RANKS.reduce((s, r) => s + (rowOf(lane)[r] || 0), 0);
+  const extraLanes = ['ALL', '未設定'].filter((lane) => rowTotal(lane) > 0);
+  const lanes = [...CROSS_LANES, ...extraLanes];
+  const colTotal = (rank: string) => lanes.reduce((s, lane) => s + (rowOf(lane)[rank] || 0), 0);
+  const cellCls = (n: number) =>
+    n === 0
+      ? 'bg-danger-100 text-danger-700 font-black'
+      : n === 1
+        ? 'bg-amber-500/15 text-amber-700 font-black'
+        : 'text-foreground';
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="text-xs font-bold text-muted-strong">レーン×ランク分布（メインレーン×最高ランク・人数）</div>
+        <span className="text-[10px] text-muted-strong">
+          <span className="inline-block px-1 rounded bg-danger-100 text-danger-700 font-black">0</span> 0人
+          <span className="inline-block px-1 rounded bg-amber-500/15 text-amber-700 font-black ml-1.5">1</span> 1人
+          <span className="ml-1.5">＝薄い組み合わせ</span>
+        </span>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-xs border-collapse">
+          <thead className="bg-black/5 text-muted-strong">
+            <tr>
+              <th className="p-1.5 text-left font-bold sticky left-0 bg-surface z-10 whitespace-nowrap">レーン＼ランク</th>
+              {CROSS_RANKS.map((r) => (
+                <th key={r} className="p-1.5 text-center font-bold whitespace-nowrap">{RANK_LABELS[r] || r}</th>
+              ))}
+              <th className="p-1.5 text-center font-bold whitespace-nowrap">合計</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {lanes.map((lane) => (
+              <tr key={lane} className={extraLanes.includes(lane) ? 'text-muted-strong' : ''}>
+                <th className="p-1.5 text-left font-black sticky left-0 bg-surface z-10 whitespace-nowrap">
+                  {lane === 'ALL' ? 'どこでも' : lane}
+                </th>
+                {CROSS_RANKS.map((r) => {
+                  const n = rowOf(lane)[r] || 0;
+                  // 主レーン5行だけ薄さを強調（どこでも/未設定は参考行）
+                  const highlight = CROSS_LANES.includes(lane);
+                  return (
+                    <td key={r} className={`p-1.5 text-center font-mono ${highlight ? cellCls(n) : 'text-muted-strong'}`}>{n}</td>
+                  );
+                })}
+                <td className="p-1.5 text-center font-mono font-black text-foreground bg-black/3">{rowTotal(lane)}</td>
+              </tr>
+            ))}
+            <tr className="bg-black/3 font-bold">
+              <th className="p-1.5 text-left sticky left-0 bg-surface z-10 whitespace-nowrap">合計</th>
+              {CROSS_RANKS.map((r) => (
+                <td key={r} className="p-1.5 text-center font-mono">{colTotal(r)}</td>
+              ))}
+              <td className="p-1.5 text-center font-mono font-black">{dist.total}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-muted-strong">
+        例: プラチナ列のJG行が0〜1人なら、その帯でJGを任せられる人が薄いという見方です。対象の切り替え（直近60日／名簿全員）は上の分布と共通です。
+      </p>
     </div>
   );
 }
@@ -425,6 +507,7 @@ export default function OpsSummaryPanel() {
                       </div>
                     </div>
                   )}
+                  {dist && dist.total > 0 && <LaneRankCrossTable dist={dist} />}
                 </section>
 
                 {/* 週ごとの詳細数字テーブル（APIは直近8週分） */}

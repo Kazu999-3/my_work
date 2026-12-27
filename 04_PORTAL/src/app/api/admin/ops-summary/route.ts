@@ -182,6 +182,17 @@ export async function GET(req: Request) {
       total: list.length,
       rank: countBy(list.map((p) => tierOf(p.highest_rank)), RANK_ORDER),
       lane: countBy(list.map((p) => laneOf(p.role_preferences)), [...LANE_ORDER, '未設定']),
+      // レーン×ランクのクロス集計（2026-12-27）。定義は上の分布と同一（メインレーン×最高ランク）。
+      // 「プラチナJGが少ない」のような特定ランク×レーンの薄さを見るため。
+      cross: [...LANE_ORDER, '未設定'].map((lane) => {
+        const counts: Record<string, number> = {};
+        for (const p of list) {
+          if (laneOf(p.role_preferences) !== lane) continue;
+          const tier = tierOf(p.highest_rank);
+          counts[tier] = (counts[tier] || 0) + 1;
+        }
+        return { lane, counts };
+      }),
     });
 
     return NextResponse.json({
