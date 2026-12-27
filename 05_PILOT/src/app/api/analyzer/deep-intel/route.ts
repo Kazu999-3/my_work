@@ -30,6 +30,8 @@ import {
   type DeathQualityMatchRecord,
 } from '@/lib/coachReviewGrounding';
 import type { VisionBreakdownMatchRecord } from '@/lib/visionTarget';
+import { winRateInterval, overallAdequacy, championAdequacy, intervalLabel } from '@/lib/diagnosisQuality';
+import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -437,6 +439,10 @@ export async function POST(request: NextRequest) {
         avgAssists: avgA,
         csPerMin,
         gamesCount: c.gamesCount,
+        wins: c.wins,
+        interval: winRateInterval(c.gamesCount, c.wins),
+        intervalLabel: intervalLabel(winRateInterval(c.gamesCount, c.wins)),
+        adequacy: championAdequacy(c.gamesCount),
         winVsLossDiffs,
       };
     });
@@ -776,8 +782,35 @@ ${benchmarkPromptBlock}
       recentMatches,
       visionBreakdownMatches,
       analysis: aiResult,
+      diagnosis: {
+        overall: winRateInterval(rawMatches.length, totalWins),
+        overallLabel: intervalLabel(winRateInterval(rawMatches.length, totalWins)),
+        adequacy: overallAdequacy(rawMatches.length),
+      },
       generatedAt: new Date().toISOString(),
     };
+
+    // SPEC 78: 再測定の比較基準としてスナップショットを保存する（失敗しても診断は返す）
+    try {
+      const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (sbUrl && sbKey) {
+        const sb = createClient(sbUrl, sbKey);
+        const { data: existing } = await sb.from('ktm_settings').select('value').eq('key', 'diagnosis_snapshots').maybeSingle();
+        const list = Array.isArray(existing?.value) ? existing.value : [];
+        list.push({
+          riotId: `${cleanName}#${cleanTag}`,
+          at: report.generatedAt,
+          games: rawMatches.length,
+          wins: totalWins,
+          avgDeaths, avgCsPerMin, avgKpPercent, avgVisionPerMin, avgKda,
+          champions: calculatedChamps.map((c) => ({ name: c.name, games: c.gamesCount, wins: c.wins })),
+        });
+        await sb.from('ktm_settings').upsert({ key: 'diagnosis_snapshots', value: list.slice(-200) });
+      }
+    } catch (e) {
+      console.warn('[deep-intel] diagnosis snapshot save skipped:', e);
+    }
 
     return NextResponse.json({ success: true, report });
   } catch (err: any) {

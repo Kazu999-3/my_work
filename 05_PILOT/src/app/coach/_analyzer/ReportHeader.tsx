@@ -43,6 +43,11 @@ export default function ReportHeader({ report, targetTier }: {
                       集計対象：直近最大100戦から取得できた {report.summoner.sampleMatchesCount}試合
                     </span>
                   )}
+                  {report.diagnosis?.overallLabel && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-subtle text-muted border border-border">
+                      {report.diagnosis.overallLabel}・{report.diagnosis.adequacy?.label}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs font-bold text-success-700 flex items-center gap-2 mt-1">
                   <span>

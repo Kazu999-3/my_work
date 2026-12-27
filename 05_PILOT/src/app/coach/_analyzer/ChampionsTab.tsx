@@ -57,6 +57,12 @@ export default function ChampionsTab({ report, selectedChampion, setSelectedCham
                     <p className="text-[11px] text-muted-strong mt-0.5">
                       勝率の分母はこの{selectedChampion.gamesCount}試合です。{selectedChampion.gamesCount < 10 ? '10試合未満のため、勝率・KDAは1試合で大きく振れる参考値として読んでください。' : 'KDAは（キル＋アシスト）÷デスです。'}
                     </p>
+                    {selectedChampion.intervalLabel && (
+                      <p className="text-[11px] text-muted-strong mt-0.5">
+                        {selectedChampion.intervalLabel}
+                        {selectedChampion.adequacy && !selectedChampion.adequacy.adequate ? `（${selectedChampion.adequacy.label}）` : ''}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3">
