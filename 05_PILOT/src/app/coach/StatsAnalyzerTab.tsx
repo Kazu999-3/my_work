@@ -254,16 +254,28 @@ export default function StatsAnalyzerTab() {
             }
 
             // 強みとボトルの抽出（実測比較の結果だけから組み立てる。定型文で埋めない）
+            // SPEC 80: SUPでは分間CSをボトルネック候補から外し、僅差は「平均並み」として断定しない
+            const roleUpper = String(report.summoner?.role || '').toUpperCase();
+            const isSupportRole = roleUpper === 'UTILITY' || roleUpper === 'SUPPORT';
             const passedItems: string[] = [];
             const failedItems: string[] = [];
-            if (gap.gaps.deathsDiff?.passed) passedItems.push('低平均デス'); else failedItems.push('平均デスの多さ');
-            if (gap.gaps.csDiff?.passed) passedItems.push('安定した分間CS'); else failedItems.push('分間CSの伸び悩み');
-            if (gap.gaps.kpDiff?.passed) passedItems.push('高いキル関与率'); else failedItems.push('キル関与率の低さ');
-            if (gap.gaps.visionDiff?.passed) passedItems.push('積極的な視界確保'); else failedItems.push('分間視界スコア');
+            const evenItems: string[] = [];
+            const classify = (diff: number | undefined, passed: boolean | undefined, threshold: number, good: string, bad: string, even: string) => {
+              if (typeof diff === 'number' && Math.abs(diff) <= threshold) { evenItems.push(even); return; }
+              if (passed) passedItems.push(good); else failedItems.push(bad);
+            };
+            classify(gap.gaps.deathsDiff?.value, gap.gaps.deathsDiff?.passed, 0.3, '低平均デス', '平均デスの多さ', '平均デスは平均並み');
+            if (!isSupportRole) {
+              classify(gap.gaps.csDiff?.value, gap.gaps.csDiff?.passed, 0.3, '安定した分間CS', '分間CSの伸び悩み', '分間CSは平均並み');
+            }
+            classify(gap.gaps.kpDiff?.value, gap.gaps.kpDiff?.passed, 2, '高いキル関与率', 'キル関与率の低さ', 'キル関与率は平均並み');
+            classify(gap.gaps.visionDiff?.value, gap.gaps.visionDiff?.passed, 0.1, '積極的な視界確保', '分間視界スコア', '分間視界スコアは平均並み');
 
             const strengthText = passedItems.length > 0
-              ? `${formatRankJa(gap.benchmark.tierName)}基準を上回る「${passedItems.join('・')}」が現在の最大の武器です。`
-              : `${formatRankJa(gap.benchmark.tierName)}平均を上回る項目はまだありません（${gap.totalCount}項目中0項目）。まずは下のボトルネックを1つずつ平均水準へ近づけましょう。`;
+              ? `${formatRankJa(gap.benchmark.tierName)}基準を上回る「${passedItems.join('・')}」が現在の最大の武器です。${evenItems.length > 0 ? `（${evenItems.join('・')}）` : ''}`
+              : evenItems.length > 0
+                ? `平均を明確に上回る項目はまだありません（${evenItems.join('・')}）。まずは下のボトルネックを1つずつ平均水準へ近づけましょう。`
+                : `${formatRankJa(gap.benchmark.tierName)}平均を上回る項目はまだありません（${gap.totalCount}項目中0項目）。まずは下のボトルネックを1つずつ平均水準へ近づけましょう。`;
 
             let bottleneckText: string;
             let nextActionText: string;
@@ -272,7 +284,9 @@ export default function StatsAnalyzerTab() {
               if (failedItems[0].includes('デス')) {
                 nextActionText = '視界のないエリアでの単独ファームを自重し、まずは平均デスを1試合あたり1回減らすことを最優先課題にしましょう。';
               } else if (failedItems[0].includes('CS')) {
-                nextActionText = '中盤のローテーション時にサイドレーンの2ウェーブを確実に回収し、分間CS 7.0+ を維持しましょう。';
+                nextActionText = isSupportRole
+                  ? 'CSはADCに譲り、視界確保とロームのタイミングを優先しましょう。'
+                  : '中盤のローテーション時にサイドレーンの2ウェーブを確実に回収し、分間CS 7.0+ を維持しましょう。';
               } else if (failedItems[0].includes('視界')) {
                 nextActionText = '毎リコールでコントロールワードを1本購入し、敵JGの侵入ルートに常時視界を置きましょう。';
               } else {
