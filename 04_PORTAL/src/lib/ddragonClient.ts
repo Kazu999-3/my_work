@@ -159,6 +159,15 @@ export function getChampSplash(champId: string): string {
 }
 
 /**
+ * チャンピオンIDから縦長ローディングアート(トレカ用)のURLを取得します
+ */
+export function getChampLoadingArt(champId: string): string {
+  if (!champId || champId === "Unknown" || champId === "未選択") return "";
+  const formattedId = formatChampId(champId);
+  return `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${formattedId}_0.jpg`;
+}
+
+/**
  * スキル画像 (Q/W/E/R) のURLを取得します
  */
 export function getSpellIcon(spellImageFull: string): string {

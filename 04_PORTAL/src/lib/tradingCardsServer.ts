@@ -56,7 +56,7 @@ export async function loadPlayerCardCatalog(): Promise<PlayerCardCatalogItem[]> 
       .limit(200),
     supabase
       .from('ktm_match_participants')
-      .select('player_name, kills, deaths, assists, damage_dealt, mmr_delta, created_at')
+      .select('player_name, champion_name, kills, deaths, assists, damage_dealt, mmr_delta, created_at')
       .order('created_at', { ascending: false })
       .limit(800),
   ]);
@@ -82,6 +82,7 @@ export async function loadPlayerCardCatalog(): Promise<PlayerCardCatalogItem[]> 
       deaths: typeof row.deaths === 'number' ? row.deaths : null,
       assists: typeof row.assists === 'number' ? row.assists : null,
       damage: typeof row.damage_dealt === 'number' ? row.damage_dealt : null,
+      championName: typeof row.champion_name === 'string' ? row.champion_name : null,
     });
     byName.set(key, list);
   }

@@ -59,6 +59,8 @@ export interface PlayerCardCatalogItem {
   condition: CardCondition;
   recentWins: number;
   recentGames: number;
+  /** 最多使用チャンピオン（トレカ背景のLoL公式アート用） */
+  signatureChamp: string | null;
 }
 
 export interface UserCardRow {
@@ -85,6 +87,7 @@ export interface MatchStatSample {
   deaths: number | null;
   assists: number | null;
   damage: number | null;
+  championName?: string | null;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -114,6 +117,7 @@ export function computePlayerCardStats(input: {
   let kdaCount = 0;
   let sumDmg = 0;
   let dmgCount = 0;
+  const champCounts = new Map<string, number>();
   for (const m of matches) {
     if (m.kills != null && m.deaths != null && m.assists != null) {
       sumK += m.kills;
@@ -124,6 +128,18 @@ export function computePlayerCardStats(input: {
     if (m.damage != null && m.damage > 0) {
       sumDmg += m.damage;
       dmgCount++;
+    }
+    const cname = typeof m.championName === 'string' ? m.championName.trim() : '';
+    if (cname && cname !== 'Unknown' && cname !== '未選択') {
+      champCounts.set(cname, (champCounts.get(cname) || 0) + 1);
+    }
+  }
+  let signatureChamp: string | null = null;
+  let maxChampCount = 0;
+  for (const [cname, cnt] of champCounts.entries()) {
+    if (cnt > maxChampCount) {
+      maxChampCount = cnt;
+      signatureChamp = cname;
     }
   }
   const avgKda = kdaCount > 0 ? Number(((sumK + sumA) / Math.max(1, sumD)).toFixed(2)) : 2.5;
@@ -167,6 +183,7 @@ export function computePlayerCardStats(input: {
     condition,
     recentWins,
     recentGames,
+    signatureChamp,
   };
 }
 

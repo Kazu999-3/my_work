@@ -16,15 +16,16 @@ test('computePlayerCardStats: 戦績からATK/DEF/SPDと好調・不調コンデ
     highestRank: 'DIAMOND',
     mmr: 1700,
     matches: [
-      { isWin: true, kills: 10, deaths: 2, assists: 8, damage: 32000 },
-      { isWin: true, kills: 8, deaths: 3, assists: 7, damage: 28000 },
-      { isWin: true, kills: 9, deaths: 1, assists: 6, damage: 30000 },
-      { isWin: true, kills: 7, deaths: 2, assists: 9, damage: 25000 },
-      { isWin: false, kills: 5, deaths: 4, assists: 5, damage: 22000 },
+      { isWin: true, kills: 10, deaths: 2, assists: 8, damage: 32000, championName: 'Ahri' },
+      { isWin: true, kills: 8, deaths: 3, assists: 7, damage: 28000, championName: 'Ahri' },
+      { isWin: true, kills: 9, deaths: 1, assists: 6, damage: 30000, championName: 'Orianna' },
+      { isWin: true, kills: 7, deaths: 2, assists: 9, damage: 25000, championName: 'Ahri' },
+      { isWin: false, kills: 5, deaths: 4, assists: 5, damage: 22000, championName: 'Syndra' },
     ],
   });
   assert.equal(hot.mainRole, 'MID');
   assert.equal(hot.condition, 'hot');
+  assert.equal(hot.signatureChamp, 'Ahri');
   assert.equal(hot.winRate, 80);
   assert.ok(hot.atk >= 70 && hot.atk <= 99);
   assert.ok(hot.def >= 70 && hot.def <= 99);

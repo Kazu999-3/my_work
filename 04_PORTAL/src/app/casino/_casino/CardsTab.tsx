@@ -5,6 +5,8 @@ import confetti from 'canvas-confetti';
 import { Search, Sparkles, RefreshCw, Flame, Minus, Snowflake, Layers } from 'lucide-react';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import { toast } from '../../../components/Toaster';
+import { ALL_METADATA_CHAMPIONS } from '../../../lib/championMetadata';
+import { getChampLoadingArt } from '../../../lib/ddragonClient';
 import {
   CARD_FUSION_COST,
   CARD_FUSION_REQUIRED_COUNT,
@@ -39,52 +41,89 @@ interface CardsApiPayload {
   error?: string;
 }
 
-const RARITY_STYLES: Record<CardRarity, { border: string; badge: string; bg: string }> = {
+// 日本語チャンピオン名 → DDragon英語ID 逆引きマップ（得意チャンプ縦長アート解決用）
+const JP_TO_CHAMP_ID: Record<string, string> = Object.fromEntries(
+  ALL_METADATA_CHAMPIONS.flatMap((c) => [
+    [c.name.toLowerCase(), c.id],
+    [c.id.toLowerCase(), c.id],
+  ])
+);
+
+function resolveSignatureArtUrl(signatureChamp?: string | null): string {
+  if (!signatureChamp) return '';
+  const clean = signatureChamp.trim();
+  const mapped = JP_TO_CHAMP_ID[clean.toLowerCase()] || clean;
+  return getChampLoadingArt(mapped);
+}
+
+const ROLE_CREST_FALLBACK: Record<string, { icon: string; gradient: string }> = {
+  TOP: { icon: '🛡️', gradient: 'from-[#10233b] via-[#1b3556] to-[#0a1428]' },
+  JG: { icon: '🌿', gradient: 'from-[#0d2824] via-[#13463d] to-[#08161a]' },
+  MID: { icon: '⚡', gradient: 'from-[#22143a] via-[#3b2063] to-[#0c1024]' },
+  ADC: { icon: '🏹', gradient: 'from-[#33141e] via-[#591e2e] to-[#0f1020]' },
+  SUP: { icon: '✨', gradient: 'from-[#0e2636] via-[#17465c] to-[#091424]' },
+  ALL: { icon: '👑', gradient: 'from-[#1a2236] via-[#2b344d] to-[#0b101d]' },
+};
+
+const RARITY_STYLES: Record<
+  CardRarity,
+  { outer: string; innerBorder: string; badge: string; glow: string; ovrColor: string }
+> = {
   N: {
-    border: 'border-stone-300 dark:border-stone-700',
-    badge: 'bg-stone-200 text-stone-800 dark:bg-stone-700 dark:text-stone-100',
-    bg: 'bg-surface',
+    outer: 'bg-gradient-to-b from-stone-400 via-stone-500 to-stone-700',
+    innerBorder: 'border-stone-300/40',
+    badge: 'bg-stone-800/90 text-stone-100 border border-stone-400/60',
+    glow: 'shadow-sm',
+    ovrColor: 'text-stone-100',
   },
   R: {
-    border: 'border-sky-400 dark:border-sky-600',
-    badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200',
-    bg: 'bg-sky-50/40 dark:bg-sky-950/20',
+    outer: 'bg-gradient-to-b from-sky-300 via-blue-500 to-indigo-700',
+    innerBorder: 'border-sky-300/60',
+    badge: 'bg-sky-950/90 text-sky-200 border border-sky-400/80',
+    glow: 'shadow-md shadow-sky-500/20',
+    ovrColor: 'text-sky-200',
   },
   SR: {
-    border: 'border-violet-400 dark:border-violet-500',
-    badge: 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200',
-    bg: 'bg-violet-50/40 dark:bg-violet-950/20',
+    outer: 'bg-gradient-to-b from-fuchsia-300 via-violet-500 to-purple-800',
+    innerBorder: 'border-violet-300/70',
+    badge: 'bg-violet-950/90 text-violet-200 border border-violet-400/80',
+    glow: 'shadow-md shadow-violet-500/30',
+    ovrColor: 'text-violet-200',
   },
   SSR: {
-    border: 'border-amber-400 dark:border-amber-500',
-    badge: 'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200',
-    bg: 'bg-amber-50/50 dark:bg-amber-950/25',
+    outer: 'bg-gradient-to-br from-[#F0E6D2] via-[#C89B3C] to-[#785A28]',
+    innerBorder: 'border-[#F0E6D2]/80',
+    badge: 'bg-gradient-to-r from-[#785A28] via-[#C89B3C] to-[#785A28] text-[#0A1428] border border-[#F0E6D2]',
+    glow: 'shadow-lg shadow-amber-500/35',
+    ovrColor: 'text-[#F0E6D2]',
   },
   UR: {
-    border: 'border-rose-400 dark:border-rose-400',
-    badge: 'bg-gradient-to-r from-amber-400 via-rose-500 to-violet-500 text-white',
-    bg: 'bg-gradient-to-br from-amber-50/70 via-rose-50/50 to-violet-50/70 dark:from-amber-950/30 dark:via-rose-950/30 dark:to-violet-950/30',
+    outer: 'bg-gradient-to-br from-amber-300 via-rose-400 via-50% to-cyan-300',
+    innerBorder: 'border-white/90',
+    badge: 'bg-gradient-to-r from-amber-300 via-rose-400 to-cyan-300 text-stone-950 border border-white',
+    glow: 'shadow-xl shadow-rose-500/40',
+    ovrColor: 'text-amber-200',
   },
 };
 
 function ConditionChip({ condition }: { condition: PlayerCardCatalogItem['condition'] }) {
   if (condition === 'hot') {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[11px] font-black text-rose-600 dark:text-rose-400 whitespace-nowrap">
-        <Flame className="w-3 h-3" /> 絶好調
+      <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-rose-300 bg-rose-950/80 border border-rose-400/50 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+        <Flame className="w-2.5 h-2.5 text-rose-400" /> 絶好調
       </span>
     );
   }
   if (condition === 'cold') {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
-        <Snowflake className="w-3 h-3" /> スランプ
+      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-300 bg-sky-950/80 border border-sky-400/40 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+        <Snowflake className="w-2.5 h-2.5 text-sky-300" /> スランプ
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-muted whitespace-nowrap">
-      <Minus className="w-3 h-3" /> 通常
+    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-stone-300 bg-stone-900/70 border border-stone-500/40 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+      <Minus className="w-2.5 h-2.5" /> 通常
     </span>
   );
 }
@@ -96,6 +135,7 @@ function PlayerCardVisual({
   stats,
   playerName,
   unowned = false,
+  revealDelayMs = 0,
 }: {
   rarity?: CardRarity;
   isFoil?: boolean;
@@ -103,76 +143,147 @@ function PlayerCardVisual({
   stats: PlayerCardCatalogItem | null;
   playerName: string;
   unowned?: boolean;
+  revealDelayMs?: number;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const style = rarity ? RARITY_STYLES[rarity] : RARITY_STYLES.N;
+  const roleKey = (stats?.mainRole || 'ALL').toUpperCase();
+  const crest = ROLE_CREST_FALLBACK[roleKey] || ROLE_CREST_FALLBACK.ALL;
+  const artUrl = !unowned && !imgFailed ? resolveSignatureArtUrl(stats?.signatureChamp) : '';
+
+  if (unowned) {
+    return (
+      <div className="aspect-[2/3] rounded-2xl p-[2px] bg-gradient-to-b from-stone-400/40 to-stone-700/40">
+        <div className="relative w-full h-full rounded-[14px] overflow-hidden bg-gradient-to-b from-[#091428] via-[#0A1E36] to-[#060D1A] border border-[#C89B3C]/25 flex flex-col items-center justify-between p-4 text-center">
+          <div className="w-full flex items-center justify-between text-[10px] font-bold text-stone-400 tracking-widest">
+            <span>{roleKey}</span>
+            <span>LOCKED</span>
+          </div>
+          <div className="space-y-2">
+            <div className="w-16 h-16 mx-auto rounded-full border border-[#C89B3C]/40 bg-[#091428]/80 flex items-center justify-center text-2xl text-[#C89B3C]/60">
+              ?
+            </div>
+            <div className="text-xs font-black text-stone-300 tracking-wider">未解放メンバー</div>
+          </div>
+          <div className="text-[10px] font-bold text-[#C89B3C]/70 tracking-wider">
+            パック開封で解放
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`rounded-2xl border p-3.5 transition-all shadow-xs flex flex-col justify-between gap-2.5 ${
-        unowned
-          ? 'border-dashed border-border bg-surface-subtle/60 opacity-65'
-          : `${style.border} ${style.bg} ${isFoil ? 'ring-1 ring-amber-400/70' : ''}`
-      }`}
+      style={revealDelayMs > 0 ? { animationDelay: `${revealDelayMs}ms` } : undefined}
+      className={`group relative aspect-[2/3] rounded-2xl p-[2.5px] transition-transform duration-200 hover:-translate-y-1 ${style.outer} ${style.glow} animate-in fade-in zoom-in-95 duration-300`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {rarity && !unowned && (
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full tracking-wider ${style.badge}`}>
-                {rarity}
+      <div
+        className={`relative w-full h-full rounded-[13.5px] overflow-hidden bg-[#091428] border ${style.innerBorder} flex flex-col justify-between`}
+      >
+        {/* LoL 公式縦長アート or Hextech ロール背景 */}
+        {artUrl ? (
+          <img
+            src={artUrl}
+            alt={stats?.signatureChamp || playerName}
+            onError={() => setImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className={`absolute inset-0 bg-gradient-to-b ${crest.gradient} flex items-center justify-center`}>
+            <div
+              className="absolute inset-0 opacity-20"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 50% 35%, rgba(200,155,60,0.45), transparent 60%), linear-gradient(135deg, rgba(200,155,60,0.12) 25%, transparent 25%, transparent 50%, rgba(200,155,60,0.12) 50%, rgba(200,155,60,0.12) 75%, transparent 75%)',
+                backgroundSize: '100% 100%, 24px 24px',
+              }}
+            />
+            <div className="w-20 h-20 rounded-full border-2 border-[#C89B3C]/50 bg-[#091428]/60 flex items-center justify-center text-4xl -mt-10 shadow-inner">
+              {crest.icon}
+            </div>
+          </div>
+        )}
+
+        {/* 下部視認性確保用 LoL ダークネイビー・グラデーション */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050B16] via-[#091428]/60 via-40% to-[#091428]/35 pointer-events-none" />
+
+        {/* ✨ FOIL / UR ホログラム光沢オーバーレイ */}
+        {(isFoil || rarity === 'UR') && (
+          <div
+            className="absolute inset-0 pointer-events-none opacity-35 mix-blend-screen"
+            style={{
+              background:
+                'linear-gradient(125deg, transparent 15%, rgba(255,255,255,0.65) 35%, rgba(245,158,11,0.45) 48%, rgba(56,189,248,0.45) 60%, transparent 80%)',
+            }}
+          />
+        )}
+
+        {/* 上部ヘッダー: 左（OVR + ロール + レアリティ） / 右（FOIL + 枚数） */}
+        <div className="relative z-10 p-2.5 flex items-start justify-between gap-1.5">
+          <div className="flex flex-col items-start gap-1 bg-[#091428]/75 backdrop-blur-xs rounded-xl px-2 py-1.5 border border-[#C89B3C]/40">
+            <div className="flex items-baseline gap-1 leading-none">
+              <span className={`text-2xl font-black tracking-tight ${style.ovrColor}`}>
+                {stats?.overall ?? 60}
               </span>
-            )}
-            {isFoil && !unowned && (
-              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 border border-amber-400/40 whitespace-nowrap">
+              <span className="text-[9px] font-black text-[#C89B3C] tracking-widest">OVR</span>
+            </div>
+            <div className="flex items-center gap-1">
+              {rarity && (
+                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md tracking-wider leading-none ${style.badge}`}>
+                  {rarity}
+                </span>
+              )}
+              <span className="text-[10px] font-black text-stone-200 tracking-wider">{roleKey}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-end gap-1">
+            {isFoil && (
+              <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-stone-950 shadow-xs tracking-wider whitespace-nowrap">
                 ✨ FOIL
               </span>
             )}
-            {unowned && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface border border-border text-muted">
-                未所持
+            {typeof quantity === 'number' && quantity > 1 && (
+              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#091428]/85 text-[#F0E6D2] border border-[#C89B3C]/60 whitespace-nowrap">
+                ×{quantity}枚
               </span>
             )}
           </div>
-          <div className="font-black text-sm text-foreground mt-1 truncate">
-            {unowned ? `??? (${stats?.mainRole || 'ALL'})` : playerName}
-          </div>
-          <div className="text-[11px] font-bold text-muted-strong flex items-center gap-2 mt-0.5">
-            <span>{stats?.mainRole || 'ALL'}</span>
-            {stats && !unowned && <ConditionChip condition={stats.condition} />}
-          </div>
         </div>
-        <div className="text-right shrink-0">
-          <div className="text-[10px] font-bold text-muted tracking-wider">OVR</div>
-          <div className="text-xl font-black text-foreground leading-none">
-            {unowned ? '--' : (stats?.overall ?? 60)}
+
+        {/* 下部プレート: 選手名・得意チャンプ・コンディション・3ステータス */}
+        <div className="relative z-10 p-2.5 pt-4 space-y-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="font-black text-base text-[#F0E6D2] leading-tight truncate drop-shadow">
+                {playerName}
+              </div>
+              {stats && <ConditionChip condition={stats.condition} />}
+            </div>
+            <div className="text-[10px] font-bold text-[#C89B3C] truncate tracking-wide">
+              {stats?.signatureChamp ? `得意: ${stats.signatureChamp}` : `${stats?.highestRank || 'KTM MEMBER'}`}
+            </div>
           </div>
-          {typeof quantity === 'number' && quantity > 1 && !unowned && (
-            <div className="text-[10px] font-black text-primary-700 dark:text-primary-300 mt-1 whitespace-nowrap">
-              ×{quantity}枚
+
+          {stats && (
+            <div className="grid grid-cols-3 gap-1 pt-1.5 border-t border-[#C89B3C]/35 text-center">
+              <div className="rounded-lg bg-[#091428]/80 border border-[#C89B3C]/30 py-1">
+                <div className="text-[9px] font-bold text-[#C89B3C] tracking-widest leading-none">ATK</div>
+                <div className="text-xs font-black text-white mt-0.5 leading-none">{stats.atk}</div>
+              </div>
+              <div className="rounded-lg bg-[#091428]/80 border border-[#C89B3C]/30 py-1">
+                <div className="text-[9px] font-bold text-[#C89B3C] tracking-widest leading-none">DEF</div>
+                <div className="text-xs font-black text-white mt-0.5 leading-none">{stats.def}</div>
+              </div>
+              <div className="rounded-lg bg-[#091428]/80 border border-[#C89B3C]/30 py-1">
+                <div className="text-[9px] font-bold text-[#C89B3C] tracking-widest leading-none">SPD</div>
+                <div className="text-xs font-black text-white mt-0.5 leading-none">{stats.spd}</div>
+              </div>
             </div>
           )}
         </div>
       </div>
-
-      {stats && !unowned ? (
-        <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-border/60 text-center">
-          <div className="rounded-lg bg-surface/80 border border-border/60 py-1">
-            <div className="text-[10px] font-bold text-muted tracking-wider">ATK</div>
-            <div className="text-xs font-black text-foreground">{stats.atk}</div>
-          </div>
-          <div className="rounded-lg bg-surface/80 border border-border/60 py-1">
-            <div className="text-[10px] font-bold text-muted tracking-wider">DEF</div>
-            <div className="text-xs font-black text-foreground">{stats.def}</div>
-          </div>
-          <div className="rounded-lg bg-surface/80 border border-border/60 py-1">
-            <div className="text-[10px] font-bold text-muted tracking-wider">SPD</div>
-            <div className="text-xs font-black text-foreground">{stats.spd}</div>
-          </div>
-        </div>
-      ) : (
-        <div className="pt-2 border-t border-border/40 text-[11px] font-bold text-muted text-center">
-          パック開封で解放
-        </div>
-      )}
     </div>
   );
 }
@@ -437,6 +548,7 @@ export default function CardsTab({
                     isFoil={card.isFoil}
                     playerName={card.playerName}
                     stats={card.stats}
+                    revealDelayMs={idx * 160}
                   />
                 ))}
               </div>
@@ -480,7 +592,7 @@ export default function CardsTab({
           {lastFused && (
             <div className="pt-3 border-t border-border space-y-2">
               <div className="text-xs font-black text-foreground">⚗️ 錬金結果</div>
-              <div className="max-w-xs">
+              <div className="w-48">
                 <PlayerCardVisual
                   rarity={lastFused.rarity}
                   isFoil={lastFused.isFoil}
@@ -578,7 +690,7 @@ export default function CardsTab({
               該当する所持カードがありません。上の「パックを引く」から最初の選手カードを獲得しましょう！
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               {filteredOwnedCards.map((c) => (
                 <PlayerCardVisual
                   key={`${c.player_id}-${c.rarity}-${c.is_foil ? 1 : 0}`}
@@ -592,7 +704,7 @@ export default function CardsTab({
             </div>
           )
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {filteredCatalog.map((item) => {
               const best = ownedPlayerHighestRarity.get(item.playerId);
               return (
