@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { MENTORSHIP_FIRST_PROFILE_BONUS_COINS, COIN_UNIT } from '../lib/constants/rewards';
+import { loadActiveRecruitments } from '../lib/activeRecruitments';
 import { 
   Swords, 
   Users, 
@@ -14,12 +15,16 @@ import {
   Dices
 } from 'lucide-react';
 
+// 「いま募集中」リストを毎回最新で出すため動的レンダリング（2026-12-27）
+export const dynamic = 'force-dynamic';
+
 export const metadata = {
   title: 'KTM カスタムポータル',
   description: 'KTM LoL週末定期カスタム公式Web。マイカルテ（希望レーン登録）、チーム分けバランサー、教えて先輩掲示板。',
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const activeRecruitments = await loadActiveRecruitments();
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-4 sm:p-6 md:p-8 flex flex-col justify-between selection:bg-primary-300/40">
       <div className="max-w-5xl mx-auto w-full space-y-8">
@@ -119,6 +124,46 @@ export default function HomePage() {
             </span>
           </div>
         </section>
+
+        {/* 📣 いま募集中（Discord随時募集のライブ一覧。参加はDiscordカードから。2026-12-27） */}
+        {activeRecruitments !== null && (
+          <section className="bg-surface/95 backdrop-blur-md border border-border rounded-3xl p-6 shadow-md space-y-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-base sm:text-lg font-black text-foreground">📣 いま募集中</span>
+              <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500/15 text-success-700 dark:text-success-300 border border-success-edge whitespace-nowrap">
+                {activeRecruitments.length}件
+              </span>
+            </div>
+            {activeRecruitments.length === 0 ? (
+              <p className="text-xs sm:text-sm text-muted-strong font-medium">
+                いま募集中の募集はありません。Discordの #募集 チャンネルの「募集を立てる」ボタンから、ノーマル・フレックス・ARAM・5vs5・カスタムを立てられます。
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {activeRecruitments.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 rounded-2xl bg-surface-subtle border border-border">
+                    <span className="text-sm font-black text-foreground">{r.mode}</span>
+                    <span className="text-xs font-bold text-muted-strong">{r.startLabel}</span>
+                    <span className="text-xs font-black text-primary-700 dark:text-primary-300">
+                      {r.joinedCount}/{r.maxCount}人{r.spectatorCount > 0 ? `（見学${r.spectatorCount}）` : ''}
+                    </span>
+                    <span className="text-xs font-bold text-muted-strong">募集主: {r.ownerName}</span>
+                    {r.messageUrl && (
+                      <a
+                        href={r.messageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto text-xs font-black text-primary-700 dark:text-primary-300 hover:underline whitespace-nowrap"
+                      >
+                        Discordで参加する →
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {/* その他の主要機能（主CTAより視覚的重みを下げたセカンダリ導線） */}
         <div className="space-y-3">

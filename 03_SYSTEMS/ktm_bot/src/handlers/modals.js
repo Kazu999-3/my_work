@@ -1,7 +1,7 @@
 import { CONFIG, getPortalUrl } from '../config.js';
 import { sendDiscordMessage } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
-import { parseMessageData, parseStartTime , normalizeLaneInput, normalizeWeightInput } from '../utils/helpers.js';
+import { parseMessageData, parseStartTime, normalizeLaneInput, normalizeWeightInput, normalizeRecruitMode, normalizeRecruitTimeInput, defaultMaxForMode } from '../utils/helpers.js';
 import { createRecruitment, getAdminDiscordIds } from '../utils/recruitPermission.js';
 import { fetchSupabase } from '../utils/supabase.js';
 import { recordParticipant, fetchPlayerRow, getRecruitmentByMessageId } from '../utils/recruitmentLedger.js';
@@ -17,10 +17,9 @@ export async function handleModalSubmit(interaction, env, ctx) {
       const row = interaction.data.components.find(c => c.components[0]?.custom_id === cid);
       return row ? (row.components[0].value || '').trim() : "";
     };
-    const rawMode = getVal('mode');
-    const mode = (rawMode === 'ノーマル' || rawMode === 'カスタム' || rawMode === 'ARAM') ? rawMode : 'ノーマル';
-    const maxCount = parseInt(getVal('max'), 10) || (mode === 'カスタム' ? 10 : 5);
-    const time = getVal('time');
+    const mode = normalizeRecruitMode(getVal('mode'));
+    const maxCount = parseInt(getVal('max'), 10) || defaultMaxForMode(mode);
+    const time = normalizeRecruitTimeInput(getVal('time'));
     const rankCondition = getVal('rank_condition');
     const memo = getVal('memo');
     const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || "不明";
@@ -416,8 +415,8 @@ export async function handleModalSubmit(interaction, env, ctx) {
     };
     const metadata = parseMessageData(interaction.message);
     
-    metadata.mode = getVal('mode') || metadata.mode;
-    metadata.time = getVal('time');
+    metadata.mode = normalizeRecruitMode(getVal('mode'), metadata.mode);
+    metadata.time = normalizeRecruitTimeInput(getVal('time'));
     metadata.maxCount = parseInt(getVal('max'), 10) || metadata.maxCount;
     const rawRankCond = getVal('rank_condition');
     metadata.rankCondition = rawRankCond === '不問' ? '' : rawRankCond;

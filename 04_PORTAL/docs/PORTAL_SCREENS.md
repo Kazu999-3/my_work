@@ -373,12 +373,13 @@ flowchart TD
 - **主要要素**:
   - トップヘッダー（タイトル・`Official` バッジ・`/guide` リンク）
   - 次回カスタム開催状況カード（開催日時「毎週末 21:00〜」、開催確定「10名以上で確定」、帯内訳「MMR1450基準：上位帯 / 中初級帯」、参加状況「Discordで受付中」、`/balancer` へのCTA）
+  - 「いま募集中」リスト（2026-12-27追加。`recruitments` 台帳の募集中・定期カスタム以外をモード/開始予定/参加人数/募集主で表示し、Discord募集カードへリンク。0件時は案内文、取得失敗時はセクション非表示）
   - 4大コア機能カード（マイページ＆希望レーン設定 `/mypage`、教えて先輩！掲示板 `/mentorship`＋初回先輩登録ボーナス表示、チーム分けバランサー `/balancer`、カジノ `/casino`）
   - サブ機能クイックグリッド4枚（順位表＆名簿 `/leaderboard`、デュオ・チーム相性（独立URLではなくタブ。順位表側は `/leaderboard?tab=synergy`、選手カルテ側は相性タブ `?tab=chemistry`。実画面確認では `?tab=synergy` 表記も観測されたため統一要確認）、過去の試合履歴 `/history`、お祭りピック `/festival/pick`）
   - フッター（`/guide#portal-mmr` 用語・MMRガイドリンク）
   - 画面下部固定フローティングCTAバー（「希望レーン登録・参加準備」→`/mypage`、「バランサーを開く」→`/balancer`）
 - **操作**: 各カード・リンク・下部固定CTAからの画面遷移のみ（入力フォームや書き込み操作なし）。
-- **表示データ**: 静的案内テキストおよび定数（`MENTORSHIP_FIRST_PROFILE_BONUS_COINS`, `COIN_UNIT`）。動的API取得は行わない。
+- **表示データ**: 静的案内テキストおよび定数（`MENTORSHIP_FIRST_PROFILE_BONUS_COINS`, `COIN_UNIT`）＋「いま募集中」リスト（サーバー側で `recruitments`/`recruitment_participants` を読む。2026-12-27追加）。
 - **権限**: 全員閲覧可能（認証不要）。
 
 #### 2. チーム分けバランサー（`/balancer`）

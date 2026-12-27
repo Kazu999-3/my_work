@@ -335,9 +335,9 @@ Cloudflare Workers（Free プラン）上で Discord Interactions Webhook を安
 | UI種別 | `custom_id` | 起点 | 動作・仕様 |
 | :--- | :--- | :--- | :--- |
 | **ボタン** | `portal_recruit` | `/welcome`・中止告知 | プリセット選択パネル（Ephemeral）を表示 |
-| **ボタン** | `recruit_preset:<key>` | `#募集` 末尾パネル等 | `normal_now`（ノーマル5人）/ `normal_gold`（ゴールド以下歓迎5人）/ `custom`（10人）/ `aram`（5人）は時刻選択パネルを表示。`detail` は詳細Modal（`portal_recruit_modal`）を展開 |
-| **ボタン** | `recruit_time:<preset>:<code\|asap\|custom>` | 時刻選択パネル | `asap`（集まり次第）または未来時刻（21:00/22:00/23:00）で即カード投稿。`custom` はプリセット初期値付きで `portal_recruit_modal` を展開 |
-| **Modal** | `portal_recruit_modal` | `detail` / `custom` | `mode`, `time`, `max`, `rank_condition`, `memo` で `#募集` へカード投稿＋DB台帳記録＋Push呼出 |
+| **ボタン** | `recruit_preset:<key>` | `#募集` 末尾パネル等 | `normal_now`（ノーマル5人）/ `normal_gold`（ゴールド以下歓迎5人）/ `flex`（フレックス5人）/ `aram`（5人）/ `five_vs_five`（5vs5・10人）/ `custom`（カスタム10人）は時刻選択パネルを表示（2026-12-27 フレックス・5vs5追加）。`detail` は詳細Modal（`portal_recruit_modal`）を展開 |
+| **ボタン** | `recruit_time:<preset>:<code\|asap\|custom>` | 時刻選択パネル | `asap`（集まり次第）/ `plus30`・`plus60`（30分後・1時間後、押下時点JSTで計算）/ 未来の定刻（20:00/21:00/21:30/22:00/23:00、過ぎた時刻は非表示）で即カード投稿（2026-12-27 入力補助追加）。`custom` はプリセット初期値付きで `portal_recruit_modal` を展開 |
+| **Modal** | `portal_recruit_modal` | `detail` / `custom` | `mode`, `time`, `max`, `rank_condition`, `memo` で `#募集` へカード投稿＋DB台帳記録。モード表記ゆれ正規化（flex→フレックス、5v5→5vs5等、未知はノーマル）、時刻短縮入力正規化（2130→21:30、21時半→21:30、今から→集まり次第）、初期値入り（2026-12-27） |
 | **ボタン** | `quick_recruit:<mode>:<max>` | 旧クイック募集 | デフォルト設定で即カード投稿 |
 | **ボタン** | `join_any:<owner>` / `toggle_spectate:<owner>` / `leave_recruit:<owner>` | 都度募集カード | 参加（二度押し離脱）・見学/補欠切替・辞退。DB台帳（`recruitment_participants`）を SSoT とし、同時押し定員超過時は作成時刻順で後着を自動ロールバック |
 | **セレクト** | `join_role_select:<owner>`（→ `join_role:<role>:<owner>`） | ノーマル募集カード | `Top`/`Jg`/`Mid`/`Adc`/`Sup` 指定参加（ロール重複時は後着ロールバック） |
@@ -597,6 +597,14 @@ sequenceDiagram
     - ポータル第1弾で画面表示を「先輩・後輩」に統一したのに続き、Botの応答文・管理者エラー通知の操作名も「師匠→先輩／弟子→後輩／師弟→先輩・後輩（文脈により「教えて先輩」）」に揃える。Portal APIの通知文・応答メッセージも同様（PORTAL_DESIGN「教えて先輩の呼び方統一（Discord・API通知文）」）。
     - 内部識別子（`mentorship_apply_pupil` 等の custom_id、関数名、DBカラム名）は変えない。コードコメント・設計書内の旧称は履歴・内部用語として残してよい。
     - Discord常設ボタンの実文言は「🙋‍♂️ 教えてほしい (後輩)」（緑）／「🧑‍🏫 教えるよ (先輩)」（青）で、ポータルのガイド（Botタブ）はこの実文言どおりに案内する。
+
+
+15. **随時募集にフレックス・5vs5を追加し、入力はボタン選択＋表記ゆれ正規化で補助する（2026-12-27確定・本人指示）**
+    - 背景: 随時募集のモードがノーマル/カスタム/ARAMのみで、フレックスや5vs5を立てられなかった。時刻などのテキスト入力も面倒という指摘。
+    - Discordモーダルはテキスト入力のみでセレクト不可のため、選択はモーダル前のプリセットボタン＋時刻ボタンで行う。プリセットに `flex`（フレックス5人）・`five_vs_five`（5vs5・10人）を追加し、時刻ボタンに「30分後」「1時間後」と定刻（20:00/21:00/21:30/22:00/23:00）を追加する。
+    - モード名は保存値として `フレックス` / `5vs5` を新設する。5vs5はカスタムと同じ10人扱い（バランサー導線・希望レーン状況・満員後も受付継続）、フレックスはノーマルと同じ5人扱い（希望ロール選択・満員でDB `closed`）。判定・報酬の既存区分は変えず、この2モードを既存区分へ寄せる。
+    - 詳細Modal・編集Modal・`/recruit` スマート入力のモード/時刻テキストは表記ゆれを正規化する（未知モードは従来どおりノーマル、編集時は既存モード維持）。保存値・API契約は不変。
+    - ポータルトップに「いま募集中」一覧を表示する（`recruitments` 台帳の `open` かつ定期カスタム以外、開始予定+3時間経過は除外。参加はDiscordカードへリンク）。詳細は PORTAL_DESIGN「いま募集中リスト」。
 
 ---
 

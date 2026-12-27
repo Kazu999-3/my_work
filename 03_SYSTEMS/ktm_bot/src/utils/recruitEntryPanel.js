@@ -1,7 +1,7 @@
 import { CONFIG, getPortalUrl } from '../config.js';
 import { sendDiscordMessage } from './api.js';
 import { fetchSupabase } from './supabase.js';
-import { parseStartTime } from './helpers.js';
+import { parseStartTime, normalizeRecruitMode, normalizeRecruitTimeInput, defaultMaxForMode } from './helpers.js';
 import { createRecruitment } from './recruitPermission.js';
 import { getPlayerActiveMark } from './ktmRank.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
@@ -13,7 +13,7 @@ export const RECRUIT_ENTRY_PANEL_KEY = 'recruit_entry_panel';
 export const RECRUIT_PRESETS = {
   normal_now: {
     key: 'normal_now',
-    label: '🎮 今からノーマル',
+    label: '🎮 ノーマル',
     style: 1,
     mode: 'ノーマル',
     maxCount: 5,
@@ -23,7 +23,7 @@ export const RECRUIT_PRESETS = {
   },
   normal_gold: {
     key: 'normal_gold',
-    label: '🍀 ゴールド以下歓迎ノーマル',
+    label: '🍀 ゴールド以下',
     style: 3,
     mode: 'ノーマル',
     maxCount: 5,
@@ -33,9 +33,29 @@ export const RECRUIT_PRESETS = {
   },
   custom: {
     key: 'custom',
-    label: '⚔️ カスタム',
+    label: '👥 カスタム10人',
     style: 1,
     mode: 'カスタム',
+    maxCount: 10,
+    time: '集まり次第',
+    rankCondition: '',
+    memo: '',
+  },
+  flex: {
+    key: 'flex',
+    label: '🏆 フレックス',
+    style: 1,
+    mode: 'フレックス',
+    maxCount: 5,
+    time: '集まり次第',
+    rankCondition: '',
+    memo: '',
+  },
+  five_vs_five: {
+    key: 'five_vs_five',
+    label: '⚔️ 5vs5',
+    style: 1,
+    mode: '5vs5',
     maxCount: 10,
     time: '集まり次第',
     rankCondition: '',
@@ -68,9 +88,9 @@ export function getDiscordAvatarUrl(memberOrUser) {
 
 export function buildRecruitPresetRows() {
   return [
-    {
+    ...[['normal_now', 'normal_gold', 'flex', 'aram', 'five_vs_five'], ['custom', 'detail']].map((keys) => ({
       type: 1,
-      components: ['normal_now', 'normal_gold', 'custom', 'aram'].map((k) => {
+      components: keys.map((k) => {
         const p = RECRUIT_PRESETS[k];
         return {
           type: 2,
@@ -79,18 +99,7 @@ export function buildRecruitPresetRows() {
           custom_id: `recruit_preset:${p.key}`,
         };
       }),
-    },
-    {
-      type: 1,
-      components: [
-        {
-          type: 2,
-          label: RECRUIT_PRESETS.detail.label,
-          style: RECRUIT_PRESETS.detail.style,
-          custom_id: 'recruit_preset:detail',
-        },
-      ],
-    },
+    })),
   ];
 }
 
@@ -128,27 +137,51 @@ export function buildRecruitTimePickerPayload(presetKey, now = new Date()) {
   const currentMinutes = jstNow.getUTCHours() * 60 + jstNow.getUTCMinutes();
 
   const timeCandidates = [
+    { label: '🕗 20:00', code: '2000', minutes: 20 * 60 },
     { label: '🕘 21:00', code: '2100', minutes: 21 * 60 },
+    { label: '🕤 21:30', code: '2130', minutes: 21 * 60 + 30 },
     { label: '🕙 22:00', code: '2200', minutes: 22 * 60 },
     { label: '🕚 23:00', code: '2300', minutes: 23 * 60 },
   ].filter((t) => t.minutes > currentMinutes);
 
-  const buttons = [
-    { type: 2, label: '🚀 集まり次第', style: 3, custom_id: `recruit_time:${presetKey}:asap` },
-    ...timeCandidates.map((t) => ({
-      type: 2,
-      label: t.label,
-      style: 1,
-      custom_id: `recruit_time:${presetKey}:${t.code}`,
-    })),
-    { type: 2, label: '✏️ 時刻を指定', style: 2, custom_id: `recruit_time:${presetKey}:custom` },
+  const rows = [
+    {
+      type: 1,
+      components: [
+        { type: 2, label: '🚀 集まり次第', style: 3, custom_id: `recruit_time:${presetKey}:asap` },
+        { type: 2, label: '⏱️ 30分後', style: 1, custom_id: `recruit_time:${presetKey}:plus30` },
+        { type: 2, label: '⏰ 1時間後', style: 1, custom_id: `recruit_time:${presetKey}:plus60` },
+        { type: 2, label: '✏️ 細かく設定', style: 2, custom_id: `recruit_time:${presetKey}:custom` },
+      ],
+    },
   ];
+  if (timeCandidates.length > 0) {
+    rows.push({
+      type: 1,
+      components: timeCandidates.map((t) => ({
+        type: 2,
+        label: t.label,
+        style: 1,
+        custom_id: `recruit_time:${presetKey}:${t.code}`,
+      })),
+    });
+  }
 
   return {
     content: `⏰ **【${preset?.label || '募集'}】開始時刻を選んでください**\n選択した時点で <#${CONFIG.RECRUIT_CHANNEL_ID}> に募集が投稿されます。`,
-    components: [{ type: 1, components: buttons }],
+    components: rows,
     flags: 64,
   };
+}
+
+/** 時刻ボタン code を表示用時刻文字列へ解決する（plus30/plus60 は押下時点のJSTで計算） */
+export function resolveRecruitTimeCode(timeCode, now = new Date()) {
+  if (timeCode === 'plus30' || timeCode === 'plus60') {
+    const jst = new Date(now.getTime() + (timeCode === 'plus30' ? 30 : 60) * 60 * 1000 + 9 * 3600 * 1000);
+    return `${String(jst.getUTCHours()).padStart(2, '0')}:${String(jst.getUTCMinutes()).padStart(2, '0')}`;
+  }
+  if (/^\d{4}$/.test(timeCode || '')) return `${timeCode.slice(0, 2)}:${timeCode.slice(2)}`;
+  return '集まり次第';
 }
 
 export function buildRecruitDetailModal(preset = null) {
@@ -164,8 +197,8 @@ export function buildRecruitDetailModal(preset = null) {
             custom_id: 'mode',
             label: 'ゲームモード',
             style: 1,
-            placeholder: 'ノーマル / カスタム / ARAM',
-            ...(preset?.mode ? { value: preset.mode } : {}),
+            placeholder: 'ノーマル / フレックス / ARAM / カスタム / 5vs5',
+            value: preset?.mode || 'ノーマル',
             required: true,
           },
         ],
@@ -178,7 +211,8 @@ export function buildRecruitDetailModal(preset = null) {
             custom_id: 'time',
             label: '開始予定時刻',
             style: 1,
-            placeholder: '21:00〜 / 集まり次第',
+            placeholder: '21:00 / 2130 / 21時半 / 集まり次第',
+            value: preset?.time || '集まり次第',
             required: false,
           },
         ],
@@ -191,7 +225,7 @@ export function buildRecruitDetailModal(preset = null) {
             custom_id: 'max',
             label: '募集人数 (通常は 5 または 10)',
             style: 1,
-            placeholder: '5 or 10',
+            placeholder: '5 or 10（空欄ならモード既定）',
             ...(preset?.maxCount ? { value: String(preset.maxCount) } : {}),
             required: false,
           },
@@ -293,8 +327,8 @@ export async function postAdhocRecruitmentCard(env, {
   memo = '',
 }) {
   const botToken = env?.DISCORD_TOKEN || env?.DISCORD_BOT_TOKEN;
-  const normalizedMode = (mode === 'ノーマル' || mode === 'カスタム' || mode === 'ARAM') ? mode : 'ノーマル';
-  const resolvedMax = parseInt(maxCount, 10) || (normalizedMode === 'カスタム' ? 10 : 5);
+  const normalizedMode = normalizeRecruitMode(mode);
+  const resolvedMax = parseInt(maxCount, 10) || defaultMaxForMode(normalizedMode);
   const cleanRankCondition = String(rankCondition || '').trim();
   const normalizedRankCondition = cleanRankCondition === '不問' ? '' : cleanRankCondition;
 
@@ -316,7 +350,7 @@ export async function postAdhocRecruitmentCard(env, {
 
   const metadata = {
     mode: normalizedMode,
-    time: String(time || '').trim(),
+    time: normalizeRecruitTimeInput(time),
     maxCount: resolvedMax,
     rankCondition: normalizedRankCondition,
     memo: String(memo || '').trim(),

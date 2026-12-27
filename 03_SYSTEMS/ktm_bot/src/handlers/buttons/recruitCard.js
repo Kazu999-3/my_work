@@ -2,7 +2,7 @@ import { getPortalUrl } from '../../config.js';
 import { sendDiscordMessage, sendInteractionFollowup } from '../../utils/api.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../../ui/embeds.js';
-import { parseMessageData } from '../../utils/helpers.js';
+import { parseMessageData, isCustomLikeMode } from '../../utils/helpers.js';
 import { getAdminDiscordIds, markRecruitmentStatus } from '../../utils/recruitPermission.js';
 import { getPlayerActiveMark } from '../../utils/ktmRank.js';
 import { notifyAdminError } from '../../utils/alert.js';
@@ -71,8 +71,8 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       type: 9, data: {
         title: "⚙️ 募集内容の編集", custom_id: `edit_recruit_modal:${metadata.owner}`,
         components: [
-          { type: 1, components: [{ type: 4, custom_id: "mode", label: "モード", style: 1, value: metadata.mode, required: true }] },
-          { type: 1, components: [{ type: 4, custom_id: "time", label: "開始予定時刻", style: 1, value: metadata.time || "", required: false }] },
+          { type: 1, components: [{ type: 4, custom_id: "mode", label: "モード", style: 1, value: metadata.mode, placeholder: "ノーマル / フレックス / ARAM / カスタム / 5vs5", required: true }] },
+          { type: 1, components: [{ type: 4, custom_id: "time", label: "開始予定時刻", style: 1, value: metadata.time || "", placeholder: "21:00 / 2130 / 21時半 / 集まり次第", required: false }] },
           { type: 1, components: [{ type: 4, custom_id: "max", label: "最大人数", style: 1, value: metadata.maxCount.toString(), required: false }] },
           { type: 1, components: [{ type: 4, custom_id: "rank_condition", label: "ランク条件（任意）", style: 1, value: metadata.rankCondition || "", placeholder: "不問／ゴールド以下歓迎／同帯のみ", required: false }] },
           { type: 1, components: [{ type: 4, custom_id: "memo", label: "一言メモ", style: 2, value: metadata.memo || "", placeholder: "例）エンジョイ勢歓迎／初心者OK／VC聞き専OK／22時まで", required: false }] }
@@ -352,7 +352,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
     }
 
     // カスタム募集の場合、希望レーン順にソート
-    if (metadata.mode === 'カスタム' && Array.isArray(metadata.joined) && metadata.joined.length > 1) {
+    if (isCustomLikeMode(metadata.mode) && Array.isArray(metadata.joined) && metadata.joined.length > 1) {
       const lanePriority = { TOP: 1, JG: 2, MID: 3, ADC: 4, BOT: 4, SUP: 5, ALL: 6 };
       metadata.joined.sort((a, b) => {
         const lA = lanePriority[metadata.lanes?.[a]] || 6;
@@ -434,7 +434,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       // ポータルでチーム分けするカスタムのみ対象。ノーマル/ARAMでは不要。
       let laneEmbed = null;
       try {
-        if (metadata.mode !== 'カスタム') throw new Error('skip:not-custom');
+        if (!isCustomLikeMode(metadata.mode)) throw new Error('skip:not-custom');
         const { fetchSupabase } = await import('../../utils/supabase.js');
         const ids = [...new Set([metadata.owner, ...metadata.joined])];
         const idsStr = ids.map((i) => `"${i}"`).join(',');
@@ -492,8 +492,8 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
         console.warn('Recruit reward API error:', rewardErr);
       }
 
-      // ノーマル/ARAM募集は満員確定と同時にDBのrecruitmentsステータスもclosedに更新（通知なし・内部状態整理）
-      if (metadata.mode === 'ノーマル' || metadata.mode === 'ARAM') {
+      // 5人募集（ノーマル/フレックス/ARAM）は満員確定と同時にDBのrecruitmentsステータスもclosedに更新（通知なし・内部状態整理）
+      if (!isCustomLikeMode(metadata.mode)) {
         await markRecruitmentStatus(env, interaction.message.id, 'closed').catch(() => {});
       }
 
@@ -526,7 +526,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
       await refreshRecruitEntryPanel(env).catch(() => {});
     })());
     
-    const closingMessage = (metadata.mode === 'ノーマル' || metadata.mode === 'ARAM')
+    const closingMessage = !isCustomLikeMode(metadata.mode)
       ? "\n🚨 **定員に達しました。対戦準備を開始してください！**" 
       : "\n🚨 **定員に達したため締め切りました。ポータル画面からチーム分けを行ってください。**";
       
@@ -568,7 +568,7 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
           // チャンネル内の古いBotリマインド・催促メッセージを事前に削除
           await cleanupOldReminderMessages(env, channelId).catch(() => {});
 
-          const targetPrompt = metadata.mode === 'ノーマル'
+          const targetPrompt = !isCustomLikeMode(metadata.mode)
             ? `🔥 **【あと1名で出発できます！】** どなたか最後の1枠で合流しませんか？🎮`
             : `🔥 **【あと1名で確定！】** どなたか最後の1枠で参加しませんか？✨`;
           await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {

@@ -9,6 +9,7 @@ import {
   buildRecruitPresetPickerPayload,
   buildRecruitTimePickerPayload,
   buildRecruitDetailModal,
+  resolveRecruitTimeCode,
   postAdhocRecruitmentCard,
   getDiscordAvatarUrl,
 } from '../../utils/recruitEntryPanel.js';
@@ -110,11 +111,7 @@ export async function handlePortalBasicsButtons(interaction, env, ctx, { customI
       });
     }
 
-    const selectedTime = timeCode === 'asap'
-      ? '集まり次第'
-      : /^\d{4}$/.test(timeCode || '')
-        ? `${timeCode.slice(0, 2)}:${timeCode.slice(2)}`
-        : '集まり次第';
+    const selectedTime = resolveRecruitTimeCode(timeCode);
 
     const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || '不明';
     const ownerAvatarUrl = getDiscordAvatarUrl(interaction.member || interaction.user);

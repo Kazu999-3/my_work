@@ -6,7 +6,7 @@ import {
 } from '../utils/recruitmentStatus.js';
 import { PLAYSTYLE_ROLE_NAMES } from '../utils/discordRoles.js';
 import { formatLaneBadges } from '../utils/guildEmojis.js';
-import { parseStartTime } from '../utils/helpers.js';
+import { parseStartTime, isCustomLikeMode, defaultMaxForMode } from '../utils/helpers.js';
 import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
 
 function formatRankConditionLine(rankCondition) {
@@ -40,14 +40,14 @@ function renderProgressBar(current, max) {
  * @param {string} [tierLine] レート帯の内訳
  */
 export function createRecruitEmbed(metadata, tierLine, emojiMap = null) {
-  const isCustom = metadata.mode === 'カスタム';
-  const maxCount = metadata.maxCount || (isCustom ? 10 : 5);
+  const isCustom = isCustomLikeMode(metadata.mode);
+  const maxCount = metadata.maxCount || defaultMaxForMode(metadata.mode);
   const currentCount = metadata.joined.length;
   const remaining = Math.max(0, maxCount - currentCount);
   const isFull = currentCount >= maxCount;
   const isAlmostFull = remaining > 0 && remaining <= (isCustom ? 2 : 1);
 
-  const modeIcon = isCustom ? '⚔️' : metadata.mode === 'ARAM' ? '❄️' : '🎮';
+  const modeIcon = isCustom ? '⚔️' : metadata.mode === 'ARAM' ? '❄️' : metadata.mode === 'フレックス' ? '🏆' : '🎮';
   let title = `${modeIcon} 【${metadata.mode}募集】 [${currentCount}/${maxCount}人]`;
   if (isFull) {
     title = isCustom
@@ -99,7 +99,7 @@ export function createRecruitEmbed(metadata, tierLine, emojiMap = null) {
 }
 
 export function renderRoles(data, emojiMap = null) {
-  const isCustom = data.mode === 'カスタム';
+  const isCustom = isCustomLikeMode(data.mode);
   const icons = { Top: '🛡️', Jg: '⚔️', Mid: '🧙', Adc: '🏹', Sup: '🩹' };
   let lines = [];
 
@@ -107,7 +107,7 @@ export function renderRoles(data, emojiMap = null) {
   const getMark = (_id) => '';
   const getIgn = (id) => (data.igns && data.igns[id] ? `（LoL: ${data.igns[id]}）` : '');
 
-  if (data.mode === 'ノーマル') {
+  if (data.mode === 'ノーマル' || data.mode === 'フレックス') {
     lines.push("🟦 **希望ポジション (ROLES)**");
     ['Top', 'Jg', 'Mid', 'Adc', 'Sup'].forEach(r => {
       const pId = data.roles ? data.roles[r] : null;
@@ -126,7 +126,7 @@ export function renderRoles(data, emojiMap = null) {
       return formatLaneBadges(parts[0] || '', parts[1] || '');
     };
     data.joined.forEach((id, i) => lines.push(`\`${String(i + 1).padStart(2, '0')}.\` <@${id}>${getIgn(id)}${getMark(id)}${getLaneBadge(id)}`));
-    const targetMax = data.maxCount || (isCustom ? 10 : 5);
+    const targetMax = data.maxCount || defaultMaxForMode(data.mode);
     for (let i = data.joined.length + 1; i <= targetMax; i++) {
       lines.push(`\`${String(i).padStart(2, '0')}.\` ◽ *(募集中)*`);
     }
@@ -143,9 +143,9 @@ export function renderRoles(data, emojiMap = null) {
 
 export function createRecruitButtons(metadata, portalUrl = CONFIG.PORTAL_URL) {
   const basePortalUrl = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
-  const isCustom = metadata.mode === 'カスタム';
+  const isCustom = isCustomLikeMode(metadata.mode);
   const currentCount = metadata.joined.length;
-  const maxCount = metadata.maxCount || (isCustom ? 10 : 5);
+  const maxCount = metadata.maxCount || defaultMaxForMode(metadata.mode);
   const remaining = Math.max(0, maxCount - currentCount);
   const isFull = currentCount >= maxCount;
   const comps = [];
@@ -196,7 +196,7 @@ export function createRecruitButtons(metadata, portalUrl = CONFIG.PORTAL_URL) {
   }
 
   // Row 2: ロール選択（ノーマルかつ未満員のみ）
-  if (!isFull && metadata.mode === 'ノーマル') {
+  if (!isFull && (metadata.mode === 'ノーマル' || metadata.mode === 'フレックス')) {
     comps.push({
       type: 1,
       components: [{
@@ -218,7 +218,7 @@ export function createRecruitButtons(metadata, portalUrl = CONFIG.PORTAL_URL) {
     { label: "🔕 募集を終了（通知なし）", value: "close_silent", description: "メンション通知を飛ばさずに静かに締め切る" },
     { label: "🗑️ 募集を削除", value: "delete", description: "この募集メッセージを消す" },
   ];
-  if (!isFull && metadata.mode !== 'カスタム' && metadata.joined.length >= 5) {
+  if (!isFull && !isCustom && metadata.joined.length >= 5) {
     manageOptions.splice(1, 0, { label: "🚀 10人に拡張", value: "upgrade", description: "カスタム10人募集に切り替え" });
   }
   comps.push({

@@ -6,6 +6,7 @@ import { notifyAdminError } from '../../utils/alert.js';
 import { getAdminDiscordIds } from '../../utils/recruitPermission.js';
 import { buildRecruitPresetPickerPayload } from '../../utils/recruitEntryPanel.js';
 import { fetchGuildEmojiMap } from '../../utils/guildEmojis.js';
+import { normalizeRecruitMode, defaultMaxForMode } from '../../utils/helpers.js';
 
 // 管理メニュー・クイック募集・MMR初期化・勝敗ボタン
 // 2026-10-07: handlers/components.js（1,486行）のボタン処理から分割。処理は分割前と同じ（元の判定順のまま）。
@@ -76,7 +77,7 @@ export async function handleAdminQuickButtons(interaction, env, ctx, { customId,
     const [, qMode, qMax] = customId.split(':');
     const ownerName = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || "不明";
     const metadata = {
-      mode: qMode, time: '', maxCount: parseInt(qMax) || 10, memo: '',
+      mode: normalizeRecruitMode(qMode), time: '', maxCount: parseInt(qMax) || defaultMaxForMode(normalizeRecruitMode(qMode)), memo: '',
       owner: userId, createdAt: new Date().toISOString(), joined: [], spectating: [],
       roles: { Top: null, Jg: null, Mid: null, Adc: null, Sup: null }, names: { [userId]: ownerName }
     };

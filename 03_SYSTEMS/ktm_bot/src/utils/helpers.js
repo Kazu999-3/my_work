@@ -63,6 +63,57 @@ export function normalizeWeightInput(raw) {
   return { value: n, error: null };
 }
 
+// ============================================================
+// 随時募集モード・時刻の入力補助（2026-12-27 本人指示）
+// Discordモーダルはテキスト入力のみでセレクト不可のため、
+// プリセットボタン選択に加えて表記ゆれをここで正規化する。
+// ============================================================
+export const RECRUIT_MODES = ['ノーマル', 'フレックス', 'ARAM', 'カスタム', '5vs5'];
+
+/** 10人扱い（カスタムと同じ区分: バランサー導線・満員後も受付継続）かどうか */
+export function isCustomLikeMode(mode) {
+  return mode === 'カスタム' || mode === '5vs5';
+}
+
+/** モード別の既定定員 */
+export function defaultMaxForMode(mode) {
+  return isCustomLikeMode(mode) ? 10 : 5;
+}
+
+/**
+ * モード入力の表記ゆれを正規化する。解釈できなければ fallback（既定ノーマル）。
+ * 例: flex/フレックスランク→フレックス、5v5/５vs５/内戦→5vs5、アラム→ARAM
+ */
+export function normalizeRecruitMode(raw, fallback = 'ノーマル') {
+  const s = String(raw ?? '').trim().toLowerCase().replace(/[\s　]/g, '')
+    .replace(/[０-９]/g, (c) => String('０１２３４５６７８９'.indexOf(c)));
+  if (!s) return fallback;
+  if (/^(5vs5|5v5|５vs５)$/.test(s) || s.includes('5vs5') || s.includes('5v5') || s.includes('内戦')) return '5vs5';
+  if (s.includes('フレックス') || s.includes('フレク') || s.includes('flex')) return 'フレックス';
+  if (s.includes('aram') || s.includes('アラム')) return 'ARAM';
+  if (s.includes('カスタム') || s.includes('custom')) return 'カスタム';
+  if (s.includes('ノーマル') || s.includes('normal') || s.includes('ランク')) return 'ノーマル';
+  return fallback;
+}
+
+/**
+ * 開始時刻の短縮入力を正規化する。解釈できない自由文はそのまま返す。
+ * 例: 2130→21:30、21時半→21:30、21時→21:00、今から/すぐ→集まり次第、空→集まり次第
+ */
+export function normalizeRecruitTimeInput(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '集まり次第';
+  if (/^(今から|今すぐ|いまから|すぐ|集まり次第|now)$/i.test(s)) return '集まり次第';
+  const half = s.replace(/[０-９：]/g, (c) => ({ '０':'0','１':'1','２':'2','３':'3','４':'4','５':'5','６':'6','７':'7','８':'8','９':'9','：':':' }[c] || c));
+  let m;
+  if ((m = half.match(/^(\d{1,2}):(\d{2})[〜~]?$/))) return `${m[1].padStart(2,'0')}:${m[2]}`;
+  if ((m = half.match(/^(\d{2})(\d{2})$/)) && +m[1] <= 23 && +m[2] <= 59) return `${m[1]}:${m[2]}`;
+  if ((m = half.match(/^(\d{1,2})時半[〜~]?$/))) return `${m[1].padStart(2,'0')}:30`;
+  if ((m = half.match(/^(\d{1,2})時(?:(\d{1,2})分?)?[〜~]?$/))) return `${m[1].padStart(2,'0')}:${(m[2] || '0').padStart(2,'0')}`;
+  if ((m = half.match(/^(\d{1,2})[〜~]?$/)) && +m[1] <= 23) return `${m[1].padStart(2,'0')}:00`;
+  return s;
+}
+
 /**
  * parseSmartRecruitInput: フリー入力テキストや省略入力をスマートに解釈して募集パラメータを生成
  * 例: "21:00" -> { mode: 'カスタム', time: '21:00〜', max: 10 }
@@ -71,7 +122,7 @@ export function normalizeWeightInput(raw) {
  * 例: "ARAM" -> { mode: 'ARAM', time: '今から', max: 5 }
  */
 export function parseSmartRecruitInput(rawInput, explicitOptions = {}) {
-  let mode = explicitOptions.mode || null;
+  let mode = explicitOptions.mode ? normalizeRecruitMode(explicitOptions.mode, null) : null;
   let time = explicitOptions.time || null;
   let max = explicitOptions.max ? parseInt(explicitOptions.max, 10) : null;
   let memo = explicitOptions.memo || null;
@@ -86,18 +137,26 @@ export function parseSmartRecruitInput(rawInput, explicitOptions = {}) {
   if (text) {
     // 1. モード判定
     if (!mode) {
-      if (/aram|アラム/i.test(text)) {
+      if (/5\s*vs\s*5|5v5|内戦/i.test(text)) {
+        mode = '5vs5';
+        if (!max) max = 10;
+        text = text.replace(/5\s*vs\s*5|5v5|内戦/gi, '');
+      } else if (/aram|アラム/i.test(text)) {
         mode = 'ARAM';
         if (!max) max = 5;
         text = text.replace(/aram|アラム/gi, '');
-      } else if (/ノーマル|normal|flex|フレク|ランク/i.test(text)) {
+      } else if (/フレックス|フレク|flex/i.test(text)) {
+        mode = 'フレックス';
+        if (!max) max = 5;
+        text = text.replace(/フレックス|フレク|flex/gi, '');
+      } else if (/ノーマル|normal|ランク/i.test(text)) {
         mode = 'ノーマル';
         if (!max) max = 5;
-        text = text.replace(/ノーマル|normal|flex|フレク|ランク/gi, '');
-      } else if (/カスタム|custom|内戦/i.test(text)) {
+        text = text.replace(/ノーマル|normal|ランク/gi, '');
+      } else if (/カスタム|custom/i.test(text)) {
         mode = 'カスタム';
         if (!max) max = 10;
-        text = text.replace(/カスタム|custom|内戦/gi, '');
+        text = text.replace(/カスタム|custom/gi, '');
       }
     }
 
@@ -142,7 +201,7 @@ export function parseSmartRecruitInput(rawInput, explicitOptions = {}) {
     mode = (max === 10) ? 'カスタム' : 'ノーマル';
   }
   if (!max) {
-    max = (mode === 'カスタム') ? 10 : 5;
+    max = defaultMaxForMode(mode);
   }
   if (!time) {
     time = '今から';
@@ -166,6 +225,7 @@ export function parseStartTime(text) {
 
   let hh = null, mm = 0, m;
   if ((m = half.match(/(\d{1,2}):(\d{2})/))) { hh = +m[1]; mm = +m[2]; }
+  else if ((m = half.match(/(\d{1,2})\s*時\s*半/))) { hh = +m[1]; mm = 30; }
   else if ((m = half.match(/(\d{1,2})\s*時\s*(?:(\d{1,2})\s*分?)?/))) { hh = +m[1]; mm = m[2] ? +m[2] : 0; }
   else if ((m = half.match(/^(\d{2})(\d{2})$/))) { hh = +m[1]; mm = +m[2]; }
   else if ((m = half.match(/^(\d{1,2})$/))) { hh = +m[1]; mm = 0; }
