@@ -3,6 +3,23 @@
 
 ## 📅 2026-12-28（日）
 
+### 🧱 【巨大モノリス解体 Step 3-②】`05_PILOT` `api/knowledge/review/route.ts`（2,217行 → 34行＋責務別5モジュールへ非破壊分割）
+
+- **背景**: リポジトリ内APIで最大の `api/knowledge/review/route.ts`（2,217行）に `GET` 一覧取得と13種の `POST` アクションが混在していた保守ボトルネックを、挙動を1ミリも変えずに責務別ハンドラへ分割。
+- **変更・作成ファイル一覧**:
+  1. [`route.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/route.ts): **2,217行 → 34行** の薄いディスパッチャへスリム化。
+  2. [`_handlers/reviewHelpers.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/_handlers/reviewHelpers.ts)（83行）: 共通定数・Zero Egressキャッシュ（`reviewCache` / `invalidateReviewCache`）・再解析進行中ID/除外判定ヘルパー。
+  3. [`_handlers/getReviewBacklog.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/_handlers/getReviewBacklog.ts)（612行）: `GET` 承認待ち一覧・フィルタ・ソート・キャッシュ制御。
+  4. [`_handlers/decomposeActions.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/_handlers/decomposeActions.ts)（464行）: 分解系4アクション（`decompose_preview` / `decompose_save` / `decompose_auto` / `auto_decompose`）。
+  5. [`_handlers/autoBatchActions.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/_handlers/autoBatchActions.ts)（614行）: 自動承認・アーカイブ系4アクション（`rollback_auto` / `auto_pass` / `auto_archive` / `restore_archive`）。
+  6. [`_handlers/singleReviewActions.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/_handlers/singleReviewActions.ts)（569行）: 個別審査・再解析・却下・承認本体（`preview` / `reanalyze` / `discard_reanalysis` / `reject` / `approve`）。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **395 / 395 パス（fail 0）**、`npm run build` 成功（Zero Egress 0MB、30/30ページ生成）。
+- **再利用可能な3行ナレッジ**:
+  1. Next.js の巨大 `route.ts` を `_handlers/` へ切り出す際、Supabaseクライアント引数を `any` ではなく `NonNullable<typeof supabase>` で渡すと型推論が完全に維持される。
+  2. インメモリキャッシュをモジュール内 `let` 変数から共有オブジェクト（`reviewCache`）へ昇格させるだけで、`GET` と `POST` 各アクションを安全に別ファイル化できる。
+  3. 行範囲を厳密に特定してスクリプトで決定論的に切り出すことで、2,000行超のAPIでも手作業コピペ由来のデグレをゼロに抑えられる。
+
 ### 🎯 【Sovereign HUD v3.0 引き算UI】F1周辺視野マイクロバー × WeakAuras条件発火短バッジ × LCKコンテクスト展開
 
 - **背景**: `?native=1` 透過オーバーレイ起動時にも通常ブラウザと同じ左右パネル・複数行バナーが常時表示され、戦闘中の視界ノイズになっていた課題を解決。既存のフル表示モードを非破壊維持したまま、戦闘中の画面占有を極限まで削る「フォーカス（引き算）モード」を実装。
