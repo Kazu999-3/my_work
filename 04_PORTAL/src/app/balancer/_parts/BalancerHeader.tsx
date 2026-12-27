@@ -12,6 +12,7 @@ import { BalancerVcManager, updateVcStatus } from "../components/BalancerVcManag
 import { BalancerBo3Manager } from "../components/BalancerBo3Manager";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { Spinner } from "../../../components/Feedback";
+import ConfirmDialog from "../../../components/ConfirmDialog";
 import { RoleIcon, getPlayerCasinoBadges, MAX_VISIBLE_BADGES, CasinoBadges, getGroup } from "./helpers";
 
 // メンバー一括操作（全員参加ON・全員解除・Discord募集メンバーを反映）の実行前に
@@ -80,6 +81,14 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
   onOpenResultModal?: () => void;
 }) {
   const [importingDiscord, setImportingDiscord] = useState(false);
+  // 一括操作の実行前確認（画面内モーダル）。標準 confirm() は取得後に出すと
+  // 表示が確認できず即時反映に見えるため使わない（第6弾本番確認×是正）。
+  const [pendingBulk, setPendingBulk] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    action: () => void;
+  } | null>(null);
   // 一括操作前の構成の退避があるか（復元メニューの文言出し分け用）。
   // localStorage はマウント後に読む（SSRとの表示差異を避けるため）。
   const [hasBulkBackup, setHasBulkBackup] = useState(false);
@@ -126,26 +135,26 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
       const spectatorSet = new Set(data.spectatorPlayerIds || []);
 
       // 取得できた人数を示してから反映するか確認する（キャンセル時は構成も退避も変えない）
-      const proceed = confirm(
-        `Discord募集メンバーを反映しますか？\n` +
-        `「${data.title || '定期カスタム'}」の参加${activeSet.size}名・見学${spectatorSet.size}名で、現在の参加チェック（${currentActiveCount()}名）を置き換えます。` +
-        bulkConfirmSuffix
-      );
-      if (!proceed) return;
-      if (!saveBulkBackup()) return;
-
-      const updated = playersRef.current.map(p => ({
-        ...p,
-        is_active: activeSet.has(p.id),
-        is_spectator_fixed: spectatorSet.has(p.id),
-      }));
-
-      setPlayers(updated);
-
-      toast.success(`📥 ${data.title || '定期カスタム'} から ${data.activeCount} 名を反映しました！`);
-      if (data.unmappedDiscordIds && data.unmappedDiscordIds.length > 0) {
-        toast.info(`⚠️ 名簿未登録のDiscordメンバーが ${data.unmappedDiscordIds.length} 名いました`);
-      }
+      setPendingBulk({
+        title: 'Discord募集メンバーを反映しますか？',
+        message:
+          `「${data.title || '定期カスタム'}」の参加${activeSet.size}名・見学${spectatorSet.size}名で、現在の参加チェック（${currentActiveCount()}名）を置き換えます。` +
+          bulkConfirmSuffix,
+        confirmLabel: '反映する',
+        action: () => {
+          if (!saveBulkBackup()) return;
+          const updated = playersRef.current.map(p => ({
+            ...p,
+            is_active: activeSet.has(p.id),
+            is_spectator_fixed: spectatorSet.has(p.id),
+          }));
+          setPlayers(updated);
+          toast.success(`📥 ${data.title || '定期カスタム'} から ${data.activeCount} 名を反映しました！`);
+          if (data.unmappedDiscordIds && data.unmappedDiscordIds.length > 0) {
+            toast.info(`⚠️ 名簿未登録のDiscordメンバーが ${data.unmappedDiscordIds.length} 名いました`);
+          }
+        },
+      });
     } catch (err: any) {
       toast.error('通信エラーが発生しました: ' + (err?.message || ''));
     } finally {
@@ -155,17 +164,19 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
 
   // 全員参加ON／全員解除。実行前に確認し、変更前の構成を退避してから適用する。
   const handleBulkSetActive = (nextActive: boolean) => {
-    const proceed = confirm(
-      nextActive
-        ? `全員参加ONにしますか？\n現在の参加チェック（${currentActiveCount()}名）が全員参加に変わります（見学固定はそのままです）。${bulkConfirmSuffix}`
-        : `全員解除しますか？\n現在の参加チェック（${currentActiveCount()}名）がすべて解除されます（見学固定はそのままです）。${bulkConfirmSuffix}`
-    );
-    if (!proceed) return;
-    if (!saveBulkBackup()) return;
-
-    const updated = playersRef.current.map(p => p.is_spectator_fixed ? p : { ...p, is_active: nextActive });
-    setPlayers(updated);
-    toast[nextActive ? 'success' : 'info'](nextActive ? '全員参加ONにしました' : '全員解除しました');
+    setPendingBulk({
+      title: nextActive ? '全員参加ONにしますか？' : '全員解除しますか？',
+      message: nextActive
+        ? `現在の参加チェック（${currentActiveCount()}名）が全員参加に変わります（見学固定はそのままです）。${bulkConfirmSuffix}`
+        : `現在の参加チェック（${currentActiveCount()}名）がすべて解除されます（見学固定はそのままです）。${bulkConfirmSuffix}`,
+      confirmLabel: nextActive ? '全員参加ONにする' : '全員解除する',
+      action: () => {
+        if (!saveBulkBackup()) return;
+        const updated = playersRef.current.map(p => p.is_spectator_fixed ? p : { ...p, is_active: nextActive });
+        setPlayers(updated);
+        toast[nextActive ? 'success' : 'info'](nextActive ? '全員参加ONにしました' : '全員解除しました');
+      },
+    });
   };
 
   // 復元: 一括操作前の退避があればそれへ戻し（退避は消費する）、
@@ -392,6 +403,20 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
               <Globe className="h-4 w-4 shrink-0" /> {hasUnsentResult ? '結果表示（未送信）' : '前回のチーム分け結果を再表示'}
             </button>
           )}
+
+          {/* 一括操作の実行前確認モーダル */}
+          <ConfirmDialog
+            open={pendingBulk !== null}
+            title={pendingBulk?.title ?? ''}
+            message={pendingBulk?.message ?? ''}
+            confirmLabel={pendingBulk?.confirmLabel}
+            onCancel={() => setPendingBulk(null)}
+            onConfirm={() => {
+              const action = pendingBulk?.action;
+              setPendingBulk(null);
+              action?.();
+            }}
+          />
         </div>
   );
 }

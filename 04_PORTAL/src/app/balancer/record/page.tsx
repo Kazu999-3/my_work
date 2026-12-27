@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { RefreshCw, Trophy, Target, ArrowLeftRight, ShieldAlert, LogIn } from 'lucide-react';
 import { toast } from '../../../components/Toaster';
 import CustomSubNav from '../../../components/CustomSubNav';
+import ConfirmDialog from '../../../components/ConfirmDialog';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 
 import { ROLES, type PlayerStat, type PlayerPoolItem, type ChampionItem, type ActiveChampSelector, type Role } from './_parts/types';
@@ -49,6 +50,8 @@ function CustomRecordPageContent() {
   }, [championsList]);
 
   const [activeChampSelector, setActiveChampSelector] = useState<ActiveChampSelector | null>(null);
+  // 構成反映の上書き確認（画面内モーダル）。確認待ちの反映先構成を保持する。
+  const [pendingRestore, setPendingRestore] = useState<any | null>(null);
 
   // 10人分のステートを初期化
   const [stats, setStats] = useState<PlayerStat[]>(() => {
@@ -282,9 +285,18 @@ function CustomRecordPageContent() {
         return;
       }
       // 反映すると入力済みスコア（チャンピオン・K/D/A等）が初期化されるため、入力済みがある場合は上書き確認を出す。
-      // 名前は初期表示で自動反映される前提のため判定に含めない（OCR反映行は ocr_filled_fields で拾う）。
+      // 名前は、反映先構成と異なる名前が入力されている場合のみ入力済みとみなす
+      // （初期表示で自動反映された名前そのままなら確認を出さない）。
+      const cachedNameBySlot = new Map<string, string>();
+      ROLES.forEach((role) => {
+        const pb = parsed.teamBlue?.find((p: any) => (p.currentRole || p.role) === role);
+        cachedNameBySlot.set(`BLUE:${role}`, pb ? pb.name : '');
+        const pr = parsed.teamRed?.find((p: any) => (p.currentRole || p.role) === role);
+        cachedNameBySlot.set(`RED:${role}`, pr ? pr.name : '');
+      });
       const hasEnteredScore = stats.some(
         (s) =>
+          (s.name.trim() !== '' && s.name !== (cachedNameBySlot.get(`${s.team}:${s.currentRole}`) ?? '')) ||
           s.champion_name.trim() !== '' ||
           s.kills !== '' ||
           s.deaths !== '' ||
@@ -299,12 +311,8 @@ function CustomRecordPageContent() {
           (s.penta_kills ?? 0) > 0 ||
           (s.ocr_filled_fields?.length ?? 0) > 0
       );
-      if (
-        hasEnteredScore &&
-        !window.confirm(
-          '入力済みのチャンピオン・K/D/Aなどのスコアが消え、直前のチーム分け構成（10人）で上書きされます。よろしいですか？\n（勝敗選択・試合時間はそのまま残ります）'
-        )
-      ) {
+      if (hasEnteredScore) {
+        setPendingRestore(parsed);
         return;
       }
       if (applyBalancerResult(parsed)) {
@@ -421,6 +429,23 @@ function CustomRecordPageContent() {
 
   return (
     <div className="min-h-screen bg-background text-foreground-soft p-4 md:p-8">
+      {/* 構成反映の上書き確認モーダル */}
+      <ConfirmDialog
+        open={pendingRestore !== null}
+        title="入力済みの内容を上書きしますか？"
+        message={'入力済みのプレイヤー名・チャンピオン・K/D/Aなどのスコアが消え、直前のチーム分け構成（10人）で上書きされます。\n（勝敗選択・試合時間はそのまま残ります）'}
+        confirmLabel="上書きして反映する"
+        onCancel={() => setPendingRestore(null)}
+        onConfirm={() => {
+          const parsed = pendingRestore;
+          setPendingRestore(null);
+          if (parsed && applyBalancerResult(parsed)) {
+            setMessage({ type: 'success', text: '⚡ 直前のチーム分け構成（10人）を反映しました！' });
+          } else {
+            setMessage({ type: 'error', text: '直前のチーム分け情報が見つかりませんでした。' });
+          }
+        }}
+      />
       <div className="max-w-6xl mx-auto space-y-6">
         <CustomSubNav />
 
