@@ -195,7 +195,7 @@ export async function findOrCreatePlayer(params: {
     const { data: inserted, error: insErr } = await supabase
       .from('ktm_players')
       .insert(newPlayerData)
-      .select('*')
+      .select(PLAYER_COIN_COLUMNS)
       .maybeSingle();
 
     if (insErr) {
@@ -227,7 +227,7 @@ export async function findOrCreatePlayer(params: {
       const { data: uniqueInserted } = await supabase
         .from('ktm_players')
         .insert({ ...newPlayerData, name: uniqueName })
-        .select('*')
+        .select(PLAYER_COIN_COLUMNS)
         .maybeSingle();
       if (uniqueInserted) {
         return {
@@ -249,7 +249,7 @@ export async function findOrCreatePlayer(params: {
       const { data: fbInserted } = await supabase
         .from('ktm_players')
         .insert(fallbackData)
-        .select('*')
+        .select(PLAYER_COIN_COLUMNS)
         .maybeSingle();
 
       if (fbInserted) {

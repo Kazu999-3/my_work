@@ -1,7 +1,7 @@
 import { CONFIG, getPortalUrl } from '../config.js';
 import { patchInteractionResponse, sendDiscordMessage } from '../utils/api.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed } from '../ui/embeds.js';
-import { getPlayersByNames, fetchSupabase } from '../utils/supabase.js';
+import { fetchSupabase } from '../utils/supabase.js';
 import { parseMessageData, parseStartTime, parseSmartRecruitInput } from '../utils/helpers.js';
 import { createRecruitment } from '../utils/recruitPermission.js';
 import { getTierEmoji, getPlayerActiveMark } from '../utils/ktmRank.js';
@@ -359,17 +359,6 @@ export async function handleSetIgn(interaction, env, ctx) {
 // 完全に同一**だった。同じものに2つの入口があるとメンバーが使い分けを考えてしまうため、
 // /portal に一本化した（ユーザー判断）。
 
-
-export async function handleRolesCommand(interaction, env, ctx) {
-  const { getPlaystyleEmbed, getPlaystyleComponents } = await import('../ui/embeds.js');
-  return Response.json({
-    type: 4,
-    data: {
-      embeds: [getPlaystyleEmbed()],
-      components: getPlaystyleComponents()
-    }
-  });
-}
 
 export async function handleWelcomeCommand(interaction, env, ctx) {
   const { getWelcomeEmbed, getWelcomeComponents } = await import('../ui/embeds.js');

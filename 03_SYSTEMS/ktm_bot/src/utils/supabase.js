@@ -95,11 +95,3 @@ export async function fetchSupabaseAll(env, table, query = "", { pageSize = 1000
   }
   return all;
 }
-
-export async function getPlayersByNames(env, names) {
-  if (!names || names.length === 0) return [];
-  // PostgREST で in 句を使って取得
-  const namesStr = names.map(n => `"${encodeURIComponent(n)}"`).join(',');
-  const query = `name=in.(${namesStr})`;
-  return await fetchSupabase(env, 'ktm_players', query);
-}

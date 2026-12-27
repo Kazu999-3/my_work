@@ -145,10 +145,10 @@ export async function executeLotteryDraw(options: LotteryDrawOptions = {}): Prom
     };
   }
 
-  // 1. 全プレイヤーを取得
+  // 1. 全プレイヤーを取得（宝くじ抽選・コイン付与に必要な列のみ）
   const { data: players, error: fetchErr } = await db
     .from('ktm_players')
-    .select('*');
+    .select('id, name, discord_id, coins, inventory, role_preferences, metadata, highest_rank, mmr, is_active');
 
   if (fetchErr || !players) {
     throw new Error(`Failed to fetch players: ${fetchErr?.message}`);

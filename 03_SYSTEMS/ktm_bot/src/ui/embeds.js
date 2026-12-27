@@ -367,26 +367,6 @@ export function createMessageContent(metadata) {
   return lines.join('\n').trim(); 
 }
 
-/** チーム分けEmbedからプレイヤー情報抽出 */
-export function extractPlayersFromEmbed(embed) {
-  const players = []; 
-  const fields = embed.fields || [];
-  const teamAField = fields.find(f => f.name.includes("Team A"));
-  const teamBField = fields.find(f => f.name.includes("Team B"));
-
-  const parseLine = (line, team) => {
-    // `ROLE` プレイヤー名 (カッコ内は任意) の形式に対応
-    // 例: `TOP` りくや  /  `TOP` りくや (1234)  /  `TOP` りくや (3.0)
-    const match = line.match(/`([^`]+)`\s+(.+?)(?:\s*\(.*\))?\s*$/);
-    if (!match) return null;
-    return { role: match[1].trim(), name: match[2].trim(), team };
-  };
-
-  if (teamAField) teamAField.value.split('\n').forEach(l => { const p = parseLine(l, 'BLUE'); if (p) players.push(p); });
-  if (teamBField) teamBField.value.split('\n').forEach(l => { const p = parseLine(l, 'RED'); if (p) players.push(p); });
-  return players;
-}
-
 // ============================================================================
 // 週末定期カスタム（土曜カード / 日曜カード）
 // ----------------------------------------------------------------------------

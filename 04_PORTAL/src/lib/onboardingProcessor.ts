@@ -520,7 +520,7 @@ export async function processSingleIntroMessage(msg: {
   // 4. 名簿テーブル (ktm_players) へ UPSERT
   const { data: existingPlayers } = await supabase
     .from('ktm_players')
-    .select('*')
+    .select('id, name, discord_id, role_preferences, ign, puuid, highest_rank, is_active, ng_lane_1, ng_lane_2')
     .eq('discord_id', discordId)
     .limit(1);
 

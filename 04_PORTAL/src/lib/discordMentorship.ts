@@ -85,10 +85,10 @@ export async function syncMentorshipDashboard(): Promise<boolean> {
   if (!channelId || !DISCORD_BOT_TOKEN) return false;
 
   try {
-    // 1. DBからアクティブな募集一覧を取得
+    // 1. DBからアクティブな募集一覧を取得（ダッシュボード表示に必要な列のみ）
     const { data: profiles, error } = await supabase
       .from('mentorship_profiles')
-      .select('*')
+      .select('role_type, player_name, current_rank, lanes, champions')
       .eq('status', 'OPEN')
       .order('created_at', { ascending: false });
 

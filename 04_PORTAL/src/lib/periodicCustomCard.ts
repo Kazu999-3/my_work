@@ -149,7 +149,7 @@ export async function loadNextPeriodicCustomEntries(now = new Date()): Promise<P
         const rec = recRows[0];
         const { data: partRows, error: partErr } = await supabaseAdmin
           .from('recruitment_participants')
-          .select('*')
+          .select('discord_id, style, primary_lane, secondary_lane, rank_tier, user_name')
           .eq('recruitment_id', rec.id)
           .eq('is_cancelled', false)
           .order('created_at', { ascending: true });
