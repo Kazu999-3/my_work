@@ -87,9 +87,10 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
     const targetName = user.playerName || user.displayName;
     const mypageHref = targetName ? `/player/${encodeURIComponent(targetName)}?tab=settings` : '/mypage';
 
+    // relative: 折りたたみ時のデイリーバッジ（absolute）の基準位置。無いと sticky な aside を基準に開閉ボタン付近へ飛ぶ
     return (
       <div
-        className={`p-2.5 rounded-2xl bg-primary-500/10 dark:bg-primary-500/15 border border-primary-edge-strong/20 flex items-center gap-2 transition ${
+        className={`relative p-2.5 rounded-2xl bg-primary-500/10 dark:bg-primary-500/15 border border-primary-edge-strong/20 flex flex-wrap items-center gap-2 transition ${
           collapsed && !inDrawer ? 'justify-center' : ''
         }`}
       >
@@ -160,19 +161,25 @@ function UserAuthWidget({ collapsed, inDrawer }: { collapsed?: boolean; inDrawer
           )
         )}
 
+        {/* ログアウトはデイリー受取ボタンと誤タップしないよう2行目に離して置き、確認を挟む（処理自体は従来どおり） */}
         {(!collapsed || inDrawer) && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              logout();
-            }}
-            title="ログアウト"
-            className="p-1.5 rounded-lg text-faint hover:text-danger-600 hover:bg-danger-500/10 transition shrink-0"
-          >
-            <LogOut size={15} />
-          </button>
+          <div className="basis-full flex justify-end border-t border-primary-edge-strong/10 pt-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!window.confirm('ログアウトしますか？')) return;
+                logout();
+              }}
+              title="ログアウト"
+              aria-label="ログアウト"
+              className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap text-faint hover:text-danger-600 hover:bg-danger-500/10 transition shrink-0"
+            >
+              <LogOut size={14} />
+              <span>ログアウト</span>
+            </button>
+          </div>
         )}
       </div>
     );

@@ -21,6 +21,7 @@ import type { BalanceResult } from "./types";
 export default function QuickActionBar({
   balancing,
   balanceResult,
+  hasUnsentResult,
   setShowResultModal,
   handleBalance,
   handleFestivalRandomBalance,
@@ -31,6 +32,8 @@ export default function QuickActionBar({
 }: {
   balancing: boolean;
   balanceResult: BalanceResult | null;
+  // Discord未送信の案を表示対象にしているか（ボタン文言の出し分け用）
+  hasUnsentResult?: boolean;
   setShowResultModal: React.Dispatch<React.SetStateAction<boolean>>;
   handleBalance: () => void | Promise<void>;
   handleFestivalRandomBalance: () => void | Promise<void>;
@@ -62,14 +65,15 @@ export default function QuickActionBar({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      {/* 未送信案の「結果表示（未送信）」が増えても375pxで横にはみ出さないよう折り返す */}
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end min-w-0">
         {balanceResult && (
           <button
             type="button"
             onClick={onOpenResultModal || (() => setShowResultModal(true))}
             className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover active:scale-95 text-foreground-soft font-bold text-xs sm:text-sm border border-border transition flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
-            <Globe className="w-4 h-4 text-primary-500" /> <span>結果表示</span>
+            <Globe className="w-4 h-4 text-primary-500 shrink-0" /> <span className="whitespace-nowrap">{hasUnsentResult ? "結果表示（未送信）" : "結果表示"}</span>
           </button>
         )}
         <Link

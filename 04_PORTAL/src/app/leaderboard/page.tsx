@@ -106,17 +106,18 @@ function LeaderboardContent() {
   const [sortMetric, setSortMetric] = useState<'mmr' | 'winRate' | 'games'>('mmr');
   const [mobileRole, setMobileRole] = useState<Role | 'ALL'>('ALL');
 
-  const getSortedRows = (rows: PlayerStats[]) => {
-    let filtered = rows;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      filtered = rows.filter(p => p.name.toLowerCase().includes(q));
-    }
-    return [...filtered].sort((a, b) => {
+  // 順位は「絞り込み前の全員」を選択中の並びで並べた位置。名前検索で絞り込んでも
+  // 本来の順位バッジを維持する（絞り込み後の並びで振り直すと誰でも1位表示になるため）。
+  const getSortedRows = (rows: PlayerStats[]): { player: PlayerStats; rank: number }[] => {
+    const sorted = [...rows].sort((a, b) => {
       if (sortMetric === 'winRate') return parseFloat(b.winRate) - parseFloat(a.winRate);
       if (sortMetric === 'games') return b.games - a.games;
       return b.mmr - a.mmr;
     });
+    const ranked = sorted.map((player, idx) => ({ player, rank: idx + 1 }));
+    if (!search.trim()) return ranked;
+    const q = search.trim().toLowerCase();
+    return ranked.filter(({ player }) => player.name.toLowerCase().includes(q));
   };
 
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -487,7 +488,7 @@ function LeaderboardContent() {
             <div className="text-[11px] text-muted font-medium bg-surface-subtle dark:bg-stone-900 px-3.5 py-2 rounded-xl border border-border dark:border-stone-800 flex items-center gap-1.5">
               <Info className="w-3.5 h-3.5 text-primary-600 shrink-0" />
               <span>
-                ※この表は「レーン別MMR」順で表示しています。複数レーンで出場したプレイヤーは各レーンに計上されるため、全ロールの合計件数（延べ件数）は名簿の実人数（ユニーク人数）とは一致しません。
+                ※この表は「{sortMetric === 'winRate' ? '勝率' : sortMetric === 'games' ? '試合数' : 'レーン別MMR'}」順で表示しています（順位バッジは、名前検索で絞り込んでも本来の順位のままです）。複数レーンで出場したプレイヤーは各レーンに計上されるため、全ロールの合計件数（延べ件数）は名簿の実人数（ユニーク人数）とは一致しません。
               </span>
             </div>
 
@@ -541,29 +542,29 @@ function LeaderboardContent() {
                     </div>
 
                     <div className="divide-y divide-stone-100 flex-1 overflow-y-auto max-h-[650px]">
-                      {rows.map((player, idx) => {
+                      {rows.map(({ player, rank }) => {
                         const winRateNum = parseFloat(player.winRate);
                         return (
                           <Link
-                            key={player.name + idx}
+                            key={player.name + rank}
                             href={`/player/${encodeURIComponent(player.name)}`}
                             className={`p-3 flex items-center justify-between gap-2 transition group ${
-                              idx === 0 
-                                ? 'bg-amber-500/10 hover:bg-amber-500/15 border-l-2 border-l-amber-500' 
-                                : idx === 1 
-                                ? 'bg-slate-500/10 hover:bg-slate-500/15 border-l-2 border-l-slate-400' 
-                                : idx === 2 
-                                ? 'bg-amber-700/10 hover:bg-amber-700/15 border-l-2 border-l-amber-700' 
+                              rank === 1
+                                ? 'bg-amber-500/10 hover:bg-amber-500/15 border-l-2 border-l-amber-500'
+                                : rank === 2
+                                ? 'bg-slate-500/10 hover:bg-slate-500/15 border-l-2 border-l-slate-400'
+                                : rank === 3
+                                ? 'bg-amber-700/10 hover:bg-amber-700/15 border-l-2 border-l-amber-700'
                                 : 'hover:bg-primary-50/40 dark:hover:bg-white/5'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
-                                idx === 0 ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-stone-950 shadow-xs' :
-                                idx === 1 ? 'bg-gradient-to-br from-slate-300 to-slate-400 text-stone-900 shadow-xs' :
-                                idx === 2 ? 'bg-gradient-to-br from-amber-600 to-amber-800 text-white shadow-xs' : 'bg-surface-subtle text-muted border border-border'
+                                rank === 1 ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-stone-950 shadow-xs' :
+                                rank === 2 ? 'bg-gradient-to-br from-slate-300 to-slate-400 text-stone-900 shadow-xs' :
+                                rank === 3 ? 'bg-gradient-to-br from-amber-600 to-amber-800 text-white shadow-xs' : 'bg-surface-subtle text-muted border border-border'
                               }`}>
-                                {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}
+                                {rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank}
                               </span>
                               <div className="min-w-0">
                                 <div className="text-xs sm:text-sm font-black text-foreground truncate group-hover:text-primary-700 transition">

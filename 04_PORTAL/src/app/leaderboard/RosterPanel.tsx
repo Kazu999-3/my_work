@@ -5,8 +5,26 @@ import Link from "next/link";
 import { Search, User, Trophy, Activity, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { normalizeRole } from "../../lib/roleUtils";
+import { rankScore } from "../../lib/mmr";
 import { OfficialLaneIcon } from "../../components/OfficialLaneIcon";
 import { LaneBadge } from "../balancer/_parts/helpers";
+
+/**
+ * 名簿「ランク順」用の数値化。ティア・ディビジョンの順序は既存の rankScore（lib/mmr）に任せ、
+ * ここでは実データにあり得る表記ゆれ（"GOLD_IV" / "Platinum 4" / "GOLD 2" 等）だけを
+ * rankScore が読める形（"GOLD IV"）へ寄せる。表示順のみで保存値は変えない。
+ * 未ランク（空・UNRANKED・不明な表記）はすべて同値にして末尾へ置く
+ * （rankScore は UNRANKED=-10、不明=-1 と値が割れるため、負値は一律 -1 に丸める。
+ *  最下位ティア IRON IV は 0 なので、未ランクは必ずその後ろになる）。
+ */
+function rankSortScore(rank?: string | null): number {
+  if (!rank) return -1;
+  const parts = rank.trim().toUpperCase().split(/[\s_-]+/).filter(Boolean);
+  const divisionByNumber: Record<string, string> = { "1": "I", "2": "II", "3": "III", "4": "IV" };
+  if (parts[1] && divisionByNumber[parts[1]]) parts[1] = divisionByNumber[parts[1]];
+  const score = rankScore(parts.join(" "));
+  return score < 0 ? -1 : score;
+}
 
 export default function RosterPanel() {
   const { user: currentUser } = useCurrentUser();
@@ -70,7 +88,8 @@ export default function RosterPanel() {
         return (b.total_games || 0) - (a.total_games || 0) || String(a.name).localeCompare(String(b.name), 'ja');
       }
       if (sortKey === "rank") {
-        return (b.highest_rank || "").localeCompare(a.highest_rank || "") || String(a.name).localeCompare(String(b.name), 'ja');
+        // 文字列順だと SILVER > PLATINUM 等になるため、ティア・ディビジョンを数値化して比較（未ランクは末尾）
+        return rankSortScore(b.highest_rank) - rankSortScore(a.highest_rank) || String(a.name).localeCompare(String(b.name), 'ja');
       }
       return String(a.name || "").localeCompare(String(b.name || ""), 'ja');
     });

@@ -53,6 +53,107 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
     });
   };
 
+  // 詳細設定（第2希望・NG 1/2・希望の強さ・格上挑戦・レーン別MMR）。
+  // デスクトップ表の展開行と1024px未満カード表示の展開で、同じ項目・同じ保存経路
+  // （handleInputChange）を共有する。
+  const renderDetailSettings = (p: any) => {
+    const prefs = p.role_preferences || { primary: 'ALL', secondary: '-' };
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+        {/* レーン設定グループ */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* 第2希望 */}
+          <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
+            <span className="text-[11px] text-muted-strong font-bold">第2希望:</span>
+            <RoleIcon role={prefs.secondary || '-'} className="w-3 h-3 flex-shrink-0" />
+            <select
+              value={prefs.secondary || '-'}
+              disabled={prefs.primary === 'ALL'}
+              onChange={e => handleInputChange(p.id, 'secondary_role', e.target.value)}
+              className="min-h-[44px] bg-transparent text-foreground-subtle outline-none cursor-pointer text-[11px] disabled:cursor-not-allowed font-medium"
+            >
+              {['-','ALL','TOP','JG','MID','ADC','SUP'].map(r => (
+                <option key={r} value={r} className="bg-surface text-foreground-soft">{r}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* NG 1 */}
+          <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
+            <span className="text-[11px] text-danger-700 font-bold">NG 1:</span>
+            <RoleIcon role={p.ng_lane_1 || ''} className="w-2.5 h-2.5 flex-shrink-0" />
+            <select
+              value={p.ng_lane_1 || ''}
+              onChange={e => handleInputChange(p.id, 'ng_lane_1', e.target.value)}
+              className="min-h-[44px] bg-transparent text-danger-700 font-bold outline-none cursor-pointer text-[11px]"
+            >
+              <option value="" className="bg-surface text-faint">なし</option>
+              {['TOP','JG','MID','ADC','SUP'].map(r => (
+                <option key={r} value={r} className="bg-surface text-danger-700">{r}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* NG 2 */}
+          <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
+            <span className="text-[11px] text-danger-700 font-bold">NG 2:</span>
+            <RoleIcon role={p.ng_lane_2 || ''} className="w-2.5 h-2.5 flex-shrink-0" />
+            <select
+              value={p.ng_lane_2 || ''}
+              onChange={e => handleInputChange(p.id, 'ng_lane_2', e.target.value)}
+              className="min-h-[44px] bg-transparent text-danger-700 font-bold outline-none cursor-pointer text-[11px]"
+            >
+              <option value="" className="bg-surface text-faint">なし</option>
+              {['TOP','JG','MID','ADC','SUP'].map(r => (
+                <option key={r} value={r} className="bg-surface text-danger-700">{r}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* 希望の強さ */}
+          <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
+            <span className="text-[11px] text-muted-strong font-bold">強さ{isAdmin ? '' : '🔒'}:</span>
+            <select
+              value={p.weight || 2}
+              disabled={!isAdmin}
+              onChange={e => handleInputChange(p.id, 'weight', parseInt(e.target.value))}
+              title={isAdmin ? '希望レーンの強さ（絶対このレーン / できれば / どこでもOK）' : '希望レーンの強さの変更は管理者のみ可能です'}
+              className="min-h-[44px] bg-transparent text-primary-700 font-bold outline-none cursor-pointer text-[11px] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {([[1, '絶対'], [2, 'できれば'], [3, 'どこでも']] as const).map(([n, l]) => (
+                <option key={n} value={n} className="bg-surface text-foreground-soft">{l}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* 格上対面挑戦 */}
+          <label className="flex items-center gap-1.5 bg-surface border border-border rounded px-2.5 py-1 min-h-[44px] cursor-pointer hover:bg-surface-hover transition shadow-2xs" title="格上との対面: チェックあり=⚔️挑戦したい（MMR差200以上の相手ともレーンで当たってよい）/ なし=🛡️守ってほしい">
+            <input
+              type="checkbox"
+              checked={!!p.allow_higher}
+              onChange={e => handleInputChange(p.id, 'allow_higher', e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-border bg-surface text-danger-700 focus:ring-danger-500/50 cursor-pointer"
+            />
+            <span className="text-[11px] font-bold text-foreground-soft">⚔️ 格上挑戦</span>
+          </label>
+        </div>
+
+        {/* レーン別MMR要約（SPEC 05の主要情報要件） */}
+        {p.rates && typeof p.rates === 'object' && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] bg-surface px-2.5 py-1 min-h-[44px] rounded border border-border font-mono text-muted-strong shadow-2xs max-w-full">
+            <span className="font-bold text-foreground-soft text-[11px]">レーン別MMR:</span>
+            {['TOP', 'JG', 'MID', 'ADC', 'SUP'].map(role => (
+              <span key={role} className="flex items-center gap-0.5">
+                <span className="font-semibold text-muted">{role}:</span>
+                <span className="font-bold text-foreground">{p.rates[role] ?? '-'}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
         <div className="bg-surface border border-border rounded-xl overflow-hidden shadow-2xl pb-28 md:pb-32">
           <div className="p-3 md:p-4 border-b border-border flex items-center gap-2 bg-surface">
@@ -419,8 +520,9 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             {/* 設定ボタン（絶対に縦崩れしない横向き固定） */}
                             <button
                               type="button"
+                              aria-expanded={isExpanded}
                               onClick={() => toggleRowExpand(p.id)}
-                              className={`px-2 py-1 rounded-md border text-[11px] font-bold transition inline-flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap ${
+                              className={`px-2 py-1 min-h-[44px] rounded-md border text-[11px] font-bold transition inline-flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap ${
                                 isExpanded
                                   ? 'bg-primary-100 border-primary-edge text-primary-800'
                                   : 'bg-surface-subtle hover:bg-surface-hover border-border text-muted-strong hover:text-foreground'
@@ -437,98 +539,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                       {isExpanded && (
                         <tr className="bg-surface-subtle/80 border-b border-border/70 animate-fade-in">
                           <td colSpan={7} className="px-4 py-2.5">
-                            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                              {/* レーン設定グループ */}
-                              <div className="flex flex-wrap items-center gap-2.5">
-                                {/* 第2希望 */}
-                                <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
-                                  <span className="text-[11px] text-muted-strong font-bold">第2希望:</span>
-                                  <RoleIcon role={prefs.secondary || '-'} className="w-3 h-3 flex-shrink-0" />
-                                  <select
-                                    value={prefs.secondary || '-'}
-                                    disabled={prefs.primary === 'ALL'}
-                                    onChange={e => handleInputChange(p.id, 'secondary_role', e.target.value)}
-                                    className="bg-transparent text-foreground-subtle outline-none cursor-pointer text-[11px] disabled:cursor-not-allowed font-medium"
-                                  >
-                                    {['-','ALL','TOP','JG','MID','ADC','SUP'].map(r => (
-                                      <option key={r} value={r} className="bg-surface text-foreground-soft">{r}</option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                {/* NG 1 */}
-                                <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
-                                  <span className="text-[11px] text-danger-700 font-bold">NG 1:</span>
-                                  <RoleIcon role={p.ng_lane_1 || ''} className="w-2.5 h-2.5 flex-shrink-0" />
-                                  <select
-                                    value={p.ng_lane_1 || ''}
-                                    onChange={e => handleInputChange(p.id, 'ng_lane_1', e.target.value)}
-                                    className="bg-transparent text-danger-700 font-bold outline-none cursor-pointer text-[11px]"
-                                  >
-                                    <option value="" className="bg-surface text-faint">なし</option>
-                                    {['TOP','JG','MID','ADC','SUP'].map(r => (
-                                      <option key={r} value={r} className="bg-surface text-danger-700">{r}</option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                {/* NG 2 */}
-                                <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
-                                  <span className="text-[11px] text-danger-700 font-bold">NG 2:</span>
-                                  <RoleIcon role={p.ng_lane_2 || ''} className="w-2.5 h-2.5 flex-shrink-0" />
-                                  <select
-                                    value={p.ng_lane_2 || ''}
-                                    onChange={e => handleInputChange(p.id, 'ng_lane_2', e.target.value)}
-                                    className="bg-transparent text-danger-700 font-bold outline-none cursor-pointer text-[11px]"
-                                  >
-                                    <option value="" className="bg-surface text-faint">なし</option>
-                                    {['TOP','JG','MID','ADC','SUP'].map(r => (
-                                      <option key={r} value={r} className="bg-surface text-danger-700">{r}</option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                {/* 希望の強さ */}
-                                <div className="flex items-center gap-1.5 bg-surface border border-border rounded px-2 py-1 shadow-2xs">
-                                  <span className="text-[11px] text-muted-strong font-bold">強さ{isAdmin ? '' : '🔒'}:</span>
-                                  <select
-                                    value={p.weight || 2}
-                                    disabled={!isAdmin}
-                                    onChange={e => handleInputChange(p.id, 'weight', parseInt(e.target.value))}
-                                    title={isAdmin ? '希望レーンの強さ（絶対このレーン / できれば / どこでもOK）' : '希望レーンの強さの変更は管理者のみ可能です'}
-                                    className="bg-transparent text-primary-700 font-bold outline-none cursor-pointer text-[11px] disabled:opacity-40 disabled:cursor-not-allowed"
-                                  >
-                                    {([[1, '絶対'], [2, 'できれば'], [3, 'どこでも']] as const).map(([n, l]) => (
-                                      <option key={n} value={n} className="bg-surface text-foreground-soft">{l}</option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                {/* 格上対面挑戦 */}
-                                <label className="flex items-center gap-1.5 bg-surface border border-border rounded px-2.5 py-1 cursor-pointer hover:bg-surface-hover transition shadow-2xs" title="格上との対面: チェックあり=⚔️挑戦したい（MMR差200以上の相手ともレーンで当たってよい）/ なし=🛡️守ってほしい">
-                                  <input
-                                    type="checkbox"
-                                    checked={!!p.allow_higher}
-                                    onChange={e => handleInputChange(p.id, 'allow_higher', e.target.checked)}
-                                    className="w-3.5 h-3.5 rounded border-border bg-surface text-danger-700 focus:ring-danger-500/50 cursor-pointer"
-                                  />
-                                  <span className="text-[11px] font-bold text-foreground-soft">⚔️ 格上挑戦</span>
-                                </label>
-                              </div>
-
-                              {/* レーン別MMR要約（SPEC 05の主要情報要件） */}
-                              {p.rates && typeof p.rates === 'object' && (
-                                <div className="flex items-center gap-2 text-[10px] bg-surface px-2.5 py-1 rounded border border-border font-mono text-muted-strong shadow-2xs">
-                                  <span className="font-bold text-foreground-soft text-[11px]">レーン別MMR:</span>
-                                  {['TOP', 'JG', 'MID', 'ADC', 'SUP'].map(role => (
-                                    <span key={role} className="flex items-center gap-0.5">
-                                      <span className="font-semibold text-muted">{role}:</span>
-                                      <span className="font-bold text-foreground">{p.rates[role] ?? '-'}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                            {renderDetailSettings(p)}
                           </td>
                         </tr>
                       )}
@@ -571,6 +582,7 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
               const isBoundary = idx > 0 && curGroup !== prevGroup;
               const groupLabelMap: Record<number,string> = { 0:'👑 固定メンバー', 2:'👁 観戦固定', 3:'⚫ 不参加' };
               const groupBgMap: Record<number,string> = { 0:'bg-primary-100 text-primary-700', 2:'bg-primary-100 text-primary-700', 3:'bg-surface-subtle text-muted-strong' };
+              const isExpanded = expandedPlayerIds.has(p.id);
               const repMmr = p.mmr || 1200;
               const highestLaneMmr = getHighestLaneMmr(p);
               const ktmTier = getKtmRank(highestLaneMmr);
@@ -666,9 +678,30 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             {p.ng_lane_2 && <span className="flex items-center gap-0.5"><RoleIcon role={p.ng_lane_2} className="w-3 h-3" />{p.ng_lane_2}</span>}
                           </div>
                         )}
+                        {/* 詳細設定の展開（デスクトップ表の「設定」と同じ項目） */}
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleRowExpand(p.id)}
+                          className={`px-2 min-h-[44px] rounded-md border text-[11px] font-bold transition inline-flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap ${
+                            isExpanded
+                              ? 'bg-primary-100 border-primary-edge text-primary-800'
+                              : 'bg-surface-subtle hover:bg-surface-hover border-border text-muted-strong hover:text-foreground'
+                          }`}
+                          title={isExpanded ? '詳細設定を閉じる' : '詳細設定（第2希望・NG・格上挑戦など）を開く'}
+                        >
+                          <span>設定</span>
+                          {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                        </button>
                       </div>
                     </div>
                   </div>
+                  {/* 詳細設定パネル（カード全幅で展開し、375pxでも横スクロールを出さない） */}
+                  {isExpanded && (
+                    <div className="px-3 py-2.5 bg-surface-subtle/80 border-t border-border/70 animate-fade-in">
+                      {renderDetailSettings(p)}
+                    </div>
+                  )}
                 </div>
               );
             })}

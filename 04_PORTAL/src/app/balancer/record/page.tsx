@@ -276,12 +276,40 @@ function CustomRecordPageContent() {
   const handleRestoreCachedBalancer = () => {
     try {
       const cached = localStorage.getItem('balancer_last_result');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (applyBalancerResult(parsed)) {
-          setMessage({ type: 'success', text: '⚡ 直前のチーム分け構成（10人）を反映しました！' });
-          return;
-        }
+      const parsed = cached ? JSON.parse(cached) : null;
+      if (!parsed || (!parsed.teamBlue && !parsed.teamRed)) {
+        setMessage({ type: 'error', text: '直前のチーム分け情報が見つかりませんでした。' });
+        return;
+      }
+      // 反映すると入力済みスコア（チャンピオン・K/D/A等）が初期化されるため、入力済みがある場合は上書き確認を出す。
+      // 名前は初期表示で自動反映される前提のため判定に含めない（OCR反映行は ocr_filled_fields で拾う）。
+      const hasEnteredScore = stats.some(
+        (s) =>
+          s.champion_name.trim() !== '' ||
+          s.kills !== '' ||
+          s.deaths !== '' ||
+          s.assists !== '' ||
+          s.vision > 0 ||
+          s.damage_dealt > 0 ||
+          s.damage_taken > 0 ||
+          s.heal_shield > 0 ||
+          s.objective_damage > 0 ||
+          s.cs > 0 ||
+          (s.gold ?? 0) > 0 ||
+          (s.penta_kills ?? 0) > 0 ||
+          (s.ocr_filled_fields?.length ?? 0) > 0
+      );
+      if (
+        hasEnteredScore &&
+        !window.confirm(
+          '入力済みのチャンピオン・K/D/Aなどのスコアが消え、直前のチーム分け構成（10人）で上書きされます。よろしいですか？\n（勝敗選択・試合時間はそのまま残ります）'
+        )
+      ) {
+        return;
+      }
+      if (applyBalancerResult(parsed)) {
+        setMessage({ type: 'success', text: '⚡ 直前のチーム分け構成（10人）を反映しました！' });
+        return;
       }
       setMessage({ type: 'error', text: '直前のチーム分け情報が見つかりませんでした。' });
     } catch {

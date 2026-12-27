@@ -16,7 +16,7 @@ export default function NotFound() {
         </p>
       </div>
       <Link
-        href="/balancer"
+        href="/"
         className="inline-flex items-center gap-2 rounded-xl border border-[#c89b3c]/30 bg-[#c89b3c]/10 px-5 py-2.5 text-xs font-black text-[#c89b3c] transition-all hover:bg-[#c89b3c]/20"
       >
         <Home size={14} /> ホームへ戻る

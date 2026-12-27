@@ -58,7 +58,7 @@ export default function HomePage() {
 
         {/* 2026-10-16: 「月刊KTMスポーツ速報」(MatchNewsTicker) はユーザー判断で非表示。AI記事は Discord の試合結果投稿で引き続き使う */}
 
-        {/* 📅 次回カスタムの状態 ＆ 最初の主CTA（導線一本化：まずは希望レーン登録へ） */}
+        {/* 📅 週末カスタムの固定案内（人数・受付状況のライブ表示ではない）＆ 最初の主CTA（導線一本化：まずは希望レーン登録へ） */}
         <section className="bg-surface/95 backdrop-blur-md border-2 border-primary-edge rounded-3xl p-6 shadow-md space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -67,13 +67,13 @@ export default function HomePage() {
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-base sm:text-lg font-black text-foreground">次回カスタム開催状況</span>
+                  <span className="text-base sm:text-lg font-black text-foreground">週末カスタムの開催案内</span>
                   <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500/15 text-success-700 dark:text-success-300 border border-success-edge whitespace-nowrap">
-                    開催予定（週末夜 21:00〜）
+                    毎週末 21:00〜開催
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-strong font-medium mt-1">
-                  まずはマイページで希望・NGレーンを登録して参加準備を完了しましょう。
+                  参加受付はDiscordの募集カードで行います（毎週水曜12:00に土日分を投稿）。まずはマイページで希望・NGレーンを登録して参加準備をしましょう。
                 </p>
               </div>
             </div>
@@ -92,7 +92,7 @@ export default function HomePage() {
               <div className="text-sm font-black text-foreground mt-0.5">毎週末 21:00〜</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-xs font-bold text-muted-strong">開催確定</div>
+              <div className="text-xs font-bold text-muted-strong">開催条件</div>
               <div className="text-sm font-black text-success-700 dark:text-success-400 mt-0.5">10名以上で確定</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
@@ -100,9 +100,23 @@ export default function HomePage() {
               <div className="text-sm font-black text-foreground mt-0.5">上位帯 / 中初級帯</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-xs font-bold text-muted-strong">参加状況・あと何名</div>
-              <div className="text-sm font-black text-primary-700 dark:text-primary-300 mt-0.5">Discordで受付中</div>
+              <div className="text-xs font-bold text-muted-strong">参加受付</div>
+              <div className="text-sm font-black text-primary-700 dark:text-primary-300 mt-0.5">Discord募集カード</div>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <Link
+              href="/guide?tab=bot"
+              className="inline-flex items-center gap-1 text-xs font-black text-primary-700 dark:text-primary-300 hover:underline"
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              参加方法・募集の流れをガイドで確認
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+            <span className="text-[11px] font-bold text-muted-strong">
+              現在の参加人数・開催可否はDiscordの募集カードで確認できます
+            </span>
           </div>
         </section>
 
@@ -184,7 +198,7 @@ export default function HomePage() {
                   カジノ（勝敗予想）
                 </h2>
                 <p className="text-xs text-muted leading-relaxed font-medium">
-                  カスタム対戦の勝敗予想ベットやミニゲーム・ショップを利用できます。
+                  カスタム対戦の勝敗予想ベットやミニゲーム・ショップを利用できます。コイン長者番付は勝敗予想タブの下部にあります。
                 </p>
               </div>
               <div className="flex items-center justify-between text-xs font-bold text-primary-700 dark:text-primary-400 border-t border-border/70 pt-2.5">
@@ -205,7 +219,7 @@ export default function HomePage() {
             {[
               {
                 title: '順位表 ＆ 名簿',
-                sub: 'ロール別MMR・コイン長者番付',
+                sub: 'ロール別MMR・メンバー名簿',
                 href: '/leaderboard',
                 icon: <Trophy className="w-5 h-5 text-primary-600 dark:text-primary-400" />,
                 borderHover: 'hover:border-primary-edge',

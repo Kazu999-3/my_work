@@ -140,6 +140,10 @@ export default function BalancerPage() {
   const [analysis, setAnalysis] = useState<Record<string, unknown> | null>(null);
   // ★ チーム分け結果モーダルの表示フラグ
   const [showResultModal, setShowResultModal] = useState(false);
+  // Discord送信前の未送信案があるか。送信成功時は useResultActions の onConfirm が
+  // 表示中の balanceResult そのものを confirmedResult に入れるため、両者が同一
+  // オブジェクトなら送信済み、別オブジェクト（新規案・送信後の入れ替え等）なら未送信。
+  const hasUnsentResult = Boolean(balanceResult) && balanceResult !== confirmedResult;
 
   // フィルター・並び替え
   const [searchQuery, setSearchQuery] = useState("");
@@ -235,6 +239,23 @@ export default function BalancerPage() {
     }
   };
 
+  // チーム分けの再実行で前回結果を上書きしてよいかの確認。
+  // 未送信案がある場合はその旨を明示し、送信済みの場合は従来文言を使う。
+  // キャンセル時は結果画面に戻る（未送信案を再表示できる）。
+  const confirmOverwriteResult = (): boolean => {
+    if (!balanceResult) return true;
+    const confirmNext = confirm(
+      hasUnsentResult
+        ? "Discord未送信のチーム分け案があります。\n未送信の案を上書きしますか？\n（[キャンセル] を押すと結果画面に戻ります）"
+        : "前回のチーム分けの試合結果は記録しましたか？\n（[キャンセル] を押すと結果画面に戻ります）"
+    );
+    if (!confirmNext) {
+      setShowResultModal(true);
+      return false;
+    }
+    return true;
+  };
+
   const handleBalance = async () => {
     // 卓分割: 明示選択または案A自動推奨卓があればそのメンバー（見学固定含む）、なければ全員フラット
     const allActive = (players as BalancerPlayer[]).filter((p) => p.is_active);
@@ -263,19 +284,13 @@ export default function BalancerPage() {
       return;
     }
 
+    // 前回結果が残っている場合の確認（キャンセル時は復元用保存も上書きしない）
+    if (!confirmOverwriteResult()) return;
+
     // 構成復元用のローカルキャッシュ保存
     try {
       localStorage.setItem('balancer_active_ids', JSON.stringify(allActive.map((p) => p.id)));
     } catch {}
-
-    // 前回結果が残っている場合の確認
-    if (balanceResult) {
-      const confirmNext = confirm("前回のチーム分けの試合結果は記録しましたか？\n（[キャンセル] を押すと結果画面に戻ります）");
-      if (!confirmNext) {
-        setShowResultModal(true);
-        return;
-      }
-    }
 
     setBalancing(true);
     setMessage({ type: "", text: "" });
@@ -328,6 +343,8 @@ export default function BalancerPage() {
       setMessage({ type: "error", text: `お祭りシャッフルには最低10人の参加チェックが必要です。(現在 ${activePlayers.length}人)` });
       return;
     }
+    // お祭りシャッフルも前回結果（未送信案を含む）を上書きするため同じ確認を挟む
+    if (!confirmOverwriteResult()) return;
     try { localStorage.setItem('balancer_active_ids', JSON.stringify(activePlayers.map(p => p.id))); } catch {}
     const festivalResult = buildFestivalResult(activePlayers, players);
     setProposals([festivalResult]);
@@ -463,7 +480,7 @@ export default function BalancerPage() {
 
         <BalancerHeader
           players={players} setPlayers={setPlayers} saving={saving} announcingStats={actions.announcingStats} isAdmin={isAdmin}
-          predStats={predStats} satStats={satStats} integrityData={integrityData} balancing={balancing} balanceResult={confirmedResult}
+          predStats={predStats} satStats={satStats} integrityData={integrityData} balancing={balancing} balanceResult={balanceResult || confirmedResult} hasUnsentResult={hasUnsentResult}
           showResultModal={showResultModal} setShowResultModal={setShowResultModal} onOpenResultModal={handleOpenResultModal} searchDepth={searchDepth} setSearchDepth={setSearchDepth} selectionMode={selectionMode} setSelectionMode={setSelectionMode}
           selectedTable={selectedTable} setSelectedTable={setSelectedTable} bo3State={bo3.bo3State} handleResetBo3={bo3.handleResetBo3}
           handleAnnounceStats={actions.handleAnnounceStats} handleBalance={handleBalance}
@@ -628,7 +645,7 @@ export default function BalancerPage() {
         />
 
         {/* ★ スティッキー下部クイックアクションバー */}
-        <QuickActionBar balancing={balancing} balanceResult={confirmedResult} setShowResultModal={setShowResultModal} onOpenResultModal={handleOpenResultModal} handleBalance={handleBalance} handleFestivalRandomBalance={handleFestivalRandomBalance} activeCount={activeCount} spectatorCount={spectatorCount} canBalance={canBalance} />
+        <QuickActionBar balancing={balancing} balanceResult={balanceResult || confirmedResult} hasUnsentResult={hasUnsentResult} setShowResultModal={setShowResultModal} onOpenResultModal={handleOpenResultModal} handleBalance={handleBalance} handleFestivalRandomBalance={handleFestivalRandomBalance} activeCount={activeCount} spectatorCount={spectatorCount} canBalance={canBalance} />
 
         {selectedPlayer && (
           <ProfileModal player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
