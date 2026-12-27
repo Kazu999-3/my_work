@@ -21,7 +21,7 @@ export default function SessionTab({ report }: {
                 </div>
                 {/* SPEC 73-120/126: 母数と色の境界（色だけでなく勝率と試合数で読む） */}
                 <p className="text-[11px] text-muted-strong leading-relaxed">
-                  勝率の分母は各時間帯の試合数（KDAの横に表示）です。カードの色は緑＝勝率60%以上／赤＝45%以下／それ以外は無色で、試合数が少ない時間帯は参考程度に読んでください。対象は解析対象の直近最大35戦です。
+                  勝率の分母は各時間帯の試合数（KDAの横に表示）です。カードの色は緑＝勝率60%以上／赤＝45%以下／それ以外は無色で、試合数が少ない時間帯は参考程度に読んでください。対象は解析対象の直近最大100戦です。
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

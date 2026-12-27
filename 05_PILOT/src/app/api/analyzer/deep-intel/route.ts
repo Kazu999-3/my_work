@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
       controlWardsBought: number;
     }>();
 
-    // 1. Riot APIからPUUID・ランク・マッチ履歴を取得 (最大35試合)
+    // 1. Riot APIからPUUID・ランク・マッチ履歴を取得 (最大100試合)
     try {
       puuid = await fetchPuuidByRiotId(cleanName, cleanTag || 'JP1', apiKey);
       if (!puuid) {
@@ -105,12 +105,12 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // queueType に応じてマッチIDを最新35件取得（'all' は全キュー、'solo' は Ranked Solo 5v5 優先）
+      // queueType に応じてマッチIDを最新100件取得（'all' は全キュー、'solo' は Ranked Solo 5v5 優先）
       let matchIds: string[] = [];
       if (queueType === 'all') {
-        matchIds = await fetchRecentMatchIds(puuid, apiKey, 35);
+        matchIds = await fetchRecentMatchIds(puuid, apiKey, 100);
       } else {
-        matchIds = await fetchRankedSoloMatchIds(puuid, apiKey, 35);
+        matchIds = await fetchRankedSoloMatchIds(puuid, apiKey, 100);
         if (matchIds.length === 0) {
           // ソロキュー未プレイ時は直近ノーマル・全キューを取得
           matchIds = await fetchRecentMatchIds(puuid, apiKey, 30);
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
       }
 
       // 各マッチの詳細を確実に取得 (5件ずつバッチ制御で429レート制限を完全回避)
-      const targetIds = matchIds.slice(0, 35);
+      const targetIds = matchIds.slice(0, 100);
       const rawMatchResults: RawMatchRecord[] = [];
       const chunkSize = 5;
 

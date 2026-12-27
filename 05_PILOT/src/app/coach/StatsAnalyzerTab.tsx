@@ -172,7 +172,7 @@ export default function StatsAnalyzerTab() {
       <div className="px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 leading-relaxed space-y-1">
         <p>
           <strong className="text-zinc-200">数字の集計範囲（期間）：</strong>
-          総合診断＝直近最大35戦のソロキュー（日付の区切りなし。ソロ履歴が無い場合のみ全キュー最大30戦）
+          総合診断＝直近最大100戦のソロキュー（日付の区切りなし。ソロ履歴が無い場合のみ全キュー最大30戦）
           {report?.summoner?.sampleMatchesCount != null && (
             <>で、今回の解析対象は<strong className="text-zinc-200">{report.summoner.sampleMatchesCount}試合</strong></>
           )}
@@ -295,7 +295,7 @@ export default function StatsAnalyzerTab() {
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  根拠：{sampleMatchesCount !== null ? `直近${sampleMatchesCount}試合（日付の区切りなし・最大35戦）の実測平均` : '実測平均'}と、
+                  根拠：{sampleMatchesCount !== null ? `直近${sampleMatchesCount}試合（日付の区切りなし・最大100戦）の実測平均` : '実測平均'}と、
                   目標ランク【{formatRankJa(gap.benchmark.tierName)}】・同ロールの実測平均（直近30日・{gap.benchmark.sampleCount}試合分{gap.lowSample ? '・試合数が少ないため参考値' : ''}）との比較です。
                   比べているのは平均デス・分間CS・キル関与率・分間視界スコアの{gap.totalCount}項目で、「適合度」はそのうち平均以上だった項目数（{gap.passedCount}/{gap.totalCount}）です。
                   {sampleMatchesCount !== null && sampleMatchesCount < 10 && '解析対象が10試合未満のため、結論は参考程度に読んでください。'}
