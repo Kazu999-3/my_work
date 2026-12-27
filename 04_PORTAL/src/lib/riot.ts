@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/riot.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/riot.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 /**
  * Riot API クライアント
  * Match-V5などからKTM用のカスタムゲームスタッツを取得する
@@ -27,8 +33,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 
 /**
  * Riot API の一時的な 429 (Too Many Requests) に対して Retry-After を尊重しつつ
- * 短時間だけ自動リトライするヘルパー。
- * 2026-12-08 の SoloQ History Sync 失敗（fetchPuuidByRiotId が1回目の 429 で即死）の再発防止。
+ * 短時間だけ自動リトライするヘルパー（04_PORTAL と統一）。
  */
 export async function fetchWithRateLimitRetry(
   url: string,
@@ -54,6 +59,7 @@ export async function fetchWithRateLimitRetry(
 }
 
 interface ParticipantStats {
+  participantId?: number;
   puuid: string;
   riotIdName: string;
   riotIdTagline: string;
@@ -63,9 +69,6 @@ interface ParticipantStats {
   deaths: number;
   assists: number;
   visionScore: number;
-  wardsPlaced?: number;
-  wardsKilled?: number;
-  visionWardsBoughtInGame?: number;
   totalMinionsKilled: number;
   neutralMinionsKilled: number;
   damageDealtToChampions: number;
@@ -73,17 +76,34 @@ interface ParticipantStats {
   damageDealtToObjectives: number;
   totalHeal: number;
   damageSelfMitigated: number;
+  /** ビルド監査用: 敵の回復量(重傷の要否)とダメージ属性(靴の選択)を実測で判定する */
+  rawTotalHeal?: number;
+  physicalDamageDealtToChampions?: number;
+  magicDamageDealtToChampions?: number;
+  trueDamageDealtToChampions?: number;
   goldEarned?: number;
   /** ペンタキル数（Riot Match-V5）。※ジャックポット総取りの判定は 04 の記録画面で入力した値で行う（2026-10-07） */
   pentaKills?: number;
-  /** ファーストブラッドを取った / アシストした（外部分析の実測値に使う。2026-10-07） */
+  /** ファーストブラッドを取った / アシストした（スタッツ分析の実測値に使う。04 と同じ。2026-10-08） */
   firstBloodKill?: boolean;
   firstBloodAssist?: boolean;
-  /** タワー破壊に関与した数（participant.turretTakedowns）。※challenges.turretPlatesTaken は1試合32枚など
-   *  実際のプレート数（1チーム最大15枚）と合わない値が返るため使わない（2026-10-07 実測） */
+  /** タワー破壊に関与した数。※challenges.turretPlatesTaken は実際と合わない値が返るため使わない */
   turretTakedowns?: number | null;
-  /** レーン戦終了時にゴールド・経験値で対面に勝っていたか（challenges.laningPhaseGoldExpAdvantage、1/0）。無い試合は null */
+  /** レーン戦終了時にゴールド・経験値で対面に勝っていたか（challenges.laningPhaseGoldExpAdvantage、1/0） */
   laningPhaseGoldExpAdvantage?: number | null;
+  /** 試合後詳細分析で対面と並べて比較する視界系の実測値 */
+  wardsPlaced?: number;
+  wardsKilled?: number;
+  visionWardsBoughtInGame?: number;
+  champLevel?: number;
+  item0?: number;
+  item1?: number;
+  item2?: number;
+  item3?: number;
+  item4?: number;
+  item5?: number;
+  item6?: number;
+  gameEndedInEarlySurrender?: boolean;
   win: boolean;
   lane: string; // TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY
 }
@@ -197,8 +217,6 @@ export async function fetchRankedSoloMatchIds(
   }
 }
 
-// ランクフレックス(queue=440)の試合だけを取得する（Pilot 指示文29: 自動振り返り対象拡張用）。
-// ランク判定・帯判定・初期MMRには使用せず、試合後自動振り返りのみに限定する。
 export async function fetchRankedFlexMatchIds(
   puuid: string,
   apiKey: string,
@@ -214,34 +232,97 @@ export async function fetchRankedFlexMatchIds(
   }
 }
 
-// ノーマル戦（type=normal: ドラフト400 / ブラインド430 / スイフト480 / クイック490 等）の試合IDを取得する。
-// ランク未到達のサブアカウント（Kazu#4036等）の自動振り返り用。
+/** サモナーズリフトのノーマル系キューID（ドラフト400 / ブラインド430 / スイフト480 / クイック490） */
+export const NORMAL_SR_QUEUE_IDS = new Set<number>([400, 430, 480, 490]);
+
+export function isNormalSrQueue(queueId: number | null | undefined): boolean {
+  return typeof queueId === 'number' && NORMAL_SR_QUEUE_IDS.has(queueId);
+}
+
+/** ノーマル戦（type=normal）の試合ID一覧を取得する。
+ * 429以外の失敗は空配列を返すが、SPEC 76 で onError へ理由を伝える形にした
+ * （「新試合なし」と取得失敗を区別するため）。onError 未指定の呼び出し元は従来どおり。 */
 export async function fetchNormalMatchIds(
   puuid: string,
   apiKey: string,
   count: number = 20,
   start: number = 0,
   retryOptions?: RateLimitRetryOptions,
+  onError?: (error: unknown) => void,
 ): Promise<string[]> {
   try {
     return await fetchRecentMatchIds(puuid, apiKey, count, undefined, start, retryOptions, 'normal');
+  } catch (e) {
+    if (e instanceof RiotRateLimitError) throw e;
+    onError?.(e);
+    return [];
+  }
+}
+
+/**
+ * コーチ機能用の直近試合ID取得。
+ * ソロQ(420)を優先し、ランク戦が0件のアカウント（例: Kazu#4036）はノーマル戦(type=normal)へフォールバックする。
+ */
+export async function fetchCoachMatchIds(
+  puuid: string,
+  apiKey: string,
+  count: number = 10,
+  start: number = 0,
+  retryOptions?: RateLimitRetryOptions,
+): Promise<string[]> {
+  const solo = await fetchRankedSoloMatchIds(puuid, apiKey, count, start, retryOptions);
+  if (solo.length > 0) return solo;
+  const normal = await fetchNormalMatchIds(puuid, apiKey, count, start, retryOptions);
+  if (normal.length > 0) return normal;
+  try {
+    return await fetchRecentMatchIds(puuid, apiKey, count, undefined, start, retryOptions);
   } catch (e) {
     if (e instanceof RiotRateLimitError) throw e;
     return [];
   }
 }
 
+// ---- 終わった試合の詳細・タイムラインのメモリキャッシュ（2026-10-06）----
+// RIOT_API_KEY は開発者キーで「2分間に100回」まで。コーチの試合後タブは開く・試合を切り替えるたびに
+// 試合詳細6件＋タイムラインを取り直しており、数回切り替えると上限に達してタイムラインだけ拒否されていた
+// （画面には理由の無い「タイムラインを取得できませんでした」）。終わった試合のデータは変わらないので、
+// 同じサーバーインスタンス内では使い回す。タイムラインは1件1MB前後あるため件数を絞る。
+const MATCH_CACHE_MAX = 200;
+const TIMELINE_CACHE_MAX = 30;
+const matchDetailsCache = new Map<string, MatchResult>();
+const timelineCache = new Map<string, any>();
+function cachePut<T>(cache: Map<string, T>, key: string, value: T, max: number) {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > max) cache.delete(cache.keys().next().value as string);
+}
+
+/** Riot API GET。429 は待ち時間が短ければ1回だけ待って再試行し、それでも駄目なら RiotRateLimitError */
+async function riotFetchJson(url: string, label: string): Promise<any> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const sec = Number.isFinite(retryAfter) ? retryAfter : null;
+      if (attempt === 0 && sec !== null && sec <= 3) {
+        await new Promise((r) => setTimeout(r, (sec + 0.5) * 1000));
+        continue;
+      }
+      throw new RiotRateLimitError(
+        `Riot APIの回数制限に達しました（${label}）。${sec !== null ? `${sec}秒後に` : 'しばらくしてから'}再読み込みしてください`,
+        sec,
+      );
+    }
+    if (!res.ok) throw new Error(`${label}の取得に失敗しました: HTTP ${res.status} ${res.statusText}`);
+    return res.json();
+  }
+}
+
 export async function fetchMatchDetails(matchId: string, apiKey: string): Promise<MatchResult> {
+  const cached = matchDetailsCache.get(matchId);
+  if (cached) return cached;
   const url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/${matchId}?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
-  if (res.status === 429) {
-    const retryAfter = Number(res.headers.get('retry-after'));
-    throw new RiotRateLimitError(`Riot APIレート制限 (${matchId})`, Number.isFinite(retryAfter) ? retryAfter : null);
-  }
-  if (!res.ok) {
-    throw new Error(`試合詳細の取得に失敗しました (${matchId}): ${res.statusText}`);
-  }
-  const data = await res.json();
+  const data = await riotFetchJson(url, `試合詳細 ${matchId}`);
   
   const gameDuration = data.info.gameDuration;
   const gameStartTimestamp = data.info.gameStartTimestamp || data.info.gameCreation;
@@ -290,7 +371,8 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     return 'MIDDLE';
   };
 
-  const participants: ParticipantStats[] = data.info.participants.map((p: any) => ({
+  const participants: ParticipantStats[] = data.info.participants.map((p: any, idx: number) => ({
+    participantId: typeof p.participantId === 'number' ? p.participantId : idx + 1,
     puuid: p.puuid,
     riotIdName: p.riotIdGameName || p.summonerName,
     riotIdTagline: p.riotIdTagline || '',
@@ -300,9 +382,6 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     deaths: p.deaths,
     assists: p.assists,
     visionScore: p.visionScore || 0,
-    wardsPlaced: p.wardsPlaced || 0,
-    wardsKilled: p.wardsKilled || 0,
-    visionWardsBoughtInGame: p.visionWardsBoughtInGame || 0,
     totalMinionsKilled: p.totalMinionsKilled || 0,
     neutralMinionsKilled: p.neutralMinionsKilled || 0,
     damageDealtToChampions: p.totalDamageDealtToChampions || 0,
@@ -310,6 +389,11 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     damageDealtToObjectives: p.damageDealtToObjectives || 0,
     totalHeal: (p.totalHeal || 0) + (p.totalDamageShieldedOnTeammates || 0),
     damageSelfMitigated: p.damageSelfMitigated || 0,
+    // totalHeal は上で味方へのシールド量と合算しているため、回復量そのものは別に持つ
+    rawTotalHeal: p.totalHeal || 0,
+    physicalDamageDealtToChampions: p.physicalDamageDealtToChampions || 0,
+    magicDamageDealtToChampions: p.magicDamageDealtToChampions || 0,
+    trueDamageDealtToChampions: p.trueDamageDealtToChampions || 0,
     goldEarned: p.goldEarned || 0,
     // Riot Match-V5 の participant.pentaKills。ここでマッピングし忘れると
     // ジャックポットの総取り判定が永久に発火しない（2026-09-22に実際そうなっていた）。
@@ -318,11 +402,23 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     firstBloodAssist: !!p.firstBloodAssist,
     turretTakedowns: typeof p.turretTakedowns === 'number' ? p.turretTakedowns : null,
     laningPhaseGoldExpAdvantage: typeof p.challenges?.laningPhaseGoldExpAdvantage === 'number' ? p.challenges.laningPhaseGoldExpAdvantage : null,
+    wardsPlaced: p.wardsPlaced || 0,
+    wardsKilled: p.wardsKilled || 0,
+    visionWardsBoughtInGame: p.visionWardsBoughtInGame || 0,
+    champLevel: p.champLevel || 1,
+    item0: p.item0 || 0,
+    item1: p.item1 || 0,
+    item2: p.item2 || 0,
+    item3: p.item3 || 0,
+    item4: p.item4 || 0,
+    item5: p.item5 || 0,
+    item6: p.item6 || 0,
+    gameEndedInEarlySurrender: !!p.gameEndedInEarlySurrender,
     win: p.win,
     lane: detectPosition(p) // TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY
   }));
 
-  return {
+  const result: MatchResult = {
     matchId,
     gameDuration,
     gameStartTimestamp,
@@ -331,6 +427,8 @@ export async function fetchMatchDetails(matchId: string, apiKey: string): Promis
     queueId: data.info.queueId,
     gameType: data.info.gameType
   };
+  cachePut(matchDetailsCache, matchId, result, MATCH_CACHE_MAX);
+  return result;
 }
 
 
@@ -388,12 +486,12 @@ export async function fetchRiotIdByPuuid(puuid: string, apiKey: string): Promise
  * 試合のタイムラインデータを取得します (9分時点のゴールド/XP/CS差の計算用)
  */
 export async function fetchMatchTimeline(matchId: string, apiKey: string): Promise<any> {
+  const cached = timelineCache.get(matchId);
+  if (cached) return cached;
   const url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/${matchId}/timeline?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) {
-    throw new Error(`タイムラインの取得に失敗しました (${matchId}): ${res.statusText}`);
-  }
-  return await res.json();
+  const data = await riotFetchJson(url, `タイムライン ${matchId}`);
+  cachePut(timelineCache, matchId, data, TIMELINE_CACHE_MAX);
+  return data;
 }
 
 /**

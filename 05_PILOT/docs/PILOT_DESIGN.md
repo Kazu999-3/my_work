@@ -57,7 +57,7 @@ tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 ### 1.3 デプロイ・セキュリティヘッダ・必須環境変数
 
 - **デプロイ基盤**: Vercel プロジェクト `ktm-pilot`（Root Directory: `05_PILOT`、リージョン: `hnd1`、`05_PILOT/vercel.json`）。
-- **共通ライブラリ同期（2026-12-28 導入）**: `04_PORTAL` と共通の純粋ロジック（Wave 1 + Wave 2a: 本体12ファイル＋テスト3件＝計15ファイル）は `packages/shared/src/lib/` を正本（SSoT）とし、`npm run sync:shared`（`scripts/sync_shared_lib.mjs`）で `05_PILOT/src/lib/` へ同期・自己完結させる。CI（`shared-sync-check`）でドリフトを自動検知する。
+- **共通ライブラリ同期（2026-12-28 導入・完結）**: `04_PORTAL` と共通の純粋ロジック・外部APIクライアント（Wave 1 + Wave 2a + Wave 2b: 本体14ファイル＋テスト4件＝計18ファイル）は `packages/shared/src/lib/` を正本（SSoT）とし、`npm run sync:shared`（`scripts/sync_shared_lib.mjs`）で `05_PILOT/src/lib/` へ同期・自己完結させる。CI（`shared-sync-check`）でドリフトを自動検知する。
 - **ビルド時前処理**: `prebuild` で `node scripts/compile_champions.mjs` を実行し、ローカルの `01_INTEL/tactics/` やマスター辞書から `src/data/champions_summary.json` 等を生成（**Supabase Egress 0MB 原則**によりビルド時の全件ダウンロードを禁止）。2026-12-24 修正により、`main()` 冒頭（Zero Egress ガードの早期 `return` より前）でローカル完結の `compileNoteDrafts()` を毎回実行するため、事前生成済みキャッシュ存在時でも `src/data/note_drafts.json`・`public/data/note_drafts.json` が Egress 0MB のまま自動更新される。
 - **セキュリティヘッダ（`05_PILOT/next.config.mjs`）**: 全パス（`/:path*`）に `X-Frame-Options: SAMEORIGIN`、`Content-Security-Policy: frame-ancestors 'self'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin` を付与（`/overlay` は OBS ブラウザソース等で直接開くため影響なし）。
 - **主要環境変数（`03_SYSTEMS/docs/secrets-ledger.md` および実コード確認・値は非記載）**:

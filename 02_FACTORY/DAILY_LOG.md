@@ -1,5 +1,17 @@
 ## 📅 2026-12-28（日）
 
+### 🧱 【基盤リファクタ完結】`04_PORTAL` ⇔ `05_PILOT` 共通パッケージ化 Wave 2b（`championKitTactics.ts`・`riot.ts`＋テスト1件統合）
+
+- **背景**: 残りの純粋・外部API系ファイルを精査し、全リポジトリ再帰検索の結果 `championKitTactics.ts`（620行）が両アプリの `/api/analyzer/deep-intel` から現役参照されていることを確認（削除せず SSoT 化へ方針転換）。`riot.ts` は Pilot 最新版に Portal の `AbortSignal.timeout(10_000)` 7箇所と `prefer-const` 修正を統合し、共通パッケージ化を完結させた（累計：正本18ファイル × 2アプリ＝36ファイル同期）。
+- **変更ファイル一覧**:
+  1. [`packages/shared/src/lib/championKitTactics.ts`](file:///d:/my_work/packages/shared/src/lib/championKitTactics.ts): 完全一致620行を SSoT 化。
+  2. [`packages/shared/src/lib/riot.ts`](file:///d:/my_work/packages/shared/src/lib/riot.ts) ＋ [`riotRateLimit.test.ts`](file:///d:/my_work/packages/shared/src/lib/__tests__/riotRateLimit.test.ts): Pilot の `fetchCoachMatchIds` / `NORMAL_SR_QUEUE_IDS` 等に Portal の `AbortSignal.timeout(10_000)` 保護と `const data` 修正を統合。
+  3. [`packages/shared/README.md`](file:///d:/my_work/packages/shared/README.md) / [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 全18ファイル移行完了および `coachTrends.ts`（`matchClassification.ts` 972行の連鎖依存のため Pilot 固有分離維持）の決定を記録。
+- **検証結果**:
+  - `npm run check:shared`: 正本18ファイル × 2アプリ＝計36ファイル完全一致。
+  - `04_PORTAL`: `tsc` 通過、`eslint src` エラー0件、`npm test` **277 / 277 パス**、`npm run build` 成功。
+  - `05_PILOT`: `tsc` 通過、`npm test` **387 / 387 パス**、`npm run build` 成功。
+
 ### 🚀 【Sovereign HUD v2.0】Riot最新規約準拠（敵Ult撤去）× 他社トップ4機能融合（案A〜D 全実装）
 
 - **背景**: Porofessor / Blitz / Mobalytics / U.GG / Zar.gg の最新トレンドと 2025〜2026年 Riot Third-Party Policy（2025/03/13〜敵Ultタイマー全面禁止、2026/10/06〜ゲームメモリ直接読み取り遮断）を調査し、規約リスクの完全排除と視認性・実戦価値の大幅引き上げを実施。

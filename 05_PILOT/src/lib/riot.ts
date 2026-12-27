@@ -1,3 +1,9 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/riot.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/riot.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 /**
  * Riot API クライアント
  * Match-V5などからKTM用のカスタムゲームスタッツを取得する
@@ -145,13 +151,13 @@ export async function fetchPuuidByRiotId(
 export async function fetchRecentCustomMatchId(puuid: string, apiKey: string): Promise<string> {
   // 直近20試合から検索 (type=custom は Riot APIでエラーになるため指定しない)
   const url = `${RIOT_API_BASE_ASIA}/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=20&api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   
   if (!res.ok) {
     throw new Error(`Riot API: 試合履歴の取得に失敗しました。(${res.statusText})`);
   }
 
-  let data = await res.json();
+  const data = await res.json();
 
   if (data.length === 0) {
     throw new Error("Riot API: 試合履歴がありません。");
@@ -294,7 +300,7 @@ function cachePut<T>(cache: Map<string, T>, key: string, value: T, max: number) 
 /** Riot API GET。429 は待ち時間が短ければ1回だけ待って再試行し、それでも駄目なら RiotRateLimitError */
 async function riotFetchJson(url: string, label: string): Promise<any> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
     if (res.status === 429) {
       const retryAfter = Number(res.headers.get('retry-after'));
       const sec = Number.isFinite(retryAfter) ? retryAfter : null;
@@ -434,7 +440,7 @@ const RIOT_API_BASE_JP = "https://jp1.api.riotgames.com";
 
 export async function fetchSummonerByPuuid(puuid: string, apiKey: string): Promise<any> {
   const url = `${RIOT_API_BASE_JP}/lol/summoner/v4/summoners/by-puuid/${puuid}?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`Summoner fetch error: ${res.statusText}`);
   return await res.json();
 }
@@ -445,7 +451,7 @@ export async function fetchSummonerByPuuid(puuid: string, apiKey: string): Promi
  */
 export async function fetchLeagueByPuuid(puuid: string, apiKey: string): Promise<any[]> {
   const url = `${RIOT_API_BASE_JP}/lol/league/v4/entries/by-puuid/${puuid}?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`League fetch error: ${res.statusText}`);
   return await res.json();
 }
@@ -455,7 +461,7 @@ export async function fetchLeagueByPuuid(puuid: string, apiKey: string): Promise
  */
 export async function fetchChampionMasteryByPuuid(puuid: string, apiKey: string, count: number = 3): Promise<any[]> {
   const url = `${RIOT_API_BASE_JP}/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/top?count=${count}&api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!res.ok) {
     if (res.status === 404) return []; // マスタリーがないプレイヤー
     throw new Error(`Mastery fetch error: ${res.statusText}`);
@@ -468,7 +474,7 @@ export async function fetchChampionMasteryByPuuid(puuid: string, apiKey: string,
  */
 export async function fetchRiotIdByPuuid(puuid: string, apiKey: string): Promise<{ gameName: string; tagLine: string }> {
   const url = `${RIOT_API_BASE_ASIA}/riot/account/v1/accounts/by-puuid/${puuid}?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!res.ok) {
     throw new Error(`Riot IDの逆引きに失敗しました (PUUID: ${puuid}): ${res.statusText}`);
   }
@@ -493,7 +499,7 @@ export async function fetchMatchTimeline(matchId: string, apiKey: string): Promi
  */
 export async function fetchActiveGameByPuuid(puuid: string, apiKey: string): Promise<any> {
   const url = `${RIOT_API_BASE_JP}/lol/spectator/v5/active-games/by-summoner/${puuid}?api_key=${apiKey}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
   if (!res.ok) {
     if (res.status === 404) {
       throw new Error("ACTIVE_GAME_NOT_FOUND");
