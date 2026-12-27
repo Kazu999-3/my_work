@@ -98,3 +98,8 @@ jobs:
       - name: バンドル検証 (wrangler dry-run)
         # 実際のデプロイと同じバンドル処理を走らせるが、本番へは反映しない。
         run: npx wrangler deploy --dry-run --outdir=/tmp/bot_bundle
+
+      - name: ユニットテスト ＆ 募集ステータスドライラン
+        run: |
+          node --test tests/bot_bugfixes.test.mjs
+          npm run dryrun:recruitment

@@ -1,5 +1,23 @@
 ## 📅 2026-12-28（日）
 
+### 🔒 【セキュリティ】Dependabot 警告3件（high 1 / moderate 2）の全件解消
+
+- **背景**: `git push` 時の GitHub Dependabot 警告（high 1・moderate 2）を全4パッケージの `npm audit` で棚卸しし、`04_PORTAL`（`es-toolkit` high / `semver` moderate）および `05_PILOT`（`semver` moderate）の計3件を特定。
+- **対応**: 両プロジェクトで非破壊の `npm audit fix`（`--force` 不使用）を実行し、`02_FACTORY/TODO.md` から解消済みの旧 `wrangler/undici` 注記を整理。
+- **検証結果**: ルート / `04_PORTAL` / `05_PILOT` / `ktm_bot` の全4箇所で `npm audit` **0件**、`04_PORTAL`（258/258）・`05_PILOT`（382/382）ともに型チェック＆単体テスト全パス。
+
+### 🎲 【KTM Phase 2】中初級定着・人数不足週（5〜9名）の代替メニュー ＆ Bot自動2択投票
+
+- **背景**: 最上位KPI「中初級者の定着・開催安定」に向け、保留中だった人数不足週（5〜9名）の代替メニューを「妙案①（待たせない人数別メニュー）＋妙案③（Bot自動2択投票）」で確定・設計書先行で実装。
+- **変更ファイル一覧**:
+  1. [`03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md`](file:///d:/my_work/03_SYSTEMS/ktm_bot/docs/BOT_DESIGN.md): 決定16（施策2）および第8章を確定仕様へ先行更新。
+  2. [`03_SYSTEMS/ktm_bot/src/handlers/buttons/altMenuVote.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/altMenuVote.js)（新規作成）: DB不要・Embed自己完結型の2択投票カード生成と1人1票トグル／票移動ハンドラ（`alt_menu_vote:aram` / `alt_menu_vote:normal`）。
+  3. [`03_SYSTEMS/ktm_bot/src/handlers/components.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/components.js): `handleAltMenuVoteButtons` をボタンルーティングへ登録。
+  4. [`03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js): `buildAltMenuDecision`（5名＝テーマ縛りフルパノーマル案内、6〜9名＝2択投票カード）を追加し、`transformCheckDecisions`・`resolveCheck2000CardAction`・二重投稿ガード・Embed送信を拡張。
+  5. [`03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/tests/bot_bugfixes.test.mjs): 5〜9名代替移行・4名以下中止・2択投票トグルの単体テストを追加（25/25パス）。
+- **捨てた案**: サモナーズリフト4v4固定案・ランク制限ありのフレックス固定案 → 中初級者が迷いやすくランク差で組めないため、1レーン15分回転のハウリングアビス（お祭りピック連動）＋ランク制限なしのテーマ縛りノーマル/スイフトの2択投票を採用。
+- `[要検証]`: 本番デプロイ後、5〜9名の週に自動投稿される2択投票カードのボタン操作（票移動・取消）を実機確認。
+
 ### 🛠️ 【横断】P1・P3・P0 一括対応（認証整合・RLS本番全量実測・ナレッジ0件化・本番ブラウザ検証）
 
 - **背景**: プロジェクト全体の優先課題分析に基づき、P1（認証残骸・Bot矛盾・RLS棚卸し・TODO衛生）、P3（週次最適化結果実測・リンク切れ修復・概念ノート新設）、P0（本番ブラウザ検証・長尺VOD実データ計測）を一括実施。

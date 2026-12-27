@@ -6,7 +6,6 @@ export const CONFIG = {
   //     編集・削除など「日常運用」用。複数のモデレーターに任せられるようカンマ区切りで複数人設定可能。
   // 統合すると、モデレーターに危険な操作の権限まで渡ってしまうため統合しないこと。
   ADMIN_ID: "697220229964759130",
-  GAS_URL: "https://script.google.com/macros/s/AKfycbwpSuT-cSMkTHz2iUConeLDjdCE9mAHy0SeGOp_krX5OVjHJumpXq7LxIZ3eXFPuZAv/exec",
   RECRUIT_CHANNEL_ID: "1485995531434987541",
   INTRO_CHANNEL_ID: "1485646578621616209", // #📝自己紹介
   // 毎週土曜18時に自動投稿する定期カスタム募集の専用チャンネル(#85)

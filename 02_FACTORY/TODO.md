@@ -38,7 +38,6 @@
 
 ## 意図的に放置しているもの（再調査不要）
 
-- `wrangler` 由来の moderate 3件（`undici`）: npm の提案は破壊的ダウングレード。本番Workerには含まれない。上流が `undici` を上げたら `npm update wrangler` で解消。`npm audit fix --force` は実行しないこと。
 - `/api/riot/live-game` 等のオーナー決め打ち（`KAZURIN_PUUID` / `name='かずき'`）: 旧ポータル(04)にのみ残存。05には無いため、旧ポータルの役目終了と一緒に消える。
 - DDragonバージョンの決め打ち: `ddragon_resolver.py` に集約済み。残るのは取得失敗時の予備値だけ。
 

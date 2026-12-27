@@ -29,6 +29,12 @@ import {
   handlePeriodicRecruitButtons,
 } from '../src/handlers/buttons/periodicRecruit.js';
 import { resolveWeekendTargets } from '../src/utils/recruitmentStatus.js';
+import {
+  buildAltMenuVoteEmbed,
+  parseAltMenuVotesFromEmbed,
+  applyAltMenuVote,
+  handleAltMenuVoteButtons,
+} from '../src/handlers/buttons/altMenuVote.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -710,12 +716,23 @@ describe('SPEC 48: 助っ人募集自動化と20:30判定延長', () => {
     assert.ok(!CHECK_2000_DUPLICATE_PHRASES.some((phrase) => out[0].content.includes(phrase)));
   });
 
-  it('20:00: 8〜9名は中止にせず判定延長にし、7名以下は従来どおり中止', () => {
+  it('20:00: 8〜9名は判定延長、5〜7名は代替メニュー、4名以下は中止', () => {
     const extended = transformCheckDecisions([cancelDecision(8)], 'main2000', { def, cardMessageId: 'card1' });
     assert.equal(extended[0].type, 'HELP_RECRUIT');
     assert.ok(extended[0].content.includes('【判定延長】'));
     assert.ok(extended[0].content.includes('20:30に最終判定'));
-    const cancelled = transformCheckDecisions([cancelDecision(7)], 'main2000', { def, cardMessageId: 'card1' });
+
+    const alt7 = transformCheckDecisions([cancelDecision(7)], 'main2000', { def, cardMessageId: 'card1' });
+    assert.equal(alt7[0].type, 'ALT_EVENT');
+    assert.ok(alt7[0].content.includes('【代替メニュー投票】'));
+    assert.ok(alt7[0].embeds?.[0]?.description.includes('3v3 ハウリングアビス'));
+
+    const alt5 = transformCheckDecisions([cancelDecision(5)], 'main2000', { def, cardMessageId: 'card1' });
+    assert.equal(alt5[0].type, 'ALT_EVENT');
+    assert.ok(alt5[0].content.includes('【代替開催】'));
+    assert.ok(alt5[0].content.includes('5人フルパ'));
+
+    const cancelled = transformCheckDecisions([cancelDecision(4)], 'main2000', { def, cardMessageId: 'card1' });
     assert.equal(cancelled[0].type, 'CANCEL');
   });
 
@@ -729,7 +746,7 @@ describe('SPEC 48: 助っ人募集自動化と20:30判定延長', () => {
     assert.ok(out[0].content.includes('あと4名'));
   });
 
-  it('20:30: 延長対象だけ再判定し、未達は中止・到達は確定、対象外ロビーは再告知しない', () => {
+  it('20:30: 延長対象だけ再判定し、5〜9名未達は代替メニュー・4名以下は中止・到達は確定、対象外ロビーは再告知しない', () => {
     const spectator = {
       type: 'SPECTATOR_REQUEST',
       action: '中初級帯ロビー 観戦枠への参加依頼',
@@ -760,9 +777,19 @@ describe('SPEC 48: 助っ人募集自動化と20:30判定延長', () => {
       extensionTargets: new Set(['low']),
     });
     assert.equal(out.length, 1);
-    assert.equal(out[0].type, 'CANCEL');
+    assert.equal(out[0].type, 'ALT_EVENT');
     assert.ok(out[0].content.includes('20:30 最終判定'));
+    assert.ok(out[0].embeds?.[0]?.description.includes('4v4 ハウリングアビス'));
     assert.deepEqual(out[0].allowed_mentions.users, ['333']);
+
+    const out4 = transformCheckDecisions([{ ...spectator, firstMatchCount: 4 }], 'final2030', {
+      def,
+      cardMessageId: 'card1',
+      extensionTargets: new Set(['low']),
+    });
+    assert.equal(out4.length, 1);
+    assert.equal(out4[0].type, 'CANCEL');
+    assert.ok(out4[0].content.includes('20:30 最終判定'));
 
     const reached = transformCheckDecisions(
       [{ ...confirmedOtherLobby, targetKey: 'low', targetLabel: '中初級帯ロビー' }],
@@ -866,5 +893,57 @@ describe('SPEC 48: 19:30／20:30段階の統合経路', () => {
     assert.equal(posts.length, 1);
     assert.ok(posts[0].body.content.includes('20:30 最終判定'));
     assert.ok(posts[0].body.content.includes('中止'));
+  });
+});
+
+describe('決定16: 代替メニュー2択投票（altMenuVote）', () => {
+  it('1人1票の投票・票移動・再タップ取消が正しく動作し、Embedが更新される', async () => {
+    const embed = buildAltMenuVoteEmbed({ count: 8, def: { name: '土曜・実力均等カスタム' }, targetLabel: '合同1卓' });
+    assert.deepEqual(parseAltMenuVotesFromEmbed(embed), { aramVoters: [], normalVoters: [] });
+
+    // u1 が ARAM に投票
+    const r1 = await handleAltMenuVoteButtons(
+      { message: { embeds: [embed] } },
+      {},
+      {},
+      { customId: 'alt_menu_vote:aram', userId: '1001' }
+    );
+    const body1 = await r1.json();
+    assert.equal(body1.type, 7);
+    assert.deepEqual(parseAltMenuVotesFromEmbed(body1.data.embeds[0]), { aramVoters: ['1001'], normalVoters: [] });
+    assert.ok(body1.data.embeds[0].fields[0].name.includes('(1票)'));
+
+    // u1 が Normal へ票移動
+    const r2 = await handleAltMenuVoteButtons(
+      { message: { embeds: [body1.data.embeds[0]] } },
+      {},
+      {},
+      { customId: 'alt_menu_vote:normal', userId: '1001' }
+    );
+    const body2 = await r2.json();
+    assert.deepEqual(parseAltMenuVotesFromEmbed(body2.data.embeds[0]), { aramVoters: [], normalVoters: ['1001'] });
+    assert.ok(body2.data.embeds[0].fields[0].name.includes('(0票)'));
+    assert.ok(body2.data.embeds[0].fields[1].name.includes('(1票)'));
+
+    // u1 が Normal を再タップして取消
+    const r3 = await handleAltMenuVoteButtons(
+      { message: { embeds: [body2.data.embeds[0]] } },
+      {},
+      {},
+      { customId: 'alt_menu_vote:normal', userId: '1001' }
+    );
+    const body3 = await r3.json();
+    assert.deepEqual(parseAltMenuVotesFromEmbed(body3.data.embeds[0]), { aramVoters: [], normalVoters: [] });
+
+    // ALT_EVENT のみでも定期カードは close 判定になること
+    assert.equal(resolveCheck2000CardAction([{ type: 'ALT_EVENT', isReady: false }]), 'close');
+  });
+
+  it('applyAltMenuVote は複数ユーザーの同時投票を保持する', () => {
+    let state = { aramVoters: [], normalVoters: [] };
+    state = applyAltMenuVote(state, '1', 'aram');
+    state = applyAltMenuVote(state, '2', 'normal');
+    state = applyAltMenuVote(state, '3', 'aram');
+    assert.deepEqual(state, { aramVoters: ['1', '3'], normalVoters: ['2'] });
   });
 });

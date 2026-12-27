@@ -8,6 +8,7 @@ import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, r
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 import { applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { fetchInterestedUsers } from '../../utils/recruitmentLedger.js';
+import { buildAltMenuVoteEmbed, buildAltMenuVoteComponents } from '../buttons/altMenuVote.js';
 
 import { KTM_RULE_COPY } from '../../../../../shared/ktm_rules_copy.mjs';
 // 開催前の中間アナウンス・リマインドと、土日20:00の開催判定
@@ -33,6 +34,9 @@ export const CHECK_2000_DUPLICATE_PHRASES = [
   '定期カスタムは中止とします',
   // 日曜（ロビー名なし）中止: 「本日の{def.name}は中止とします」
   'は中止です】',
+  // BOT_DESIGN 決定16（2026-12-28確定）: 5〜9名時の代替開催・2択投票も本判定の二重投稿として扱う
+  '【代替メニュー投票】',
+  '【代替開催】',
 ];
 
 // SPEC 48: 判定段階ごとの二重投稿チェック文言
@@ -44,9 +48,11 @@ export const CHECK_PHASE_DUPLICATE_PHRASES = {
   final2030: ['20:30 最終判定'],
 };
 
-// SPEC 48: 助っ人募集・判定延長の対象人数（第1戦8〜9名。10名は開催確定、7名以下は従来どおり中止）
+// SPEC 48: 助っ人募集・判定延長の対象人数（第1戦8〜9名。10名は開催確定）
 export const HELP_RECRUIT_MIN_COUNT = 8;
 export const HELP_RECRUIT_MAX_COUNT = 9;
+// BOT_DESIGN 決定16（2026-12-28確定）: 代替メニュー発動の最小人数（5〜9名。4名以下は中止）
+export const ALT_EVENT_MIN_COUNT = 5;
 
 // 延長対象マーカーの表示名 → 対象キー
 export const EXTENSION_TARGET_LABELS = {
@@ -107,8 +113,8 @@ export function buildHelpRecruitDecision(decision, { def, cardMessageId, phase }
     ? `🚨 <@&${CONFIG.NOTIFICATION_ROLE_ID}> **【助っ人募集】${def.name}${nameBracket} あと${shortfall}名で開催できます！**`
     : `🚨 <@&${CONFIG.NOTIFICATION_ROLE_ID}> **【判定延長】${def.name}${nameBracket} はあと${shortfall}名のため、判定を20:30まで延長します**`;
   const tail = phase === 'pre1930'
-    ? '判定は20:30まで延長します（20:00時点でも集まらなければ20:30に最終判定を行い、集まらなければ中止とします）。'
-    : '20:30に最終判定を行い、集まらなければ中止とします。';
+    ? '判定は20:30まで延長します（20:30でも10名に届かない場合は、中止にせず代替メニューへ移行します）。'
+    : '20:30に最終判定を行います（10名に届かない場合は、中止にせず代替メニューへ移行します）。';
   return {
     ...decision,
     type: 'HELP_RECRUIT',
@@ -182,12 +188,76 @@ function relabelFinalDecision(decision) {
 }
 
 /**
- * 判定段階に応じて決定一覧を変換する純粋関数（SPEC 48）。
- * - pre1930: 8〜9名で未確定の対象だけ助っ人募集にし、他は投稿しない
- * - main2000: 8〜9名、または助っ人募集中の対象は中止にせず判定延長にする
- * - final2030: 延長対象だけを再判定し、未達の観戦依頼・助っ人募集は中止にする
+ * 人数不足週（5〜9名）の代替メニュー決定を組み立てる純粋関数（BOT_DESIGN 決定16）。
+ * - 5名: テーマ縛りフルパノーマル / スイフトプレイ案内（投票なし）
+ * - 6〜9名: Bot自動2択投票カード（ARAM少人数お祭り / テーマ縛りノーマル）
+ * ※ 代替開催はいずれも MMR変動なし（公式戦外）。
  */
-export function transformCheckDecisions(decisions, phase, { def, cardMessageId, extensionTargets = new Set() } = {}) {
+export function buildAltMenuDecision(decision, { def, phase = 'main2000', portalUrl = CONFIG.PORTAL_URL } = {}) {
+  const count = Number(decision?.firstMatchCount) || 0;
+  const entryIds = decision?.cancelEntryIds || decision?.entryIds || [];
+  const nameBracket = decision?.targetLabel && decision?.targetKey !== 'all'
+    ? `（${decision.targetLabel}）`
+    : '';
+  const phaseLabel = phase === 'final2030' ? '20:30 最終判定' : '本日20:00 判定';
+  const mentionsLine = entryIds.length > 0
+    ? `\n通知: ${entryIds.map((id) => `<@${id}>`).join(' ')}`
+    : '';
+  const baseUrl = String(portalUrl || CONFIG.PORTAL_URL).replace(/\/+$/, '');
+
+  if (count === ALT_EVENT_MIN_COUNT) {
+    return {
+      ...decision,
+      type: 'ALT_EVENT',
+      action: `${decision?.targetLabel || def?.name || '定期カスタム'} 代替開催（5名縛りノーマル・${phaseLabel}）`,
+      isReady: false,
+      content:
+        `🎯 **【${phaseLabel}: 【代替開催】今夜は5名で「テーマ縛りノーマル / スイフトプレイ」！】**\n` +
+        `${def?.name || '定期カスタム'}${nameBracket}は現在 **5/${DAY_CAPACITY}名** のため、中止にせず **5人フルパのテーマ縛りノーマル / スイフトプレイ** で遊びましょう！\n` +
+        `・ランク制限なしなので全員そのまま出撃できます（MMR変動なし・公式戦外）\n` +
+        `・下の「🎲 お祭りピックを開く」で今夜の縛りテーマを引くと盛り上がります！` +
+        mentionsLine,
+      components: [
+        {
+          type: 1,
+          components: [
+            { type: 2, label: '🎲 お祭りピックを開く', style: 5, url: `${baseUrl}/festival/pick` },
+            { type: 2, label: '📣 メンバー募集を立てる', style: 1, custom_id: 'portal_recruit' },
+          ],
+        },
+      ],
+      allowed_mentions: { users: entryIds },
+    };
+  }
+
+  return {
+    ...decision,
+    type: 'ALT_EVENT',
+    action: `${decision?.targetLabel || def?.name || '定期カスタム'} 代替メニュー2択投票（${count}名・${phaseLabel}）`,
+    isReady: false,
+    content:
+      `🎲 **【${phaseLabel}: 【代替メニュー投票】${def?.name || '定期カスタム'}${nameBracket}】**\n` +
+      `現在 **${count}/${DAY_CAPACITY}名** のため、中止にせず代替メニューで遊びます！下のボタンから投票してください👇` +
+      mentionsLine,
+    embeds: [
+      buildAltMenuVoteEmbed({
+        count,
+        def,
+        targetLabel: decision?.targetLabel || '',
+      }),
+    ],
+    components: buildAltMenuVoteComponents(baseUrl),
+    allowed_mentions: { users: entryIds },
+  };
+}
+
+/**
+ * 判定段階に応じて決定一覧を変換する純粋関数（SPEC 48 ＋ 決定16 代替メニュー）。
+ * - pre1930: 8〜9名で未確定の対象だけ助っ人募集にし、他は投稿しない
+ * - main2000: 8〜9名（または助っ人募集中）は判定延長、5〜7名未達は代替メニュー、4名以下は中止
+ * - final2030: 延長対象だけを再判定し、5〜9名未達は代替メニュー、4名以下は中止
+ */
+export function transformCheckDecisions(decisions, phase, { def, cardMessageId, extensionTargets = new Set(), portalUrl = CONFIG.PORTAL_URL } = {}) {
   const list = Array.isArray(decisions) ? decisions : [];
   if (phase === 'pre1930') {
     return list
@@ -198,7 +268,10 @@ export function transformCheckDecisions(decisions, phase, { def, cardMessageId, 
     return list
       .filter((d) => extensionTargets.has(d.targetKey))
       .map((d) => {
-        if (d.type === 'HELP_RECRUIT' || d.type === 'SPECTATOR_REQUEST') {
+        if (d.type === 'HELP_RECRUIT' || d.type === 'SPECTATOR_REQUEST' || d.type === 'CANCEL') {
+          if (d.firstMatchCount >= ALT_EVENT_MIN_COUNT && d.firstMatchCount < DAY_CAPACITY) {
+            return buildAltMenuDecision(d, { def, phase: 'final2030', portalUrl });
+          }
           return buildFinalCancelDecision(d, def);
         }
         return relabelFinalDecision(d);
@@ -209,6 +282,9 @@ export function transformCheckDecisions(decisions, phase, { def, cardMessageId, 
     const helpActive = extensionTargets.has(d.targetKey);
     if (isHelpRecruitEligible(d) || ((d.type === 'CANCEL' || d.type === 'HELP_RECRUIT') && helpActive)) {
       return buildHelpRecruitDecision(d, { def, cardMessageId, phase });
+    }
+    if (d.type === 'CANCEL' && d.firstMatchCount >= ALT_EVENT_MIN_COUNT && d.firstMatchCount < HELP_RECRUIT_MIN_COUNT) {
+      return buildAltMenuDecision(d, { def, phase: 'main2000', portalUrl });
     }
     return d;
   });
@@ -240,7 +316,7 @@ export function buildHelpRecruitCustomId(joinPrefix, cardMessageId = null) {
  */
 export function resolveCheck2000CardAction(decisions) {
   if (!Array.isArray(decisions) || decisions.length === 0) return 'keep_open';
-  if (decisions.every((d) => d?.type === 'CANCEL')) return 'close';
+  if (decisions.every((d) => d?.type === 'CANCEL' || d?.type === 'ALT_EVENT')) return 'close';
   if (decisions.some((d) => Boolean(d?.isReady))) return 'redraw_confirmed';
   return 'keep_open';
 }
@@ -1424,11 +1500,12 @@ async function checkCustomStatus(env, phase) {
       extensionTargets = new Set(decisions.map((d) => d.targetKey));
       console.log('[Check2000] 20:30最終判定: 本判定の告知が無いため全対象を最終判定します');
     }
-    // SPEC 48: 段階に応じて決定を変換する（19:30助っ人募集 / 20:00判定延長 / 20:30最終判定）
+    // SPEC 48 ＋ 決定16: 段階に応じて決定を変換する（19:30助っ人募集 / 20:00判定延長・代替移行 / 20:30最終判定）
     decisions = transformCheckDecisions(decisions, phase, {
       def,
       cardMessageId: summary.messageId,
       extensionTargets,
+      portalUrl: getPortalUrl(env),
     });
     if (decisions.length === 0) {
       const reason = phase === 'pre1930'
@@ -1453,6 +1530,7 @@ async function checkCustomStatus(env, phase) {
         headers: { 'Authorization': `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content: d.content,
+          ...(d.embeds ? { embeds: d.embeds } : {}),
           components: d.components || [],
           allowed_mentions: d.allowed_mentions || {},
           ...replyTo,

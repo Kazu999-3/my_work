@@ -524,7 +524,7 @@ if (!unregLine || !unregLine.includes('🔰')) {
 
 // 上位帯ユーザーの行にランクとレーンが含まれているか
 const highLine0 = satLines.find((l) => l.includes('high_user_0'));
-if (!highLine0 || !highLine0.includes('【プラ】') || !highLine0.includes('【MID/TOP】')) {
+if (!highLine0 || !highLine0.includes('【プラ】') || !highLine0.includes('MID/TOP')) {
   fail(`[DBLines] 上位帯ユーザー行の表記が不正です: ${highLine0}`);
 }
 

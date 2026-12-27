@@ -362,6 +362,21 @@ export async function handleRecruitCardButtons(interaction, env, ctx, { customId
     }
   }
 
+  if (auditAction && ctx?.waitUntil) {
+    ctx.waitUntil(
+      recordRecruitmentActivity(env, {
+        messageId: interaction.message.id,
+        recruitmentType: 'spontaneous',
+        channelId: interaction.channel_id || interaction.channel?.id || null,
+        userId,
+        userName,
+        action: auditAction,
+        style: auditStyle,
+        metadata: { mode: metadata.mode || null, customId },
+      })
+    );
+  }
+
   if (customId.startsWith('close_silent') || customId.startsWith('close')) {
     if (!canManageRecruitment) return Response.json({ type: 4, data: { content: "⚠️ 募集主または管理者のみ募集終了可能です。", flags: 64 } });
     const isSilent = customId.startsWith('close_silent');
