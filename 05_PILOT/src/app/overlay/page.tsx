@@ -21,6 +21,7 @@ import {
   type LiveEventLike,
 } from "@/lib/hudOverlayMetrics";
 import EnemyJgTrackerCard from "./_overlay/EnemyJgTrackerCard";
+import MinimalFocusHud from "./_overlay/MinimalFocusHud";
 
 // 対面の癖は /api/lol/habit-radar（対面の直近試合のタイムライン実測）から、試合ごとに1回だけ取る。
 // 2026-10-16: 以前は全対面に同じ固定時刻（2:48・5:15）を出していた。実測が無い時は何も推測しない。
@@ -133,6 +134,7 @@ export default function OverlayPage() {
   } | null>(null);
   const [postgameSyncMsg, setPostgameSyncMsg] = useState<string | null>(null);
   const [isNativeMode, setIsNativeMode] = useState<boolean>(false);
+  const [focusMode, setFocusMode] = useState<boolean>(false);
   const [nativeInteractive, setNativeInteractive] = useState<boolean>(false);
   const nativeBridgeActiveRef = useRef<boolean>(false);
   const lastVisionScoreRef = useRef<number>(0);
@@ -149,6 +151,7 @@ export default function OverlayPage() {
       const nativeFlag = isNativeOverlayQuery(window.location.search);
       setIsNativeMode(nativeFlag);
       if (nativeFlag) {
+        setFocusMode(true);
         document.documentElement.style.background = 'transparent';
         document.body.style.background = 'transparent';
       }
@@ -237,6 +240,9 @@ export default function OverlayPage() {
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         setCompact((prev) => !prev);
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setFocusMode((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -651,6 +657,59 @@ export default function OverlayPage() {
       : 'bottom-4 right-4';
   const prioPanelSideClass = hudPosition === 'top-left' ? 'right-4' : 'left-4';
 
+  // Sovereign HUD v3.0 引き算UI（F1周辺視野 / WeakAuras短バッジ / LCKコンテクスト展開）
+  // ?native=1 時はデフォルトON、[F]キーまたはボタンでフル表示と相互切替
+  if (focusMode && me && typeof data.gameTimeSec === 'number') {
+    const myPlayerRow = (data.allPlayers || []).find(
+      (p) => p.championName === me.championName,
+    );
+    const allEvents = data.events ?? data.recentEvents;
+    const dragonCd = computeObjectiveCountdown({
+      type: 'dragon',
+      gameTimeSec: data.gameTimeSec,
+      events: allEvents,
+    });
+    const baronCd = computeObjectiveCountdown({
+      type: 'baron',
+      gameTimeSec: data.gameTimeSec,
+      events: allEvents,
+    });
+    const missionLine = buildOverlayMissionLine({
+      pinnedCard: pinnedMissionCard,
+      missionActionRule: missionLedger?.mission?.action_rule ?? null,
+      nextRule,
+    });
+    return (
+      <MinimalFocusHud
+        gameTimeSec={data.gameTimeSec}
+        championName={me.championName}
+        level={me.level}
+        kills={me.kills}
+        deaths={me.deaths}
+        assists={me.assists}
+        cs={me.cs}
+        wardScore={me.wardScore}
+        currentGold={me.currentGold}
+        isDead={Boolean(myPlayerRow?.isDead)}
+        isJungle={String(myPlayerRow?.position || '').toUpperCase() === 'JUNGLE'}
+        items={myPlayerRow?.items || []}
+        lastVisionChangeSec={lastVisionChangeSecRef.current}
+        hudScale={hudScale}
+        isStaleInGame={isStaleInGame}
+        staleSec={Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}
+        missionLine={missionLine}
+        benchmark={coachBridge?.benchmark}
+        topWeaknesses={coachBridge?.topWeaknesses}
+        matchupNotes={coachBridge?.matchupNotes}
+        scouterTags={coachBridge?.scouterTags}
+        dragonCd={dragonCd}
+        baronCd={baronCd}
+        prioReport={prioReport}
+        onExitFocusMode={() => setFocusMode(false)}
+      />
+    );
+  }
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
       {/* サイズボタンはこの全体を拡大・縮小する */}
@@ -787,6 +846,14 @@ export default function OverlayPage() {
               title="HUD全体の大きさを切り替え（中→大→小）。この端末のブラウザに保存されます"
             >
               大きさ:{hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFocusMode(true)}
+              className="px-1.5 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-500/40 hover:border-cyan-300 cursor-pointer"
+              title="F1/WeakAuras/LCK式の極細フォーカスUIへ切り替え [F]"
+            >
+              極細 [F]
             </button>
           </div>
         </div>

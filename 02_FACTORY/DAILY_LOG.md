@@ -3,6 +3,22 @@
 
 ## 📅 2026-12-28（日）
 
+### 🎯 【Sovereign HUD v3.0 引き算UI】F1周辺視野マイクロバー × WeakAuras条件発火短バッジ × LCKコンテクスト展開
+
+- **背景**: `?native=1` 透過オーバーレイ起動時にも通常ブラウザと同じ左右パネル・複数行バナーが常時表示され、戦闘中の視界ノイズになっていた課題を解決。既存のフル表示モードを非破壊維持したまま、戦闘中の画面占有を極限まで削る「フォーカス（引き算）モード」を実装。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/src/lib/overlayNativeBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayNativeBridge.ts): 純粋関数 `evaluateMinimalHudState()` を新設（F1式3マイクロバー：CS/視界/デス、WeakAuras式条件発火短バッジ：`BUY`/`PINK 0/1`/`黄→赤`/`視界停滞`/`🐉`/`👾`、LCK式状態・時間ゲート展開：`shop`・`objective`・`opening`・`none`）。
+  2. [`05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx): 引き算UI専用コンポーネントを独立ファイルへ分離（`overlay/page.tsx` の肥大化防止）。
+  3. [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): `?native=1` 起動時はデフォルトで引き算モード、`[F]` キー／ボタンでいつでもフル表示と相互切替できるよう結線。
+  4. [`05_PILOT/src/lib/__tests__/overlayNativeBridge.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/overlayNativeBridge.test.ts): 開幕90秒境界・通常戦闘中完全格納（`activeDrawer='none'`）・オブジェクト60秒前境界・買い物優先展開＆4バッジ同時発火の境界値テストを追加。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **395 / 395 パス（fail 0）**、`npm run build` 成功（Zero Egress 0MB、30/30ページ生成）。
+- **再利用可能な3行ナレッジ**:
+  1. 戦闘中HUDは「常時表示する極細テレメトリ」と「条件成立時だけ1枚出るコンテクストカード」を純粋関数（`activeDrawer`）で分離すると、視覚ノイズ管理と境界値テストが劇的に楽になる。
+  2. 大規模な `page.tsx` に新モードを足す際は、専用サブコンポーネント（`_overlay/MinimalFocusHud.tsx`）へ切り出すことで、既存UIを壊さずモノリス化も防げる。
+  3. `?native=1` デフォルトON＋`[F]` キートグルにすることで、透過シェル利用時は即座にノイズレス、通常ブラウザ確認時はフル表示と使い分けられる。
+- `[要検証]`: `run_webview_hud.bat`（`--mock` または実戦）で、通常戦闘中に上端1行＋マイクロバー3本だけになり、開幕90秒・デス/1300G・ドラゴン60秒前のみカードが自動展開されるか実機確認する。
+
 ### ✂️ 【全プロジェクト横断リサーチ Step 2】04_PORTAL 不要API 6本撤去・ルート16.8MB PDF/旧文書退避・v2_CORE残骸整理
 
 - **背景**: Step 1（12.48GB削除・DAILY_LOG分割・AUTOMATION_MAP同期）に続き、裏取りで誤爆リスクゼロを確認した `04_PORTAL` 残骸API・ルート直下の肥大PDF/旧文書・`v2_CORE` 廃止資産を整理。

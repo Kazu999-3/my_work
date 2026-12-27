@@ -83,3 +83,193 @@ export function isNativeOverlayQuery(search: string): boolean {
     return false;
   }
 }
+
+export type MinimalHudTone = 'emerald' | 'amber' | 'rose' | 'cyan' | 'purple';
+
+export interface MinimalMicroBar {
+  id: 'cs' | 'vision' | 'deaths';
+  label: string;
+  valueText: string;
+  percent: number;
+  tone: MinimalHudTone;
+}
+
+export interface MinimalWeakAuraBadge {
+  id: 'buy' | 'pink' | 'trinket' | 'vision' | 'dragon' | 'baron';
+  label: string;
+  tone: MinimalHudTone;
+}
+
+export type MinimalContextDrawer = 'none' | 'opening' | 'shop' | 'objective';
+
+export interface MinimalHudState {
+  microBars: MinimalMicroBar[];
+  badges: MinimalWeakAuraBadge[];
+  activeDrawer: MinimalContextDrawer;
+  shopAndVision: OverlayShopAndVisionAlert;
+}
+
+function clampPercent(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function formatShortCountdown(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+/**
+ * Sovereign HUD v3.0 引き算UI（F1周辺視野 / WeakAuras条件発火 / LCKコンテクスト展開）の純粋判定関数。
+ *
+ * - 普段（通常レーン戦・集団戦）は activeDrawer='none' にし、極細テレメトリ＋マイクロバー3本＋発火バッジのみに絞る。
+ * - 開幕90秒・デス/リコール検討（1300G+）・オブジェクト湧き60秒前のみ対応カードを1枚だけ展開する。
+ */
+export function evaluateMinimalHudState(params: {
+  gameTimeSec: number;
+  level: number;
+  currentGold: number;
+  cs: number;
+  wardScore: number;
+  deaths: number;
+  isDead: boolean;
+  isJungle: boolean;
+  items: number[];
+  lastVisionChangeSec: number;
+  benchmark?: {
+    csPerMin?: number | null;
+    visionPerMin?: number | null;
+    deaths?: number | null;
+  } | null;
+  dragonRemainingSec?: number | null;
+  baronRemainingSec?: number | null;
+}): MinimalHudState {
+  const {
+    gameTimeSec,
+    level,
+    currentGold,
+    cs,
+    wardScore,
+    deaths,
+    isDead,
+    isJungle,
+    items,
+    lastVisionChangeSec,
+    benchmark,
+    dragonRemainingSec,
+    baronRemainingSec,
+  } = params;
+
+  const mins = Math.max(1, gameTimeSec / 60);
+  const curCsPerMin = cs / mins;
+  const curVisPerMin = wardScore / mins;
+
+  const targetCs = benchmark?.csPerMin ?? 6.5;
+  const targetVis = benchmark?.visionPerMin ?? 0.8;
+  const targetDeaths = benchmark?.deaths ?? 4.0;
+
+  const csDiff = curCsPerMin - targetCs;
+  const csTone: MinimalHudTone = csDiff >= 0 ? 'emerald' : csDiff >= -0.6 ? 'amber' : 'rose';
+
+  const visDiff = curVisPerMin - targetVis;
+  const visTone: MinimalHudTone = visDiff >= 0 ? 'emerald' : visDiff >= -0.15 ? 'amber' : 'rose';
+
+  const deathTone: MinimalHudTone =
+    deaths <= targetDeaths ? 'emerald' : deaths <= targetDeaths + 1 ? 'amber' : 'rose';
+  const deathSafetyPercent = clampPercent(
+    targetDeaths > 0 ? Math.max(0, (1 - deaths / Math.max(1, targetDeaths * 1.5)) * 100) : 100,
+  );
+
+  const microBars: MinimalMicroBar[] = [
+    {
+      id: 'cs',
+      label: 'CS',
+      valueText: curCsPerMin.toFixed(1),
+      percent: clampPercent(targetCs > 0 ? (curCsPerMin / targetCs) * 100 : 0),
+      tone: csTone,
+    },
+    {
+      id: 'vision',
+      label: '視界',
+      valueText: curVisPerMin.toFixed(2),
+      percent: clampPercent(targetVis > 0 ? (curVisPerMin / targetVis) * 100 : 0),
+      tone: visTone,
+    },
+    {
+      id: 'deaths',
+      label: 'デス',
+      valueText: `${deaths}`,
+      percent: deathSafetyPercent,
+      tone: deathTone,
+    },
+  ];
+
+  const shopAndVision = evaluateOverlayShopAndVision({
+    gameTimeSec,
+    level,
+    currentGold,
+    isDead,
+    isJungle,
+    items,
+    lastVisionChangeSec,
+  });
+
+  // WeakAuras式: 条件発火時のみ光る極短バッジ
+  const badges: MinimalWeakAuraBadge[] = [];
+  if (isDead || currentGold >= 1300) {
+    badges.push({ id: 'buy', label: `BUY ${currentGold}G`, tone: 'emerald' });
+  }
+  if (shopAndVision.controlWardMissing) {
+    badges.push({ id: 'pink', label: 'PINK 0/1', tone: 'rose' });
+  }
+  if (shopAndVision.trinketSwapHint) {
+    badges.push({
+      id: 'trinket',
+      label: isJungle ? '黄→赤' : '黄→青/赤',
+      tone: 'cyan',
+    });
+  }
+  if (shopAndVision.visionStaleAlert) {
+    const staleMin = Math.max(3, Math.floor(Math.max(0, gameTimeSec - lastVisionChangeSec) / 60));
+    badges.push({ id: 'vision', label: `視界${staleMin}m停滞`, tone: 'amber' });
+  }
+
+  const dragonSoon =
+    typeof dragonRemainingSec === 'number' && dragonRemainingSec > 0 && dragonRemainingSec <= 60;
+  const baronSoon =
+    typeof baronRemainingSec === 'number' && baronRemainingSec > 0 && baronRemainingSec <= 60;
+
+  if (dragonSoon) {
+    badges.push({
+      id: 'dragon',
+      label: `🐉 ${formatShortCountdown(dragonRemainingSec as number)}`,
+      tone: 'amber',
+    });
+  }
+  if (baronSoon) {
+    badges.push({
+      id: 'baron',
+      label: `👾 ${formatShortCountdown(baronRemainingSec as number)}`,
+      tone: 'purple',
+    });
+  }
+
+  // LCK式コンテクスト・モジュラリティ: 特定タイミングのみ1枚展開、通常戦闘中は格納('none')
+  let activeDrawer: MinimalContextDrawer = 'none';
+  if (shopAndVision.showShopGuide && (isDead || currentGold >= 1300)) {
+    activeDrawer = 'shop';
+  } else if (dragonSoon || baronSoon) {
+    activeDrawer = 'objective';
+  } else if (gameTimeSec > 0 && gameTimeSec <= 90) {
+    activeDrawer = 'opening';
+  }
+
+  return {
+    microBars,
+    badges,
+    activeDrawer,
+    shopAndVision,
+  };
+}
