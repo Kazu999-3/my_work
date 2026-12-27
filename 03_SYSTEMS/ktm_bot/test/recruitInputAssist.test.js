@@ -64,10 +64,15 @@ test('スマート入力でフレックス・5vs5', () => {
   assert.equal(parseSmartRecruitInput('', { mode: 'flex' }).mode, 'フレックス');
 });
 
-test('プリセットにフレックス・5vs5があり行は5件以内', () => {
+test('プリセット定義にフレックス・5vs5は残るが入口パネルには並ばない', () => {
   assert.equal(RECRUIT_PRESETS.flex.mode, 'フレックス');
   assert.equal(RECRUIT_PRESETS.five_vs_five.mode, '5vs5');
   assert.equal(RECRUIT_PRESETS.five_vs_five.maxCount, 10);
+  const ids = buildRecruitPresetRows().flatMap((r) => r.components.map((c) => c.custom_id));
+  assert.ok(!ids.includes('recruit_preset:flex'));
+  assert.ok(!ids.includes('recruit_preset:five_vs_five'));
+  assert.ok(ids.includes('recruit_preset:normal_now'));
+  assert.ok(ids.includes('recruit_preset:detail'));
   for (const row of buildRecruitPresetRows()) {
     assert.ok(row.components.length <= 5);
   }

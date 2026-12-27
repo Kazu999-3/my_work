@@ -88,7 +88,8 @@ export function getDiscordAvatarUrl(memberOrUser) {
 
 export function buildRecruitPresetRows() {
   return [
-    ...[['normal_now', 'normal_gold', 'flex', 'aram', 'five_vs_five'], ['custom', 'detail']].map((keys) => ({
+    // フレックス・5vs5はプリセット定義を残すが入口パネルには並べない（2026-12-27 本人指示）
+    ...[['normal_now', 'normal_gold', 'aram'], ['custom', 'detail']].map((keys) => ({
       type: 1,
       components: keys.map((k) => {
         const p = RECRUIT_PRESETS[k];
