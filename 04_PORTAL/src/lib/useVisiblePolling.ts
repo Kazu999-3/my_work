@@ -1,5 +1,11 @@
 "use client";
 
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/useVisiblePolling.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/useVisiblePolling.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 import { useEffect, useRef } from 'react';
 
 /**

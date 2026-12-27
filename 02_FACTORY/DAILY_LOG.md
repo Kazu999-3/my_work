@@ -1,5 +1,26 @@
 ## 📅 2026-12-28（日）
 
+### 🧱 【基盤リファクタ】`04_PORTAL` ⇔ `05_PILOT` 共通パッケージ化 Wave 1（`packages/shared` SSoT ＋ 同期スクリプト ＋ CIドリフト検知）
+
+- **背景**: `04_PORTAL` と `05_PILOT` 間で二重管理されている `src/lib/`（重複25ファイル）のドリフトと保守コストを、Vercel の Root Directory 分離・Turbopack ルート固定制約を壊さずに解消する。
+- **方式決定と捨てた案**:
+  - **採用**: 方式②（`packages/shared/src/lib/` を SSoT とし、決定論的同期スクリプト `scripts/sync_shared_lib.mjs` で両アプリの `src/lib/` へ自動生成ヘッダ付きで同期＋CI `--check` で1バイトのズレもブロック）× 純粋関数・汎用 Hook・DI 対応層のみ共通化。
+  - **捨てた案**: ① npm workspaces モノレポ化（ルート直下に `01_INTEL/`・`02_FACTORY/`・`.venv/` 等が大量にあり `turbopack.root` 拡大によるビルド不安定化・ロックファイル統合・Vercel ビルド設定全面改修リスクが高いため不採用）、② `file:../` 参照（Vercel の Root Directory 分離環境でシンボリックリンク切れを起こしやすいため不採用）。
+- **変更ファイル一覧**:
+  1. [`packages/shared/README.md`](file:///d:/my_work/packages/shared/README.md) ＆ [`packages/shared/src/lib/`](file:///d:/my_work/packages/shared/src/lib/)（Wave 1: 7ファイル＋テスト2件＝計9ファイル：`coachBuildContext.ts`・`knowledgeFreshness.ts`・`mapCoordinates.ts`・`notificationScope.ts`・`playerStyleProfile.ts`・`sessionAnalyticsCalculator.ts`・`useVisiblePolling.ts`・`__tests__/coachBuildContext.test.ts`・`__tests__/mapCoordinates.test.ts`）。
+  2. [`scripts/sync_shared_lib.mjs`](file:///d:/my_work/scripts/sync_shared_lib.mjs)（新規作成）＆ [`package.json`](file:///d:/my_work/package.json)（`sync:shared` / `check:shared` 追加）：LF 正規化・`"use client"` ディレクティブの1行目維持・自動生成ヘッダ付与・`--check` によるドリフト検知を実装。
+  3. [`.github/workflows/ci.yml`](file:///d:/my_work/.github/workflows/ci.yml): `shared-sync-check` ジョブおよび `packages/shared/**`・`scripts/sync_shared_lib.mjs` パストリガーを追加。
+  4. [`01_INTEL/NEXUS_INDEX.md`](file:///d:/my_work/01_INTEL/NEXUS_INDEX.md)・[`04_PORTAL/docs/PORTAL_DESIGN.md`](file:///d:/my_work/04_PORTAL/docs/PORTAL_DESIGN.md)・[`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 運用ルールを同期。
+- **検証結果**:
+  - `npm run check:shared`: 正本9ファイル × 2アプリ＝計18ファイル完全一致。
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npx eslint src` エラー0件、`npm test` **265 / 265 パス**、`npm run build` 成功。
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **382 / 382 パス**、`npm run build` 成功。
+- **再利用可能な3行ナレッジ**:
+  1. Vercel の Root Directory 分離 × Next.js Turbopack 環境では、無理なモノレポ化より「正本＋決定論的同期＋CIドリフト検知」の方がデプロイ安全性と保守性のバランスが圧倒的に高い。
+  2. 自動生成ヘッダを付与する同期スクリプトは、`"use client"` / `"use server"` ディレクティブを1行目に残す処理を入れないと Next.js Client Component のビルドを壊す。
+  3. 重複ファイル棚卸し時は参照数も同時計測すると、デッドコード候補（今回 `championKitTactics.ts` 620行が両アプリ参照0件）を早期発見できる。
+- `[要検証]`: Wave 2 候補（`championNames.ts`・`championKnowledge.ts`・`coachQueueHelper.ts`・`coachTrends.ts`・`playstyle.ts`・`ddragonClient.ts`・`riot.ts`）の仕様統合可否、および両アプリ参照0件の `championKitTactics.ts` の削除可否。
+
 ### ⚔️ 【KTM トレカ Phase 2 & 3】5v5ドリームチームオートバトル ＆ ファンタジーKTM（管理者限定プレビュー）
 
 - **変更ファイル一覧**:

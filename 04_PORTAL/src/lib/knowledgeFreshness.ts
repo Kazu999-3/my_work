@@ -1,10 +1,15 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/knowledgeFreshness.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/knowledgeFreshness.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 // ============================================================
-// ナレッジ関連テーブルの鮮度監視・共通ロジック (2026-08-03 追加)
+// ナレッジ関連テーブルの鮮度監視・共通ロジック (2026-08-03 追加 / 2026-12-28 共通パッケージ化)
 //
-// /api/admin/knowledge/freshness (管理画面のプル型パネル用) と
-// /api/cron/freshness-check (dead man's switch的なプッシュ型アラート用)
-// の両方から使う。「生成経路はあるが誰も気づかないまま止まっている」
-// パターンが同日に3件見つかったため作った。
+// /api/admin/knowledge/freshness（管理画面のプル型パネル用）と
+// /api/cron/freshness-check（dead man's switch 的なプッシュ型アラート用）
+// の両方から使用する。Supabase クライアントは引数で注入（DI）する。
 // ============================================================
 
 export interface FreshnessSource {
@@ -55,8 +60,8 @@ export async function checkKnowledgeFreshness(supabase: any): Promise<FreshnessR
     champion_power_spikes: cps?.[0]?.updated_at ?? null,
     matchup_sentinel: ms?.[0]?.created_at ?? null,
     // 監視対象(active)チャンネル/プレイリストが0件なら「該当なし」として鮮度判定から除外する
-    youtube_channels: (ycAll as any)?.count > 0 ? (ycActive?.[0]?.last_fetched_at ?? null) : undefined as any,
-    youtube_playlists: (ypAll as any)?.count > 0 ? (ypActive?.[0]?.last_fetched_at ?? null) : undefined as any,
+    youtube_channels: (ycAll as any)?.count > 0 ? (ycActive?.[0]?.last_fetched_at ?? null) : (undefined as any),
+    youtube_playlists: (ypAll as any)?.count > 0 ? (ypActive?.[0]?.last_fetched_at ?? null) : (undefined as any),
     lane_guides: lg?.[0]?.updated_at ?? null,
     personal_knowledge: pk?.[0]?.created_at ?? null,
   };

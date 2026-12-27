@@ -35,7 +35,7 @@ tags: [KTM, Portal, NextJS, Supabase, Architecture, Design, SSoT]
 | **データ / バリデーション** | `@supabase/supabase-js`（PostgreSQL + Realtime）、`zod` | `04_PORTAL/package.json` |
 | **通知 / PWA** | `web-push`（VAPID Web Push）、`manifest.webmanifest` + Service Worker（`PwaRegister`） | `04_PORTAL/src/app/layout.tsx`, `api/push/send/route.ts` |
 | **セキュリティヘッダ** | `X-Frame-Options: DENY`、`CSP: frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin` | `04_PORTAL/next.config.ts` |
-| **境界ルール（厳守）** | **`04_PORTAL` 外のファイルを `import` しない**。共有JSON（`ktm_tiers.json` 等）は `04_PORTAL/src/shared/` に自己完結して保持する（Vercelビルド時の `Module not found` 防止） | `04_PORTAL/next.config.ts`（`turbopack.root`）, `01_INTEL/NEXUS_INDEX.md` |
+| **境界ルール（厳守）** | **`04_PORTAL` 外のファイルを `import` しない**。共有JSON（`ktm_tiers.json` 等）は `04_PORTAL/src/shared/` に自己完結して保持する（Vercelビルド時の `Module not found` 防止）。`05_PILOT` と共通の純粋ロジックは `packages/shared/src/lib/` を正本（SSoT）とし、`npm run sync:shared` で `04_PORTAL/src/lib/` へ同期＋CI（`shared-sync-check`）でドリフト検知する（2026-12-28 導入） | `04_PORTAL/next.config.ts`（`turbopack.root`）, `01_INTEL/NEXUS_INDEX.md`, `packages/shared/README.md` |
 
 ### 1.3 デプロイ・実行基盤
 

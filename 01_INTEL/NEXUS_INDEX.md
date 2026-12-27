@@ -216,6 +216,7 @@ GitHub Actions やルート `package.json` から参照されている定期ス�
 - **運用ログ・管理台帳**: `DAILY_LOG.md`、`TODO.md`、`FEEDBACK_INBOX.md`、`AUTOMATION_MAP.md`、`CLEANUP_CANDIDATES.md`、各種監査レポート（`DICT_FACT_AUDIT_*.md` 等）
 - **制作物・収益化アセット**: `01_DRAFTS/`（下書き）、`PROMO/`（Xスレッド・販促）、`03_ASSETS/`（アフィリエイト・テンプレート）、`_LOL/note_stocks/`（note記事ネタストック）、`note_drafts/`（`.gitignore`対象）
 
-### 5. `shared/` の取り扱い（現状維持）
+### 5. `shared/` と `packages/shared/` の取り扱い
 - ルート `shared/` および各アプリ内 `src/shared/`（`04_PORTAL/src/shared/*.json` 等）は、Vercel ビルドや Bot 実行時の `Module not found` を防ぐため**現状維持（統合・移動しない）**とします。
 - `.gitignore` にも `!**/src/shared/*.json` の例外設定が存在するため、配置変更は禁止とします。
+- **`04_PORTAL` ⇔ `05_PILOT` 共通 TypeScript ロジック（2026-12-28 導入）**: 外部 DB クライアントに依存しない純粋ロジック・汎用 Hook は [`packages/shared/src/lib/`](file:///d:/my_work/packages/shared/README.md) を唯一の編集場所（SSoT）とし、`npm run sync:shared`（[`scripts/sync_shared_lib.mjs`](file:///d:/my_work/scripts/sync_shared_lib.mjs)）で両アプリの `src/lib/` へ決定論的に同期する。CI の `shared-sync-check`（`npm run check:shared`）で1バイトのドリフトも自動ブロックする。

@@ -1,7 +1,15 @@
+// ============================================================================
+// AUTO-GENERATED FROM packages/shared/src/lib/knowledgeFreshness.ts
+// このファイルを直接編集しないでください。
+// 修正は packages/shared/src/lib/knowledgeFreshness.ts を編集後、npm run sync:shared を実行してください。
+// ============================================================================
+
 // ============================================================
-// ナレッジ関連テーブルの鮮度監視・共通ロジック（2026-12-24 04_PORTAL から 05_PILOT へ移設）
+// ナレッジ関連テーブルの鮮度監視・共通ロジック (2026-08-03 追加 / 2026-12-28 共通パッケージ化)
 //
-// /api/cron/freshness-check（dead man's switch 的なプッシュ型アラート）から使用する。
+// /api/admin/knowledge/freshness（管理画面のプル型パネル用）と
+// /api/cron/freshness-check（dead man's switch 的なプッシュ型アラート用）
+// の両方から使用する。Supabase クライアントは引数で注入（DI）する。
 // ============================================================
 
 export interface FreshnessSource {

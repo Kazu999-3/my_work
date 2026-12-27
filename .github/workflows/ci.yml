@@ -16,11 +16,21 @@ name: CI (04_PORTAL / 05_PILOT / ktm_bot)
 on:
   push:
     branches: [master]
-    paths: ['04_PORTAL/**', '05_PILOT/**', '03_SYSTEMS/ktm_bot/**', '.github/workflows/ci.yml']
+    paths: ['04_PORTAL/**', '05_PILOT/**', 'packages/shared/**', 'scripts/sync_shared_lib.mjs', '03_SYSTEMS/ktm_bot/**', '.github/workflows/ci.yml']
   pull_request:
-    paths: ['04_PORTAL/**', '05_PILOT/**', '03_SYSTEMS/ktm_bot/**', '.github/workflows/ci.yml']
+    paths: ['04_PORTAL/**', '05_PILOT/**', 'packages/shared/**', 'scripts/sync_shared_lib.mjs', '03_SYSTEMS/ktm_bot/**', '.github/workflows/ci.yml']
 
 jobs:
+  shared-sync-check:
+    # packages/shared/src/lib/（SSoT）と 04_PORTAL / 05_PILOT 間のドリフトを1バイト単位で検知する
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node scripts/sync_shared_lib.mjs --check
+
   portal-test:
     # ⚠️ 「04_PORTAL に変更が無ければスキップ」という条件は意図的に付けていない。
     # github.event.commits は20件で打ち切られる等の取りこぼしがあり、
