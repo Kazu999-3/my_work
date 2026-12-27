@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
         }, { status: 404 });
       }
 
-      // 各マッチの詳細を確実に取得 (5件ずつバッチ制御で429レート制限を完全回避)
+      // 各マッチの詳細を取得 (5件ずつ＋チャンク間1200ms待機で429を抑える。SPEC 79)
       const targetIds = matchIds.slice(0, 100);
       const rawMatchResults: RawMatchRecord[] = [];
       const chunkSize = 5;
@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
       for (let i = 0; i < targetIds.length; i += chunkSize) {
         const chunk = targetIds.slice(i, i + chunkSize);
         const chunkPromises = chunk.map(async (mId) => {
-          for (let attempt = 0; attempt < 3; attempt++) {
+          for (let attempt = 0; attempt < 5; attempt++) {
             try {
               const detail = await fetchMatchDetails(mId, apiKey);
               const p = detail.participants.find((part) => part.puuid === puuid);
@@ -216,8 +216,8 @@ export async function POST(request: NextRequest) {
 
               return record;
             } catch (e: any) {
-              if (attempt < 2 && (e?.name === 'RiotRateLimitError' || String(e).includes('429'))) {
-                const waitMs = e?.retryAfterSec ? (e.retryAfterSec + 1) * 1000 : 1000 * (attempt + 1);
+              if (attempt < 4 && (e?.name === 'RiotRateLimitError' || String(e).includes('429'))) {
+                const waitMs = e?.retryAfterSec ? (e.retryAfterSec + 1) * 1000 : 1000 * 2 ** attempt;
                 await new Promise((resolve) => setTimeout(resolve, waitMs));
                 continue;
               }
@@ -233,7 +233,7 @@ export async function POST(request: NextRequest) {
         });
 
         if (i + chunkSize < targetIds.length) {
-          await new Promise((resolve) => setTimeout(resolve, 600));
+          await new Promise((resolve) => setTimeout(resolve, 1200));
         }
       }
 
