@@ -30,7 +30,7 @@ export default function WelcomeGuide({ report, targetTier, setSummonerInput, loa
           </div>
           {recentSearches.length > 0 && (
             <div className="pt-4 max-w-md mx-auto">
-              <div className="text-xs font-bold text-faint mb-2">最近検索したサモナーから再開:</div>
+              <div className="text-xs font-bold text-faint mb-2">最近検索したサモナーから再開（押すと即解析）:</div>
               <div className="flex items-center justify-center gap-2 flex-wrap">
                 {recentSearches.map((rec) => (
                   <button

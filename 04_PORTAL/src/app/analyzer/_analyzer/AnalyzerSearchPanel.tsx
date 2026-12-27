@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Sparkles, RefreshCw, Clock } from 'lucide-react';
+import { Search, Sparkles, RefreshCw, Clock, AlertTriangle } from 'lucide-react';
 import { toast } from '../../../components/Toaster';
 
 // 検索バー・目標ランク・実行ボタン・最近の検索/サンプル候補
@@ -55,23 +55,29 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
             </p>
           </div>
 
-          {/* 目標ランクセレクター */}
-          <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-2xl border border-border shrink-0">
-            <label htmlFor="analyzer-target-tier" className="text-[11px] font-bold text-faint">目標ランク:</label>
-            <select
-              id="analyzer-target-tier"
-              value={targetTier}
-              onChange={(e) => {
-                setTargetTier(e.target.value);
-                handleRunAnalysis(summonerInput, e.target.value);
-              }}
-              className="bg-transparent text-xs font-black text-foreground focus:outline-none cursor-pointer"
-            >
-              <option value="Gold IV">🥇 Gold IV (ゴールド)</option>
-              <option value="Platinum IV">🥈 Platinum IV (プラチナ)</option>
-              <option value="Emerald IV">💎 Emerald IV (エメラルド)</option>
-              <option value="Diamond IV">💠 Diamond IV (ダイアモンド)</option>
-            </select>
+          {/* 目標ランクセレクター（変更した瞬間に再解析が走るため、その旨を明記） */}
+          <div className="space-y-1 shrink-0 min-w-0">
+            <div className="flex items-center gap-1.5 bg-background px-3 py-1.5 rounded-2xl border border-border">
+              <label htmlFor="analyzer-target-tier" className="text-[11px] font-bold text-faint">目標ランク:</label>
+              <select
+                id="analyzer-target-tier"
+                value={targetTier}
+                aria-describedby="analyzer-target-tier-note"
+                onChange={(e) => {
+                  setTargetTier(e.target.value);
+                  handleRunAnalysis(summonerInput, e.target.value);
+                }}
+                className="bg-transparent text-xs font-black text-foreground focus:outline-none cursor-pointer min-w-0"
+              >
+                <option value="Gold IV">🥇 Gold IV (ゴールド)</option>
+                <option value="Platinum IV">🥈 Platinum IV (プラチナ)</option>
+                <option value="Emerald IV">💎 Emerald IV (エメラルド)</option>
+                <option value="Diamond IV">💠 Diamond IV (ダイアモンド)</option>
+              </select>
+            </div>
+            <p id="analyzer-target-tier-note" className="text-[11px] text-faint font-medium leading-relaxed">
+              ⚡ 変更すると、入力中のRiot IDで即座に再解析します（入力が空のときは何も起きません）
+            </p>
           </div>
 
           {/* 実行ボタン */}
@@ -94,13 +100,21 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
           </button>
         </form>
 
-        {/* 入力補助（最近検索したサモナー履歴 ＆ サンプル候補） */}
+        {/* JP鯖のみ対応の注意（検索欄のすぐ下。JP鯖以外はランク情報が取れないため見落とし防止） */}
+        <p className="flex items-start gap-2 rounded-2xl border border-primary-edge bg-primary-50 px-3 py-2 text-[11px] font-bold leading-relaxed text-primary-900">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <span>
+            JP鯖のみ対応です。JP鯖以外のアカウントは、名前が引けてもランク情報が取れません。JP鯖のRiot ID（例：名前#JP1）を入力してください。
+          </span>
+        </p>
+
+        {/* 入力補助（最近検索したサモナー履歴 ＆ サンプル候補。どちらも押した瞬間に解析が走る） */}
         <div className="space-y-2 pt-2 border-t border-surface-subtle">
           {recentSearches.length > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
               <span className="text-muted-strong font-bold flex items-center gap-1">
                 <Clock size={12} className="text-primary-600" />
-                <span>最近検索したサモナー:</span>
+                <span>最近検索したサモナー（押すと即解析）:</span>
               </span>
               {recentSearches.map((rec) => (
                 <div
@@ -133,8 +147,7 @@ export default function AnalyzerSearchPanel({ targetTier, setTargetTier, summone
           )}
 
           <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-            <span className="text-faint font-bold">サンプル候補:</span>
-            <span className="text-faint">（JP鯖のみ対応）</span>
+            <span className="text-faint font-bold">サンプル候補（押すと即解析）:</span>
             {/* ⚠️ 2026-09-23: 以前は Faker(KR1) / Agurin(EUW) をサンプルに出していたが、
                 アカウント検索と試合一覧は asia ルーティング（lib/riot.ts の RIOT_API_BASE_ASIA）、
                 ランク・マスタリー等は jp1 固定（RIOT_API_BASE_JP）のため、

@@ -194,10 +194,10 @@ export default function PlayerAnalyzerPage() {
             👤 マイページへ
           </Link>
           <Link
-            href="/ktm-admin"
-            className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2.5 bg-stone-900 text-white font-bold text-xs rounded-xl hover:bg-stone-800 transition"
+            href="/login?returnTo=/analyzer"
+            className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2.5 bg-stone-900 text-white font-bold text-xs text-center rounded-xl hover:bg-stone-800 transition"
           >
-            管理者ログイン
+            管理者ログイン（ログイン後にこの画面へ戻ります）
           </Link>
         </div>
       </div>
@@ -265,6 +265,63 @@ export default function PlayerAnalyzerPage() {
           </span>
         </button>
       </div>
+
+      {/* 専門用語の凡例（画面に出る用語だけを短く説明。折りたたみで通常表示を圧迫しない） */}
+      <details className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs">
+        <summary className="cursor-pointer text-xs font-black text-foreground">
+          📖 用語の説明（ボトルネック・ティルト・KP%など）
+        </summary>
+        <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-[11px] leading-relaxed text-muted-strong">
+          <div>
+            <dt className="inline font-black text-foreground">ボトルネック：</dt>
+            <dd className="inline">目標ランク到達を最も妨げている課題（最大の敗因として表示されます）。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">パワースパイク：</dt>
+            <dd className="inline">チャンピオンが強くなる時間帯。時間軸ごとに立ち回りを見ます。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">VS Head-to-Head：</dt>
+            <dd className="inline">2人の成績を項目ごとに並べて直接比べる比較表示です。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">ティルト：</dt>
+            <dd className="inline">負けや連戦で冷静さを欠き判断が崩れる状態。敗戦直後の即キューなどで勝率の変化を測ります。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">プレイスタイル特性タイプ：</dt>
+            <dd className="inline">実測スタッツから算出する独自の4軸分類です（一般的なMBTI診断そのものではありません）。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">LP：</dt>
+            <dd className="inline">ランク（ティア）内のポイント。ティア名の後ろに併記されます。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">CS/分（分間CS）：</dt>
+            <dd className="inline">1分あたりのCS（ミニオン等のラストヒット数）。ファーム効率の目安です。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">KP%（キル関与率）：</dt>
+            <dd className="inline">チーム全体のキルのうち、自分がキル・アシストで関わった割合です。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">KDA：</dt>
+            <dd className="inline">（キル＋アシスト）÷デスの比率。高いほどデスに対して関与が多いことを示します。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">5大レーダー：</dt>
+            <dd className="inline">プレイスタイルを5つの観点のスコアで見る解析カードです。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">プール穴診断：</dt>
+            <dd className="inline">手持ちチャンピオン構成（プール）のAP/AD/タンク等の偏り・不足を見る診断です。</dd>
+          </div>
+          <div>
+            <dt className="inline font-black text-foreground">試合展開4分類：</dt>
+            <dd className="inline">試合を「自力勝利」「味方連携」「不運な負け」「防げた負け」の4パターンに分けて勝敗の分かれ目を見ます。</dd>
+          </div>
+        </dl>
+      </details>
 
       {analyzerMode === 'compare' ? (
         <PlayerCompareView recentSearches={recentSearches} onSaveRecent={saveRecentSearch} />

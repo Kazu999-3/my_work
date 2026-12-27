@@ -217,6 +217,28 @@ export default function WeeklyStatsAdminPage() {
         </div>
       </div>
 
+      {/* 用語・並び順の凡例（titleツールチップはスマホで読めないため画面内に明記） */}
+      <div className="rounded-xl border border-border bg-surface-subtle px-4 py-3 text-xs leading-relaxed text-foreground-muted space-y-1">
+        <p>
+          <span className="font-bold text-foreground">読み方：</span>
+          メンバー名を押すと選手カルテへ移動します。
+        </p>
+        <ul className="list-disc pl-5 space-y-0.5">
+          <li>
+            <span className="font-bold text-foreground">「非アクティブ」バッジ</span>
+            ＝名簿のActive（参加中）チェック（is_active）が外れているメンバーです。期間内に出場があればこの一覧にも表示されます。
+          </li>
+          <li>
+            <span className="font-bold text-foreground">「現在MMR」</span>
+            ＝名簿に登録されている現在のMMR値（ktm_players.mmr）です。期間内の増減とは別に、いまの値を表示しています。
+          </li>
+          <li>
+            <span className="font-bold text-foreground">並び替え「MMR増減の大きい順」</span>
+            ＝プラスの大きい順です。絶対値の順ではないため、マイナス幅が大きいメンバーは下の方に並びます。
+          </li>
+        </ul>
+      </div>
+
       {error && (
         <div className="p-3 rounded-lg border border-danger-500/40 bg-danger-500/10 text-danger-600 text-sm">
           {error}
@@ -227,7 +249,7 @@ export default function WeeklyStatsAdminPage() {
       <div className="md:hidden space-y-3">
         {loading && !data ? (
           <div className="space-y-3">
-            <Spinner label="週間成績を集計中..." description="直近の試合結果とMMR増減を取得しています" className="py-6" />
+            <Spinner label="期間別成績を集計中..." description="選択した期間の試合結果とMMR増減を取得しています" className="py-6" />
             <SkeletonList rows={5} />
           </div>
         ) : sortedMembers.length === 0 ? (
@@ -252,7 +274,13 @@ export default function WeeklyStatsAdminPage() {
               <div key={m.discordId || m.name} className="rounded-xl border border-border bg-surface p-4 space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-bold text-sm truncate">{m.name}</span>
+                    <Link
+                      href={`/player/${encodeURIComponent(m.name)}`}
+                      title={`${m.name} の選手カルテを見る`}
+                      className="font-bold text-sm truncate min-w-0 hover:underline hover:text-primary-600"
+                    >
+                      {m.name}
+                    </Link>
                     {!m.isActive && (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-black/10 text-foreground-muted border border-border whitespace-nowrap shrink-0" title="名簿のActive（参加中）チェックが外れているメンバー">
                         非アクティブ
@@ -281,7 +309,7 @@ export default function WeeklyStatsAdminPage() {
                     <div className="text-foreground-muted">MMR増減</div>
                     <div className={`font-mono mt-0.5 ${deltaClass}`}>
                       {m.hasData && m.mmrDelta !== null ? (m.mmrDelta > 0 ? `+${m.mmrDelta}` : m.mmrDelta) : "-"}
-                      {m.currentMmr !== null && <span className="text-[11px] text-foreground-muted ml-1">({m.currentMmr})</span>}
+                      {m.currentMmr !== null && <span className="text-[11px] text-foreground-muted ml-1">(現在{m.currentMmr})</span>}
                     </div>
                   </div>
                 </div>
@@ -308,7 +336,7 @@ export default function WeeklyStatsAdminPage() {
             {loading && !data ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-foreground-muted">
-                  直近の試合結果とMMR増減を集計中...
+                  選択した期間の試合結果とMMR増減を集計中...
                 </td>
               </tr>
             ) : sortedMembers.length === 0 ? (
@@ -336,7 +364,13 @@ export default function WeeklyStatsAdminPage() {
                   <tr key={m.discordId || m.name} className="hover:bg-black/[0.02]">
                     <td className="py-3 px-4 font-medium">
                       <div className="flex items-center gap-2">
-                        <span>{m.name}</span>
+                        <Link
+                          href={`/player/${encodeURIComponent(m.name)}`}
+                          title={`${m.name} の選手カルテを見る`}
+                          className="hover:underline hover:text-primary-600"
+                        >
+                          {m.name}
+                        </Link>
                         {!m.isActive && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-black/10 text-foreground-muted border border-border" title="名簿のActive（参加中）チェックが外れているメンバー">
                             非アクティブ

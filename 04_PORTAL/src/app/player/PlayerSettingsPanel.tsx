@@ -92,6 +92,9 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
   const [notInServer, setNotInServer] = useState(false);
   const [togglingPlaystyle, setTogglingPlaystyle] = useState<string | null>(null);
 
+  // NGが最大2つのため3つ目を選んで古いNGが自動で外れたときの通知（項目4）。次のレーン操作で消える。
+  const [ngRemovedNotice, setNgRemovedNotice] = useState<string | null>(null);
+
   // 自動保存ステータス: 'idle' | 'saving' | 'saved' | 'error'
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -263,6 +266,8 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
     let nextPrimary = primaryRole;
     let nextSecondary = secondaryRole;
     let nextNg = [...ngRoles];
+    // 前回の「NGが外れました」通知は次の操作で消す（項目4）
+    let removedNgNotice: string | null = null;
 
     if (choice === "PRIMARY") {
       nextPrimary = roleId;
@@ -277,8 +282,13 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
       if (nextPrimary === roleId) nextPrimary = "ALL";
       if (nextSecondary === roleId) nextSecondary = "ALL";
       if (!nextNg.includes(roleId)) {
-        if (nextNg.length >= 2) nextNg = [...nextNg.slice(1), roleId];
-        else nextNg = [...nextNg, roleId];
+        if (nextNg.length >= 2) {
+          // 古いNGが自動で外れることを画面内で知らせる（項目4）。選択・保存の挙動は従来どおり。
+          const removedRoleId = nextNg[0];
+          const removedRoleName = ROLES.find((r) => r.id === removedRoleId)?.name || removedRoleId;
+          removedNgNotice = `${removedRoleName}のNGが外れました（NGは最大2つ）`;
+          nextNg = [...nextNg.slice(1), roleId];
+        } else nextNg = [...nextNg, roleId];
       }
     } else {
       // ANY
@@ -290,6 +300,7 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
     setPrimaryRole(nextPrimary);
     setSecondaryRole(nextSecondary);
     setNgRoles(nextNg);
+    setNgRemovedNotice(removedNgNotice);
     executeSave({ primary: nextPrimary, secondary: nextSecondary, ng_roles: nextNg });
   };
 
@@ -472,6 +483,25 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
             </div>
           </div>
 
+          {/* NGが自動で外れたときの通知（項目4）。次のレーン操作で消える */}
+          {ngRemovedNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200 break-words"
+            >
+              <span className="min-w-0 break-words">🚫 {ngRemovedNotice}</span>
+              <button
+                type="button"
+                aria-label="NG通知を閉じる"
+                onClick={() => setNgRemovedNotice(null)}
+                className="shrink-0 text-muted-strong hover:text-foreground text-xs font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           <div className="space-y-2">
             {/* PC向け列ヘッダー */}
             <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-3 text-[11px] font-black text-muted-strong">
@@ -571,6 +601,7 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
                 <button
                   type="button"
                   onClick={() => {
+                    setNgRemovedNotice(null);
                     setPrimaryRole("ALL");
                     executeSave({ primary: "ALL" });
                   }}
@@ -586,6 +617,7 @@ export default function PlayerSettingsPanel({ player, onSaved }: PlayerSettingsP
                 <button
                   type="button"
                   onClick={() => {
+                    setNgRemovedNotice(null);
                     setSecondaryRole("ALL");
                     executeSave({ secondary: "ALL" });
                   }}

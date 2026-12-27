@@ -63,6 +63,15 @@ function MyPageContent() {
             Discordでログインすると、あなた専用の公式カルテ（通算戦績・プレイスタイル診断・相性分析・希望レーン設定・教えて先輩の募集）をすべて確認・利用できます。ログイン後はこのマイページへ戻ります。
           </p>
         </div>
+        <div className="p-3.5 bg-surface-subtle border border-border rounded-2xl text-left space-y-1.5">
+          <p className="text-xs font-black text-foreground">ログインの前提について</p>
+          <p className="text-[11px] text-muted leading-relaxed break-words">
+            ログイン自体はDiscordアカウントのみでOKです（名簿未登録でも、ログイン時に自動で作成されます）。
+          </p>
+          <p className="text-[11px] text-muted leading-relaxed break-words">
+            ただし、カスタムへの参加や名簿登録は、Discordサーバーの「#📝自己紹介」への投稿が前提です。まだの方は、先に自己紹介を投稿してください。
+          </p>
+        </div>
         <Link
           href="/api/auth/discord?returnTo=/mypage"
           className="inline-flex items-center justify-center gap-2 w-full py-3.5 px-6 rounded-2xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-sm transition-all shadow-lg shadow-[#5865F2]/20 cursor-pointer"

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { MentorshipProfile } from '../api/mentorship/profiles/route';
 import { COMMUNICATION_STYLES, DURATION_OPTIONS } from '../../lib/mentorshipConstants';
 import { Send, X, Clock, RefreshCw } from 'lucide-react';
+import { displayLaneLabel } from './types';
 
 interface MentorshipRequestModalProps {
   isOpen: boolean;
@@ -115,7 +116,7 @@ export function MentorshipRequestModal({
             {targetProfile.lanes && targetProfile.lanes.length > 0 && (
               <div className="flex items-center gap-1.5 text-xs text-muted font-bold">
                 <span>レーン:</span>
-                <span className="text-foreground">{targetProfile.lanes.join(', ')}</span>
+                <span className="text-foreground">{targetProfile.lanes.map(displayLaneLabel).join(', ')}</span>
               </div>
             )}
           </div>

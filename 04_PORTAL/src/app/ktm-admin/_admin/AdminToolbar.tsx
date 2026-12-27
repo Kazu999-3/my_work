@@ -101,14 +101,14 @@ export default function AdminToolbar({
 
       <div className="flex flex-wrap items-stretch gap-3">
         <Group title="日常">
-          {/* 📈 直近7日間成績リンク */}
+          {/* 📈 期間別成績リンク（1週間・2週間・1ヶ月・3ヶ月を切り替えて集計） */}
           <Link
             href="/ktm-admin/weekly-stats"
             className="flex items-center gap-2 px-4 py-2 rounded-lg font-bold transition border text-xs shadow-sm bg-surface hover:bg-black/5 text-foreground border-border cursor-pointer whitespace-nowrap"
-            title="直近7日間のメンバー別成績とMMR増減を確認します"
+            title="集計期間（1週間・2週間・1ヶ月・3ヶ月）を切り替えて、メンバー別成績とMMR増減を確認します"
           >
             <TrendingUp className="h-4 w-4 text-primary-500" />
-            📈 直近7日間成績
+            📈 期間別成績
           </Link>
 
           {/* 🛡️ Discordロール設定ボタン（開いた先の一括操作はモーダル内で赤系＋確認） */}

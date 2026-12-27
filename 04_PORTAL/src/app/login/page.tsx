@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { Shield, LogIn, Sparkles, AlertTriangle } from "lucide-react";
 
@@ -45,8 +46,11 @@ function LoginContent() {
 
   if (checking) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#eae4d4] dark:bg-background">
-        <div className="w-10 h-10 border-3 border-stone-800/10 border-t-amber-600 rounded-full animate-spin" />
+      <div className="flex items-center justify-center min-h-screen bg-[#eae4d4] dark:bg-background p-4">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-3 border-stone-800/10 border-t-amber-600 rounded-full animate-spin" />
+          <p className="text-muted text-sm font-bold">ログイン状態を確認中…</p>
+        </div>
       </div>
     );
   }
@@ -76,7 +80,7 @@ function LoginContent() {
               Discordアカウントで認証
             </div>
             <p className="text-[11px] text-muted mt-0.5">
-              管理者Discordアカウント（かずき）でログインすると、パスワード不要で即座に開きます🔥
+              管理者のDiscordアカウントでログインすると、パスワード不要で即座に開きます🔥
             </p>
           </div>
           <button
@@ -99,6 +103,27 @@ function LoginContent() {
           </div>
         )}
 
+        {/* 一般メンバー向けの戻り先（この画面は管理者認証用） */}
+        <div className="pt-1 space-y-2">
+          <p className="text-[11px] text-muted font-bold break-words">
+            一般メンバーの方は、管理者ログインは不要です。こちらから戻れます。
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link
+              href="/"
+              className="px-4 py-2.5 rounded-xl bg-surface border border-border hover:bg-surface-subtle text-foreground-subtle font-bold text-xs transition cursor-pointer"
+            >
+              ホームへ戻る
+            </Link>
+            <Link
+              href="/mypage"
+              className="px-4 py-2.5 rounded-xl bg-surface border border-border hover:bg-surface-subtle text-foreground-subtle font-bold text-xs transition cursor-pointer"
+            >
+              マイページへ
+            </Link>
+          </div>
+        </div>
+
       </div>
     </div>
   );
@@ -108,8 +133,11 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen bg-[#eae4d4] dark:bg-background">
-          <div className="w-10 h-10 border-3 border-stone-800/10 border-t-amber-600 rounded-full animate-spin" />
+        <div className="flex items-center justify-center min-h-screen bg-[#eae4d4] dark:bg-background p-4">
+          <div className="flex flex-col items-center gap-4">
+            <div className="w-10 h-10 border-3 border-stone-800/10 border-t-amber-600 rounded-full animate-spin" />
+            <p className="text-muted text-sm font-bold">ログイン状態を確認中…</p>
+          </div>
         </div>
       }
     >

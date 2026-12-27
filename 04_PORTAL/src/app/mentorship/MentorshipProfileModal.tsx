@@ -29,7 +29,7 @@ const AVAILABLE_LANES = [
   { id: 'TOP', label: 'TOP' },
   { id: 'JUNGLE', label: 'JG' },
   { id: 'MID', label: 'MID' },
-  { id: 'BOT', label: 'BOT' },
+  { id: 'BOT', label: 'ADC' },
   { id: 'SUPPORT', label: 'SUP' },
 ];
 

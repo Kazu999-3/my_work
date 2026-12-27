@@ -1,5 +1,12 @@
 import type { MentorshipProfile } from '../api/mentorship/profiles/route';
 
+/**
+ * レーンの表示用ラベル。保存値・判定は 'BOT' のまま変えず、画面表示だけ 'ADC' に統一する。
+ */
+export function displayLaneLabel(lane?: string | null): string {
+  return lane === 'BOT' ? 'ADC' : lane ?? '';
+}
+
 export interface MentorshipMatchMeta {
   durationKey?: string;
   durationLabel?: string;

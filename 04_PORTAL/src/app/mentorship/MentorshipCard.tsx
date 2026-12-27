@@ -61,7 +61,10 @@ export function MentorshipCard({
       {/* AI相性おすすめリボン */}
       {matchScore !== undefined && matchScore > 0 && (
         <div className="bg-gradient-to-r from-primary-500 via-primary-500 to-primary-500 text-stone-950 px-3 py-1 flex items-center justify-between text-[11px] font-black tracking-tight">
-          <span className="flex items-center gap-1">
+          <span
+            className="flex items-center gap-1 shrink-0"
+            title="ランク差・レーン・得意チャンピオンなどの登録内容から算出した相性の目安（％）です"
+          >
             <Sparkles size={13} className="text-stone-950 animate-bounce" />
             <span>AI相性スコア: <strong>{matchScore}%</strong></span>
           </span>

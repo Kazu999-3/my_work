@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { MentorshipProfile } from '../api/mentorship/profiles/route';
+import { displayLaneLabel } from './types';
 import type { MentorshipMatch, SecretProposal, UserTierInfo } from './types';
 import { MentorshipCard } from './MentorshipCard';
 import { MentorshipProfileModal } from './MentorshipProfileModal';
@@ -24,7 +25,7 @@ const LANE_FILTERS = [
   { id: 'TOP', label: 'TOP' },
   { id: 'JUNGLE', label: 'JG' },
   { id: 'MID', label: 'MID' },
-  { id: 'BOT', label: 'BOT' },
+  { id: 'BOT', label: 'ADC' },
   { id: 'SUPPORT', label: 'SUP' },
 ];
 
@@ -667,7 +668,7 @@ export default function MentorshipHubPanel() {
     const sharedLanes = (baseMyProfile.lanes || []).filter((l: string) => (target.lanes || []).includes(l));
     if (sharedLanes.length > 0) {
       score += 35;
-      reasons.push(`同レーン（${sharedLanes.join('/')}）専攻`);
+      reasons.push(`同レーン（${sharedLanes.map(displayLaneLabel).join('/')}）専攻`);
     } else {
       // BOT x SUP や MID x JG などのシナジー
       const isDuoSynergy =
@@ -883,6 +884,30 @@ export default function MentorshipHubPanel() {
         </div>
       </div>
 
+      {/* 🔰 用語ミニ辞典: このページの専門用語の短い説明（スマホでも読める折りたたみ） */}
+      <details className="bg-surface dark:bg-stone-900 border border-border dark:border-stone-800 rounded-2xl text-xs shadow-2xs">
+        <summary className="p-3.5 cursor-pointer font-black text-primary-700 dark:text-primary-300 list-none select-none break-words">
+          🔰 用語ミニ辞典（お見合い便・オファー・AI相性スコアなどの意味。押して開く）
+        </summary>
+        <dl className="px-3.5 pb-3.5 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2 border-t border-border/60 text-[11px] leading-relaxed">
+          {[
+            ['お見合い便', '登録された希望レーンや目標をもとに、AIが相性の良い相手を自動でマッチングして紹介する便。見送っても相手には通知されません。'],
+            ['オファー', '気になる相手に「相談してみる」「相談に乗る」と申し込むこと。相手が承諾すると先輩・後輩ペアが成立します。'],
+            ['AI相性スコア', 'ランク差・レーン・得意チャンピオン・活動時間帯などの登録内容をもとに算出した、相性の目安（％表示）。'],
+            ['キックオフガイド', 'ペア成立後にやること（挨拶→目標決め→1戦）の3ステップ案内。成立したペアの「🚀 キックオフガイド」ボタンから開けます。'],
+            ['フォーラムスレッド（相談専用スレッド／専用チャット）', 'ペア専用にDiscord（🎓コーチング・質問）へ作る、指導・相談用のスレッド。'],
+            ['メンション', 'Discordで「@名前」と付けて相手に通知を飛ばすこと。相手への挨拶のときに使います。'],
+            ['先輩カード／後輩カード', '自分の得意レーン・チャンピオン・目標などを登録する自己紹介カード。教える側が先輩カード、教わる側が後輩カードです。'],
+            ['円満解散／卒業・完了', '円満解散＝合意の上でペナルティなくペアを終えること。卒業・完了＝目標達成としてペアを終えることです。'],
+          ].map(([term, desc]) => (
+            <div key={term} className="min-w-0">
+              <dt className="font-black text-foreground inline">{term}：</dt>
+              <dd className="text-muted-strong inline">{desc}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+
       {/* 🔑 未ログイン案内: カード作成・オファーを押す前にログインが必要と分かるようにする（2026-12-27） */}
       {isLoggedOut && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border-2 border-[#5865F2]/40 bg-[#5865F2]/10 p-4 md:p-5 shadow-2xs">
@@ -965,7 +990,7 @@ export default function MentorshipHubPanel() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface/80 p-4 rounded-2xl border border-border/60">
                 <div className="space-y-1.5">
                   <div className="text-sm font-black text-foreground">
-                    🛡️ 担当: <span className="text-secondary-600 font-bold">{myProposals[0].lane}</span>
+                    🛡️ 担当: <span className="text-secondary-600 font-bold">{displayLaneLabel(myProposals[0].lane)}</span>
                     <span className="text-xs text-foreground-subtle ml-2">
                       相性スコア: <span className="text-secondary-600 font-black">{myProposals[0].matchScore}%</span>
                     </span>
@@ -1028,7 +1053,7 @@ export default function MentorshipHubPanel() {
                           </span>
                         </div>
                         <div className="text-xs text-foreground-subtle">
-                          🛡️ レーン: <strong className="text-foreground">{p.lane}</strong>
+                          🛡️ レーン: <strong className="text-foreground">{displayLaneLabel(p.lane)}</strong>
                         </div>
                         {p.reasons && p.reasons.length > 0 && (
                           <div className="flex flex-wrap gap-1 text-[11px] text-foreground-subtle pt-1">
@@ -1304,9 +1329,14 @@ export default function MentorshipHubPanel() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-primary-600 animate-bounce" />
-                  <h3 className="text-sm font-black text-foreground dark:text-stone-100">
-                    🎯 あなたと相性抜群の相手（AI相性分析）
-                  </h3>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-foreground dark:text-stone-100 break-words">
+                      🎯 あなたと相性抜群の相手（AI相性分析）
+                    </h3>
+                    <p className="text-[11px] text-muted font-medium break-words">
+                      AI相性スコア＝ランク差・レーン・得意チャンピオンなどの登録内容から算出した相性の目安（％）です。
+                    </p>
+                  </div>
                 </div>
                 <span className="text-[10px] font-bold bg-surface/90 dark:bg-surface text-primary-900 dark:text-primary-300 border border-primary-edge dark:border-primary-edge-strong px-2 py-0.5 rounded-full">
                   リアルタイムマッチング
@@ -1589,7 +1619,7 @@ export default function MentorshipHubPanel() {
                               className="px-2.5 py-1.5 rounded-xl font-bold text-xs bg-surface-subtle hover:bg-surface-hover text-foreground-soft transition flex items-center gap-1 cursor-pointer border border-border"
                             >
                               <Rocket size={13} className="text-success-600" />
-                              <span>🚀 ガイド</span>
+                              <span>🚀 キックオフガイド</span>
                             </button>
 
                             {match.meta?.threadUrl ? (

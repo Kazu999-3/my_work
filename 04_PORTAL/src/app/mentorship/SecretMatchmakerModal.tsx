@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { SecretMatchProposal, SecretMatchBatchProposal } from '../../lib/mentorshipMatchmaker';
 import { toast } from '../../components/Toaster';
 import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
+import { displayLaneLabel } from './types';
 import { Sparkles, Shield, Send, CheckCircle2, XCircle, Clock, User, HeartHandshake, AlertCircle, X, ExternalLink, Users, Layers } from 'lucide-react';
 
 interface SecretMatchmakerModalProps {
@@ -308,11 +309,11 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
         `同一後輩への48時間以内の再送はサーバー側でスキップされます。送信を試みますか？\n\n`;
     }
 
-    const mentorNames = batch.mentors.map((m, i) => `${i + 1}. ${m.name} (${m.lanes.join('/')} / ★${m.matchScore}%)`).join('\n');
+    const mentorNames = batch.mentors.map((m, i) => `${i + 1}. ${m.name} (${m.lanes.map(displayLaneLabel).join('/')} / ★${m.matchScore}%)`).join('\n');
     const confirmMsg =
       warningPrefix +
       `【まとめ便（パターンA）を送信】\n\n` +
-      `後輩: ${batch.pupil.name} さん (${batch.pupil.rank} / ${batch.pupil.primaryLane})\n\n` +
+      `後輩: ${batch.pupil.name} さん (${batch.pupil.rank} / ${displayLaneLabel(batch.pupil.primaryLane)})\n\n` +
       `ご紹介する先輩（${batch.mentors.length}名）:\n${mentorNames}\n\n` +
       `上記をまとめた1通を、後輩の個別案内チャンネルへ送信しますか？\n` +
       `※見送った場合でも相手には一切通知されません。`;
@@ -647,7 +648,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                           )}
                         </div>
                         <div className="text-[11px] text-foreground-subtle flex items-center gap-1.5 flex-wrap">
-                          <span>レーン: {profile.lanes.length > 0 ? profile.lanes.join('/') : '未設定'}</span>
+                          <span>レーン: {profile.lanes.length > 0 ? profile.lanes.map(displayLaneLabel).join('/') : '未設定'}</span>
                         </div>
                       </div>
                       <button
@@ -708,7 +709,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                           </span>
                           <span className="text-xs text-foreground-subtle font-medium inline-flex items-center gap-1">
                             <OfficialLaneIcon role={batch.pupil.primaryLane} className="w-3.5 h-3.5" />
-                            <span>{batch.pupil.primaryLane}</span>
+                            <span>{displayLaneLabel(batch.pupil.primaryLane)}</span>
                             {batch.pupil.secondaryLane && (
                               <span className="inline-flex items-center gap-0.5">
                                 (サブ: <OfficialLaneIcon role={batch.pupil.secondaryLane} className="w-3 h-3" /> {batch.pupil.secondaryLane})
@@ -880,7 +881,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                                     {m.tierLabel}
                                   </span>
                                 )}
-                                <span className="text-[10px] font-normal text-foreground-subtle">({m.rank} / {m.lanes.join('/')})</span>
+                                <span className="text-[10px] font-normal text-foreground-subtle">({m.rank} / {m.lanes.map(displayLaneLabel).join('/')})</span>
                               </div>
 
                               {isMentorDeclined ? (
@@ -1000,7 +1001,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                                 <span key={lane} className="inline-flex items-center gap-0.5">
                                   {li > 0 && <span className="mr-0.5">/</span>}
                                   <OfficialLaneIcon role={lane} className="w-3 h-3" />
-                                  <span>{lane}</span>
+                                  <span>{displayLaneLabel(lane)}</span>
                                 </span>
                               ))}
                             </div>
@@ -1069,7 +1070,7 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                               })()}
                             </div>
                             <div className="text-[11px] text-foreground-subtle">
-                              🛡️ {proposal.pupil.primaryLane}
+                              🛡️ {displayLaneLabel(proposal.pupil.primaryLane)}
                             </div>
                           </div>
                         </div>

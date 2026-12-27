@@ -71,6 +71,67 @@ const LANE_COLORS: Record<'TOP' | 'JG' | 'MID' | 'ADC' | 'SUP', string> = {
   TOP: '#fb923c', JG: '#4ade80', MID: '#f87171', ADC: '#60a5fa', SUP: '#5eead4',
 };
 
+// カルテに出る用語の凡例（ポータル第4弾 項目2）。実際に画面へ出る用語だけを載せる。
+const KARTE_TERMS: { term: string; desc: string }[] = [
+  { term: "IGN（Riot ID）", desc: "ゲーム内の名前（名前#タグ）。ソロキュー戦績やマスタリーの連携に使います。" },
+  { term: "MMR（推定MMR）", desc: "KTMカスタムでの実力値の目安。チーム分けを均等にするために使う内部指標で、Riot公式ランクとは別物です。" },
+  { term: "KDA", desc: "（キル＋アシスト）÷デス。倒されずにどれだけ貢献したかの比率で、3.0以上が好成績の目安です。" },
+  { term: "Hextech 5軸能力", desc: "キャリー力・集団戦・安定度・プール広さ（使えるチャンピオンの幅）・勝負強さを、各5.0満点（基準3.0）で表したレーダーチャートです。" },
+  { term: "Victory Blueprint（勝ちパターン分析）", desc: "主力ロールとスタッツから、勝ち方の型（アーキタイプ）と「勝率最大化のカギ」を診断したものです。" },
+  { term: "マスタリー", desc: "Riot公式のチャンピオン習熟度（レベルとポイント）。よく使う・得意なチャンピオンの目安です。" },
+  { term: "シナジー", desc: "特定の味方と同チームになったときの相性（勝率）。「最強」は高勝率、「課題」は伸びしろのある組み合わせです。" },
+];
+
+// 勝ちパターン診断文（archetype / desc / keyFactor）に出る専門用語の注釈（項目2）。
+// 診断文の生成ロジック・文面は変えず、表示の近くに凡例として置く。
+const DIAGNOSIS_TERMS: { term: string; desc: string }[] = [
+  { term: "CC", desc: "スタンやスネアなど、敵の動きを止める・制限する効果（行動阻害）。" },
+  { term: "ピール", desc: "敵に張り付かれた味方キャリーを守り、敵を引き剥がす動き。" },
+  { term: "エンゲージ／イニシエーター", desc: "集団戦を自分から仕掛けること／仕掛ける役。" },
+  { term: "デワード", desc: "敵のワード（視界）を消して、敵から見えなくすること。" },
+  { term: "ワード", desc: "マップに置く視界。敵の動きを見るための道具。" },
+  { term: "ローム", desc: "自分のレーンを離れて、他レーンへ援護に行くこと。" },
+  { term: "ガンク／カウンターガンク", desc: "ジャングラーなどがレーンに奇襲して人数有利で仕掛けること。カウンターガンクは、それを待ち伏せて返すこと。" },
+  { term: "TP（テレポート）", desc: "味方ユニットなどへ瞬間移動するサモナースペル。遠くの戦闘へ合流するのに使います。" },
+  { term: "スプリット／サイドプッシュ", desc: "一人でサイドレーンを押し込み、敵を分断して圧力をかける戦い方。" },
+  { term: "ファーム", desc: "ミニオンやモンスターを倒してゴールド・経験値を稼ぐこと。" },
+  { term: "インベード", desc: "敵ジャングルへ侵入して、モンスターや視界を奪うこと。" },
+  { term: "パワースパイク", desc: "レベルや装備が揃って、急に強くなるタイミング。" },
+  { term: "オブジェクト", desc: "ドラゴン・バロン・ヘラルドなど、取るとチームが有利になる大型モンスターなど。" },
+  { term: "Ult", desc: "アルティメット。必殺技級の強力なスキル（Rキー）。" },
+  { term: "フォーカス", desc: "集団戦で攻撃する相手を味方と合わせること。" },
+  { term: "ウェーブ", desc: "レーンを進むミニオンの集団。押し引きでレーンの主導権が変わります。" },
+  { term: "ダイブ", desc: "タワー下にいる敵へ飛び込んで倒しに行くこと。" },
+];
+
+// 折りたたみ凡例。375pxでも横スクロールを出さないよう1列→sm以上で2列、長文は折り返す。
+function TermGlossary({
+  title,
+  terms,
+  className = "",
+}: {
+  title: string;
+  terms: { term: string; desc: string }[];
+  className?: string;
+}) {
+  return (
+    <details className={`group rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.03] px-4 py-3 ${className}`}>
+      <summary className="flex items-center justify-between gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-xs font-black text-foreground-soft">
+        <span className="min-w-0 break-words">{title}</span>
+        <span className="shrink-0 text-[10px] text-muted-strong font-bold group-open:rotate-180 transition-transform">▼ 開く</span>
+      </summary>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 pt-3">
+        {terms.map((t) => (
+          <div key={t.term} className="min-w-0">
+            <dt className="text-xs font-black text-foreground break-words">{t.term}</dt>
+            <dd className="text-[11px] leading-relaxed text-muted-strong break-words">{t.desc}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 export default function PlayerMyPage() {
   const { id } = useParams(); // Discord ID or Player Name
   const searchParams = useSearchParams();
@@ -95,6 +156,8 @@ export default function PlayerMyPage() {
   const [playstyle, setPlaystyle] = useState<any>(null);
   const [playstyleSource, setPlaystyleSource] = useState<'custom' | 'soloq'>('custom');
   const [syncingSoloq, setSyncingSoloq] = useState(false);
+  // ソロQ同期の結果・失敗は alert ではなく soloq タブ内の通知エリアに出す（項目5）
+  const [syncNotice, setSyncNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   
   // タブ管理用のステートを追加 (案B: KTMカスタムとソロキューの明確な分離)
   const rawTab = (searchParams.get("tab") as string) || "summary";
@@ -834,6 +897,7 @@ export default function PlayerMyPage() {
   const handleSyncSoloq = async () => {
     if (!player) return;
     setSyncingSoloq(true);
+    setSyncNotice(null);
     try {
       const res = await fetch('/api/player/sync-soloq', {
         method: 'POST',
@@ -842,8 +906,8 @@ export default function PlayerMyPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '同期エラー');
-      
-      alert(data.message);
+
+      setSyncNotice({ kind: 'success', message: data.message || 'ソロキュー戦績を同期しました。' });
       if (data.playstyle) {
         setPlaystyle((prev: any) => ({
           ...prev,
@@ -851,7 +915,7 @@ export default function PlayerMyPage() {
         }));
       }
     } catch (err: any) {
-      alert(`❌ ソロキュー同期失敗: ${err.message}`);
+      setSyncNotice({ kind: 'error', message: `❌ ソロキュー同期失敗: ${err.message}` });
     } finally {
       setSyncingSoloq(false);
     }
@@ -932,7 +996,7 @@ export default function PlayerMyPage() {
                   </span>
                 </div>
                 <p className="text-xs text-muted">
-                  希望レーン設定・教えて先輩募集・所持コインの確認が可能です。
+                  希望レーン設定・所持コインの確認が可能です。教えて先輩の募集・カード作成は専用ページからどうぞ。
                 </p>
                 {dailyBonusMsg && (
                   <p className="text-xs font-black text-success-700 animate-pulse mt-1">
@@ -978,8 +1042,17 @@ export default function PlayerMyPage() {
                 }`}
               >
                 <Settings size={14} />
-                <span>⚙️ 希望・教えて先輩設定</span>
+                <span>⚙️ 希望設定</span>
               </button>
+
+              {/* 教えて先輩の設定項目は希望設定タブには無いため、専用ページへ誘導する（項目3） */}
+              <Link
+                href="/mentorship"
+                className="px-4 py-2.5 rounded-2xl text-xs font-black flex items-center gap-1.5 transition border bg-surface/90 hover:bg-surface text-foreground-soft border-border"
+              >
+                <HeartHandshake size={14} />
+                <span>🤝 教えて先輩（募集・カード作成）→</span>
+              </Link>
             </div>
           </div>
         )}
@@ -1487,6 +1560,13 @@ export default function PlayerMyPage() {
                     </div>
                   </div>
 
+                  {/* カルテの用語凡例（項目2）: IGN・MMR・KDA・Hextech 5軸・Victory Blueprint・マスタリー・シナジー */}
+                  <TermGlossary
+                    title="📖 カルテの用語（IGN・MMR・KDA・Hextech 5軸・マスタリー・シナジーなど）"
+                    terms={KARTE_TERMS}
+                    className="lg:col-span-3"
+                  />
+
                   {/* 🎮 ソロキュー戦績クイックサマリーカード（案B: 混合を防ぐため独立配置） */}
                   <div className="lg:col-span-3 bg-gradient-to-r from-secondary-950/10 via-secondary-950/5 to-transparent border border-secondary-edge-strong/25 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
@@ -1654,6 +1734,9 @@ export default function PlayerMyPage() {
                             </span>
                             <span className="text-[9px] text-muted-strong font-medium">(味方同チーム・2戦以上)</span>
                           </div>
+                          <p className="text-[11px] text-muted-strong leading-relaxed pt-2 break-words">
+                            シナジーは、特定の味方と同チームになったときの相性（勝率）です。「最強」は高勝率の組み合わせ、「課題」は伸びしろのある組み合わせを指します。
+                          </p>
                           <div className="grid grid-cols-2 gap-4 text-center pt-4">
                             <div className="bg-success-50 border border-success-edge-soft rounded-2xl p-4">
                               <p className="text-[10px] text-success-700 font-black mb-1">🏆 最強のシナジー (高勝率)</p>
@@ -1707,6 +1790,9 @@ export default function PlayerMyPage() {
                         </div>
                       </summary>
                       <div className="pt-4 space-y-4">
+                        <p className="text-[11px] text-muted-strong leading-relaxed break-words">
+                          キャリー力・集団戦・安定度・プール広さ（使えるチャンピオンの幅）・勝負強さの5つを、各5.0満点（基準3.0）で表しています。
+                        </p>
                         <div className="w-full h-56 relative">
                           <HextechRadarChart data={hextechRadarData} playerName={player.name} />
                         </div>
@@ -1769,11 +1855,19 @@ export default function PlayerMyPage() {
                           <div className="w-9 h-9 rounded-xl bg-danger-500/10 border border-danger-edge-strong/30 flex items-center justify-center shrink-0">
                             <Flame className="w-5 h-5 text-danger-600" />
                           </div>
-                          <div className="text-xs space-y-0.5">
+                          <div className="text-xs space-y-0.5 min-w-0">
                             <span className="text-muted-strong font-black block">勝率最大化のカギ:</span>
-                            <span className="text-foreground font-bold">{victoryBlueprint.keyFactor}</span>
+                            <span className="text-foreground font-bold break-words">{victoryBlueprint.keyFactor}</span>
                           </div>
                         </div>
+                        <p className="text-[11px] text-muted-strong leading-relaxed break-words">
+                          Victory Blueprint は、主力ロールとスタッツから勝ち方の型と「勝率最大化のカギ」を診断したものです。診断文中の専門用語は下の凡例で確認できます。
+                        </p>
+                        {/* 診断文中の専門用語の注釈（項目2）。診断文自体は変えず、近くに凡例を置く */}
+                        <TermGlossary
+                          title="📖 診断文の用語（CC・ピール・エンゲージ・ガンク・ロームなど）"
+                          terms={DIAGNOSIS_TERMS}
+                        />
                       </div>
                     </details>
                   )}
@@ -2147,6 +2241,37 @@ export default function PlayerMyPage() {
                           <span>{syncingSoloq ? '同期中...' : '最新戦績を同期'}</span>
                         </button>
                       </div>
+                    </div>
+
+                    {/* 同期の対象範囲と結果表示（項目5）＋ IGN・マスタリーの用語注記（項目2） */}
+                    <div className="mb-6 -mt-2 space-y-2">
+                      <p className="text-[11px] sm:text-xs text-muted-strong leading-relaxed break-words">
+                        「最新戦績を同期」は、このプレイヤー（{player.name}）のソロキュー（ランク戦）直近15試合を取り込みます。本人のカルテでなくても実行でき、同じプレイヤーでは10分に1回までです（クールダウン中は失敗として表示されます）。
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-muted-strong leading-relaxed break-words">
+                        IGNはゲーム内の名前（名前#タグ）、マスタリーはRiot公式のチャンピオン習熟度（レベルとポイント）で、得意チャンピオンの目安です。
+                      </p>
+                      {syncNotice && (
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className={`flex items-start justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold break-words ${
+                            syncNotice.kind === 'success'
+                              ? 'bg-success-50 dark:bg-success-950/40 border-success-edge-soft text-success-700 dark:text-success-300'
+                              : 'bg-danger-50 dark:bg-danger-950/40 border-danger-edge-soft text-danger-700 dark:text-danger-300'
+                          }`}
+                        >
+                          <span className="min-w-0 break-words">{syncNotice.message}</span>
+                          <button
+                            type="button"
+                            aria-label="同期結果の通知を閉じる"
+                            onClick={() => setSyncNotice(null)}
+                            className="shrink-0 text-muted-strong hover:text-foreground text-xs font-black cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -2526,10 +2651,22 @@ export default function PlayerMyPage() {
                 </div>
               )}
 
-              {/* 6. 希望・師弟設定タブ (自分自身のみ表示) */}
+              {/* 6. 希望設定タブ (自分自身のみ表示)。教えて先輩の設定項目はここには無い（項目3） */}
               {activeTab === 'settings' && isMe && (
                 <div className="space-y-6">
-                  <PlayerSettingsPanel 
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-border bg-surface/80 px-4 py-3.5 sm:px-5">
+                    <p className="text-xs sm:text-sm text-muted-strong leading-relaxed break-words min-w-0">
+                      🤝 <strong className="text-foreground">教えて先輩</strong>の募集・カード作成は、この希望設定ではなく専用ページで行います。
+                    </p>
+                    <Link
+                      href="/mentorship"
+                      className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-black border bg-surface hover:bg-surface-hover text-foreground-soft border-border transition"
+                    >
+                      <HeartHandshake size={14} />
+                      <span>教えて先輩ページへ →</span>
+                    </Link>
+                  </div>
+                  <PlayerSettingsPanel
                     player={player} 
                     onSaved={(up) => {
                       setPlayer((prev: any) => ({ ...prev, ...up }));
