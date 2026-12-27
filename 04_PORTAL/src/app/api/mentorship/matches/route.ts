@@ -974,7 +974,7 @@ export async function POST(request: Request) {
       // 3. 既存のアクティブペアチェック
       const { data: existingActive } = await supabase
         .from('mentorship_matches')
-        .select('*')
+        .select('id')
         .eq('mentor_profile_id', mentorProfile.id)
         .eq('pupil_profile_id', pupilProfile.id)
         .eq('status', 'ACTIVE')
@@ -1270,7 +1270,7 @@ export async function POST(request: Request) {
     // 既に PENDING または ACTIVE な関係があるかチェック
     const { data: existingMatch } = await supabase
       .from('mentorship_matches')
-      .select('*')
+      .select('id')
       .eq('mentor_profile_id', mentorId)
       .eq('pupil_profile_id', pupilId)
       .in('status', ['PENDING', 'ACTIVE'])

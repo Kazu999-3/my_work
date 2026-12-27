@@ -1,5 +1,19 @@
 ## 📅 2026-12-28（日）
 
+### 🧹 【横断】Egress削減・二重管理調査・CI高速化（第3バッチ：3ファイル）
+
+- **背景**: 残りのEgress削減対象、`04_PORTAL` ⇔ `05_PILOT` 間の二重管理ドリフト17ファイル、およびCI/履歴保存（Theo氏プロンプト #1 / #10）を一括点検・改善。
+- **調査結果**:
+  - `04_PORTAL` ⇔ `05_PILOT` 間の小差分5ファイル（`mapCoordinates.ts` / `notificationScope.ts` / `knowledgeFreshness.ts` / `rankBenchmarks.ts` / `coachSettings.ts`）は、`supabase` vs `supabaseAdmin` やコメント差分のみで実ロジックの仕様ズレなしを確認。
+  - Antigravity の会話履歴はローカル `brain/` に 345セッション分が保持されていることを確認。
+- **変更ファイル一覧**:
+  1. [`04_PORTAL/src/app/api/mentorship/matches/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/mentorship/matches/route.ts): 存在確認用途（L977, L1273）の `.select('*')` 2箇所を `.select('id')` に限定。
+  2. [`04_PORTAL/src/lib/playerCoins.ts`](file:///d:/my_work/04_PORTAL/src/lib/playerCoins.ts): 検索系 `.select('*')` 4箇所を `PLAYER_COIN_COLUMNS`（`PlayerRecord` 必要列のみ）に限定。
+  3. [`.github/workflows/ci.yml`](file:///d:/my_work/.github/workflows/ci.yml): `bot-syntax` ジョブに `cache: 'npm'`（`03_SYSTEMS/ktm_bot/package-lock.json`）を追加し、`npm install` を `npm ci` へ変更。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **258 / 258 パス**。
+- `[要検証]`: なし（全テスト通過）。
+
 ### 🧹 【横断】コスト・Egress削減 ＆ 仕様ズレ解消（第2バッチ：2ファイル）
 
 - **背景**: 第1バッチに続き、`05_PILOT` の重量テーブル取得と `04_PORTAL` ⇔ `05_PILOT` 間の二重管理ドリフトを是正。

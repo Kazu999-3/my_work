@@ -73,6 +73,8 @@ jobs:
         with:
           # wrangler 4.x は Node.js 22以上が必須(ktm-bot-deploy.yml と揃える)
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 03_SYSTEMS/ktm_bot/package-lock.json
 
       - name: 全JSファイルの構文チェック
         run: |
@@ -91,7 +93,7 @@ jobs:
           echo "✅ src配下の全JSファイルが構文OK"
 
       - name: 依存インストール
-        run: npm install
+        run: npm ci
 
       - name: バンドル検証 (wrangler dry-run)
         # 実際のデプロイと同じバンドル処理を走らせるが、本番へは反映しない。

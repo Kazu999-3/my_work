@@ -21,6 +21,9 @@ export interface PlayerRecord {
   [key: string]: any;
 }
 
+const PLAYER_COIN_COLUMNS =
+  'id, name, ign, discord_id, coins, inventory, highest_rank, mmr, role_preferences, metadata';
+
 /**
  * プレイヤーレコードから所持コイン数を安全に取得
  */
@@ -84,7 +87,7 @@ export async function findOrCreatePlayer(params: {
     try {
       const { data: byDiscord } = await supabase
         .from('ktm_players')
-        .select('*')
+        .select(PLAYER_COIN_COLUMNS)
         .eq('discord_id', cleanDiscordId)
         .limit(1);
 
@@ -107,7 +110,7 @@ export async function findOrCreatePlayer(params: {
       // 完全一致
       const { data: byExactName } = await supabase
         .from('ktm_players')
-        .select('*')
+        .select(PLAYER_COIN_COLUMNS)
         .eq('name', cleanName)
         .limit(1);
 
@@ -135,7 +138,7 @@ export async function findOrCreatePlayer(params: {
       // 大文字小文字無視の完全一致 (ilike はワイルドカードなし)
       const { data: byIlike } = await supabase
         .from('ktm_players')
-        .select('*')
+        .select(PLAYER_COIN_COLUMNS)
         .ilike('name', cleanName)
         .limit(1);
 
@@ -199,7 +202,7 @@ export async function findOrCreatePlayer(params: {
       // 名前のユニーク衝突などの場合、既存行を確認
       const { data: existing } = await supabase
         .from('ktm_players')
-        .select('*')
+        .select(PLAYER_COIN_COLUMNS)
         .eq('name', newPlayerName)
         .limit(1);
 
