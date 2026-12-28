@@ -32,8 +32,16 @@ GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 WS_EX_TOOLWINDOW = 0x00000080
+HWND_TOPMOST = -1
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
+SWP_SHOWWINDOW = 0x0040
+SW_HIDE = 0
+SW_SHOWNOACTIVATE = 4
 VK_F8 = 0x77
 VK_F9 = 0x78
+VK_F10 = 0x79
 
 
 def compute_exstyle_for_clickthrough(current_style: int, clickthrough: bool) -> int:
@@ -152,6 +160,29 @@ def _apply_clickthrough(hwnd: int, clickthrough: bool) -> None:
         pass
 
 
+def _ensure_topmost(hwnd: int, visible: bool) -> None:
+    """フォーカスを奪わずに最前面表示／非表示を安定制御する（F8後の即消え・裏回り防止）。"""
+    if not hwnd:
+        return
+    try:
+        user32 = ctypes.windll.user32
+        if visible:
+            user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+            user32.SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            )
+        else:
+            user32.ShowWindow(hwnd, SW_HIDE)
+    except Exception:
+        pass
+
+
 def main():
     parser = argparse.ArgumentParser(description="Sovereign HUD v3.0 (WebView2 透過ランチャー)")
     parser.add_argument(
@@ -196,36 +227,45 @@ def main():
     state = {"visible": True, "clickthrough": True, "running": True}
 
     def _background_loop():
-        # WebView2 ウィンドウ生成を待ってマウス貫通を適用
+        # WebView2 ウィンドウ生成を待ってマウス貫通＆最前面を適用
         hwnd = 0
-        for _ in range(30):
+        for _ in range(40):
             hwnd = _find_window_hwnd(window_title)
             if hwnd:
                 _apply_clickthrough(hwnd, True)
+                _ensure_topmost(hwnd, True)
                 break
             time.sleep(0.2)
 
         live_client = LiveClient()
         prev_f8 = False
         prev_f9 = False
+        prev_f10 = False
+        last_key_at = {"f8": 0.0, "f9": 0.0, "f10": 0.0}
         last_poll = 0.0
+        last_topmost = 0.0
 
         while state["running"]:
-            # グローバルホットキー監視 (F8: 表示切替 / F9: マウス貫通切替)
+            now = time.time()
+            # グローバルホットキー監視 (F8: 表示切替 / F9: マウス貫通切替 / F10: 引き算⇔フル表示切替)
             f8_down = bool(user32.GetAsyncKeyState(VK_F8) & 0x8000)
             f9_down = bool(user32.GetAsyncKeyState(VK_F9) & 0x8000)
+            f10_down = bool(user32.GetAsyncKeyState(VK_F10) & 0x8000)
 
-            if f8_down and not prev_f8:
+            if f8_down and not prev_f8 and (now - last_key_at["f8"] >= 0.35):
+                last_key_at["f8"] = now
                 state["visible"] = not state["visible"]
-                try:
-                    if state["visible"]:
-                        win.show()
-                    else:
-                        win.hide()
-                except Exception:
-                    pass
-            if f9_down and not prev_f9:
+                if not hwnd:
+                    hwnd = _find_window_hwnd(window_title)
+                _ensure_topmost(hwnd, state["visible"])
+                if state["visible"]:
+                    _apply_clickthrough(hwnd, state["clickthrough"])
+
+            if f9_down and not prev_f9 and (now - last_key_at["f9"] >= 0.35):
+                last_key_at["f9"] = now
                 state["clickthrough"] = not state["clickthrough"]
+                if not hwnd:
+                    hwnd = _find_window_hwnd(window_title)
                 _apply_clickthrough(hwnd, state["clickthrough"])
                 try:
                     interactive = "false" if state["clickthrough"] else "true"
@@ -233,11 +273,24 @@ def main():
                 except Exception:
                     pass
 
+            if f10_down and not prev_f10 and (now - last_key_at["f10"] >= 0.35):
+                last_key_at["f10"] = now
+                try:
+                    win.evaluate_js("window.__SOVEREIGN_TOGGLE_FOCUS_MODE__ && window.__SOVEREIGN_TOGGLE_FOCUS_MODE__();")
+                except Exception:
+                    pass
+
             prev_f8 = f8_down
             prev_f9 = f9_down
+            prev_f10 = f10_down
+
+            # 表示中は2秒ごとに最前面と貫通スタイルを再維持（別ウィンドウ操作で裏に回るのを防止）
+            if state["visible"] and hwnd and (now - last_topmost >= 2.0):
+                last_topmost = now
+                _ensure_topmost(hwnd, True)
+                _apply_clickthrough(hwnd, state["clickthrough"])
 
             # 1秒おきに Live Client Data (127.0.0.1:2999) を裏取得して WebView2 へ注入
-            now = time.time()
             if now - last_poll >= 1.0:
                 last_poll = now
                 raw = LiveClient.get_mock_game_data() if args.mock else live_client.fetch_all_game_data()
@@ -260,8 +313,9 @@ def main():
 
     print("=" * 65)
     print("👑 Sovereign HUD v3.0 (Edge WebView2 透過・マウス貫通ランチャー)")
-    print("  [F8] HUD 表示 / 非表示 トグル")
-    print("  [F9] マウス貫通 ON / OFF（設定ボタン操作モード）")
+    print("  [F8]  HUD 表示 / 非表示 トグル")
+    print("  [F9]  マウス貫通 ON / OFF（設定ボタン操作モード）")
+    print("  [F10] 引き算モード ⇔ フル表示モード 切替")
     print("=" * 65)
     webview.start(gui="edgechromium")
 

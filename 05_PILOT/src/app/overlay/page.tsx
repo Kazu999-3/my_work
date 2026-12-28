@@ -240,7 +240,7 @@ export default function OverlayPage() {
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         setCompact((prev) => !prev);
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (e.key === 'F10') {
         e.preventDefault();
         setFocusMode((prev) => !prev);
       }
@@ -351,6 +351,9 @@ export default function OverlayPage() {
       };
       (window as any).__SOVEREIGN_SET_INTERACTIVE__ = (enabled: boolean) => {
         if (mounted) setNativeInteractive(Boolean(enabled));
+      };
+      (window as any).__SOVEREIGN_TOGGLE_FOCUS_MODE__ = () => {
+        if (mounted) setFocusMode((prev) => !prev);
       };
     }
 
@@ -851,9 +854,9 @@ export default function OverlayPage() {
               type="button"
               onClick={() => setFocusMode(true)}
               className="px-1.5 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-500/40 hover:border-cyan-300 cursor-pointer"
-              title="F1/WeakAuras/LCK式の極細フォーカスUIへ切り替え [F]"
+              title="F1/WeakAuras/LCK式の極細フォーカスUIへ切り替え [F10]"
             >
-              極細 [F]
+              極細 [F10]
             </button>
           </div>
         </div>

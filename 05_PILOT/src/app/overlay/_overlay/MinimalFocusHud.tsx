@@ -188,11 +188,11 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
           <button
             type="button"
             onClick={onExitFocusMode}
-            title="フルHUD表示に切り替え [F]"
+            title="フルHUD表示に切り替え [F10]"
             className="pointer-events-auto ml-0.5 flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/80 px-2 py-0.5 text-[9px] font-bold text-slate-300 hover:border-cyan-400 hover:text-white transition cursor-pointer"
           >
             <Maximize2 className="h-2.5 w-2.5" />
-            フル [F]
+            フル [F10]
           </button>
         </div>
 
