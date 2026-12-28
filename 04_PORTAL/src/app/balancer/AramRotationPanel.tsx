@@ -8,7 +8,7 @@ import {
 import { 
   RotationPlayer, RotationResult, calculateNextRotation, advanceRotationState, splitIntoBalancedTeams 
 } from "../../lib/rotationEngine";
-import { PartyChaosRule, DEFAULT_PARTY_RULES } from "../../lib/partyRules";
+import { DEFAULT_PARTY_RULES, type PartyChaosRule } from "../../lib/partyRulesData";
 
 interface AramRotationPanelProps {
   availablePlayers: any[];

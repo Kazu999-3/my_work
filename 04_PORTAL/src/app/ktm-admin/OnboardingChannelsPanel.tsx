@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Send, ExternalLink, ShieldAlert, Target, ChevronDown, UserPlus, X } from "lucide-react";
-import { getRankTier, RANK_TIERS } from "../../lib/periodicCustomCard";
+import { getRankTier, RANK_TIERS } from "../../lib/rankTiers";
 
 // 管理画面「個別案内」タブ: 各メンバーの個別案内チャンネルの発言状況と、一斉連絡（2026-10-17）。
 // 本人からの新着は pg_cron の1時間おきチェック（migration 107）で管理者のアプリ（ポータルのプッシュ）にも通知される。

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { SecretMatchProposal, SecretMatchBatchProposal } from '../../lib/mentorshipMatchmaker';
+import type { SecretMatchProposal, SecretMatchBatchProposal } from '../../lib/mentorshipMatchmaker';
 import { toast } from '../../components/Toaster';
 import { OfficialLaneIcon } from '../../components/OfficialLaneIcon';
 import { displayLaneLabel } from './types';

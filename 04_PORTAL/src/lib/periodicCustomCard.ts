@@ -7,6 +7,9 @@
  */
 import { discordFetch } from './discordFetch';
 import { supabaseAdmin } from './supabaseAdmin';
+import { RANK_TIERS, getRankTier } from './rankTiers';
+
+export { RANK_TIERS, getRankTier };
 
 // 定期カスタムの募集チャンネル（bot の CONFIG.PERIODIC_RECRUIT_CHANNEL_ID と同じ）
 const PERIODIC_RECRUIT_CHANNEL_ID = process.env.PERIODIC_RECRUIT_CHANNEL_ID || '1528646515533287497';
@@ -20,19 +23,6 @@ export interface CustomEntryDetail {
   isLate: boolean;
   isSingle: boolean;
 }
-
-export const RANK_TIERS: Record<string, number> = {
-  IRON: 1,
-  BRONZE: 2,
-  SILVER: 3,
-  GOLD: 4,
-  PLATINUM: 5,
-  EMERALD: 6,
-  DIAMOND: 7,
-  MASTER: 8,
-  GRANDMASTER: 9,
-  CHALLENGER: 10,
-};
 
 const CARD_RANK_MAP: Record<string, string> = {
   アイアン: 'IRON',
@@ -57,15 +47,6 @@ const CARD_RANK_MAP: Record<string, string> = {
   チャレンジャー: 'CHALLENGER',
   チャレ: 'CHALLENGER',
 };
-
-export function getRankTier(rankStr: string | null | undefined): number | null {
-  if (!rankStr) return null;
-  const u = rankStr.toUpperCase();
-  for (const [k, v] of Object.entries(RANK_TIERS)) {
-    if (u.includes(k)) return v;
-  }
-  return null;
-}
 
 function extractRankFromLine(line: string): string | null {
   const match = line.match(/【(アイアン|アイ|ブロンズ|ブロ|シルバー|シル|ゴールド|ゴル|プラチナ|プラ|エメラルド|エメ|ダイヤモンド|ダイア|ダイヤ|マスター|マス|グラマス|チャレンジャー|チャレ)】/i);

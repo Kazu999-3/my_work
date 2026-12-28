@@ -4,9 +4,9 @@ import React, { useState, useEffect } from "react";
 import { X, Sparkles, Check, Save, HelpCircle, Loader2 } from "lucide-react";
 import { toast } from "../../../components/Toaster";
 import {
-  SundayFestivalTheme,
   DEFAULT_SUNDAY_THEMES,
-} from "../../../lib/sundayFestivalTheme";
+  type SundayFestivalTheme,
+} from "../../../lib/sundayFestivalThemeData";
 
 interface SundayThemeModalProps {
   isOpen: boolean;

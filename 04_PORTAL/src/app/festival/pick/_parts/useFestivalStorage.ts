@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { toast } from '../../../../components/Toaster';
 import { ALL_METADATA_CHAMPIONS, FESTIVAL_THEMES, FestivalTheme } from '../../../../lib/championMetadata';
-import { SundayFestivalTheme } from '../../../../lib/sundayFestivalTheme';
+import type { SundayFestivalTheme } from '../../../../lib/sundayFestivalThemeData';
 import type { ViewMode, DraftPlayer } from './types';
 
 interface UseFestivalStorageProps {

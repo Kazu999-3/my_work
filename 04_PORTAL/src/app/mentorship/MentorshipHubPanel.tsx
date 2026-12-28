@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MentorshipProfile } from '../api/mentorship/profiles/route';
+import type { MentorshipProfile } from '../api/mentorship/profiles/route';
 import { displayLaneLabel } from './types';
 import type { MentorshipMatch, SecretProposal, UserTierInfo } from './types';
 import { MentorshipCard } from './MentorshipCard';

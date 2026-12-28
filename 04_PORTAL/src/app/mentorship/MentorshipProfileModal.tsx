@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MentorshipProfile } from '../api/mentorship/profiles/route';
+import type { MentorshipProfile } from '../api/mentorship/profiles/route';
 import { ALL_CHAMPIONS, CHAMPION_JA } from '../../lib/championConstants';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { getKtmRank, RANKS as MMR_RANKS } from '../../lib/mmr';

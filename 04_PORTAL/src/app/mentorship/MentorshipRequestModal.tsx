@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MentorshipProfile } from '../api/mentorship/profiles/route';
+import type { MentorshipProfile } from '../api/mentorship/profiles/route';
 import { COMMUNICATION_STYLES, DURATION_OPTIONS } from '../../lib/mentorshipConstants';
 import { Send, X, Clock, RefreshCw } from 'lucide-react';
 import { displayLaneLabel } from './types';

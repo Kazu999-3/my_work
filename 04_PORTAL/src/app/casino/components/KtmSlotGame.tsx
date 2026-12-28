@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, RefreshCw, Trophy, AlertCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { SlotResult, SlotSymbol } from '../../api/bet/slot/route';
+import type { SlotResult, SlotSymbol } from '../../api/bet/slot/route';
 
 interface KtmSlotGameProps {
   userCoins: number;

@@ -3,6 +3,39 @@
 
 ## 📅 2026-12-28（日）
 
+### 🛡️ 【04_PORTAL 3バグ根本解消＆ブラウザ自動検証】`supabaseAdmin` クライアント混入0件化・`/festival/pick` 重なり解消・`/leaderboard` 1280px幅実測完了
+
+- **背景**: 本番ブラウザ検証で検出された3点（全画面の `[supabaseAdmin]` コンソール出力、`/festival/pick` 375pxでの戻るボタン重なり、`/leaderboard` 1280pxの総合列見切れ）のうち、コミット `84ea734c` の一次対処に残っていた「`supabaseAdmin` のクライアントバンドル混入経路（81経路・境界エッジ10箇所）」を根本遮断し、PC 1280px / スマホ 390px・375px で機械実測・目視検証を完了。
+- **変更・作成ファイル一覧**:
+  1. **クライアント安全データモジュール3本を分離新設**（サーバー側からは後方互換 re-export を維持）:
+     - [`04_PORTAL/src/lib/partyRulesData.ts`](file:///d:/my_work/04_PORTAL/src/lib/partyRulesData.ts)（`PartyChaosRule`, `DEFAULT_PARTY_RULES` ← `partyRules.ts` より分離）
+     - [`04_PORTAL/src/lib/sundayFestivalThemeData.ts`](file:///d:/my_work/04_PORTAL/src/lib/sundayFestivalThemeData.ts)（`SundayFestivalTheme`, `DEFAULT_SUNDAY_THEMES` ← `sundayFestivalTheme.ts` より分離）
+     - [`04_PORTAL/src/lib/rankTiers.ts`](file:///d:/my_work/04_PORTAL/src/lib/rankTiers.ts)（`RANK_TIERS`, `getRankTier` ← `periodicCustomCard.ts` より分離）
+  2. **クライアント側 import 遮断（10ファイル）**:
+     - 値 import の3ファイル（`AramRotationPanel.tsx`, `SundayThemeModal.tsx`, `OnboardingChannelsPanel.tsx`）を上記クライアント安全モジュールへ切替。
+     - 型のみ参照の7ファイル（`useFestivalStorage.ts`, `KtmSlotGame.tsx`, `MentorshipCard.tsx`, `MentorshipHubPanel.tsx`, `MentorshipProfileModal.tsx`, `MentorshipRequestModal.tsx`, `SecretMatchmakerModal.tsx`）を `import type` へ統一。
+- **検証結果**:
+  - 依存グラフ解析: クライアント → `supabaseAdmin.ts` 到達経路 **81件 → 0件**。
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **277 / 277 パス（fail 0）**、`npm run build` 成功（59/59ページ生成）、`.next/static/chunks/*.js` 内 `supabaseAdmin` 検出数 **0件**。
+  - ブラウザ自動検証（ローカル本番サーバー `next start` / Playwright）:
+    - 全検証画面（`/`, `/festival/pick`, `/leaderboard?tab=winrate`, `/balancer`, `/casino`, `/mentorship`）で `[supabaseAdmin]` エラー **0件**・ページ例外 **0件**・5xx **0件**・横はみ出し **0px**。
+    - `/festival/pick`（375px / 390px / 1280px）: フローティング戻るボタン **0件**・サブナビ重なり **なし**。
+    - `/leaderboard?tab=winrate`（1280px）: テーブル幅 `878px / 878px`・横スクロール **0px**・右端「総合勝率」列見切れ **0px**（390pxはカード表示で横はみ出し 0px）。
+- **再利用可能な3行ナレッジ**:
+  1. `supabaseAdmin` のようなサーバー専用クライアントを import する `lib/*.ts` にフロント共有の定数（`DEFAULT_*`）や純粋関数を同居させると、クライアントコンポーネントからの1行の値 import でサーバーモジュール全体がバンドルへ引きずり込まれる。
+  2. APIルート（`route.ts`）から型だけ借りる場合でも `import type` を付けないと依存グラフにサーバー側が混入するため、型専用 import の徹底が不可欠。
+  3. ビルド後の `.next/static/chunks/*.js` に対する文字列検査（`HITS=0`）を完了条件に含めると、バンドル混入の再発を機械的に100%防げる。
+
+### 📚 【運用・ナレッジ統合】X投稿15件トリアージ ＆ デジタル庁DS-930等のS級知見をガイド統合
+
+- **背景**: ユーザー共有の X 投稿15件（Antigravity / Claude Code / Skills / デザイン / デジタル庁 DS-930）を全件取得・精査し、既存導入済み・重複・一括導入リスクを除外した上でS級エッセンスのみを抽出した。
+- **更新ファイル**:
+  1. [`02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md): 第6章（DS-930の「同じ直し方2回失敗で巻き戻し」・強調指示NG＆権限物理ロック・Microsoft Skills由来の仮想読者モニター/元資料照合・思考フレーム指定）を追記。
+  2. [`02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/antigravity_parallel_and_remote_guide.md): 第6章（Antigravityスマホ起点運用・DS-930停止ルール・厳選デザイン参照 `Departure Mono`/`Flexoki`/`langextract`）を追記。
+- **捨てた案**:
+  - X投稿で紹介された 20〜3,900個の外部 `SKILL.md` 集を一括インストールする案 → `07_operational_hygiene.md` の8割運転原則に反しコンテキスト汚染・サプライチェーンリスクが高いため不採用。エッセンスのみ統合。
+- `[要検証]`: 次回みゅーさんとのセッションで `muse_autonomous_loop_and_audit_guide.md` 第6章（特に DS-930 の2回失敗停止ルールと `.claude/settings.json` 物理ロック）の取り込み可否を相談する。
+
 ### 🧱 【巨大モノリス解体 Step 3-③】`ktm_bot/eventNotify.js`（1,646行）＆ `04_PORTAL/MentorshipHubPanel.tsx`（2,078行）の非破壊分割
 
 - **背景**: BotとPortalでそれぞれ最大の保守ボトルネックになっていた2ファイルを、挙動・export・UIを一切変えずに責務別モジュールへ分割。
