@@ -37,12 +37,14 @@ function writeLocalProfile(profile: PilotProfile) {
  * 単一オーナーの個人プロファイル（Riot ID・メインロール・プール方針・オンボーディング状態）を
  * localStorage と DB (/api/pilot/settings) で双方向同期する共通フック。
  */
-export function usePilotProfile() {
+export function usePilotProfile(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const [profile, setProfile] = useState<PilotProfile>(DEFAULT_PILOT_PROFILE);
   const [hasRemoteProfile, setHasRemoteProfile] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     let localProfile = DEFAULT_PILOT_PROFILE;
     try {
       const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -86,7 +88,7 @@ export function usePilotProfile() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 
   const saveProfile = useCallback(async (patch: Partial<PilotProfile>): Promise<PilotProfile> => {
     let nextSnapshot = DEFAULT_PILOT_PROFILE;

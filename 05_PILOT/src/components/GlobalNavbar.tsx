@@ -82,10 +82,11 @@ export default function GlobalNavbar() {
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const otherDropdownRef = useRef<HTMLDivElement>(null);
+  const hideNavbar = pathname === '/overlay' || pathname === '/login';
   // ログイン状態表示用。認証自体は proxy.ts の pilot_session（合言葉セッション）が担い、
   // セッションに個人名は含まれないため、「誰として見ているか」はプロフィールの Riot ID で示す。
-  // このナビが出る画面は proxy 通過済み（/login・/overlay では非表示）なのでログイン中と表示できる。
-  const { profile, loaded: profileLoaded } = usePilotProfile();
+  // このナビが出る画面は proxy 通過済み（/login・/overlay では非表示）なので、非表示時はfetchを抑止して401ノイズを防ぐ。
+  const { profile, loaded: profileLoaded } = usePilotProfile({ enabled: !hideNavbar });
   const riotId = profile.riotId;
   const riotName = riotId ? riotId.split('#')[0] : '';
   const loginStatusTitle = riotId

@@ -3,6 +3,23 @@
 
 ## 📅 2026-12-28（日）
 
+### 🧹 【年末大掃除4連発】05_PILOT 401ゼロ化・supervisor.log ローテーション実測・巨大モノリス解体 Step 3-④・ルール月次棚卸し
+
+- **実施内容**:
+  1. **`05_PILOT` 本番一括検証 ＆ `/login` 401ノイズ完全ゼロ化**:
+     - `05_PILOT` 本番（`ktm-pilot.vercel.app`）を PC 1280px / スマホ 390px で一括実測し、`supabaseAdmin` クライアント混入 **0件** を確認。
+     - `/login` で `GlobalNavbar` が非表示判定前に `usePilotProfile()` を呼び出し毎回 `401 /api/pilot/settings` を出していた原因を特定。[`usePilotProfile.ts`](file:///d:/my_work/05_PILOT/src/lib/usePilotProfile.ts) に `enabled` オプションを追加し、[`GlobalNavbar.tsx`](file:///d:/my_work/05_PILOT/src/components/GlobalNavbar.tsx) で `/login`・`/overlay` 時はフェッチ抑止。
+  2. **`logs/supervisor.log`（81.07MB）の自動ローテーション発火確認**:
+     - 旧プロセス（12/27起動）を停止し新コードで再起動。即座に `supervisor.log.1`（83,028 KB）へローテートされ、新規 `supervisor.log`（0.97 KB）で正常稼働を確認。
+  3. **巨大モノリス解体 Step 3-④（計544行スリム化）**:
+     - [`04_PORTAL/src/app/ktm-admin/MatchHistoryPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/ktm-admin/MatchHistoryPanel.tsx)（1,574行 → 1,185行 / -389行）：`_parts/MatchHistoryCells.tsx`（MMR内訳・ダメージバー・スペル・アイテム）および `_parts/MatchEditModal.tsx`（試合編集モーダル）へ分離。
+     - [`05_PILOT/src/app/admin/review/page.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/page.tsx)（1,609行 → 1,454行 / -155行）：`_review/ReviewBulkActionBar.tsx`（一括操作バー＆操作ガイドポップアップ）へ分離。
+  4. **年末ルール月次棚卸し（`07_operational_hygiene.md` 準拠）**:
+     - `GEMINI.md`（上限60行・8割48行以内クリア）および `.agent/rules/` 全14本を実測集計し、統合・`trigger` 補完候補をユーザーへ提示（勝手な削除なし）。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **277 / 277 パス**、`npm run build` 成功（59/59ページ）。
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **395 / 395 パス**、`npm run build` 成功（Zero Egress 0MB・30/30ページ）、`/login` ローカル実測（1280px / 390px）`consoleErrorCount: 0`・`http4xx5xxCount: 0`・`overflowPx: 0`。
+
 ### 🛡️ 【04_PORTAL 3バグ根本解消＆ブラウザ自動検証】`supabaseAdmin` クライアント混入0件化・`/festival/pick` 重なり解消・`/leaderboard` 1280px幅実測完了
 
 - **背景**: 本番ブラウザ検証で検出された3点（全画面の `[supabaseAdmin]` コンソール出力、`/festival/pick` 375pxでの戻るボタン重なり、`/leaderboard` 1280pxの総合列見切れ）のうち、コミット `84ea734c` の一次対処に残っていた「`supabaseAdmin` のクライアントバンドル混入経路（81経路・境界エッジ10箇所）」を根本遮断し、PC 1280px / スマホ 390px・375px で機械実測・目視検証を完了。
