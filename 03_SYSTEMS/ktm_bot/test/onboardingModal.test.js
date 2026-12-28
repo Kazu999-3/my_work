@@ -42,12 +42,12 @@ assert.equal(shouldFallbackToIntroWatcher(null), true);
 assert.equal(shouldFallbackToIntroWatcher({ onboarding_completed: true }), false);
 assert.equal(shouldFallbackToIntroWatcher({ riot_id: 'A#JP1', main_lane: 'JG' }), false);
 
-// /welcome パネルに参加登録ボタンが相乗りしていること
+// /welcome パネルに参加登録ボタンがないこと（2026-12-24撤去、自己紹介自動取得に一本化）
 const welcomeRows = getWelcomeComponents('https://example.com');
 const hasOnboardingBtn = welcomeRows.some((row) =>
   row.components?.some((c) => c.custom_id === ONBOARDING_BUTTON_CUSTOM_ID),
 );
-assert.equal(hasOnboardingBtn, true);
+assert.equal(hasOnboardingBtn, false);
 
 // /setup-onboarding がコマンド定義から削除されていること
 assert.equal(
