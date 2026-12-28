@@ -31,7 +31,7 @@ const NON_CHAMPION = new Set(['', 'UNKNOWN', 'GENERAL', 'NULL', 'NONE']);
 
 // Supabaseへのfetchが一時的にタイムアウトするとチャンピオン単位で失敗し、
 // dict-syncジョブ全体が落ちていた（2026-12-28、Graves/Shyvanaで再現、SPEC 81）。
-// タイムアウト・接続系エラーだけ最大2回再試行する。
+// タイムアウト・接続系エラーだけ1回再試行する（2回だと60秒上限を超えて関数自体がタイムアウトした、2026-12-28）。
 function isTransientFetchError(e: any): boolean {
   const msg = String(e?.message || e || '');
   return /fetch failed|aborted due to timeout|timeout|ECONNRESET|ETIMEDOUT|socket/i.test(msg);
@@ -39,13 +39,13 @@ function isTransientFetchError(e: any): boolean {
 
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   let lastErr: any;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       return await fn();
     } catch (e) {
       lastErr = e;
-      if (!isTransientFetchError(e) || attempt === 2) throw e;
-      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      if (!isTransientFetchError(e) || attempt === 1) throw e;
+      await new Promise((r) => setTimeout(r, 500));
     }
   }
   throw lastErr;

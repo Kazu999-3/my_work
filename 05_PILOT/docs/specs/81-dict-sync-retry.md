@@ -9,7 +9,7 @@
 - 失敗した記事は未統合のまま残り、次回も同じ記事から処理するため、同じチャンピオンで繰り返し失敗しうる。
 
 ## やること
-- `knowledgeIntegrate.ts`: Supabase操作（select/upsert/notes delete・insert/タグ更新）を、タイムアウト・fetch failed系エラーのときに最大2回まで再試行するヘルパーで包む。待機は1秒→2秒。
+- `knowledgeIntegrate.ts`: Supabase操作（select/upsert/notes delete・insert/タグ更新）を、タイムアウト・fetch failed系エラーのときに1回再試行するヘルパーで包む（待機0.5秒）。あわせてバッチ上限を5→3件に下げる（再試行込みで60秒上限を超えたため）。
 - 再試行しても失敗した場合は従来どおりerrorsに記録する。
 
 ## やらないこと
