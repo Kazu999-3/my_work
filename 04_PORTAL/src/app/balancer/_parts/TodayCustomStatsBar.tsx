@@ -11,12 +11,19 @@ interface TodayStatsResponse {
   stats?: TodayPlayerStat[];
 }
 
-export default function TodayCustomStatsBar({ currentUserName }: { currentUserName?: string | null }) {
+export default function TodayCustomStatsBar({
+  currentUserName,
+  enabled = true,
+}: {
+  currentUserName?: string | null;
+  enabled?: boolean;
+}) {
   const [data, setData] = useState<TodayStatsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(true);
 
   const fetchTodayStats = async () => {
+    if (!enabled) return;
     setLoading(true);
     try {
       const res = await fetch("/api/balancer/today-stats", { cache: "no-store" });
@@ -32,8 +39,12 @@ export default function TodayCustomStatsBar({ currentUserName }: { currentUserNa
   };
 
   useEffect(() => {
+    if (!enabled) return;
     fetchTodayStats();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled]);
+
+  if (!enabled) return null;
 
   if (loading && !data) return null;
   if (!data || !data.ok) return null;

@@ -206,11 +206,18 @@ export default function BalancerPage() {
     onConfirm: (res) => setConfirmedResult(res),
   });
 
+  // 管理者権限の検証はログイン済みかつ管理者候補のときだけ実行し、未ログイン時の401コンソールノイズを防ぐ
   useEffect(() => {
+    if (!currentUser?.isAdmin) {
+      setIsAdmin(false);
+      return;
+    }
     fetch("/api/auth/verify", { method: "POST", credentials: "include" })
       .then((res) => setIsAdmin(res.ok))
       .catch(() => setIsAdmin(false));
+  }, [currentUser?.isAdmin]);
 
+  useEffect(() => {
     // 正式に確定された進行中チーム分けのみをロード
     fetch("/api/balancer/pending")
       .then((res) => res.json())
@@ -538,7 +545,10 @@ export default function BalancerPage() {
         />
 
         {/* 📊 当日の定期カスタム勝率（SPEC 11: JST 5:00起点・参加者全員） */}
-        <TodayCustomStatsBar currentUserName={currentUser?.playerName || currentUser?.displayName} />
+        <TodayCustomStatsBar
+          currentUserName={currentUser?.playerName || currentUser?.displayName}
+          enabled={Boolean(currentUser)}
+        />
 
         {/* ⚡ 3秒でわかるチーム分け手順（SPEC 12: 一般向け手順＆帯分け説明） */}
         <UsageGuide />

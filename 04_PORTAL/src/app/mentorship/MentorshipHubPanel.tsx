@@ -273,8 +273,16 @@ export default function MentorshipHubPanel() {
   useEffect(() => {
     fetchProfiles();
     fetchMatches();
-    fetchMyProposal();
   }, []);
+
+  // ログイン確認後にのみ自分宛てのお見合いオファーを取得（未ログイン時の401ノイズ防止）
+  useEffect(() => {
+    if (myDiscordId) {
+      fetchMyProposal();
+    } else {
+      setMyProposals([]);
+    }
+  }, [myDiscordId]);
 
   // 🛠️ 管理者専用: 任意の先輩・後輩マッチ・申請を強制削除
   const handleAdminDeleteMatch = async (matchId: string) => {

@@ -7,7 +7,12 @@
 
 - **背景**: 本番ブラウザ検証で検出された3点（全画面の `[supabaseAdmin]` コンソール出力、`/festival/pick` 375pxでの戻るボタン重なり、`/leaderboard` 1280pxの総合列見切れ）のうち、コミット `84ea734c` の一次対処に残っていた「`supabaseAdmin` のクライアントバンドル混入経路（81経路・境界エッジ10箇所）」を根本遮断し、PC 1280px / スマホ 390px・375px で機械実測・目視検証を完了。
 - **変更・作成ファイル一覧**:
-  1. **クライアント安全データモジュール3本を分離新設**（サーバー側からは後方互換 re-export を維持）:
+  1. **未ログイン時 401 コンソールノイズの完全解消（3ファイル）**:
+     - [`04_PORTAL/src/app/balancer/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/page.tsx): `currentUser?.isAdmin` が真のときのみ `/api/auth/verify` を呼び、`TodayCustomStatsBar` へ `enabled={Boolean(currentUser)}` を渡すよう変更。
+     - [`04_PORTAL/src/app/balancer/_parts/TodayCustomStatsBar.tsx`](file:///d:/my_work/04_PORTAL/src/app/balancer/_parts/TodayCustomStatsBar.tsx): `enabled` が `false`（未ログイン）のときは `/api/balancer/today-stats` をフェッチせず即座に `null` を返すようガード。
+     - [`04_PORTAL/src/app/mentorship/MentorshipHubPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/mentorship/MentorshipHubPanel.tsx): `myDiscordId` 確定後（ログイン済み）のみ `/api/mentorship/matchmaker` を呼ぶよう分離。
+     - 実測結果: `/balancer`・`/mentorship`（PC 1280px / スマホ 390px）すべて `consoleErrorCount: 0`・`http4xx5xxCount: 0`・`overflowPx: 0`。
+  2. **クライアント安全データモジュール3本を分離新設**（サーバー側からは後方互換 re-export を維持）:
      - [`04_PORTAL/src/lib/partyRulesData.ts`](file:///d:/my_work/04_PORTAL/src/lib/partyRulesData.ts)（`PartyChaosRule`, `DEFAULT_PARTY_RULES` ← `partyRules.ts` より分離）
      - [`04_PORTAL/src/lib/sundayFestivalThemeData.ts`](file:///d:/my_work/04_PORTAL/src/lib/sundayFestivalThemeData.ts)（`SundayFestivalTheme`, `DEFAULT_SUNDAY_THEMES` ← `sundayFestivalTheme.ts` より分離）
      - [`04_PORTAL/src/lib/rankTiers.ts`](file:///d:/my_work/04_PORTAL/src/lib/rankTiers.ts)（`RANK_TIERS`, `getRankTier` ← `periodicCustomCard.ts` より分離）
