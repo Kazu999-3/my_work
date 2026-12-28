@@ -7,9 +7,16 @@ import { loadKnowledgeCardsFromStorage, selectMissionKnowledgeCard } from "@/lib
 import { buildOverlayMissionLine } from "@/lib/overlayMission";
 import Image from "next/image";
 import { formatChampId, getChampIcon } from "@/lib/ddragonClient";
-import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles, ShoppingBag, AlertTriangle } from "lucide-react";
+import { Shield, Swords, Coins, Eye, Activity, Clock, Target, Minimize2, Maximize2, Compass, Zap, Sparkles, ShoppingBag, AlertTriangle, Settings } from "lucide-react";
 import type { HabitRadarSummary } from "@/lib/habitRadar";
 import { evaluateOverlayShopAndVision, isNativeOverlayQuery } from "@/lib/overlayNativeBridge";
+import {
+  DEFAULT_OVERLAY_HUD_PREFS,
+  loadOverlayHudPrefs,
+  resolveInitialFocusMode,
+  saveOverlayHudPrefs,
+  type OverlayHudPrefs,
+} from "@/lib/overlayHudPrefs";
 import { calculateLanePriority, MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import { getLiveTacticalInsight, TacticalInsight } from "@/lib/referenceSearch";
 import { findEnemyJungler } from "@/lib/hudEnemyJgTracker";
@@ -22,6 +29,7 @@ import {
 } from "@/lib/hudOverlayMetrics";
 import EnemyJgTrackerCard from "./_overlay/EnemyJgTrackerCard";
 import MinimalFocusHud from "./_overlay/MinimalFocusHud";
+import HudCustomizePanel from "./_overlay/HudCustomizePanel";
 
 // 対面の癖は /api/lol/habit-radar（対面の直近試合のタイムライン実測）から、試合ごとに1回だけ取る。
 // 2026-10-16: 以前は全対面に同じ固定時刻（2:48・5:15）を出していた。実測が無い時は何も推測しない。
@@ -136,6 +144,12 @@ export default function OverlayPage() {
   const [isNativeMode, setIsNativeMode] = useState<boolean>(false);
   const [focusMode, setFocusMode] = useState<boolean>(false);
   const [nativeInteractive, setNativeInteractive] = useState<boolean>(false);
+  const [hudPrefs, setHudPrefs] = useState<OverlayHudPrefs>(DEFAULT_OVERLAY_HUD_PREFS);
+  const [showSettingsPopover, setShowSettingsPopover] = useState<boolean>(false);
+  const handleUpdateHudPrefs = (next: OverlayHudPrefs) => {
+    setHudPrefs(next);
+    saveOverlayHudPrefs(next);
+  };
   const nativeBridgeActiveRef = useRef<boolean>(false);
   const lastVisionScoreRef = useRef<number>(0);
   const lastVisionChangeSecRef = useRef<number>(0);
@@ -149,9 +163,11 @@ export default function OverlayPage() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const nativeFlag = isNativeOverlayQuery(window.location.search);
+      const loadedPrefs = loadOverlayHudPrefs();
+      setHudPrefs(loadedPrefs);
       setIsNativeMode(nativeFlag);
+      setFocusMode(resolveInitialFocusMode(loadedPrefs, nativeFlag));
       if (nativeFlag) {
-        setFocusMode(true);
         document.documentElement.style.background = 'transparent';
         document.body.style.background = 'transparent';
       }
@@ -468,11 +484,34 @@ export default function OverlayPage() {
             <span className="text-[10px] text-slate-400 font-mono tabular-nums">
               F8:表示 / F9:{nativeInteractive ? '操作中' : '貫通'}
             </span>
+            <button
+              type="button"
+              onClick={() => setShowSettingsPopover((v) => !v)}
+              aria-expanded={showSettingsPopover}
+              aria-label="HUD表示項目のカスタマイズを開く"
+              title="表示項目のON/OFF設定（F9でクリック操作ONにして変更）"
+              className={`pointer-events-auto ml-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                showSettingsPopover
+                  ? 'border-amber-400/80 bg-amber-500/20 text-amber-200'
+                  : 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-cyan-400'
+              }`}
+            >
+              <Settings className="h-3 w-3" />
+              設定
+            </button>
           </div>
           {postgameSyncMsg && (
             <div className="mt-1.5 rounded-full border border-emerald-500/40 bg-emerald-950/85 px-3.5 py-1 text-[11px] font-bold text-emerald-200 backdrop-blur-md shadow-lg">
               {postgameSyncMsg}
             </div>
+          )}
+          {showSettingsPopover && (
+            <HudCustomizePanel
+              variant="popover"
+              prefs={hudPrefs}
+              onChange={handleUpdateHudPrefs}
+              onClose={() => setShowSettingsPopover(false)}
+            />
           )}
         </div>
       );
@@ -480,7 +519,7 @@ export default function OverlayPage() {
 
     return (
       <div className="flex min-h-screen w-screen items-center justify-center bg-zinc-950/95 select-none p-4">
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-lg w-full text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-500/30 bg-zinc-900/95 px-5 py-5 text-xs text-zinc-100 shadow-2xl max-w-2xl w-full text-center">
           <div className="w-full flex items-center justify-between border-b border-zinc-800 pb-2">
             <Link
               href="/coach"
@@ -581,6 +620,13 @@ export default function OverlayPage() {
               保存先：位置と大きさはこの端末のブラウザ内（localStorage）に保存され、次回この画面を開いたときも引き継がれます。別の端末・ブラウザには同期されません。ミニモードは保存されず、画面を開き直すと通常表示に戻ります。
             </p>
           </div>
+
+          {/* 説明付き ON/OFF カスタマイズ設定パネル */}
+          <HudCustomizePanel
+            variant="embedded"
+            prefs={hudPrefs}
+            onChange={handleUpdateHudPrefs}
+          />
 
           {/* 表示プレビュー（サンプルHUD）トグル */}
           <button
@@ -683,33 +729,46 @@ export default function OverlayPage() {
       nextRule,
     });
     return (
-      <MinimalFocusHud
-        gameTimeSec={data.gameTimeSec}
-        championName={me.championName}
-        level={me.level}
-        kills={me.kills}
-        deaths={me.deaths}
-        assists={me.assists}
-        cs={me.cs}
-        wardScore={me.wardScore}
-        currentGold={me.currentGold}
-        isDead={Boolean(myPlayerRow?.isDead)}
-        isJungle={String(myPlayerRow?.position || '').toUpperCase() === 'JUNGLE'}
-        items={myPlayerRow?.items || []}
-        lastVisionChangeSec={lastVisionChangeSecRef.current}
-        hudScale={hudScale}
-        isStaleInGame={isStaleInGame}
-        staleSec={Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}
-        missionLine={missionLine}
-        benchmark={coachBridge?.benchmark}
-        topWeaknesses={coachBridge?.topWeaknesses}
-        matchupNotes={coachBridge?.matchupNotes}
-        scouterTags={coachBridge?.scouterTags}
-        dragonCd={dragonCd}
-        baronCd={baronCd}
-        prioReport={prioReport}
-        onExitFocusMode={() => setFocusMode(false)}
-      />
+      <>
+        <MinimalFocusHud
+          gameTimeSec={data.gameTimeSec}
+          championName={me.championName}
+          level={me.level}
+          kills={me.kills}
+          deaths={me.deaths}
+          assists={me.assists}
+          cs={me.cs}
+          wardScore={me.wardScore}
+          currentGold={me.currentGold}
+          isDead={Boolean(myPlayerRow?.isDead)}
+          isJungle={String(myPlayerRow?.position || '').toUpperCase() === 'JUNGLE'}
+          items={myPlayerRow?.items || []}
+          lastVisionChangeSec={lastVisionChangeSecRef.current}
+          hudScale={hudScale}
+          isStaleInGame={isStaleInGame}
+          staleSec={Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}
+          missionLine={missionLine}
+          benchmark={coachBridge?.benchmark}
+          topWeaknesses={coachBridge?.topWeaknesses}
+          matchupNotes={coachBridge?.matchupNotes}
+          scouterTags={coachBridge?.scouterTags}
+          dragonCd={dragonCd}
+          baronCd={baronCd}
+          prioReport={prioReport}
+          prefs={hudPrefs}
+          settingsOpen={showSettingsPopover}
+          onOpenSettings={() => setShowSettingsPopover((v) => !v)}
+          onExitFocusMode={() => setFocusMode(false)}
+        />
+        {showSettingsPopover && (
+          <HudCustomizePanel
+            variant="popover"
+            prefs={hudPrefs}
+            onChange={handleUpdateHudPrefs}
+            onClose={() => setShowSettingsPopover(false)}
+          />
+        )}
+      </>
     );
   }
 
@@ -852,6 +911,21 @@ export default function OverlayPage() {
             </button>
             <button
               type="button"
+              onClick={() => setShowSettingsPopover((v) => !v)}
+              aria-expanded={showSettingsPopover}
+              aria-label="HUD表示項目のカスタマイズを開く"
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border cursor-pointer transition ${
+                showSettingsPopover
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/70'
+                  : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:border-cyan-400'
+              }`}
+              title="表示項目のON/OFF設定（F9でクリック操作ONにして変更）"
+            >
+              <Settings className="h-3 w-3" />
+              設定
+            </button>
+            <button
+              type="button"
               onClick={() => setFocusMode(true)}
               className="px-1.5 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-500/40 hover:border-cyan-300 cursor-pointer"
               title="F1/WeakAuras/LCK式の極細フォーカスUIへ切り替え [F10]"
@@ -862,7 +936,7 @@ export default function OverlayPage() {
         </div>
 
         {/* 🎯 試合後・試合前から引き継いだ次戦ルール（HUD常時表示） */}
-        {nextRule && (
+        {hudPrefs.showFullNextRule && nextRule && (
           <div className="mt-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-emerald-500/35 bg-slate-950/85 px-3.5 py-1 shadow-[0_4px_16px_rgba(16,185,129,0.18)] backdrop-blur-md pointer-events-auto">
             <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
               🎯 次戦ルール
@@ -874,7 +948,7 @@ export default function OverlayPage() {
         )}
 
         {/* 🧠 HUD リアルタイム戦況インサイトバッジ */}
-        {tacticalInsight && (
+        {hudPrefs.showFullTacticalInsight && tacticalInsight && (
           <div className="mt-2 flex w-fit items-center gap-2 rounded-full border border-amber-500/30 bg-slate-950/85 px-4 py-1 shadow-[0_4px_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/20 backdrop-blur-md animate-fade-in pointer-events-auto">
             <span className="flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
               <Sparkles className="h-2.5 w-2.5 text-amber-400" />
@@ -890,7 +964,7 @@ export default function OverlayPage() {
         )}
 
         {/* 🎯 試合中ミッション & リアルタイムペース（v3.0: 等幅数字・目標ランク比較・悪癖Top3・Zar.gg買い物・Blitz視界） */}
-        {data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (() => {
+        {hudPrefs.showFullCoachMetrics && data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (() => {
           const mins = Math.max(1, data.gameTimeSec / 60);
           const curCs = data.activePlayer.cs / mins;
           const curVis = data.activePlayer.wardScore / mins;
@@ -1014,7 +1088,7 @@ export default function OverlayPage() {
       </div>
 
       {/* 画面左上: 全レーン主導権 ＆ パワースパイク HUD */}
-      {prioReport && (
+      {hudPrefs.showFullLanePrio && prioReport && (
         <div className={`absolute top-4 ${prioPanelSideClass} space-y-2 pointer-events-auto w-64`}>
           <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-2">
             <div className="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 text-xs font-black text-slate-200">
@@ -1068,8 +1142,9 @@ export default function OverlayPage() {
       )}
 
       {/* 対面の癖 (Habit Radar) ＆ 戦術タイマー（位置ボタンで四隅へ移動） */}
+      {(hudPrefs.showFullHabitRadar || hudPrefs.showFullObjTimers || hudPrefs.showFullEnemyJgTracker) && (
       <div className={`absolute ${habitPanelCornerClass} space-y-2 pointer-events-auto`}>
-        {compact ? (
+        {hudPrefs.showFullHabitRadar && (compact ? (
           /* 🚀 コンパクト・ミニモード（極小ピル型常駐表示） */
           <div
             onClick={() => setCompact(false)}
@@ -1297,10 +1372,10 @@ export default function OverlayPage() {
               </div>
             )}
           </div>
-        )}
+        ))}
 
         {/* オブジェクト・サモナー・視界・ミッションHUD（データなし時は推測せず「データなし」表示） */}
-        {!compact && data.inGame && (() => {
+        {hudPrefs.showFullObjTimers && !compact && data.inGame && (() => {
           const allEvents = data.events ?? data.recentEvents;
           const dragonCd = computeObjectiveCountdown({
             type: 'dragon',
@@ -1410,7 +1485,7 @@ export default function OverlayPage() {
         })()}
 
         {/* SPEC 38: 敵JGトラッキング支援（手動CDタイマー＋目撃ログ、試合中のみメモリ保持） */}
-        {!compact && (() => {
+        {hudPrefs.showFullEnemyJgTracker && !compact && (() => {
           const enemyJg = findEnemyJungler(
             data.allPlayers,
             me?.championName,
@@ -1426,7 +1501,16 @@ export default function OverlayPage() {
           );
         })()}
       </div>
+      )}
       </div>
+      {showSettingsPopover && (
+        <HudCustomizePanel
+          variant="popover"
+          prefs={hudPrefs}
+          onChange={handleUpdateHudPrefs}
+          onClose={() => setShowSettingsPopover(false)}
+        />
+      )}
     </div>
   );
 }

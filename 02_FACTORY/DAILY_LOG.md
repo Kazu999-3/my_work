@@ -1,6 +1,27 @@
 > 📦 **過去ログアーカイブ（2026-12-23以前・32,606行）は [logs_archive/DAILY_LOG_archive_2026_until_1223.md](file:///d:/my_work/02_FACTORY/logs_archive/DAILY_LOG_archive_2026_until_1223.md) に1行も削らず退避済み**（2026-12-28実施）。
 > 本ファイルには直近のログのみを保持し、肥大化したら月次で logs_archive/ へ退避すること。
 
+## 📅 2026-12-29（月）
+
+### 🎛️ 【Sovereign HUD v3.0】表示項目の説明付きON/OFFカスタマイズ設定パネル実装
+
+- **背景**: Sovereign HUD v3.0（WebView2 透過HUD・スッキリ表示/ぜんぶ表示）において、各HUD要素が何の表示かを1行説明で見ながら個別に ON/OFF 選択・保存し、戦闘中の視界ノイズを好みに合わせて即調整できるカスタマイズ機能を追加。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/src/lib/overlayHudPrefs.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayHudPrefs.ts)（新設）: 設定スキーマ（起動デフォルトモード＋スッキリ表示14項目＋ぜんぶ表示7項目＝計21トグル）、各要素の1行説明カタログ（SSoT）、戦闘集中プリセット、`localStorage` 永続化・破損JSON耐性、`resolveInitialFocusMode()` / `filterMinimalHudByPrefs()` 純粋関数。
+  2. [`05_PILOT/src/app/overlay/_overlay/HudCustomizePanel.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/HudCustomizePanel.tsx)（新設）: 待機画面用の埋め込みパネル（`embedded`）と、試合中HUD／ネイティブ待機ピルの歯車ボタンから開閉するポップオーバー（`popover`、Esc閉じ・即時保存フィードバック付き）の共通コンポーネント。
+  3. [`05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx): `filterMinimalHudByPrefs()` 適用によるチャンプ/KDA・ゴールド・マイクロバー3本・短バッジ6種・自動展開カード3種の個別ON/OFF反映、上端バー右端へ歯車ボタン追加。
+  4. [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): 初期ロード時の `defaultMode` 反映、待機画面（通常＆ネイティブピル）と試合中（Focus/Full両方）への設定UI結線、Fullモード主要7パネルの個別ON/OFF対応。
+  5. [`05_PILOT/src/lib/__tests__/overlayHudPrefs.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/overlayHudPrefs.test.ts)（新設）: 破損JSON耐性・起動モード境界値・個別OFFフィルタ・全項目の説明整合性テスト（4件）。
+- **決定事項・捨てた案**:
+  - 保存先はユーザー判断で **`localStorage` のみ** を採用（`/api/pilot/settings` DB同期は今回見送り。Zero Egress・最速反映を優先し、パネル末尾にブラウザ／WebView2別保存の注記を明記）。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **399 / 399 パス（fail 0）**、`npm run build` 成功（Zero Egress 0MB・30/30ページ生成）、`.next/static/chunks/*.js` の `supabaseAdmin` 混入 **0件**。
+- **再利用可能な3行ナレッジ**:
+  1. 表示ON/OFF設定のキー定義と「日本語ラベル＋1行説明」を1つのカタログ配列（SSoT）にまとめると、UI描画・全ON/OFF・テスト整合性検証のズレが構造的に起きなくなる。
+  2. 透過オーバーレイのカスタマイズUIは、待機画面の `embedded` と試合中歯車ボタンの `popover` を同一コンポーネントの `variant` 切替にすると保守コストが半減する。
+  3. 既存の純粋判定関数（`evaluateMinimalHudState`）を直接汚さず、後段に純粋フィルタ（`filterMinimalHudByPrefs`）を噛ませると既存テストを1行も壊さず安全にカスタマイズ層を重ねられる。
+- `[要検証]`: デプロイ後に `run_webview_hud.bat --mock`（WebView2透過）で `F9` 操作モード→歯車ボタン→トグル切替が即反映され、再起動後も `localStorage` から復元されるか実機確認する。実機味見OK後に `scripts/sovereign_supervisor.py` の旧 PyQt6 → WebView2 切替を判断する。
+
 ## 📅 2026-12-28（日）
 
 ### 🧹 【年末大掃除4連発】05_PILOT 401ゼロ化・supervisor.log ローテーション実測・巨大モノリス解体 Step 3-④・ルール月次棚卸し

@@ -1,12 +1,16 @@
 "use client";
 
-import { Clock, Coins, Compass, Eye, Maximize2, ShoppingBag, Target, AlertTriangle } from "lucide-react";
+import { Clock, Coins, Compass, Eye, Maximize2, Settings, ShoppingBag, Target, AlertTriangle } from "lucide-react";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type { MetricDisplay } from "@/lib/hudOverlayMetrics";
 import {
   evaluateMinimalHudState,
   type MinimalHudTone,
 } from "@/lib/overlayNativeBridge";
+import {
+  filterMinimalHudByPrefs,
+  type OverlayHudPrefs,
+} from "@/lib/overlayHudPrefs";
 
 interface MinimalFocusHudProps {
   gameTimeSec: number;
@@ -39,6 +43,9 @@ interface MinimalFocusHudProps {
   dragonCd: MetricDisplay;
   baronCd: MetricDisplay;
   prioReport: MacroPriorityReport | null;
+  prefs: OverlayHudPrefs;
+  settingsOpen: boolean;
+  onOpenSettings: () => void;
   onExitFocusMode: () => void;
 }
 
@@ -99,24 +106,30 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
     dragonCd,
     baronCd,
     prioReport,
+    prefs,
+    settingsOpen,
+    onOpenSettings,
     onExitFocusMode,
   } = props;
 
-  const hud = evaluateMinimalHudState({
-    gameTimeSec,
-    level,
-    currentGold,
-    cs,
-    wardScore,
-    deaths,
-    isDead,
-    isJungle,
-    items,
-    lastVisionChangeSec,
-    benchmark,
-    dragonRemainingSec: dragonCd.status === "ready" ? dragonCd.remainingSec : null,
-    baronRemainingSec: baronCd.status === "ready" ? baronCd.remainingSec : null,
-  });
+  const hud = filterMinimalHudByPrefs(
+    evaluateMinimalHudState({
+      gameTimeSec,
+      level,
+      currentGold,
+      cs,
+      wardScore,
+      deaths,
+      isDead,
+      isJungle,
+      items,
+      lastVisionChangeSec,
+      benchmark,
+      dragonRemainingSec: dragonCd.status === "ready" ? dragonCd.remainingSec : null,
+      baronRemainingSec: baronCd.status === "ready" ? baronCd.remainingSec : null,
+    }),
+    prefs,
+  );
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
@@ -138,37 +151,45 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
           <div className="flex items-center gap-1.5 border-r border-slate-700/70 pr-2.5 text-[11px] font-mono font-black text-white">
             <Clock className="h-3 w-3 text-cyan-400" />
             <span>{formatClock(gameTimeSec)}</span>
-            <span className="text-slate-400 font-bold">
-              {championName} L{level}
-            </span>
-            <span className="text-[10px] text-slate-300">
-              <span className="text-emerald-300">{kills}</span>/{deaths}/<span className="text-cyan-300">{assists}</span>
-            </span>
+            {prefs.showFocusChampKda && (
+              <>
+                <span className="text-slate-400 font-bold">
+                  {championName} L{level}
+                </span>
+                <span className="text-[10px] text-slate-300">
+                  <span className="text-emerald-300">{kills}</span>/{deaths}/<span className="text-cyan-300">{assists}</span>
+                </span>
+              </>
+            )}
           </div>
 
-          {/* F1式 色付きマイクロバー3本（CS / 視界 / デス） */}
-          <div className="flex items-center gap-2.5 border-r border-slate-700/70 pr-2.5">
-            {hud.microBars.map((bar) => (
-              <div key={bar.id} className="flex flex-col gap-0.5 w-14">
-                <div className="flex items-center justify-between text-[9px] font-mono font-bold leading-none">
-                  <span className="text-slate-400">{bar.label}</span>
-                  <span className={TEXT_COLOR[bar.tone]}>{bar.valueText}</span>
+          {/* F1式 色付きマイクロバー（ONのものだけ表示） */}
+          {hud.microBars.length > 0 && (
+            <div className="flex items-center gap-2.5 border-r border-slate-700/70 pr-2.5">
+              {hud.microBars.map((bar) => (
+                <div key={bar.id} className="flex flex-col gap-0.5 w-14">
+                  <div className="flex items-center justify-between text-[9px] font-mono font-bold leading-none">
+                    <span className="text-slate-400">{bar.label}</span>
+                    <span className={TEXT_COLOR[bar.tone]}>{bar.valueText}</span>
+                  </div>
+                  <div className="h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${BAR_COLOR[bar.tone]}`}
+                      style={{ width: `${bar.percent}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${BAR_COLOR[bar.tone]}`}
-                    style={{ width: `${bar.percent}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* 所持ゴールド */}
-          <div className="flex items-center gap-1 text-[11px] font-mono font-black text-amber-300">
-            <Coins className="h-3 w-3 text-amber-400" />
-            <span>{currentGold.toLocaleString()}G</span>
-          </div>
+          {prefs.showFocusGold && (
+            <div className="flex items-center gap-1 text-[11px] font-mono font-black text-amber-300">
+              <Coins className="h-3 w-3 text-amber-400" />
+              <span>{currentGold.toLocaleString()}G</span>
+            </div>
+          )}
 
           {/* ② WeakAuras式 条件発火短バッジ（条件成立時のみ出現） */}
           {hud.badges.length > 0 && (
@@ -184,16 +205,33 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
             </div>
           )}
 
-          {/* フル表示へ切替ボタン（操作モード/ブラウザ時） */}
-          <button
-            type="button"
-            onClick={onExitFocusMode}
-            title="フルHUD表示に切り替え [F10]"
-            className="pointer-events-auto ml-0.5 flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/80 px-2 py-0.5 text-[9px] font-bold text-slate-300 hover:border-cyan-400 hover:text-white transition cursor-pointer"
-          >
-            <Maximize2 className="h-2.5 w-2.5" />
-            フル [F10]
-          </button>
+          {/* 設定＆フル表示へ切替ボタン（操作モード/ブラウザ時） */}
+          <div className="pointer-events-auto ml-0.5 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-expanded={settingsOpen}
+              aria-label="HUD表示項目のカスタマイズを開く"
+              title="表示項目のON/OFF設定（F9でクリック操作ONにして変更）"
+              className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold transition cursor-pointer ${
+                settingsOpen
+                  ? "border-amber-400/80 bg-amber-500/20 text-amber-200"
+                  : "border-slate-700/80 bg-slate-900/80 text-slate-300 hover:border-cyan-400 hover:text-white"
+              }`}
+            >
+              <Settings className="h-2.5 w-2.5" />
+              設定
+            </button>
+            <button
+              type="button"
+              onClick={onExitFocusMode}
+              title="フルHUD表示に切り替え [F10]"
+              className="flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/80 px-2 py-0.5 text-[9px] font-bold text-slate-300 hover:border-cyan-400 hover:text-white transition cursor-pointer"
+            >
+              <Maximize2 className="h-2.5 w-2.5" />
+              フル [F10]
+            </button>
+          </div>
         </div>
 
         {/* ③ LCK式 コンテクスト・モジュラリティ（条件時のみ1枚スライド展開、通常戦闘中は完全格納） */}
