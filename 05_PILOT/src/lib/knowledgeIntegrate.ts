@@ -29,6 +29,28 @@ export function formatChampionArticleSection(title: string, body: string): strin
 
 const NON_CHAMPION = new Set(['', 'UNKNOWN', 'GENERAL', 'NULL', 'NONE']);
 
+// Supabaseへのfetchが一時的にタイムアウトするとチャンピオン単位で失敗し、
+// dict-syncジョブ全体が落ちていた（2026-12-28、Graves/Shyvanaで再現、SPEC 81）。
+// タイムアウト・接続系エラーだけ最大2回再試行する。
+function isTransientFetchError(e: any): boolean {
+  const msg = String(e?.message || e || '');
+  return /fetch failed|aborted due to timeout|timeout|ECONNRESET|ETIMEDOUT|socket/i.test(msg);
+}
+
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  let lastErr: any;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      lastErr = e;
+      if (!isTransientFetchError(e) || attempt === 2) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 /** "Ahri, Zed"、"アーリ、ゼド" のような複数指定も含め、実在チャンピオンIDの配列にする */
 async function resolveChampions(raw: string | null): Promise<string[]> {
   if (!raw) return [];
@@ -128,8 +150,12 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
       chunk.map(async ([champion, items]) => {
         try {
           const matchupId = `champ_${champion}_global`;
-          const { data: existing, error: selErr } = await sb
-            .from('matchup_sentinel').select('strategy, raw_data').eq('matchup_id', matchupId).maybeSingle();
+          const { data: existing, error: selErr } = await withRetry(async () => {
+            const r = await sb
+              .from('matchup_sentinel').select('strategy, raw_data').eq('matchup_id', matchupId).maybeSingle();
+            if (r.error && isTransientFetchError(r.error)) throw r.error;
+            return r;
+          });
           if (selErr) throw selErr;
 
           let strategy: string = existing?.strategy || '';
@@ -143,7 +169,8 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
             strategy = next;
           }
 
-          const { error: upErr } = await sb.from('matchup_sentinel').upsert({
+          const { error: upErr } = await withRetry(async () => {
+            const r = await sb.from('matchup_sentinel').upsert({
             matchup_id: matchupId,
             champion,
             enemy: 'GLOBAL',
@@ -151,7 +178,10 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
             raw_data: { ...(existing?.raw_data || {}), source: 'champ_db', role: 'GLOBAL' },
             // 辞典一覧の「更新日」は created_at を見ているため更新時も現在時刻を入れる
             created_at: new Date().toISOString(),
-          }, { onConflict: 'matchup_id' });
+            }, { onConflict: 'matchup_id' });
+            if (r.error && isTransientFetchError(r.error)) throw r.error;
+            return r;
+          });
           if (upErr) throw upErr;
 
           // 記事単位で source_id を紐付けて履歴保存（1クリック取り消し・ロールバック対応）
@@ -174,17 +204,29 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
     await Promise.all(
       chunk.map(async (r) => {
         try {
-          await sb.from('champion_notes').delete().eq('source_article_id', r.a.id);
-          const { error: insErr } = await sb.from('champion_notes').insert(
-            r.champions.map((champion) => ({ champion, title: r.title, body: r.body, source: 'article', source_article_id: r.a.id })),
-          );
+          await withRetry(async () => {
+            const r2 = await sb.from('champion_notes').delete().eq('source_article_id', r.a.id);
+            if (r2.error && isTransientFetchError(r2.error)) throw r2.error;
+            return r2;
+          });
+          const { error: insErr } = await withRetry(async () => {
+            const r2 = await sb.from('champion_notes').insert(
+              r.champions.map((champion) => ({ champion, title: r.title, body: r.body, source: 'article', source_article_id: r.a.id })),
+            );
+            if (r2.error && isTransientFetchError(r2.error)) throw r2.error;
+            return r2;
+          });
           if (insErr) throw new Error(`champion_notes: ${insErr.message}`);
 
           const tags = Array.isArray(r.a.tags) ? r.a.tags : [];
-          const { error: tagErr } = await sb
-            .from('personal_knowledge')
-            .update({ review_status: 'approved', tags: tags.includes(INTEGRATED_TAG) ? tags : [...tags, INTEGRATED_TAG] })
-            .eq('id', r.a.id);
+          const { error: tagErr } = await withRetry(async () => {
+            const r2 = await sb
+              .from('personal_knowledge')
+              .update({ review_status: 'approved', tags: tags.includes(INTEGRATED_TAG) ? tags : [...tags, INTEGRATED_TAG] })
+              .eq('id', r.a.id);
+            if (r2.error && isTransientFetchError(r2.error)) throw r2.error;
+            return r2;
+          });
           if (tagErr) throw new Error(`personal_knowledge: ${tagErr.message}`);
           result.integrated.push(r.a.id);
         } catch (e: any) {
