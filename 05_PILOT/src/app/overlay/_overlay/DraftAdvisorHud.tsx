@@ -144,7 +144,9 @@ export default function DraftAdvisorHud({
               <span className="flex items-center gap-1">
                 <Ban className="h-3 w-3" /> おすすめBAN (現メタ)
               </span>
-              <span className="text-[9px] font-mono text-rose-300/80">OP.GG準拠</span>
+              <span className="text-[9px] font-mono text-rose-300/80">
+                {advice.metaSource || "Lolalytics"}準拠
+              </span>
             </div>
             <div className="space-y-1">
               {advice.banRecommendations.map((ban) => (

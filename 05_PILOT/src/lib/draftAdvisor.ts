@@ -71,8 +71,10 @@ export interface DraftInput {
   counterWinRates?: Record<string, Record<string, number>>;
   /** 任意: 候補ID -> 敵ID -> matchup_sentinel 対策メモ1行 */
   matchupMemos?: Record<string, Record<string, string>>;
-  /** 任意: 対象ロールの最新OP.GGメタ辞書（BAN候補算出用） */
+  /** 任意: 対象ロールの最新メタ辞書（Lolalytics優先 / OP.GGフォールバック） */
   laneMeta?: Record<string, OpggLaneMetaEntry> | null;
+  /** 任意: メタデータ出典名（例: 'Lolalytics' | 'OP.GG'） */
+  metaSource?: string | null;
 }
 
 export interface TeamCompDiagnosis {
@@ -99,6 +101,7 @@ export interface DraftCandidateRecommendation {
 
 export interface DraftAdviceResult {
   myRole: string;
+  metaSource: string;
   diagnosis: TeamCompDiagnosis;
   recommendations: DraftCandidateRecommendation[];
   banRecommendations: BanRecommendation[];
@@ -327,8 +330,84 @@ export function analyzeTeamComposition(allyChampions: string[]): TeamCompDiagnos
   };
 }
 
+function normalizeRoleKey(raw?: string | null): 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUP' {
+  const r = String(raw || 'JUNGLE').trim().toUpperCase();
+  if (r === 'TOP') return 'TOP';
+  if (r === 'JUNGLE' || r === 'JG') return 'JUNGLE';
+  if (r === 'MID' || r === 'MIDDLE') return 'MID';
+  if (r === 'ADC' || r === 'BOT' || r === 'BOTTOM') return 'ADC';
+  if (r === 'SUP' || r === 'SUPPORT' || r === 'UTILITY') return 'SUP';
+  return 'JUNGLE';
+}
+
 /**
- * 1.5. 現行OP.GGメタ × 自分の主力プール天敵 からおすすめBAN候補 TOP3 を算出する。
+ * 配属ロールに応じた候補プールを返す。
+ * - customPool 指定時はそれを優先
+ * - JUNGLE は自分の主力プール（MY_POOL_CHAMPIONS）＋サブJG
+ * - TOP/MID/ADC/SUP はそのロール適正チャンピオン群を自動選出
+ */
+export function resolvePoolForRole(
+  myRole?: string | null,
+  customPool?: string[] | null,
+): string[] {
+  if (Array.isArray(customPool) && customPool.length > 0) {
+    return customPool.map(resolveCanonicalId).filter(Boolean);
+  }
+  const role = normalizeRoleKey(myRole);
+  if (role === 'JUNGLE') {
+    return MY_POOL_CHAMPIONS.map((c) => c.id);
+  }
+  return Object.values(CHAMP_DRAFT_PROFILES)
+    .filter((p) => p.roles.includes(role))
+    .map((p) => p.id);
+}
+
+/**
+ * Lolalytics `ep=tier` API レスポンスから対象レーンのメタ辞書を抽出する純粋関数。
+ */
+export function parseLolalyticsTierToLaneMeta(
+  rawJson: unknown,
+  lolalyticsLane: string,
+  champIdByNumericKey: Map<number, string>,
+): Record<string, OpggLaneMetaEntry> {
+  const result: Record<string, OpggLaneMetaEntry> = {};
+  if (!rawJson || typeof rawJson !== 'object') return result;
+  const tierMap = (rawJson as Record<string, any>).tier;
+  if (!tierMap || typeof tierMap !== 'object') return result;
+
+  for (const tierBlock of Object.values(tierMap) as any[]) {
+    const cidMap = tierBlock?.lane?.[lolalyticsLane]?.cid;
+    if (!cidMap || typeof cidMap !== 'object') continue;
+    for (const [cidStr, info] of Object.entries(cidMap) as Array<[string, any]>) {
+      const cidNum = parseInt(cidStr, 10);
+      const champId = champIdByNumericKey.get(cidNum);
+      if (!champId || !info || typeof info !== 'object') continue;
+      const rank = typeof info.rank === 'number' ? info.rank : 99;
+      const wr = typeof info.wr === 'number' ? info.wr : undefined;
+      const pr = typeof info.pr === 'number' ? info.pr : undefined;
+      const br = typeof info.br === 'number' ? info.br : undefined;
+      const tierNum = rank <= 10 ? 1 : rank <= 22 ? 2 : rank <= 38 ? 3 : 4;
+      const tierLabel = rank <= 5 ? 'S+' : rank <= 12 ? 'S' : rank <= 24 ? 'A' : 'B';
+
+      const prev = result[champId];
+      if (!prev || (prev.rank ?? 999) > rank) {
+        result[champId] = {
+          championName: champId,
+          winRate: wr,
+          pickRate: pr,
+          banRate: br,
+          tier: tierLabel,
+          tierNum,
+          rank,
+        };
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * 1.5. 現行メタ（Lolalytics / OP.GG） × 自分の主力プール天敵 からおすすめBAN候補 TOP3 を算出する。
  */
 export function buildBanRecommendations(params: {
   laneMeta?: Record<string, OpggLaneMetaEntry> | null;
@@ -412,7 +491,7 @@ export function buildBanRecommendations(params: {
  * 2. 対面カウンター × 味方シナジー × 構成補完 を統合したドラフト推奨候補（上位3体）を生成する。
  */
 export function buildDraftRecommendations(input: DraftInput): DraftAdviceResult {
-  const myRole = String(input.myRole || 'JUNGLE').toUpperCase();
+  const myRole = normalizeRoleKey(input.myRole);
   const allyIds = (input.allyChampions || []).map(resolveCanonicalId).filter(Boolean);
   const enemyIds = (input.enemyChampions || []).map(resolveCanonicalId).filter(Boolean);
   const unavailable = new Set<string>([
@@ -429,10 +508,7 @@ export function buildDraftRecommendations(input: DraftInput): DraftAdviceResult 
     .map((id) => CHAMP_DRAFT_PROFILES[id])
     .filter((p): p is ChampDraftProfile => Boolean(p));
 
-  const rawPool =
-    input.poolChampions && input.poolChampions.length > 0
-      ? input.poolChampions.map(resolveCanonicalId).filter(Boolean)
-      : MY_POOL_CHAMPIONS.map((c) => c.id);
+  const rawPool = resolvePoolForRole(myRole, input.poolChampions);
 
   const candidates: DraftCandidateRecommendation[] = [];
 
@@ -550,6 +626,19 @@ export function buildDraftRecommendations(input: DraftInput): DraftAdviceResult 
       }
     }
 
+    // --- D. 現行メタ（Lolalytics等）の強さ加点 ---
+    const metaEntry = input.laneMeta?.[candId];
+    if (metaEntry) {
+      if (metaEntry.tierNum === 1) {
+        score += 8;
+        if (counterReasons.length < 2 && typeof metaEntry.winRate === 'number') {
+          counterReasons.push(`現メタ${metaEntry.tier || 'Tier1'} (勝率${metaEntry.winRate.toFixed(1)}%)`);
+        }
+      } else if (metaEntry.tierNum === 2) {
+        score += 4;
+      }
+    }
+
     const clampedScore = Math.max(10, Math.min(99, Math.round(score)));
     const tier: 'S' | 'A' | 'B' = clampedScore >= 72 ? 'S' : clampedScore >= 58 ? 'A' : 'B';
 
@@ -576,6 +665,7 @@ export function buildDraftRecommendations(input: DraftInput): DraftAdviceResult 
 
   return {
     myRole,
+    metaSource: input.metaSource || 'Lolalytics',
     diagnosis,
     recommendations: candidates.slice(0, 3),
     banRecommendations,

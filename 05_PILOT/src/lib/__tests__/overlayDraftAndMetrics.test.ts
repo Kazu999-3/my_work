@@ -12,6 +12,8 @@ import {
 import {
   analyzeTeamComposition,
   buildDraftRecommendations,
+  parseLolalyticsTierToLaneMeta,
+  resolvePoolForRole,
 } from '../draftAdvisor';
 import { evaluateMinimalHudState } from '../overlayNativeBridge';
 
@@ -182,4 +184,41 @@ test('draftAdvisor: バン済み・ピック済みのチャンピオンは候補
   assert.ok(!banIds.includes('Zyra'));
   assert.ok(banIds.includes('Kindred'));
   assert.ok(banIds.includes('Khazix'));
+});
+
+test('draftAdvisor: 全ロール自動プール切替 ＆ Lolalytics tier パースが正しく機能する', () => {
+  const topPool = resolvePoolForRole('TOP');
+  assert.ok(topPool.includes('Aatrox'));
+  assert.ok(!topPool.includes('Zyra'));
+
+  const midPool = resolvePoolForRole('MID');
+  assert.ok(midPool.includes('Ahri'));
+  assert.ok(midPool.includes('Orianna'));
+
+  const keyMap = new Map<number, string>([
+    [120, 'Hecarim'],
+    [104, 'Graves'],
+  ]);
+  const parsed = parseLolalyticsTierToLaneMeta(
+    {
+      tier: {
+        '2': {
+          lane: {
+            jungle: {
+              cid: {
+                '120': { rank: 4, wr: 52.3, pr: 6.1, br: 11.4 },
+                '104': { rank: 15, wr: 50.8, pr: 7.2, br: 6.5 },
+              },
+            },
+          },
+        },
+      },
+    },
+    'jungle',
+    keyMap,
+  );
+  assert.equal(parsed.Hecarim.tier, 'S+');
+  assert.equal(parsed.Hecarim.tierNum, 1);
+  assert.equal(parsed.Hecarim.winRate, 52.3);
+  assert.equal(parsed.Graves.tierNum, 2);
 });
