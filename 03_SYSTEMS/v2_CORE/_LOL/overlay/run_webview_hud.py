@@ -15,6 +15,7 @@ Windows 標準の Microsoft Edge WebView2 (pywebview) 上で 05_PILOT の React/
 
 import argparse
 import ctypes
+from ctypes import wintypes
 import io
 import json
 import os
@@ -49,29 +50,111 @@ GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_NOACTIVATE = 0x08000000
 HWND_TOPMOST = -1
 SWP_NOSIZE = 0x0001
 SWP_NOMOVE = 0x0002
+SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
+SWP_FRAMECHANGED = 0x0020
 SWP_SHOWWINDOW = 0x0040
 SW_HIDE = 0
 SW_SHOWNOACTIVATE = 4
-VK_TAB = 0x09
 VK_F8 = 0x77
 VK_F9 = 0x78
 VK_F10 = 0x79
 
+_USER32_CONFIGURED = False
+
+
+class _POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+def _get_user32():
+    """64bit Windows で HWND / HWND_TOPMOST(-1) が切り捨てられないよう argtypes/restype を設定した user32 を返す。"""
+    global _USER32_CONFIGURED
+    user32 = ctypes.windll.user32
+    if not _USER32_CONFIGURED:
+        user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        user32.FindWindowW.restype = wintypes.HWND
+        user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.GetWindowLongW.restype = ctypes.c_long
+        user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+        user32.SetWindowLongW.restype = ctypes.c_long
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        user32.IsWindowVisible.restype = wintypes.BOOL
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.GetCursorPos.argtypes = [ctypes.POINTER(_POINT)]
+        user32.GetCursorPos.restype = wintypes.BOOL
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(_RECT)]
+        user32.GetWindowRect.restype = wintypes.BOOL
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        user32.SetWindowPos.restype = wintypes.BOOL
+        _USER32_CONFIGURED = True
+    return user32
+
+
+def is_cursor_in_interactive_rects(
+    cursor_x: int,
+    cursor_y: int,
+    win_rect: tuple[int, int, int, int],
+    viewport_w: float,
+    viewport_h: float,
+    rects: list[dict],
+    margin: float = 4.0,
+) -> bool:
+    """画面座標のカーソルが WebView2 内のクリック可能矩形（CSS座標）上にあるか判定する純粋関数。"""
+    if not rects or viewport_w <= 0 or viewport_h <= 0:
+        return False
+    wl, wt, wr, wb = win_rect
+    win_w = wr - wl
+    win_h = wb - wt
+    if win_w <= 0 or win_h <= 0:
+        return False
+    css_x = (cursor_x - wl) * (viewport_w / win_w)
+    css_y = (cursor_y - wt) * (viewport_h / win_h)
+    for r in rects:
+        try:
+            l = float(r.get("l", 0)) - margin
+            t = float(r.get("t", 0)) - margin
+            ri = float(r.get("r", 0)) + margin
+            b = float(r.get("b", 0)) + margin
+            if ri > l and b > t and l <= css_x <= ri and t <= css_y <= b:
+                return True
+        except Exception:
+            continue
+    return False
+
 
 def compute_exstyle_for_clickthrough(current_style: int, clickthrough: bool) -> int:
     """マウス貫通（WS_EX_TRANSPARENT）を切り替えた拡張スタイル値を返す純粋関数。"""
-    base = current_style | WS_EX_LAYERED | WS_EX_TOOLWINDOW
+    base = current_style | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
     if clickthrough:
         return base | WS_EX_TRANSPARENT
     return base & (~WS_EX_TRANSPARENT)
 
 
 STEALTH_END_CONFIRM_COUNT = 5
-HUD_LOG_PATH = Path(__file__).resolve().parents[3] / "00_LOGS" / "webview_hud.log"
+HUD_LOG_PATH = Path(__file__).resolve().parents[4] / "00_LOGS" / "webview_hud.log"
 HUD_LOG_MAX_BYTES = 2 * 1024 * 1024  # 2MB超でローテート
 
 
@@ -256,7 +339,8 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
 
 def _find_window_hwnd(title: str) -> int:
     try:
-        return int(ctypes.windll.user32.FindWindowW(None, title))
+        hwnd = _get_user32().FindWindowW(None, title)
+        return int(hwnd) if hwnd else 0
     except Exception:
         return 0
 
@@ -265,35 +349,47 @@ def _apply_clickthrough(hwnd: int, clickthrough: bool) -> None:
     if not hwnd:
         return
     try:
-        user32 = ctypes.windll.user32
+        user32 = _get_user32()
         cur = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
         new_style = compute_exstyle_for_clickthrough(cur, clickthrough)
         user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_style)
+        user32.SetWindowPos(
+            hwnd,
+            wintypes.HWND(0),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        )
     except Exception:
         pass
 
 
-def _ensure_topmost(hwnd: int, visible: bool) -> None:
-    """フォーカスを奪わずに最前面表示／非表示を安定制御する（F8後の即消え・裏回り防止）。"""
+def _ensure_topmost(hwnd: int, visible: bool) -> bool:
+    """フォーカスを奪わずに最前面表示／非表示を安定制御する（64bit HWND_TOPMOST 対応）。"""
     if not hwnd:
-        return
+        return False
     try:
-        user32 = ctypes.windll.user32
+        user32 = _get_user32()
         if visible:
-            user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
-            user32.SetWindowPos(
+            if not user32.IsWindowVisible(hwnd):
+                user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+            ok = user32.SetWindowPos(
                 hwnd,
-                HWND_TOPMOST,
+                wintypes.HWND(HWND_TOPMOST),
                 0,
                 0,
                 0,
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
             )
+            return bool(ok)
         else:
             user32.ShowWindow(hwnd, SW_HIDE)
+            return True
     except Exception:
-        pass
+        return False
 
 
 def main():
@@ -333,6 +429,34 @@ def main():
     screen_w = int(user32.GetSystemMetrics(0))
     screen_h = int(user32.GetSystemMetrics(1))
 
+    initial_visible = (not args.stealth) or bool(args.mock) or bool(args.mock_draft)
+    state = {
+        "visible": initial_visible,
+        "clickthrough": True,
+        "running": True,
+        "was_in_game": False,
+        "consecutive_not_in_game": 0,
+        "interactive_rects": [],
+        "viewport_w": float(screen_w),
+        "viewport_h": float(screen_h),
+    }
+
+    class _HudNativeApi:
+        def set_interactive_rects(self, payload: dict) -> bool:
+            try:
+                if isinstance(payload, dict):
+                    rects = payload.get("rects")
+                    if isinstance(rects, list):
+                        state["interactive_rects"] = rects
+                    vw = float(payload.get("vw") or 0)
+                    vh = float(payload.get("vh") or 0)
+                    if vw > 0 and vh > 0:
+                        state["viewport_w"] = vw
+                        state["viewport_h"] = vh
+                return True
+            except Exception:
+                return False
+
     win = webview.create_window(
         window_title,
         url=target_url,
@@ -344,16 +468,8 @@ def main():
         on_top=True,
         transparent=True,
         background_color="#000000",
+        js_api=_HudNativeApi(),
     )
-
-    initial_visible = (not args.stealth) or bool(args.mock) or bool(args.mock_draft)
-    state = {
-        "visible": initial_visible,
-        "clickthrough": True,
-        "running": True,
-        "was_in_game": False,
-        "consecutive_not_in_game": 0,
-    }
 
     def _background_loop():
         # WebView2 ウィンドウ生成を待ってマウス貫通＆初期表示状態（stealth時は非表示）を適用
@@ -368,13 +484,15 @@ def main():
 
         live_client = LiveClient()
         lcu_client = LcuChampSelectClient()
-        prev_tab = False
         prev_f8 = False
         prev_f9 = False
         prev_f10 = False
+        last_effective_ct: Optional[bool] = None
         last_key_at = {"f8": 0.0, "f9": 0.0, "f10": 0.0}
         last_poll = 0.0
         last_topmost = 0.0
+        pt = _POINT()
+        wrect = _RECT()
         diag = {
             "in_game": False,
             "in_draft": False,
@@ -387,29 +505,10 @@ def main():
 
         while state["running"]:
             now = time.time()
-            # グローバルホットキー監視 (Tab: 詳細ドック連動 / F8: 表示切替 / F9: マウス貫通 / F10: 極細⇔右端ドック切替)
-            tab_down = bool(user32.GetAsyncKeyState(VK_TAB) & 0x8000)
+            # グローバルホットキー監視 (F8: 表示切替 / F9: 手動貫通トグル / F10: 極細⇔右端ドック切替)
             f8_down = bool(user32.GetAsyncKeyState(VK_F8) & 0x8000)
             f9_down = bool(user32.GetAsyncKeyState(VK_F9) & 0x8000)
             f10_down = bool(user32.GetAsyncKeyState(VK_F10) & 0x8000)
-
-            if tab_down != prev_tab:
-                prev_tab = tab_down
-                if state["visible"]:
-                    # Tab押下中だけ自動でマウス貫通OFF(クリック可)にし、離したら元へ戻す（F9不要でサモスペ/ULT管理可能）
-                    if not hwnd:
-                        hwnd = _find_window_hwnd(window_title)
-                    effective_clickthrough = False if tab_down else state["clickthrough"]
-                    _apply_clickthrough(hwnd, effective_clickthrough)
-                    try:
-                        held = "true" if tab_down else "false"
-                        interactive = "false" if effective_clickthrough else "true"
-                        win.evaluate_js(
-                            f"window.__SOVEREIGN_SET_TAB_HELD__ && window.__SOVEREIGN_SET_TAB_HELD__({held});"
-                            f"window.__SOVEREIGN_SET_INTERACTIVE__ && window.__SOVEREIGN_SET_INTERACTIVE__({interactive});"
-                        )
-                    except Exception:
-                        pass
 
             if f8_down and not prev_f8 and (now - last_key_at["f8"] >= 0.35):
                 last_key_at["f8"] = now
@@ -417,20 +516,12 @@ def main():
                 if not hwnd:
                     hwnd = _find_window_hwnd(window_title)
                 _ensure_topmost(hwnd, state["visible"])
-                if state["visible"]:
-                    _apply_clickthrough(hwnd, state["clickthrough"])
+                last_effective_ct = None
 
             if f9_down and not prev_f9 and (now - last_key_at["f9"] >= 0.35):
                 last_key_at["f9"] = now
                 state["clickthrough"] = not state["clickthrough"]
-                if not hwnd:
-                    hwnd = _find_window_hwnd(window_title)
-                _apply_clickthrough(hwnd, state["clickthrough"])
-                try:
-                    interactive = "false" if state["clickthrough"] else "true"
-                    win.evaluate_js(f"window.__SOVEREIGN_SET_INTERACTIVE__ && window.__SOVEREIGN_SET_INTERACTIVE__({interactive});")
-                except Exception:
-                    pass
+                last_effective_ct = None
 
             if f10_down and not prev_f10 and (now - last_key_at["f10"] >= 0.35):
                 last_key_at["f10"] = now
@@ -443,12 +534,40 @@ def main():
             prev_f9 = f9_down
             prev_f10 = f10_down
 
-            # 表示中は2秒ごとに最前面と貫通スタイルを再維持（Tab押下中はクリック可を維持）
+            # ホバー自動クリック可（Porofessor/Blitz方式）：
+            # カーソルがHUDパネル上にある時だけ自動で貫通OFF、ゲーム画面上では常に100%貫通
+            if state["visible"]:
+                if not hwnd:
+                    hwnd = _find_window_hwnd(window_title)
+                if hwnd:
+                    hovered = False
+                    if state["clickthrough"] and state["interactive_rects"]:
+                        u32 = _get_user32()
+                        if u32.GetCursorPos(ctypes.byref(pt)) and u32.GetWindowRect(hwnd, ctypes.byref(wrect)):
+                            hovered = is_cursor_in_interactive_rects(
+                                pt.x,
+                                pt.y,
+                                (wrect.left, wrect.top, wrect.right, wrect.bottom),
+                                state["viewport_w"],
+                                state["viewport_h"],
+                                state["interactive_rects"],
+                            )
+                    effective_ct = False if (not state["clickthrough"] or hovered) else True
+                    if effective_ct != last_effective_ct:
+                        last_effective_ct = effective_ct
+                        _apply_clickthrough(hwnd, effective_ct)
+                        try:
+                            interactive = "false" if effective_ct else "true"
+                            win.evaluate_js(
+                                f"window.__SOVEREIGN_SET_INTERACTIVE__ && window.__SOVEREIGN_SET_INTERACTIVE__({interactive});"
+                            )
+                        except Exception:
+                            pass
+
+            # 表示中は2秒ごとに最前面を再維持
             if state["visible"] and hwnd and (now - last_topmost >= 2.0):
                 last_topmost = now
                 _ensure_topmost(hwnd, True)
-                effective_ct = False if prev_tab else state["clickthrough"]
-                _apply_clickthrough(hwnd, effective_ct)
 
             # 1秒おきに Live Client Data (127.0.0.1:2999) ＆ LCU チャンプセレクトを裏取得して WebView2 へ注入
             if now - last_poll >= 1.0:
@@ -535,7 +654,7 @@ def main():
                         f"試合終了: last=({diag['last_game_summary']}) jsOk={diag['js_push_ok']} jsErr={diag['js_push_err']}",
                     )
 
-            time.sleep(0.08)
+            time.sleep(0.04)
 
     def _on_closed():
         state["running"] = False

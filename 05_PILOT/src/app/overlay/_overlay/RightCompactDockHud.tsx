@@ -1,9 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { Clock, Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target, AlertTriangle, Sparkles, Eye } from "lucide-react";
-import { getChampIcon } from "@/lib/ddragonClient";
-import { normalizeChampionName } from "@/lib/championNames";
+import { Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target, AlertTriangle, Sparkles, Eye } from "lucide-react";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type { TacticalInsight } from "@/lib/referenceSearch";
 import type { HabitRadarSummary } from "@/lib/habitRadar";
@@ -147,7 +144,6 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
   const visPerMin = curVisNum.toFixed(2);
   const csBenchDiff = benchmark?.csPerMin != null ? Number((curCsNum - benchmark.csPerMin).toFixed(1)) : null;
   const visBenchDiff = benchmark?.visionPerMin != null ? Number((curVisNum - benchmark.visionPerMin).toFixed(2)) : null;
-  const canonicalMyChamp = normalizeChampionName(championName) || championName;
 
   const shopAndVision = evaluateOverlayShopAndVision({
     gameTimeSec,
@@ -180,38 +176,13 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             </div>
           )}
 
-          {/* ① ヘッダー: 時計・自チャンプ・所持G・操作ボタン */}
-          <div className="flex items-center justify-between gap-1 border-b border-slate-800 pb-1.5">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="relative shrink-0">
-                <Image
-                  src={getChampIcon(canonicalMyChamp)}
-                  alt={championName}
-                  width={26}
-                  height={26}
-                  unoptimized
-                  className="h-6 w-6 rounded-full border border-cyan-400/50 object-cover"
-                />
-                <span className="absolute -bottom-1 -right-1 rounded-full bg-cyan-600 px-1 text-[8px] font-black text-white">
-                  {level}
-                </span>
-              </div>
-              <div className="min-w-0 leading-tight">
-                <div className="flex items-center gap-1 text-[10px] font-mono font-black text-white">
-                  <Clock className="h-2.5 w-2.5 text-cyan-400 shrink-0" />
-                  <span>{formatClock(gameTimeSec)}</span>
-                  <span className="text-slate-400">
-                    <span className="text-emerald-300">{kills}</span>/{deaths}/<span className="text-cyan-300">{assists}</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 text-[9px] font-mono font-bold text-amber-300">
-                  <Coins className="h-2.5 w-2.5 text-amber-400 shrink-0" />
-                  <span>{currentGold.toLocaleString()}G</span>
-                  <span className="text-[8px] text-amber-200/80">
-                    (1コア残{Math.max(0, 3100 - currentGold).toLocaleString()}G)
-                  </span>
-                </div>
-              </div>
+          {/* ① 極薄ヘッダー: 1コア残G ＆ 操作ボタン（使用キャラ/時計/KDA/所持Gはゲーム内重複のため非表示） */}
+          <div className="flex items-center justify-between gap-1 border-b border-slate-800 pb-1">
+            <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-amber-300 min-w-0">
+              <Coins className="h-2.5 w-2.5 text-amber-400 shrink-0" />
+              <span className="truncate">
+                1コア残 {Math.max(0, 3100 - currentGold).toLocaleString()}G
+              </span>
             </div>
 
             <div className="flex items-center gap-0.5 shrink-0">

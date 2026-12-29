@@ -154,7 +154,6 @@ export default function OverlayPage() {
   const [postgameSyncMsg, setPostgameSyncMsg] = useState<string | null>(null);
   const [isNativeMode, setIsNativeMode] = useState<boolean>(false);
   const [focusMode, setFocusMode] = useState<boolean>(false);
-  const [tabHeld, setTabHeld] = useState<boolean>(false);
   const [nativeInteractive, setNativeInteractive] = useState<boolean>(false);
   const [hudPrefs, setHudPrefs] = useState<OverlayHudPrefs>(DEFAULT_OVERLAY_HUD_PREFS);
   const [showSettingsPopover, setShowSettingsPopover] = useState<boolean>(false);
@@ -388,9 +387,6 @@ export default function OverlayPage() {
       (window as any).__SOVEREIGN_TOGGLE_FOCUS_MODE__ = () => {
         if (mounted) setFocusMode((prev) => !prev);
       };
-      (window as any).__SOVEREIGN_SET_TAB_HELD__ = (held: boolean) => {
-        if (mounted) setTabHeld(Boolean(held));
-      };
       (window as any).__SOVEREIGN_RECEIVE_CHAMP_SELECT__ = (csPayload: any) => {
         if (!mounted) return;
         if (csPayload && csPayload.inChampSelect) {
@@ -549,6 +545,47 @@ export default function OverlayPage() {
       cancelled = true;
     };
   }, [champSelect]);
+
+  // ネイティブ透過シェル(pywebview)へ画面上のクリック可能矩形(.pointer-events-auto)を自動同期し、
+  // カーソルがパネル上にある時だけ自動でクリック可にする（ゲーム画面側は常に100%貫通）
+  useEffect(() => {
+    if (!isNativeMode || typeof window === 'undefined') return;
+    let lastSig = '';
+    const syncRects = () => {
+      const api = (window as any).pywebview?.api;
+      if (!api || typeof api.set_interactive_rects !== 'function') return;
+      const nodes = document.querySelectorAll('.pointer-events-auto');
+      const rects: Array<{ l: number; t: number; r: number; b: number }> = [];
+      nodes.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 2 && rect.height > 2) {
+          rects.push({
+            l: Math.round(rect.left),
+            t: Math.round(rect.top),
+            r: Math.round(rect.right),
+            b: Math.round(rect.bottom),
+          });
+        }
+      });
+      const payload = { rects, vw: window.innerWidth, vh: window.innerHeight };
+      const sig = JSON.stringify(payload);
+      if (sig === lastSig) return;
+      lastSig = sig;
+      try {
+        api.set_interactive_rects(payload);
+      } catch {}
+    };
+
+    syncRects();
+    const timer = setInterval(syncRects, 350);
+    window.addEventListener('resize', syncRects);
+    window.addEventListener('pywebviewready', syncRects);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('resize', syncRects);
+      window.removeEventListener('pywebviewready', syncRects);
+    };
+  }, [isNativeMode, focusMode, showSettingsPopover, hudPosition, hudScale, data.inGame, champSelect]);
 
   // ゲーム未起動時の待機画面（SPEC 53: 表示プレビュー・ステータス色点凡例・コントラスト改善）
   if (!data.inGame) {
@@ -879,16 +916,15 @@ export default function OverlayPage() {
     myTeam: myTeamCommon,
   });
 
-  // Sovereign HUD v3.0 ハイブリッド（パターンB×C）:
-  // - 普段の戦闘中 (focusMode && !tabHeld): 上端の極細1行バーだけ（左右・中央100%クリア）
-  // - Tabキー押下中 または F10常時展開 (!focusMode || tabHeld): ミニマップ真上の右端コンパクト1列ドック
+  // Sovereign HUD v3.0:
+  // - 上端極細1行バー (focusMode) ⇔ 右端コンパクト1列ドック (!focusMode) を F10 またはボタンで切替
   const missionLineCommon = buildOverlayMissionLine({
     pinnedCard: pinnedMissionCard,
     missionActionRule: missionLedger?.mission?.action_rule ?? null,
     nextRule,
   });
 
-  if (focusMode && !tabHeld && me && typeof data.gameTimeSec === 'number') {
+  if (focusMode && me && typeof data.gameTimeSec === 'number') {
     return (
       <>
         <MinimalFocusHud

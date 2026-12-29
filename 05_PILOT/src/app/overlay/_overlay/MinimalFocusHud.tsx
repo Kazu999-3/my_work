@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Coins, Compass, Eye, Maximize2, Settings, ShoppingBag, Target, AlertTriangle } from "lucide-react";
+import { Compass, Eye, Maximize2, Settings, ShoppingBag, Target, AlertTriangle } from "lucide-react";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type { MetricDisplay, ObjectiveBuffDisplay } from "@/lib/hudOverlayMetrics";
 import {
@@ -162,27 +162,11 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
           </div>
         )}
 
-        {/* ① F1周辺視野UI: 上端極細テレメトリ1行 ＋ マイクロバー ＋ WeakAuras短バッジ（半透明シースルー） */}
+        {/* ① F1周辺視野UI: 上端極細テレメトリ1行 ＋ マイクロバー ＋ WeakAuras短バッジ（ゲーム内重複の時計/チャンプ/KDA/所持Gは除外） */}
         <div className="flex w-fit max-w-[96vw] flex-wrap items-center gap-2.5 rounded-full border border-cyan-500/35 bg-slate-950/45 px-3.5 py-1 shadow-[0_6px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-          {/* 時計＆チャンプ簡易 */}
-          <div className="flex items-center gap-1.5 border-r border-slate-700/70 pr-2.5 text-[11px] font-mono font-black text-white">
-            <Clock className="h-3 w-3 text-cyan-400" />
-            <span>{formatClock(gameTimeSec)}</span>
-            {prefs.showFocusChampKda && (
-              <>
-                <span className="text-slate-400 font-bold">
-                  {championName} L{level}
-                </span>
-                <span className="text-[10px] text-slate-300">
-                  <span className="text-emerald-300">{kills}</span>/{deaths}/<span className="text-cyan-300">{assists}</span>
-                </span>
-              </>
-            )}
-          </div>
-
           {/* F1式 色付きマイクロバー（ONのものだけ表示） */}
           {hud.microBars.length > 0 && (
-            <div className="flex items-center gap-2.5 border-r border-slate-700/70 pr-2.5">
+            <div className="flex items-center gap-2.5">
               {hud.microBars.map((bar) => (
                 <div key={bar.id} className="flex flex-col gap-0.5 w-14">
                   <div className="flex items-center justify-between text-[9px] font-mono font-bold leading-none">
@@ -200,13 +184,7 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
             </div>
           )}
 
-          {/* 所持ゴールド ＆ スコアボードチームゴールド差 */}
-          {prefs.showFocusGold && (
-            <div className="flex items-center gap-1 text-[11px] font-mono font-black text-amber-300">
-              <Coins className="h-3 w-3 text-amber-400" />
-              <span>{currentGold.toLocaleString()}G</span>
-            </div>
-          )}
+          {/* スコアボードチームゴールド差 */}
           {prefs.showFocusGoldDiff && typeof teamGoldDiff === "number" && (
             <div
               className={`rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-black leading-none ${

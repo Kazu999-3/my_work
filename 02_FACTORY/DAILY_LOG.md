@@ -1,6 +1,46 @@
 > 📦 **過去ログアーカイブ（2026-12-23以前・32,606行）は [logs_archive/DAILY_LOG_archive_2026_until_1223.md](file:///d:/my_work/02_FACTORY/logs_archive/DAILY_LOG_archive_2026_until_1223.md) に1行も削らず退避済み**（2026-12-28実施）。
 > 本ファイルには直近のログのみを保持し、肥大化したら月次で logs_archive/ へ退避すること。
 
+## 📅 2026-12-30（火）
+
+### 🎮 【Sovereign HUD v3.0 実機修正】最前面64bitバグ修復・ホバー自動クリック可・Tab連動撤去・重複情報削除
+
+- **背景**: 実戦テストで「HUDがゲームの裏側へ回る」「Tab押下中のみクリック可は操作しづらい・Tab連動自体不要」「ゲーム内ですぐ分かる情報（使用キャラ・ゲーム時間・KDA・所持G）は不要」とのフィードバックを受け、即座に原因特定と引き算改修を実施。
+- **主な変更ファイル**:
+  1. [`03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py):
+     - 64bit Windows で `ctypes` の `argtypes` 未設定により `SetWindowPos(hwnd, -1, ...)` が失敗（戻り値 `0`）していた最前面バグを、`wintypes.HWND` 明示定義で修正（実ウィンドウで戻り値 `1` 確認済み）。
+     - `WS_EX_NOACTIVATE`＋`SWP_FRAMECHANGED` を付与してクリック時のフォーカス奪取・裏回りを防止。
+     - `Tab` 監視を撤去し、`pywebview` `js_api`（`set_interactive_rects`）＋`GetCursorPos`/`GetWindowRect`（DPI比率正規化）による**ホバー自動クリック可**へ刷新（HUDパネル上のみクリック可・ゲーム画面は常に100%貫通）。
+     - ログ出力先を `00_LOGS/webview_hud.log`（`parents[4]`）へ修正。
+  2. [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): `tabHeld` 連動を撤去し、ネイティブ透過モード時に `.pointer-events-auto` 矩形を自動同期する処理を追加。
+  3. [`05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx) ＆ [`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx): ゲーム内ですぐ分かる重複情報（使用キャラ・Lv・ゲーム時間・K/D/A・所持G）を削除し、1コア残G・4指標・G差・オブジェクト・敵サモスペ・コーチ情報へ純化。
+- **検証結果**:
+  - Python: `py_compile` 通過、実ウィンドウ `_ensure_topmost`＝`True`、DPI 100%/125% ホバー判定アサート通過（`PYTHON_HOVER_VERIFY_OK`）。
+  - `05_PILOT`: `npx tsc --noEmit` 0エラー、`npm test` **413 / 413 パス（fail 0）**、`npm run build` **30 / 30 ページ成功**（Zero Egress 0MB）。
+- **再利用可能な3行ナレッジ**:
+  1. 64bit Python の `ctypes` で `user32.SetWindowPos(hwnd, -1, ...)` を `argtypes` 未設定のまま呼ぶと `-1` が 32bit ゼロ拡張されて無効ハンドル扱いになり最前面化がサイレント失敗（戻り値 `0`）する。必ず `wintypes.HWND` を明示する。
+  2. 全画面透過オーバーレイで「ゲームは常に貫通・HUDボタンだけ普通にクリック可」を実現するには、`WS_EX_NOACTIVATE`＋DOM の `.pointer-events-auto` 矩形を `GetWindowRect` 比率で DPI 正規化して `GetCursorPos` と照合するホバー自動貫通が最適解。
+  3. 試合中HUDは「ゲーム標準UIにすでに出ている情報（時計・自チャンプ・KDA・所持G）」を削るだけで視認性と専有面積が一気に改善する。
+- `[要検証]`: 本番反映＋HUD再起動後、残る右端ドック項目のうちさらに不要なものがないか実戦確認する。
+
+### 🎮 【Sovereign HUD v3.0 右端ドック全項目復活・透過・Tab操作刷新】パターンB×Cハイブリッド完成＆全項目フル表示化
+
+- **背景**: 試合中の画面散らかり解消のため「普段は上端極細1行・`Tab`押下中（または`F10`）で右端1列ドック展開」へ再設計。さらに半透明シースルー化・`Tab`押下中の自動クリック可（`F9`不要）・敵5人サモスペ2種＋ULT管理・日本語クライアント用アイコン正規化・ドラゴン初回湧き後の「湧き中」表示修正・削っていた全項目（1コア残G・戦況ヒント・次戦ルール・対面の傾向・自分F/ワード手動計測・ミッション達成率・開幕スカウター・トリンケット/視界警告）の復活を実施。
+- **主な変更ファイル**:
+  1. [`05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx) ＆ [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): パターンB×Cハイブリッド＋半透明化＋削っていた全項目を右端コンパクト1列ドックへ全復活（最新コミット `e2d5a078`）。
+  2. [`05_PILOT/src/lib/hudOverlayMetrics.ts`](file:///d:/my_work/05_PILOT/src/lib/hudOverlayMetrics.ts): ドラゴン/バロン初回湧き後に未討伐のとき「データなし」ではなく「湧き中」と表示するよう修正（`33e28844`）。
+  3. [`03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py): `Tab`押下中の自動マウス貫通OFF、敵サモスペ取得、軽量診断ログ（`00_LOGS/webview_hud.log`）、`PILOT_SECRET_TOKEN` の `#` URLエンコード対応を実装。
+  4. [`scripts/sovereign_launcher.ps1`](file:///d:/my_work/scripts/sovereign_launcher.ps1) ＆ [`Sovereign_Launcher.bat`](file:///d:/my_work/Sovereign_Launcher.bat): PowerShell化（BOM付きUTF-8）で文字化け根絶＆`[1]`ゲーム集中モード⇔`[2]`フル稼働モードの1発切替対応。
+- **検証結果（`e2d5a078`）**:
+  - `npx tsc --noEmit`: 0エラー / `npm test`: **413 / 413 パス（fail 0）** / `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB） / `master` へ push 済み。
+- **再利用可能な3行ナレッジ**:
+  1. 日本語LoLクライアントの Live Client Data API は `championName` を日本語名で返すため、`getChampIcon()` 前に `normalizeChampionName()` で英語 DDragon ID へ正規化＋`unoptimized` 指定が必須。
+  2. Windows の `cmd.exe` バッチに UTF-8（LF）や4バイト絵文字を書くと構文崩壊して即時終了・文字化けする。PowerShell（BOM付きUTF-8）＋ASCII 2行 `.bat` ラッパー構成にすれば安定する。
+  3. URLクエリに `#` を含む合言葉（`PILOT_SECRET_TOKEN`）をそのまま渡すとフラグメント扱いになり認証が通らないため、`urllib.parse.quote(token, safe="")` が必須。
+- `[要検証]`: 次回試合でランチャー `[1]` から HUD v3.0 を再起動し、右端ドックの全項目表示から「不要な項目」を実機ベースで選定・削ぎ落とす。
+- `[継続ウォッチ]`: 試合後に `00_LOGS/webview_hud.log` で Tab連動・敵サモスペ・ドラゴン「湧き中」表示が狙い通り動いているか確認。
+- `[発信候補]`: 「LoL自作透過オーバーレイを『普段1行・Tab時だけ右端展開』のB×Cハイブリッドに刷新した設計メモ」。
+
 ## 📅 2026-12-29（月）
 
 ### 🌍 【音声翻訳ツール・Twitch生配信最適化】英語(Kirei)＆ドイツ語(Agurin)自動対応・遅延短縮・重複除去・誤認識補正
