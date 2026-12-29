@@ -3,7 +3,6 @@ import { discordFetch } from './discordFetch';
 import { fetchPuuidByRiotId, fetchLeagueByPuuid } from './riot';
 import { RANKS, performFullMmrRebuild, rankScore } from './mmr';
 import { updateMemberDiscordRankRole, getRankRoleName } from './discordRoleSync';
-import { KTM_RULE_COPY } from './ktm_rules_copy.mjs';
 
 export const INTRO_CHANNEL_ID = '1485646578621616209'; // #📝自己紹介
 export const GUILD_ID = '1485636149379858567';
@@ -35,51 +34,47 @@ export function isGoldOrBelowRank(rankTier?: string | null): boolean {
 
 /**
  * 個別案内チャンネルの最初の1通（welcomeText）を組み立てる。
- * ゴールド以下の場合のみ「次の一歩」の後ろに中初級帯の補足3行を差し込む。
+ * 2026-12-29: 初回から長文を送ると読む気が失せるため、登録完了・登録内容・次やることの
+ * 最低限3ブロックに絞り、細かいルールや設定変更は下部ボタン（マイページ／ガイド）へ委譲。
  */
 export function buildOnboardingWelcomeText(params: {
   discordId: string;
-  rankTier?: string | null;
   rankDisplay: string;
   ign: string;
   mainLane: string;
   subLane: string;
-  ngLine: string;
-  grantedRoles: string[];
-  mypageUrl: string;
+  ngLanes?: string | null;
 }): string {
   const {
     discordId,
-    rankTier,
     rankDisplay,
     ign,
     mainLane,
     subLane,
-    ngLine,
-    grantedRoles,
-    mypageUrl,
+    ngLanes,
   } = params;
 
-  const goldOrBelowLines = isGoldOrBelowRank(rankTier)
-    ? KTM_RULE_COPY.onboardingTierLines
-    : [];
+  const laneDisplay =
+    subLane && subLane !== '-' && subLane !== mainLane
+      ? `\`${mainLane}\` / \`${subLane}\``
+      : `\`${mainLane}\``;
+  const trimmedNg = (ngLanes || '').trim();
+  const ngSuffix = trimmedNg ? `（NG：\`${trimmedNg}\`）` : '';
 
   return [
-    `👋 **<@${discordId}> さん、KTMサーバーへようこそ！** 名簿への登録が完了しました✨`,
+    `👋 <@${discordId}> さん、KTMサーバーへようこそ！`,
+    `名簿の登録が終わりました✨`,
     '',
-    `🚀 **次の一歩: 週末の定期カスタム（毎週土日 21:00〜）に参加する**`,
-    `・<#1528646515533287497> の募集カードで「フル参加」を押せばエントリー完了です`,
-    `・最初は「⏱️ 1戦のみ」や「👀 観戦希望」からでもOK。日曜のお祭りカスタムは戦績に残らない練習歓迎の回です`,
-    `・チーム分けは実力が五分になるよう自動で決まります。格上との対面は「🛡️守ってほしい」にしてあるので、初めてでも大丈夫です`,
-    ...goldOrBelowLines,
+    `📋 **登録内容**`,
+    `・ID：\`${ign}\`（${rankDisplay}）`,
+    `・レーン：${laneDisplay}${ngSuffix}`,
     '',
-    `📋 **登録内容**（変更は [マイページ](<${mypageUrl}>) から）`,
-    `・LoL ID \`${ign}\` / ランク \`${rankDisplay}\` / レーン メイン \`${mainLane}\`・サブ \`${subLane}\``,
-    ngLine,
-    `・付いたロール: ${grantedRoles.join('、')}（募集の通知は <#1485646544043642964> の「🔔 募集通知」からOFFにできます）`,
+    `🎮 **次やること**`,
+    `土日 21:00〜 のカスタムは <#1528646515533287497> のボタンを押すだけで参加できます。`,
+    `設定の変更や詳しいルールは下のボタンから見られます。`,
     '',
-    `💬 当日の流れや「VC聞き専でもいい？」など、分からないことはこの部屋に書き込んでください。運営が見ています🤝`,
-  ].filter(Boolean).join('\n');
+    `分からないことがあれば、このままこの部屋に気軽に書き込んでください！`,
+  ].join('\n');
 }
 
 export const ONBOARDING_CATEGORY_NAME = '🤝 個別案内';
@@ -704,37 +699,16 @@ export async function processSingleIntroMessage(
     const portalUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://my-work-8jbd.vercel.app';
     const mypageUrl = `${portalUrl}/mypage`;
 
-    const ngList = [parsed.ngLane1, parsed.ngLane2].filter(Boolean).join(', ');
-    const ngLine = ngList
-      ? `・**カスタムNGレーン**: \`${ngList}\`（チーム分け時にこのレーンへ配置されません）`
-      : `・**カスタムNGレーン**: \`なし\`（※もし苦手・避けたいレーンがあれば、[マイページ](<${mypageUrl}>) からいつでも設定できます！）`;
+    const ngList = [parsed.ngLane1, parsed.ngLane2].filter(Boolean).join(' / ');
 
-    const grantedRoles: string[] = ['`🔰 初参加`'];
-    if (rankRoleName) {
-      grantedRoles.push(`\`${rankRoleName}\``);
-    }
-    if (parsed.mainLane in laneRoleMap) {
-      grantedRoles.push(`\`${parsed.mainLane}\``);
-    }
-    if (parsed.subLane in laneRoleMap && parsed.subLane !== parsed.mainLane) {
-      grantedRoles.push(`\`${parsed.subLane}\``);
-    }
-    grantedRoles.push('`🔔 募集通知`');
-
-    // 2026-10-20: 最初の1通は「次の一歩（定期カスタムの参加ボタンを押す）」を先頭にして短くした（ユーザー判断）。
-    // 直近75日に入った41人のうち、名簿登録は41人とも済んでいたが、参加ボタンを押したのは未出場31人中2人だけで、
-    // 案内が長く次の一歩が埋もれていた。また「リアクション（スタンプ）を押す」と書いていたが、実際の募集カードはボタン。
-
+    // 2026-12-29: 個別案内1通目は読みやすさ最優先の最低限3ブロックへスリム化（ユーザー指示）。
     const welcomeText = buildOnboardingWelcomeText({
       discordId,
-      rankTier,
       rankDisplay,
       ign: parsed.ign,
       mainLane: parsed.mainLane,
       subLane: parsed.subLane,
-      ngLine,
-      grantedRoles,
-      mypageUrl,
+      ngLanes: ngList,
     });
 
     const welcomeButtons = [

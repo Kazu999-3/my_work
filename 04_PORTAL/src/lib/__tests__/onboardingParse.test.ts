@@ -5,7 +5,6 @@ import {
   isGoldOrBelowRank,
   buildOnboardingWelcomeText,
 } from '../onboardingProcessor';
-import { KTM_RULE_COPY } from '../../../../shared/ktm_rules_copy.mjs';
 
 test('parseIntroMessage: 全角＃を含む LoL ID を半角#に正規化して抽出できる', () => {
   const content = [
@@ -57,37 +56,38 @@ test('isGoldOrBelowRank: ゴールド以下は true、プラチナ以上は fals
   }
 });
 
-test('buildOnboardingWelcomeText: ゴールド以下のみ中初級帯の3行が「次の一歩」の後ろに差し込まれる', () => {
-  const baseParams = {
+test('buildOnboardingWelcomeText: 最低限3ブロックで簡潔に組み立てられ、NG未設定やサブなしでも崩れない', () => {
+  const withNg = buildOnboardingWelcomeText({
     discordId: '123456789012345678',
     ign: 'TestPlayer#JP1',
+    rankDisplay: 'GOLD II',
     mainLane: 'MID',
     subLane: 'SUP',
-    ngLine: '・**カスタムNGレーン**: `JG`（チーム分け時にこのレーンへ配置されません）',
-    mypageUrl: 'https://my-work-8jbd.vercel.app/mypage',
-  };
-
-  const goldText = buildOnboardingWelcomeText({
-    ...baseParams,
-    rankTier: 'GOLD',
-    rankDisplay: 'GOLD II',
-    grantedRoles: ['`🔰 初参加`', '`ゴールド`', '`MID`', '`SUP`', '`🔔 募集通知`'],
+    ngLanes: 'JG',
   });
-  for (const line of KTM_RULE_COPY.onboardingTierLines) {
-    assert.ok(goldText.includes(line), `goldText should include: ${line}`);
-  }
-  assert.ok(goldText.indexOf(KTM_RULE_COPY.onboardingTierLines[0]) > goldText.indexOf('初めてでも大丈夫です'));
-  assert.ok(goldText.indexOf('📋 **登録内容**') > goldText.indexOf(KTM_RULE_COPY.onboardingTierLines[2]));
-  assert.ok(goldText.length <= 2000);
 
-  const platText = buildOnboardingWelcomeText({
-    ...baseParams,
-    rankTier: 'PLATINUM',
+  assert.ok(withNg.includes('<@123456789012345678>'));
+  assert.ok(withNg.includes('・ID：`TestPlayer#JP1`（GOLD II）'));
+  assert.ok(withNg.includes('・レーン：`MID` / `SUP`（NG：`JG`）'));
+  assert.ok(withNg.includes('<#1528646515533287497>'));
+  // 初回に不要な長文ルール（内部MMRや繰り上げ説明）が含まれないこと
+  assert.ok(!withNg.includes('内部MMR'));
+  assert.ok(!withNg.includes('繰り上げ'));
+  assert.ok(withNg.length <= 350, `expected concise text <= 350 chars, got ${withNg.length}`);
+
+  const withoutNgAndSub = buildOnboardingWelcomeText({
+    discordId: '987654321098765432',
+    ign: 'SoloPlayer#JP1',
     rankDisplay: 'PLATINUM IV',
-    grantedRoles: ['`🔰 初参加`', '`プラチナ`', '`MID`', '`SUP`', '`🔔 募集通知`'],
+    mainLane: 'TOP',
+    subLane: '-',
+    ngLanes: '',
   });
-  assert.ok(!platText.includes(KTM_RULE_COPY.onboardingTierLines[0]));
-  assert.ok(platText.length <= 2000);
+
+  assert.ok(withoutNgAndSub.includes('・レーン：`TOP`'));
+  assert.ok(!withoutNgAndSub.includes('（NG：'));
+  assert.ok(!withoutNgAndSub.includes(' / '));
+  assert.ok(withoutNgAndSub.length <= 350);
 });
 
 test('parseIntroMessage: 運営の ignOverride 補完で #タグ欠損メッセージからレーン・ランクを維持して抽出できる', () => {
