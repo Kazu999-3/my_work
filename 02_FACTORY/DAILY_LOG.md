@@ -13,7 +13,7 @@
      - `Tab` 監視を撤去し、`pywebview` `js_api`（`set_interactive_rects`）＋`GetCursorPos`/`GetWindowRect`（DPI比率正規化）による**ホバー自動クリック可**へ刷新（HUDパネル上のみクリック可・ゲーム画面は常に100%貫通）。
      - ログ出力先を `00_LOGS/webview_hud.log`（`parents[4]`）へ修正。
   2. [`05_PILOT/src/app/overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): `tabHeld` 連動を撤去し、ネイティブ透過モード時に `.pointer-events-auto` 矩形を自動同期する処理を追加。
-  3. [`05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx) ＆ [`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx): ゲーム内重複情報・自分F/ワード/ミッション達成率を削除し、ドラ/エルダー/バロンをアイコン＋タイマーのみへ圧縮。さらに「主導権・G差・敵5人サモスペ&ULT」を敵チャンプ極小アイコン付き縦5行へ統合し、文章系（アドバイス・対面傾向・戦況ヒント・次戦ルール・悪癖・対面メモ・条件バッジ）を下部1ボックスへ集約。
+  3. [`05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx) ＆ [`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx): ゲーム内重複情報・自分F/ワード/ミッション達成率を削除し、ドラ/エルダー/バロンをアイコン＋タイマーのみへ圧縮。「主導権・G差・敵5人サモスペ&ULT」を敵チャンプアイコン付き縦5行へ統合、文章系を下部1ボックスへ集約のうえ、ドック幅336px・文字11〜13px拡大＆全文折り返し表示へ視認性改善。
 - **検証結果**:
   - Python: `py_compile` 通過、実ウィンドウ `_ensure_topmost`＝`True`、DPI 100%/125% ホバー判定アサート通過（`PYTHON_HOVER_VERIFY_OK`）。
   - `05_PILOT`: `npx tsc --noEmit` 0エラー、`npm test` **413 / 413 パス（fail 0）**、`npm run build` **30 / 30 ページ成功**（Zero Egress 0MB）。

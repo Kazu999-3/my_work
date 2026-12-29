@@ -190,85 +190,85 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
       {/* 右端（または左端）コンパクト1列ドック：上端・反対側・中央を100%クリアに保つ */}
       <div
-        className={`absolute ${dockAnchor} w-[272px] max-h-[92vh] overflow-y-auto pointer-events-auto transition-transform duration-200`}
+        className={`absolute ${dockAnchor} w-[336px] max-h-[92vh] overflow-y-auto pointer-events-auto transition-transform duration-200`}
         style={{ transform: `scale(${hudScale})`, transformOrigin: scaleOrigin }}
       >
-        <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/45 p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-cyan-500/15 backdrop-blur-sm space-y-2 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+        <div className="rounded-2xl border border-cyan-500/40 bg-slate-950/60 p-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)] ring-1 ring-cyan-500/15 backdrop-blur-sm space-y-2.5 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
           {/* 接続断インジケータ */}
           {isStaleInGame && (
-            <div className="flex items-center justify-center gap-1 rounded-lg border border-rose-500/60 bg-rose-950/85 px-2 py-0.5 text-[9px] font-black text-rose-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-ping" />
+            <div className="flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-950/85 px-2.5 py-1 text-[11px] font-black text-rose-200">
+              <span className="h-2 w-2 rounded-full bg-rose-400 animate-ping" />
               更新停止 {staleSec}秒前
             </div>
           )}
 
           {/* ① 極薄ヘッダー: 1コア残G ＆ 操作ボタン（使用キャラ/時計/KDA/所持Gはゲーム内重複のため非表示） */}
-          <div className="flex items-center justify-between gap-1 border-b border-slate-800 pb-1">
-            <div className="flex items-center gap-1 text-[10px] font-mono font-bold text-amber-300 min-w-0">
-              <Coins className="h-2.5 w-2.5 text-amber-400 shrink-0" />
-              <span className="truncate">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-amber-300 min-w-0">
+              <Coins className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span>
                 1コア残 {Math.max(0, 3100 - currentGold).toLocaleString()}G
               </span>
             </div>
 
-            <div className="flex items-center gap-0.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={onChangePosition}
                 title={isLeft ? "右端へ移動" : "左端へ移動"}
-                className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:border-cyan-400 hover:text-white cursor-pointer"
+                className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:border-cyan-400 hover:text-white cursor-pointer"
               >
-                <ArrowLeftRight className="h-2.5 w-2.5" />
+                <ArrowLeftRight className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={onOpenSettings}
                 aria-expanded={settingsOpen}
                 title="表示項目のON/OFF設定"
-                className={`rounded border p-1 cursor-pointer ${
+                className={`rounded border p-1.5 cursor-pointer ${
                   settingsOpen
                     ? "border-amber-400/80 bg-amber-500/20 text-amber-200"
                     : "border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400 hover:text-white"
                 }`}
               >
-                <Settings className="h-2.5 w-2.5" />
+                <Settings className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={onSwitchFocusMode}
                 title="上端極細1行モードへ切替 [F10]"
-                className="rounded border border-cyan-500/40 bg-cyan-950/80 p-1 text-cyan-200 hover:border-cyan-300 cursor-pointer"
+                className="rounded border border-cyan-500/40 bg-cyan-950/80 p-1.5 text-cyan-200 hover:border-cyan-300 cursor-pointer"
               >
-                <Minimize2 className="h-2.5 w-2.5" />
+                <Minimize2 className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          {/* ② パフォーマンス4指標（2×2 極小グリッド・目標ランク比付き） */}
-          <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
-            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between gap-1">
-              <span className="text-[9px] text-slate-300 font-bold">CS/分</span>
+          {/* ② パフォーマンス4指標（2×2 グリッド・目標ランク比付き） */}
+          <div className="grid grid-cols-2 gap-1.5 text-xs font-mono">
+            <div className="rounded-lg bg-slate-950/45 border border-slate-700/60 px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <span className="text-[11px] text-slate-300 font-bold">CS/分</span>
               <span className={`font-black ${csBenchDiff == null ? "text-emerald-300" : csBenchDiff >= 0 ? "text-emerald-300" : csBenchDiff >= -0.6 ? "text-amber-300" : "text-rose-300"}`}>
                 {csPerMin}
                 {csBenchDiff != null && (
-                  <span className="text-[8px] ml-0.5 opacity-85">({csBenchDiff >= 0 ? "+" : ""}{csBenchDiff})</span>
+                  <span className="text-[10px] ml-0.5 opacity-90">({csBenchDiff >= 0 ? "+" : ""}{csBenchDiff})</span>
                 )}
               </span>
             </div>
-            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-300 font-bold">G/分</span>
+            <div className="rounded-lg bg-slate-950/45 border border-slate-700/60 px-2.5 py-1.5 flex items-center justify-between">
+              <span className="text-[11px] text-slate-300 font-bold">G/分</span>
               <span className="font-black text-amber-300">{goldPerMin}</span>
             </div>
-            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-300 font-bold">KP</span>
+            <div className="rounded-lg bg-slate-950/45 border border-slate-700/60 px-2.5 py-1.5 flex items-center justify-between">
+              <span className="text-[11px] text-slate-300 font-bold">KP</span>
               <span className="font-black text-sky-300">{killParticipation}%</span>
             </div>
-            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between gap-1">
-              <span className="text-[9px] text-slate-300 font-bold">視界</span>
+            <div className="rounded-lg bg-slate-950/45 border border-slate-700/60 px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <span className="text-[11px] text-slate-300 font-bold">視界</span>
               <span className={`font-black ${visBenchDiff == null ? "text-cyan-300" : visBenchDiff >= 0 ? "text-emerald-300" : visBenchDiff >= -0.15 ? "text-amber-300" : "text-rose-300"}`}>
                 {visPerMin}
                 {visBenchDiff != null && (
-                  <span className="text-[8px] ml-0.5 opacity-85">({visBenchDiff >= 0 ? "+" : ""}{visBenchDiff})</span>
+                  <span className="text-[10px] ml-0.5 opacity-90">({visBenchDiff >= 0 ? "+" : ""}{visBenchDiff})</span>
                 )}
               </span>
             </div>
@@ -276,51 +276,51 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
 
           {/* ③ オブジェクト湧き（アイコン省略版） ＆ バロン/エルダーバフ残時間 */}
           {prefs.showFullObjTimers && (
-            <div className="space-y-1 border-t border-slate-700/50 pt-1.5">
-              <div className="grid grid-cols-2 gap-1">
+            <div className="space-y-1.5 border-t border-slate-700/60 pt-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 <div
-                  className="rounded-lg bg-slate-950/35 border border-amber-500/35 px-2 py-1 flex items-center justify-between"
+                  className="rounded-lg bg-slate-950/45 border border-amber-500/40 px-2.5 py-1.5 flex items-center justify-between"
                   title={dragonCd.isElder ? "エルダー・ドラゴン" : "ドラゴン"}
                 >
-                  <span className="text-[11px] leading-none">
+                  <span className="text-sm leading-none">
                     {dragonCd.isElder ? "🔥" : "🐉"}
                   </span>
-                  <span className={`font-mono text-[11px] font-black ${dragonCd.status === "ready" ? "text-amber-300" : "text-slate-400"}`}>
+                  <span className={`font-mono text-[13px] font-black ${dragonCd.status === "ready" ? "text-amber-300" : "text-slate-400"}`}>
                     {dragonCd.label}
                   </span>
                 </div>
                 <div
-                  className="rounded-lg bg-slate-950/35 border border-purple-500/35 px-2 py-1 flex items-center justify-between"
+                  className="rounded-lg bg-slate-950/45 border border-purple-500/40 px-2.5 py-1.5 flex items-center justify-between"
                   title="バロン・ナッシャー"
                 >
-                  <span className="text-[11px] leading-none">👾</span>
-                  <span className={`font-mono text-[11px] font-black ${baronCd.status === "ready" ? "text-purple-300" : "text-slate-400"}`}>
+                  <span className="text-sm leading-none">👾</span>
+                  <span className={`font-mono text-[13px] font-black ${baronCd.status === "ready" ? "text-purple-300" : "text-slate-400"}`}>
                     {baronCd.label}
                   </span>
                 </div>
               </div>
               {baronBuff && (
-                <div className="rounded-lg bg-purple-950/45 border border-purple-400/60 px-2 py-1 space-y-0.5">
-                  <div className="flex items-center justify-between text-[9px]">
+                <div className="rounded-lg bg-purple-950/55 border border-purple-400/60 px-2.5 py-1.5 space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="text-purple-200 font-black">
                       👾 {baronBuff.owner === "ally" ? "味方" : baronBuff.owner === "enemy" ? "敵" : ""}バフ
                     </span>
                     <span className="font-mono font-black text-purple-100">{baronBuff.label}</span>
                   </div>
-                  <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
                     <div className="h-full bg-purple-400 transition-all duration-500" style={{ width: `${baronBuff.percent}%` }} />
                   </div>
                 </div>
               )}
               {elderBuff && (
-                <div className="rounded-lg bg-amber-950/75 border border-amber-400/60 px-2 py-1 space-y-0.5">
-                  <div className="flex items-center justify-between text-[9px]">
+                <div className="rounded-lg bg-amber-950/75 border border-amber-400/60 px-2.5 py-1.5 space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="text-amber-200 font-black">
                       🔥 {elderBuff.owner === "ally" ? "味方" : elderBuff.owner === "enemy" ? "敵" : ""}バフ
                     </span>
                     <span className="font-mono font-black text-amber-100">{elderBuff.label}</span>
                   </div>
-                  <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
                     <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${elderBuff.percent}%` }} />
                   </div>
                 </div>
@@ -328,20 +328,20 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             </div>
           )}
 
-          {/* ④ レーン主導権・G差 ＆ 敵5人サモスペ/ULT（縦5行へ完全統合・アイコン省略） */}
+          {/* ④ レーン主導権・G差 ＆ 敵5人サモスペ/ULT（敵アイコン付き縦5行へ統合） */}
           {(prefs.showFullLanePrio || prefs.showFullEnemyJgTracker) &&
             (prioReport || scoreboardGoldDiff.hasData || enemies.length > 0) && (
-              <div className="space-y-1 border-t border-slate-800/80 pt-1.5">
-                <div className="flex items-center justify-between text-[9px] font-black">
+              <div className="space-y-1.5 border-t border-slate-700/60 pt-2">
+                <div className="flex items-center justify-between text-[11px] font-black">
                   <span className="flex items-center gap-1 text-cyan-300">
-                    <Compass className="h-2.5 w-2.5 text-cyan-400" />
+                    <Compass className="h-3.5 w-3.5 text-cyan-400" />
                     {prefs.showFullLanePrio && prefs.showFullEnemyJgTracker
                       ? "主導権・G差・敵スペル"
                       : prefs.showFullEnemyJgTracker
                       ? "敵5人スペル & ULT"
                       : "主導権 & G差"}
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     {prefs.showFullLanePrio && scoreboardGoldDiff.hasData && (
                       <span
                         className={`font-mono ${
@@ -356,14 +356,14 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                         type="button"
                         onClick={() => setSpellReadyAtMap({})}
                         title="敵5人のCDタイマーをすべてリセット"
-                        className="rounded p-0.5 text-slate-400 hover:text-white hover:bg-slate-800/70 cursor-pointer"
+                        className="rounded p-1 text-slate-300 hover:text-white hover:bg-slate-800/80 cursor-pointer"
                       >
-                        <RotateCcw className="h-2.5 w-2.5" />
+                        <RotateCcw className="h-3 w-3" />
                       </button>
                     )}
                   </div>
                 </div>
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {(["TOP", "JUNGLE", "MID", "BOT", "SUP"] as const).map((roleKey, idx) => {
                     const shortLabel =
                       roleKey === "TOP"
@@ -427,29 +427,29 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                     return (
                       <div
                         key={roleKey}
-                        className="flex items-center justify-between gap-1 rounded bg-slate-950/35 px-1.5 py-0.5 text-[9px] font-mono"
+                        className="flex items-center justify-between gap-1.5 rounded-lg bg-slate-950/45 px-2 py-1 text-[11px] font-mono"
                         title={enemyRow ? `${roleKey}: vs ${enemyRow.championName}` : roleKey}
                       >
-                        <div className="flex items-center gap-1 min-w-0 shrink-0">
-                          <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
+                        <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+                          <span className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
                           {enemyRow && canonicalEnemyId ? (
                             <Image
                               src={getChampIcon(canonicalEnemyId)}
                               alt={enemyRow.championName}
-                              width={18}
-                              height={18}
+                              width={22}
+                              height={22}
                               unoptimized
-                              className="h-[18px] w-[18px] rounded border border-slate-600/60 object-cover shrink-0"
+                              className="h-[22px] w-[22px] rounded border border-slate-600/70 object-cover shrink-0"
                             />
                           ) : (
-                            <span className="w-[18px] font-black text-slate-300 text-center shrink-0">
+                            <span className="w-[22px] font-black text-slate-300 text-center shrink-0">
                               {shortLabel}
                             </span>
                           )}
                           {prefs.showFullLanePrio && (
                             <>
                               <span
-                                className={`w-6 text-right font-bold shrink-0 ${
+                                className={`w-7 text-right font-bold shrink-0 ${
                                   !prioRow
                                     ? "text-slate-500"
                                     : prioRow.csDiff >= 0
@@ -464,7 +464,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                                   : "--"}
                               </span>
                               <span
-                                className={`w-9 text-right font-black shrink-0 ${
+                                className={`w-11 text-right font-black shrink-0 ${
                                   !goldRow || goldRow.goldDiff === 0
                                     ? "text-slate-400"
                                     : goldRow.goldDiff > 0
@@ -475,14 +475,14 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                                 {goldRow ? formatShortGold(goldRow.goldDiff) : "--"}
                               </span>
                               {prioRow?.spike && (
-                                <Zap className="h-2.5 w-2.5 text-amber-400 shrink-0" />
+                                <Zap className="h-3 w-3 text-amber-400 shrink-0" />
                               )}
                             </>
                           )}
                         </div>
 
                         {prefs.showFullEnemyJgTracker && spellButtons.length > 0 && (
-                          <div className="grid grid-cols-3 gap-0.5 w-[108px] shrink-0">
+                          <div className="grid grid-cols-3 gap-1 w-[132px] shrink-0">
                             {spellButtons.map((b) => {
                               const key = `${enemyRow!.championName}::${b.slot}`;
                               const readyAt = spellReadyAtMap[key];
@@ -503,12 +503,12 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                                       ? `${b.title} — クリックでリセット`
                                       : `${b.title} — クリックで計測開始`
                                   }
-                                  className={`rounded border px-0.5 py-0.5 text-[8px] font-mono font-black leading-none text-center transition cursor-pointer ${
+                                  className={`rounded border px-1 py-1 text-[10px] font-mono font-black leading-none text-center transition cursor-pointer ${
                                     almostUp
-                                      ? "border-rose-400/85 bg-rose-950/75 text-rose-100 animate-pulse"
+                                      ? "border-rose-400/85 bg-rose-950/80 text-rose-100 animate-pulse"
                                       : onCd
-                                      ? "border-amber-400/75 bg-amber-950/65 text-amber-200"
-                                      : `bg-slate-950/45 ${b.idleColor} hover:border-white/70`
+                                      ? "border-amber-400/75 bg-amber-950/70 text-amber-200"
+                                      : `bg-slate-950/55 ${b.idleColor} hover:border-white/70`
                                   }`}
                                 >
                                   {onCd ? formatMmSs(remaining) : b.label}
@@ -524,13 +524,13 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
               </div>
             )}
 
-          {/* ⑤ メモ・ヒント統合ボックス（文章・アドバイス・傾向・ルール・警告を1枠に集約） */}
+          {/* ⑤ メモ・ヒント統合ボックス（折り返し全文表示・見切れなし） */}
           {(prefs.showFullLanePrio ||
             prefs.showFullHabitRadar ||
             prefs.showFullTacticalInsight ||
             prefs.showFullNextRule ||
             prefs.showFullCoachMetrics) && (
-            <div className="rounded-xl border border-slate-700/50 bg-slate-950/35 px-2 py-1.5 space-y-1 text-[9px] leading-snug">
+            <div className="rounded-xl border border-slate-700/60 bg-slate-950/50 px-2.5 py-2 space-y-1.5 text-[11px] leading-relaxed whitespace-normal break-words">
               {/* 条件発火バッジ（BUY / PINK / トリンケット / 視界警告 / 開幕90秒タグ） */}
               {prefs.showFullCoachMetrics &&
                 (shopAndVision.showShopGuide ||
@@ -540,22 +540,22 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                   (gameTimeSec <= 90 && scouterTags && scouterTags.length > 0)) && (
                   <div className="flex flex-wrap items-center gap-1 pb-0.5">
                     {shopAndVision.showShopGuide && (
-                      <span className="rounded border border-emerald-400/50 bg-emerald-950/55 px-1.5 py-0.2 font-mono font-bold text-emerald-200">
+                      <span className="rounded border border-emerald-400/50 bg-emerald-950/65 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-200">
                         BUY {currentGold}G
                       </span>
                     )}
                     {shopAndVision.controlWardMissing && (
-                      <span className="rounded border border-rose-400/50 bg-rose-950/55 px-1.5 py-0.2 font-mono font-bold text-rose-200">
+                      <span className="rounded border border-rose-400/50 bg-rose-950/65 px-1.5 py-0.5 text-[10px] font-mono font-bold text-rose-200">
                         PINK 0/1
                       </span>
                     )}
                     {shopAndVision.trinketSwapHint && (
-                      <span className="rounded border border-cyan-400/50 bg-cyan-950/55 px-1.5 py-0.2 font-bold text-cyan-200">
+                      <span className="rounded border border-cyan-400/50 bg-cyan-950/65 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
                         {shopAndVision.trinketSwapHint}
                       </span>
                     )}
                     {shopAndVision.visionStaleAlert && (
-                      <span className="rounded border border-amber-400/50 bg-amber-950/55 px-1.5 py-0.2 font-bold text-amber-200">
+                      <span className="rounded border border-amber-400/50 bg-amber-950/65 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
                         {shopAndVision.visionStaleAlert}
                       </span>
                     )}
@@ -564,12 +564,12 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                       scouterTags.map((t, idx) => (
                         <span
                           key={idx}
-                          className={`rounded-full border px-1.5 py-0.2 text-[8px] font-bold ${
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                             t.tone === "positive"
-                              ? "border-emerald-500/45 bg-emerald-950/55 text-emerald-200"
+                              ? "border-emerald-500/45 bg-emerald-950/65 text-emerald-200"
                               : t.tone === "warning"
-                              ? "border-rose-500/45 bg-rose-950/55 text-rose-200"
-                              : "border-slate-600 bg-slate-900/55 text-slate-200"
+                              ? "border-rose-500/45 bg-rose-950/65 text-rose-200"
+                              : "border-slate-600 bg-slate-900/65 text-slate-200"
                           }`}
                         >
                           {t.label}
@@ -580,69 +580,66 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
 
               {/* 🧭 主導権アドバイス */}
               {prefs.showFullLanePrio && prioReport?.overallAdvice && (
-                <div className="text-cyan-200 font-bold truncate" title={prioReport.overallAdvice}>
+                <div className="text-cyan-200 font-bold">
                   🧭 {prioReport.overallAdvice}
                 </div>
               )}
 
-              {/* 👁 対面の傾向（1行圧縮） */}
+              {/* 👁 対面の傾向 */}
               {prefs.showFullHabitRadar && (
-                <div className="flex items-center justify-between gap-1 text-teal-200 font-mono">
-                  <span className="flex items-center gap-1 truncate">
-                    <Eye className="h-2.5 w-2.5 text-cyan-400 shrink-0" />
-                    {gameTimeSec < 600
-                      ? habit.status === "ready"
-                        ? habit.radar.earlyWard.averageTimeSec > 0
-                          ? `初手ワード(${habit.radar.earlyWard.dominantArea}) ${
-                              gameTimeSec < habit.radar.earlyWard.averageTimeSec
-                                ? `残${formatClock(habit.radar.earlyWard.averageTimeSec - gameTimeSec)}`
-                                : "通過"
-                            }`
-                          : habit.radar.firstRecall.averageTimeSec > 0
-                          ? `1stリコール(Lv${habit.radar.firstRecall.averageLevel}) ${
-                              gameTimeSec < habit.radar.firstRecall.averageTimeSec
-                                ? `残${formatClock(habit.radar.firstRecall.averageTimeSec - gameTimeSec)}`
-                                : "通過"
-                            }`
-                          : "対面傾向: データなし"
-                        : habit.status === "loading"
-                        ? "対面傾向: 集計中…"
-                        : gameTimeSec < 165
-                        ? `定石川ワード 残${formatClock(165 - gameTimeSec)}`
-                        : gameTimeSec < 240
-                        ? `JGガンク警戒 残${formatClock(240 - gameTimeSec)}`
-                        : gameTimeSec < 300
-                        ? `1stリコール目安 残${formatClock(300 - gameTimeSec)}`
-                        : "Lv6・ウルト警戒"
-                      : `10分以降: 集団戦・視界マクロ (${wardScore}pt)`}
+                <div className="flex items-start justify-between gap-1.5 text-teal-200 font-mono">
+                  <span className="flex items-start gap-1">
+                    <Eye className="h-3.5 w-3.5 text-cyan-400 shrink-0 mt-0.5" />
+                    <span>
+                      {gameTimeSec < 600
+                        ? habit.status === "ready"
+                          ? habit.radar.earlyWard.averageTimeSec > 0
+                            ? `初手ワード(${habit.radar.earlyWard.dominantArea}) ${
+                                gameTimeSec < habit.radar.earlyWard.averageTimeSec
+                                  ? `残${formatClock(habit.radar.earlyWard.averageTimeSec - gameTimeSec)}`
+                                  : "通過"
+                              }`
+                            : habit.radar.firstRecall.averageTimeSec > 0
+                            ? `1stリコール(Lv${habit.radar.firstRecall.averageLevel}) ${
+                                gameTimeSec < habit.radar.firstRecall.averageTimeSec
+                                  ? `残${formatClock(habit.radar.firstRecall.averageTimeSec - gameTimeSec)}`
+                                  : "通過"
+                              }`
+                            : "対面傾向: データなし"
+                          : habit.status === "loading"
+                          ? "対面傾向: 集計中…"
+                          : gameTimeSec < 165
+                          ? `定石川ワード 残${formatClock(165 - gameTimeSec)}`
+                          : gameTimeSec < 240
+                          ? `JGガンク警戒 残${formatClock(240 - gameTimeSec)}`
+                          : gameTimeSec < 300
+                          ? `1stリコール目安 残${formatClock(300 - gameTimeSec)}`
+                          : "Lv6・ウルト警戒"
+                        : `10分以降: 集団戦・視界マクロ (${wardScore}pt)`}
+                    </span>
                   </span>
                   {enemyChampName && (
-                    <span className="text-[8px] text-slate-400 shrink-0">vs {enemyChampName}</span>
+                    <span className="text-[10px] text-slate-400 shrink-0">vs {enemyChampName}</span>
                   )}
                 </div>
               )}
 
-              {/* ✨ 戦況ヒント（1行圧縮・ホバーで全文） */}
+              {/* ✨ 戦況ヒント（全文折り返し表示） */}
               {prefs.showFullTacticalInsight && tacticalInsight && (
-                <div
-                  className="flex items-center gap-1 text-amber-200 font-bold truncate"
-                  title={`${tacticalInsight.title}: ${tacticalInsight.hint}`}
-                >
-                  <Sparkles className="h-2.5 w-2.5 text-amber-400 shrink-0" />
-                  <span className="truncate">
-                    {tacticalInsight.title}: <span className="font-normal text-slate-200">{tacticalInsight.hint}</span>
+                <div className="flex items-start gap-1 text-amber-200 font-bold">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    {tacticalInsight.title}:{" "}
+                    <span className="font-normal text-slate-100">{tacticalInsight.hint}</span>
                   </span>
                 </div>
               )}
 
               {/* 🎯 次戦ルール／ミッション */}
               {prefs.showFullNextRule && (nextRule || missionLine) && (
-                <div
-                  className="flex items-center gap-1 text-emerald-200 font-bold truncate"
-                  title={nextRule ? `${nextRule.title}: ${nextRule.actionRule}` : (missionLine || "")}
-                >
-                  <Target className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">
+                <div className="flex items-start gap-1 text-emerald-200 font-bold">
+                  <Target className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
                     {nextRule ? `${nextRule.title}: ${nextRule.actionRule}` : missionLine}
                   </span>
                 </div>
@@ -650,12 +647,9 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
 
               {/* ⚠ 悪癖Top3 */}
               {prefs.showFullCoachMetrics && topWeaknesses && topWeaknesses.length > 0 && (
-                <div
-                  className="flex items-center gap-1 text-rose-300 font-bold truncate"
-                  title={topWeaknesses.map((w) => `${w.label}(${w.count})`).join(" / ")}
-                >
-                  <AlertTriangle className="h-2.5 w-2.5 text-rose-400 shrink-0" />
-                  <span className="truncate">
+                <div className="flex items-start gap-1 text-rose-300 font-bold">
+                  <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0 mt-0.5" />
+                  <span>
                     悪癖: {topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(" / ")}
                   </span>
                 </div>
@@ -663,7 +657,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
 
               {/* 📝 対面メモ */}
               {prefs.showFullCoachMetrics && matchupNotes && matchupNotes.length > 0 && (
-                <div className="text-amber-100/90 font-bold truncate" title={matchupNotes[0]}>
+                <div className="text-amber-100 font-bold">
                   📝 {matchupNotes[0]}
                 </div>
               )}
