@@ -68,7 +68,62 @@ WHISPER_HALLUCINATION_PHRASES = {
     "amara.org",
     "you",
     "bye.",
+    "vielen dank fürs zuschauen.",
+    "danke fürs zuschauen.",
 }
+
+# Whisper のリアルタイム音声認識で頻発する LoL 配信用語の定番聞き間違い補正（翻訳前に適用）
+WHISPER_TYPO_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bbeat here\b", re.IGNORECASE), "B tier"),
+    (re.compile(r"\b(?:ct|see)\s*here\b", re.IGNORECASE), "C tier"),
+    (re.compile(r"\bsee tier\b", re.IGNORECASE), "C tier"),
+    (re.compile(r"\bd tear\b", re.IGNORECASE), "D tier"),
+    (re.compile(r"\bsold 1v1\b", re.IGNORECASE), "solid 1v1"),
+    (re.compile(r"\blow (?:yellow|arrow)\b", re.IGNORECASE), "low elo"),
+    (re.compile(r"\bhygrim\b", re.IGNORECASE), "Hecarim"),
+    (re.compile(r"\byumi\b", re.IGNORECASE), "Yuumi"),
+    (re.compile(r"\bjace\b", re.IGNORECASE), "Jayce"),
+]
+
+
+def fix_whisper_lol_typos(text: str) -> str:
+    """Whisper が聞き間違えやすい LoL 配信用語を翻訳前に補正する純粋関数。"""
+    if not text:
+        return text
+    result = text
+    for pattern, repl in WHISPER_TYPO_PATTERNS:
+        result = pattern.sub(repl, result)
+    return result
+
+
+def merge_with_overlap_dedup(prev_text: str, new_text: str, max_overlap_words: int = 6) -> str:
+    """チャンク境界のオーバーラップで生じた重複単語を除去して結合する純粋関数。"""
+    prev = prev_text.strip()
+    curr = new_text.strip()
+    if not prev:
+        return curr
+    if not curr:
+        return prev
+
+    def _norm_word(w: str) -> str:
+        return re.sub(r"[^a-zA-Z0-9\u00c0-\u024f]", "", w).lower()
+
+    prev_words = prev.split()
+    curr_words = curr.split()
+    limit = min(max_overlap_words, len(prev_words), len(curr_words))
+
+    overlap = 0
+    for k in range(limit, 0, -1):
+        tail_norm = [_norm_word(w) for w in prev_words[-k:]]
+        head_norm = [_norm_word(w) for w in curr_words[:k]]
+        if tail_norm == head_norm and any(tail_norm):
+            overlap = k
+            break
+
+    if overlap > 0:
+        merged_words = prev_words + curr_words[overlap:]
+        return " ".join(merged_words).strip()
+    return f"{prev} {curr}".strip()
 
 
 def deep_merge_dict(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
@@ -372,6 +427,7 @@ class LocalTranslatorEngine:
         self.nllb_tokenizer: Any = None
         self.engine_name = str(config["translation"].get("engine", "google")).lower()
         self._pending_text = ""
+        self._last_context_tail = ""
         self._http_session: Any = None
         self._translation_cache: Dict[str, str] = {}
 
@@ -466,6 +522,8 @@ class LocalTranslatorEngine:
             ) from exc
 
         src_code = self.config["translation"].get("source_lang", "en")
+        if not src_code or str(src_code).lower() == "auto":
+            src_code = "en"
         tgt_code = self.config["translation"].get("target_lang", "ja")
 
         def _find_translation() -> Any:
@@ -545,19 +603,29 @@ class LocalTranslatorEngine:
         started_at = time.perf_counter()
         w_cfg = self.config["whisper"]
 
+        raw_lang = w_cfg.get("language", None)
+        whisper_lang = None if (raw_lang is None or str(raw_lang).strip().lower() in ("", "auto")) else str(raw_lang).strip()
+
+        base_prompt = str(w_cfg.get("initial_prompt") or "").strip()
+        dynamic_prompt = (
+            f"{base_prompt} {self._last_context_tail}".strip()
+            if self._last_context_tail
+            else (base_prompt or None)
+        )
+
         segments, _info = self.whisper_model.transcribe(
             audio_16k_f32,
-            language=w_cfg.get("language", "en"),
-            beam_size=int(w_cfg.get("beam_size", 2)),
+            language=whisper_lang,
+            beam_size=int(w_cfg.get("beam_size", 1)),
             vad_filter=bool(w_cfg.get("vad_filter", True)),
             vad_parameters={
-                "min_silence_duration_ms": int(w_cfg.get("min_silence_duration_ms", 350)),
+                "min_silence_duration_ms": int(w_cfg.get("min_silence_duration_ms", 250)),
             },
             no_speech_threshold=float(w_cfg.get("no_speech_threshold", 0.6)),
             log_prob_threshold=float(w_cfg.get("log_prob_threshold", -1.0)),
             compression_ratio_threshold=float(w_cfg.get("compression_ratio_threshold", 2.4)),
             condition_on_previous_text=False,
-            initial_prompt=w_cfg.get("initial_prompt") or None,
+            initial_prompt=dynamic_prompt,
         )
 
         no_speech_limit = float(w_cfg.get("no_speech_threshold", 0.6))
@@ -572,23 +640,26 @@ class LocalTranslatorEngine:
                 continue
             collected_texts.append(seg_text)
 
-        original_text = " ".join(collected_texts).strip()
+        original_text = fix_whisper_lol_typos(" ".join(collected_texts).strip())
         if not original_text or original_text.lower() in WHISPER_HALLUCINATION_PHRASES:
             return None
 
         # アルファベットや数字が1文字も含まれない記号ノイズを除外
-        if not re.search(r"[A-Za-z0-9]", original_text):
+        if not re.search(r"[A-Za-z0-9\u00c0-\u024f]", original_text):
             return None
 
-        # 文単位バッファ: 文の途中で切れた断片は次チャンクと結合してから訳す。
-        # 結合中も毎回訳して字幕を更新するので、遅延は増やさず文脈だけ補う。
-        combined = (self._pending_text + " " + original_text).strip()
+        # オーバーラップ境界の重複単語を除去して文単位バッファと結合
+        combined = merge_with_overlap_dedup(self._pending_text, original_text)
         sentence_done = bool(re.search(r"[.!?][\"')\]]?$", original_text))
-        if sentence_done or len(combined) > 140:
+        if sentence_done or len(combined) > 120:
             self._pending_text = ""
         else:
             self._pending_text = combined
         original_text = combined
+
+        # 次チャンクの文脈引き継ぎ用に末尾8語だけ保持
+        tail_words = original_text.split()[-8:]
+        self._last_context_tail = " ".join(tail_words)
 
         translated_text = self.translate_text(original_text)
         elapsed_ms = int((time.perf_counter() - started_at) * 1000)

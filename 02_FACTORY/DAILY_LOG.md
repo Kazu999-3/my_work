@@ -3,6 +3,17 @@
 
 ## 📅 2026-12-29（月）
 
+### 🌍 【音声翻訳ツール・Twitch生配信最適化】英語(Kirei)＆ドイツ語(Agurin)自動対応・遅延短縮・重複除去・誤認識補正
+
+- **背景**: 本来の用途である Twitch リアルタイム配信視聴（Coach Kirei＝英語 / Agurin＝ドイツ語）向けに、CPU 8コア（i7-11700）最適化・多言語自動判定・チャンク境界の重複単語除去・定番LoL聞き間違い補正を実装。
+- **変更ファイル一覧**:
+  1. [`03_SYSTEMS/live_subtitle_translator/server.py`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/server.py): `merge_with_overlap_dedup()`（チャンク境界の重複単語自動除去）、`fix_whisper_lol_typos()`（`beat here`→`B tier`・`Hygrim`→`Hecarim`・`sold 1v1`→`solid 1v1` 等）、動的文脈プロンプト引き継ぎ（末尾8語）、多言語自動判定（`language=None` / `source_lang=auto`）を実装。
+  2. [`03_SYSTEMS/live_subtitle_translator/config.json`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/config.json): `cpu_threads: 8`、`beam_size: 1`、`language: null`、`source_lang: "auto"`、`min_chunk: 1.2s / max_chunk: 2.8s / trailing_silence: 0.25s` へ最適化。
+  3. [`03_SYSTEMS/live_subtitle_translator/test_glossary.py`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/test_glossary.py): 重複単語除去・誤認識補正テストを追加。
+- **検証結果**:
+  - `test_glossary.py`: **7 / 7 パス（OK）**
+  - ドイツ語実訳（Agurin想定）: `"Ich muss jetzt Baron machen, sonst verlieren wir das Game."` → **「今すぐ バロン をやらなければ、試合に負けてしまいます。」**、`"Wir haben Bot Priority, also kann ich den Dragon einfach holen."` → **「ボット主導権 があるので、ドラゴン を入手できます。」**。
+
 ### 🎙️ 【音声翻訳ツール・案B＋YouTube字幕直取り】Google翻訳＋LoL辞書保護 ＆ YouTube英語字幕ハイブリッド化
 
 - **背景**: Argos Translate の翻訳品質および CPU版 Whisper `small` の誤認識（`Pantheon`→`Pentium` 等）が YouTube 自動翻訳に劣るため、APIキー不要で YouTube 自動翻訳を超える構成（Google翻訳＋LoL用語辞書保護＋YouTube英語字幕直取り）へ刷新。

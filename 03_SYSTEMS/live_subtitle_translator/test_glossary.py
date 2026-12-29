@@ -48,6 +48,30 @@ class GlossaryIntegrationTest(unittest.TestCase):
         self.assertFalse(any("<" in term for term in self.glossary.en_to_ja))
         self.assertEqual(self.glossary.en_to_ja.get("Death's Daughter"), "死の女神")
 
+    def test_overlap_dedup_removes_boundary_duplicates(self) -> None:
+        self.assertEqual(
+            server.merge_with_overlap_dedup(
+                "This champion is", "Champion is very slow at clearing."
+            ),
+            "This champion is very slow at clearing.",
+        )
+        self.assertEqual(
+            server.merge_with_overlap_dedup(
+                "simply because", "Because the clear is slow"
+            ),
+            "simply because the clear is slow",
+        )
+        self.assertEqual(
+            server.merge_with_overlap_dedup("Baron is up.", "Let's fight."),
+            "Baron is up. Let's fight.",
+        )
+
+    def test_whisper_lol_typo_correction(self) -> None:
+        self.assertEqual(
+            server.fix_whisper_lol_typos("Hygrim is beat here with a sold 1v1 against Yumi."),
+            "Hecarim is B tier with a solid 1v1 against Yuumi.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
