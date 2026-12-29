@@ -706,8 +706,6 @@ sequenceDiagram
 
 - 12/24策定の正本仕様（`02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md`）へ一本化するため、旧トレカのUI（`CardsTab` 等）・ロジック（`tradingCards*.ts`）・API 6本（`/api/cards/*`）をすべて撤去済み（DB 3テーブル `ktm_user_cards` / `ktm_user_decks` / `ktm_fantasy_entries` のみRLS有効のまま非破壊残置）。
 
-## お題ルーレット式 3ラウンド同卓ディーラー戦 Phase 1（2026-12-29 管理者限定プレビュー実装）
+## [廃止] お題ルーレット式 3ラウンド同卓ディーラー戦（`/compare`・2026-12-29 試作撤去）
 
-- 正本仕様: `02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md`
-- 置き場所: 既存カジノから独立した `/compare`（ロビー）および `/compare/[id]`（卓）。`COMPARE_ADMIN_ONLY = true`（`src/lib/compareGame.ts`）で管理者限定プレビュー中。
-- DB: `compare_stat_snapshots` / `compare_tables` / `compare_table_secrets` / `compare_table_entries` / `compare_coin_receipts`（migration 156、全テーブルRLS有効・サーバー専用）＋ `FOR UPDATE` 行ロック付き冪等決済RPC `compare_adjust_coins_idempotent`。
+- Phase 1 最小プロトタイプを実機味見した結果、「能力差に対してランダム運幅が大きく駆け引きが薄い」「同卓でも他プレイヤーとの絡みがない」「オリジナルキャラ数値比べはLoLカスタム勢に刺さりにくい」と判断し、Phase 2 へ進まずにコード一式（9ファイル）を撤去。コイン消費の使い道自体をゼロベースで見直す（DB 5テーブルのみRLS有効のまま非破壊残置）。
