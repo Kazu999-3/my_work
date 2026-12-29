@@ -70,6 +70,8 @@ interface LiveGameData {
     cs: number;
     items: number[];
     itemGold?: number;
+    spell1?: string;
+    spell2?: string;
   }>;
   enemyPlayer?: {
     championName: string;
@@ -939,7 +941,13 @@ export default function OverlayPage() {
 
   const enemySpellRows = (data.allPlayers || [])
     .filter((p) => (myTeamCommon ? p.team !== myTeamCommon : false))
-    .map((p) => ({ championName: p.championName, position: p.position }));
+    .map((p) => ({
+      championName: p.championName,
+      position: p.position,
+      level: p.level,
+      spell1: p.spell1,
+      spell2: p.spell2,
+    }));
 
   return (
     <>
@@ -972,6 +980,9 @@ export default function OverlayPage() {
           scoreboardGoldDiff={scoreboardGoldDiff}
           enemies={enemySpellRows}
           missionLine={missionLineCommon}
+          benchmark={coachBridge?.benchmark}
+          topWeaknesses={coachBridge?.topWeaknesses}
+          matchupNotes={coachBridge?.matchupNotes}
           nativeInteractive={nativeInteractive}
           prefs={hudPrefs}
           settingsOpen={showSettingsPopover}

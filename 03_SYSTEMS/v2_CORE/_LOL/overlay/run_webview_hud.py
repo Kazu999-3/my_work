@@ -204,6 +204,9 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
                     item_gold += price * count
                 except Exception:
                     pass
+        spells = p.get("summonerSpells") or {}
+        sp1 = (spells.get("summonerSpellOne") or {}).get("displayName") or ""
+        sp2 = (spells.get("summonerSpellTwo") or {}).get("displayName") or ""
         mapped_players.append({
             "championName": p.get("championName", "Unknown"),
             "summonerName": p.get("summonerName", ""),
@@ -217,6 +220,8 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
             "cs": sc.get("creepScore", 0),
             "items": item_ids,
             "itemGold": item_gold,
+            "spell1": str(sp1),
+            "spell2": str(sp2),
         })
 
     return {
@@ -391,9 +396,18 @@ def main():
             if tab_down != prev_tab:
                 prev_tab = tab_down
                 if state["visible"]:
+                    # Tab押下中だけ自動でマウス貫通OFF(クリック可)にし、離したら元へ戻す（F9不要でサモスペ/ULT管理可能）
+                    if not hwnd:
+                        hwnd = _find_window_hwnd(window_title)
+                    effective_clickthrough = False if tab_down else state["clickthrough"]
+                    _apply_clickthrough(hwnd, effective_clickthrough)
                     try:
                         held = "true" if tab_down else "false"
-                        win.evaluate_js(f"window.__SOVEREIGN_SET_TAB_HELD__ && window.__SOVEREIGN_SET_TAB_HELD__({held});")
+                        interactive = "false" if effective_clickthrough else "true"
+                        win.evaluate_js(
+                            f"window.__SOVEREIGN_SET_TAB_HELD__ && window.__SOVEREIGN_SET_TAB_HELD__({held});"
+                            f"window.__SOVEREIGN_SET_INTERACTIVE__ && window.__SOVEREIGN_SET_INTERACTIVE__({interactive});"
+                        )
                     except Exception:
                         pass
 
@@ -429,11 +443,12 @@ def main():
             prev_f9 = f9_down
             prev_f10 = f10_down
 
-            # 表示中は2秒ごとに最前面と貫通スタイルを再維持（別ウィンドウ操作で裏に回るのを防止）
+            # 表示中は2秒ごとに最前面と貫通スタイルを再維持（Tab押下中はクリック可を維持）
             if state["visible"] and hwnd and (now - last_topmost >= 2.0):
                 last_topmost = now
                 _ensure_topmost(hwnd, True)
-                _apply_clickthrough(hwnd, state["clickthrough"])
+                effective_ct = False if prev_tab else state["clickthrough"]
+                _apply_clickthrough(hwnd, effective_ct)
 
             # 1秒おきに Live Client Data (127.0.0.1:2999) ＆ LCU チャンプセレクトを裏取得して WebView2 へ注入
             if now - last_poll >= 1.0:

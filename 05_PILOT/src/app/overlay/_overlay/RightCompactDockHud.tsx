@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { Clock, Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target } from "lucide-react";
+import { Clock, Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target, AlertTriangle } from "lucide-react";
 import { getChampIcon } from "@/lib/ddragonClient";
+import { normalizeChampionName } from "@/lib/championNames";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type {
   MetricDisplay,
@@ -41,6 +42,15 @@ interface RightCompactDockHudProps {
   scoreboardGoldDiff: ScoreboardGoldDiffSummary;
   enemies: EnemySpellPlayer[];
   missionLine: string | null;
+  benchmark?: {
+    tier: string;
+    role: string;
+    csPerMin: number | null;
+    visionPerMin: number | null;
+    deaths: number | null;
+  } | null;
+  topWeaknesses?: Array<{ label: string; count: number; weightedScore: number }>;
+  matchupNotes?: string[];
   nativeInteractive: boolean;
   prefs: OverlayHudPrefs;
   settingsOpen: boolean;
@@ -91,6 +101,9 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     scoreboardGoldDiff,
     enemies,
     missionLine,
+    benchmark,
+    topWeaknesses,
+    matchupNotes,
     nativeInteractive,
     prefs,
     settingsOpen,
@@ -100,8 +113,13 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
   } = props;
 
   const mins = Math.max(1, gameTimeSec / 60);
-  const csPerMin = (cs / mins).toFixed(1);
-  const visPerMin = gameTimeSec > 60 ? (wardScore / mins).toFixed(2) : "0.00";
+  const curCsNum = cs / mins;
+  const curVisNum = gameTimeSec > 60 ? wardScore / mins : 0;
+  const csPerMin = curCsNum.toFixed(1);
+  const visPerMin = curVisNum.toFixed(2);
+  const csBenchDiff = benchmark?.csPerMin != null ? Number((curCsNum - benchmark.csPerMin).toFixed(1)) : null;
+  const visBenchDiff = benchmark?.visionPerMin != null ? Number((curVisNum - benchmark.visionPerMin).toFixed(2)) : null;
+  const canonicalMyChamp = normalizeChampionName(championName) || championName;
 
   const shopAndVision = evaluateOverlayShopAndVision({
     gameTimeSec,
@@ -122,7 +140,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
       {/* 右端（または左端）コンパクト1列ドック：上端・反対側・中央を100%クリアに保つ */}
       <div
-        className={`absolute ${dockAnchor} w-56 pointer-events-auto transition-transform duration-200`}
+        className={`absolute ${dockAnchor} w-60 pointer-events-auto transition-transform duration-200`}
         style={{ transform: `scale(${hudScale})`, transformOrigin: scaleOrigin }}
       >
         <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/45 p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-cyan-500/15 backdrop-blur-sm space-y-2 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
@@ -139,10 +157,11 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="relative shrink-0">
                 <Image
-                  src={getChampIcon(championName)}
+                  src={getChampIcon(canonicalMyChamp)}
                   alt={championName}
                   width={26}
                   height={26}
+                  unoptimized
                   className="h-6 w-6 rounded-full border border-cyan-400/50 object-cover"
                 />
                 <span className="absolute -bottom-1 -right-1 rounded-full bg-cyan-600 px-1 text-[8px] font-black text-white">
@@ -197,11 +216,16 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             </div>
           </div>
 
-          {/* ② パフォーマンス4指標（2×2 極小グリッド） */}
+          {/* ② パフォーマンス4指標（2×2 極小グリッド・目標ランク比付き） */}
           <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
-            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
+            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between gap-1">
               <span className="text-[9px] text-slate-300 font-bold">CS/分</span>
-              <span className="font-black text-emerald-300">{csPerMin}</span>
+              <span className={`font-black ${csBenchDiff == null ? "text-emerald-300" : csBenchDiff >= 0 ? "text-emerald-300" : csBenchDiff >= -0.6 ? "text-amber-300" : "text-rose-300"}`}>
+                {csPerMin}
+                {csBenchDiff != null && (
+                  <span className="text-[8px] ml-0.5 opacity-85">({csBenchDiff >= 0 ? "+" : ""}{csBenchDiff})</span>
+                )}
+              </span>
             </div>
             <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
               <span className="text-[9px] text-slate-300 font-bold">G/分</span>
@@ -211,9 +235,14 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
               <span className="text-[9px] text-slate-300 font-bold">KP</span>
               <span className="font-black text-sky-300">{killParticipation}%</span>
             </div>
-            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-300 font-bold">視界/分</span>
-              <span className="font-black text-cyan-300">{visPerMin}</span>
+            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between gap-1">
+              <span className="text-[9px] text-slate-300 font-bold">視界</span>
+              <span className={`font-black ${visBenchDiff == null ? "text-cyan-300" : visBenchDiff >= 0 ? "text-emerald-300" : visBenchDiff >= -0.15 ? "text-amber-300" : "text-rose-300"}`}>
+                {visPerMin}
+                {visBenchDiff != null && (
+                  <span className="text-[8px] ml-0.5 opacity-85">({visBenchDiff >= 0 ? "+" : ""}{visBenchDiff})</span>
+                )}
+              </span>
             </div>
           </div>
 
@@ -339,24 +368,44 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             </div>
           )}
 
-          {/* ⑥ 条件アラート＆1行ミッション（該当時のみ極小表示） */}
-          {(shopAndVision.controlWardMissing || shopAndVision.showShopGuide || (prefs.showFullNextRule && missionLine)) && (
-            <div className="flex flex-wrap items-center gap-1 border-t border-slate-800/80 pt-1.5 text-[9px] font-bold">
-              {shopAndVision.showShopGuide && (
-                <span className="rounded border border-emerald-400/50 bg-emerald-950/80 px-1.5 py-0.5 font-mono text-emerald-200">
-                  BUY {currentGold}G
-                </span>
-              )}
-              {shopAndVision.controlWardMissing && (
-                <span className="rounded border border-rose-400/50 bg-rose-950/80 px-1.5 py-0.5 font-mono text-rose-200">
-                  PINK 0/1
-                </span>
+          {/* ⑥ 悪癖Top3・対面メモ・条件アラート・1行ミッション（コンパクト集約） */}
+          {(shopAndVision.controlWardMissing ||
+            shopAndVision.showShopGuide ||
+            (prefs.showFullNextRule && missionLine) ||
+            (prefs.showFullCoachMetrics && ((topWeaknesses && topWeaknesses.length > 0) || (matchupNotes && matchupNotes.length > 0)))) && (
+            <div className="space-y-1 border-t border-slate-700/50 pt-1.5 text-[9px] font-bold">
+              {(shopAndVision.showShopGuide || shopAndVision.controlWardMissing) && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {shopAndVision.showShopGuide && (
+                    <span className="rounded border border-emerald-400/50 bg-emerald-950/55 px-1.5 py-0.5 font-mono text-emerald-200">
+                      BUY {currentGold}G
+                    </span>
+                  )}
+                  {shopAndVision.controlWardMissing && (
+                    <span className="rounded border border-rose-400/50 bg-rose-950/55 px-1.5 py-0.5 font-mono text-rose-200">
+                      PINK 0/1
+                    </span>
+                  )}
+                </div>
               )}
               {prefs.showFullNextRule && missionLine && (
-                <span className="flex items-center gap-1 text-amber-200 truncate w-full" title={missionLine}>
+                <div className="flex items-center gap-1 text-amber-200 truncate" title={missionLine}>
                   <Target className="h-2.5 w-2.5 text-amber-400 shrink-0" />
                   <span className="truncate">{missionLine}</span>
-                </span>
+                </div>
+              )}
+              {prefs.showFullCoachMetrics && topWeaknesses && topWeaknesses.length > 0 && (
+                <div className="flex items-center gap-1 text-rose-300 truncate" title={topWeaknesses.map((w) => `${w.label}(${w.count})`).join(" / ")}>
+                  <AlertTriangle className="h-2.5 w-2.5 text-rose-400 shrink-0" />
+                  <span className="truncate">
+                    悪癖: {topWeaknesses.slice(0, 2).map((w) => `${w.label}(${w.count})`).join(" / ")}
+                  </span>
+                </div>
+              )}
+              {prefs.showFullCoachMetrics && matchupNotes && matchupNotes.length > 0 && (
+                <div className="text-amber-100/90 truncate" title={matchupNotes[0]}>
+                  📝 {matchupNotes[0]}
+                </div>
               )}
             </div>
           )}

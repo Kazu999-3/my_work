@@ -104,6 +104,8 @@ export async function GET() {
           (sum: number, it: any) => sum + (Number(it?.price) || 0) * Math.max(1, Number(it?.count) || 1),
           0,
         ),
+        spell1: p.summonerSpells?.summonerSpellOne?.displayName || '',
+        spell2: p.summonerSpells?.summonerSpellTwo?.displayName || '',
       })),
       recentEvents: events.slice(-5),
       events,
