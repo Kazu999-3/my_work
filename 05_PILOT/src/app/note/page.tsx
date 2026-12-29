@@ -8,6 +8,7 @@ import {
 import initialDraftsData from '@/data/note_drafts.json';
 import PageGuide from '@/components/PageGuide';
 import initialThreadsData from '@/data/note_threads.json';
+import NoteEvidenceBoxPanel from './_note/NoteEvidenceBoxPanel';
 
 interface NotePublishRecord {
   isPublished: boolean;
@@ -800,6 +801,13 @@ export default function NoteDraftsPage() {
 
             {viewTab === 'article' ? (
               <>
+                <div className="mb-4">
+                  <NoteEvidenceBoxPanel
+                    draftTitle={currentDraft.title}
+                    draftMeta={currentDraft.meta}
+                    onCopyText={copyText}
+                  />
+                </div>
                 {/* 記事メタ情報カード */}
                 <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 sm:p-5 mb-4 shadow-xl">
             <div className="flex items-center justify-between gap-2 flex-wrap mb-2">

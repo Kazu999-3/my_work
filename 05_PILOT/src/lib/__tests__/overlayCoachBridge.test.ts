@@ -9,6 +9,7 @@ import {
   normalizeNextMatchRuleForBridge,
   formatBridgeBenchmark,
   buildScouterTags,
+  extractRecentMistakeFocus,
   normalizeRoleForBenchmark,
 } from '../overlayCoachBridge';
 
@@ -137,4 +138,25 @@ test('案A・C: formatBridgeBenchmark と buildScouterTags（推測ゼロの事�
   assert.equal(tags[0].label, 'vs対面 1勝1敗(50%)');
   assert.equal(tags[1].label, '自チャンプ直近3戦 67%');
   assert.equal(tags[2].label, '🔥 2連勝中');
+});
+
+test('extractRecentMistakeFocus: death_timeline から最多の悪質デスパターンを1件抽出する', () => {
+  assert.equal(extractRecentMistakeFocus([]), null);
+  assert.equal(extractRecentMistakeFocus([{ death_timeline: [{ min: 5, nearbyFightKills: 0 }] }]), null);
+
+  const focus = extractRecentMistakeFocus([
+    {
+      death_timeline: [
+        { min: 4, nearbyFightKills: 0 },
+        { min: 7, nearbyFightKills: 0 },
+        { min: 24, nearbyFightKills: 2 },
+      ],
+    },
+    {
+      death_timeline: [{ min: 6, nearbyFightKills: 0 }],
+    },
+  ]);
+  assert.ok(focus);
+  assert.equal(focus.category, 'early_solo');
+  assert.equal(focus.count, 3);
 });

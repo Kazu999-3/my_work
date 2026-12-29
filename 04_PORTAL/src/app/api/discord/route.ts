@@ -171,12 +171,16 @@ export async function POST(request: Request) {
     try {
       const clashData = await calculateNemesisClash(teamBlue, teamRed);
       const clashFields: any[] = [];
+      const quickHighlights: string[] = [];
 
       // 1. 注目因縁（Featured Clash）
       if (clashData.featuredClash) {
         const fc = clashData.featuredClash;
         const icon = '🔥';
         const typeLabel = '好敵手ライバル対決';
+        quickHighlights.push(
+          `🔥 **注目対決**: \`${fc.bluePlayer}\` (${fc.blueWins}勝) 🆚 \`${fc.redPlayer}\` (${fc.redWins}勝) — ${fc.headline}`
+        );
         clashFields.push({
           name: `${icon} 【${typeLabel}】${fc.bluePlayer} 🆚 ${fc.redPlayer}`,
           value: `> **${fc.headline}**\n> ${fc.subtext}\n> （通算対戦: \`${fc.bluePlayer} ${fc.blueWins}勝\` 🆚 \`${fc.redWins}勝 ${fc.redPlayer}\`）`,
@@ -187,6 +191,12 @@ export async function POST(request: Request) {
       // 2. レーン直接対決（3戦以上または勝ち越し）
       const notableLaneClashes = (clashData.laneClashes || []).filter(c => c.games >= 2);
       if (notableLaneClashes.length > 0) {
+        if (quickHighlights.length === 0) {
+          const topLane = notableLaneClashes[0];
+          quickHighlights.push(
+            `⚔️ **注目レーン[${topLane.role}]**: \`${topLane.bluePlayer}\` (${topLane.blueWins}勝) 🆚 \`${topLane.redPlayer}\` (${topLane.redWins}勝)`
+          );
+        }
         const lines = notableLaneClashes.map(c => 
           `・**[${c.role}]** \`${c.bluePlayer}\` (${c.blueWins}勝) 🆚 (${c.redWins}勝) \`${c.redPlayer}\` ➔ ${c.headline}`
         );
@@ -199,6 +209,10 @@ export async function POST(request: Request) {
 
       // 3. チーム内の黄金デュオ
       if (clashData.goldenDuos && clashData.goldenDuos.length > 0) {
+        const topDuo = clashData.goldenDuos[0];
+        quickHighlights.push(
+          `🤝 **名コンビ**: ${topDuo.teamSide === 'BLUE' ? '🟦' : '🟥'} **${topDuo.player1}** ＆ **${topDuo.player2}**（${topDuo.label}）`
+        );
         const duoLines = clashData.goldenDuos.map(d => 
           `・${d.teamSide === 'BLUE' ? '🟦' : '🟥'} **${d.player1}** ＆ **${d.player2}**: ${d.label}`
         );
@@ -206,6 +220,15 @@ export async function POST(request: Request) {
           name: "🤝 注目の名コンビ・黄金デュオ",
           value: duoLines.join('\n'),
           inline: false
+        });
+      }
+
+      // 1枚目のメインカード（本日のマッチアップ）にも2行要約を直接添え、スクロールなしで目に入るようにする
+      if (quickHighlights.length > 0 && payload.embeds[0]?.fields) {
+        payload.embeds[0].fields.push({
+          name: "✨ 試合前の注目ポイント",
+          value: quickHighlights.slice(0, 2).join('\n'),
+          inline: false,
         });
       }
 

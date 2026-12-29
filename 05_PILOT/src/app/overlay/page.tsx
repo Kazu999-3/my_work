@@ -136,6 +136,7 @@ export default function OverlayPage() {
   } | null>(null);
   const [coachBridge, setCoachBridge] = useState<{
     topWeaknesses?: Array<{ label: string; count: number; weightedScore: number }>;
+    recentMistakeFocus?: { category: string; label: string; count: number; tip: string } | null;
     matchupNotes?: string[];
     benchmark?: { tier: string; role: string; csPerMin: number | null; visionPerMin: number | null; deaths: number | null } | null;
     scouterTags?: Array<{ label: string; tone: 'positive' | 'warning' | 'info' }>;
@@ -750,6 +751,7 @@ export default function OverlayPage() {
           missionLine={missionLine}
           benchmark={coachBridge?.benchmark}
           topWeaknesses={coachBridge?.topWeaknesses}
+          recentMistakeFocus={coachBridge?.recentMistakeFocus}
           matchupNotes={coachBridge?.matchupNotes}
           scouterTags={coachBridge?.scouterTags}
           dragonCd={dragonCd}

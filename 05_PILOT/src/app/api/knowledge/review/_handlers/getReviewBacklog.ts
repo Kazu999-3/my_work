@@ -455,14 +455,26 @@ export async function handleGetReview(req: NextRequest) {
         return b.count - a.count;
       });
 
+    const CORE_POOL_18 = new Set([
+      'jarvaniv', 'zyra', 'lillia', 'graves', 'amumu', 'shyvana', 'nocturne', 'monkeyking',
+      'aatrox', 'viego', 'leesin', 'khazix', 'kindred', 'xinzhao', 'darius', 'jax', 'fiora', 'yorick',
+    ]);
     const isMultiItem = (i: any) => Boolean(i.isMultiChampion);
     const isDeterminedItem = (i: any) => !i.isMultiChampion && (!i.isLaneGeneral || !!i.detectedChampionsJa);
     const isUnknownItem = (i: any) => !i.isMultiChampion && !(!i.isLaneGeneral || !!i.detectedChampionsJa);
+    const isCoreFreshItem = (i: any) => {
+      const champKey = String(i.champion || '').trim().toLowerCase();
+      const inCorePool = CORE_POOL_18.has(champKey);
+      const isFresh = i.freshness?.status !== 'outdated' && i.freshness?.level !== 'stale';
+      const isNotThin = i.density?.level !== 'thin';
+      return inCorePool && isFresh && isNotThin;
+    };
 
     const qualityCounts = {
       multi: enrichedItems.filter(isMultiItem).length,
       determined: enrichedItems.filter(isDeterminedItem).length,
       unknown: enrichedItems.filter(isUnknownItem).length,
+      coreFresh: enrichedItems.filter(isCoreFreshItem).length,
       thin: enrichedItems.filter((i) => i.density.level === 'thin').length,
       reanalyzed: enrichedItems.filter((i) => i.reanalysisStatus === 'reanalyzed').length,
       reanalyzing: runningTaskArticleIds.size,
@@ -476,6 +488,7 @@ export async function handleGetReview(req: NextRequest) {
     if (quality === 'multi') filtered = filtered.filter(isMultiItem);
     if (quality === 'determined') filtered = filtered.filter(isDeterminedItem);
     if (quality === 'unknown') filtered = filtered.filter(isUnknownItem);
+    if (quality === 'core_fresh') filtered = filtered.filter(isCoreFreshItem);
     if (quality === 'thin') filtered = filtered.filter((i) => i.density.level === 'thin');
     if (quality === 'reanalyzed') filtered = filtered.filter((i) => i.reanalysisStatus === 'reanalyzed');
     if (quality === 'reanalyzing') filtered = filtered.filter((i) => i.reanalysisStatus === 'running');

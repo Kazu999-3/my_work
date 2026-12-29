@@ -32,6 +32,18 @@
   2. ソート関数（`sortSecretMatchProposals` / `sortSecretMatchBatches`）を DB 依存処理から純粋関数として分離しておくと、同値分割・境界値テストを数ミリ秒で回せて回帰を防げる。
   3. 並び順を変えたときは UI 側にも「なぜ後ろにいるのか」を示す短いバッジ（`🎓 参加歴あり`）を添えると、管理画面での納得感と誤認防止につながる。
 
+### 🚀 【Portal ＆ Pilot コア5機能一括強化】案1・3・4・5・6を実装・全テスト＆ビルド通過
+
+- **実施内容**:
+  1. **案1（04_PORTAL バランサー発表2行ハイライト）**: [`04_PORTAL/src/app/api/discord/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/discord/route.ts) の1枚目メインEmbed（本日のマッチアップ）にも、注目対決＋名コンビの2行要約（`✨ 試合前の注目ポイント`）を自動追記。
+  2. **案3（04_PORTAL カルテ今月の成長ハイライト）**: [`monthlyGrowth.ts`](file:///d:/my_work/04_PORTAL/src/lib/monthlyGrowth.ts) / [`monthlyGrowth.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/monthlyGrowth.test.ts) / [`MonthlyGrowthHighlightCard.tsx`](file:///d:/my_work/04_PORTAL/src/app/player/%5Bid%5D/_parts/MonthlyGrowthHighlightCard.tsx) を新設し、[`player/[id]/page.tsx`](file:///d:/my_work/04_PORTAL/src/app/player/%5Bid%5D/page.tsx) にMMR以外のポジティブ伸びしろ（デス減少・KDA上昇・勝率UP・主力好調・ベスト試合）を最大3枠表示（追加DBクエリ0）。
+  3. **案4（05_PILOT ミス集→HUD v3.0開幕90秒カード連動）**: [`overlayCoachBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayCoachBridge.ts) に `extractRecentMistakeFocus()` を追加し、[`coach-bridge/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/coach-bridge/route.ts) → [`overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx) → [`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx) で直近悪質デス最多パターンを次戦HUD開幕90秒ブリーフに自動バトン渡し。
+  4. **案5（05_PILOT 記事レビュー主力18体×高鮮度優先モード）**: [`getReviewBacklog.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/review/_handlers/getReviewBacklog.ts) ＆ [`ReviewControlBar.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/ReviewControlBar.tsx) に `quality=core_fresh`（主力18体×高鮮度×薄記事除外×優先度順）ワンクリックボタンを追加。
+  5. **案6（05_PILOT note実戦データ根拠ボックス自動生成）**: [`noteEvidenceBox.ts`](file:///d:/my_work/05_PILOT/src/lib/noteEvidenceBox.ts) / [`noteEvidenceBox.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/noteEvidenceBox.test.ts) / [`/api/note/evidence-box`](file:///d:/my_work/05_PILOT/src/app/api/note/evidence-box/route.ts) / [`NoteEvidenceBoxPanel.tsx`](file:///d:/my_work/05_PILOT/src/app/note/_note/NoteEvidenceBoxPanel.tsx) を新設し、[`note/page.tsx`](file:///d:/my_work/05_PILOT/src/app/note/page.tsx) から実測勝率・KDA・CS/分・動画リンク＋有料CTA枠を1クリックコピー可能に。
+- **検証結果**:
+  - `04_PORTAL`: `tsc --noEmit` 通過、`npm test` **278/278 パス**、`npm run build` **59/59 成功**、`supabaseAdmin` 混入 **0件**。
+  - `05_PILOT`: `tsc --noEmit` 通過、`npm test` **404/404 パス**、`npm run build` **30/30 成功**（Zero Egress 0MB）、`supabaseAdmin` 混入 **0件**。
+
 ### ✂️ 【04_PORTAL `/compare` 試作撤去】Phase 1 MVP実機味見で早期見切り・没理由を固定化
 
 - **背景**: 12/24仕様書 Phase 1（`/compare` お題ルーレット3ラウンド同卓ディーラー戦）を対戦テーブルUIへ刷新して実機味見した結果、「このゲーム自体が面白くない」との率直な評価に基づき、Phase 2（ガチャ300枚・アイテム・+10強化）へ進む前に早期撤退・コード撤去を実施。
@@ -44,8 +56,9 @@
   - 過去ログ互換：`coinLedger.ts` の `compare_*` 3種は型のみ維持。DB 5テーブルはRLS有効・権限剥奪のまま非破壊残置。
 - **再利用可能な3行ナレッジ**:
   1. MVP（Phase 1）でまず1ゲームの核だけを触って「面白くない」と見切れたことで、Phase 2・3（ガチャ・強化・演出）の大きな開発・保守コストを丸ごと節約できた。
-  2. 既存カジノとは別枠でコイン消費先を作るなら、独立ミニゲームを増やすより「カスタム試合の前後・観戦・仲間同士のやり取り」に直結する体験の方がコミュニティに刺さりやすい。
+  2. コイン消費は「小銭を溶かす別ゲーや着せ替え」ではなく、「貯めた成果（大型ゴール）」として設計する方がコミュニティの本質的な動機と噛み合う。
   3. 試作撤去時は「なぜ面白くなかったか（没理由）」を `DECISIONS_DEFERRED.md` に残すことで、将来似たミニゲームを再提案・再実装するループを構造的に防げる。
+- `[継続ウォッチ]`: コインの「貯めた成果」本命2本柱（①季節/月1の少額リアル景品応募枠 3,000〜5,000🪙・月3口上限、②特別体験チケット：特注20戦フル診断カルテ／神試合ハイライト記事化）は [`TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md) へ記録して温存（着せ替え・称号・共同ゲージ・投げ銭・蛇口締めは不採用）。
 
 ### 🧹 【04_PORTAL 旧トレカ撤去】12/24仕様（`/compare`）へ一本化するため旧トレカ14ファイルを削除
 

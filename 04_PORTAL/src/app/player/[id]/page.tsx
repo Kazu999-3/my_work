@@ -8,6 +8,7 @@ import { Spinner, SkeletonList } from "../../../components/Feedback";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import PlayerSettingsPanel from "../PlayerSettingsPanel";
 import MentorshipProgressCard from "../MentorshipProgressCard";
+import MonthlyGrowthHighlightCard from "./_parts/MonthlyGrowthHighlightCard";
 import confetti from "canvas-confetti";
 import { 
   Activity, 
@@ -1479,6 +1480,11 @@ export default function PlayerMyPage() {
                       playerName={player?.name || ''}
                       isCurrentUser={Boolean(isMe)}
                     />
+                  </div>
+
+                  {/* ✨ 今月の成長ハイライト（脱MMR依存のポジティブ指標） */}
+                  <div className="lg:col-span-3">
+                    <MonthlyGrowthHighlightCard history={history} />
                   </div>
 
                   {/* 通算戦績サマリーカード (全体勝率 / 試合数 / KDA) */}

@@ -250,3 +250,83 @@ export function normalizeNextMatchRuleForBridge(raw: unknown): BridgeNextMatchRu
   const savedAt = typeof obj.savedAt === 'string' && obj.savedAt.trim() ? obj.savedAt.trim() : null;
   return { title, actionRule, savedAt };
 }
+
+export interface BridgeRecentMistakeFocus {
+  category: 'early_solo' | 'mid_solo' | 'behind_fight' | 'late_fatal';
+  label: string;
+  count: number;
+  tip: string;
+}
+
+/**
+ * 試合後「再生時刻付きミス集」の元データ（coach_analyses.death_timeline）から、
+ * 直近試合で最も多い悪質デスパターン1件を抽出し、次戦HUDの開幕90秒カードへバトン渡しする純粋関数。
+ */
+export function extractRecentMistakeFocus(analyses: any[]): BridgeRecentMistakeFocus | null {
+  const rows = Array.isArray(analyses) ? analyses.slice(0, 15) : [];
+  if (rows.length === 0) return null;
+
+  const counts: Record<BridgeRecentMistakeFocus['category'], number> = {
+    early_solo: 0,
+    mid_solo: 0,
+    behind_fight: 0,
+    late_fatal: 0,
+  };
+
+  for (const row of rows) {
+    const timeline = Array.isArray(row?.death_timeline) ? row.death_timeline : [];
+    for (const d of timeline) {
+      const min = Number(d?.min);
+      if (!Number.isFinite(min)) continue;
+      const nearby = Number(d?.nearbyFightKills ?? 0);
+      const goldDiff = Number(d?.teamGoldDiffAtDeath ?? 0);
+      const isSolo = nearby === 0;
+
+      if (min <= 10 && isSolo) {
+        counts.early_solo += 1;
+      } else if (min >= 20) {
+        counts.late_fatal += 1;
+      } else if (goldDiff <= -2500) {
+        counts.behind_fight += 1;
+      } else if (min > 10 && min < 20 && isSolo) {
+        counts.mid_solo += 1;
+      }
+    }
+  }
+
+  const catalog: Record<BridgeRecentMistakeFocus['category'], { label: string; tip: string }> = {
+    early_solo: {
+      label: '序盤(10分以内)の孤立デス',
+      tip: 'Lv3〜6は敵JG位置を確認してから前へ出る',
+    },
+    mid_solo: {
+      label: '中盤の視界なし単独行動',
+      tip: '味方と距離が離れるサイド深入りを止める',
+    },
+    behind_fight: {
+      label: '不利状況での無理ファイト',
+      tip: '2500G以上不利時はファーム＆受けに徹する',
+    },
+    late_fatal: {
+      label: '20分以降の致命的デス',
+      tip: 'オブジェクト前は味方合流まで顔を出さない',
+    },
+  };
+
+  let bestCat: BridgeRecentMistakeFocus['category'] | null = null;
+  let bestCount = 0;
+  for (const cat of Object.keys(counts) as Array<BridgeRecentMistakeFocus['category']>) {
+    if (counts[cat] > bestCount) {
+      bestCount = counts[cat];
+      bestCat = cat;
+    }
+  }
+
+  if (!bestCat || bestCount < 2) return null;
+  return {
+    category: bestCat,
+    label: catalog[bestCat].label,
+    count: bestCount,
+    tip: catalog[bestCat].tip,
+  };
+}

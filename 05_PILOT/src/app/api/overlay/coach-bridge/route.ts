@@ -5,6 +5,7 @@ import { fetchPuuidByRiotId } from '@/lib/riot';
 import {
   buildScouterTags,
   extractMatchupNotesFromStrategy,
+  extractRecentMistakeFocus,
   extractTopWeaknesses,
   formatBridgeBenchmark,
   formatBridgeMission,
@@ -162,6 +163,7 @@ export async function GET(req: NextRequest) {
     const mission = formatBridgeMission(missionRes.data);
     const analysesRows = Array.isArray(analysesRes.data) ? analysesRes.data : [];
     const topWeaknesses = extractTopWeaknesses(analysesRows.slice(0, 20), 3);
+    const recentMistakeFocus = extractRecentMistakeFocus(analysesRows);
     const scouterTags = buildScouterTags({
       analyses: analysesRows,
       myChampion: myChamp,
@@ -186,6 +188,7 @@ export async function GET(req: NextRequest) {
       mission,
       nextMatchRule,
       topWeaknesses,
+      recentMistakeFocus,
       matchupNotes,
       knowledgeTrigger,
       benchmark,

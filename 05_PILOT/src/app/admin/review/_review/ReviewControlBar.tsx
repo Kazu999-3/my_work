@@ -27,7 +27,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
   onReload: () => void;
   quality: string;
   setQuality: (v: string) => void;
-  qualityCounts: { thin?: number; reanalyzed?: number; reanalyzing?: number; multi?: number; determined?: number; unknown?: number; approve?: number; check?: number; skip?: number };
+  qualityCounts: { thin?: number; reanalyzed?: number; reanalyzing?: number; multi?: number; determined?: number; unknown?: number; coreFresh?: number; approve?: number; check?: number; skip?: number };
   onAutoPass?: () => void;
   autoPassRunning?: boolean;
   onAutoArchive?: () => void;
@@ -57,6 +57,26 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             title="JG（メインプール）かつチャンピオン確定済みの記事に一発絞り込み"
           >
             未承認×JG確定
+          </button>
+
+          <button
+            onClick={() => {
+              if (quality === 'core_fresh') {
+                setQuality('');
+              } else {
+                setLane('ALL');
+                setQuality('core_fresh');
+                setSort('priority');
+              }
+            }}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition ${
+              quality === 'core_fresh'
+                ? 'bg-rose-500 text-white border-rose-400 shadow-sm'
+                : 'bg-rose-950/40 border-rose-700/60 text-rose-200 hover:bg-rose-900/40'
+            } min-h-[44px]`}
+            title="主力プール18体・現行パッチ鮮度OK・薄い記事除外の良質記事を優先度順に表示"
+          >
+            🔥 主力18体×高鮮度（{qualityCounts.coreFresh ?? 0}）
           </button>
 
           <button

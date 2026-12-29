@@ -38,6 +38,7 @@ interface MinimalFocusHudProps {
     deaths: number | null;
   } | null;
   topWeaknesses?: Array<{ label: string; count: number; weightedScore: number }>;
+  recentMistakeFocus?: { category: string; label: string; count: number; tip: string } | null;
   matchupNotes?: string[];
   scouterTags?: Array<{ label: string; tone: "positive" | "warning" | "info" }>;
   dragonCd: MetricDisplay;
@@ -101,6 +102,7 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
     missionLine,
     benchmark,
     topWeaknesses,
+    recentMistakeFocus,
     matchupNotes,
     scouterTags,
     dragonCd,
@@ -264,6 +266,14 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
                     {t.label}
                   </span>
                 ))}
+              </div>
+            )}
+            {recentMistakeFocus && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-950/60 px-2 py-1 text-[10px] font-bold text-amber-200">
+                <AlertTriangle className="h-3 w-3 shrink-0 text-amber-300" />
+                <span>
+                  直近ミス意識: {recentMistakeFocus.label}({recentMistakeFocus.count}回) — {recentMistakeFocus.tip}
+                </span>
               </div>
             )}
             {((topWeaknesses && topWeaknesses.length > 0) || (matchupNotes && matchupNotes.length > 0)) && (
