@@ -7,12 +7,11 @@ import { RefreshCw, Plus, Users, Swords } from 'lucide-react';
 import { toast } from '../../components/Toaster';
 import {
   COMPARE_MODE_CONFIG,
-  COMPARE_TOPIC_LABELS,
   type CompareCardSpec,
   type CompareTableMode,
   type CompareTableStatus,
-  type CompareTopicKey,
 } from '../../lib/compareGame';
+import { CompareCardView } from './_compare/CompareCardView';
 
 interface LobbyTableItem {
   id: string;
@@ -48,12 +47,17 @@ interface LobbyResponse {
 
 const STATUS_LABELS: Record<CompareTableStatus, string> = {
   waiting: '募集中',
-  round1: '1戦目（提出中）',
-  decision: '途中判断（15秒）',
-  round2: '2戦目（提出中）',
-  round3: '3戦目（提出中）',
+  round1: '1戦目',
+  decision: '途中判断',
+  round2: '2戦目',
+  round3: '3戦目',
   finished: '決着済み',
   cancelled: 'キャンセル',
+};
+
+const BET_PRESETS: Record<CompareTableMode, number[]> = {
+  standard: [50, 100, 200, 300],
+  specialist: [200, 400, 600, 1000],
 };
 
 export default function CompareLobbyPage() {
@@ -115,7 +119,7 @@ export default function CompareLobbyPage() {
         toast.error(json.error || '卓の作成に失敗しました。');
         return;
       }
-      toast.success(soloStart ? '1人即開始で卓を作成しました！' : '同卓ロビーを作成しました！');
+      toast.success(soloStart ? '1人即開始で対戦を始めます！' : '同卓ロビーを作成しました！');
       router.push(`/compare/${json.tableId}`);
     } catch {
       toast.error('通信エラーが発生しました。');
@@ -127,31 +131,57 @@ export default function CompareLobbyPage() {
   const modeCfg = COMPARE_MODE_CONFIG[tableMode];
 
   return (
-    <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <main className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+      {/* ヘッダー */}
       <header className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-xl font-black text-foreground">
-            🎲 お題ルーレット 3ラウンド同卓ディーラー戦（Phase 1 試作）
+          <h1 className="text-xl sm:text-2xl font-black text-foreground">
+            🎲 お題ルーレット 3ラウンド同卓ディーラー戦
           </h1>
           <p className="text-xs font-bold text-muted-strong mt-1">
-            6つのポジティブ項目から毎戦1つを抽選。2勝以上でベット2.0倍、1戦目後の15秒で安全撤退／2-0宣言も選べます。
+            手札3枚 vs ディーラー3枚の2本先取・心理戦カードバトル（1試合 約1分）
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => loadLobby()}
-          className="min-h-[40px] px-3 py-2 rounded-xl bg-surface border border-border text-xs font-black text-foreground hover:bg-surface-hover cursor-pointer inline-flex items-center gap-1.5"
-        >
-          <RefreshCw className="w-3.5 h-3.5" /> 更新
-        </button>
+        <div className="flex items-center gap-2">
+          {data && (
+            <span className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs font-black text-amber-800 dark:text-amber-200">
+              所持 {data.me.coins.toLocaleString()} 🪙
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => loadLobby()}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-surface border border-border text-xs font-black text-foreground hover:bg-surface-hover cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> 更新
+          </button>
+        </div>
       </header>
 
-      {data?.adminOnlyPreview && (
-        <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-4 py-2.5 text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
-          <span>🔒 Phase 1 最小プロトタイプ（管理者限定プレビュー・演出なしテキスト版）</span>
-          <span>所持コイン: {data.me.coins.toLocaleString()} 🪙</span>
+      {/* 3ステップの遊び方 */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl bg-gradient-to-b from-[#0f1b33] to-[#0a1020] border border-slate-700/80 p-4 text-slate-100 space-y-1">
+          <div className="text-[11px] font-black text-amber-300">STEP 1｜お題ルーレット</div>
+          <div className="text-sm font-black">毎戦1つの項目で数値比べ</div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            視界・連携・オブジェ・タワー・ファーム・火力からランダム抽選。数値＋調子ボーナス（+0/+8/+18）が高い方が勝ち。
+          </p>
         </div>
-      )}
+        <div className="rounded-2xl bg-gradient-to-b from-[#0f1b33] to-[#0a1020] border border-slate-700/80 p-4 text-slate-100 space-y-1">
+          <div className="text-[11px] font-black text-amber-300">STEP 2｜手札の温存読み合い</div>
+          <div className="text-sm font-black">出したカードは二度と使えない</div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            3枚の手札を1枚ずつ消費します。今のお題に強いカードを切るか、次のお題に残すかが勝負の分かれ目。
+          </p>
+        </div>
+        <div className="rounded-2xl bg-gradient-to-b from-[#0f1b33] to-[#0a1020] border border-slate-700/80 p-4 text-slate-100 space-y-1">
+          <div className="text-[11px] font-black text-amber-300">STEP 3｜2本先取＆途中判断</div>
+          <div className="text-sm font-black">2勝で2倍！1戦目後に分岐</div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            1戦目負けなら「安全撤退（30%回収）」、勝ちなら「2-0宣言（+50%追加賭け）」を2戦目のお題を見てから選べます。
+          </p>
+        </div>
+      </section>
 
       {loading && !data && (
         <div className="rounded-2xl bg-surface border border-border p-8 text-center text-sm font-bold text-muted">
@@ -170,9 +200,16 @@ export default function CompareLobbyPage() {
 
       {data && (
         <>
-          {/* 新規卓作成 */}
+          {/* 対戦を始める */}
           <section className="rounded-2xl bg-surface border border-border p-5 space-y-4">
-            <h2 className="text-base font-black text-foreground">新規卓を立てる（無料レンタル3枚持ち込み）</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-base font-black text-foreground">対戦を始める</h2>
+              {data.adminOnlyPreview && (
+                <span className="text-[11px] font-black text-amber-700 dark:text-amber-300">
+                  🔒 管理者限定プレビュー中
+                </span>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(['standard', 'specialist'] as CompareTableMode[]).map((m) => {
@@ -201,28 +238,45 @@ export default function CompareLobbyPage() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block space-y-1">
-                <span className="text-xs font-black text-foreground">
-                  ベット額（{modeCfg.minBet}〜{modeCfg.maxBet} コイン）
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-black text-foreground">
+                  ベット額（勝利で2.0倍：{betAmount * 2}🪙）
                 </span>
-                <input
-                  type="number"
-                  min={modeCfg.minBet}
-                  max={modeCfg.maxBet}
-                  step={10}
-                  value={betAmount}
-                  onChange={(e) => setBetAmount(Math.trunc(Number(e.target.value) || 0))}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-background border border-border text-sm font-black text-foreground"
-                />
-              </label>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {BET_PRESETS[tableMode].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBetAmount(preset)}
+                      className={`min-h-[38px] px-3 rounded-lg text-xs font-black border cursor-pointer ${
+                        betAmount === preset
+                          ? 'bg-primary-600 text-white border-primary-500'
+                          : 'bg-background text-foreground border-border hover:bg-surface-hover'
+                      }`}
+                    >
+                      {preset}🪙
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={modeCfg.minBet}
+                    max={modeCfg.maxBet}
+                    step={10}
+                    value={betAmount}
+                    onChange={(e) => setBetAmount(Math.trunc(Number(e.target.value) || 0))}
+                    aria-label="カスタムベット額"
+                    className="w-24 min-h-[38px] px-2.5 rounded-lg bg-background border border-border text-xs font-black text-foreground"
+                  />
+                </div>
+              </div>
 
-              <label className="block space-y-1">
-                <span className="text-xs font-black text-foreground">募集人数（同卓時）</span>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-black text-foreground">同卓時の最大人数</span>
                 <select
                   value={maxPlayers}
                   onChange={(e) => setMaxPlayers(Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-background border border-border text-sm font-black text-foreground"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-background border border-border text-sm font-black text-foreground"
                 >
                   <option value={2}>最大 2人</option>
                   <option value={3}>最大 3人</option>
@@ -235,43 +289,30 @@ export default function CompareLobbyPage() {
               <button
                 type="button"
                 disabled={creating}
-                onClick={() => handleCreate(false)}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 disabled:opacity-40 text-white text-sm font-black cursor-pointer inline-flex items-center gap-1.5"
+                onClick={() => handleCreate(true)}
+                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-sm font-black cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Users className="w-4 h-4" /> 同卓ロビーを作成（募集60秒）
+                <Swords className="w-4 h-4" /> 1人で今すぐ対戦する（-{betAmount}🪙）
               </button>
               <button
                 type="button"
                 disabled={creating}
-                onClick={() => handleCreate(true)}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-surface border border-border hover:bg-surface-hover disabled:opacity-40 text-foreground text-sm font-black cursor-pointer inline-flex items-center gap-1.5"
+                onClick={() => handleCreate(false)}
+                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 disabled:opacity-40 text-white text-sm font-black cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Swords className="w-4 h-4" /> 1人で今すぐ開始
+                <Users className="w-4 h-4" /> みんなで同卓ロビーを作る（募集60秒）
               </button>
             </div>
           </section>
 
-          {/* 無料レンタル3枚の確認 */}
+          {/* 持ち込み手札（無料レンタル3枚） */}
           <section className="rounded-2xl bg-surface border border-border p-5 space-y-3">
-            <h2 className="text-sm font-black text-foreground">持ち込み手札（Phase 1 無料レンタル3枚・合計390点）</h2>
+            <h2 className="text-sm font-black text-foreground">
+              今回持ち込む手札（無料レンタル3枚・すべて基礎合計390点）
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {data.rentalCards.map((c) => (
-                <div key={c.id} className="rounded-xl bg-background border border-border p-3 space-y-1.5">
-                  <div className="text-xs font-black text-foreground">{c.name}</div>
-                  <div className="text-[11px] font-bold text-muted">
-                    {c.archetype} ／ 偏り度 {c.skewScore}
-                  </div>
-                  <div className="grid grid-cols-3 gap-1 text-[11px] font-bold pt-1">
-                    {(['vision', 'synergy', 'objective', 'tower', 'farm', 'firepower'] as CompareTopicKey[]).map(
-                      (k) => (
-                        <div key={k} className="rounded bg-surface px-1.5 py-1 text-center border border-border/60">
-                          <span className="text-muted block text-[10px]">{COMPARE_TOPIC_LABELS[k]}</span>
-                          <span className="text-foreground font-black">{c.stats[k]}</span>
-                        </div>
-                      )
-                    )}
-                  </div>
-                </div>
+                <CompareCardView key={c.id} card={c} compact />
               ))}
             </div>
           </section>
@@ -279,13 +320,13 @@ export default function CompareLobbyPage() {
           {/* 卓一覧 */}
           <section className="rounded-2xl bg-surface border border-border p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-black text-foreground">卓一覧（直近30件）</h2>
+              <h2 className="text-base font-black text-foreground">参加できる卓・直近の対戦</h2>
               <span className="text-xs font-bold text-muted">{data.tables.length} 卓</span>
             </div>
 
             {data.tables.length === 0 ? (
               <p className="text-xs font-bold text-muted py-4 text-center">
-                まだ卓がありません。上のボタンから新しい卓を作成してください。
+                まだ卓がありません。上のボタンから対戦を始めてください。
               </p>
             ) : (
               <div className="space-y-2">
@@ -304,7 +345,7 @@ export default function CompareLobbyPage() {
                           </span>
                           <span className="text-xs font-black text-foreground">{cfg.label}</span>
                           <span className="text-xs font-bold text-muted">
-                            作成: {t.host_name} ／ {t.entries.length} / {t.max_players}人
+                            ホスト: {t.host_name} ／ {t.entries.length} / {t.max_players}人
                           </span>
                         </div>
                         <span className="text-xs font-black text-primary-600 dark:text-primary-400 inline-flex items-center gap-1">

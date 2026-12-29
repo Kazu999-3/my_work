@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, RefreshCw, Play, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Play, CheckCircle2, Trophy, ShieldAlert, Flame } from 'lucide-react';
 import { toast } from '../../../components/Toaster';
 import {
   COMPARE_MODE_CONFIG,
@@ -17,6 +17,7 @@ import {
   type CompareTableStatus,
   type CompareTopicKey,
 } from '../../../lib/compareGame';
+import { CompareCardView, DealerBackCard } from '../_compare/CompareCardView';
 
 interface TableEntryView {
   discordId: string;
@@ -79,23 +80,33 @@ interface TableDetailResponse {
   error?: string;
 }
 
-const STATUS_LABELS: Record<CompareTableStatus, string> = {
-  waiting: '参加者募集中',
-  round1: '第1ラウンド（カード提出中）',
-  decision: '2戦目直前・途中判断タイム（15秒）',
-  round2: '第2ラウンド（カード提出中）',
-  round3: '第3ラウンド（カード提出中）',
-  finished: '試合決着',
-  cancelled: 'キャンセル',
-};
-
 const OUTCOME_LABELS: Record<CompareEntryOutcome, string> = {
-  playing: '進行中',
-  win: '勝利（払戻確定）',
+  playing: '対戦中',
+  win: '勝利（2倍獲得）',
   lose: '敗北',
   retreat: '安全撤退（30%回収）',
-  cancelled: 'キャンセル返金',
+  cancelled: '返金済',
 };
+
+/** 2本先取の星取り（● ○） */
+function WinDots({ count, color }: { count: number; color: 'emerald' | 'rose' }) {
+  const activeClass =
+    color === 'emerald'
+      ? 'bg-emerald-400 border-emerald-200 shadow-xs shadow-emerald-400/60'
+      : 'bg-rose-400 border-rose-200 shadow-xs shadow-rose-400/60';
+  return (
+    <div className="flex items-center gap-1.5">
+      {[0, 1].map((idx) => (
+        <span
+          key={idx}
+          className={`w-3.5 h-3.5 rounded-full border ${
+            idx < count ? activeClass : 'bg-slate-800 border-slate-600'
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function CompareTablePage() {
   const params = useParams<{ id: string }>();
@@ -136,7 +147,6 @@ export default function CompareTablePage() {
     loadTable();
   }, [loadTable]);
 
-  // 進行中は2秒ポーリング（2タブ同期＆Lazy Resolve自動進行）
   useEffect(() => {
     if (!data) return;
     if (data.table.status === 'finished' || data.table.status === 'cancelled') return;
@@ -144,7 +154,6 @@ export default function CompareTablePage() {
     return () => clearInterval(poll);
   }, [data, loadTable]);
 
-  // 1秒ごとのカウントダウン描画
   useEffect(() => {
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(tick);
@@ -189,9 +198,9 @@ export default function CompareTablePage() {
 
   if (loading && !data) {
     return (
-      <main className="max-w-4xl mx-auto px-4 py-6">
+      <main className="max-w-5xl mx-auto px-4 py-6">
         <div className="rounded-2xl bg-surface border border-border p-8 text-center text-sm font-bold text-muted">
-          卓を読み込み中...
+          対戦テーブルを準備中...
         </div>
       </main>
     );
@@ -199,7 +208,7 @@ export default function CompareTablePage() {
 
   if (errorMsg || !data) {
     return (
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+      <main className="max-w-5xl mx-auto px-4 py-6 space-y-4">
         <Link
           href="/compare"
           className="inline-flex items-center gap-1.5 text-xs font-black text-primary-600 dark:text-primary-400"
@@ -221,22 +230,27 @@ export default function CompareTablePage() {
   const isHost = table.hostDiscordId === me.discordId;
   const isSubmitPhase =
     table.status === 'round1' || table.status === 'round2' || table.status === 'round3';
-  const currentRoundKey =
-    table.status === 'round1' ? '1' : table.status === 'round2' ? '2' : table.status === 'round3' ? '3' : null;
-  const currentTopic =
+  const currentTopic: CompareTopicKey | null =
     table.status === 'round1'
-      ? table.visibleTopics[0]
+      ? table.visibleTopics[0] ?? null
       : table.status === 'decision' || table.status === 'round2'
-        ? table.visibleTopics[1]
+        ? table.visibleTopics[1] ?? null
         : table.status === 'round3'
-          ? table.visibleTopics[2]
+          ? table.visibleTopics[2] ?? null
           : null;
 
   const usedCardIds = new Set(Object.values(myEntry?.mySubmissions || {}));
+  const latestRound =
+    table.roundsSummary.length > 0 ? table.roundsSummary[table.roundsSummary.length - 1] : null;
+  const myLatestRoundResult = latestRound?.results.find((r) => r.discordId === me.discordId) || null;
+
+  const potentialWinPayout = myEntry
+    ? myEntry.betAmount * 2 + (myEntry.midDecision === 'straight' ? myEntry.extraBetAmount * 2 : 0)
+    : 0;
 
   return (
-    <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
-      {/* ヘッダー */}
+    <main className="max-w-5xl mx-auto px-4 py-5 space-y-5">
+      {/* 上部バー */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Link
           href="/compare"
@@ -244,8 +258,13 @@ export default function CompareTablePage() {
         >
           <ArrowLeft className="w-3.5 h-3.5" /> ロビーへ戻る
         </Link>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-black text-foreground">所持: {me.coins.toLocaleString()} 🪙</span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="px-2.5 py-1 rounded-lg bg-surface border border-border text-xs font-black text-foreground">
+            {modeCfg.label}（{entries.length}/{table.maxPlayers}人）
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs font-black text-amber-800 dark:text-amber-200">
+            所持 {me.coins.toLocaleString()} 🪙
+          </span>
           <button
             type="button"
             onClick={() => loadTable(true)}
@@ -256,54 +275,111 @@ export default function CompareTablePage() {
         </div>
       </div>
 
-      {/* 卓ステータス */}
-      <section className="rounded-2xl bg-surface border border-border p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-md text-xs font-black bg-primary-600 text-white">
-                {STATUS_LABELS[table.status]}
-              </span>
-              <span className="text-xs font-black text-muted-strong">
-                {modeCfg.label}（{entries.length}/{table.maxPlayers}人）
-              </span>
+      {/* メイン対戦テーブル（ダークアリーナ） */}
+      <section className="rounded-3xl bg-gradient-to-b from-[#0c1426] via-[#0f1b33] to-[#0a1020] border border-slate-700/80 p-4 sm:p-6 text-slate-100 shadow-xl space-y-5">
+        {/* ① スコアボード（2本先取） */}
+        <div className="grid grid-cols-3 items-center gap-2 rounded-2xl bg-slate-950/70 border border-slate-700/70 px-4 py-3">
+          <div className="flex flex-col items-start gap-1">
+            <span className="text-[10px] font-black tracking-widest text-emerald-300 uppercase">
+              YOU（2勝で勝利）
+            </span>
+            <div className="flex items-center gap-2">
+              <WinDots count={myEntry?.wins ?? 0} color="emerald" />
+              <span className="text-sm font-black text-white">{myEntry?.wins ?? 0}勝</span>
             </div>
-            <p className="text-[11px] font-bold text-muted">卓ID: {table.id}</p>
           </div>
 
-          {remainingSec !== null && table.status !== 'finished' && (
-            <div className="rounded-xl bg-background border border-border px-3 py-1.5 text-xs font-black text-foreground">
-              残り {remainingSec} 秒
+          <div className="text-center">
+            {table.status === 'finished' ? (
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
+                試合決着
+              </span>
+            ) : (
+              <>
+                <div className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
+                  {table.status === 'waiting'
+                    ? 'WAITING'
+                    : table.status === 'decision'
+                      ? '途中判断'
+                      : `ROUND ${table.currentRound} / 3`}
+                </div>
+                {remainingSec !== null && (
+                  <div className="text-sm font-black text-white mt-0.5">残り {remainingSec}秒</div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-col items-end gap-1">
+            <span className="text-[10px] font-black tracking-widest text-rose-300 uppercase">DEALER</span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-black text-white">{myEntry?.losses ?? 0}勝</span>
+              <WinDots count={myEntry?.losses ?? 0} color="rose" />
             </div>
-          )}
+          </div>
         </div>
 
-        {/* 公開済みお題 */}
-        {table.visibleTopics.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap pt-1">
-            {table.visibleTopics.map((topic, idx) => (
-              <span
-                key={`${topic}-${idx}`}
-                className="px-2.5 py-1 rounded-lg bg-background border border-border text-xs font-black text-foreground"
-              >
-                R{idx + 1} お題: {COMPARE_TOPIC_LABELS[topic]}
-              </span>
-            ))}
+        {/* ② 今のお題バナー（主役） */}
+        {table.status !== 'waiting' && table.status !== 'finished' && currentTopic && (
+          <div className="rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-400/25 to-amber-500/20 border border-amber-300/60 px-4 py-3.5 text-center space-y-1">
+            <div className="text-[11px] font-black tracking-widest text-amber-200 uppercase">
+              {table.status === 'decision'
+                ? '⚡ 次の第2ラウンドのお題が公開されました'
+                : `🎯 第${table.currentRound}ラウンドの勝負お題`}
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">
+              「{COMPARE_TOPIC_LABELS[currentTopic]}」対決！
+            </div>
+            <p className="text-xs font-bold text-slate-200">
+              選んだカードの「{COMPARE_TOPIC_LABELS[currentTopic]}」＋ランダム調子ボーナス（+0 / +8 / +18）が高い方が勝ち（同値はディーラー勝ち）
+            </p>
           </div>
         )}
-      </section>
 
-      {/* 待機中の操作（参加 / 即開始） */}
-      {table.status === 'waiting' && (
-        <section className="rounded-2xl bg-surface border border-border p-5 space-y-3">
-          {!myEntry ? (
-            <div className="space-y-3">
-              <h2 className="text-sm font-black text-foreground">この卓に参加する</h2>
-              <div className="flex items-end gap-3 flex-wrap">
-                <label className="space-y-1">
-                  <span className="block text-xs font-bold text-muted-strong">
-                    ベット額（{modeCfg.minBet}〜{modeCfg.maxBet}🪙）
-                  </span>
+        {/* 試合決着バナー */}
+        {table.status === 'finished' && myEntry && (
+          <div
+            className={`rounded-2xl border px-5 py-4 text-center space-y-2 ${
+              myEntry.outcome === 'win'
+                ? 'bg-emerald-500/20 border-emerald-400/70'
+                : myEntry.outcome === 'retreat'
+                  ? 'bg-amber-500/20 border-amber-400/70'
+                  : 'bg-rose-500/20 border-rose-400/70'
+            }`}
+          >
+            <div className="text-2xl font-black text-white flex items-center justify-center gap-2">
+              {myEntry.outcome === 'win' && <Trophy className="w-6 h-6 text-amber-300" />}
+              {myEntry.outcome === 'win'
+                ? `勝利！ +${myEntry.payoutCoins.toLocaleString()} 🪙 獲得！`
+                : myEntry.outcome === 'retreat'
+                  ? `安全撤退（+${myEntry.payoutCoins.toLocaleString()} 🪙 回収）`
+                  : '敗北…（ディーラーの勝利）'}
+            </div>
+            <p className="text-xs font-bold text-slate-200">
+              最終スコア: あなた {myEntry.wins}勝 - {myEntry.losses}勝 ディーラー ／ 賭け金 {myEntry.betAmount}
+              {myEntry.extraBetAmount > 0 ? `+${myEntry.extraBetAmount}` : ''}🪙
+            </p>
+            <div className="pt-1">
+              <Link
+                href="/compare"
+                className="inline-flex items-center justify-center min-h-[44px] px-6 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-black"
+              >
+                ロビーへ戻ってもう1戦遊ぶ
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* 待機フェーズ（募集・参加・開始） */}
+        {table.status === 'waiting' && (
+          <div className="rounded-2xl bg-slate-900/80 border border-slate-700 p-5 space-y-4 text-center">
+            <div className="text-base font-black text-white">
+              参加者募集中（現在 {entries.length} / {table.maxPlayers} 人）
+            </div>
+            {!myEntry ? (
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-200">
+                  <span>ベット額（{modeCfg.minBet}〜{modeCfg.maxBet}🪙）</span>
                   <input
                     type="number"
                     min={modeCfg.minBet}
@@ -311,228 +387,281 @@ export default function CompareTablePage() {
                     step={10}
                     value={joinBet}
                     onChange={(e) => setJoinBet(Math.trunc(Number(e.target.value) || 0))}
-                    className="min-h-[44px] w-36 px-3 rounded-xl bg-background border border-border text-sm font-black text-foreground"
+                    className="min-h-[44px] w-28 px-3 rounded-xl bg-slate-950 border border-slate-600 text-sm font-black text-white"
                   />
                 </label>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => sendAction({ action: 'join', betAmount: joinBet }, '卓に参加しました！')}
-                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 disabled:opacity-40 text-white text-sm font-black cursor-pointer"
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-sm font-black cursor-pointer"
                 >
-                  参加する（-{joinBet}🪙）
+                  参加して席に着く（-{joinBet}🪙）
                 </button>
               </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-slate-300">
+                  あなたのベット: {myEntry.betAmount}🪙（勝てば {myEntry.betAmount * 2}🪙）。締切または満員で自動開始します。
+                </p>
+                {isHost && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => sendAction({ action: 'start' }, '第1ラウンドを開始しました！')}
+                    className="min-h-[44px] px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-sm font-black cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Play className="w-4 h-4" /> 今すぐ1戦目を開始する
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ③ DEALER SIDE（ディーラーの3枚：公開済み vs 伏せ札） */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-black text-slate-300">
+            <span>🎩 ディーラーの手札（3枚）</span>
+            <span className="text-[11px] font-bold text-slate-400">※開封まで伏せ札（サーバー隔離）</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5">
+            {[1, 2, 3].map((rNum) => {
+              const summary = table.roundsSummary.find((r) => r.round === rNum);
+              if (!summary) {
+                return <DealerBackCard key={rNum} roundLabel={`ROUND ${rNum}`} />;
+              }
+              const total = summary.dealerCard.stats[summary.topic] + summary.dealerMood.bonus;
+              return (
+                <div
+                  key={rNum}
+                  className="rounded-2xl border border-rose-400/50 bg-rose-950/35 p-3 space-y-1 text-center"
+                >
+                  <div className="text-[10px] font-black text-rose-200">
+                    R{rNum}・{COMPARE_TOPIC_LABELS[summary.topic]}
+                  </div>
+                  <div className="text-xs font-black text-white truncate">{summary.dealerCard.name}</div>
+                  <div className="text-lg font-black text-rose-300">{total}</div>
+                  <div className="text-[10px] font-bold text-slate-300">
+                    基礎{summary.dealerCard.stats[summary.topic]} + {summary.dealerMood.label}(+{summary.dealerMood.bonus})
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ④ 直前ラウンドのVS開封結果パネル */}
+        {latestRound && myLatestRoundResult && (
+          <div className="rounded-2xl bg-slate-950/80 border border-slate-700 p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black text-amber-300">
+                📢 直前結果：第{latestRound.round}ラウンド「{COMPARE_TOPIC_LABELS[latestRound.topic]}」
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-black ${
+                  myLatestRoundResult.playerWon
+                    ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50'
+                    : 'bg-rose-500/25 text-rose-300 border border-rose-400/50'
+                }`}
+              >
+                {myLatestRoundResult.playerWon ? 'WIN! あなたの勝ち' : 'LOSE... ディーラーの勝ち'}
+              </span>
             </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-xs font-bold text-muted-strong">
-                参加済み（ベット {myEntry.betAmount}🪙）。締切または満員で自動開始します。
+            <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center pt-1">
+              <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/40 p-2.5">
+                <div className="text-[11px] font-bold text-emerald-200 truncate">
+                  あなた：{myLatestRoundResult.cardName}
+                </div>
+                <div className="text-2xl font-black text-white">{myLatestRoundResult.playerTotal}</div>
+                <div className="text-[10px] font-bold text-slate-300">
+                  基礎{myLatestRoundResult.playerBase} + {myLatestRoundResult.playerMood.label}(+
+                  {myLatestRoundResult.playerMood.bonus})
+                </div>
+              </div>
+              <div className="text-lg font-black text-amber-300">VS</div>
+              <div className="rounded-xl bg-rose-950/40 border border-rose-500/40 p-2.5">
+                <div className="text-[11px] font-bold text-rose-200 truncate">
+                  ディーラー：{latestRound.dealerCard.name}
+                </div>
+                <div className="text-2xl font-black text-white">{myLatestRoundResult.dealerTotal}</div>
+                <div className="text-[10px] font-bold text-slate-300">
+                  基礎{myLatestRoundResult.dealerBase} + {latestRound.dealerMood.label}(+{latestRound.dealerMood.bonus})
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ⑤ 2戦目直前の途中判断タイム（15秒） */}
+        {table.status === 'decision' && myEntry && myEntry.outcome === 'playing' && (
+          <div className="rounded-2xl bg-amber-500/15 border-2 border-amber-400/80 p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-base font-black text-amber-200 flex items-center gap-1.5">
+                {myEntry.wins === 0 ? (
+                  <>
+                    <ShieldAlert className="w-5 h-5 text-amber-300" /> 1戦目敗北！2戦目のお題を見て判断してください
+                  </>
+                ) : (
+                  <>
+                    <Flame className="w-5 h-5 text-amber-300" /> 1戦目勝利！2-0ストレートで上乗せを狙いますか？
+                  </>
+                )}
+              </h2>
+            </div>
+
+            {myEntry.midDecision ? (
+              <p className="text-xs font-bold text-emerald-300">
+                選択済みです。他参加者の判断または締切を待っています...
               </p>
-              {isHost && (
+            ) : myEntry.wins === 0 && myEntry.losses === 1 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => sendAction({ action: 'start' }, '第1ラウンドを開始しました！')}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-500 disabled:opacity-40 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5"
+                  onClick={() => sendAction({ action: 'decide', decision: 'continue' }, '続行を選択しました')}
+                  className="min-h-[56px] p-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-left cursor-pointer"
                 >
-                  <Play className="w-3.5 h-3.5" /> 今すぐ開始
+                  <div className="text-sm font-black">🔥 続行して2連勝を狙う</div>
+                  <div className="text-[11px] font-bold opacity-85 mt-0.5">
+                    残り2戦を連勝すれば {myEntry.betAmount * 2}🪙 獲得（1敗で没収）
+                  </div>
                 </button>
-              )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    sendAction(
+                      { action: 'decide', decision: 'retreat' },
+                      `安全撤退で ${calcRetreatRefund(myEntry.betAmount)}🪙 回収しました`
+                    )
+                  }
+                  className="min-h-[56px] p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-500 text-white text-left cursor-pointer"
+                >
+                  <div className="text-sm font-black">
+                    🛡️ 安全撤退（+{calcRetreatRefund(myEntry.betAmount)}🪙 回収）
+                  </div>
+                  <div className="text-[11px] font-bold text-slate-300 mt-0.5">
+                    残り手札が不利なら賭け金の30%を確保して今すぐ降りる
+                  </div>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    sendAction(
+                      { action: 'decide', decision: 'straight' },
+                      `2-0ストレート宣言（追加 -${calcStraightExtraBet(myEntry.betAmount)}🪙）`
+                    )
+                  }
+                  className="min-h-[56px] p-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-left cursor-pointer"
+                >
+                  <div className="text-sm font-black">
+                    👑 2-0ストレート宣言（+{calcStraightExtraBet(myEntry.betAmount)}🪙 追加賭け）
+                  </div>
+                  <div className="text-[11px] font-bold opacity-85 mt-0.5">
+                    2戦目で勝ち切れば合計 {(myEntry.betAmount + calcStraightExtraBet(myEntry.betAmount)) * 2}🪙 獲得！
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => sendAction({ action: 'decide', decision: 'continue' }, '通常続行を選択しました')}
+                  className="min-h-[56px] p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-500 text-white text-left cursor-pointer"
+                >
+                  <div className="text-sm font-black">⚖️ 追加なしで通常続行</div>
+                  <div className="text-[11px] font-bold text-slate-300 mt-0.5">
+                    残り2戦のうち1勝すれば {myEntry.betAmount * 2}🪙 獲得
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ⑥ YOUR HAND（自分の手札3枚：全6ステータス表示＋今のお題ハイライト） */}
+        {myEntry && (
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-sm font-black text-white">
+                🃏 あなたの手札（使ったカードは二度と使えません）
+              </div>
+              <div className="text-xs font-bold text-amber-300">
+                賭け: {myEntry.betAmount}
+                {myEntry.extraBetAmount > 0 ? `+${myEntry.extraBetAmount}` : ''}🪙 ／ 勝利目標: +{potentialWinPayout}🪙
+              </div>
             </div>
-          )}
-        </section>
-      )}
 
-      {/* カード提出フェーズ */}
-      {isSubmitPhase && myEntry && myEntry.outcome === 'playing' && (
-        <section className="rounded-2xl bg-surface border border-border p-5 space-y-3">
-          <h2 className="text-sm font-black text-foreground">
-            第{table.currentRound}ラウンド 裏向き提出
-            {currentTopic ? `（お題: ${COMPARE_TOPIC_LABELS[currentTopic]}）` : ''}
-          </h2>
+            {isSubmitPhase && myEntry.submittedCurrent && myEntry.outcome === 'playing' && (
+              <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/50 px-4 py-2.5 text-xs font-bold text-emerald-200 inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" /> カードを裏向き提出しました。開封を待っています...
+              </div>
+            )}
 
-          {myEntry.submittedCurrent ? (
-            <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" /> 提出済みです。他参加者の提出または締切を待っています...
-            </p>
-          ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {(myEntry.handCards || []).map((card) => {
                 const used = usedCardIds.has(card.id);
-                const topicVal = currentTopic ? card.stats[currentTopic] : null;
+                const canPick =
+                  isSubmitPhase && myEntry.outcome === 'playing' && !myEntry.submittedCurrent && !used;
                 return (
-                  <button
+                  <CompareCardView
                     key={card.id}
-                    type="button"
-                    disabled={busy || used}
-                    onClick={() =>
-                      sendAction({ action: 'submit', cardId: card.id }, `${card.name} を裏向き提出しました`)
+                    card={card}
+                    highlightTopic={currentTopic}
+                    used={used}
+                    disabled={busy || !canPick}
+                    actionLabel={
+                      canPick && currentTopic
+                        ? `このカードで勝負（${COMPARE_TOPIC_LABELS[currentTopic]} ${card.stats[currentTopic]}）`
+                        : undefined
                     }
-                    className={`text-left p-3.5 rounded-xl border transition ${
-                      used
-                        ? 'opacity-40 border-border bg-background cursor-not-allowed'
-                        : 'border-border bg-background hover:border-primary-500 cursor-pointer'
-                    }`}
-                  >
-                    <div className="text-xs font-black text-foreground">{card.name}</div>
-                    <div className="text-[11px] font-bold text-muted mt-0.5">
-                      {used ? '使用済み' : `${card.archetype} ／ 偏り度 ${card.skewScore}`}
-                    </div>
-                    {currentTopic && topicVal !== null && (
-                      <div className="mt-2 text-sm font-black text-primary-600 dark:text-primary-400">
-                        {COMPARE_TOPIC_LABELS[currentTopic]}: {topicVal}
-                      </div>
-                    )}
-                  </button>
+                    onClick={
+                      canPick
+                        ? () =>
+                            sendAction(
+                              { action: 'submit', cardId: card.id },
+                              `${card.name} を裏向き提出しました`
+                            )
+                        : undefined
+                    }
+                  />
                 );
               })}
             </div>
-          )}
-        </section>
-      )}
+          </div>
+        )}
+      </section>
 
-      {/* 2戦目直前・途中判断タイム */}
-      {table.status === 'decision' && myEntry && myEntry.outcome === 'playing' && (
-        <section className="rounded-2xl bg-surface border border-amber-500/50 p-5 space-y-3">
-          <h2 className="text-sm font-black text-foreground">
-            ⏱️ 2戦目直前の途中判断（次のお題: {currentTopic ? COMPARE_TOPIC_LABELS[currentTopic] : '—'}）
-          </h2>
-
-          {myEntry.midDecision ? (
-            <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              選択済み（{myEntry.midDecision}）。全員の決定または締切を待っています...
-            </p>
-          ) : myEntry.wins === 0 && myEntry.losses === 1 ? (
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => sendAction({ action: 'decide', decision: 'continue' }, '続行を選択しました')}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-black cursor-pointer"
-              >
-                続行して2連勝を狙う
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  sendAction(
-                    { action: 'decide', decision: 'retreat' },
-                    `安全撤退で ${calcRetreatRefund(myEntry.betAmount)}🪙 回収しました`
-                  )
-                }
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-surface border border-border hover:bg-surface-hover text-foreground text-xs font-black cursor-pointer"
-              >
-                安全撤退（{calcRetreatRefund(myEntry.betAmount)}🪙 回収して降りる）
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => sendAction({ action: 'decide', decision: 'continue' }, '通常続行を選択しました')}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-surface border border-border hover:bg-surface-hover text-foreground text-xs font-black cursor-pointer"
-              >
-                通常続行
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  sendAction(
-                    { action: 'decide', decision: 'straight' },
-                    `2-0ストレート宣言（追加 -${calcStraightExtraBet(myEntry.betAmount)}🪙）`
-                  )
-                }
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black cursor-pointer"
-              >
-                2-0ストレート宣言（+{calcStraightExtraBet(myEntry.betAmount)}🪙 追加賭け）
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* 参加者状況 */}
-      <section className="rounded-2xl bg-surface border border-border p-5 space-y-2.5">
-        <h2 className="text-sm font-black text-foreground">参加者ステータス</h2>
-        <div className="space-y-2">
+      {/* 同卓メンバー状況 */}
+      <section className="rounded-2xl bg-surface border border-border p-4 space-y-2.5">
+        <h2 className="text-xs font-black text-muted-strong uppercase tracking-wider">
+          同卓メンバー（{entries.length}人）
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {entries.map((e) => (
             <div
               key={e.discordId}
-              className="rounded-xl bg-background border border-border px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap text-xs"
+              className="rounded-xl bg-background border border-border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
             >
-              <div className="font-black text-foreground">
+              <div className="font-black text-foreground truncate">
                 {e.playerName} {e.isMe && <span className="text-primary-600">（あなた）</span>}
               </div>
-              <div className="flex items-center gap-3 flex-wrap font-bold text-muted-strong">
+              <div className="flex items-center gap-2 font-bold text-muted-strong shrink-0">
                 <span>
-                  賭け: {e.betAmount}
-                  {e.extraBetAmount > 0 ? `+${e.extraBetAmount}` : ''}🪙
+                  {e.wins}勝{e.losses}敗
                 </span>
-                <span>
-                  {e.wins}勝 {e.losses}敗
-                </span>
-                {currentRoundKey && e.outcome === 'playing' && (
-                  <span>{e.submittedCurrent ? '✅ 提出済' : '⏳ 選択中'}</span>
-                )}
                 <span>{OUTCOME_LABELS[e.outcome]}</span>
                 {e.payoutCoins > 0 && (
-                  <span className="text-emerald-600 dark:text-emerald-400 font-black">
-                    払戻 +{e.payoutCoins}🪙
-                  </span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-black">+{e.payoutCoins}🪙</span>
                 )}
               </div>
             </div>
           ))}
         </div>
       </section>
-
-      {/* ラウンド開封結果ログ */}
-      {table.roundsSummary.length > 0 && (
-        <section className="rounded-2xl bg-surface border border-border p-5 space-y-3">
-          <h2 className="text-sm font-black text-foreground">ラウンド開封結果</h2>
-          <div className="space-y-3">
-            {table.roundsSummary.map((r) => (
-              <div key={r.round} className="rounded-xl bg-background border border-border p-3.5 space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-black">
-                  <span>
-                    第{r.round}ラウンド ／ お題: {COMPARE_TOPIC_LABELS[r.topic]}
-                  </span>
-                  <span className="text-muted-strong">
-                    ディーラー: {r.dealerCard.name}（{r.dealerCard.stats[r.topic]} + {r.dealerMood.label}
-                    {r.dealerMood.bonus} = {r.dealerCard.stats[r.topic] + r.dealerMood.bonus}）
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  {r.results.map((res) => (
-                    <div
-                      key={res.discordId}
-                      className="text-xs flex items-center justify-between gap-2 flex-wrap border-t border-border/50 pt-1.5"
-                    >
-                      <span className="font-bold text-foreground">
-                        {res.playerName}: {res.cardName}（{res.playerBase} + {res.playerMood.label}
-                        {res.playerMood.bonus} = <strong>{res.playerTotal}</strong>）
-                      </span>
-                      <span
-                        className={`font-black ${
-                          res.playerWon
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {res.playerWon ? 'WIN' : 'LOSE（同値含む）'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </main>
   );
 }
