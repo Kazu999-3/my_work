@@ -428,8 +428,15 @@ class LocalTranslatorEngine:
         self.engine_name = str(config["translation"].get("engine", "google")).lower()
         self._pending_text = ""
         self._last_context_tail = ""
+        self._locked_language: Optional[str] = None
         self._http_session: Any = None
         self._translation_cache: Dict[str, str] = {}
+
+    def reset_session_state(self) -> None:
+        """新規クライアント接続時に文脈バッファと言語ロックをリセットする。"""
+        self._pending_text = ""
+        self._last_context_tail = ""
+        self._locked_language = None
 
     def initialize(self, force_install_argos: bool = False) -> None:
         """モデルを初期化する（起動時に1回実行）。"""
@@ -604,7 +611,11 @@ class LocalTranslatorEngine:
         w_cfg = self.config["whisper"]
 
         raw_lang = w_cfg.get("language", None)
-        whisper_lang = None if (raw_lang is None or str(raw_lang).strip().lower() in ("", "auto")) else str(raw_lang).strip()
+        if raw_lang is None or str(raw_lang).strip().lower() in ("", "auto"):
+            # 毎チャンク自動判定すると推論が約2倍遅くなる(5.0s vs 2.5s)ため、初回検知後に言語をロックする
+            whisper_lang = self._locked_language
+        else:
+            whisper_lang = str(raw_lang).strip()
 
         base_prompt = str(w_cfg.get("initial_prompt") or "").strip()
         dynamic_prompt = (
@@ -627,6 +638,17 @@ class LocalTranslatorEngine:
             condition_on_previous_text=False,
             initial_prompt=dynamic_prompt,
         )
+
+        if whisper_lang is None and _info is not None:
+            detected_lang = getattr(_info, "language", None)
+            detected_prob = float(getattr(_info, "language_probability", 0.0) or 0.0)
+            if detected_lang and detected_prob >= 0.7:
+                self._locked_language = str(detected_lang)
+                logger.info(
+                    "配信言語を自動ロックしました: %s (確信度 %.0f%% / 以降推論を約2倍高速化)",
+                    self._locked_language,
+                    detected_prob * 100,
+                )
 
         no_speech_limit = float(w_cfg.get("no_speech_threshold", 0.6))
         collected_texts: List[str] = []
@@ -913,6 +935,7 @@ class SubtitleWebSocketServer:
     async def handle_client(self, websocket: Any) -> None:
         peer = getattr(websocket, "remote_address", ("unknown", 0))
         logger.info("クライアント接続: %s", peer)
+        self.engine.reset_session_state()
 
         audio_cfg = self.config["audio"]
         max_pending = max(1, int(audio_cfg.get("max_pending_chunks", 3)))
