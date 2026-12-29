@@ -22,6 +22,8 @@ import sys
 import threading
 import time
 import urllib.parse
+from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 # pythonw.exe (GUI/完全非表示モード) や cp932 環境での print() クラッシュ防止
@@ -68,6 +70,45 @@ def compute_exstyle_for_clickthrough(current_style: int, clickthrough: bool) -> 
 
 
 STEALTH_END_CONFIRM_COUNT = 5
+HUD_LOG_PATH = Path(__file__).resolve().parents[3] / "00_LOGS" / "webview_hud.log"
+HUD_LOG_MAX_BYTES = 2 * 1024 * 1024  # 2MB超でローテート
+
+
+def _write_hud_log(level: str, message: str) -> None:
+    """透過HUD v3.0 の軽量診断ログを 00_LOGS/webview_hud.log へ追記する（トークン非記載）。"""
+    try:
+        HUD_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        if HUD_LOG_PATH.exists() and HUD_LOG_PATH.stat().st_size >= HUD_LOG_MAX_BYTES:
+            backup = HUD_LOG_PATH.with_name(HUD_LOG_PATH.name + ".1")
+            if backup.exists():
+                backup.unlink()
+            HUD_LOG_PATH.rename(backup)
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with HUD_LOG_PATH.open("a", encoding="utf-8") as f:
+            f.write(f"[{ts}] [{level}] {message}\n")
+    except Exception:
+        pass
+
+
+def summarize_live_payload_for_log(payload: dict) -> str:
+    """試合中ペイロードの健全性チェック用1行サマリーを生成する純粋関数。"""
+    if not payload.get("inGame"):
+        return "inGame=False"
+    gsec = int(payload.get("gameTimeSec") or 0)
+    mm, ss = divmod(max(0, gsec), 60)
+    ap = payload.get("activePlayer") or {}
+    ep = payload.get("enemyPlayer") or {}
+    players = payload.get("allPlayers") or []
+    events = payload.get("events") or []
+    has_item_gold = sum(1 for p in players if int(p.get("itemGold") or 0) > 0)
+    obj_events = sum(1 for e in events if e.get("EventName") in ("DragonKill", "BaronKill"))
+    return (
+        f"time={mm:02d}:{ss:02d} me={ap.get('championName','?')}(L{ap.get('level',1)} "
+        f"{ap.get('kills',0)}/{ap.get('deaths',0)}/{ap.get('assists',0)} CS={ap.get('cs',0)} "
+        f"G={ap.get('currentGold',0)} VS={ap.get('wardScore',0)}) "
+        f"vs={ep.get('championName','?')} players={len(players)} itemGoldNonZero={has_item_gold} "
+        f"events={len(events)} objKills={obj_events}"
+    )
 
 
 def compute_stealth_transition(
@@ -275,6 +316,12 @@ def main():
         encoded_token = urllib.parse.quote(token, safe="") if token else ""
         target_url = f"{base}/overlay?native=1" + (f"&token={encoded_token}" if encoded_token else "")
 
+    safe_log_url = target_url.split("&token=")[0] + ("&token=***" if "&token=" in target_url else "")
+    _write_hud_log(
+        "INFO",
+        f"HUD起動 url={safe_log_url} stealth={bool(args.stealth)} mock={bool(args.mock)} mock_draft={bool(args.mock_draft)}",
+    )
+
     window_title = "Sovereign HUD v3.0"
     user32 = ctypes.windll.user32
     screen_w = int(user32.GetSystemMetrics(0))
@@ -321,6 +368,15 @@ def main():
         last_key_at = {"f8": 0.0, "f9": 0.0, "f10": 0.0}
         last_poll = 0.0
         last_topmost = 0.0
+        diag = {
+            "in_game": False,
+            "in_draft": False,
+            "last_draft_sig": "",
+            "last_snapshot_at": 0.0,
+            "js_push_ok": 0,
+            "js_push_err": 0,
+            "last_game_summary": "",
+        }
 
         while state["running"]:
             now = time.time()
@@ -410,8 +466,47 @@ def main():
                         f"window.__SOVEREIGN_RECEIVE_LIVE_DATA__ && window.__SOVEREIGN_RECEIVE_LIVE_DATA__({js_payload});"
                         f"window.__SOVEREIGN_RECEIVE_CHAMP_SELECT__ && window.__SOVEREIGN_RECEIVE_CHAMP_SELECT__({js_cs_payload});"
                     )
-                except Exception:
-                    pass
+                    diag["js_push_ok"] += 1
+                except Exception as exc:
+                    diag["js_push_err"] += 1
+                    if diag["js_push_err"] <= 5 or diag["js_push_err"] % 30 == 0:
+                        _write_hud_log("WARN", f"JS注入エラー({diag['js_push_err']}回目): {exc}")
+
+                # 診断ログ: チャンプセレクト状態変化
+                if in_draft_now:
+                    sig = f"role={cs_payload.get('myRole')} ally={len(cs_payload.get('allyChampions') or [])} enemy={len(cs_payload.get('enemyChampions') or [])} ban={len(cs_payload.get('bannedChampions') or [])}"
+                    if not diag["in_draft"]:
+                        diag["in_draft"] = True
+                        diag["last_draft_sig"] = sig
+                        _write_hud_log("INFO", f"ドラフト検知開始: {sig}")
+                    elif sig != diag["last_draft_sig"]:
+                        diag["last_draft_sig"] = sig
+                        _write_hud_log("INFO", f"ドラフト更新: {sig}")
+                elif diag["in_draft"]:
+                    diag["in_draft"] = False
+                    diag["last_draft_sig"] = ""
+                    _write_hud_log("INFO", "ドラフト終了")
+
+                # 診断ログ: 試合開始・60秒スナップショット・試合終了
+                if in_game_now:
+                    summary = summarize_live_payload_for_log(payload)
+                    diag["last_game_summary"] = summary
+                    if not diag["in_game"]:
+                        diag["in_game"] = True
+                        diag["last_snapshot_at"] = now
+                        _write_hud_log("INFO", f"試合検知開始: {summary}")
+                    elif now - diag["last_snapshot_at"] >= 60.0:
+                        diag["last_snapshot_at"] = now
+                        _write_hud_log(
+                            "INFO",
+                            f"試合中定期確認: {summary} jsOk={diag['js_push_ok']} jsErr={diag['js_push_err']}",
+                        )
+                elif diag["in_game"]:
+                    diag["in_game"] = False
+                    _write_hud_log(
+                        "INFO",
+                        f"試合終了: last=({diag['last_game_summary']}) jsOk={diag['js_push_ok']} jsErr={diag['js_push_err']}",
+                    )
 
             time.sleep(0.08)
 
