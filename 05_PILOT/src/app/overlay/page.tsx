@@ -32,7 +32,7 @@ import {
   type LiveEventLike,
 } from "@/lib/hudOverlayMetrics";
 import type { DraftAdviceResult } from "@/lib/draftAdvisor";
-import EnemyTeamSpellTrackerCard from "./_overlay/EnemyTeamSpellTrackerCard";
+import RightCompactDockHud from "./_overlay/RightCompactDockHud";
 import MinimalFocusHud from "./_overlay/MinimalFocusHud";
 import HudCustomizePanel from "./_overlay/HudCustomizePanel";
 import DraftAdvisorHud, { type LiveChampSelectPayload } from "./_overlay/DraftAdvisorHud";
@@ -152,6 +152,7 @@ export default function OverlayPage() {
   const [postgameSyncMsg, setPostgameSyncMsg] = useState<string | null>(null);
   const [isNativeMode, setIsNativeMode] = useState<boolean>(false);
   const [focusMode, setFocusMode] = useState<boolean>(false);
+  const [tabHeld, setTabHeld] = useState<boolean>(false);
   const [nativeInteractive, setNativeInteractive] = useState<boolean>(false);
   const [hudPrefs, setHudPrefs] = useState<OverlayHudPrefs>(DEFAULT_OVERLAY_HUD_PREFS);
   const [showSettingsPopover, setShowSettingsPopover] = useState<boolean>(false);
@@ -384,6 +385,9 @@ export default function OverlayPage() {
       };
       (window as any).__SOVEREIGN_TOGGLE_FOCUS_MODE__ = () => {
         if (mounted) setFocusMode((prev) => !prev);
+      };
+      (window as any).__SOVEREIGN_SET_TAB_HELD__ = (held: boolean) => {
+        if (mounted) setTabHeld(Boolean(held));
       };
       (window as any).__SOVEREIGN_RECEIVE_CHAMP_SELECT__ = (csPayload: any) => {
         if (!mounted) return;
@@ -873,14 +877,16 @@ export default function OverlayPage() {
     myTeam: myTeamCommon,
   });
 
-  // Sovereign HUD v3.0 引き算UI（F1周辺視野 / WeakAuras短バッジ / LCKコンテクスト展開）
-  // ?native=1 時はデフォルトON、[F10]キーまたはボタンでフル表示と相互切替
-  if (focusMode && me && typeof data.gameTimeSec === 'number') {
-    const missionLine = buildOverlayMissionLine({
-      pinnedCard: pinnedMissionCard,
-      missionActionRule: missionLedger?.mission?.action_rule ?? null,
-      nextRule,
-    });
+  // Sovereign HUD v3.0 ハイブリッド（パターンB×C）:
+  // - 普段の戦闘中 (focusMode && !tabHeld): 上端の極細1行バーだけ（左右・中央100%クリア）
+  // - Tabキー押下中 または F10常時展開 (!focusMode || tabHeld): ミニマップ真上の右端コンパクト1列ドック
+  const missionLineCommon = buildOverlayMissionLine({
+    pinnedCard: pinnedMissionCard,
+    missionActionRule: missionLedger?.mission?.action_rule ?? null,
+    nextRule,
+  });
+
+  if (focusMode && !tabHeld && me && typeof data.gameTimeSec === 'number') {
     return (
       <>
         <MinimalFocusHud
@@ -905,7 +911,7 @@ export default function OverlayPage() {
           hudScale={hudScale}
           isStaleInGame={isStaleInGame}
           staleSec={Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}
-          missionLine={missionLine}
+          missionLine={missionLineCommon}
           benchmark={coachBridge?.benchmark}
           topWeaknesses={coachBridge?.topWeaknesses}
           recentMistakeFocus={coachBridge?.recentMistakeFocus}
@@ -931,719 +937,49 @@ export default function OverlayPage() {
     );
   }
 
+  const enemySpellRows = (data.allPlayers || [])
+    .filter((p) => (myTeamCommon ? p.team !== myTeamCommon : false))
+    .map((p) => ({ championName: p.championName, position: p.position }));
+
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
-      {/* サイズボタンはこの全体を拡大・縮小する */}
-      <div
-        className="absolute inset-0 p-4 transition-transform duration-200"
-        style={{ transform: `scale(${hudScale})`, transformOrigin: 'center center' }}
-      >
-      {/* 画面上部: リアルタイムタクティカルバー（Hextech Slate & Glass HUD） */}
-      <div className="mx-auto flex flex-col items-center">
-        {/* SPEC 68 #151: 接続断時は直前の試合中表示を残したまま更新停止を明示する */}
-        {isStaleInGame && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-rose-500/60 bg-rose-950/90 px-4 py-1.5 text-[11px] font-black text-rose-100 shadow-[0_4px_20px_rgba(244,63,94,0.35)] backdrop-blur-md pointer-events-auto"
-          >
-            <span className="relative flex h-2 w-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-            </span>
-            <span>
-              更新停止{Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}秒前（接続が切れています）
-              <span className="font-bold text-rose-200">
-                {' '}— 直前の表示を保持中です。再接続すると自動で更新に戻ります
-              </span>
-            </span>
-          </div>
-        )}
-        <div className="flex w-fit items-center gap-4 rounded-full border border-cyan-500/30 bg-slate-950/80 px-5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/20 backdrop-blur-md">
-          {/* チャンピオン & レベル */}
-          {me && (
-            <div className="flex items-center gap-2.5 border-r border-cyan-500/20 pr-4">
-              <div className="relative">
-                <Image
-                  src={getChampIcon(me.championName)}
-                  alt={me.championName}
-                  width={36}
-                  height={36}
-                  className="h-8 w-8 rounded-full border border-cyan-400/40 shadow-sm object-cover"
-                />
-                <span className="absolute -bottom-1 -right-1 rounded-full bg-cyan-600 px-1 text-[9px] font-black text-white shadow ring-1 ring-black/80">
-                  {me.level}
-                </span>
-              </div>
-              <div>
-                <div className="text-xs font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{me.championName}</div>
-                <div className="text-[10px] font-mono font-bold text-slate-300">
-                  <span className="text-emerald-400 font-black">{me.kills}</span> / <span className="text-slate-400">{me.deaths}</span> / <span className="text-cyan-400 font-black">{me.assists}</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 試合時間 */}
-          <div className="flex items-center gap-1.5 border-r border-cyan-500/20 pr-4 text-xs font-mono font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-            <Clock className="h-3.5 w-3.5 text-cyan-400" />
-            <span className="tracking-wider">{formatTime(data.gameTimeSec)}</span>
-          </div>
-
-          {/* リアルタイムパフォーマンス4指標（CS/分・ゴールド/分・キル関与率・毎分視界スコア） */}
-          {me && (
-            <div className="flex items-center gap-3 border-r border-cyan-500/20 pr-4 text-xs font-mono tabular-nums">
-              <div>
-                <div className="text-[9px] font-bold text-slate-300">CS / 分</div>
-                <div className="text-sm font-black text-emerald-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {csPerMin} <span className="text-[10px] text-slate-300 font-bold">({me.cs})</span>
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] font-bold text-slate-300">G / 分</div>
-                <div className="text-sm font-black text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {goldPerMinCommon}
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] font-bold text-slate-300">キル関与</div>
-                <div className="text-sm font-black text-sky-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {kpPercentCommon}%
-                </div>
-              </div>
-              <div>
-                <div className="text-[9px] font-bold text-slate-300">視界 / 分</div>
-                <div className="text-sm font-black text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {data.gameTimeSec && data.gameTimeSec > 60
-                    ? (me.wardScore / (data.gameTimeSec / 60)).toFixed(2)
-                    : '0.00'}
-                </div>
-              </div>
-              {scoreboardGoldDiff.hasData && (
-                <div>
-                  <div className="text-[9px] font-bold text-slate-300">チームG差</div>
-                  <div className={`text-sm font-black drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
-                    scoreboardGoldDiff.teamGoldDiff >= 0 ? "text-emerald-400" : "text-rose-400"
-                  }`}>
-                    {scoreboardGoldDiff.teamGoldDiff >= 0 ? "+" : ""}
-                    {Math.abs(scoreboardGoldDiff.teamGoldDiff) >= 1000
-                      ? `${(scoreboardGoldDiff.teamGoldDiff / 1000).toFixed(1)}k`
-                      : scoreboardGoldDiff.teamGoldDiff}G
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 所持ゴールド ＆ 1コア目まで */}
-          {me && (
-            <div className="flex items-center gap-2 text-xs font-mono font-black text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-              <Coins className="h-4 w-4 text-amber-400" />
-              <span className="text-sm tracking-wide">{me.currentGold.toLocaleString()} G</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900/80 border border-amber-500/40 text-amber-200">
-                1コア目まで {Math.max(0, 3100 - me.currentGold).toLocaleString()}G
-              </span>
-            </div>
-          )}
-
-          {/* 今日の1行ミッション（データがない場合は非表示） */}
-          {(() => {
-            const line = buildOverlayMissionLine({
-              pinnedCard: pinnedMissionCard,
-              missionActionRule: missionLedger?.mission?.action_rule ?? null,
-              nextRule,
-            });
-            if (!line) return null;
-            return (
-              <div
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px] font-bold max-w-xs truncate"
-                title={line}
-              >
-                <Target className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">{line}</span>
-              </div>
-            );
-          })()}
-
-          {/* 位置・サイズ調整（親が pointer-events-none のため、ここだけ押せるようにする） */}
-          <div className="flex items-center gap-1 pl-2 border-l border-cyan-500/20 text-[10px] font-bold pointer-events-auto">
-            <button
-              type="button"
-              onClick={changeHudPosition}
-              className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
-              title="対面パネルの表示位置を切り替え（右上→左上→左下→右下）。この端末のブラウザに保存されます"
-            >
-              位置:{hudPosition === 'top-right' ? '右上' : hudPosition === 'top-left' ? '左上' : hudPosition === 'bottom-left' ? '左下' : '右下'}
-            </button>
-            <button
-              type="button"
-              onClick={changeHudScale}
-              className="px-1.5 py-0.5 rounded bg-slate-900/80 text-slate-200 border border-slate-700 hover:border-cyan-400 cursor-pointer"
-              title="HUD全体の大きさを切り替え（中→大→小）。この端末のブラウザに保存されます"
-            >
-              大きさ:{hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSettingsPopover((v) => !v)}
-              aria-expanded={showSettingsPopover}
-              aria-label="HUD表示項目のカスタマイズを開く"
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border cursor-pointer transition ${
-                showSettingsPopover
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/70'
-                  : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:border-cyan-400'
-              }`}
-              title="表示項目のON/OFF設定（F9でクリック操作ONにして変更）"
-            >
-              <Settings className="h-3 w-3" />
-              設定
-            </button>
-            <button
-              type="button"
-              onClick={() => setFocusMode(true)}
-              className="px-1.5 py-0.5 rounded bg-cyan-950/90 text-cyan-200 border border-cyan-500/40 hover:border-cyan-300 cursor-pointer"
-              title="F1/WeakAuras/LCK式の極細フォーカスUIへ切り替え [F10]"
-            >
-              極細 [F10]
-            </button>
-          </div>
-        </div>
-
-        {/* 🎯 試合後・試合前から引き継いだ次戦ルール（HUD常時表示） */}
-        {hudPrefs.showFullNextRule && nextRule && (
-          <div className="mt-1.5 flex w-fit max-w-xl items-center gap-2 rounded-full border border-emerald-500/35 bg-slate-950/85 px-3.5 py-1 shadow-[0_4px_16px_rgba(16,185,129,0.18)] backdrop-blur-md pointer-events-auto">
-            <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
-              🎯 次戦ルール
-            </span>
-            <span className="text-[11px] font-bold text-white truncate" title={nextRule.actionRule}>
-              {nextRule.title}: {nextRule.actionRule}
-            </span>
-          </div>
-        )}
-
-        {/* 🧠 HUD リアルタイム戦況インサイトバッジ */}
-        {hudPrefs.showFullTacticalInsight && tacticalInsight && (
-          <div className="mt-2 flex w-fit items-center gap-2 rounded-full border border-amber-500/30 bg-slate-950/85 px-4 py-1 shadow-[0_4px_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/20 backdrop-blur-md animate-fade-in pointer-events-auto">
-            <span className="flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-              <Sparkles className="h-2.5 w-2.5 text-amber-400" />
-              戦況ヒント
-            </span>
-            <span className="text-[11px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-              {tacticalInsight.title}
-            </span>
-            <span className="text-[10px] text-slate-300 max-w-sm truncate hidden sm:inline">
-              — {tacticalInsight.hint}
-            </span>
-          </div>
-        )}
-
-        {/* 🎯 試合中ミッション & リアルタイムペース（v3.0: 等幅数字・目標ランク比較・悪癖Top3・Zar.gg買い物・Blitz視界） */}
-        {hudPrefs.showFullCoachMetrics && data.activePlayer && typeof data.gameTimeSec === 'number' && data.gameTimeSec > 0 && (() => {
-          const mins = Math.max(1, data.gameTimeSec / 60);
-          const curCs = data.activePlayer.cs / mins;
-          const curVis = data.activePlayer.wardScore / mins;
-          const bench = coachBridge?.benchmark;
-          const csDiff = bench?.csPerMin != null ? Number((curCs - bench.csPerMin).toFixed(1)) : null;
-          const visDiff = bench?.visionPerMin != null ? Number((curVis - bench.visionPerMin).toFixed(2)) : null;
-          const myPlayerRow = (data.allPlayers || []).find(
-            (p) => p.championName === data.activePlayer?.championName,
-          );
-          const shopAndVision = evaluateOverlayShopAndVision({
-            gameTimeSec: data.gameTimeSec,
-            level: data.activePlayer.level || 1,
-            currentGold: data.activePlayer.currentGold || 0,
-            isDead: Boolean(myPlayerRow?.isDead),
-            isJungle: String(myPlayerRow?.position || '').toUpperCase() === 'JUNGLE',
-            items: myPlayerRow?.items || [],
-            lastVisionChangeSec: lastVisionChangeSecRef.current,
-          });
-          return (
-            <div className="mt-1.5 flex flex-col items-center gap-1">
-              <div className="flex w-fit flex-wrap items-center gap-2 rounded-full border border-cyan-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto tabular-nums">
-                {bench && (
-                  <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">
-                    {bench.tier}比
-                  </span>
-                )}
-                <span className={`font-mono font-bold ${csDiff == null ? 'text-cyan-300' : csDiff >= 0 ? 'text-emerald-300' : csDiff >= -0.6 ? 'text-amber-300' : 'text-rose-300'}`}>
-                  CS/分 {curCs.toFixed(1)}{csDiff != null ? ` (${csDiff >= 0 ? '+' : ''}${csDiff.toFixed(1)})` : ''}
-                </span>
-                <span className="text-slate-600">|</span>
-                <span className="font-mono font-bold text-rose-300">
-                  デス {data.activePlayer.deaths}{bench?.deaths != null ? `/${bench.deaths.toFixed(1)}` : ''}
-                </span>
-                <span className="text-slate-600">|</span>
-                <span className={`font-mono font-bold ${visDiff == null ? 'text-teal-300' : visDiff >= 0 ? 'text-emerald-300' : visDiff >= -0.15 ? 'text-amber-300' : 'text-rose-300'}`}>
-                  視界/分 {curVis.toFixed(2)}{visDiff != null ? ` (${visDiff >= 0 ? '+' : ''}${visDiff.toFixed(2)})` : ''}
-                </span>
-                {nextRule && (
-                  <>
-                    <span className="text-slate-600">|</span>
-                    <span className="flex items-center gap-1 font-bold text-amber-300 truncate max-w-xs" title={nextRule.actionRule}>
-                      <Target className="h-3 w-3 shrink-0" />
-                      {nextRule.title}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {/* 自分の悪癖Top3 ＆ あなたの対面メモ（Lucide SVG統一） */}
-              {((coachBridge?.topWeaknesses && coachBridge.topWeaknesses.length > 0) || (coachBridge?.matchupNotes && coachBridge.matchupNotes.length > 0)) && (
-                <div className="flex w-fit max-w-2xl flex-wrap items-center gap-2 rounded-full border border-rose-500/30 bg-slate-950/85 px-3.5 py-1 text-[10px] text-slate-200 backdrop-blur-md pointer-events-auto">
-                  {coachBridge?.topWeaknesses && coachBridge.topWeaknesses.length > 0 && (
-                    <span className="flex items-center gap-1 font-bold text-rose-300">
-                      <AlertTriangle className="h-3 w-3 shrink-0 text-rose-400" />
-                      悪癖Top3: {coachBridge.topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(' / ')}
-                    </span>
-                  )}
-                  {coachBridge?.matchupNotes && coachBridge.matchupNotes.length > 0 && (
-                    <>
-                      <span className="text-slate-600">|</span>
-                      <span className="font-bold text-amber-200 truncate max-w-xs" title={coachBridge.matchupNotes[0]}>
-                        メモ: {coachBridge.matchupNotes[0]}
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Zar.gg式 リコール/デス中買い物ガイド ＆ Blitz式 視界/トリンケット警告 */}
-              {(shopAndVision.showShopGuide || shopAndVision.visionStaleAlert) && (
-                <div className="flex w-fit flex-wrap items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-950/85 px-3.5 py-1 text-[10px] font-bold text-emerald-100 backdrop-blur-md pointer-events-auto shadow-lg">
-                  {shopAndVision.showShopGuide && (
-                    <span className="flex items-center gap-1 text-emerald-300">
-                      <ShoppingBag className="h-3 w-3 shrink-0" />
-                      {shopAndVision.controlWardMissing
-                        ? 'ピンクワード(75G)買い忘れ注意'
-                        : shopAndVision.trinketSwapHint || `所持 ${data.activePlayer.currentGold}G（買い物検討）`}
-                    </span>
-                  )}
-                  {shopAndVision.showShopGuide && shopAndVision.trinketSwapHint && shopAndVision.controlWardMissing && (
-                    <>
-                      <span className="text-emerald-700">|</span>
-                      <span className="text-cyan-200">{shopAndVision.trinketSwapHint}</span>
-                    </>
-                  )}
-                  {shopAndVision.visionStaleAlert && (
-                    <>
-                      {shopAndVision.showShopGuide && <span className="text-emerald-700">|</span>}
-                      <span className="flex items-center gap-1 text-amber-300">
-                        <Eye className="h-3 w-3 shrink-0" />
-                        {shopAndVision.visionStaleAlert}
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* 案C: 試合開始90秒限定スカウタータグ */}
-              {data.gameTimeSec <= 90 && coachBridge?.scouterTags && coachBridge.scouterTags.length > 0 && (
-                <div className="flex w-fit flex-wrap items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-950/80 px-3 py-1 text-[10px] font-bold text-purple-100 backdrop-blur-md pointer-events-auto">
-                  <span className="text-purple-300">開幕スカウター:</span>
-                  {coachBridge.scouterTags.map((t, idx) => (
-                    <span
-                      key={idx}
-                      className={`px-2 py-0.5 rounded-full border ${
-                        t.tone === 'positive'
-                          ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
-                          : t.tone === 'warning'
-                          ? 'bg-rose-950/80 border-rose-500/40 text-rose-200'
-                          : 'bg-slate-900/80 border-slate-600 text-slate-200'
-                      }`}
-                    >
-                      {t.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* 画面左上: コンパクト統合（レーン主導権 ＆ スコアボードG差 1枚表） */}
-      {hudPrefs.showFullLanePrio && prioReport && (
-        <div className={`absolute top-4 ${prioPanelSideClass} pointer-events-auto w-52`}>
-          <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/80 p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-1.5 tabular-nums">
-            <div className="flex items-center justify-between border-b border-cyan-500/20 pb-1 text-[10px] font-black">
-              <span className="flex items-center gap-1 text-cyan-300">
-                <Compass className="h-3 w-3 text-cyan-400" /> 主導権 & G差
-              </span>
-              {scoreboardGoldDiff.hasData && (
-                <span className={`font-mono ${scoreboardGoldDiff.teamGoldDiff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                  計 {scoreboardGoldDiff.teamGoldDiff >= 0 ? '+' : ''}
-                  {Math.abs(scoreboardGoldDiff.teamGoldDiff) >= 1000
-                    ? `${(scoreboardGoldDiff.teamGoldDiff / 1000).toFixed(1)}k`
-                    : scoreboardGoldDiff.teamGoldDiff}G
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-0.5">
-              {(['TOP', 'JUNGLE', 'MID', 'BOT', 'SUP'] as const).map((roleKey) => {
-                const label = roleKey === 'JUNGLE' ? 'JG' : roleKey;
-                const prioRow = prioReport.lanes.find((l) => l.lane === roleKey);
-                const goldRow = scoreboardGoldDiff.laneGoldDiffs.find((g) => g.lane === roleKey);
-                if (!prioRow && !goldRow) return null;
-
-                const dotClass =
-                  prioRow?.prio === 'ally_prio'
-                    ? 'bg-emerald-400'
-                    : prioRow?.prio === 'enemy_prio'
-                    ? 'bg-rose-400'
-                    : 'bg-slate-500';
-
-                return (
-                  <div
-                    key={roleKey}
-                    className="flex items-center justify-between gap-1 rounded-lg bg-slate-900/55 px-1.5 py-0.5 text-[10px] font-mono"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
-                      <span className="w-6 font-black text-slate-400 shrink-0">{label}</span>
-                      {prioRow && (
-                        <span className={`text-[9px] font-bold ${prioRow.csDiff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                          {prioRow.csDiff >= 0 ? `+${prioRow.csDiff}` : prioRow.csDiff}cs
-                        </span>
-                      )}
-                      {prioRow?.spike && (
-                        <Zap className="h-2.5 w-2.5 text-amber-400 shrink-0" />
-                      )}
-                    </div>
-                    {goldRow ? (
-                      <span className={`font-black text-[10px] shrink-0 ${goldRow.goldDiff > 0 ? 'text-emerald-300' : goldRow.goldDiff < 0 ? 'text-rose-300' : 'text-slate-400'}`}>
-                        {goldRow.goldDiff >= 0 ? '+' : ''}
-                        {Math.abs(goldRow.goldDiff) >= 1000
-                          ? `${(goldRow.goldDiff / 1000).toFixed(1)}k`
-                          : goldRow.goldDiff}G
-                      </span>
-                    ) : (
-                      <span className="text-[9px] text-slate-500">--</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="rounded-lg bg-cyan-950/35 border border-cyan-500/20 px-2 py-1 text-[9px] text-cyan-200 leading-snug truncate" title={prioReport.overallAdvice}>
-              🧭 {prioReport.overallAdvice}
-            </div>
-          </div>
-        </div>
+    <>
+      {me && (
+        <RightCompactDockHud
+          gameTimeSec={data.gameTimeSec ?? 0}
+          championName={me.championName}
+          level={me.level}
+          kills={me.kills}
+          deaths={me.deaths}
+          assists={me.assists}
+          cs={me.cs}
+          wardScore={me.wardScore}
+          currentGold={me.currentGold}
+          goldPerMin={goldPerMinCommon}
+          killParticipation={kpPercentCommon}
+          isDead={Boolean(myPlayerRowCommon?.isDead)}
+          isJungle={String(myPlayerRowCommon?.position || '').toUpperCase() === 'JUNGLE'}
+          items={myPlayerRowCommon?.items || []}
+          lastVisionChangeSec={lastVisionChangeSecRef.current}
+          hudPosition={hudPosition}
+          hudScale={hudScale}
+          isStaleInGame={isStaleInGame}
+          staleSec={Math.max(0, Math.floor((nowMs - lastUpdated) / 1000))}
+          dragonCd={dragonCdCommon}
+          baronCd={baronCdCommon}
+          baronBuff={baronBuffCommon}
+          elderBuff={elderBuffCommon}
+          prioReport={prioReport}
+          scoreboardGoldDiff={scoreboardGoldDiff}
+          enemies={enemySpellRows}
+          missionLine={missionLineCommon}
+          nativeInteractive={nativeInteractive}
+          prefs={hudPrefs}
+          settingsOpen={showSettingsPopover}
+          onChangePosition={changeHudPosition}
+          onOpenSettings={() => setShowSettingsPopover((v) => !v)}
+          onSwitchFocusMode={() => setFocusMode(true)}
+        />
       )}
-
-      {/* 右スタック: ①オブジェクト＆バフ最上段 → ②敵5人フラッシュ → ③対面の傾向 */}
-      {(hudPrefs.showFullHabitRadar || hudPrefs.showFullObjTimers || hudPrefs.showFullEnemyJgTracker) && (
-      <div className={`absolute ${habitPanelCornerClass} space-y-2 pointer-events-auto`}>
-        {/* ① 最上段: オブジェクト湧き ＆ バロン/エルダーバフ残時間 */}
-        {hudPrefs.showFullObjTimers && !compact && data.inGame && (() => {
-          const allEvents = data.events ?? data.recentEvents;
-          const dragonCd = computeObjectiveCountdown({
-            type: 'dragon',
-            gameTimeSec: data.gameTimeSec,
-            events: allEvents,
-          });
-          const baronCd = computeObjectiveCountdown({
-            type: 'baron',
-            gameTimeSec: data.gameTimeSec,
-            events: allEvents,
-          });
-          return (
-            <div className="rounded-2xl border border-amber-500/35 bg-slate-950/85 p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)] ring-1 ring-amber-500/15 backdrop-blur-md w-56 space-y-1.5 tabular-nums">
-              <div className="grid grid-cols-2 gap-1.5">
-                <div className="rounded-lg bg-slate-900/80 border border-amber-500/30 px-2 py-1.5 flex flex-col">
-                  <span className="text-[9px] text-amber-200/80 font-bold">
-                    {dragonCd.isElder ? '🔥 エルダー' : '🐉 ドラゴン'}
-                  </span>
-                  <span className={`font-mono text-xs font-black ${dragonCd.status === 'ready' ? 'text-amber-300' : 'text-slate-500'}`}>
-                    {dragonCd.label}
-                  </span>
-                </div>
-                <div className="rounded-lg bg-slate-900/80 border border-purple-500/30 px-2 py-1.5 flex flex-col">
-                  <span className="text-[9px] text-purple-200/80 font-bold">👾 バロン</span>
-                  <span className={`font-mono text-xs font-black ${baronCd.status === 'ready' ? 'text-purple-300' : 'text-slate-500'}`}>
-                    {baronCd.label}
-                  </span>
-                </div>
-              </div>
-              {baronBuffCommon && (
-                <div className="rounded-lg bg-purple-950/75 border border-purple-400/60 px-2 py-1 space-y-1">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-purple-200 font-black">
-                      🟣 {baronBuffCommon.owner === 'ally' ? '味方' : baronBuffCommon.owner === 'enemy' ? '敵' : ''}バロン残り
-                    </span>
-                    <span className="font-mono font-black text-purple-100">{baronBuffCommon.label}</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-purple-400 transition-all duration-500" style={{ width: `${baronBuffCommon.percent}%` }} />
-                  </div>
-                </div>
-              )}
-              {elderBuffCommon && (
-                <div className="rounded-lg bg-amber-950/75 border border-amber-400/60 px-2 py-1 space-y-1">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-amber-200 font-black">
-                      🔥 {elderBuffCommon.owner === 'ally' ? '味方' : elderBuffCommon.owner === 'enemy' ? '敵' : ''}エルダー残り
-                    </span>
-                    <span className="font-mono font-black text-amber-100">{elderBuffCommon.label}</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${elderBuffCommon.percent}%` }} />
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {/* ② 2段目: 敵5人フラッシュ手動タイマー（F9でクリック操作） */}
-        {hudPrefs.showFullEnemyJgTracker && !compact && (() => {
-          const enemyRows = (data.allPlayers || [])
-            .filter((p) => (myTeamCommon ? p.team !== myTeamCommon : false))
-            .map((p) => ({ championName: p.championName, position: p.position }));
-          return (
-            <EnemyTeamSpellTrackerCard
-              inGame={data.inGame}
-              gameTimeSec={data.gameTimeSec ?? 0}
-              enemies={enemyRows}
-              interactiveHint={nativeInteractive}
-            />
-          );
-        })()}
-
-        {/* ③ 最下段: 対面の傾向 (Habit Radar) — 実測なし時はスリム1行表示 */}
-        {hudPrefs.showFullHabitRadar && (compact ? (
-          /* 🚀 コンパクト・ミニモード（極小ピル型常駐表示） */
-          <div
-            onClick={() => setCompact(false)}
-            className="cursor-pointer group rounded-full border border-cyan-500/30 bg-slate-950/80 px-3 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/20 backdrop-blur-md flex items-center gap-2 hover:border-cyan-400 transition"
-            title="クリックまたは [M] キーで詳細展開"
-          >
-            <span className="flex items-center gap-1 text-[11px] font-black text-cyan-300">
-              <Eye className="h-3.5 w-3.5 text-cyan-400" />
-              {enemy ? `vs ${enemy.championName}` : '対面癖'}
-            </span>
-
-            {/* 最優先の直近カウントダウン */}
-            {data.gameTimeSec !== undefined && data.gameTimeSec < 600 ? (
-              habit.status === 'ready' && habit.radar.earlyWard.averageTimeSec > data.gameTimeSec ? (
-                <span className="font-mono text-[10px] font-black text-teal-300 bg-teal-950/80 px-2 py-0.5 rounded-full border border-teal-500/40">
-                  👁️ {formatTime(habit.radar.earlyWard.averageTimeSec - data.gameTimeSec)}
-                </span>
-              ) : habit.status === 'ready' && habit.radar.firstRecall.averageTimeSec > data.gameTimeSec ? (
-                <span className="font-mono text-[10px] font-black text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded-full border border-amber-500/40">
-                  🛒 {formatTime(habit.radar.firstRecall.averageTimeSec - data.gameTimeSec)}
-                </span>
-              ) : data.gameTimeSec < 165 ? (
-                <span className="font-mono text-[10px] font-black text-teal-300 bg-teal-950/80 px-2 py-0.5 rounded-full border border-teal-500/40">
-                  🛡️ {formatTime(165 - data.gameTimeSec)}
-                </span>
-              ) : data.gameTimeSec < 300 ? (
-                <span className="font-mono text-[10px] font-black text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded-full border border-amber-500/40">
-                  🛒 {formatTime(300 - data.gameTimeSec)}
-                </span>
-              ) : (
-                <span className="text-[10px] font-bold text-indigo-300">⚔️ Lv6</span>
-              )
-            ) : (
-              <span className="font-mono text-[10px] font-bold text-teal-300">👁️ {me?.wardScore || 0}pt</span>
-            )}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setCompact(false);
-              }}
-              className="text-slate-400 group-hover:text-white p-0.5 cursor-pointer"
-              title="詳細を展開 [M]"
-            >
-              <Maximize2 className="h-3 w-3" />
-            </button>
-          </div>
-        ) : (
-          /* 通常モード（詳細パネル: Hextech Slate & Glass HUD） */
-          <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md w-64 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-200 border-b border-cyan-500/20 pb-1.5">
-              <span className="flex items-center gap-1.5 text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                <Eye className="h-3.5 w-3.5 text-cyan-400" /> 対面の傾向
-              </span>
-              <div className="flex items-center gap-1.5">
-                {enemy && (
-                  <span className="text-[10px] font-mono text-slate-300 font-bold">
-                    vs {enemy.championName}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setCompact(true)}
-                  className="text-slate-400 hover:text-white p-0.5 rounded hover:bg-white/10 transition cursor-pointer"
-                  title="ミニモードに最小化 [M]（保存されず、画面を開き直すと通常表示に戻ります）"
-                >
-                  <Minimize2 className="h-3 w-3" />
-                </button>
-              </div>
-            </div>
-
-            {/* リアルタイムカウントダウン ＆ プログレスバー */}
-            {data.gameTimeSec !== undefined && data.gameTimeSec < 600 ? (
-              habit.status === 'ready' ? (
-                <div className="space-y-2">
-                  {/* 1. 初手ワード */}
-                  {habit.radar.earlyWard.placementRate > 0 && habit.radar.earlyWard.averageTimeSec > 0 && (
-                    <div className="rounded-xl bg-slate-900/60 border border-teal-500/30 p-2 space-y-1.5">
-                      <div className="flex justify-between items-center text-[11px]">
-                        <span className="text-teal-200 font-bold flex items-center gap-1">
-                          <span>👁️</span> 初手ワード
-                        </span>
-                        <span className="font-mono font-black text-teal-300">
-                          {data.gameTimeSec < habit.radar.earlyWard.averageTimeSec
-                            ? `あと ${formatTime(habit.radar.earlyWard.averageTimeSec - data.gameTimeSec)}`
-                            : `通過 (${habit.radar.earlyWard.averageTimeFormatted})`}
-                        </span>
-                      </div>
-                      {/* プログレスバー */}
-                      {data.gameTimeSec < habit.radar.earlyWard.averageTimeSec && (
-                        <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-teal-500 to-cyan-400 transition-all duration-1000"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, (data.gameTimeSec / habit.radar.earlyWard.averageTimeSec) * 100))}%`,
-                            }}
-                          />
-                        </div>
-                      )}
-                      <div className="text-[10px] text-slate-300 flex justify-between">
-                        <span>場所: {habit.radar.earlyWard.dominantArea}</span>
-                        <span className="font-mono text-teal-400 font-bold">{Math.round(habit.radar.earlyWard.placementRate * 100)}%</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* 2. 1stリコール */}
-                  {habit.radar.firstRecall.averageTimeSec > 0 && (
-                    <div className="rounded-xl bg-slate-900/60 border border-amber-500/30 p-2 space-y-1.5">
-                      <div className="flex justify-between items-center text-[11px]">
-                        <span className="text-amber-200 font-bold flex items-center gap-1">
-                          <span>🛒</span> 1stリコール
-                        </span>
-                        <span className="font-mono font-black text-amber-300">
-                          {data.gameTimeSec < habit.radar.firstRecall.averageTimeSec
-                            ? `あと ${formatTime(habit.radar.firstRecall.averageTimeSec - data.gameTimeSec)}`
-                            : '帰還目安通過'}
-                        </span>
-                      </div>
-                      {/* プログレスバー */}
-                      {data.gameTimeSec < habit.radar.firstRecall.averageTimeSec && (
-                        <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-1000"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, (data.gameTimeSec / habit.radar.firstRecall.averageTimeSec) * 100))}%`,
-                            }}
-                          />
-                        </div>
-                      )}
-                      <div className="text-[10px] text-slate-300 flex justify-between">
-                        <span>平均帰還 Lv</span>
-                        <span className="font-mono text-amber-400 font-bold">Lv{habit.radar.firstRecall.averageLevel}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="text-[9px] text-slate-400 text-right font-mono">
-                    直近{habit.radar.sampleGames}試合実測 ({habit.radar.analyzedChampion})
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {habit.status === 'loading' ? (
-                    <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                      <span className="animate-spin h-3 w-3 border border-cyan-400 border-t-transparent rounded-full" />
-                      対面データを集計中…
-                    </div>
-                  ) : (
-                    <>
-                      {/* 定石フォールバックタイマー */}
-                      {data.gameTimeSec < 165 ? (
-                        <div className="rounded-xl bg-slate-900/60 border border-teal-500/30 p-2 space-y-1.5">
-                          <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-teal-200 font-bold flex items-center gap-1">
-                              <span>🛡️</span> 定石川ワード
-                            </span>
-                            <span className="font-mono font-black text-teal-300">
-                              あと {formatTime(165 - data.gameTimeSec)}
-                            </span>
-                          </div>
-                          <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-teal-500 to-cyan-400 transition-all duration-1000"
-                              style={{ width: `${Math.min(100, Math.max(0, (data.gameTimeSec / 165) * 100))}%` }}
-                            />
-                          </div>
-                          <div className="text-[9px] text-slate-300">相手JG Lv3警戒（川・トライ視界）</div>
-                        </div>
-                      ) : data.gameTimeSec < 240 ? (
-                        <div className="rounded-xl bg-slate-900/60 border border-rose-500/30 p-2 space-y-1.5">
-                          <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-rose-200 font-bold flex items-center gap-1">
-                              <span>⚠️</span> JGガンク警戒帯
-                            </span>
-                            <span className="font-mono font-black text-rose-300">
-                              〜 {formatTime(240 - data.gameTimeSec)}
-                            </span>
-                          </div>
-                          <div className="text-[9px] text-slate-300">深追い厳禁・敵JG位置を注視</div>
-                        </div>
-                      ) : data.gameTimeSec < 300 ? (
-                        <div className="rounded-xl bg-slate-900/60 border border-amber-500/30 p-2 space-y-1.5">
-                          <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-amber-200 font-bold flex items-center gap-1">
-                              <span>🛒</span> 1stリコール目安
-                            </span>
-                            <span className="font-mono font-black text-amber-300">
-                              あと {formatTime(300 - data.gameTimeSec)}
-                            </span>
-                          </div>
-                          <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-1000"
-                              style={{ width: `${Math.min(100, Math.max(0, ((data.gameTimeSec - 240) / 60) * 100))}%` }}
-                            />
-                          </div>
-                          <div className="text-[9px] text-slate-300">キャノン押し切り後 1100G/1300G帰還</div>
-                        </div>
-                      ) : (
-                        <div className="rounded-xl bg-slate-900/60 border border-indigo-500/30 p-2 space-y-1">
-                          <div className="text-[11px] font-bold text-indigo-200 flex items-center gap-1">
-                            <span>⚔️</span> Lv6・ウルトスパイク帯
-                          </div>
-                          <div className="text-[9px] text-slate-300">装備更新とウルト習得に注意</div>
-                        </div>
-                      )}
-                      <div className="text-[9px] text-slate-400 text-right font-mono">
-                        定石タイマー
-                      </div>
-                    </>
-                  )}
-                </div>
-              )
-            ) : (
-              <div className="text-[11px] text-slate-300 space-y-1">
-                <div className="flex justify-between">
-                  <span>視界スコア:</span>
-                  <span className="font-mono text-teal-300 font-bold">{me?.wardScore || 0} pt</span>
-                </div>
-                <div className="text-[10px] text-slate-400">
-                  10分経過: オブジェクト・集団戦マクロ
-                </div>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-      )}
-      </div>
       {showSettingsPopover && (
         <HudCustomizePanel
           variant="popover"
@@ -1652,6 +988,6 @@ export default function OverlayPage() {
           onClose={() => setShowSettingsPopover(false)}
         />
       )}
-    </div>
+    </>
   );
 }

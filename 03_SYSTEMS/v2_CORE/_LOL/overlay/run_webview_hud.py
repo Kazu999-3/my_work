@@ -56,6 +56,7 @@ SWP_NOACTIVATE = 0x0010
 SWP_SHOWWINDOW = 0x0040
 SW_HIDE = 0
 SW_SHOWNOACTIVATE = 4
+VK_TAB = 0x09
 VK_F8 = 0x77
 VK_F9 = 0x78
 VK_F10 = 0x79
@@ -362,6 +363,7 @@ def main():
 
         live_client = LiveClient()
         lcu_client = LcuChampSelectClient()
+        prev_tab = False
         prev_f8 = False
         prev_f9 = False
         prev_f10 = False
@@ -380,10 +382,20 @@ def main():
 
         while state["running"]:
             now = time.time()
-            # グローバルホットキー監視 (F8: 表示切替 / F9: マウス貫通切替 / F10: 引き算⇔フル表示切替)
+            # グローバルホットキー監視 (Tab: 詳細ドック連動 / F8: 表示切替 / F9: マウス貫通 / F10: 極細⇔右端ドック切替)
+            tab_down = bool(user32.GetAsyncKeyState(VK_TAB) & 0x8000)
             f8_down = bool(user32.GetAsyncKeyState(VK_F8) & 0x8000)
             f9_down = bool(user32.GetAsyncKeyState(VK_F9) & 0x8000)
             f10_down = bool(user32.GetAsyncKeyState(VK_F10) & 0x8000)
+
+            if tab_down != prev_tab:
+                prev_tab = tab_down
+                if state["visible"]:
+                    try:
+                        held = "true" if tab_down else "false"
+                        win.evaluate_js(f"window.__SOVEREIGN_SET_TAB_HELD__ && window.__SOVEREIGN_SET_TAB_HELD__({held});")
+                    except Exception:
+                        pass
 
             if f8_down and not prev_f8 and (now - last_key_at["f8"] >= 0.35):
                 last_key_at["f8"] = now

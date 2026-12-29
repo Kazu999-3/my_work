@@ -16,6 +16,7 @@ interface EnemyTeamSpellTrackerCardProps {
   gameTimeSec: number;
   enemies: EnemySpellPlayer[];
   interactiveHint?: boolean;
+  embedded?: boolean;
 }
 
 const FLASH_CD_SEC = 300;
@@ -36,12 +37,12 @@ const ROLE_ORDER: Record<string, number> = {
 
 function shortRoleLabel(pos: string): string {
   const p = String(pos || "").toUpperCase();
-  if (p === "TOP") return "TOP";
-  if (p === "JUNGLE" || p === "JG") return "JG";
-  if (p === "MIDDLE" || p === "MID") return "MID";
-  if (p === "BOTTOM" || p === "BOT" || p === "ADC") return "BOT";
-  if (p === "UTILITY" || p === "SUPPORT" || p === "SUP") return "SUP";
-  return "---";
+  if (p === "TOP") return "T";
+  if (p === "JUNGLE" || p === "JG") return "J";
+  if (p === "MIDDLE" || p === "MID") return "M";
+  if (p === "BOTTOM" || p === "BOT" || p === "ADC") return "B";
+  if (p === "UTILITY" || p === "SUPPORT" || p === "SUP") return "S";
+  return "-";
 }
 
 export default function EnemyTeamSpellTrackerCard({
@@ -49,11 +50,10 @@ export default function EnemyTeamSpellTrackerCard({
   gameTimeSec,
   enemies,
   interactiveHint = false,
+  embedded = false,
 }: EnemyTeamSpellTrackerCardProps) {
-  // championName -> フラッシュ復活予定の gameTimeSec
   const [flashReadyAt, setFlashReadyAt] = useState<Record<string, number>>({});
 
-  // 試合終了時はタイマーを自動クリア
   useEffect(() => {
     if (!inGame) {
       setFlashReadyAt({});
@@ -82,22 +82,24 @@ export default function EnemyTeamSpellTrackerCard({
 
   const resetAll = () => setFlashReadyAt({});
 
-  return (
-    <div
-      className={`rounded-2xl border bg-slate-950/82 p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)] backdrop-blur-md w-56 space-y-1.5 tabular-nums ${
+  const wrapperClass = embedded
+    ? "space-y-1 tabular-nums"
+    : `rounded-2xl border bg-slate-950/82 p-2 shadow-[0_8px_28px_rgba(0,0,0,0.65)] backdrop-blur-md w-56 space-y-1 tabular-nums ${
         interactiveHint
           ? "border-amber-400/75 ring-1 ring-amber-400/40"
           : "border-cyan-500/25 ring-1 ring-cyan-500/15"
-      }`}
-    >
-      <div className="flex items-center justify-between border-b border-slate-800 pb-1">
-        <div className="flex items-center gap-1 text-[10px] font-black text-amber-300">
-          <Zap className="h-3 w-3 text-amber-400" />
-          <span>敵フラッシュ (5人)</span>
-        </div>
+      }`;
+
+  return (
+    <div className={wrapperClass}>
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1 text-[9px] font-black text-amber-300">
+          <Zap className="h-2.5 w-2.5 text-amber-400" />
+          敵フラッシュ (5人)
+        </span>
         <div className="flex items-center gap-1">
           <span
-            className={`rounded px-1 py-0.5 text-[8px] font-mono font-bold ${
+            className={`rounded px-1 py-0.2 text-[8px] font-mono font-bold ${
               interactiveHint
                 ? "bg-amber-500/25 text-amber-200 border border-amber-400/60"
                 : "bg-slate-900 text-slate-400 border border-slate-700"
@@ -116,49 +118,52 @@ export default function EnemyTeamSpellTrackerCard({
         </div>
       </div>
 
-      <div className="space-y-1">
-        {sortedEnemies.map((en) => {
+      {/* 横5列の超コンパクトアイコン並び（高さ1行分） */}
+      <div className="grid grid-cols-5 gap-1">
+        {sortedEnemies.slice(0, 5).map((en) => {
           const readyAt = flashReadyAt[en.championName];
           const remaining = typeof readyAt === "number" ? Math.max(0, Math.ceil(readyAt - gameTimeSec)) : 0;
           const onCd = remaining > 0;
           const almostUp = onCd && remaining <= 30;
 
           return (
-            <div
+            <button
               key={`${en.position}-${en.championName}`}
-              className="flex items-center justify-between gap-1.5 rounded-lg border border-slate-800/80 bg-slate-900/65 px-1.5 py-1"
+              type="button"
+              onClick={() => toggleFlash(en.championName)}
+              title={`${en.championName} (${en.position}) — ${onCd ? "クリックでリセット" : "クリックで300秒計測"}`}
+              className={`flex flex-col items-center gap-0.5 rounded-lg border p-1 transition cursor-pointer ${
+                almostUp
+                  ? "border-rose-400/80 bg-rose-950/85 animate-pulse"
+                  : onCd
+                  ? "border-amber-400/70 bg-amber-950/75"
+                  : "border-slate-800 bg-slate-900/75 hover:border-amber-400/70"
+              }`}
             >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-6 text-[9px] font-mono font-bold text-slate-400 shrink-0">
-                  {shortRoleLabel(en.position)}
-                </span>
+              <div className="relative">
                 <Image
                   src={getChampIcon(en.championName)}
                   alt={en.championName}
-                  width={20}
-                  height={20}
-                  className="h-5 w-5 rounded border border-slate-700 object-cover shrink-0"
+                  width={24}
+                  height={24}
+                  className={`h-6 w-6 rounded object-cover ${onCd ? "opacity-55 grayscale-[40%]" : ""}`}
                 />
-                <span className="text-[10px] font-bold text-slate-200 truncate">
-                  {en.championName}
+                <span className="absolute -top-1 -left-1 rounded bg-slate-950/90 px-0.5 text-[7px] font-mono font-black text-slate-300">
+                  {shortRoleLabel(en.position)}
                 </span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => toggleFlash(en.championName)}
-                title={onCd ? "クリックでリセット" : "クリックでフラッシュ300秒計測開始"}
-                className={`shrink-0 min-w-[54px] rounded-md border px-2 py-0.5 text-[10px] font-mono font-black transition cursor-pointer ${
+              <span
+                className={`text-[8px] font-mono font-black leading-none ${
                   almostUp
-                    ? "border-rose-400/80 bg-rose-950/90 text-rose-200 animate-pulse"
+                    ? "text-rose-200"
                     : onCd
-                    ? "border-amber-400/70 bg-amber-950/85 text-amber-200"
-                    : "border-emerald-500/40 bg-emerald-950/60 text-emerald-300 hover:border-amber-400 hover:text-amber-200"
+                    ? "text-amber-200"
+                    : "text-emerald-300"
                 }`}
               >
-                {onCd ? formatMmSs(remaining) : "F UP"}
-              </button>
-            </div>
+                {onCd ? formatMmSs(remaining) : "UP"}
+              </span>
+            </button>
           );
         })}
       </div>
