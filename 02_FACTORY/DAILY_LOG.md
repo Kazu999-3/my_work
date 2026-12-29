@@ -32,6 +32,18 @@
   2. ソート関数（`sortSecretMatchProposals` / `sortSecretMatchBatches`）を DB 依存処理から純粋関数として分離しておくと、同値分割・境界値テストを数ミリ秒で回せて回帰を防げる。
   3. 並び順を変えたときは UI 側にも「なぜ後ろにいるのか」を示す短いバッジ（`🎓 参加歴あり`）を添えると、管理画面での納得感と誤認防止につながる。
 
+### 🧠 【05_PILOT 試合後感想AI分割 ＆ 04_PORTAL 発表Embed整理】感想メモを4種ノウハウへ自動仕分け ＆ Discord重複Embed削除
+
+- **実施内容**:
+  1. **04_PORTAL 案1スリム化**: [`04_PORTAL/src/app/api/discord/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/discord/route.ts) から重複していた2枚目の紫Embed（`⚔️ 対戦データ`）を撤去し、1枚目メインカード末尾の2行要約（`✨ 試合前の注目ポイント`）のみへ集約（チャット肥大化を防止）。
+  2. **05_PILOT 試合後感想→AI自動分割＆ノウハウ吸収**:
+     - [`postgameJournalSplit.ts`](file:///d:/my_work/05_PILOT/src/lib/postgameJournalSplit.ts) / [`postgameJournalSplit.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/postgameJournalSplit.test.ts): 自由記述の感想を `matchup` / `champion` / `macro` / `next_rule` の4カテゴリへ分割・正規化する純粋ロジック＆テスト。
+     - [`/api/coach/journal-split`](file:///d:/my_work/05_PILOT/src/app/api/coach/journal-split/route.ts): `preview`（Gemini分割）＆ `save`（対面→`matchup_sentinel`追記、自チャンプ/マクロ→`personal_knowledge`即承認保存、次戦ルール→`pilot_next_match_rule`で次戦HUDへ連動）。
+     - [`PostGameJournalCard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameJournalCard.tsx) ＆ [`PostGameTab.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameTab.tsx): 試合後タブに自由記述→AI分割プレビュー（チェック・文言微修正可）→1クリック保存パネルを組み込み。
+- **検証結果**:
+  - `04_PORTAL`: `tsc` 0エラー / `npm test` **278/278** / `build` **59/59** / 混入 **0件**。
+  - `05_PILOT`: `tsc` 0エラー / `npm test` **406/406** / `build` **30/30**（Zero Egress 0MB）/ 混入 **0件**。
+
 ### 🚀 【Portal ＆ Pilot コア5機能一括強化】案1・3・4・5・6を実装・全テスト＆ビルド通過
 
 - **実施内容**:

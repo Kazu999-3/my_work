@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, AlertTriangle, TrendingUp, Eye } from 'lucide-r
 import PostGameDeepAnalyticsDashboard from './PostGameDeepAnalyticsDashboard';
 import CoachReviewPanel from './CoachReviewPanel';
 import MistakeClipsCard from './MistakeClipsCard';
+import PostGameJournalCard from './PostGameJournalCard';
 import MySoloQDashboard from './MySoloQDashboard';
 import MissionCard from './MissionCard';
 import LaneDiffCard from './LaneDiffCard';
@@ -308,6 +309,11 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
           <MistakeClipsCard
             summonerName={activeRiotId}
             onOpenDeepAnalytics={handleOpenDeepAnalytics}
+          />
+
+          {/* 📝 試合後の感想メモ → AI自動分割＆ノウハウ吸収 */}
+          <PostGameJournalCard
+            defaultChampion={knowledgeContext?.championId || ''}
           />
 
           {/* SPEC 67 (104): 読む順①②の後、③深掘りの前に置く補助情報（番号なし） */}

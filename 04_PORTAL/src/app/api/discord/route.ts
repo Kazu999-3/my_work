@@ -168,76 +168,40 @@ export async function POST(request: Request) {
     };
 
     // ⚔️ 因縁・ライバル対決 ＆ 黄金デュオ速報（Nemesis Clash）を算出
+    // チャット肥大化を防ぐため別Embedは増やさず、1枚目メインカードに最大2行の要約のみ添える（2026-12-29）
     try {
       const clashData = await calculateNemesisClash(teamBlue, teamRed);
-      const clashFields: any[] = [];
       const quickHighlights: string[] = [];
 
-      // 1. 注目因縁（Featured Clash）
+      // 1. 注目因縁（Featured Clash）または注目レーン直接対決
       if (clashData.featuredClash) {
         const fc = clashData.featuredClash;
-        const icon = '🔥';
-        const typeLabel = '好敵手ライバル対決';
         quickHighlights.push(
           `🔥 **注目対決**: \`${fc.bluePlayer}\` (${fc.blueWins}勝) 🆚 \`${fc.redPlayer}\` (${fc.redWins}勝) — ${fc.headline}`
         );
-        clashFields.push({
-          name: `${icon} 【${typeLabel}】${fc.bluePlayer} 🆚 ${fc.redPlayer}`,
-          value: `> **${fc.headline}**\n> ${fc.subtext}\n> （通算対戦: \`${fc.bluePlayer} ${fc.blueWins}勝\` 🆚 \`${fc.redWins}勝 ${fc.redPlayer}\`）`,
-          inline: false
-        });
-      }
-
-      // 2. レーン直接対決（3戦以上または勝ち越し）
-      const notableLaneClashes = (clashData.laneClashes || []).filter(c => c.games >= 2);
-      if (notableLaneClashes.length > 0) {
-        if (quickHighlights.length === 0) {
+      } else {
+        const notableLaneClashes = (clashData.laneClashes || []).filter(c => c.games >= 2);
+        if (notableLaneClashes.length > 0) {
           const topLane = notableLaneClashes[0];
           quickHighlights.push(
             `⚔️ **注目レーン[${topLane.role}]**: \`${topLane.bluePlayer}\` (${topLane.blueWins}勝) 🆚 \`${topLane.redPlayer}\` (${topLane.redWins}勝)`
           );
         }
-        const lines = notableLaneClashes.map(c => 
-          `・**[${c.role}]** \`${c.bluePlayer}\` (${c.blueWins}勝) 🆚 (${c.redWins}勝) \`${c.redPlayer}\` ➔ ${c.headline}`
-        );
-        clashFields.push({
-          name: "📍 レーン別 直接対決レコード",
-          value: lines.join('\n'),
-          inline: false
-        });
       }
 
-      // 3. チーム内の黄金デュオ
+      // 2. チーム内の黄金デュオ（最上位1組のみ）
       if (clashData.goldenDuos && clashData.goldenDuos.length > 0) {
         const topDuo = clashData.goldenDuos[0];
         quickHighlights.push(
           `🤝 **名コンビ**: ${topDuo.teamSide === 'BLUE' ? '🟦' : '🟥'} **${topDuo.player1}** ＆ **${topDuo.player2}**（${topDuo.label}）`
         );
-        const duoLines = clashData.goldenDuos.map(d => 
-          `・${d.teamSide === 'BLUE' ? '🟦' : '🟥'} **${d.player1}** ＆ **${d.player2}**: ${d.label}`
-        );
-        clashFields.push({
-          name: "🤝 注目の名コンビ・黄金デュオ",
-          value: duoLines.join('\n'),
-          inline: false
-        });
       }
 
-      // 1枚目のメインカード（本日のマッチアップ）にも2行要約を直接添え、スクロールなしで目に入るようにする
       if (quickHighlights.length > 0 && payload.embeds[0]?.fields) {
         payload.embeds[0].fields.push({
           name: "✨ 試合前の注目ポイント",
           value: quickHighlights.slice(0, 2).join('\n'),
           inline: false,
-        });
-      }
-
-      if (clashFields.length > 0) {
-        payload.embeds.push({
-          title: "⚔️ 対戦データ（ライバル・直接対決・名コンビ）",
-          description: "過去のKTMカスタム対戦データから算出した直接対決＆シナジー情報です！",
-          color: 0xe056fd, // 鮮やかなパープル・ピンク系
-          fields: clashFields,
         });
       }
     } catch (clashErr) {
