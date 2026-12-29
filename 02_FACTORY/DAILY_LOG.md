@@ -3,6 +3,16 @@
 
 ## 📅 2026-12-29（月）
 
+### 🎙️ 【音声翻訳ツール・案B＋YouTube字幕直取り】Google翻訳＋LoL辞書保護 ＆ YouTube英語字幕ハイブリッド化
+
+- **背景**: Argos Translate の翻訳品質および CPU版 Whisper `small` の誤認識（`Pantheon`→`Pentium` 等）が YouTube 自動翻訳に劣るため、APIキー不要で YouTube 自動翻訳を超える構成（Google翻訳＋LoL用語辞書保護＋YouTube英語字幕直取り）へ刷新。
+- **変更ファイル一覧**:
+  1. [`03_SYSTEMS/live_subtitle_translator/server.py`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/server.py) ＆ [`config.json`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/config.json): `engine: "google"`（無料Google翻訳＋`ZXQ001` LoL辞書保護＋256件LRUキャッシュ＋オフライン時Argos自動フォールバック）を追加。さらに `source: "youtube_caption"` を直近8秒以内に受信中は Whisper 音声推論を自動スキップし、CPU負荷ゼロ・二重表示ゼロでシームレスに切替（字幕なし配信では自動でWhisper復帰）。
+  2. [`03_SYSTEMS/live_subtitle_translator/extension/content.js`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/extension/content.js)、[`background.js`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/extension/background.js)、[`offscreen.js`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/extension/offscreen.js): YouTube プレイヤーの `.ytp-caption-segment` を `MutationObserver`＋220msデバウンスで監視し、英語字幕をそのまま WebSocket 経由で `translate_text` 送信する仕組みを追加。
+- **検証結果**:
+  - `test_glossary.py`: **5 / 5 パス**、`node --check`（拡張JS 3本）すべて通過。
+  - Google翻訳＋LoL辞書実測: `"Why is Pantheon B tier? This champion is very slow at clearing, he has a solid 1v1."` → **「パンテオン が B 層なのはなぜですか?このチャンピオンはクリアが非常に遅いですが、1対1はしっかりしています。」**、`"Zyra used Stranglethorns near Baron and stole Dragon Soul."` → **「ザイラはバロンの近くで茨の絞首台を使用し、ドラゴンソウルを盗みました。」**。
+
 ### 🎙️ 【音声翻訳ツール品質修復】`<<G001>>` プレースホルダ崩壊・一般語誤爆の根絶 ＆ Whisper配信用語強化
 
 - **背景**: ライブ字幕翻訳ツール（`03_SYSTEMS/live_subtitle_translator/`）の翻訳品質が著しく劣化していたため、直近ログ（`subtitle_logs.jsonl`）と `server.py` を実測調査。12/24の辞書統合（`7bcfa8b3`）で `data/lol_dictionary.json`（1,128件・スキル名865件含む）が `re.IGNORECASE` で無差別に `<<G001>>` 化され、Argos Translate 内部で `<<` が `《` 等へ壊れて構文解析ごと崩壊していたことを特定・修正。

@@ -361,7 +361,7 @@ class GlossaryProcessor:
 
 
 class LocalTranslatorEngine:
-    """faster-whisper と Argos Translate を保持し、音声→英文字起こし→日訳を実行するエンジン。"""
+    """faster-whisper と Google翻訳（オフライン時は Argos フォールバック）を保持するエンジン。"""
 
     def __init__(self, config: Dict[str, Any], glossary: GlossaryProcessor) -> None:
         self.config = config
@@ -370,19 +370,60 @@ class LocalTranslatorEngine:
         self.argos_translation: Any = None
         self.nllb_model: Any = None
         self.nllb_tokenizer: Any = None
-        self.engine_name = str(config["translation"].get("engine", "argos")).lower()
+        self.engine_name = str(config["translation"].get("engine", "google")).lower()
         self._pending_text = ""
+        self._http_session: Any = None
+        self._translation_cache: Dict[str, str] = {}
 
     def initialize(self, force_install_argos: bool = False) -> None:
         """モデルを初期化する（起動時に1回実行）。"""
         if self.engine_name == "nllb":
             self._init_nllb()
+        elif self.engine_name == "google":
+            import requests
+
+            self._http_session = requests.Session()
+            self._http_session.headers.update(
+                {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+            )
+            logger.info("翻訳エンジン: Google翻訳 + LoL用語辞書保護（オフライン時は Argos へ自動フォールバック）")
+            # フォールバック用に Argos も読み込みを試みる（未導入でも起動は継続）
+            try:
+                self._init_argos(auto_install=force_install_argos)
+            except Exception as exc:
+                logger.warning("Argos フォールバックは未利用です: %s", exc)
         else:
             self._init_argos(
                 auto_install=force_install_argos
                 or bool(self.config["translation"].get("auto_install_argos_model", False))
             )
         self._init_whisper()
+
+    def _translate_google(self, text: str) -> str:
+        """Google翻訳の無料エンドポイントで英→日翻訳する（APIキー不要）。"""
+        if self._http_session is None:
+            import requests
+
+            self._http_session = requests.Session()
+        src = self.config["translation"].get("source_lang", "en")
+        tgt = self.config["translation"].get("target_lang", "ja")
+        resp = self._http_session.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={
+                "client": "gtx",
+                "sl": src,
+                "tl": tgt,
+                "dt": "t",
+                "q": text,
+            },
+            timeout=2.5,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, list) or not data or not isinstance(data[0], list):
+            raise ValueError("Google翻訳の応答形式が不正です")
+        parts = [str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]]
+        return "".join(parts).strip()
 
     def _init_nllb(self) -> None:
         """NLLB-200 distilled 600M をロードする（初回はモデルをダウンロード）。"""
@@ -561,13 +602,31 @@ class LocalTranslatorEngine:
         }
 
     def translate_text(self, english_text: str) -> str:
-        """英語テキストへ翻訳前用語集置換 → Argos英日翻訳 → 翻訳後用語集置換を適用する。"""
+        """英語テキストへ翻訳前用語集置換 → 翻訳（Google優先・失敗時Argos） → 翻訳後用語集置換を適用する。"""
+        cached = self._translation_cache.get(english_text)
+        if cached is not None:
+            return cached
+
         pre_text, token_map = self.glossary.preprocess(english_text)
-        if self.engine_name == "nllb":
+        if self.engine_name == "google":
+            try:
+                raw_ja = self._translate_google(pre_text)
+            except Exception as exc:
+                logger.warning("Google翻訳エラーのため Argos へフォールバックします: %s", exc)
+                if self.argos_translation is not None:
+                    raw_ja = self.argos_translation.translate(pre_text)
+                else:
+                    raw_ja = pre_text
+        elif self.engine_name == "nllb":
             raw_ja = self._translate_nllb(pre_text)
         else:
             raw_ja = self.argos_translation.translate(pre_text)
         final_ja = self.glossary.postprocess(raw_ja, token_map)
+
+        if len(self._translation_cache) >= 256:
+            self._translation_cache.clear()
+        self._translation_cache[english_text] = final_ja
+
         log_unknown_terms(english_text, final_ja, self.glossary)
         log_subtitle(english_text, final_ja)
         return final_ja
@@ -798,6 +857,9 @@ class SubtitleWebSocketServer:
 
         queue: asyncio.Queue[Optional[np.ndarray]] = asyncio.Queue()
         last_original: str = ""
+        # YouTube英語字幕の直取りが稼働している間は Whisper 音声推論を一時停止して二重表示・CPU負荷を防ぐ
+        caption_state: Dict[str, Any] = {"last_caption_at": 0.0, "last_caption_text": ""}
+        CAPTION_HOLD_SEC = 8.0
 
         async def _send_json(payload: Dict[str, Any]) -> None:
             try:
@@ -863,6 +925,10 @@ class SubtitleWebSocketServer:
         try:
             async for message in websocket:
                 if isinstance(message, bytes):
+                    # YouTube英語字幕が直近届いている間は音声チャンクを捨てる（CPU負荷ゼロ＆誤認識防止）
+                    if time.monotonic() - caption_state["last_caption_at"] < CAPTION_HOLD_SEC:
+                        buffer.reset()
+                        continue
                     ready_chunk = buffer.append_bytes(message)
                     if ready_chunk is not None:
                         _enqueue_chunk(ready_chunk)
@@ -872,6 +938,7 @@ class SubtitleWebSocketServer:
                         buffer=buffer,
                         enqueue_fn=_enqueue_chunk,
                         send_json_fn=_send_json,
+                        caption_state=caption_state,
                     )
         except Exception as exc:
             logger.info("クライアント切断 (%s): %s", peer, exc)
@@ -886,6 +953,7 @@ class SubtitleWebSocketServer:
         buffer: ClientAudioBuffer,
         enqueue_fn: Callable[[np.ndarray], None],
         send_json_fn: Callable[[Dict[str, Any]], Any],
+        caption_state: Optional[Dict[str, Any]] = None,
     ) -> None:
         try:
             data = json.loads(raw_text)
@@ -918,18 +986,28 @@ class SubtitleWebSocketServer:
         elif msg_type == "ping":
             await send_json_fn({"type": "pong", "timestamp": round(time.time(), 3)})
         elif msg_type == "translate_text":
-            # テキスト単体の動作確認・デバッグ用
+            # YouTube英語字幕の直取り翻訳 および テキスト単体テスト用
             text = str(data.get("text", "")).strip()
+            source = str(data.get("source", "text"))
             if text:
+                if caption_state is not None and source == "youtube_caption":
+                    caption_state["last_caption_at"] = time.monotonic()
+                    buffer.reset()
+                    if text == caption_state.get("last_caption_text"):
+                        return
+                    caption_state["last_caption_text"] = text
                 started = time.perf_counter()
                 translated = await asyncio.to_thread(self.engine.translate_text, text)
+                latency_ms = int((time.perf_counter() - started) * 1000)
+                logger.info("[%s %dms] EN: %s | JA: %s", source, latency_ms, text, translated)
                 await send_json_fn(
                     {
                         "type": "subtitle",
                         "original": text,
                         "translated": translated,
+                        "source": source,
                         "timestamp": round(time.time(), 3),
-                        "latency_ms": int((time.perf_counter() - started) * 1000),
+                        "latency_ms": latency_ms,
                     }
                 )
 

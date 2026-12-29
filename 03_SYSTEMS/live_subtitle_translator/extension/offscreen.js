@@ -240,6 +240,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "OFFSCREEN_TRANSLATE_TEXT") {
+    if (websocket && websocket.readyState === WebSocket.OPEN && message.text) {
+      websocket.send(
+        JSON.stringify({
+          type: "translate_text",
+          text: message.text,
+          source: message.source || "youtube_caption",
+        })
+      );
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+
   if (message.type === "OFFSCREEN_SET_VOLUME") {
     if (typeof message.volume === "number") {
       passthroughVolume = Math.min(1, Math.max(0, message.volume));

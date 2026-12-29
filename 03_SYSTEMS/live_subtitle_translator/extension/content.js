@@ -9,10 +9,94 @@
 
   const AUTO_HIDE_MS = 7500;
   let hideTimer = null;
+  let sessionActive = false;
+  let ytCaptionObserver = null;
+  let ytCaptionPollTimer = null;
+  let ytCaptionDebounceTimer = null;
+  let lastSentYtCaption = "";
   let currentPrefs = {
     showOriginal: true,
     fontSize: "medium",
   };
+
+  function isLikelyEnglishCaption(text) {
+    if (!text || text.length < 2) return false;
+    // すでに日本語字幕が出ている場合は送らない
+    if (/[\u3040-\u309f\u30a0-\u30ff]/.test(text)) return false;
+    return /[A-Za-z]{2,}/.test(text);
+  }
+
+  function readCurrentYouTubeCaptionText() {
+    const segments = document.querySelectorAll(".ytp-caption-segment");
+    if (!segments || segments.length === 0) return "";
+    const parts = [];
+    for (const seg of segments) {
+      const t = (seg.textContent || "").replace(/\s+/g, " ").trim();
+      if (t) parts.push(t);
+    }
+    return parts.join(" ").replace(/\s+/g, " ").trim();
+  }
+
+  function emitYouTubeCaptionIfChanged() {
+    if (!sessionActive) return;
+    if (!location.hostname.includes("youtube.com")) return;
+    const text = readCurrentYouTubeCaptionText();
+    if (!isLikelyEnglishCaption(text)) return;
+    if (text === lastSentYtCaption) return;
+
+    if (ytCaptionDebounceTimer) {
+      clearTimeout(ytCaptionDebounceTimer);
+    }
+    // 220ms デバウンスで1文字ずつの途中更新をまとめて送信
+    ytCaptionDebounceTimer = setTimeout(() => {
+      const latest = readCurrentYouTubeCaptionText();
+      if (!isLikelyEnglishCaption(latest) || latest === lastSentYtCaption) return;
+      lastSentYtCaption = latest;
+      chrome.runtime.sendMessage({
+        type: "YT_CAPTION_TEXT",
+        text: latest,
+      }).catch(() => {});
+    }, 220);
+  }
+
+  function startYouTubeCaptionWatcher() {
+    if (!location.hostname.includes("youtube.com")) return;
+    stopYouTubeCaptionWatcher();
+    lastSentYtCaption = "";
+
+    const target =
+      document.getElementById("movie_player") ||
+      document.querySelector(".html5-video-player") ||
+      document.body;
+    if (target) {
+      ytCaptionObserver = new MutationObserver(() => {
+        emitYouTubeCaptionIfChanged();
+      });
+      ytCaptionObserver.observe(target, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+    ytCaptionPollTimer = setInterval(emitYouTubeCaptionIfChanged, 500);
+    emitYouTubeCaptionIfChanged();
+  }
+
+  function stopYouTubeCaptionWatcher() {
+    if (ytCaptionObserver) {
+      ytCaptionObserver.disconnect();
+      ytCaptionObserver = null;
+    }
+    if (ytCaptionPollTimer) {
+      clearInterval(ytCaptionPollTimer);
+      ytCaptionPollTimer = null;
+    }
+    if (ytCaptionDebounceTimer) {
+      clearTimeout(ytCaptionDebounceTimer);
+      ytCaptionDebounceTimer = null;
+    }
+    lastSentYtCaption = "";
+  }
 
   const rootEl = document.createElement("div");
   rootEl.id = "lol-live-subtitle-overlay-root";
@@ -134,6 +218,9 @@
 
   window.addEventListener("yt-navigate-finish", () => {
     ensureMounted();
+    if (sessionActive) {
+      startYouTubeCaptionWatcher();
+    }
   });
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -147,7 +234,9 @@
     }
 
     if (message.type === "OVERLAY_INIT") {
+      sessionActive = true;
       applyPreferences(message);
+      startYouTubeCaptionWatcher();
       showStatus(message.statusText || "ローカル字幕を開始しました", false);
       sendResponse({ ok: true });
       return false;
@@ -171,6 +260,8 @@
     }
 
     if (message.type === "OVERLAY_HIDE") {
+      sessionActive = false;
+      stopYouTubeCaptionWatcher();
       hideOverlay();
       sendResponse({ ok: true });
       return false;

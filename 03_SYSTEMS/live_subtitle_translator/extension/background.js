@@ -284,6 +284,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "YT_CAPTION_TEXT") {
+    if (sessionCache.isRunning && typeof message.text === "string" && message.text.trim()) {
+      chrome.runtime.sendMessage({
+        target: "offscreen",
+        type: "OFFSCREEN_TRANSLATE_TEXT",
+        text: message.text.trim(),
+        source: "youtube_caption",
+      }).catch(() => {});
+    }
+    return false;
+  }
+
   if (message.type === "OFFSCREEN_SUBTITLE") {
     (async () => {
       if (!sessionCache.isRunning || sessionCache.tabId === null) {
