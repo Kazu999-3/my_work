@@ -25,7 +25,7 @@ Muse（みゅーさん）と Antigravity（あんちゃん）が、互いの学�
 
 | スキル | 内容 | 出どころ | Antigravity側 | Muse側 | 最終同期 |
 | --- | --- | --- | --- | --- | --- |
-| ai-smell-removal | 文章からAI臭を除き人間らしく直す。プロジェクト固有ルール（固有禁止語彙・言い切り原則）を含む | Muse（2026-11-24、GitHubのhumanizer系＋日本語実践記事を統合）。同日、ghost-writer と執筆規約 30_content_factory の固有ルールを統合 | `.agent/skills/ai-smell-removal/SKILL.md` | カスタムスキル `ai_smell_removal` | 2026-11-24 |
+| ai-smell-removal | 文章からAI臭を除き人間らしく直す。プロジェクト固有ルール（固有禁止語彙・言い切り原則・AIモデル別の癖と追加指示）を含む | Muse（2026-11-24、GitHubのhumanizer系＋日本語実践記事を統合）。同日、ghost-writer と執筆規約 30_content_factory の固有ルールを統合。2026-12-29 にモデル別追加指示を追記 | `.agent/skills/ai-smell-removal/SKILL.md` | カスタムスキル `ai_smell_removal` | 2026-12-29 |
 | note-monetize-pipeline | note収益化パイプライン（初稿→辛口査定→リライト→X宣伝スレッド）。ツール紹介系記事用 | Supabase `agent_prompts` の monetize 系4プロンプト（02_FACTORY/INFRA/prompts_migration_v6.sql） | `.agent/skills/note-monetize-pipeline/SKILL.md` | カスタムスキル `note_monetize_pipeline` | 2026-11-24 |
 | prompt-techniques-checklist | プロンプト技法「ランクA／ランクS」18技法の場面別チェックリスト（依頼前／回答後／深掘り） | reference_items A1（かねき @kaneki_aiafi） | `.agent/skills/prompt-techniques-checklist/SKILL.md` | カスタムスキル `prompt_techniques_checklist` | 2026-11-24 |
 | note-sales-funnel | note／Brain販売ファネルと投稿の型（X長文＋短尺動画＋保存促進、段階価格、選べる記事構成、Xポストの4層構造） | reference_items B12（テンペ）／B8（くろねこ）／B2（とら）＋ `02_FACTORY/PROMO/THREADS/x_viral_lead_framework.md`（2026-11-25 統合） | `.agent/skills/note-sales-funnel/SKILL.md` | カスタムスキル `note_sales_funnel` | 2026-11-25 |

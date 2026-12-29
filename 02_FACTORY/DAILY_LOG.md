@@ -3,6 +3,20 @@
 
 ## 📅 2026-12-29（月）
 
+### 🧠 【X投稿9件精査 ＆ あんちゃん・みゅーさん共有知見の反映】AI臭除去スキル補強 ＆ 漂流防止・モード分離ルール追記
+
+- **背景**: ユーザー共有のX投稿9件（Google OSS 20選、Muse圧縮ボケ対策、T3 Code、multi-agent-account-manager、エージェント会議室、テンペ氏のMuse裏技5選、AI臭除去プロンプト、gemini-api-cli、Reddit発Muse自己改善7ルール）をブラウザで全件取得し、既存運用（`NEXUS_INDEX`・`SHARED_SKILLS`・`DECISIONS_DEFERRED`）と照合のうえ、重複や外部ツール大量導入を避けて実戦エッセンスのみを取り込んだ。
+- **変更ファイル一覧**:
+  1. [`02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/muse_autonomous_loop_and_audit_guide.md): セクション7「思考の漂流防止・役割モード分離 ＆ 暴走ブレーキ」を追加（理由なき方針変更＝漂流の禁止、書記モード／創作モード分離、取り消せない出力前の他人目線セルフチェック、暴走防止の末尾1行＆ミニアプリ逆質問、非同期発注3点セット）。
+  2. [`.agent/skills/ai-smell-removal/SKILL.md`](file:///d:/my_work/.agent/skills/ai-smell-removal/SKILL.md): 「AIモデル別の癖とワンポイント追加指示（Claude/Gemini/ChatGPT）」を追記。
+  3. [`.agent/skills/SHARED_SKILLS.md`](file:///d:/my_work/.agent/skills/SHARED_SKILLS.md): `ai-smell-removal` の内容要約と最終同期日を `2026-12-29` へ更新。
+- **決定事項・捨てた案**:
+  - Google関連OSS 20選の一括導入・別AIラッパーアプリ（T3 Code / multi-agent-account-manager）・圧縮ボケ対策スタンプは見送り（`DECISIONS_DEFERRED.md` の外部スキル大量導入見送り方針、および既存の部屋替え＋4点引き継ぎ・`/swarm` 運用と重複するため）。
+- **再利用可能な3行ナレッジ**:
+  1. 事実確認（書記モード：出典のみ引用し創作ゼロ）と文体調整（創作モード：表現のみ担当し事実主張ゼロ）を明示的に分けると、ハルシネーションと文章の固さを同時に防げる。
+  2. 以前の立場・推奨案から変更する際は原因と重みを明示し、理由のない変更を「漂流」として禁じることで長期セッションや複数AI間のブレを抑えられる。
+  3. AI臭除去の仕上げはモデル別の癖（Gemini＝箇条書き過多→段落のみで書く、Claude＝固さ→Slack温度感で書く）に応じた1行指示を添えると精度が一段上がる。
+
 ### 🤝 【シークレットお見合い便】師弟参加歴ありの弟子を表示後回し化 ＆ 参加歴バッジ追加
 
 - **背景**: シークレットお見合い便の候補一覧で、過去に一度「教えて先輩（師弟マッチング）」へ参加したことがある弟子（卒業・期間満了解散含む）が未参加の弟子より上位に表示されていたため、未参加の弟子候補を優先して案内できるよう並び順を刷新。
