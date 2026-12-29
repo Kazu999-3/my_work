@@ -89,3 +89,29 @@ test('buildOnboardingWelcomeText: ゴールド以下のみ中初級帯の3行が
   assert.ok(!platText.includes(KTM_RULE_COPY.onboardingTierLines[0]));
   assert.ok(platText.length <= 2000);
 });
+
+test('parseIntroMessage: 運営の ignOverride 補完で #タグ欠損メッセージからレーン・ランクを維持して抽出できる', () => {
+  const content = [
+    '・LoL ID: タグ忘れプレイヤー',
+    '・最高ランク: シルバー2',
+    '・得意なレーン2つ: top、jg',
+    '・カスタムNGレーン（2つまで）: adc',
+  ].join('\n');
+
+  // 通常パースは null
+  assert.equal(parseIntroMessage(content), null);
+
+  // 全角＃を含む ignOverride でも正規化されてレーン・NG・ランクが維持される
+  const overridden = parseIntroMessage(content, 'タグ忘れプレイヤー＃JP1');
+  assert.ok(overridden);
+  assert.equal(overridden.ign, 'タグ忘れプレイヤー#JP1');
+  assert.equal(overridden.gameName, 'タグ忘れプレイヤー');
+  assert.equal(overridden.tagLine, 'JP1');
+  assert.equal(overridden.mainLane, 'TOP');
+  assert.equal(overridden.subLane, 'JG');
+  assert.equal(overridden.ngLane1, 'ADC');
+  assert.equal(overridden.declaredRank, 'シルバー2');
+
+  // 不正な形式（#なし）の ignOverride は安全に null を返す
+  assert.equal(parseIntroMessage(content, 'タグなしのまま'), null);
+});

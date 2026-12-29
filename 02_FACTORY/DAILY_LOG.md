@@ -3,6 +3,21 @@
 
 ## 📅 2026-12-29（月）
 
+### 🛠️ 【04_PORTAL 管理画面】未処理自己紹介の手動オンボーディング実行（LoL ID 補完）を追加
+
+- **背景**: `#📝自己紹介` で `#タグ` 忘れや入力形式崩れにより自動オンボーディングが止まった際、本人の編集を待たずに運営側だけで管理画面（`/ktm-admin`「個別案内」タブ）から正しい `名前#タグ` を補完し、名簿登録・ロール付与・個別案内チャンネル作成・元投稿へ `✅` 付与まで既存パイプラインのまま一発実行できるようにした。
+- **変更・作成ファイル一覧**:
+  1. [`04_PORTAL/src/lib/onboardingProcessor.ts`](file:///d:/my_work/04_PORTAL/src/lib/onboardingProcessor.ts): `parseRiotIdOverride()`・`parseIntroMessage(content, ignOverride?)`・`processIntroMessageById()` を追加。元メッセージ本文の希望レーン・NGレーン・自己申告ランクを維持したまま Riot ID のみ運営補完可能に拡張。
+  2. [`04_PORTAL/src/app/api/onboarding/process-intro/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/onboarding/process-intro/route.ts): `GET` プレビューへ本文・表示名を追加、`POST` に単発 `messageId`＋`ignOverride` ルートを追加（管理者セッション検証済み・`after()` で MMR リビルド実行）。
+  3. [`04_PORTAL/src/app/ktm-admin/_admin/ManualIntroOnboardingCard.tsx`](file:///d:/my_work/04_PORTAL/src/app/ktm-admin/_admin/ManualIntroOnboardingCard.tsx)（新設）＆ [`OnboardingChannelsPanel.tsx`](file:///d:/my_work/04_PORTAL/src/app/ktm-admin/OnboardingChannelsPanel.tsx): 「個別案内」タブ上部へ未処理自己紹介一覧＋LoL ID補完入力＋ワンクリック実行パネルを組み込み。
+  4. [`04_PORTAL/src/lib/__tests__/onboardingParse.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/onboardingParse.test.ts): `#タグ` 欠損本文への `ignOverride` 補完・全角 `＃` 正規化・不正形式拒否の単体テストを追加。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **278 / 278 パス（fail 0）**、`npm run build` 成功（59/59ページ生成）、`.next/static/chunks/*.js` の `supabaseAdmin` 混入 **0件**。
+- **再利用可能な3行ナレッジ**:
+  1. 既存の `parseIntroMessage()` に任意の `ignOverride` 引数を足すだけで、レーン・NG・自己申告ランク抽出やロール付与・個別部屋作成・`✅` 付与の既存パイプラインを100%再利用できる。
+  2. 管理画面から直接 `/api/onboarding/process-intro` を呼ぶ際も、既存の `authorizeRequest()`（`verifyAdminSession` 含む）が入口を保護しているため二重実装せずに安全性を保てる。
+  3. 1,100行超の `OnboardingChannelsPanel.tsx` に直接フォームを書かず `_admin/ManualIntroOnboardingCard.tsx` へ分離することで、モノリス化と `supabaseAdmin` バンドル混入の両方を防げる。
+
 ### 🚀 【Sovereign HUD v3.0 常駐切替】`sovereign_supervisor.py` の自動起動を旧 PyQt6 から WebView2 v3.0（`--stealth`）へ移行
 
 - **背景**: Sovereign HUD v3.0（WebView2 透過・マウス貫通・説明付きON/OFFカスタマイズ）の実機味見が完了したため、統合スーパバイザーの自動起動対象を旧 PyQt6（`run_overlay.py --stealth`）から WebView2 v3.0（`run_webview_hud.py --stealth`）へ正式切替。

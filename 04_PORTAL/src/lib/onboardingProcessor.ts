@@ -132,31 +132,55 @@ export function parseDeclaredRank(rankStr?: string | null): { tier: string; divi
 }
 
 /**
- * 自己紹介テキストから LoL ID (名前#タグ) と 希望レーン2つ、およびカスタムNGレーンを抽出する
+ * 運営が指定した Riot ID（例: "Name#JP1" / "Name＃JP1"）を gameName / tagLine に分解・検証する
  */
-export function parseIntroMessage(content: string): ParsedIntro | null {
-  if (!content) return null;
+export function parseRiotIdOverride(ignOverride?: string | null): { gameName: string; tagLine: string } | null {
+  if (!ignOverride || typeof ignOverride !== 'string') return null;
+  const normalized = ignOverride.replace(/＃/g, '#').trim();
+  const match = /^([^\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)$/.exec(normalized);
+  if (!match) return null;
+  const gameName = match[1].trim();
+  const tagLine = match[2].trim();
+  if (!gameName || !tagLine) return null;
+  return { gameName, tagLine };
+}
+
+/**
+ * 自己紹介テキストから LoL ID (名前#タグ) と 希望レーン2つ、およびカスタムNGレーンを抽出する。
+ * ignOverride が指定されている場合（管理画面からの手動補完）は、その Riot ID を優先採用する。
+ */
+export function parseIntroMessage(content: string, ignOverride?: string | null): ParsedIntro | null {
+  if (!content && !ignOverride) return null;
 
   // 全角シャープ「＃」を半角「#」に正規化して解析（原文は rawSelfIntro に保持）
-  const normalizedContent = content.replace(/＃/g, '#');
+  const normalizedContent = (content || '').replace(/＃/g, '#');
 
-  // 1. LoL ID (Name#Tag) の抽出
+  // 1. LoL ID (Name#Tag) の抽出（運営からの ignOverride がある場合はそれを優先）
   // 例: "・LoL ID: Na2mi#0723", "LoL ID:激おこ牛若丸 #JP1", "IGN: はるちゃん#はるちゃん"
   let gameName = '';
   let tagLine = '';
 
-  const idPattern = /(?:lol\s*id|サモナー名|ign|riot\s*id)[\s:：]*([^\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/i;
-  const match = normalizedContent.match(idPattern);
-
-  if (match) {
-    gameName = match[1].replace(/^[・\s\-*]+/, '').trim();
-    tagLine = match[2].trim();
+  if (ignOverride !== undefined && ignOverride !== null && ignOverride.trim() !== '') {
+    const parsedOverride = parseRiotIdOverride(ignOverride);
+    if (!parsedOverride) {
+      return null;
+    }
+    gameName = parsedOverride.gameName;
+    tagLine = parsedOverride.tagLine;
   } else {
-    // 予備: テンプレートのラベルがなくても Name#Tag の形があれば拾う
-    const fallbackMatch = /([^\s\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/.exec(normalizedContent);
-    if (fallbackMatch) {
-      gameName = fallbackMatch[1].replace(/^[・\s\-*]+/, '').trim();
-      tagLine = fallbackMatch[2].trim();
+    const idPattern = /(?:lol\s*id|サモナー名|ign|riot\s*id)[\s:：]*([^\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/i;
+    const match = normalizedContent.match(idPattern);
+
+    if (match) {
+      gameName = match[1].replace(/^[・\s\-*]+/, '').trim();
+      tagLine = match[2].trim();
+    } else {
+      // 予備: テンプレートのラベルがなくても Name#Tag の形があれば拾う
+      const fallbackMatch = /([^\s\n\r#]+?)\s*#\s*([a-zA-Z0-9ぁ-んァ-ヶー一-龠]+)/.exec(normalizedContent);
+      if (fallbackMatch) {
+        gameName = fallbackMatch[1].replace(/^[・\s\-*]+/, '').trim();
+        tagLine = fallbackMatch[2].trim();
+      }
     }
   }
 
@@ -463,14 +487,20 @@ export async function addReactionToMessage(channelId: string, messageId: string,
 /**
  * 単一の自己紹介メッセージを処理するメイン処理
  */
-export async function processSingleIntroMessage(msg: {
-  id: string;
-  author: { id: string; username: string; global_name?: string };
-  content: string;
-}): Promise<{ success: boolean; reason?: string; player?: any; channelId?: string }> {
-  const parsed = parseIntroMessage(msg.content);
+export async function processSingleIntroMessage(
+  msg: {
+    id: string;
+    author: { id: string; username: string; global_name?: string };
+    content: string;
+  },
+  options?: { ignOverride?: string | null },
+): Promise<{ success: boolean; reason?: string; player?: any; channelId?: string }> {
+  const parsed = parseIntroMessage(msg.content, options?.ignOverride);
   if (!parsed) {
-    return { success: false, reason: 'NO_IGN_DETECTED' };
+    return {
+      success: false,
+      reason: options?.ignOverride ? 'INVALID_IGN_OVERRIDE' : 'NO_IGN_DETECTED',
+    };
   }
 
   const apiKey = process.env.RIOT_API_KEY;
@@ -754,6 +784,53 @@ export async function processSingleIntroMessage(msg: {
     success: true,
     player: savedPlayer,
     channelId: channelId || undefined,
+  };
+}
+
+/**
+ * 管理画面からの手動オンボーディング実行:
+ * #📝自己紹介 の指定メッセージIDを1件取得し、任意の Riot ID 補完 (ignOverride) を適用して
+ * 通常のオンボーディング処理（名簿登録・ロール付与・個別案内作成・✅リアクション）をそのまま実行する。
+ */
+export async function processIntroMessageById(params: {
+  messageId: string;
+  ignOverride?: string | null;
+}): Promise<{
+  success: boolean;
+  reason?: string;
+  player?: any;
+  channelId?: string;
+  user?: string;
+}> {
+  const messageId = (params.messageId || '').trim();
+  if (!/^\d{15,22}$/.test(messageId)) {
+    return { success: false, reason: 'INVALID_MESSAGE_ID' };
+  }
+
+  const headers = getBotHeaders();
+  const res = await discordFetch(
+    `https://discord.com/api/v10/channels/${INTRO_CHANNEL_ID}/messages/${messageId}`,
+    { headers },
+  );
+
+  if (!res.ok) {
+    return { success: false, reason: `DISCORD_FETCH_FAILED_${res.status}` };
+  }
+
+  const msg = await res.json();
+  if (!msg?.id || !msg?.author?.id) {
+    return { success: false, reason: 'INVALID_DISCORD_MESSAGE' };
+  }
+  if (msg.author.bot) {
+    return { success: false, reason: 'BOT_MESSAGE_NOT_ALLOWED' };
+  }
+
+  const result = await processSingleIntroMessage(msg, {
+    ignOverride: params.ignOverride,
+  });
+  return {
+    ...result,
+    user: msg.author.global_name || msg.author.username,
   };
 }
 

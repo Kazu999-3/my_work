@@ -1,5 +1,10 @@
 import { NextResponse, after } from 'next/server';
-import { processPendingIntros, parseIntroMessage, INTRO_CHANNEL_ID } from '../../../../lib/onboardingProcessor';
+import {
+  processPendingIntros,
+  processIntroMessageById,
+  parseIntroMessage,
+  INTRO_CHANNEL_ID,
+} from '../../../../lib/onboardingProcessor';
 import { supabaseAdmin as supabase } from '../../../../lib/supabaseAdmin';
 import { performFullMmrRebuild } from '../../../../lib/mmr';
 import { verifyBotSecret } from '../../../../lib/botAuth';
@@ -64,7 +69,10 @@ export async function GET(req: Request) {
       return {
         id: m.id,
         author: m.author?.username,
+        authorDisplayName: m.author?.global_name || m.author?.username || '不明',
         authorId: m.author?.id,
+        isBot: Boolean(m.author?.bot),
+        content: typeof m.content === 'string' ? m.content : '',
         timestamp: m.timestamp,
         hasCheckReaction,
         parsed,
@@ -91,16 +99,60 @@ export async function POST(req: Request) {
     const authError = await authorizeRequest(req);
     if (authError) return authError;
 
-    let options = {};
+    let body: any = {};
     try {
-      const body = await req.json();
-      options = body || {};
+      body = (await req.json()) || {};
     } catch {
       // bodyなしの場合はデフォルトオプションで実行
     }
 
+    // 管理画面からの単発・手動オンボーディング実行（messageId + 任意の ignOverride 指定）
+    if (typeof body?.messageId === 'string' && body.messageId.trim() !== '') {
+      const singleRes = await processIntroMessageById({
+        messageId: body.messageId.trim(),
+        ignOverride: typeof body.ignOverride === 'string' ? body.ignOverride.trim() : null,
+      });
+
+      if (!singleRes.success) {
+        const reasonMap: Record<string, string> = {
+          INVALID_MESSAGE_ID: 'メッセージIDの形式が正しくありません。',
+          INVALID_IGN_OVERRIDE: 'LoL ID は「名前#タグ」（例: Faker#KR1 / 太郎#JP1）の形式で入力してください。',
+          NO_IGN_DETECTED: '自己紹介本文から LoL ID（名前#タグ）を検出できませんでした。正しい LoL ID を入力して再実行してください。',
+          BOT_MESSAGE_NOT_ALLOWED: 'Bot の投稿は対象外です。',
+        };
+        return NextResponse.json(
+          {
+            status: 'ERROR',
+            reason: singleRes.reason,
+            message: reasonMap[singleRes.reason || ''] || `手動オンボーディングに失敗しました (${singleRes.reason || 'UNKNOWN'})`,
+          },
+          { status: 400 },
+        );
+      }
+
+      after(async () => {
+        try {
+          console.log(`[process-intro manual after()] 手動登録 (${singleRes.user}) に伴い MMR自動リビルドを実行します...`);
+          const res = await performFullMmrRebuild(supabase);
+          console.log('[process-intro manual after()] MMR自動リビルド完了:', res.message);
+        } catch (rebuildErr: any) {
+          console.error('[process-intro manual after()] MMR自動リビルド失敗:', rebuildErr);
+        }
+      });
+
+      return NextResponse.json({
+        status: 'SUCCESS',
+        mode: 'manual_single',
+        processed: 1,
+        user: singleRes.user,
+        ign: singleRes.player?.ign,
+        channelId: singleRes.channelId,
+        rebuildScheduled: true,
+      });
+    }
+
     // タイムアウト防止のため、重い全選手MMRリビルドはレスポンス返却後に after() で実行する
-    const result = await processPendingIntros({ ...options, skipRebuild: true });
+    const result = await processPendingIntros({ ...body, skipRebuild: true });
     if (result.processed > 0) {
       after(async () => {
         try {
