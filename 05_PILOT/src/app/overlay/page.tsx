@@ -26,9 +26,6 @@ import {
   computeKillParticipation,
   computeEffectiveGoldPerMin,
   computeScoreboardGoldDiff,
-  formatFlashRemaining,
-  formatMinWardRemaining,
-  computeMissionProgress,
   type LiveEventLike,
 } from "@/lib/hudOverlayMetrics";
 import type { DraftAdviceResult } from "@/lib/draftAdvisor";
@@ -172,8 +169,6 @@ export default function OverlayPage() {
   const coachBridgeFetchedForRef = useRef<string | null>(null);
   const [pinnedMissionCard, setPinnedMissionCard] = useState<{ actionTrigger: string } | null>(null);
   const missionFetchedForRef = useRef<string | null>(null);
-  const [flashEndGameTimeSec, setFlashEndGameTimeSec] = useState<number | null>(null);
-  const [wardEndGameTimeSec, setWardEndGameTimeSec] = useState<number | null>(null);
 
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
@@ -985,30 +980,6 @@ export default function OverlayPage() {
       spell2: p.spell2,
     }));
 
-  const manualFlashSec =
-    flashEndGameTimeSec !== null && typeof data.gameTimeSec === 'number'
-      ? Math.max(0, flashEndGameTimeSec - data.gameTimeSec)
-      : null;
-  const flashStatusCommon = formatFlashRemaining(manualFlashSec ?? data.flashRemainingSec);
-
-  const manualWardSec =
-    wardEndGameTimeSec !== null && typeof data.gameTimeSec === 'number'
-      ? Math.max(0, wardEndGameTimeSec - data.gameTimeSec)
-      : null;
-  const wardMinStatusCommon = formatMinWardRemaining(
-    manualWardSec !== null ? [manualWardSec] : data.wardRemainingSeconds,
-  );
-
-  const ledgerProgressCommon = (() => {
-    if (data.missionProgress) return data.missionProgress;
-    const stats = missionLedger?.stats;
-    if (stats && stats.total > 0) {
-      return { label: 'ミッション達成率', current: stats.achieved, target: stats.total };
-    }
-    return null;
-  })();
-  const missionStatusCommon = computeMissionProgress(ledgerProgressCommon);
-
   return (
     <>
       {me && (
@@ -1044,24 +1015,6 @@ export default function OverlayPage() {
           nextRule={nextRule}
           tacticalInsight={tacticalInsight}
           habit={habit}
-          flashStatus={flashStatusCommon}
-          wardMinStatus={wardMinStatusCommon}
-          missionStatus={missionStatusCommon}
-          missionLabel={ledgerProgressCommon?.label || 'ミッション達成率'}
-          onToggleManualFlash={() => {
-            if (flashEndGameTimeSec !== null) {
-              setFlashEndGameTimeSec(null);
-            } else if (typeof data.gameTimeSec === 'number') {
-              setFlashEndGameTimeSec(data.gameTimeSec + 300);
-            }
-          }}
-          onToggleManualWard={() => {
-            if (wardEndGameTimeSec !== null) {
-              setWardEndGameTimeSec(null);
-            } else if (typeof data.gameTimeSec === 'number') {
-              setWardEndGameTimeSec(data.gameTimeSec + 90);
-            }
-          }}
           benchmark={coachBridge?.benchmark}
           topWeaknesses={coachBridge?.topWeaknesses}
           matchupNotes={coachBridge?.matchupNotes}

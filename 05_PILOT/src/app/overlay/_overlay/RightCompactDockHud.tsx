@@ -7,7 +7,6 @@ import type { HabitRadarSummary } from "@/lib/habitRadar";
 import type { NextMatchRule } from "@/lib/nextMatchRule";
 import type {
   MetricDisplay,
-  MissionProgressDisplay,
   ObjectiveBuffDisplay,
   ScoreboardGoldDiffSummary,
 } from "@/lib/hudOverlayMetrics";
@@ -49,12 +48,6 @@ interface RightCompactDockHudProps {
   habit:
     | { status: "idle" | "loading" | "none" }
     | { status: "ready"; radar: HabitRadarSummary };
-  flashStatus: MetricDisplay;
-  wardMinStatus: MetricDisplay;
-  missionStatus: MissionProgressDisplay;
-  missionLabel: string;
-  onToggleManualFlash: () => void;
-  onToggleManualWard: () => void;
   benchmark?: {
     tier: string;
     role: string;
@@ -119,12 +112,6 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     nextRule,
     tacticalInsight,
     habit,
-    flashStatus,
-    wardMinStatus,
-    missionStatus,
-    missionLabel,
-    onToggleManualFlash,
-    onToggleManualWard,
     benchmark,
     topWeaknesses,
     matchupNotes,
@@ -248,20 +235,26 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             </div>
           </div>
 
-          {/* ③ オブジェクト湧き ＆ バロン/エルダーバフ残時間 */}
+          {/* ③ オブジェクト湧き（アイコン省略版） ＆ バロン/エルダーバフ残時間 */}
           {prefs.showFullObjTimers && (
             <div className="space-y-1 border-t border-slate-700/50 pt-1.5">
               <div className="grid grid-cols-2 gap-1">
-                <div className="rounded-lg bg-slate-950/35 border border-amber-500/35 px-2 py-1 flex items-center justify-between">
-                  <span className="text-[9px] font-bold text-amber-200/90">
-                    {dragonCd.isElder ? "🔥エルダー" : "🐉ドラ"}
+                <div
+                  className="rounded-lg bg-slate-950/35 border border-amber-500/35 px-2 py-1 flex items-center justify-between"
+                  title={dragonCd.isElder ? "エルダー・ドラゴン" : "ドラゴン"}
+                >
+                  <span className="text-[11px] leading-none">
+                    {dragonCd.isElder ? "🔥" : "🐉"}
                   </span>
                   <span className={`font-mono text-[11px] font-black ${dragonCd.status === "ready" ? "text-amber-300" : "text-slate-400"}`}>
                     {dragonCd.label}
                   </span>
                 </div>
-                <div className="rounded-lg bg-slate-950/35 border border-purple-500/35 px-2 py-1 flex items-center justify-between">
-                  <span className="text-[9px] font-bold text-purple-200/90">👾バロン</span>
+                <div
+                  className="rounded-lg bg-slate-950/35 border border-purple-500/35 px-2 py-1 flex items-center justify-between"
+                  title="バロン・ナッシャー"
+                >
+                  <span className="text-[11px] leading-none">👾</span>
                   <span className={`font-mono text-[11px] font-black ${baronCd.status === "ready" ? "text-purple-300" : "text-slate-400"}`}>
                     {baronCd.label}
                   </span>
@@ -271,7 +264,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                 <div className="rounded-lg bg-purple-950/45 border border-purple-400/60 px-2 py-1 space-y-0.5">
                   <div className="flex items-center justify-between text-[9px]">
                     <span className="text-purple-200 font-black">
-                      🟣 {baronBuff.owner === "ally" ? "味方" : baronBuff.owner === "enemy" ? "敵" : ""}バロン残り
+                      👾 {baronBuff.owner === "ally" ? "味方" : baronBuff.owner === "enemy" ? "敵" : ""}バフ
                     </span>
                     <span className="font-mono font-black text-purple-100">{baronBuff.label}</span>
                   </div>
@@ -284,7 +277,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                 <div className="rounded-lg bg-amber-950/75 border border-amber-400/60 px-2 py-1 space-y-0.5">
                   <div className="flex items-center justify-between text-[9px]">
                     <span className="text-amber-200 font-black">
-                      🔥 {elderBuff.owner === "ally" ? "味方" : elderBuff.owner === "enemy" ? "敵" : ""}エルダー残り
+                      🔥 {elderBuff.owner === "ally" ? "味方" : elderBuff.owner === "enemy" ? "敵" : ""}バフ
                     </span>
                     <span className="font-mono font-black text-amber-100">{elderBuff.label}</span>
                   </div>
@@ -293,47 +286,6 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                   </div>
                 </div>
               )}
-              {/* 自分F / ワード最短 手動計測 ＆ ミッション達成率 */}
-              <div className="grid grid-cols-2 gap-1 text-[9px]">
-                <button
-                  type="button"
-                  onClick={onToggleManualFlash}
-                  title="クリックで自分フラッシュ300秒手動計測開始/リセット"
-                  className="rounded bg-slate-950/35 hover:bg-slate-800/60 border border-slate-700/50 px-1.5 py-0.5 flex items-center justify-between cursor-pointer"
-                >
-                  <span className="text-slate-300 font-bold">自分F</span>
-                  <span className={`font-mono font-black ${flashStatus.status === "ready" ? "text-yellow-300" : "text-slate-400"}`}>
-                    {flashStatus.status === "ready" ? flashStatus.label : "手動"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onToggleManualWard}
-                  title="クリックでワード最短90秒手動計測開始/リセット"
-                  className="rounded bg-slate-950/35 hover:bg-slate-800/60 border border-slate-700/50 px-1.5 py-0.5 flex items-center justify-between cursor-pointer"
-                >
-                  <span className="text-slate-300 font-bold">ワード</span>
-                  <span className={`font-mono font-black ${wardMinStatus.status === "ready" ? "text-teal-300" : "text-slate-400"}`}>
-                    {wardMinStatus.status === "ready" ? wardMinStatus.label : "手動"}
-                  </span>
-                </button>
-              </div>
-              <div className="rounded bg-slate-950/35 border border-slate-700/50 px-1.5 py-1 space-y-0.5">
-                <div className="flex items-center justify-between text-[9px]">
-                  <span className="text-slate-300 font-bold truncate">{missionLabel}</span>
-                  <span className={`font-mono font-black ${missionStatus.status === "ready" ? "text-cyan-300" : "text-slate-400"}`}>
-                    {missionStatus.label}
-                  </span>
-                </div>
-                {missionStatus.status === "ready" && missionStatus.percent !== null && (
-                  <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-500"
-                      style={{ width: `${missionStatus.percent}%` }}
-                    />
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
