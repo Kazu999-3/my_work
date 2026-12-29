@@ -67,5 +67,15 @@ class DbGrowthPaceTest(unittest.TestCase):
         self.assertIsNone(days)
 
 
+class IntegrationAndVacuumConfigTest(unittest.TestCase):
+    def test_integration_backlog_excludes_decomposed_and_superseded(self):
+        for tag in ("__DELETED__", "__INTEGRATED__", "__MERGED__", "__DECOMPOSED__", "__SUPERSEDED__"):
+            self.assertIn(tag, report.INTEGRATION_EXCLUDED_TAGS)
+
+    def test_vacuum_targets_include_matchup_sentinel_and_revisions(self):
+        self.assertIn("public.matchup_sentinel", report.VACUUM_TARGET_TABLES)
+        self.assertIn("public.knowledge_revisions", report.VACUUM_TARGET_TABLES)
+
+
 if __name__ == "__main__":
     unittest.main()

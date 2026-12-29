@@ -13,6 +13,22 @@ export interface IntegrateArticle {
 
 export const INTEGRATED_TAG = '__INTEGRATED__';
 
+// 2026-12-29: 分解・置換済みの親記事(__DECOMPOSED__, __SUPERSEDED__)を除外しないと、
+// 複数チャンピオン名を持つ親記事を3時間おきに再統合し続けて60秒タイムアウト＆DB肥大を起こす。
+export const INTEGRATE_EXCLUDED_TAGS = [
+  '__DELETED__',
+  '__MERGED__',
+  INTEGRATED_TAG,
+  '__DECOMPOSED__',
+  '__SUPERSEDED__',
+] as const;
+
+/** PostgREST .or() 用の未統合記事タグ除外フィルタ（tags IS NULL も対象に含める） */
+export function buildIntegrateBatchTagFilter(): string {
+  const notContains = INTEGRATE_EXCLUDED_TAGS.map((tag) => `tags.not.cs.{${tag}}`).join(',');
+  return `tags.is.null,and(${notContains})`;
+}
+
 export interface IntegrateResult {
   integrated: number[];
   skippedNoChampion: number[];

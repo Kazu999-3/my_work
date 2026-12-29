@@ -321,14 +321,23 @@ def check_pending_articles(r: Report, cur, dry_run: bool = False):
         """, (SETTINGS_KEY_PENDING_STATS, json.dumps(new_data, ensure_ascii=False)))
 
 
+INTEGRATION_EXCLUDED_TAGS = (
+    "__DELETED__",
+    "__INTEGRATED__",
+    "__MERGED__",
+    "__DECOMPOSED__",
+    "__SUPERSEDED__",
+)
+
+
 def check_integration_backlog(r: Report, cur):
     backlog = q1(cur, """
         select count(*) filter (where review_status = 'approved'
                                   and coalesce(champion, '') not in ('', 'Unknown', 'UNKNOWN', 'GENERAL', 'null')
-                                  and (tags is null or not (tags @> '{__DELETED__}' or tags @> '{__INTEGRATED__}'))
+                                  and (tags is null or not (tags && %s::text[]))
                                   and created_at < now() - interval '6 hours')
         from personal_knowledge
-    """)[0]
+    """, (list(INTEGRATION_EXCLUDED_TAGS),))[0]
     if backlog > 0:
         r.add(WARN, "辞典への統合", f"承認済みで未統合の記事 {backlog}件（6時間以上前のもの）。dict-sync が動いていない可能性")
     else:
@@ -686,6 +695,7 @@ def check_rls_regressions(r: Report, cur):
 
 # ---------------------------------------------------------------- 保守
 VACUUM_TARGET_TABLES = (
+    "public.matchup_sentinel",
     "public.knowledge_revisions",
     "public.champion_build_samples",
     "public.knowledge_usage_log",
