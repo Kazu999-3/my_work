@@ -669,9 +669,9 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
           ) : viewMode === 'BATCH' ? (
             /* パターンA: 後輩ごとのまとめ便一覧 */
             <div className="space-y-4">
-              <div className="flex items-center justify-between text-xs text-foreground-subtle px-1">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-foreground-subtle px-1">
                 <span>後輩候補: <strong>{filteredBatches.length}名</strong>（相性上位の先輩を最大2〜3名紐付け）</span>
-                <span>※「📖 教わりたい」ロール所持者を最優先表示</span>
+                <span>※未参加の後輩を優先表示（師弟参加歴ありは後回し）</span>
               </div>
 
               {filteredBatches.length === 0 ? (
@@ -725,6 +725,14 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                         {!batch.pupil.isRegistered && (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700">
                             名簿（カード未登録）
+                          </span>
+                        )}
+                        {batch.pupil.hasPastMentorship && (
+                          <span
+                            className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+                            title="過去に教えて先輩へ参加したことがあるため後ろに表示しています"
+                          >
+                            🎓 参加歴あり{batch.pupil.pastMentorshipCount && batch.pupil.pastMentorshipCount > 1 ? ` (${batch.pupil.pastMentorshipCount}回)` : ''}
                           </span>
                         )}
 
@@ -1034,6 +1042,14 @@ export function SecretMatchmakerModal({ isOpen, onClose }: SecretMatchmakerModal
                               {!proposal.pupil.isRegistered && (
                                 <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700">
                                   名簿（未登録）
+                                </span>
+                              )}
+                              {proposal.pupil.hasPastMentorship && (
+                                <span
+                                  className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+                                  title="過去に教えて先輩へ参加したことがあるため後ろに表示しています"
+                                >
+                                  🎓 参加歴あり{proposal.pupil.pastMentorshipCount && proposal.pupil.pastMentorshipCount > 1 ? ` (${proposal.pupil.pastMentorshipCount}回)` : ''}
                                 </span>
                               )}
 

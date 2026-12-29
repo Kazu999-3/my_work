@@ -3,6 +3,21 @@
 
 ## 📅 2026-12-29（月）
 
+### 🤝 【シークレットお見合い便】師弟参加歴ありの弟子を表示後回し化 ＆ 参加歴バッジ追加
+
+- **背景**: シークレットお見合い便の候補一覧で、過去に一度「教えて先輩（師弟マッチング）」へ参加したことがある弟子（卒業・期間満了解散含む）が未参加の弟子より上位に表示されていたため、未参加の弟子候補を優先して案内できるよう並び順を刷新。
+- **決定事項・変更ファイル**:
+  1. [`04_PORTAL/src/lib/mentorshipMatchmaker.ts`](file:///d:/my_work/04_PORTAL/src/lib/mentorshipMatchmaker.ts): `PARTICIPATED_MENTORSHIP_STATUSES`（`ACTIVE` / `COMPLETED` / `CANCELLED`）、`buildPupilPastMentorshipCounts()`、`sortSecretMatchProposals()`、`sortSecretMatchBatches()` を純粋関数として切り出し、まとめ便・個別ペア一覧の両方で「未参加の弟子 → 師弟参加歴ありの弟子 → 成立済み → 見送り済み」の順へ統一（掲示板登録済みの参加歴あり弟子も未参加より後ろへ配置）。
+  2. [`04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx`](file:///d:/my_work/04_PORTAL/src/app/mentorship/SecretMatchmakerModal.tsx): まとめ便・個別ペア一覧の後輩ヘッダーに `🎓 参加歴あり`（2回以上は回数付き）バッジを追加し、ヘッダー注記を新優先順位へ更新。
+  3. [`04_PORTAL/src/lib/__tests__/mentorshipMatchmakerSort.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/mentorshipMatchmakerSort.test.ts)（新設）: 同値分割・境界値分析による単体テスト5件を追加。
+- **検証・本番実データ確認結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **289 / 289 パス（fail 0）**、`npm run build` 成功（60/60ページ）、`supabaseAdmin` バンドル混入 **0件**。
+  - 本番実データ検証（`generateSecretMatchmakerBatches()` 全56名）: 1〜49位＝未参加49名、50〜55位＝参加歴あり6名、56位＝見送り1名（`orderValid: true`）。
+- **再利用可能な3行ナレッジ**:
+  1. 師弟マッチングの「一度参加した弟子」判定は `mentorship_profiles.status` ではなく `mentorship_matches.status`（`ACTIVE` / `COMPLETED` / `CANCELLED`）で集計しないと、卒業・解散で `OPEN` へ戻った弟子やプロフィール未登録の参加歴を取りこぼす。
+  2. ソート関数（`sortSecretMatchProposals` / `sortSecretMatchBatches`）を DB 依存処理から純粋関数として分離しておくと、同値分割・境界値テストを数ミリ秒で回せて回帰を防げる。
+  3. 並び順を変えたときは UI 側にも「なぜ後ろにいるのか」を示す短いバッジ（`🎓 参加歴あり`）を添えると、管理画面での納得感と誤認防止につながる。
+
 ### 🎲 【コイン消費システム Phase 1 MVP】お題ルーレット式 3ラウンド同卓ディーラー戦（`/compare` ＆ `/compare/[id]`）を管理者限定で実装
 
 - **背景**: [`coin-consumption-system-spec-2026-12-24.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md) の8章経済パラメータ確定に続き、既存カジノ非破壊で独立した最小プロトタイプ（Phase 1）を構築。

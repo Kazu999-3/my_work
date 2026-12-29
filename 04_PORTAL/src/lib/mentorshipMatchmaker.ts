@@ -185,6 +185,8 @@ export interface SecretMatchProposal {
     secondaryLane?: string;
     isRegistered: boolean;
     hasLearnRole: boolean;
+    hasPastMentorship?: boolean;
+    pastMentorshipCount?: number;
     tier?: ExperienceTier;
     tierLabel?: string;
     totalGames?: number;
@@ -211,6 +213,8 @@ export interface SecretMatchBatchProposal {
     secondaryLane?: string;
     isRegistered: boolean;
     hasLearnRole: boolean;
+    hasPastMentorship?: boolean;
+    pastMentorshipCount?: number;
     tier?: ExperienceTier;
     tierLabel?: string;
     totalGames?: number;
@@ -252,6 +256,101 @@ export const TIER_ROLE_IDS: Record<string, { tier: ExperienceTier; label: string
 };
 
 export const DECLINE_COOLDOWN_DAYS = 21; // 見送り後の再提案クールダウン日数（3週間）
+
+/** 教えて先輩（師弟マッチング）に一度成立・参加したとみなすステータス */
+export const PARTICIPATED_MENTORSHIP_STATUSES = new Set(['ACTIVE', 'COMPLETED', 'CANCELLED']);
+
+/**
+ * 後輩ごとの過去の師弟マッチング参加回数（成立・卒業・解散を含む）を集計する
+ */
+export function buildPupilPastMentorshipCounts(
+  matches: Array<{ pupil_discord_id?: string | null; status?: string | null }> | null | undefined
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const m of matches || []) {
+    const pupilId = String(m.pupil_discord_id || '').trim();
+    if (!pupilId) continue;
+    const status = String(m.status || '').toUpperCase();
+    if (PARTICIPATED_MENTORSHIP_STATUSES.has(status)) {
+      counts.set(pupilId, (counts.get(pupilId) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
+ * 個別ペア候補の表示優先度順ソート:
+ * 1. 見送り（DECLINED）は最下位へ
+ * 2. 成立済み（ACTIVE/MATCHED）も見送り直前へ
+ * 3. 一度参加した弟子（hasPastMentorship）は未参加の弟子候補より後ろへ
+ * 4. 掲示板に自発的に登録した本物の後輩（isRegistered）を優先
+ * 5. 「📖 教わりたい」ロール所持者（hasLearnRole）を優先
+ * 6. 相性スコア降順
+ */
+export function sortSecretMatchProposals(proposals: SecretMatchProposal[]): SecretMatchProposal[] {
+  return [...proposals].sort((a, b) => {
+    const aDeclined = a.offerStatus === 'DECLINED';
+    const bDeclined = b.offerStatus === 'DECLINED';
+    if (aDeclined !== bDeclined) return aDeclined ? 1 : -1;
+
+    const aMatched = a.offerStatus === 'ACTIVE' || a.offerStatus === 'MATCHED';
+    const bMatched = b.offerStatus === 'ACTIVE' || b.offerStatus === 'MATCHED';
+    if (aMatched !== bMatched) return aMatched ? 1 : -1;
+
+    const aPast = Boolean(a.pupil.hasPastMentorship);
+    const bPast = Boolean(b.pupil.hasPastMentorship);
+    if (aPast !== bPast) return aPast ? 1 : -1;
+
+    if (b.pupil.isRegistered !== a.pupil.isRegistered) {
+      return b.pupil.isRegistered ? 1 : -1;
+    }
+
+    if (b.pupil.hasLearnRole !== a.pupil.hasLearnRole) {
+      return b.pupil.hasLearnRole ? 1 : -1;
+    }
+
+    return b.matchScore - a.matchScore;
+  });
+}
+
+/**
+ * まとめ便候補の表示優先度順ソート:
+ * 1. 見送り済み（hasDeclined）は最下位へ
+ * 2. 成立済み（全先輩がACTIVE/MATCHED）も見送り直前へ
+ * 3. 一度参加した弟子（hasPastMentorship）は未参加の弟子候補より後ろへ
+ * 4. 掲示板に自発的に登録した本物の後輩（isRegistered）を優先
+ * 5. 「📖 教わりたい」ロール所持者（hasLearnRole）を優先
+ * 6. 最高相性スコア降順
+ */
+export function sortSecretMatchBatches(batches: SecretMatchBatchProposal[]): SecretMatchBatchProposal[] {
+  return [...batches].sort((a, b) => {
+    if (Boolean(a.hasDeclined) !== Boolean(b.hasDeclined)) {
+      return a.hasDeclined ? 1 : -1;
+    }
+
+    const aAllMatched = a.mentors.length > 0 && a.mentors.every((m) => m.offerStatus === 'ACTIVE' || m.offerStatus === 'MATCHED');
+    const bAllMatched = b.mentors.length > 0 && b.mentors.every((m) => m.offerStatus === 'ACTIVE' || m.offerStatus === 'MATCHED');
+    if (aAllMatched !== bAllMatched) {
+      return aAllMatched ? 1 : -1;
+    }
+
+    const aPast = Boolean(a.pupil.hasPastMentorship);
+    const bPast = Boolean(b.pupil.hasPastMentorship);
+    if (aPast !== bPast) return aPast ? 1 : -1;
+
+    if (b.pupil.isRegistered !== a.pupil.isRegistered) {
+      return b.pupil.isRegistered ? 1 : -1;
+    }
+
+    if (b.pupil.hasLearnRole !== a.pupil.hasLearnRole) {
+      return b.pupil.hasLearnRole ? 1 : -1;
+    }
+
+    const maxScoreA = Math.max(...a.mentors.map((m) => m.matchScore), 0);
+    const maxScoreB = Math.max(...b.mentors.map((m) => m.matchScore), 0);
+    return maxScoreB - maxScoreA;
+  });
+}
 
 /**
  * 🔒 シークレットお見合い便の候補ペアを全自動生成（未登録メンバーを含む）
@@ -409,6 +508,7 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
       declineReason?: 'PUPIL_DECLINED' | 'MENTOR_DECLINED' | 'BOTH_DECLINED' | 'DECLINED';
     }
     const offerMap = new Map<string, ExistingOfferInfo>();
+    const pupilPastMentorshipCounts = buildPupilPastMentorshipCounts(existingMatches);
 
     (existingMatches || []).forEach((m: any) => {
       const key = `${m.mentor_discord_id}_${m.pupil_discord_id}`;
@@ -489,6 +589,8 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
       champions: string[];
       isRegistered: boolean;
       hasLearnRole: boolean;
+      hasPastMentorship: boolean;
+      pastMentorshipCount: number;
       tier: ExperienceTier;
       tierLabel: string;
       totalGames: number;
@@ -501,6 +603,7 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
       if (!rp.discord_id) continue;
       addedDiscordIds.add(rp.discord_id);
       const tierResult = resolveTier(rp.discord_id, rp.player_name);
+      const pastCount = pupilPastMentorshipCounts.get(String(rp.discord_id).trim()) || 0;
       pupilCandidates.push({
         profileId: rp.id,
         playerId: rp.player_id,
@@ -512,6 +615,8 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
         champions: rp.champions || [],
         isRegistered: true,
         hasLearnRole: learnUserIds.has(rp.discord_id),
+        hasPastMentorship: pastCount > 0,
+        pastMentorshipCount: pastCount,
         tier: tierResult.tier,
         tierLabel: tierResult.tierLabel,
         totalGames: tierResult.totalGames,
@@ -537,6 +642,7 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
         const champs = Array.isArray(player.main_champions) ? player.main_champions : [];
         const pName = player.name || player.ign || 'KTMメンバー';
         const tierResult = resolveTier(player.discord_id, pName);
+        const pastCount = pupilPastMentorshipCounts.get(String(player.discord_id).trim()) || 0;
 
         pupilCandidates.push({
           profileId: null,
@@ -549,6 +655,8 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
           champions: champs,
           isRegistered: false,
           hasLearnRole: hasLearn,
+          hasPastMentorship: pastCount > 0,
+          pastMentorshipCount: pastCount,
           tier: tierResult.tier,
           tierLabel: tierResult.tierLabel,
           totalGames: tierResult.totalGames,
@@ -704,6 +812,8 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
               secondaryLane: pupil.secondaryLane,
               isRegistered: pupil.isRegistered,
               hasLearnRole: pupil.hasLearnRole,
+              hasPastMentorship: pupil.hasPastMentorship,
+              pastMentorshipCount: pupil.pastMentorshipCount,
               tier: pupil.tier,
               tierLabel: pupil.tierLabel,
               totalGames: pupil.totalGames,
@@ -722,31 +832,7 @@ export async function generateSecretMatchmakerPairs(): Promise<SecretMatchPropos
       }
     }
 
-        // 表示優先度順ソート:
-    // 1. 見送り（DECLINED）は最下位へ
-    // 2. 成立済み（ACTIVE/MATCHED）も下位へ（進行中のため新規提案より後ろ）
-    // 3. 【最重要】掲示板に自発的に登録した本物の後輩（isRegistered: true）を最優先！
-    // 4. 「教わりたい」ロール所持者（hasLearnRole）を優先
-    // 5. 相性スコア降順
-    return proposals.sort((a, b) => {
-      const aDeclined = a.offerStatus === 'DECLINED';
-      const bDeclined = b.offerStatus === 'DECLINED';
-      if (aDeclined !== bDeclined) return aDeclined ? 1 : -1;
-
-      const aMatched = a.offerStatus === 'ACTIVE' || a.offerStatus === 'MATCHED';
-      const bMatched = b.offerStatus === 'ACTIVE' || b.offerStatus === 'MATCHED';
-      if (aMatched !== bMatched) return aMatched ? 1 : -1;
-
-      if (b.pupil.isRegistered !== a.pupil.isRegistered) {
-        return b.pupil.isRegistered ? 1 : -1;
-      }
-
-      if (b.pupil.hasLearnRole !== a.pupil.hasLearnRole) {
-        return b.pupil.hasLearnRole ? 1 : -1;
-      }
-
-      return b.matchScore - a.matchScore;
-    });
+    return sortSecretMatchProposals(proposals);
   } catch (err) {
     console.error('[mentorshipMatchmaker] generateSecretMatchmakerPairs error:', err);
     return [];
@@ -813,36 +899,8 @@ export async function generateSecretMatchmakerBatches(): Promise<SecretMatchBatc
     }
   }
 
-    // 表示優先度順ソート:
-  // 1. 【最重要】掲示板に自発的に登録した本物の後輩（isRegistered: true）を最優先！
-  // 2. 見送り済み（hasDeclined）は下位へ
-  // 3. 成立済み（全先輩がMATCHED/ACTIVE）は下位へ
-  // 4. 「教わりたい」ロール所持者（hasLearnRole）を優先
-  // 5. 最高相性スコア降順
   const batches = Array.from(pupilMap.values());
-  return batches.sort((a, b) => {
-    if (b.pupil.isRegistered !== a.pupil.isRegistered) {
-      return b.pupil.isRegistered ? 1 : -1;
-    }
-
-    if (a.hasDeclined !== b.hasDeclined) {
-      return a.hasDeclined ? 1 : -1;
-    }
-
-    const aAllMatched = a.mentors.length > 0 && a.mentors.every(m => m.offerStatus === 'ACTIVE' || m.offerStatus === 'MATCHED');
-    const bAllMatched = b.mentors.length > 0 && b.mentors.every(m => m.offerStatus === 'ACTIVE' || m.offerStatus === 'MATCHED');
-    if (aAllMatched !== bAllMatched) {
-      return aAllMatched ? 1 : -1;
-    }
-
-    if (b.pupil.hasLearnRole !== a.pupil.hasLearnRole) {
-      return b.pupil.hasLearnRole ? 1 : -1;
-    }
-
-    const maxScoreA = Math.max(...a.mentors.map((m) => m.matchScore), 0);
-    const maxScoreB = Math.max(...b.mentors.map((m) => m.matchScore), 0);
-    return maxScoreB - maxScoreA;
-  });
+  return sortSecretMatchBatches(batches);
 }
 
 
