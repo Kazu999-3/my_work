@@ -15,12 +15,25 @@ Windows 標準の Microsoft Edge WebView2 (pywebview) 上で 05_PILOT の React/
 
 import argparse
 import ctypes
+import io
 import json
 import os
 import sys
 import threading
 import time
 from typing import Optional
+
+# pythonw.exe (GUI/完全非表示モード) や cp932 環境での print() クラッシュ防止
+if sys.stdout is None:
+    sys.stdout = io.StringIO()
+if sys.stderr is None:
+    sys.stderr = sys.stdout
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -50,6 +63,43 @@ def compute_exstyle_for_clickthrough(current_style: int, clickthrough: bool) -> 
     if clickthrough:
         return base | WS_EX_TRANSPARENT
     return base & (~WS_EX_TRANSPARENT)
+
+
+STEALTH_END_CONFIRM_COUNT = 5
+
+
+def compute_stealth_transition(
+    *,
+    stealth: bool,
+    visible: bool,
+    was_in_game: bool,
+    in_game: bool,
+    consecutive_not_in_game: int,
+) -> tuple[bool, bool, int, bool]:
+    """
+    --stealth モード時の自動表示・自動格納を判定する純粋関数。
+
+    Returns:
+        (next_visible, next_was_in_game, next_consecutive_not_in_game, visibility_changed)
+    """
+    if not stealth:
+        return (visible, in_game, 0, False)
+
+    if in_game:
+        # 試合開始を検知した瞬間だけ自動で表示ON（試合中の手動F8非表示は尊重する）
+        if not was_in_game and not visible:
+            return (True, True, 0, True)
+        return (visible, True, 0, False)
+
+    # 非試合中: 試合中だった場合のみ5回連続の未検出で試合終了とみなして自動格納
+    if was_in_game:
+        next_count = consecutive_not_in_game + 1
+        if next_count >= STEALTH_END_CONFIRM_COUNT:
+            changed = visible is not False
+            return (False, False, 0, changed)
+        return (visible, True, next_count, False)
+
+    return (visible, False, 0, False)
 
 
 def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
@@ -192,6 +242,7 @@ def main():
     )
     parser.add_argument("--local", action="store_true", help="ローカル開発サーバー (http://localhost:3005/overlay?native=1) を開く")
     parser.add_argument("--mock", action="store_true", help="モック試合データを注入して表示テストを行う")
+    parser.add_argument("--stealth", action="store_true", help="試合外は非表示で常駐待機し、LoL試合開始を検知したら自動表示する")
     args = parser.parse_args()
 
     import webview
@@ -224,16 +275,23 @@ def main():
         background_color="#000000",
     )
 
-    state = {"visible": True, "clickthrough": True, "running": True}
+    initial_visible = (not args.stealth) or bool(args.mock)
+    state = {
+        "visible": initial_visible,
+        "clickthrough": True,
+        "running": True,
+        "was_in_game": False,
+        "consecutive_not_in_game": 0,
+    }
 
     def _background_loop():
-        # WebView2 ウィンドウ生成を待ってマウス貫通＆最前面を適用
+        # WebView2 ウィンドウ生成を待ってマウス貫通＆初期表示状態（stealth時は非表示）を適用
         hwnd = 0
         for _ in range(40):
             hwnd = _find_window_hwnd(window_title)
             if hwnd:
                 _apply_clickthrough(hwnd, True)
-                _ensure_topmost(hwnd, True)
+                _ensure_topmost(hwnd, state["visible"])
                 break
             time.sleep(0.2)
 
@@ -295,6 +353,26 @@ def main():
                 last_poll = now
                 raw = LiveClient.get_mock_game_data() if args.mock else live_client.fetch_all_game_data()
                 payload = transform_live_client_to_web_payload(raw)
+                in_game_now = bool(payload.get("inGame"))
+
+                # --stealth 時は試合開始で自動表示、試合終了（5回連続未検出）で自動格納
+                next_vis, next_was_in_game, next_cnt, vis_changed = compute_stealth_transition(
+                    stealth=bool(args.stealth),
+                    visible=state["visible"],
+                    was_in_game=state["was_in_game"],
+                    in_game=in_game_now,
+                    consecutive_not_in_game=state["consecutive_not_in_game"],
+                )
+                state["visible"] = next_vis
+                state["was_in_game"] = next_was_in_game
+                state["consecutive_not_in_game"] = next_cnt
+                if vis_changed:
+                    if not hwnd:
+                        hwnd = _find_window_hwnd(window_title)
+                    _ensure_topmost(hwnd, state["visible"])
+                    if state["visible"]:
+                        _apply_clickthrough(hwnd, state["clickthrough"])
+
                 js_payload = json.dumps(payload, ensure_ascii=False)
                 try:
                     win.evaluate_js(

@@ -3,6 +3,23 @@
 
 ## 📅 2026-12-29（月）
 
+### 🚀 【Sovereign HUD v3.0 常駐切替】`sovereign_supervisor.py` の自動起動を旧 PyQt6 から WebView2 v3.0（`--stealth`）へ移行
+
+- **背景**: Sovereign HUD v3.0（WebView2 透過・マウス貫通・説明付きON/OFFカスタマイズ）の実機味見が完了したため、統合スーパバイザーの自動起動対象を旧 PyQt6（`run_overlay.py --stealth`）から WebView2 v3.0（`run_webview_hud.py --stealth`）へ正式切替。
+- **変更ファイル一覧**:
+  1. [`03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py):
+     - `--stealth` オプションと純粋関数 `compute_stealth_transition()` を追加（普段のPC作業中は完全非表示で待機 → 試合開始検知で自動最前面＋マウス貫通表示 → 試合終了5回連続未検出で自動格納。試合外でも `F8` でいつでも手動表示/非表示可能）。
+     - `pythonw.exe`（`sys.stdout is None`）および Windows cp932 ロケールでの `print()` クラッシュ防止ガードを追加。
+  2. [`scripts/sovereign_supervisor.py`](file:///d:/my_work/scripts/sovereign_supervisor.py):
+     - 3番目の管理対象を `HUD Overlay (Sovereign HUD v3.0)`（`run_webview_hud.py --stealth`）へ切り替え。
+- **検証結果**:
+  - `py_compile` 通過、ステルス状態遷移境界値テスト（6ケース：`STEALTH_TRANSITION_TESTS_OK`）通過。
+  - `sovereign_supervisor.py` を新コードで再起動（PID `2872`）し、`run_webview_hud.py --stealth`（PID `24056`）および `ktm_match_watcher.mjs`（PID `16288`）の常駐稼働を `logs/supervisor.log` とプロセス一覧で実測確認。
+- **再利用可能な3行ナレッジ**:
+  1. WebView2 透過HUDをスーパバイザー常駐にする際は、`--stealth` で初期 `SW_HIDE` にしておかないと普段のPC作業中も待機ピルが画面上端に出続けて邪魔になる。
+  2. ステルス自動表示の判定を「前回まで非試合中 → 試合開始」のエッジ遷移にすると、試合中にユーザーが手動 `F8` で隠した直後に1秒ポーリングで勝手に再表示されてしまう事故を防げる。
+  3. PowerShell で自前の常駐プロセスを停止する際、`CommandLine -match` にスクリプト名を使うと自分の PowerShell 自身も一致するため `$_.ProcessId -ne $PID` の除外が必須。
+
 ### 🎛️ 【Sovereign HUD v3.0】表示項目の説明付きON/OFFカスタマイズ設定パネル実装
 
 - **背景**: Sovereign HUD v3.0（WebView2 透過HUD・スッキリ表示/ぜんぶ表示）において、各HUD要素が何の表示かを1行説明で見ながら個別に ON/OFF 選択・保存し、戦闘中の視界ノイズを好みに合わせて即調整できるカスタマイズ機能を追加。

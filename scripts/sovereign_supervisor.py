@@ -5,7 +5,7 @@
 以下のバックグラウンドサービスを統合管理し、常時死活監視・自動自己修復（再起動）を行います：
   1. Edge Worker: YouTube動画解析・再解析ワーカー (Python)
   2. Match Watcher: LoLカスタム試合リザルト自動記録ワーカー (Node.js)
-  3. HUD Overlay: ゲーム内支援HUD (Python PyQt6 / ステルス待機モード)
+  3. HUD Overlay: Sovereign HUD v3.0 (Edge WebView2 透過HUD / ステルス待機モード)
 
 【特長】
 - スリープ復帰時や異常終了時も、10秒以内に検知して自動復旧。
@@ -251,10 +251,10 @@ def main():
             cmd=[NODE_EXE, "scripts/ktm_match_watcher.mjs"],
             cwd=ROOT_DIR,
         ),
-        # 3. HUD Overlay (ステルス待機モード)
+        # 3. HUD Overlay (Sovereign HUD v3.0 WebView2 ステルス待機モード)
         ManagedService(
-            name="HUD Overlay (ステルスHUD)",
-            cmd=[PYTHONW_EXE, "03_SYSTEMS/v2_CORE/_LOL/overlay/run_overlay.py", "--stealth"],
+            name="HUD Overlay (Sovereign HUD v3.0)",
+            cmd=[PYTHONW_EXE, "03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py", "--stealth"],
             cwd=ROOT_DIR,
             log_file=ROOT_DIR / "00_LOGS" / "overlay.log",
         ),
