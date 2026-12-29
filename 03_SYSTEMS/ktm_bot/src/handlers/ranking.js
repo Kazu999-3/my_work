@@ -84,27 +84,25 @@ export async function handleRankingCommand(interaction, env, ctx) {
       });
 
       const embed = {
-        title: "🏆 KTM カスタム リーダーボード ＆ 殿堂入り",
-        description: `サーバー内の対戦戦績に基づいた最新ランキングです！\nWebポータルで詳細な全順位・ロール別MMRを確認できます。`,
+        title: "🏆 KTM リーダーボード",
         color: 0xf1c40f, // ゴールド
         fields: [
           {
-            name: "🔥 最多勝利ランキング (TOP 5)",
+            name: "🔥 最多勝利 (TOP 5)",
             value: winLines.length > 0 ? winLines.join('\n') : "データ集計中...",
             inline: false
           },
           {
-            name: "💎 最高勝率ランキング (3試合以上・TOP 5)",
+            name: "💎 最高勝率 (3戦以上・TOP 5)",
             value: wrLines.length > 0 ? wrLines.join('\n') : "データ集計中...",
             inline: false
           },
           {
-            name: "🎖️ コミットメント賞 (最多マッチ参戦 TOP 3)",
+            name: "🎖️ 最多参戦 (TOP 3)",
             value: gameLines.length > 0 ? gameLines.join('\n') : "データ集計中...",
             inline: false
           }
         ],
-        footer: { text: "KTM Sovereign OS | リーダーボード" },
         timestamp: new Date().toISOString()
       };
 

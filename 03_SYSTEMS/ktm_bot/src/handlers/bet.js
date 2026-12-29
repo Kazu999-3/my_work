@@ -31,31 +31,20 @@ export async function handleCoinsCommand(interaction, env, ctx) {
 
       const embed = {
         title: `🪙 KTMウォレット: ${playerName}`,
-        description: `あなたの現在の所持コインとベット情報です。`,
         color: 0xf1c40f,
         fields: [
           {
-            name: "💰 所持KTMコイン",
+            name: "💰 所持コイン",
             value: `**${coins.toLocaleString()}** コイン`,
             inline: true
           },
           {
-            // ⚠️ 2026-09-29 是正: 以前は「試合参加: +50〜100」と書いていたが、これは
-            // **募集参加ボーナス**(bet/recruit-reward: カスタム100/他50)の額で、
-            // **試合参加賞は+100固定**(match/record)。2つの別制度を混同していた。
-            // 実装の値と突き合わせて書き直した。変更時はここも直すこと。
-            name: "🎮 コインの貯め方",
+            name: "🎮 主な獲得方法",
             value:
-              `▫ 募集を立てる: **+200**（カスタム） / **+100**（ノーマル等）\n` +
-              `▫ 募集に参加: **+100**（カスタム） / **+50**（ノーマル等）\n` +
-              `▫ 試合に参加: **+100**\n` +
-              `▫ カスタム勝利: **+150**（勝つと参加賞と合わせて +250）\n` +
-              `▫ ALL（どこでもOK）で参加: **+50**\n` +
-              `▫ 勝敗ベット的中: **オッズ倍率配当**`,
+              `募集作成 +200 / 募集参加 +100 / 試合参加 +100 / 勝利 +150 / ALL +50 / 予想的中配当`,
             inline: false
           }
         ],
-        footer: { text: "KTM Sovereign Casino" },
         timestamp: new Date().toISOString()
       };
 
@@ -103,8 +92,7 @@ export async function handleCasinoCommand(interaction, env, ctx) {
       });
 
       const embed = {
-        title: "👑 KTM 長者番付 TOP 10 (コイン富豪ランキング)",
-        description: `サーバー内で最もコインを稼いだ富豪プレイヤー一覧です！\n勝敗予想ベットやカスタムでの活躍でランキング上位を目指そう！`,
+        title: "👑 KTM 長者番付 TOP 10",
         color: 0xc2650f,
         fields: [
           {
@@ -113,7 +101,6 @@ export async function handleCasinoCommand(interaction, env, ctx) {
             inline: false
           }
         ],
-        footer: { text: "KTM Sovereign Casino" },
         timestamp: new Date().toISOString()
       };
 
