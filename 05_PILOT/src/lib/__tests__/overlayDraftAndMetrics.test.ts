@@ -64,7 +64,7 @@ test('境界値分析: バロンバフ(180秒)とエルダーバフ(150秒)の�
   );
 });
 
-test('境界値分析: エルダーキル後の次出現リスポーンは360秒(6:00)かつ isElder=true になる', () => {
+test('境界値分析: エルダーキル後の次出現リスポーンは360秒(6:00)かつ isElder=true、初回湧き後未討伐は「湧き中」になる', () => {
   const cd = computeObjectiveCountdown({
     type: 'dragon',
     gameTimeSec: 1600,
@@ -73,6 +73,16 @@ test('境界値分析: エルダーキル後の次出現リスポーンは360秒
   assert.equal(cd.status, 'ready');
   assert.equal(cd.isElder, true);
   assert.equal(cd.remainingSec, 260);
+
+  // 5:00以降にGameStart等のイベントはあるがDragonKill0件 -> 湧き中
+  const aliveDragon = computeObjectiveCountdown({
+    type: 'dragon',
+    gameTimeSec: 360,
+    events: [{ EventName: 'GameStart', EventTime: 0 }],
+  });
+  assert.equal(aliveDragon.status, 'ready');
+  assert.equal(aliveDragon.label, '湧き中');
+  assert.equal(aliveDragon.remainingSec, 0);
 });
 
 test('同値分割・境界値: キル関与率(KP%)・実効GPM・スコアボードゴールド差を算出する', () => {

@@ -130,18 +130,21 @@ export function computeObjectiveCountdown(params: {
     return { status: 'ready', label: formatMmSs(rem), remainingSec: rem };
   }
 
-  const matching = Array.isArray(events)
-    ? events.filter(
-        (e) =>
-          e &&
-          e.EventName === targetEvent &&
-          typeof e.EventTime === 'number' &&
-          Number.isFinite(e.EventTime),
-      )
-    : [];
+  if (!Array.isArray(events) || events.length === 0) {
+    return { status: 'no_data', label: 'データなし', remainingSec: null };
+  }
+
+  const matching = events.filter(
+    (e) =>
+      e &&
+      e.EventName === targetEvent &&
+      typeof e.EventTime === 'number' &&
+      Number.isFinite(e.EventTime),
+  );
 
   if (matching.length === 0) {
-    return { status: 'no_data', label: 'データなし', remainingSec: null };
+    // 試合イベント(GameStart等)は正常受信できており、初回湧き以降まだ未討伐＝現在ピットに湧き中
+    return { status: 'ready', label: '湧き中', remainingSec: 0 };
   }
 
   const latestEvent = matching.reduce((best, cur) =>
