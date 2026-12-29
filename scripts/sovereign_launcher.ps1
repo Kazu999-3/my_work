@@ -33,27 +33,36 @@ function Stop-HudOnly {
     & cmd.exe /c "`"$RootDir\03_SYSTEMS\stop_overlay.bat`"" | Out-Null
 }
 
-function Stop-AllServices {
+function Stop-BackgroundWorkers {
     & cmd.exe /c "`"$RootDir\stop_supervisor.bat`"" | Out-Null
     & cmd.exe /c "`"$RootDir\stop_edge_worker.bat`"" | Out-Null
-    Stop-HudOnly
+    # 親の start_all.ps1 や edge_worker_watchdog が残ると自動復活するため親から確実に停止
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like "*replay_worker.py*" -or $_.CommandLine -like "*match_watcher_daemon*" } |
+        Where-Object {
+            $_.CommandLine -like "*start_all.ps1*" -or
+            $_.CommandLine -like "*edge_worker_watchdog*" -or
+            $_.CommandLine -like "*edge_worker_daemon*" -or
+            $_.CommandLine -like "*sovereign_supervisor.py*" -or
+            $_.CommandLine -like "*replay_worker.py*" -or
+            $_.CommandLine -like "*match_watcher_daemon*"
+        } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+function Stop-AllServices {
+    Stop-BackgroundWorkers
+    Stop-HudOnly
 }
 
 function Switch-ToGameMode {
     Write-Host ""
     Write-Host "🎮 ゲーム集中モードへ切り替えています（動画解析を停止 → HUD v3.0 のみ起動）..." -ForegroundColor Cyan
-    # スーパーバイザー・動画解析だけ停止
-    & cmd.exe /c "`"$RootDir\stop_supervisor.bat`"" | Out-Null
-    & cmd.exe /c "`"$RootDir\stop_edge_worker.bat`"" | Out-Null
-    Start-Sleep -Milliseconds 600
-    # HUD v3.0 が未起動なら起動
-    $st = Get-RunningState
-    if (-not $st.Hud) {
-        Start-Process -FilePath $PythonwExe -ArgumentList "`"$RootDir\03_SYSTEMS\v2_CORE\_LOL\overlay\run_webview_hud.py`""
-    }
+    Stop-BackgroundWorkers
+    Start-Sleep -Milliseconds 700
+    # HUD v3.0 は最新設定で1つだけ起動し直す（二重起動・古い認証画面を防止）
+    Stop-HudOnly
+    Start-Sleep -Milliseconds 400
+    Start-Process -FilePath $PythonwExe -ArgumentList "`"$RootDir\03_SYSTEMS\v2_CORE\_LOL\overlay\run_webview_hud.py`""
     Write-Host "✅ ゲーム集中モードに切り替えました（F8:表示 / F9:操作 / F10:極細切替）" -ForegroundColor Green
     Start-Sleep -Seconds 2
 }

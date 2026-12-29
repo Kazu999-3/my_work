@@ -21,6 +21,7 @@ import os
 import sys
 import threading
 import time
+import urllib.parse
 from typing import Optional
 
 # pythonw.exe (GUI/完全非表示モード) や cp932 環境での print() クラッシュ防止
@@ -270,8 +271,9 @@ def main():
     else:
         base = (settings.PILOT_BASE_URL or "https://ktm-pilot.vercel.app").rstrip("/")
         token = (settings.PILOT_SECRET_TOKEN or "").strip()
-        # 本番URLは ?token= でセッションCookieを自動発行してログイン不要で開く
-        target_url = f"{base}/overlay?native=1" + (f"&token={token}" if token else "")
+        # 本番URLは ?token= でセッションCookieを自動発行してログイン不要で開く（#等の特殊文字をURLエンコード）
+        encoded_token = urllib.parse.quote(token, safe="") if token else ""
+        target_url = f"{base}/overlay?native=1" + (f"&token={encoded_token}" if encoded_token else "")
 
     window_title = "Sovereign HUD v3.0"
     user32 = ctypes.windll.user32
