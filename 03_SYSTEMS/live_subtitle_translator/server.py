@@ -133,17 +133,32 @@ def load_config(config_path: Path) -> Dict[str, Any]:
     return deep_merge_dict(default_config, user_config)
 
 
+# 翻訳前にプレースホルダ置換すると Argos Translate の構文解析を壊しやすい一般英単語・ランク名
+# （これらは英語のまま Argos に自然な文脈で訳させ、必要に応じて翻訳後 post_replacements で補正する）
+PRE_PLACEHOLDER_BLOCKLIST = {
+    "game", "games", "play", "plays", "time", "run", "runs", "base", "push",
+    "kill", "kills", "win", "lose", "tier", "tiers", "level", "levels",
+    "top", "mid", "bot", "low", "high", "free", "clear", "check", "call",
+    "map", "lane", "team", "fight", "damage", "health", "gold", "item", "items",
+    "build", "patch", "rank", "work", "solid", "phase", "charm", "blaze",
+    "sear", "feast", "reap", "lunge", "rend", "zap", "mark", "snap", "dash",
+    "platinum", "diamond", "emerald", "master", "challenger", "silver", "bronze", "iron",
+}
+
+
 class GlossaryProcessor:
     """
     LoL用語集 (glossary.json) を読み込み、翻訳前後の置換を担うクラス。
 
     1. 翻訳前 (preprocess):
        - 略称・口語 (pre_aliases) および正式英語名を長い語句から優先マッチ
-       - Argos Translate が固有名詞を直訳（例: Baron -> 男爵）しないようプレースホルダ <<G001>> に置換
+       - Argos Translate が固有名詞を直訳（例: Baron -> 男爵）しないよう
+         記号を含まないプレースホルダ ZXQ001 に置換（<< >> は Argos が 《 等に壊すため廃止）
+       - 一般英単語・ランク名（PRE_PLACEHOLDER_BLOCKLIST）は文構造保護のため置換対象外とする
     2. 翻訳後 (postprocess):
-       - プレースホルダ <<G001>>（空白や全角括弧の揺れも吸収）を日本語正式名へ復元
+       - プレースホルダ ZXQ001（および互換用の <<G001>> / 《G001》 等）を日本語正式名へ復元
        - 未置換のまま残った英語用語の日本語置換を実行
-       - post_replacements による表記揺れ・誤訳補正（例: ライアンドリーの苦悶 -> ライアンドリーの仮面）を適用
+       - post_replacements による表記揺れ・誤訳補正を適用
     """
 
     def __init__(
@@ -158,6 +173,7 @@ class GlossaryProcessor:
         )
         self.en_to_ja: Dict[str, str] = {}
         self.dictionary_entry_count = 0
+        self._case_sensitive_terms: set[str] = set()
         self.pre_aliases: Dict[str, str] = {}
         self.post_replacements: Dict[str, str] = {}
         self._compiled_pre_patterns: List[Tuple[re.Pattern[str], str]] = []
@@ -166,12 +182,13 @@ class GlossaryProcessor:
         self._load()
 
     @staticmethod
-    def _build_word_pattern(term: str) -> re.Pattern[str]:
+    def _build_word_pattern(term: str, case_sensitive: bool = False) -> re.Pattern[str]:
         escaped = re.escape(term)
-        return re.compile(rf"(?<![A-Za-z0-9_]){escaped}(?![A-Za-z0-9_])", re.IGNORECASE)
+        flags = 0 if case_sensitive else re.IGNORECASE
+        return re.compile(rf"(?<![A-Za-z0-9_]){escaped}(?![A-Za-z0-9_])", flags)
 
-    def _load_dictionary_entries(self) -> Dict[str, Tuple[str, str]]:
-        """data/lol_dictionary.json の entries を {小文字キー: (英語表記, 日本語訳)} で返す。
+    def _load_dictionary_entries(self) -> Dict[str, Tuple[str, str, str]]:
+        """data/lol_dictionary.json の entries を {小文字キー: (英語表記, 日本語訳, category)} で返す。
 
         スキル訳語の末尾補足（例: "茨の絞首台 (ザイラR)"）は字幕表示では落とす。
         ファイルが無い・壊れている場合は警告して空を返し、glossary.json のみで続行する。
@@ -185,14 +202,15 @@ class GlossaryProcessor:
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("辞書ファイルを読めませんでした: %s (%s)", self.dictionary_path, exc)
             return {}
-        result: Dict[str, Tuple[str, str]] = {}
+        result: Dict[str, Tuple[str, str, str]] = {}
         for entry in data.get("entries", []) if isinstance(data, dict) else []:
             if not isinstance(entry, dict):
                 continue
             en_term = str(entry.get("term", "")).strip()
             ja_term = re.sub(r"\s*\([^)]*\)\s*$", "", str(entry.get("translation", ""))).strip()
+            category = str(entry.get("category", "")).strip().lower()
             if en_term and ja_term:
-                result[en_term.lower()] = (en_term, ja_term)
+                result[en_term.lower()] = (en_term, ja_term, category)
         return result
 
     def _load(self) -> None:
@@ -203,9 +221,18 @@ class GlossaryProcessor:
             with self.glossary_path.open("r", encoding="utf-8") as f:
                 data = json.load(f)
 
-        # 辞書ファイル (1,087件) を土台にし、同じ英語表記は glossary.json を優先する
-        merged = self._load_dictionary_entries()
-        self.dictionary_entry_count = len(merged)
+        # 辞書ファイル (1,087件+) を土台にし、同じ英語表記は glossary.json を優先する
+        raw_dict = self._load_dictionary_entries()
+        self.dictionary_entry_count = len(raw_dict)
+        merged: Dict[str, Tuple[str, str]] = {}
+        self._case_sensitive_terms = set()
+
+        for key_lower, (en_term, ja_term, category) in raw_dict.items():
+            merged[key_lower] = (en_term, ja_term)
+            # 単一単語のスキル名（例: Charm, Phase, Feast 等）は通常会話の小文字誤爆を防ぐため大文字始まり限定
+            if category == "skill" and " " not in en_term and len(en_term) <= 10:
+                self._case_sensitive_terms.add(key_lower)
+
         for section in ("champions", "items", "terms"):
             entries = data.get(section, {})
             if isinstance(entries, dict):
@@ -214,6 +241,7 @@ class GlossaryProcessor:
                     ja_clean = str(ja_term).strip()
                     if en_clean and ja_clean:
                         merged[en_clean.lower()] = (en_clean, ja_clean)
+                        self._case_sensitive_terms.discard(en_clean.lower())
         self.en_to_ja = {en: ja for en, ja in merged.values()}
 
         raw_aliases = data.get("pre_aliases", {})
@@ -239,10 +267,14 @@ class GlossaryProcessor:
             key=lambda kv: len(kv[0]),
             reverse=True,
         )
+        # 翻訳前プレースホルダ置換は一般英単語(PRE_PLACEHOLDER_BLOCKLIST)を除外し、文構造崩壊を防止
         self._compiled_pre_patterns = [
-            (self._build_word_pattern(en_term), ja_term)
+            (
+                self._build_word_pattern(en_term, case_sensitive=(en_term.lower() in self._case_sensitive_terms)),
+                ja_term,
+            )
             for en_term, ja_term in sorted_en_items
-            if en_term
+            if en_term and en_term.lower() not in PRE_PLACEHOLDER_BLOCKLIST
         ]
         self._compiled_post_en_patterns = list(self._compiled_pre_patterns)
         self._sorted_post_ja_pairs = sorted(
@@ -252,16 +284,17 @@ class GlossaryProcessor:
         )
 
         logger.info(
-            "LoL用語集をロードしました: 基本用語 %d件（うち辞書ファイル %d件）"
+            "LoL用語集をロードしました: 基本用語 %d件（うち辞書ファイル %d件 / プレースホルダ対象 %d件）"
             " / エイリアス %d件 / 翻訳後補正 %d件",
             len(self.en_to_ja),
             self.dictionary_entry_count,
+            len(self._compiled_pre_patterns),
             len(self.pre_aliases),
             len(self.post_replacements),
         )
 
     def preprocess(self, text: str) -> Tuple[str, Dict[str, str]]:
-        """翻訳前に英語固有名詞・LoL用語をプレースホルダへ退避する。"""
+        """翻訳前に英語固有名詞・LoL用語を記号なしプレースホルダ(ZXQ001)へ退避する。"""
         if not text or not self._compiled_pre_patterns:
             return text, {}
 
@@ -276,9 +309,9 @@ class GlossaryProcessor:
             def _replacer(_match: re.Match[str], target_ja: str = ja_term) -> str:
                 nonlocal counter
                 counter += 1
-                key = f"G{counter:03d}"
+                key = f"ZXQ{counter:03d}"
                 token_map[key] = target_ja
-                return f"<<{key}>>"
+                return key
 
             working = pattern.sub(_replacer, working)
 
@@ -291,18 +324,26 @@ class GlossaryProcessor:
 
         result = translated_text
 
-        # 1. プレースホルダ復元（翻訳器による全角括弧化や空白挿入も吸収）
+        # 1. プレースホルダ復元（ZXQ001 形式＋旧 <<G001>> / 《G001》 互換も吸収）
         if token_map:
-            placeholder_re = re.compile(
-                r"[<＜\[\(【\{]{0,2}\s*G(\d{3})\s*[>＞\]\)】\}]{0,2}",
+            zxq_re = re.compile(r"Z\s*X\s*Q\s*(\d{3})", re.IGNORECASE)
+
+            def _restore_zxq(match: re.Match[str]) -> str:
+                key = f"ZXQ{match.group(1)}"
+                return token_map.get(key, match.group(0))
+
+            result = zxq_re.sub(_restore_zxq, result)
+
+            legacy_re = re.compile(
+                r"[<＜《\[\(【\{]{0,2}\s*G(\d{3})\s*[>＞》\]\)】\}]{0,2}",
                 re.IGNORECASE,
             )
 
-            def _restore(match: re.Match[str]) -> str:
+            def _restore_legacy(match: re.Match[str]) -> str:
                 key = f"G{match.group(1)}"
                 return token_map.get(key, match.group(0))
 
-            result = placeholder_re.sub(_restore, result)
+            result = legacy_re.sub(_restore_legacy, result)
 
         # 2. 英語のまま残った用語があれば日本語へ置換
         for pattern, ja_term in self._compiled_post_en_patterns:

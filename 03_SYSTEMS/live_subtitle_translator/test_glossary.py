@@ -25,9 +25,20 @@ class GlossaryIntegrationTest(unittest.TestCase):
         # 辞書ファイルにしかないスキル名もプレースホルダ化され、補足なしで復元される
         pre, token_map = self.glossary.preprocess("Zyra used Stranglethorns near Baron")
         self.assertNotIn("Stranglethorns", pre)
-        restored = self.glossary.postprocess(" ".join(f"<<{k}>>" for k in token_map), token_map)
+        self.assertNotIn("<<", pre)
+        restored = self.glossary.postprocess(" ".join(token_map.keys()), token_map)
         self.assertIn("茨の絞首台", restored)
         self.assertNotIn("(ザイラR)", restored)
+
+    def test_common_english_words_not_corrupted(self) -> None:
+        # 一般英単語(games, platinum, phase 等)は翻訳前プレースホルダにせず文構造を守る
+        pre, token_map = self.glossary.preprocess(
+            "Riot Games buffed this champion in platinum phase"
+        )
+        self.assertIn("Games", pre)
+        self.assertIn("platinum", pre)
+        self.assertIn("phase", pre)
+        self.assertEqual(token_map, {})
 
     def test_glossary_takes_precedence(self) -> None:
         # 両方にある表記は glossary.json の訳語を使う

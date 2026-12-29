@@ -3,6 +3,22 @@
 
 ## 📅 2026-12-29（月）
 
+### 🎙️ 【音声翻訳ツール品質修復】`<<G001>>` プレースホルダ崩壊・一般語誤爆の根絶 ＆ Whisper配信用語強化
+
+- **背景**: ライブ字幕翻訳ツール（`03_SYSTEMS/live_subtitle_translator/`）の翻訳品質が著しく劣化していたため、直近ログ（`subtitle_logs.jsonl`）と `server.py` を実測調査。12/24の辞書統合（`7bcfa8b3`）で `data/lol_dictionary.json`（1,128件・スキル名865件含む）が `re.IGNORECASE` で無差別に `<<G001>>` 化され、Argos Translate 内部で `<<` が `《` 等へ壊れて構文解析ごと崩壊していたことを特定・修正。
+- **変更ファイル一覧**:
+  1. [`03_SYSTEMS/live_subtitle_translator/server.py`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/server.py): プレースホルダ形式を記号なしの `ZXQ001` へ変更（旧 `<<G001>>` / `《G001》` 復元互換も維持）、一般英単語・ランク名の `PRE_PLACEHOLDER_BLOCKLIST` 除外、および1語スキル名の大文字始まり限定マッチを導入。
+  2. [`03_SYSTEMS/live_subtitle_translator/config.json`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/config.json): Whisper の `initial_prompt` へ配信頻出語（`S/A/B/C/D tier, low elo, buff, nerf, OTP, Riot Games` 等）を追加し、`beam_size: 2 → 3`、`chunk_duration_sec: 3.2 → 4.0` へ最適化。
+  3. [`03_SYSTEMS/live_subtitle_translator/glossary.json`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/glossary.json): `post_replacements` に頻出誤訳補正（`ローエロ`→`低レート`、`リオットゲーム`→`Riot Games` 等）を追加。
+  4. [`03_SYSTEMS/live_subtitle_translator/test_glossary.py`](file:///d:/my_work/03_SYSTEMS/live_subtitle_translator/test_glossary.py): 一般英単語非破壊テストと `ZXQ001` 復元テストを追加。
+- **検証結果（Argos Translate 実測）**:
+  - `unittest test_glossary`: **5 / 5 パス（OK）**
+  - 実訳改善: `"Udyr has always been a very solid low elo champ."` → **「つまり、ウディアは、常に非常に堅実な低レートチャンプでした。」**（修正前: 「常に非常に固体の低い elo チャンプだった。」）、`<<`→`《` 残存ゴミ **0件**。
+- **再利用可能な3行ナレッジ**:
+  1. Argos Translate（OpenNMT系）に `<<G001>>` のような山括弧記号を混ぜると `《` 等へ分割・変換されて文全体の構文と語義（`solid`→固体）まで崩れる。記号なしの英数字トークン（`ZXQ001`）にするだけで訳質が大幅に改善する。
+  2. 大規模辞書（1,000件超・スキル名含む）を翻訳前置換へそのまま流すと一般英単語（`games`, `platinum`, `phase` 等）に誤爆するため、一般語ブロックリスト＋1語スキル名の大文字始まり限定が必須。
+  3. Whisper の誤認識（`B tier`→`beat here`、`buff`→`birth`）は翻訳側で救えないため、`initial_prompt` への頻出ドメイン語彙追加と `beam_size` 調整を先に行うのが最も効く。
+
 ### 🎮 【Sovereign HUD v3.0 大幅強化】ドラフトアドバイス（カウンター×シナジー）・バロン/エルダーバフ残時間・4指標パフォーマンス・スコアボードG差を追加
 
 - **背景**: ユーザー要望に基づき、自作透過オーバーレイ（`05_PILOT/src/app/overlay/` ＋ `03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`）に未実装だった4機能を追加。
