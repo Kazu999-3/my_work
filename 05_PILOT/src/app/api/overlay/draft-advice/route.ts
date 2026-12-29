@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { buildDraftRecommendations } from '@/lib/draftAdvisor';
+import { buildDraftRecommendations, type OpggLaneMetaEntry } from '@/lib/draftAdvisor';
 import { MY_POOL_CHAMPIONS } from '@/lib/mypoolCounters';
 import { extractPersonalMatchupMemos, stripPersonalMatchupMemos } from '@/app/pregame/_pregame/pregameHelpers';
+import opggLaneMeta from '@/data/opgg_lane_meta.json';
+
+function resolveOpggLaneKey(role: string): string {
+  const r = String(role || 'JUNGLE').toUpperCase();
+  if (r === 'TOP') return 'TOP';
+  if (r === 'JUNGLE' || r === 'JG') return 'JUNGLE';
+  if (r === 'MID' || r === 'MIDDLE') return 'MID';
+  if (r === 'ADC' || r === 'BOT' || r === 'BOTTOM') return 'ADC';
+  if (r === 'SUP' || r === 'SUPPORT' || r === 'UTILITY') return 'SUPPORT';
+  return 'JUNGLE';
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +72,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const laneKey = resolveOpggLaneKey(myRole);
+    const lanesMap = (opggLaneMeta as any)?.lanes || {};
+    const laneMeta = (lanesMap[laneKey] || lanesMap.JUNGLE || null) as Record<string, OpggLaneMetaEntry> | null;
+
     const advice = buildDraftRecommendations({
       myRole,
       allyChampions,
@@ -68,9 +83,10 @@ export async function POST(req: NextRequest) {
       bannedChampions,
       poolChampions,
       matchupMemos,
+      laneMeta,
     });
 
-    return NextResponse.json({ ok: true, advice });
+    return NextResponse.json({ ok: true, advice, metaFetchedAt: (opggLaneMeta as any)?.fetchedAt || null });
   } catch (e: any) {
     return NextResponse.json(
       { ok: false, error: e?.message || 'ドラフトアドバイス算出に失敗しました' },

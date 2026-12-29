@@ -158,16 +158,28 @@ test('draftAdvisor: 構成診断・対面カウンター・味方シナジーを
   }
 });
 
-test('draftAdvisor: バン済み・ピック済みのチャンピオンは候補から除外される', () => {
+test('draftAdvisor: バン済み・ピック済みのチャンピオンは候補から除外され、OP.GGメタ×天敵からBAN候補TOP3を返す', () => {
   const res = buildDraftRecommendations({
     myRole: 'JUNGLE',
     allyChampions: ['JarvanIV'],
     enemyChampions: ['Lillia'],
     bannedChampions: ['MonkeyKing', 'Vi'],
+    laneMeta: {
+      Kindred: { championName: 'Kindred', winRate: 52.0, pickRate: 6.0, banRate: 12.0, tier: 'Tier 1', tierNum: 1 },
+      Khazix: { championName: 'Khazix', winRate: 51.5, pickRate: 8.0, banRate: 15.0, tier: 'Tier 1', tierNum: 1 },
+      Amumu: { championName: 'Amumu', winRate: 50.5, pickRate: 4.0, banRate: 2.0, tier: 'Tier 2', tierNum: 2 },
+      Zyra: { championName: 'Zyra', winRate: 53.0, pickRate: 5.0, banRate: 5.0, tier: 'Tier 1', tierNum: 1 },
+    },
   });
   const ids = res.recommendations.map((r) => r.championId);
   assert.ok(!ids.includes('JarvanIV'));
   assert.ok(!ids.includes('Lillia'));
   assert.ok(!ids.includes('MonkeyKing'));
   assert.ok(!ids.includes('Vi'));
+
+  // 自プール(Zyra)やバン済みはBAN候補から除外され、メタTier1＋天敵(Kindred/Khazix)が上位になる
+  const banIds = res.banRecommendations.map((b) => b.championId);
+  assert.ok(!banIds.includes('Zyra'));
+  assert.ok(banIds.includes('Kindred'));
+  assert.ok(banIds.includes('Khazix'));
 });

@@ -41,6 +41,26 @@ export interface ChampDraftProfile {
   synergyWith?: string[];
 }
 
+export interface OpggLaneMetaEntry {
+  championName: string;
+  winRate?: number;
+  pickRate?: number;
+  banRate?: number;
+  tier?: string;
+  tierNum?: number;
+  rank?: number;
+}
+
+export interface BanRecommendation {
+  championId: string;
+  jpName: string;
+  score: number;
+  tierLabel: string;
+  winRate: number | null;
+  banRate: number | null;
+  reason: string;
+}
+
 export interface DraftInput {
   myRole?: string | null;
   allyChampions: string[];
@@ -51,6 +71,8 @@ export interface DraftInput {
   counterWinRates?: Record<string, Record<string, number>>;
   /** 任意: 候補ID -> 敵ID -> matchup_sentinel 対策メモ1行 */
   matchupMemos?: Record<string, Record<string, string>>;
+  /** 任意: 対象ロールの最新OP.GGメタ辞書（BAN候補算出用） */
+  laneMeta?: Record<string, OpggLaneMetaEntry> | null;
 }
 
 export interface TeamCompDiagnosis {
@@ -79,6 +101,7 @@ export interface DraftAdviceResult {
   myRole: string;
   diagnosis: TeamCompDiagnosis;
   recommendations: DraftCandidateRecommendation[];
+  banRecommendations: BanRecommendation[];
 }
 
 /** 主要チャンピオンの特性プロファイル辞書（主力プール＋頻出対面・味方） */
@@ -305,6 +328,87 @@ export function analyzeTeamComposition(allyChampions: string[]): TeamCompDiagnos
 }
 
 /**
+ * 1.5. 現行OP.GGメタ × 自分の主力プール天敵 からおすすめBAN候補 TOP3 を算出する。
+ */
+export function buildBanRecommendations(params: {
+  laneMeta?: Record<string, OpggLaneMetaEntry> | null;
+  poolChampions: string[];
+  unavailableIds: Set<string>;
+}): BanRecommendation[] {
+  const { laneMeta, poolChampions, unavailableIds } = params;
+  if (!laneMeta || typeof laneMeta !== 'object') return [];
+
+  const poolSet = new Set(poolChampions);
+  // 主力プール各チャンプの天敵カウント（例: Kindred が 3体の天敵なら高優先BAN）
+  const counterThreatMap = new Map<string, string[]>();
+  for (const pid of poolChampions) {
+    const prof = CHAMP_DRAFT_PROFILES[pid];
+    if (!prof?.weakAgainst) continue;
+    for (const enemyId of prof.weakAgainst) {
+      const list = counterThreatMap.get(enemyId) || [];
+      list.push(prof.jpName);
+      counterThreatMap.set(enemyId, list);
+    }
+  }
+
+  const results: BanRecommendation[] = [];
+  for (const [rawKey, entry] of Object.entries(laneMeta)) {
+    if (!entry) continue;
+    const cid = resolveCanonicalId(entry.championName || rawKey);
+    if (!cid || unavailableIds.has(cid) || poolSet.has(cid)) continue;
+
+    const winRate = typeof entry.winRate === 'number' && Number.isFinite(entry.winRate) ? entry.winRate : null;
+    const pickRate = typeof entry.pickRate === 'number' && Number.isFinite(entry.pickRate) ? entry.pickRate : 0;
+    const banRate = typeof entry.banRate === 'number' && Number.isFinite(entry.banRate) ? entry.banRate : null;
+    const tierNum = typeof entry.tierNum === 'number' ? entry.tierNum : 3;
+
+    // メタ強さスコア + 自プール天敵スコア
+    let score = 0;
+    if (tierNum === 1) score += 28;
+    else if (tierNum === 2) score += 16;
+    else if (tierNum === 3) score += 6;
+
+    if (winRate !== null) score += Math.max(0, (winRate - 49.0) * 4.5);
+    if (banRate !== null) score += Math.min(24, banRate * 0.8);
+    score += Math.min(12, pickRate * 0.9);
+
+    const threats = counterThreatMap.get(cid) || [];
+    if (threats.length > 0) {
+      score += threats.length * 14;
+    }
+
+    const prof = CHAMP_DRAFT_PROFILES[cid];
+    const jpName = prof?.jpName || entry.championName || cid;
+    const tierLabel = entry.tier || `Tier ${tierNum}`;
+
+    const reasons: string[] = [];
+    if (threats.length > 0) {
+      reasons.push(`自プール(${threats.slice(0, 2).join('・')})天敵`);
+    }
+    if (tierNum <= 2) {
+      reasons.push(
+        `現メタ${tierLabel}${winRate !== null ? ` 勝率${winRate.toFixed(0)}%` : ''}${banRate !== null && banRate >= 8 ? ` BAN${banRate.toFixed(0)}%` : ''}`,
+      );
+    } else if (banRate !== null && banRate >= 10) {
+      reasons.push(`高BAN率(${banRate.toFixed(0)}%)`);
+    }
+
+    results.push({
+      championId: cid,
+      jpName,
+      score: Math.round(score),
+      tierLabel,
+      winRate,
+      banRate,
+      reason: reasons.join(' / ') || `現メタ上位(${tierLabel})`,
+    });
+  }
+
+  results.sort((a, b) => b.score - a.score);
+  return results.slice(0, 3);
+}
+
+/**
  * 2. 対面カウンター × 味方シナジー × 構成補完 を統合したドラフト推奨候補（上位3体）を生成する。
  */
 export function buildDraftRecommendations(input: DraftInput): DraftAdviceResult {
@@ -464,9 +568,16 @@ export function buildDraftRecommendations(input: DraftInput): DraftAdviceResult 
 
   candidates.sort((a, b) => b.score - a.score);
 
+  const banRecommendations = buildBanRecommendations({
+    laneMeta: input.laneMeta,
+    poolChampions: rawPool,
+    unavailableIds: unavailable,
+  });
+
   return {
     myRole,
     diagnosis,
     recommendations: candidates.slice(0, 3),
+    banRecommendations,
   };
 }
