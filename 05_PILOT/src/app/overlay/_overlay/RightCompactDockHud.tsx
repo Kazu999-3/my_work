@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target, AlertTriangle, Sparkles, Eye, RotateCcw } from "lucide-react";
+import { getChampIcon } from "@/lib/ddragonClient";
+import { normalizeChampionName } from "@/lib/championNames";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type { TacticalInsight } from "@/lib/referenceSearch";
 import type { HabitRadarSummary } from "@/lib/habitRadar";
@@ -417,6 +420,10 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                           ]
                         : [];
 
+                    const canonicalEnemyId = enemyRow
+                      ? normalizeChampionName(enemyRow.championName) || enemyRow.championName
+                      : "";
+
                     return (
                       <div
                         key={roleKey}
@@ -425,13 +432,24 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                       >
                         <div className="flex items-center gap-1 min-w-0 shrink-0">
                           <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
-                          <span className="w-2.5 font-black text-slate-300 text-center shrink-0">
-                            {shortLabel}
-                          </span>
+                          {enemyRow && canonicalEnemyId ? (
+                            <Image
+                              src={getChampIcon(canonicalEnemyId)}
+                              alt={enemyRow.championName}
+                              width={18}
+                              height={18}
+                              unoptimized
+                              className="h-[18px] w-[18px] rounded border border-slate-600/60 object-cover shrink-0"
+                            />
+                          ) : (
+                            <span className="w-[18px] font-black text-slate-300 text-center shrink-0">
+                              {shortLabel}
+                            </span>
+                          )}
                           {prefs.showFullLanePrio && (
                             <>
                               <span
-                                className={`w-7 text-right font-bold shrink-0 ${
+                                className={`w-6 text-right font-bold shrink-0 ${
                                   !prioRow
                                     ? "text-slate-500"
                                     : prioRow.csDiff >= 0
@@ -446,7 +464,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                                   : "--"}
                               </span>
                               <span
-                                className={`w-10 text-right font-black shrink-0 ${
+                                className={`w-9 text-right font-black shrink-0 ${
                                   !goldRow || goldRow.goldDiff === 0
                                     ? "text-slate-400"
                                     : goldRow.goldDiff > 0
@@ -464,7 +482,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                         </div>
 
                         {prefs.showFullEnemyJgTracker && spellButtons.length > 0 && (
-                          <div className="grid grid-cols-3 gap-0.5 w-[112px] shrink-0">
+                          <div className="grid grid-cols-3 gap-0.5 w-[108px] shrink-0">
                             {spellButtons.map((b) => {
                               const key = `${enemyRow!.championName}::${b.slot}`;
                               const readyAt = spellReadyAtMap[key];
@@ -503,102 +521,126 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                     );
                   })}
                 </div>
-                {prefs.showFullLanePrio && prioReport?.overallAdvice && (
-                  <div
-                    className="rounded bg-cyan-950/35 border border-cyan-500/20 px-1.5 py-0.5 text-[9px] text-cyan-200 truncate"
-                    title={prioReport.overallAdvice}
-                  >
-                    🧭 {prioReport.overallAdvice}
-                  </div>
-                )}
               </div>
             )}
 
-          {/* ⑥ 対面の傾向（Habit Radar / 定石タイマー） */}
-          {prefs.showFullHabitRadar && (
-            <div className="space-y-1 border-t border-slate-700/50 pt-1.5 text-[9px]">
-              <div className="flex items-center justify-between font-black text-cyan-300">
-                <span className="flex items-center gap-1">
-                  <Eye className="h-2.5 w-2.5 text-cyan-400" /> 対面の傾向
-                </span>
-                {enemyChampName && <span className="font-mono text-slate-300">vs {enemyChampName}</span>}
-              </div>
-              {gameTimeSec < 600 ? (
-                habit.status === "ready" ? (
-                  <div className="space-y-0.5 font-mono">
-                    {habit.radar.earlyWard.averageTimeSec > 0 && (
-                      <div className="flex justify-between rounded bg-slate-950/35 px-1.5 py-0.5 text-teal-200">
-                        <span>👁 初手ワード({habit.radar.earlyWard.dominantArea})</span>
-                        <span className="font-black">
-                          {gameTimeSec < habit.radar.earlyWard.averageTimeSec
-                            ? `残${formatClock(habit.radar.earlyWard.averageTimeSec - gameTimeSec)}`
-                            : "通過"}
-                        </span>
-                      </div>
+          {/* ⑤ メモ・ヒント統合ボックス（文章・アドバイス・傾向・ルール・警告を1枠に集約） */}
+          {(prefs.showFullLanePrio ||
+            prefs.showFullHabitRadar ||
+            prefs.showFullTacticalInsight ||
+            prefs.showFullNextRule ||
+            prefs.showFullCoachMetrics) && (
+            <div className="rounded-xl border border-slate-700/50 bg-slate-950/35 px-2 py-1.5 space-y-1 text-[9px] leading-snug">
+              {/* 条件発火バッジ（BUY / PINK / トリンケット / 視界警告 / 開幕90秒タグ） */}
+              {prefs.showFullCoachMetrics &&
+                (shopAndVision.showShopGuide ||
+                  shopAndVision.controlWardMissing ||
+                  shopAndVision.trinketSwapHint ||
+                  shopAndVision.visionStaleAlert ||
+                  (gameTimeSec <= 90 && scouterTags && scouterTags.length > 0)) && (
+                  <div className="flex flex-wrap items-center gap-1 pb-0.5">
+                    {shopAndVision.showShopGuide && (
+                      <span className="rounded border border-emerald-400/50 bg-emerald-950/55 px-1.5 py-0.2 font-mono font-bold text-emerald-200">
+                        BUY {currentGold}G
+                      </span>
                     )}
-                    {habit.radar.firstRecall.averageTimeSec > 0 && (
-                      <div className="flex justify-between rounded bg-slate-950/35 px-1.5 py-0.5 text-amber-200">
-                        <span>🛒 1stリコール(Lv{habit.radar.firstRecall.averageLevel})</span>
-                        <span className="font-black">
-                          {gameTimeSec < habit.radar.firstRecall.averageTimeSec
-                            ? `残${formatClock(habit.radar.firstRecall.averageTimeSec - gameTimeSec)}`
-                            : "通過"}
-                        </span>
-                      </div>
+                    {shopAndVision.controlWardMissing && (
+                      <span className="rounded border border-rose-400/50 bg-rose-950/55 px-1.5 py-0.2 font-mono font-bold text-rose-200">
+                        PINK 0/1
+                      </span>
                     )}
+                    {shopAndVision.trinketSwapHint && (
+                      <span className="rounded border border-cyan-400/50 bg-cyan-950/55 px-1.5 py-0.2 font-bold text-cyan-200">
+                        {shopAndVision.trinketSwapHint}
+                      </span>
+                    )}
+                    {shopAndVision.visionStaleAlert && (
+                      <span className="rounded border border-amber-400/50 bg-amber-950/55 px-1.5 py-0.2 font-bold text-amber-200">
+                        {shopAndVision.visionStaleAlert}
+                      </span>
+                    )}
+                    {gameTimeSec <= 90 &&
+                      scouterTags &&
+                      scouterTags.map((t, idx) => (
+                        <span
+                          key={idx}
+                          className={`rounded-full border px-1.5 py-0.2 text-[8px] font-bold ${
+                            t.tone === "positive"
+                              ? "border-emerald-500/45 bg-emerald-950/55 text-emerald-200"
+                              : t.tone === "warning"
+                              ? "border-rose-500/45 bg-rose-950/55 text-rose-200"
+                              : "border-slate-600 bg-slate-900/55 text-slate-200"
+                          }`}
+                        >
+                          {t.label}
+                        </span>
+                      ))}
                   </div>
-                ) : (
-                  <div className="rounded bg-slate-950/35 px-1.5 py-0.5 text-slate-300 flex justify-between font-mono">
-                    <span>
-                      {habit.status === "loading"
-                        ? "集計中…"
-                        : gameTimeSec < 165
-                        ? "🛡 定石川ワード"
-                        : gameTimeSec < 240
-                        ? "⚠ JGガンク警戒帯"
-                        : gameTimeSec < 300
-                        ? "🛒 1stリコール目安"
-                        : "⚔ Lv6・ウルト警戒"}
-                    </span>
-                    <span className="font-black text-teal-300">
-                      {habit.status === "loading"
-                        ? ""
-                        : gameTimeSec < 165
-                        ? formatClock(165 - gameTimeSec)
-                        : gameTimeSec < 240
-                        ? formatClock(240 - gameTimeSec)
-                        : gameTimeSec < 300
-                        ? formatClock(300 - gameTimeSec)
-                        : "Lv6"}
-                    </span>
-                  </div>
-                )
-              ) : (
-                <div className="rounded bg-slate-950/35 px-1.5 py-0.5 text-slate-300 flex justify-between font-mono">
-                  <span>10分以降: 集団戦・視界マクロ</span>
-                  <span className="text-teal-300 font-bold">{wardScore}pt</span>
+                )}
+
+              {/* 🧭 主導権アドバイス */}
+              {prefs.showFullLanePrio && prioReport?.overallAdvice && (
+                <div className="text-cyan-200 font-bold truncate" title={prioReport.overallAdvice}>
+                  🧭 {prioReport.overallAdvice}
                 </div>
               )}
-            </div>
-          )}
 
-          {/* ⑦ 戦況ヒント・次戦ルール・悪癖Top3・対面メモ・買い物/視界警告・開幕スカウター */}
-          {(prefs.showFullTacticalInsight || prefs.showFullNextRule || prefs.showFullCoachMetrics) && (
-            <div className="space-y-1 border-t border-slate-700/50 pt-1.5 text-[9px] font-bold">
+              {/* 👁 対面の傾向（1行圧縮） */}
+              {prefs.showFullHabitRadar && (
+                <div className="flex items-center justify-between gap-1 text-teal-200 font-mono">
+                  <span className="flex items-center gap-1 truncate">
+                    <Eye className="h-2.5 w-2.5 text-cyan-400 shrink-0" />
+                    {gameTimeSec < 600
+                      ? habit.status === "ready"
+                        ? habit.radar.earlyWard.averageTimeSec > 0
+                          ? `初手ワード(${habit.radar.earlyWard.dominantArea}) ${
+                              gameTimeSec < habit.radar.earlyWard.averageTimeSec
+                                ? `残${formatClock(habit.radar.earlyWard.averageTimeSec - gameTimeSec)}`
+                                : "通過"
+                            }`
+                          : habit.radar.firstRecall.averageTimeSec > 0
+                          ? `1stリコール(Lv${habit.radar.firstRecall.averageLevel}) ${
+                              gameTimeSec < habit.radar.firstRecall.averageTimeSec
+                                ? `残${formatClock(habit.radar.firstRecall.averageTimeSec - gameTimeSec)}`
+                                : "通過"
+                            }`
+                          : "対面傾向: データなし"
+                        : habit.status === "loading"
+                        ? "対面傾向: 集計中…"
+                        : gameTimeSec < 165
+                        ? `定石川ワード 残${formatClock(165 - gameTimeSec)}`
+                        : gameTimeSec < 240
+                        ? `JGガンク警戒 残${formatClock(240 - gameTimeSec)}`
+                        : gameTimeSec < 300
+                        ? `1stリコール目安 残${formatClock(300 - gameTimeSec)}`
+                        : "Lv6・ウルト警戒"
+                      : `10分以降: 集団戦・視界マクロ (${wardScore}pt)`}
+                  </span>
+                  {enemyChampName && (
+                    <span className="text-[8px] text-slate-400 shrink-0">vs {enemyChampName}</span>
+                  )}
+                </div>
+              )}
+
+              {/* ✨ 戦況ヒント（1行圧縮・ホバーで全文） */}
               {prefs.showFullTacticalInsight && tacticalInsight && (
-                <div className="rounded bg-amber-950/35 border border-amber-500/35 px-1.5 py-1 text-amber-100 leading-snug">
-                  <div className="flex items-center gap-1 text-amber-300 font-black">
-                    <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                    <span className="truncate">{tacticalInsight.title}</span>
-                  </div>
-                  <div className="text-[8px] text-slate-200/90 truncate" title={tacticalInsight.hint}>
-                    {tacticalInsight.hint}
-                  </div>
+                <div
+                  className="flex items-center gap-1 text-amber-200 font-bold truncate"
+                  title={`${tacticalInsight.title}: ${tacticalInsight.hint}`}
+                >
+                  <Sparkles className="h-2.5 w-2.5 text-amber-400 shrink-0" />
+                  <span className="truncate">
+                    {tacticalInsight.title}: <span className="font-normal text-slate-200">{tacticalInsight.hint}</span>
+                  </span>
                 </div>
               )}
 
+              {/* 🎯 次戦ルール／ミッション */}
               {prefs.showFullNextRule && (nextRule || missionLine) && (
-                <div className="flex items-center gap-1 rounded bg-emerald-950/35 border border-emerald-500/35 px-1.5 py-0.5 text-emerald-200" title={nextRule ? `${nextRule.title}: ${nextRule.actionRule}` : (missionLine || "")}>
+                <div
+                  className="flex items-center gap-1 text-emerald-200 font-bold truncate"
+                  title={nextRule ? `${nextRule.title}: ${nextRule.actionRule}` : (missionLine || "")}
+                >
                   <Target className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
                   <span className="truncate">
                     {nextRule ? `${nextRule.title}: ${nextRule.actionRule}` : missionLine}
@@ -606,60 +648,22 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                 </div>
               )}
 
-              {prefs.showFullCoachMetrics && (shopAndVision.showShopGuide || shopAndVision.controlWardMissing || shopAndVision.trinketSwapHint || shopAndVision.visionStaleAlert) && (
-                <div className="flex flex-wrap items-center gap-1">
-                  {shopAndVision.showShopGuide && (
-                    <span className="rounded border border-emerald-400/50 bg-emerald-950/55 px-1.5 py-0.5 font-mono text-emerald-200">
-                      BUY {currentGold}G
-                    </span>
-                  )}
-                  {shopAndVision.controlWardMissing && (
-                    <span className="rounded border border-rose-400/50 bg-rose-950/55 px-1.5 py-0.5 font-mono text-rose-200">
-                      PINK 0/1
-                    </span>
-                  )}
-                  {shopAndVision.trinketSwapHint && (
-                    <span className="rounded border border-cyan-400/50 bg-cyan-950/55 px-1.5 py-0.5 text-cyan-200">
-                      {shopAndVision.trinketSwapHint}
-                    </span>
-                  )}
-                  {shopAndVision.visionStaleAlert && (
-                    <span className="rounded border border-amber-400/50 bg-amber-950/55 px-1.5 py-0.5 text-amber-200">
-                      {shopAndVision.visionStaleAlert}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {prefs.showFullCoachMetrics && gameTimeSec <= 90 && scouterTags && scouterTags.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {scouterTags.map((t, idx) => (
-                    <span
-                      key={idx}
-                      className={`rounded-full border px-1.5 py-0.2 text-[8px] ${
-                        t.tone === "positive"
-                          ? "border-emerald-500/45 bg-emerald-950/55 text-emerald-200"
-                          : t.tone === "warning"
-                          ? "border-rose-500/45 bg-rose-950/55 text-rose-200"
-                          : "border-slate-600 bg-slate-900/55 text-slate-200"
-                      }`}
-                    >
-                      {t.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-
+              {/* ⚠ 悪癖Top3 */}
               {prefs.showFullCoachMetrics && topWeaknesses && topWeaknesses.length > 0 && (
-                <div className="flex items-center gap-1 text-rose-300 truncate" title={topWeaknesses.map((w) => `${w.label}(${w.count})`).join(" / ")}>
+                <div
+                  className="flex items-center gap-1 text-rose-300 font-bold truncate"
+                  title={topWeaknesses.map((w) => `${w.label}(${w.count})`).join(" / ")}
+                >
                   <AlertTriangle className="h-2.5 w-2.5 text-rose-400 shrink-0" />
                   <span className="truncate">
-                    悪癖Top3: {topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(" / ")}
+                    悪癖: {topWeaknesses.slice(0, 3).map((w) => `${w.label}(${w.count})`).join(" / ")}
                   </span>
                 </div>
               )}
+
+              {/* 📝 対面メモ */}
               {prefs.showFullCoachMetrics && matchupNotes && matchupNotes.length > 0 && (
-                <div className="text-amber-100/90 truncate" title={matchupNotes[0]}>
+                <div className="text-amber-100/90 font-bold truncate" title={matchupNotes[0]}>
                   📝 {matchupNotes[0]}
                 </div>
               )}
