@@ -1,4 +1,5 @@
-import { getPortalUrl } from '../../../config.js';
+import { CONFIG, getPortalUrl } from '../../../config.js';
+import { DAY_CAPACITY } from '../../../utils/recruitmentStatus.js';
 import { buildAltMenuVoteEmbed, buildAltMenuVoteComponents, buildAltFestivalPickUrl } from '../../buttons/altMenuVote.js';
 import { KTM_RULE_COPY } from '../../../../../../shared/ktm_rules_copy.mjs';
 
