@@ -32,7 +32,7 @@ import {
   type LiveEventLike,
 } from "@/lib/hudOverlayMetrics";
 import type { DraftAdviceResult } from "@/lib/draftAdvisor";
-import EnemyJgTrackerCard from "./_overlay/EnemyJgTrackerCard";
+import EnemyTeamSpellTrackerCard from "./_overlay/EnemyTeamSpellTrackerCard";
 import MinimalFocusHud from "./_overlay/MinimalFocusHud";
 import HudCustomizePanel from "./_overlay/HudCustomizePanel";
 import DraftAdvisorHud, { type LiveChampSelectPayload } from "./_overlay/DraftAdvisorHud";
@@ -1261,87 +1261,157 @@ export default function OverlayPage() {
         })()}
       </div>
 
-      {/* 画面左上: 全レーン主導権 ＆ パワースパイク HUD */}
+      {/* 画面左上: コンパクト統合（レーン主導権 ＆ スコアボードG差 1枚表） */}
       {hudPrefs.showFullLanePrio && prioReport && (
-        <div className={`absolute top-4 ${prioPanelSideClass} space-y-2 pointer-events-auto w-64`}>
-          <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-2">
-            <div className="flex items-center justify-between border-b border-cyan-500/20 pb-1.5 text-xs font-black text-slate-200">
-              <span className="flex items-center gap-1.5 text-cyan-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                <Compass className="h-3.5 w-3.5 text-cyan-400" /> レーン主導権
+        <div className={`absolute top-4 ${prioPanelSideClass} pointer-events-auto w-52`}>
+          <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/80 p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-1.5 tabular-nums">
+            <div className="flex items-center justify-between border-b border-cyan-500/20 pb-1 text-[10px] font-black">
+              <span className="flex items-center gap-1 text-cyan-300">
+                <Compass className="h-3 w-3 text-cyan-400" /> 主導権 & G差
               </span>
-              <span className="text-[10px] text-slate-400 font-bold">レーン状況</span>
+              {scoreboardGoldDiff.hasData && (
+                <span className={`font-mono ${scoreboardGoldDiff.teamGoldDiff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                  計 {scoreboardGoldDiff.teamGoldDiff >= 0 ? '+' : ''}
+                  {Math.abs(scoreboardGoldDiff.teamGoldDiff) >= 1000
+                    ? `${(scoreboardGoldDiff.teamGoldDiff / 1000).toFixed(1)}k`
+                    : scoreboardGoldDiff.teamGoldDiff}G
+                </span>
+              )}
             </div>
 
-            <div className="space-y-1.5">
-              {prioReport.lanes.map((l) => {
-                const isAlly = l.prio === 'ally_prio';
-                const isEnemy = l.prio === 'enemy_prio';
-                const prioColor = isAlly
-                  ? 'text-emerald-300 bg-emerald-950/70 border-emerald-500/40'
-                  : isEnemy
-                  ? 'text-rose-300 bg-rose-950/70 border-rose-500/40'
-                  : 'text-slate-300 bg-slate-900/70 border-slate-700/50';
-                const prioText = isAlly ? '味方主導権' : isEnemy ? '敵プッシュ' : '互角';
+            <div className="space-y-0.5">
+              {(['TOP', 'JUNGLE', 'MID', 'BOT', 'SUP'] as const).map((roleKey) => {
+                const label = roleKey === 'JUNGLE' ? 'JG' : roleKey;
+                const prioRow = prioReport.lanes.find((l) => l.lane === roleKey);
+                const goldRow = scoreboardGoldDiff.laneGoldDiffs.find((g) => g.lane === roleKey);
+                if (!prioRow && !goldRow) return null;
+
+                const dotClass =
+                  prioRow?.prio === 'ally_prio'
+                    ? 'bg-emerald-400'
+                    : prioRow?.prio === 'enemy_prio'
+                    ? 'bg-rose-400'
+                    : 'bg-slate-500';
 
                 return (
-                  <div key={l.lane} className="flex items-center justify-between p-1.5 rounded-xl border border-slate-800/80 bg-slate-900/50 text-[11px]">
+                  <div
+                    key={roleKey}
+                    className="flex items-center justify-between gap-1 rounded-lg bg-slate-900/55 px-1.5 py-0.5 text-[10px] font-mono"
+                  >
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono font-black text-[10px] text-slate-400 w-7">{l.laneLabel}</span>
-                      <span className="font-bold text-white truncate max-w-[70px]" title={l.allyChamp}>{l.allyChamp}</span>
-                      {l.spike && (
-                        <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/25 text-amber-300 border border-amber-500/40 font-mono font-bold flex items-center gap-0.5 animate-pulse">
-                          <Zap className="h-2.5 w-2.5 text-amber-400" /> {l.spike}
+                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
+                      <span className="w-6 font-black text-slate-400 shrink-0">{label}</span>
+                      {prioRow && (
+                        <span className={`text-[9px] font-bold ${prioRow.csDiff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                          {prioRow.csDiff >= 0 ? `+${prioRow.csDiff}` : prioRow.csDiff}cs
                         </span>
                       )}
+                      {prioRow?.spike && (
+                        <Zap className="h-2.5 w-2.5 text-amber-400 shrink-0" />
+                      )}
                     </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-mono text-slate-300">
-                        {l.csDiff >= 0 ? `+${l.csDiff}` : l.csDiff}
+                    {goldRow ? (
+                      <span className={`font-black text-[10px] shrink-0 ${goldRow.goldDiff > 0 ? 'text-emerald-300' : goldRow.goldDiff < 0 ? 'text-rose-300' : 'text-slate-400'}`}>
+                        {goldRow.goldDiff >= 0 ? '+' : ''}
+                        {Math.abs(goldRow.goldDiff) >= 1000
+                          ? `${(goldRow.goldDiff / 1000).toFixed(1)}k`
+                          : goldRow.goldDiff}G
                       </span>
-                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${prioColor}`}>
-                        {prioText}
-                      </span>
-                    </div>
+                    ) : (
+                      <span className="text-[9px] text-slate-500">--</span>
+                    )}
                   </div>
                 );
               })}
             </div>
 
-            <div className="rounded-xl bg-cyan-950/30 border border-cyan-500/25 p-2 text-[10px] text-cyan-200">
-              <span className="font-bold text-cyan-300">🧭 方針:</span> {prioReport.overallAdvice}
+            <div className="rounded-lg bg-cyan-950/35 border border-cyan-500/20 px-2 py-1 text-[9px] text-cyan-200 leading-snug truncate" title={prioReport.overallAdvice}>
+              🧭 {prioReport.overallAdvice}
             </div>
-
-            {/* スコアボードのレーン別ゴールド差（アイテム総額ベース） */}
-            {scoreboardGoldDiff.hasData && scoreboardGoldDiff.laneGoldDiffs.length > 0 && (
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2 space-y-1 tabular-nums">
-                <div className="flex items-center justify-between text-[10px] font-black border-b border-slate-800 pb-1">
-                  <span className="text-amber-300">💰 スコアボードG差</span>
-                  <span className={`font-mono ${scoreboardGoldDiff.teamGoldDiff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                    計 {scoreboardGoldDiff.teamGoldDiff >= 0 ? '+' : ''}
-                    {scoreboardGoldDiff.teamGoldDiff.toLocaleString()}G
-                  </span>
-                </div>
-                <div className="space-y-0.5">
-                  {scoreboardGoldDiff.laneGoldDiffs.map((lg) => (
-                    <div key={lg.lane} className="flex items-center justify-between text-[10px] font-mono">
-                      <span className="text-slate-400 font-bold w-8">{lg.laneLabel}</span>
-                      <span className="text-slate-300 truncate flex-1 text-[9px]">{lg.allyChamp}</span>
-                      <span className={`font-black ${lg.goldDiff > 0 ? 'text-emerald-300' : lg.goldDiff < 0 ? 'text-rose-300' : 'text-slate-400'}`}>
-                        {lg.goldDiff >= 0 ? '+' : ''}{lg.goldDiff.toLocaleString()}G
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}
 
-      {/* 対面の癖 (Habit Radar) ＆ 戦術タイマー（位置ボタンで四隅へ移動） */}
+      {/* 右スタック: ①オブジェクト＆バフ最上段 → ②敵5人フラッシュ → ③対面の傾向 */}
       {(hudPrefs.showFullHabitRadar || hudPrefs.showFullObjTimers || hudPrefs.showFullEnemyJgTracker) && (
       <div className={`absolute ${habitPanelCornerClass} space-y-2 pointer-events-auto`}>
+        {/* ① 最上段: オブジェクト湧き ＆ バロン/エルダーバフ残時間 */}
+        {hudPrefs.showFullObjTimers && !compact && data.inGame && (() => {
+          const allEvents = data.events ?? data.recentEvents;
+          const dragonCd = computeObjectiveCountdown({
+            type: 'dragon',
+            gameTimeSec: data.gameTimeSec,
+            events: allEvents,
+          });
+          const baronCd = computeObjectiveCountdown({
+            type: 'baron',
+            gameTimeSec: data.gameTimeSec,
+            events: allEvents,
+          });
+          return (
+            <div className="rounded-2xl border border-amber-500/35 bg-slate-950/85 p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)] ring-1 ring-amber-500/15 backdrop-blur-md w-56 space-y-1.5 tabular-nums">
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="rounded-lg bg-slate-900/80 border border-amber-500/30 px-2 py-1.5 flex flex-col">
+                  <span className="text-[9px] text-amber-200/80 font-bold">
+                    {dragonCd.isElder ? '🔥 エルダー' : '🐉 ドラゴン'}
+                  </span>
+                  <span className={`font-mono text-xs font-black ${dragonCd.status === 'ready' ? 'text-amber-300' : 'text-slate-500'}`}>
+                    {dragonCd.label}
+                  </span>
+                </div>
+                <div className="rounded-lg bg-slate-900/80 border border-purple-500/30 px-2 py-1.5 flex flex-col">
+                  <span className="text-[9px] text-purple-200/80 font-bold">👾 バロン</span>
+                  <span className={`font-mono text-xs font-black ${baronCd.status === 'ready' ? 'text-purple-300' : 'text-slate-500'}`}>
+                    {baronCd.label}
+                  </span>
+                </div>
+              </div>
+              {baronBuffCommon && (
+                <div className="rounded-lg bg-purple-950/75 border border-purple-400/60 px-2 py-1 space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="text-purple-200 font-black">
+                      🟣 {baronBuffCommon.owner === 'ally' ? '味方' : baronBuffCommon.owner === 'enemy' ? '敵' : ''}バロン残り
+                    </span>
+                    <span className="font-mono font-black text-purple-100">{baronBuffCommon.label}</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-purple-400 transition-all duration-500" style={{ width: `${baronBuffCommon.percent}%` }} />
+                  </div>
+                </div>
+              )}
+              {elderBuffCommon && (
+                <div className="rounded-lg bg-amber-950/75 border border-amber-400/60 px-2 py-1 space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="text-amber-200 font-black">
+                      🔥 {elderBuffCommon.owner === 'ally' ? '味方' : elderBuffCommon.owner === 'enemy' ? '敵' : ''}エルダー残り
+                    </span>
+                    <span className="font-mono font-black text-amber-100">{elderBuffCommon.label}</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${elderBuffCommon.percent}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* ② 2段目: 敵5人フラッシュ手動タイマー（F9でクリック操作） */}
+        {hudPrefs.showFullEnemyJgTracker && !compact && (() => {
+          const enemyRows = (data.allPlayers || [])
+            .filter((p) => (myTeamCommon ? p.team !== myTeamCommon : false))
+            .map((p) => ({ championName: p.championName, position: p.position }));
+          return (
+            <EnemyTeamSpellTrackerCard
+              inGame={data.inGame}
+              gameTimeSec={data.gameTimeSec ?? 0}
+              enemies={enemyRows}
+              interactiveHint={nativeInteractive}
+            />
+          );
+        })()}
+
+        {/* ③ 最下段: 対面の傾向 (Habit Radar) — 実測なし時はスリム1行表示 */}
         {hudPrefs.showFullHabitRadar && (compact ? (
           /* 🚀 コンパクト・ミニモード（極小ピル型常駐表示） */
           <div
@@ -1571,160 +1641,6 @@ export default function OverlayPage() {
             )}
           </div>
         ))}
-
-        {/* オブジェクト・サモナー・視界・ミッションHUD（データなし時は推測せず「データなし」表示） */}
-        {hudPrefs.showFullObjTimers && !compact && data.inGame && (() => {
-          const allEvents = data.events ?? data.recentEvents;
-          const dragonCd = computeObjectiveCountdown({
-            type: 'dragon',
-            gameTimeSec: data.gameTimeSec,
-            events: allEvents,
-          });
-          const baronCd = computeObjectiveCountdown({
-            type: 'baron',
-            gameTimeSec: data.gameTimeSec,
-            events: allEvents,
-          });
-          const manualFlashSec =
-            flashEndGameTimeSec !== null && typeof data.gameTimeSec === 'number'
-              ? Math.max(0, flashEndGameTimeSec - data.gameTimeSec)
-              : null;
-          const flashStatus = formatFlashRemaining(manualFlashSec ?? data.flashRemainingSec);
-
-          const manualWardSec =
-            wardEndGameTimeSec !== null && typeof data.gameTimeSec === 'number'
-              ? Math.max(0, wardEndGameTimeSec - data.gameTimeSec)
-              : null;
-          const wardMinStatus = formatMinWardRemaining(
-            manualWardSec !== null ? [manualWardSec] : data.wardRemainingSeconds,
-          );
-
-          const ledgerProgress = (() => {
-            if (data.missionProgress) return data.missionProgress;
-            const stats = missionLedger?.stats;
-            if (stats && stats.total > 0) {
-              return { label: 'ミッション達成率', current: stats.achieved, target: stats.total };
-            }
-            return null;
-          })();
-          const missionStatus = computeMissionProgress(ledgerProgress);
-
-          return (
-            <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md w-64 space-y-2">
-              <div className="grid grid-cols-2 gap-1.5 text-[10px] tabular-nums">
-                <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1 flex items-center justify-between">
-                  <span className="text-slate-400 font-bold">{dragonCd.isElder ? 'エルダー' : 'ドラゴン'}</span>
-                  <span className={`font-mono font-black ${dragonCd.status === 'ready' ? 'text-amber-300' : 'text-slate-500'}`}>
-                    {dragonCd.label}
-                  </span>
-                </div>
-                <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1 flex items-center justify-between">
-                  <span className="text-slate-400 font-bold">バロン</span>
-                  <span className={`font-mono font-black ${baronCd.status === 'ready' ? 'text-purple-300' : 'text-slate-500'}`}>
-                    {baronCd.label}
-                  </span>
-                </div>
-                {/* バロンバフ・エルダーバフ残り時間カウントダウン（発動中のみ表示） */}
-                {baronBuffCommon && (
-                  <div className="col-span-2 rounded-lg bg-purple-950/60 border border-purple-500/50 px-2 py-1 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-purple-200 font-bold">
-                        🟣 {baronBuffCommon.owner === 'ally' ? '味方' : baronBuffCommon.owner === 'enemy' ? '敵' : ''}バロンバフ残り
-                      </span>
-                      <span className="font-mono font-black text-purple-200">{baronBuffCommon.label}</span>
-                    </div>
-                    <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-purple-400 transition-all duration-500" style={{ width: `${baronBuffCommon.percent}%` }} />
-                    </div>
-                  </div>
-                )}
-                {elderBuffCommon && (
-                  <div className="col-span-2 rounded-lg bg-amber-950/60 border border-amber-500/50 px-2 py-1 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-amber-200 font-bold">
-                        🔥 {elderBuffCommon.owner === 'ally' ? '味方' : elderBuffCommon.owner === 'enemy' ? '敵' : ''}エルダーバフ残り
-                      </span>
-                      <span className="font-mono font-black text-amber-200">{elderBuffCommon.label}</span>
-                    </div>
-                    <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${elderBuffCommon.percent}%` }} />
-                    </div>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (flashEndGameTimeSec !== null) {
-                      setFlashEndGameTimeSec(null);
-                    } else if (typeof data.gameTimeSec === 'number') {
-                      setFlashEndGameTimeSec(data.gameTimeSec + 300);
-                    }
-                  }}
-                  title="クリックで300秒手動タイマー開始/リセット（Live Client API非対応のため手動計測）"
-                  className="rounded-lg bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 px-2 py-1 flex items-center justify-between cursor-pointer transition text-left"
-                >
-                  <span className="text-slate-400 font-bold">自分F</span>
-                  <span className={`font-mono font-black ${flashStatus.status === 'ready' ? 'text-yellow-300' : 'text-slate-500'}`}>
-                    {flashStatus.status === 'ready' ? flashStatus.label : '手動計測'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (wardEndGameTimeSec !== null) {
-                      setWardEndGameTimeSec(null);
-                    } else if (typeof data.gameTimeSec === 'number') {
-                      setWardEndGameTimeSec(data.gameTimeSec + 90);
-                    }
-                  }}
-                  title="クリックで90秒手動タイマー開始/リセット（Live Client API非対応のため手動計測）"
-                  className="rounded-lg bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 px-2 py-1 flex items-center justify-between cursor-pointer transition text-left"
-                >
-                  <span className="text-slate-400 font-bold">ワード最短</span>
-                  <span className={`font-mono font-black ${wardMinStatus.status === 'ready' ? 'text-teal-300' : 'text-slate-500'}`}>
-                    {wardMinStatus.status === 'ready' ? wardMinStatus.label : '手動計測'}
-                  </span>
-                </button>
-              </div>
-
-              <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1.5 space-y-1">
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-slate-300 font-bold truncate">
-                    {ledgerProgress?.label || 'ミッション達成率'}
-                  </span>
-                  <span className={`font-mono font-black ${missionStatus.status === 'ready' ? 'text-cyan-300' : 'text-slate-500'}`}>
-                    {missionStatus.label}
-                  </span>
-                </div>
-                {missionStatus.status === 'ready' && missionStatus.percent !== null && (
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-500"
-                      style={{ width: `${missionStatus.percent}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* SPEC 38: 敵JGトラッキング支援（手動CDタイマー＋目撃ログ、試合中のみメモリ保持） */}
-        {hudPrefs.showFullEnemyJgTracker && !compact && (() => {
-          const enemyJg = findEnemyJungler(
-            data.allPlayers,
-            me?.championName,
-            enemy?.championName || null,
-          );
-          return (
-            <EnemyJgTrackerCard
-              inGame={data.inGame}
-              gameTimeSec={data.gameTimeSec ?? 0}
-              enemyJgChamp={enemyJg?.championName || null}
-              enemyJgLevel={enemyJg?.level ?? 6}
-            />
-          );
-        })()}
       </div>
       )}
       </div>

@@ -273,8 +273,8 @@ export const OVERLAY_HUD_PREF_GROUPS: OverlayHudPrefGroupMeta[] = [
       },
       {
         key: 'showFullEnemyJgTracker',
-        label: '敵JGトラッカー（右）',
-        description: '敵ジャングラーの手動CDタイマーと目撃ログ記録カードを表示します。',
+        label: '敵5人フラッシュタイマー（右）',
+        description: '敵5人分のフラッシュ手動カウントダウン(300秒)カードを表示します（F9でクリック操作）。',
       },
     ],
   },
