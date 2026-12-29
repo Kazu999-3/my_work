@@ -44,6 +44,9 @@ export type CoinReason =
   | 'card_fusion'        // KTMデジタルトレカ：錬金フュージョン（2026-12-28 新設）
   | 'card_battle'        // KTMデジタルトレカ：5v5オートバトル報酬（2026-12-28 新設）
   | 'card_fantasy'       // KTMデジタルトレカ：ファンタジーKTM連動報酬（2026-12-28 新設）
+  | 'compare_bet'        // お題ルーレット同卓ディーラー戦：ベット投入（2026-12-29 新設）
+  | 'compare_payout'     // お題ルーレット同卓ディーラー戦：勝利・撤退払戻（2026-12-29 新設）
+  | 'compare_refund'     // お題ルーレット同卓ディーラー戦：卓キャンセル返金（2026-12-29 新設）
   | 'admin_adjust';      // 管理者による手動調整
 
 export interface CoinTxInput {

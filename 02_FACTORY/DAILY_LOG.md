@@ -3,6 +3,51 @@
 
 ## 📅 2026-12-29（月）
 
+### 🎲 【コイン消費システム Phase 1 MVP】お題ルーレット式 3ラウンド同卓ディーラー戦（`/compare` ＆ `/compare/[id]`）を管理者限定で実装
+
+- **背景**: [`coin-consumption-system-spec-2026-12-24.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md) の8章経済パラメータ確定に続き、既存カジノ非破壊で独立した最小プロトタイプ（Phase 1）を構築。
+- **変更・作成ファイル一覧**:
+  1. [`04_PORTAL/supabase/migrations/156_compare_phase1.sql`](file:///d:/my_work/04_PORTAL/supabase/migrations/156_compare_phase1.sql)（本番適用済み）: 仕様書4テーブル（`compare_stat_snapshots` / `compare_tables` / `compare_table_secrets` / `compare_table_entries`）＋二重決済防止レシート（`compare_coin_receipts`）＋ `FOR UPDATE` 行ロック付き冪等決済RPC（`compare_adjust_coins_idempotent`）。全テーブルRLS有効・`anon`/`authenticated` 全権限剥奪。
+  2. [`04_PORTAL/src/lib/compareGame.ts`](file:///d:/my_work/04_PORTAL/src/lib/compareGame.ts) ＆ [`compareGame.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/compareGame.test.ts): ポジティブ6項目・オリジナル12キャラ・無料レンタル3種・調子ボーナス（+0/+8/+18）・同値ディーラー勝ち・途中判断（安全撤退30% / 2-0ストレート宣言+50%）・精算額計算の純粋ロジック＆境界値テスト6件（`COMPARE_ADMIN_ONLY = true`）。
+  3. [`04_PORTAL/src/lib/compareServer.ts`](file:///d:/my_work/04_PORTAL/src/lib/compareServer.ts) ＆ [`coinLedger.ts`](file:///d:/my_work/04_PORTAL/src/lib/coinLedger.ts): 管理者ガード・冪等RPCラッパー・期限超過時の自動進行/自動決着（Lazy Resolve）・決着後のディーラー伏せ札削除（`compare_table_secrets` DELETE）。
+  4. API 3本: [`/api/compare/tables`](file:///d:/my_work/04_PORTAL/src/app/api/compare/tables/route.ts)・[`/api/compare/tables/[id]`](file:///d:/my_work/04_PORTAL/src/app/api/compare/tables/[id]/route.ts)・[`/api/compare/tables/[id]/action`](file:///d:/my_work/04_PORTAL/src/app/api/compare/tables/[id]/action/route.ts)。
+  5. テキストMVP 2画面: [`/compare`](file:///d:/my_work/04_PORTAL/src/app/compare/page.tsx)（ロビー）＆ [`/compare/[id]`](file:///d:/my_work/04_PORTAL/src/app/compare/[id]/page.tsx)（卓画面・2秒ポーリング同期・締切カウントダウン）。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` 通過、`npm test` **284 / 284 パス（fail 0）**、`npm run build` 成功（60/60ページ生成）、`.next/static/chunks/*.js` の `supabaseAdmin` 混入 **0件**。
+  - 本番DB: 新設5テーブルすべて `rls_enabled = true` 実測確認済み。
+- `[要検証]`: デプロイ後、管理者アカウントで `/compare` を2タブで開き、1人即開始・同卓参加・締切自動進行・安全撤退／2-0ストレート宣言・二重決済防止を実機確認する。
+
+### 🪙 【コイン消費システム仕様書】12/24設計書と12/28実装の乖離特定 ＆ 本番DB実測による経済パラメータ確定
+
+- **背景**: 管理者限定プレビュー中の `/casino?tab=cards`（12/28実装・選手トレカ）と、12/24策定の正本仕様書（[`coin-consumption-system-spec-2026-12-24.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md)）の設計差を突き合わせ、仕様書8章の経済パラメータを本番DB実測値ベースで確定。
+- **判明した実測値（2026-12-29 / `ktm_players`・`coin_transactions`）**:
+  - 総流通残高 **265,121コイン**（全97名中96名所持／中央値 1,600／最大 39,692／上位5名で39.5%・上位10名で49.0%／10,000+帯 4名で98,087）。
+  - 直近28日アクティブ層（29〜30名）：保有合計 **141,479コイン**（中央値 2,800）、1人あたり基礎収入中央値 **181/週**、全体純増 **+11,206/週**（56日平均 +10,173/週）。
+- **決定事項・変更ファイル**:
+  - [`02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md): 1章の実測注記と8章（確定経済パラメータ：第1弾300枚ボックス目標2ヶ月・300コイン/1枚・1日3枚/週10枚上限、アイテム150コイン、+1〜+10強化テーブル、標準卓50〜300/特化卓200〜1,000）を更新。
+  - 既存の管理者限定トレカ（`/casino?tab=cards`）は `DECISIONS_DEFERRED.md` に沿って `CARDS_ADMIN_ONLY = true` のまま温存し、`/compare` 稼働時に正式撤去を判断する方針に決定。
+- **再利用可能な3行ナレッジ**:
+  1. 在庫固定シリアルボックス（300枚等）を導入する際、残高上位の偏在（最大3.9万コイン）を実測せずに単価だけ決めると1名による初日買い占め事故が起きるため、1日/週あたりの購入個数上限が必須。
+  2. コイン消費システムの設計時は「平均残高」ではなく「アクティブ層中央値（2,800・週収181）」と「上位10%（7,367〜39,692）」の二極を分けて、入口価格とやり込み吸収口（+7〜+10強化）を分離すると初中級者も萎えない。
+  3. 別セッションで策定された仕様書がリモートのみにある場合は、`git fetch` ＋ `git show origin/master:<path>` で未コミット変更を壊さずに内容を先に照合できる。
+- `[要検証]`: 12/24仕様書 Phase 1（DB 4テーブル＋冪等決済RPC＋`/compare` 最小プロトタイプ）の着手タイミングと実装承認。
+
+### ✂️ 【ktm_bot 案内・通知3箇所】ウェルカムパネル・未登録案内・合同卓DMを最低限＆改行重視へ刷新
+
+- **背景**: 個別案内初回メッセージのスリム化に続き、メンバーが目にする主要Bot通知3箇所（サーバー入口ウェルカムパネル、未登録者が募集ボタンを押した時の案内、合同卓の繰り上げ／見送りDM）も「読む気を削がない分量・改行で見やすい構成」へ統一（コミット `11635e68`）。
+- **変更ファイル**:
+  1. [`03_SYSTEMS/ktm_bot/src/ui/embeds.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/ui/embeds.js): `getWelcomeContent()` から冒頭のポエムや冗長な細則を削り、最初の手順3つ・週末カスタム（土日＋内部MMR 1450帯分け・繰り上げ初期設定）・お約束・下部ボタン誘導の約230文字へ圧縮（定数参照維持）。
+  2. [`03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/recruitCard.js): `sendOnboardingIfNeeded()` を未登録時（`#自己紹介` 一本化）とレーン未設定時（`/lane` またはマイページ）の2分岐へ整理し、迷わない3〜4行構成へ短縮。
+  3. [`03_SYSTEMS/ktm_bot/src/handlers/jobs/_eventNotify/combinedDmNotifier.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/_eventNotify/combinedDmNotifier.js): 繰り上げ／見送りDMを「1行目で結論＋空行＋箇条書き2行」へ刷新し、旧表記「上の帯NG」を定数参照の「自分の帯のみ」へ統一。
+  4. [`03_SYSTEMS/ktm_bot/_tests_v3/welcomeContent.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/welcomeContent.test.mjs) ＆ [`combinedProtection.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/combinedProtection.test.mjs): 新文面に合わせてテスト更新。
+- **検証結果**:
+  - `ktm_bot`: `welcomeContent.test.mjs` パス、`combinedProtection.test.mjs` 全5件パス。
+  - `04_PORTAL`: `copyConsistency.test.ts` **2 / 2 パス**（禁止表現ゼロ・定数追随OK）。
+- **再利用可能な3行ナレッジ**:
+  1. Discord Embed では `###` 見出しより `**太字見出し**` ＋短い1行箇条書きのほうがスマホでの縦スクロール負荷が半分以下に減る。
+  2. ウェルカム案内は「情緒的キャッチコピー」を削る代わりに「MMR帯分け・繰り上げ初期設定」など実務で必要な1行を残すと、短さと安心感を両立できる。
+  3. 未登録者への督促案内は複数手段を並べるより「未登録なら自己紹介だけ／登録済みならレーン設定だけ」と状態別に1本道にしたほうが完了率が上がる。
+
 ### 🩺 【毎朝の健康診断 異常完全解消】分解済み親記事の無限再統合ループ遮断 ＆ `VACUUM FULL` で -87.5MB 回収（全14項目 ✅ 異常なし）
 
 - **背景**: 2026-12-29 06:26 JST の健康診断（Issue `#61`）および 07:19 JST の `KTM Cloud Worker` で検出された異常（`dict-sync` 60秒タイムアウト、承認済み未統合記事 145→148件、DB容量 389MB/500MB・上限到達まで約26日）を実測調査し、根本原因を修正・本番検証まで完了。
