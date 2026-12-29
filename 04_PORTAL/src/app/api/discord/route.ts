@@ -125,7 +125,7 @@ export async function POST(request: Request) {
     const winBar = '🟦'.repeat(blueBars) + '🟥'.repeat(barLen - blueBars);
 
     const handicapText = (body.handicaps && Array.isArray(body.handicaps) && body.handicaps.length > 0)
-      ? `\n🎗️ 格差ハンデ適用: ` + body.handicaps.map((h: any) => `${h.targetName}選手（${h.rule} / -${h.mmrPenalty}MMR）`).join('、')
+      ? `🎗️ 格差ハンデ: ` + body.handicaps.map((h: any) => `${h.targetName}（${h.rule} / -${h.mmrPenalty}MMR）`).join('、')
       : '';
 
     // 初参加者がいる場合のウェルカムメッセージ
@@ -157,11 +157,7 @@ export async function POST(request: Request) {
               inline: false
             }] : [])
           ],
-          footer: {
-            text: (newPlayerNames.length > 0 ? `🔰初参加: ${newPlayerNames.join(', ')}` : '')
-              + (handicapSet.size > 0 ? ` ｜ 🎗️ ハンデ参加: ${Array.from(handicapSet).join(', ')}` : '')
-              + handicapText
-          },
+          ...(handicapText ? { footer: { text: handicapText } } : {}),
           timestamp: new Date().toISOString()
         }
       ]
@@ -208,13 +204,8 @@ export async function POST(request: Request) {
       console.warn('[discord route] Failed to calculate nemesis clash:', clashErr);
     }
 
-    if (balanceReport && Array.isArray(balanceReport)) {
-      payload.embeds.push({
-        title: "📊 チーム分けの理由と分析",
-        description: balanceReport.map((r: string) => `> ${r}`).join('\n\n'),
-        color: 3447003, // 青系
-      });
-    }
+    // ※ 2枚目の「チーム分けの理由と分析」Embedはチャット縦長化を防ぐため省略（2026-12-29 スリム化）
+    void balanceReport;
 
     // 🎲 勝敗予想受付用: edge_tasks に pending マッチを自動保存/更新
     // ★ 観戦投票（勝敗予想）の締め切りカウントダウンは、Discordにチーム発表を送信した時刻（announcedAt）を起点とする

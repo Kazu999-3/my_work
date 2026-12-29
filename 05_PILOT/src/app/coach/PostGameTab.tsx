@@ -295,13 +295,17 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
                 対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
               </span>
             </div>
-            {/* SPEC 67 (107): メモ3か所は保存先・役割が違うため統合せず、実態どおり明示する */}
-            <div className="rounded-xl bg-zinc-950/60 border border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-400 leading-relaxed space-y-1">
-              <p className="font-bold text-zinc-200">メモの置き場所（役割で使い分け）</p>
-              <p>・<strong className="text-zinc-200">ひとことメモ</strong>（この一覧）：次回その対面に当たったとき用。保存先はサーバーの対面メモ帳で、試合前の要点「あなたのメモ」に表示されます。試合ごとの振り返り記録には入りません。</p>
-              <p>・<strong className="text-zinc-200">振り返りメモ</strong>（③深掘り分析の「振り返りメモ」タブ）：その試合の反省・対面メモ・次に意識すること用。保存先はサーバー（試合ごとに1件）で、対面メモは対面メモ帳にも追記されます。</p>
-              <p>・<strong className="text-zinc-200">過去ログ＆対面メモ検索</strong>（最下部）：保存済み振り返りの検索・閲覧専用で、ここでは書けません。ひとことメモだけの分は表示されません。</p>
-            </div>
+            {/* メモの役割説明は初期折りたたみにして視界ノイズを抑える（2026-12-29 スリム化） */}
+            <details className="rounded-xl bg-zinc-950/60 border border-zinc-800 px-3 py-2 text-[11px] text-zinc-400">
+              <summary className="cursor-pointer font-bold text-zinc-300 select-none">
+                ▶ メモの置き場所・使い分けを見る
+              </summary>
+              <div className="pt-2 leading-relaxed space-y-1">
+                <p>・<strong className="text-zinc-200">ひとことメモ</strong>（この一覧）：次回の同対面向けメモ帳へ保存。</p>
+                <p>・<strong className="text-zinc-200">試合後感想→AI自動分割</strong>（下パネル）：自由記述を対面・自チャンプ・マクロ・次戦HUDへ一括仕分け。</p>
+                <p>・<strong className="text-zinc-200">振り返りメモ</strong>（③深掘り分析内）：試合ごとの個別振り返り記録として保存。</p>
+              </div>
+            </details>
             <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
           </section>
 
@@ -323,11 +327,15 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             onFeedback={handleKnowledgeFeedback}
           />
 
-          {/* SPEC 55: 30/30/40ルールの心構え表示（個別分類は数値根拠併記に限り許可・根拠なし断定は禁止） */}
-          <div className="px-3.5 py-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed">
-            <strong className="text-zinc-200">心構え（30/30/40ルール）：</strong>
-            ソロキューはおおよそ30%が実力関係なく勝ち、30%が実力関係なく負け、残りの40%が自分の実力と判断で決まると言われます。結果だけでなく、自分で動かせる判断の質を振り返りましょう。
-          </div>
+          {/* SPEC 55: 30/30/40ルールの心構え（初期折りたたみで視界をすっきり保つ） */}
+          <details className="px-3.5 py-2 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400">
+            <summary className="cursor-pointer font-bold text-zinc-300 select-none">
+              ▶ 心構え（30/30/40ルール）を読む
+            </summary>
+            <p className="pt-2 leading-relaxed">
+              ソロキューはおおよそ30%が実力関係なく勝ち、30%が実力関係なく負け、残りの40%が自分の実力と判断で決まると言われます。結果だけでなく、自分で動かせる判断の質を振り返りましょう。
+            </p>
+          </details>
 
           {/* 選択中試合の分類サマリーバー（PostGameDeepAnalyticsDashboard の確定判定を試合後タブ全体で共有） */}
           {sharedClassification && (
