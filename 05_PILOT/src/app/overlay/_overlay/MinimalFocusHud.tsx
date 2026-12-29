@@ -2,7 +2,7 @@
 
 import { Clock, Coins, Compass, Eye, Maximize2, Settings, ShoppingBag, Target, AlertTriangle } from "lucide-react";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
-import type { MetricDisplay } from "@/lib/hudOverlayMetrics";
+import type { MetricDisplay, ObjectiveBuffDisplay } from "@/lib/hudOverlayMetrics";
 import {
   evaluateMinimalHudState,
   type MinimalHudTone,
@@ -22,6 +22,11 @@ interface MinimalFocusHudProps {
   cs: number;
   wardScore: number;
   currentGold: number;
+  goldPerMin?: number | null;
+  killParticipation?: number | null;
+  teamGoldDiff?: number | null;
+  baronBuff?: ObjectiveBuffDisplay | null;
+  elderBuff?: ObjectiveBuffDisplay | null;
   isDead: boolean;
   isJungle: boolean;
   items: number[];
@@ -92,6 +97,11 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
     cs,
     wardScore,
     currentGold,
+    goldPerMin,
+    killParticipation,
+    teamGoldDiff,
+    baronBuff,
+    elderBuff,
     isDead,
     isJungle,
     items,
@@ -126,8 +136,13 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
       isJungle,
       items,
       lastVisionChangeSec,
+      goldPerMin,
+      killParticipation,
+      baronBuff: baronBuff ? { remainingSec: baronBuff.remainingSec, owner: baronBuff.owner } : null,
+      elderBuff: elderBuff ? { remainingSec: elderBuff.remainingSec, owner: elderBuff.owner } : null,
       benchmark,
       dragonRemainingSec: dragonCd.status === "ready" ? dragonCd.remainingSec : null,
+      dragonIsElder: dragonCd.isElder,
       baronRemainingSec: baronCd.status === "ready" ? baronCd.remainingSec : null,
     }),
     prefs,
@@ -185,11 +200,28 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
             </div>
           )}
 
-          {/* 所持ゴールド */}
+          {/* 所持ゴールド ＆ スコアボードチームゴールド差 */}
           {prefs.showFocusGold && (
             <div className="flex items-center gap-1 text-[11px] font-mono font-black text-amber-300">
               <Coins className="h-3 w-3 text-amber-400" />
               <span>{currentGold.toLocaleString()}G</span>
+            </div>
+          )}
+          {prefs.showFocusGoldDiff && typeof teamGoldDiff === "number" && (
+            <div
+              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-black leading-none ${
+                teamGoldDiff > 0
+                  ? "border-emerald-500/45 bg-emerald-950/75 text-emerald-300"
+                  : teamGoldDiff < 0
+                  ? "border-rose-500/45 bg-rose-950/75 text-rose-300"
+                  : "border-slate-700 bg-slate-900/75 text-slate-300"
+              }`}
+              title="スコアボード（アイテム総額）基準の味方vs敵チームゴールド差"
+            >
+              差 {teamGoldDiff >= 0 ? "+" : ""}
+              {Math.abs(teamGoldDiff) >= 1000
+                ? `${(teamGoldDiff / 1000).toFixed(1)}k`
+                : `${teamGoldDiff}`}G
             </div>
           )}
 

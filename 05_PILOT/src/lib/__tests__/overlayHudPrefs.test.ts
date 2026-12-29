@@ -58,13 +58,13 @@ test('フィルタリング検証: filterMinimalHudByPrefs は個別OFFされた
     baronRemainingSec: 30,
   });
 
-  assert.equal(rawShopState.microBars.length, 3);
+  assert.equal(rawShopState.microBars.length, 5);
   assert.equal(rawShopState.badges.length, 6);
   assert.equal(rawShopState.activeDrawer, 'shop');
 
-  // 戦闘集中プリセットを適用すると trinket/vision バッジと shop 展開が消える
+  // 戦闘集中プリセットを適用すると trinket/vision バッジと shop 展開が消え、4指標バー(CS/GPM/KP/視界)が残る
   const minimalFiltered = filterMinimalHudByPrefs(rawShopState, MINIMAL_COMBAT_OVERLAY_HUD_PREFS);
-  assert.equal(minimalFiltered.microBars.length, 3);
+  assert.equal(minimalFiltered.microBars.length, 4);
   assert.deepEqual(
     minimalFiltered.badges.map((b) => b.id),
     ['buy', 'pink', 'dragon', 'baron'],
@@ -75,6 +75,8 @@ test('フィルタリング検証: filterMinimalHudByPrefs は個別OFFされた
   const strictPrefs = {
     ...DEFAULT_OVERLAY_HUD_PREFS,
     showBarCs: true,
+    showBarGold: false,
+    showBarKp: false,
     showBarVision: false,
     showBarDeaths: false,
     showBadgeBuy: false,
@@ -83,6 +85,7 @@ test('フィルタリング検証: filterMinimalHudByPrefs は個別OFFされた
     showBadgeVisionStale: false,
     showBadgeDragon: false,
     showBadgeBaron: false,
+    showBadgeBuffTimers: false,
   };
   const strictFiltered = filterMinimalHudByPrefs(rawShopState, strictPrefs);
   assert.deepEqual(

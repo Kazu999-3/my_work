@@ -87,7 +87,7 @@ export function isNativeOverlayQuery(search: string): boolean {
 export type MinimalHudTone = 'emerald' | 'amber' | 'rose' | 'cyan' | 'purple';
 
 export interface MinimalMicroBar {
-  id: 'cs' | 'vision' | 'deaths';
+  id: 'cs' | 'gold' | 'kp' | 'vision' | 'deaths';
   label: string;
   valueText: string;
   percent: number;
@@ -95,7 +95,7 @@ export interface MinimalMicroBar {
 }
 
 export interface MinimalWeakAuraBadge {
-  id: 'buy' | 'pink' | 'trinket' | 'vision' | 'dragon' | 'baron';
+  id: 'buy' | 'pink' | 'trinket' | 'vision' | 'dragon' | 'baron' | 'baron_buff' | 'elder_buff';
   label: string;
   tone: MinimalHudTone;
 }
@@ -138,12 +138,17 @@ export function evaluateMinimalHudState(params: {
   isJungle: boolean;
   items: number[];
   lastVisionChangeSec: number;
+  goldPerMin?: number | null;
+  killParticipation?: number | null;
+  baronBuff?: { remainingSec: number; owner: 'ally' | 'enemy' | 'unknown' } | null;
+  elderBuff?: { remainingSec: number; owner: 'ally' | 'enemy' | 'unknown' } | null;
   benchmark?: {
     csPerMin?: number | null;
     visionPerMin?: number | null;
     deaths?: number | null;
   } | null;
   dragonRemainingSec?: number | null;
+  dragonIsElder?: boolean;
   baronRemainingSec?: number | null;
 }): MinimalHudState {
   const {
@@ -157,21 +162,33 @@ export function evaluateMinimalHudState(params: {
     isJungle,
     items,
     lastVisionChangeSec,
+    goldPerMin,
+    killParticipation,
+    baronBuff,
+    elderBuff,
     benchmark,
     dragonRemainingSec,
+    dragonIsElder,
     baronRemainingSec,
   } = params;
 
   const mins = Math.max(1, gameTimeSec / 60);
   const curCsPerMin = cs / mins;
   const curVisPerMin = wardScore / mins;
+  const curGpm = typeof goldPerMin === 'number' && Number.isFinite(goldPerMin) ? goldPerMin : Math.round(currentGold / mins);
+  const curKp = typeof killParticipation === 'number' && Number.isFinite(killParticipation) ? Math.max(0, Math.min(100, Math.round(killParticipation))) : 0;
 
   const targetCs = benchmark?.csPerMin ?? 6.5;
+  const targetGpm = 400;
+  const targetKp = 55;
   const targetVis = benchmark?.visionPerMin ?? 0.8;
   const targetDeaths = benchmark?.deaths ?? 4.0;
 
   const csDiff = curCsPerMin - targetCs;
   const csTone: MinimalHudTone = csDiff >= 0 ? 'emerald' : csDiff >= -0.6 ? 'amber' : 'rose';
+
+  const gpmTone: MinimalHudTone = curGpm >= targetGpm ? 'emerald' : curGpm >= 330 ? 'amber' : 'rose';
+  const kpTone: MinimalHudTone = curKp >= targetKp ? 'emerald' : curKp >= 40 ? 'amber' : 'rose';
 
   const visDiff = curVisPerMin - targetVis;
   const visTone: MinimalHudTone = visDiff >= 0 ? 'emerald' : visDiff >= -0.15 ? 'amber' : 'rose';
@@ -189,6 +206,20 @@ export function evaluateMinimalHudState(params: {
       valueText: curCsPerMin.toFixed(1),
       percent: clampPercent(targetCs > 0 ? (curCsPerMin / targetCs) * 100 : 0),
       tone: csTone,
+    },
+    {
+      id: 'gold',
+      label: 'G/分',
+      valueText: `${curGpm}`,
+      percent: clampPercent((curGpm / targetGpm) * 100),
+      tone: gpmTone,
+    },
+    {
+      id: 'kp',
+      label: 'KP',
+      valueText: `${curKp}%`,
+      percent: clampPercent(curKp),
+      tone: kpTone,
     },
     {
       id: 'vision',
@@ -244,7 +275,7 @@ export function evaluateMinimalHudState(params: {
   if (dragonSoon) {
     badges.push({
       id: 'dragon',
-      label: `🐉 ${formatShortCountdown(dragonRemainingSec as number)}`,
+      label: `${dragonIsElder ? '🔥エルダー' : '🐉'} ${formatShortCountdown(dragonRemainingSec as number)}`,
       tone: 'amber',
     });
   }
@@ -253,6 +284,22 @@ export function evaluateMinimalHudState(params: {
       id: 'baron',
       label: `👾 ${formatShortCountdown(baronRemainingSec as number)}`,
       tone: 'purple',
+    });
+  }
+  if (baronBuff && baronBuff.remainingSec > 0) {
+    const side = baronBuff.owner === 'ally' ? '味方' : baronBuff.owner === 'enemy' ? '敵' : '';
+    badges.push({
+      id: 'baron_buff',
+      label: `🟣${side}バロン ${formatShortCountdown(baronBuff.remainingSec)}`,
+      tone: baronBuff.owner === 'enemy' ? 'rose' : 'purple',
+    });
+  }
+  if (elderBuff && elderBuff.remainingSec > 0) {
+    const side = elderBuff.owner === 'ally' ? '味方' : elderBuff.owner === 'enemy' ? '敵' : '';
+    badges.push({
+      id: 'elder_buff',
+      label: `🔥${side}エルダー ${formatShortCountdown(elderBuff.remainingSec)}`,
+      tone: elderBuff.owner === 'enemy' ? 'rose' : 'amber',
     });
   }
 

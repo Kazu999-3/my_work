@@ -39,6 +39,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 from v2_CORE.settings import settings
 from v2_CORE._LOL.overlay.lol_live_client import LiveClient
+from v2_CORE._LOL.overlay.lcu_champ_select import LcuChampSelectClient
 
 # Win32 ウィンドウスタイル定数
 GWL_EXSTYLE = -20
@@ -148,8 +149,21 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
     mapped_players = []
     for p in all_players:
         sc = p.get("scores") or {}
+        raw_items = p.get("items") or []
+        item_gold = 0
+        item_ids = []
+        for it in raw_items:
+            if isinstance(it, dict) and it.get("itemID") is not None:
+                item_ids.append(it.get("itemID"))
+                try:
+                    price = int(it.get("price") or 0)
+                    count = max(1, int(it.get("count") or 1))
+                    item_gold += price * count
+                except Exception:
+                    pass
         mapped_players.append({
             "championName": p.get("championName", "Unknown"),
+            "summonerName": p.get("summonerName", ""),
             "team": p.get("team", "ORDER"),
             "position": p.get("position", "NONE"),
             "level": p.get("level", 1),
@@ -158,7 +172,8 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
             "deaths": sc.get("deaths", 0),
             "assists": sc.get("assists", 0),
             "cs": sc.get("creepScore", 0),
-            "items": [it.get("itemID") for it in (p.get("items") or []) if isinstance(it, dict) and it.get("itemID") is not None],
+            "items": item_ids,
+            "itemGold": item_gold,
         })
 
     return {
@@ -242,6 +257,7 @@ def main():
     )
     parser.add_argument("--local", action="store_true", help="ローカル開発サーバー (http://localhost:3005/overlay?native=1) を開く")
     parser.add_argument("--mock", action="store_true", help="モック試合データを注入して表示テストを行う")
+    parser.add_argument("--mock-draft", action="store_true", help="モックのピック画面データを注入してドラフトアドバイスを表示テストする")
     parser.add_argument("--stealth", action="store_true", help="試合外は非表示で常駐待機し、LoL試合開始を検知したら自動表示する")
     args = parser.parse_args()
 
@@ -275,7 +291,7 @@ def main():
         background_color="#000000",
     )
 
-    initial_visible = (not args.stealth) or bool(args.mock)
+    initial_visible = (not args.stealth) or bool(args.mock) or bool(args.mock_draft)
     state = {
         "visible": initial_visible,
         "clickthrough": True,
@@ -296,6 +312,7 @@ def main():
             time.sleep(0.2)
 
         live_client = LiveClient()
+        lcu_client = LcuChampSelectClient()
         prev_f8 = False
         prev_f9 = False
         prev_f10 = False
@@ -348,19 +365,30 @@ def main():
                 _ensure_topmost(hwnd, True)
                 _apply_clickthrough(hwnd, state["clickthrough"])
 
-            # 1秒おきに Live Client Data (127.0.0.1:2999) を裏取得して WebView2 へ注入
+            # 1秒おきに Live Client Data (127.0.0.1:2999) ＆ LCU チャンプセレクトを裏取得して WebView2 へ注入
             if now - last_poll >= 1.0:
                 last_poll = now
                 raw = LiveClient.get_mock_game_data() if args.mock else live_client.fetch_all_game_data()
                 payload = transform_live_client_to_web_payload(raw)
                 in_game_now = bool(payload.get("inGame"))
 
-                # --stealth 時は試合開始で自動表示、試合終了（5回連続未検出）で自動格納
+                # 試合外は LCU からチャンピオンピック画面を検知してドラフトアドバイスへ送る
+                if not in_game_now:
+                    cs_payload = (
+                        LcuChampSelectClient.get_mock_champ_select_payload()
+                        if args.mock_draft
+                        else lcu_client.fetch_champ_select_payload()
+                    )
+                else:
+                    cs_payload = {"inChampSelect": False}
+                in_draft_now = bool(cs_payload.get("inChampSelect"))
+
+                # --stealth 時は試合開始またはチャンプセレクト開始で自動表示、両方終了で自動格納
                 next_vis, next_was_in_game, next_cnt, vis_changed = compute_stealth_transition(
                     stealth=bool(args.stealth),
                     visible=state["visible"],
                     was_in_game=state["was_in_game"],
-                    in_game=in_game_now,
+                    in_game=(in_game_now or in_draft_now),
                     consecutive_not_in_game=state["consecutive_not_in_game"],
                 )
                 state["visible"] = next_vis
@@ -374,9 +402,11 @@ def main():
                         _apply_clickthrough(hwnd, state["clickthrough"])
 
                 js_payload = json.dumps(payload, ensure_ascii=False)
+                js_cs_payload = json.dumps(cs_payload, ensure_ascii=False)
                 try:
                     win.evaluate_js(
                         f"window.__SOVEREIGN_RECEIVE_LIVE_DATA__ && window.__SOVEREIGN_RECEIVE_LIVE_DATA__({js_payload});"
+                        f"window.__SOVEREIGN_RECEIVE_CHAMP_SELECT__ && window.__SOVEREIGN_RECEIVE_CHAMP_SELECT__({js_cs_payload});"
                     )
                 except Exception:
                     pass

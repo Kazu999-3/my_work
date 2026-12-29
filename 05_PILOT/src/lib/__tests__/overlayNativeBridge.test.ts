@@ -79,7 +79,7 @@ test('境界値分析: evaluateMinimalHudState の LCKコンテクスト展開�
     baronRemainingSec: 1110,
   });
   assert.equal(opening.activeDrawer, 'opening');
-  assert.equal(opening.microBars.length, 3);
+  assert.equal(opening.microBars.length, 5);
   assert.equal(opening.badges.length, 0);
 
   // 2. 通常レーン戦中（91秒以降・生存・低所持G・オブジェクト61秒以上先・ピンク所持・視界更新あり）: 完全格納('none')＆バッジ0件
@@ -94,15 +94,19 @@ test('境界値分析: evaluateMinimalHudState の LCKコンテクスト展開�
     isJungle: false,
     items: [CONTROL_WARD_ID, 3363],
     lastVisionChangeSec: 540,
+    goldPerMin: 420,
+    killParticipation: 65,
     benchmark: { csPerMin: 6.5, visionPerMin: 0.8, deaths: 4 },
     dragonRemainingSec: 61,
     baronRemainingSec: 600,
   });
   assert.equal(quietCombat.activeDrawer, 'none');
   assert.equal(quietCombat.badges.length, 0);
-  assert.equal(quietCombat.microBars[0].tone, 'emerald'); // 7.0 >= 6.5
-  assert.equal(quietCombat.microBars[1].tone, 'emerald'); // 1.0 >= 0.8
-  assert.equal(quietCombat.microBars[2].tone, 'emerald'); // 1 <= 4
+  assert.equal(quietCombat.microBars.find((b) => b.id === 'cs')?.tone, 'emerald'); // 7.0 >= 6.5
+  assert.equal(quietCombat.microBars.find((b) => b.id === 'gold')?.tone, 'emerald'); // 420 >= 400
+  assert.equal(quietCombat.microBars.find((b) => b.id === 'kp')?.tone, 'emerald'); // 65 >= 55
+  assert.equal(quietCombat.microBars.find((b) => b.id === 'vision')?.tone, 'emerald'); // 1.0 >= 0.8
+  assert.equal(quietCombat.microBars.find((b) => b.id === 'deaths')?.tone, 'emerald'); // 1 <= 4
 
   // 3. ドラゴン湧き60秒前ちょうど: objective展開 ＆ 🐉短バッジ発火
   const objSoon = evaluateMinimalHudState({
@@ -122,8 +126,8 @@ test('境界値分析: evaluateMinimalHudState の LCKコンテクスト展開�
   });
   assert.equal(objSoon.activeDrawer, 'objective');
   assert.ok(objSoon.badges.some((b) => b.id === 'dragon' && b.label === '🐉 1:00'));
-  assert.equal(objSoon.microBars[0].tone, 'rose'); // 5.0 < 5.9
-  assert.equal(objSoon.microBars[2].tone, 'rose'); // 6 > 5
+  assert.equal(objSoon.microBars.find((b) => b.id === 'cs')?.tone, 'rose'); // 5.0 < 5.9
+  assert.equal(objSoon.microBars.find((b) => b.id === 'deaths')?.tone, 'rose'); // 6 > 5
 
   // 4. 1300G所持＋ピンクなし＋JG黄色トリンケット＋3分視界停滞: shop優先展開 ＆ 4バッジ同時発火
   const shopActive = evaluateMinimalHudState({

@@ -3,6 +3,24 @@
 
 ## 📅 2026-12-29（月）
 
+### 🎮 【Sovereign HUD v3.0 大幅強化】ドラフトアドバイス（カウンター×シナジー）・バロン/エルダーバフ残時間・4指標パフォーマンス・スコアボードG差を追加
+
+- **背景**: ユーザー要望に基づき、自作透過オーバーレイ（`05_PILOT/src/app/overlay/` ＋ `03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`）に未実装だった4機能を追加。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/src/lib/hudOverlayMetrics.ts`](file:///d:/my_work/05_PILOT/src/lib/hudOverlayMetrics.ts): バロンバフ(180秒)・エルダーバフ(150秒)残り時間＆取得側判定（`computeObjectiveBuffRemaining`）、エルダー次出現(360秒)対応、キル関与率（`computeKillParticipation`）、実効GPM（`computeEffectiveGoldPerMin`）、スコアボードのチーム総G差＆レーン別対面G差（`computeScoreboardGoldDiff`）を追加。
+  2. [`05_PILOT/src/lib/draftAdvisor.ts`](file:///d:/my_work/05_PILOT/src/lib/draftAdvisor.ts)（新設）＆ [`05_PILOT/src/app/api/overlay/draft-advice/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/draft-advice/route.ts)（新設）: 味方構成バランス診断（AD/AP・前衛・エンゲージ・CC）、対面カウンター評価、味方シナジー評価（ノックアップ連携・AOEコンボ・属性補完等）、および `matchup_sentinel` 対面メモ統合による推奨ピックTOP3算出を実装。
+  3. [`05_PILOT/src/app/overlay/_overlay/DraftAdvisorHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/DraftAdvisorHud.tsx)（新設）、[`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx)、[`overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx)、[`overlayNativeBridge.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayNativeBridge.ts)、[`overlayHudPrefs.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayHudPrefs.ts)、[`live-client-data/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/live-client-data/route.ts): 4指標マイクロバー（CS/分・G/分・KP%・視界/分＋デス）、チーム＆レーン別G差、バロン/エルダーバフ残時間バッジ＆プログレスバー、ピック画面ドラフトHUD（手動プレビュー含む）を統合。
+  4. [`03_SYSTEMS/v2_CORE/_LOL/overlay/lcu_champ_select.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/lcu_champ_select.py)（新設）＆ [`run_webview_hud.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py): LCU `lockfile` 読み取り（GET専用）によるチャンプセレクト自動検知、`itemGold` 集計、`--mock-draft` モードを追加。
+  5. [`05_PILOT/src/lib/__tests__/overlayDraftAndMetrics.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/overlayDraftAndMetrics.test.ts)（新設）＆ 既存テスト2本更新。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 0エラー、`npm test` **412 / 412 パス（fail 0）**、`npm run build` **30 / 30 ページ成功**（Zero Egress 0MB）、`supabaseAdmin` バンドル混入 **0件**。
+  - Python: `py -m py_compile` 通過、`itemGold`（3633G）＆ LCU チャンプセレクト変換アサート通過（`PYTHON_ASSERT_OK`）。
+- **再利用可能な3行ナレッジ**:
+  1. Riot Live Client Data API は敵の手持ちゴールドを返さないため、各プレイヤーの `items[].price * count` をローカル側（`run_webview_hud.py` / `live-client-data`）で合算して `itemGold` として渡すと、DDragon辞書ロード無しで0ms・正確なスコアボードG差を出せる。
+  2. ドラフトアドバイスは「構成不足（AD/AP・前衛・開戦）」＋「対面カウンター」＋「味方シナジー（ノックアップ/AOE連携）」の3軸を分離して理由タグを返すと、ピック画面の残り数秒でも直感的に即断できる。
+  3. `overlayHudPrefs` のように `normalizeOverlayHudPrefs()` がデフォルト値をベースにマージする設計にしておくと、新トグル項目を追加しても既存ユーザーの `localStorage` 設定を壊さない。
+- `[要検証]`: 実機の LoL クライアントで `run_webview_hud.bat`（または `--mock` / `--mock-draft`）を起動し、ピック画面自動切替と試合中の4指標バー・G差・バフ残時間の視認性を確認する。
+
 ### 🧠 【X投稿9件精査 ＆ あんちゃん・みゅーさん共有知見の反映】AI臭除去スキル補強 ＆ 漂流防止・モード分離ルール追記
 
 - **背景**: ユーザー共有のX投稿9件（Google OSS 20選、Muse圧縮ボケ対策、T3 Code、multi-agent-account-manager、エージェント会議室、テンペ氏のMuse裏技5選、AI臭除去プロンプト、gemini-api-cli、Reddit発Muse自己改善7ルール）をブラウザで全件取得し、既存運用（`NEXUS_INDEX`・`SHARED_SKILLS`・`DECISIONS_DEFERRED`）と照合のうえ、重複や外部ツール大量導入を避けて実戦エッセンスのみを取り込んだ。

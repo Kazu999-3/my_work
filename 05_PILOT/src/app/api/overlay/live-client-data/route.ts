@@ -90,6 +90,7 @@ export async function GET() {
       } : null,
       allPlayers: allPlayers.map((p: any) => ({
         championName: p.championName,
+        summonerName: p.summonerName || '',
         team: p.team, // 'ORDER' (Blue) | 'CHAOS' (Red)
         position: p.position,
         level: p.level || 1,
@@ -98,7 +99,11 @@ export async function GET() {
         deaths: p.scores?.deaths || 0,
         assists: p.scores?.assists || 0,
         cs: p.scores?.creepScore || 0,
-        items: (p.items || []).map((it: any) => it.itemID)
+        items: (p.items || []).map((it: any) => it.itemID),
+        itemGold: (p.items || []).reduce(
+          (sum: number, it: any) => sum + (Number(it?.price) || 0) * Math.max(1, Number(it?.count) || 1),
+          0,
+        ),
       })),
       recentEvents: events.slice(-5),
       events,

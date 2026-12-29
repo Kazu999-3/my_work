@@ -9,19 +9,23 @@ export interface OverlayHudPrefs {
   // --- スッキリ表示（Focus）上端テレメトリ ---
   showFocusChampKda: boolean;
   showFocusGold: boolean;
+  showFocusGoldDiff: boolean;
 
-  // --- スッキリ表示（Focus）マイクロバー3本 ---
+  // --- スッキリ表示（Focus）マイクロバー ---
   showBarCs: boolean;
+  showBarGold: boolean;
+  showBarKp: boolean;
   showBarVision: boolean;
   showBarDeaths: boolean;
 
-  // --- スッキリ表示（Focus）条件発火短バッジ6種 ---
+  // --- スッキリ表示（Focus）条件発火短バッジ ---
   showBadgeBuy: boolean;
   showBadgePink: boolean;
   showBadgeTrinket: boolean;
   showBadgeVisionStale: boolean;
   showBadgeDragon: boolean;
   showBadgeBaron: boolean;
+  showBadgeBuffTimers: boolean;
 
   // --- スッキリ表示（Focus）自動展開カード3種 ---
   showDrawerOpening: boolean;
@@ -60,8 +64,11 @@ export const DEFAULT_OVERLAY_HUD_PREFS: OverlayHudPrefs = {
 
   showFocusChampKda: true,
   showFocusGold: true,
+  showFocusGoldDiff: true,
 
   showBarCs: true,
+  showBarGold: true,
+  showBarKp: true,
   showBarVision: true,
   showBarDeaths: true,
 
@@ -71,6 +78,7 @@ export const DEFAULT_OVERLAY_HUD_PREFS: OverlayHudPrefs = {
   showBadgeVisionStale: true,
   showBadgeDragon: true,
   showBadgeBaron: true,
+  showBadgeBuffTimers: true,
 
   showDrawerOpening: true,
   showDrawerShop: true,
@@ -91,15 +99,19 @@ export const MINIMAL_COMBAT_OVERLAY_HUD_PREFS: OverlayHudPrefs = {
   defaultMode: 'focus',
   showFocusChampKda: false,
   showFocusGold: true,
+  showFocusGoldDiff: true,
   showBarCs: true,
+  showBarGold: true,
+  showBarKp: true,
   showBarVision: true,
-  showBarDeaths: true,
+  showBarDeaths: false,
   showBadgeBuy: true,
   showBadgePink: true,
   showBadgeTrinket: false,
   showBadgeVisionStale: false,
   showBadgeDragon: true,
   showBadgeBaron: true,
+  showBadgeBuffTimers: true,
   showDrawerOpening: false,
   showDrawerShop: false,
   showDrawerObjective: true,
@@ -121,17 +133,32 @@ export const OVERLAY_HUD_PREF_GROUPS: OverlayHudPrefGroupMeta[] = [
         label: '所持ゴールド',
         description: '手元の所持ゴールド量を等幅数字で常時表示します。',
       },
+      {
+        key: 'showFocusGoldDiff',
+        label: 'チームゴールド差（スコアボード）',
+        description: 'アイテム総額ベースの味方vs敵の総ゴールド差を常時表示します。',
+      },
     ],
   },
   {
     id: 'focus_bars',
     title: 'スッキリ表示：マイクロバー（F1式）',
-    subtitle: '目標ランク基準に対する現在ペースを色付き極細バーで表示します。',
+    subtitle: 'CS・ゴールド/分・キル関与率・視界/分・デスの現在ペースを色付き極細バーで表示します。',
     items: [
       {
         key: 'showBarCs',
         label: 'CS/分バー',
         description: '1分あたりのCSペースを緑・黄・赤の進捗バーで表示します。',
+      },
+      {
+        key: 'showBarGold',
+        label: 'ゴールド/分（GPM）バー',
+        description: 'アイテム総額＋所持ゴールドから実効ゴールド/分を表示します。',
+      },
+      {
+        key: 'showBarKp',
+        label: 'キル関与率（KP%）バー',
+        description: '味方総キルに対する自分のキル＋アシスト関与率（%）を表示します。',
       },
       {
         key: 'showBarVision',
@@ -179,6 +206,11 @@ export const OVERLAY_HUD_PREF_GROUPS: OverlayHudPrefGroupMeta[] = [
         key: 'showBadgeBaron',
         label: '👾 バロン60秒前',
         description: 'バロン出現まで残り60秒を切った時だけカウントダウンを表示します。',
+      },
+      {
+        key: 'showBadgeBuffTimers',
+        label: '🟣 バロン／🔥 エルダーバフ残り時間',
+        description: 'バロンバフ(3:00)・エルダーバフ(2:30)発動中のみ残り時間をカウントダウン表示します。',
       },
     ],
   },
@@ -312,6 +344,8 @@ export function filterMinimalHudByPrefs(
 ): MinimalHudState {
   const microBars = state.microBars.filter((bar) => {
     if (bar.id === 'cs') return prefs.showBarCs;
+    if (bar.id === 'gold') return prefs.showBarGold;
+    if (bar.id === 'kp') return prefs.showBarKp;
     if (bar.id === 'vision') return prefs.showBarVision;
     if (bar.id === 'deaths') return prefs.showBarDeaths;
     return true;
@@ -324,6 +358,7 @@ export function filterMinimalHudByPrefs(
     if (badge.id === 'vision') return prefs.showBadgeVisionStale;
     if (badge.id === 'dragon') return prefs.showBadgeDragon;
     if (badge.id === 'baron') return prefs.showBadgeBaron;
+    if (badge.id === 'baron_buff' || badge.id === 'elder_buff') return prefs.showBadgeBuffTimers;
     return true;
   });
 

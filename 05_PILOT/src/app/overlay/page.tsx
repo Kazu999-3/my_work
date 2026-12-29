@@ -22,14 +22,20 @@ import { getLiveTacticalInsight, TacticalInsight } from "@/lib/referenceSearch";
 import { findEnemyJungler } from "@/lib/hudEnemyJgTracker";
 import {
   computeObjectiveCountdown,
+  computeObjectiveBuffRemaining,
+  computeKillParticipation,
+  computeEffectiveGoldPerMin,
+  computeScoreboardGoldDiff,
   formatFlashRemaining,
   formatMinWardRemaining,
   computeMissionProgress,
   type LiveEventLike,
 } from "@/lib/hudOverlayMetrics";
+import type { DraftAdviceResult } from "@/lib/draftAdvisor";
 import EnemyJgTrackerCard from "./_overlay/EnemyJgTrackerCard";
 import MinimalFocusHud from "./_overlay/MinimalFocusHud";
 import HudCustomizePanel from "./_overlay/HudCustomizePanel";
+import DraftAdvisorHud, { type LiveChampSelectPayload } from "./_overlay/DraftAdvisorHud";
 
 // 対面の癖は /api/lol/habit-radar（対面の直近試合のタイムライン実測）から、試合ごとに1回だけ取る。
 // 2026-10-16: 以前は全対面に同じ固定時刻（2:48・5:15）を出していた。実測が無い時は何も推測しない。
@@ -53,6 +59,7 @@ interface LiveGameData {
   };
   allPlayers?: Array<{
     championName: string;
+    summonerName?: string;
     team: string;
     position: string;
     level?: number;
@@ -62,6 +69,7 @@ interface LiveGameData {
     assists: number;
     cs: number;
     items: number[];
+    itemGold?: number;
   }>;
   enemyPlayer?: {
     championName: string;
@@ -147,6 +155,11 @@ export default function OverlayPage() {
   const [nativeInteractive, setNativeInteractive] = useState<boolean>(false);
   const [hudPrefs, setHudPrefs] = useState<OverlayHudPrefs>(DEFAULT_OVERLAY_HUD_PREFS);
   const [showSettingsPopover, setShowSettingsPopover] = useState<boolean>(false);
+  const [champSelect, setChampSelect] = useState<LiveChampSelectPayload | null>(null);
+  const [draftAdvice, setDraftAdvice] = useState<DraftAdviceResult | null>(null);
+  const [draftAdviceLoading, setDraftAdviceLoading] = useState<boolean>(false);
+  const [draftPreviewMode, setDraftPreviewMode] = useState<boolean>(false);
+  const lastDraftKeyRef = useRef<string>('');
   const handleUpdateHudPrefs = (next: OverlayHudPrefs) => {
     setHudPrefs(next);
     saveOverlayHudPrefs(next);
@@ -372,6 +385,21 @@ export default function OverlayPage() {
       (window as any).__SOVEREIGN_TOGGLE_FOCUS_MODE__ = () => {
         if (mounted) setFocusMode((prev) => !prev);
       };
+      (window as any).__SOVEREIGN_RECEIVE_CHAMP_SELECT__ = (csPayload: any) => {
+        if (!mounted) return;
+        if (csPayload && csPayload.inChampSelect) {
+          setChampSelect({
+            inChampSelect: true,
+            myRole: csPayload.myRole || 'JUNGLE',
+            allyChampions: Array.isArray(csPayload.allyChampions) ? csPayload.allyChampions : [],
+            enemyChampions: Array.isArray(csPayload.enemyChampions) ? csPayload.enemyChampions : [],
+            bannedChampions: Array.isArray(csPayload.bannedChampions) ? csPayload.bannedChampions : [],
+            phase: csPayload.phase || '',
+          });
+        } else {
+          setChampSelect(null);
+        }
+      };
     }
 
     const poll = async () => {
@@ -472,8 +500,72 @@ export default function OverlayPage() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  // チャンプセレクト中のドラフトアドバイス取得（敵味方ピックが変わった時だけ再計算）
+  useEffect(() => {
+    if (!champSelect?.inChampSelect) {
+      lastDraftKeyRef.current = '';
+      setDraftAdvice(null);
+      return;
+    }
+    const key = JSON.stringify({
+      r: champSelect.myRole || 'JUNGLE',
+      a: champSelect.allyChampions,
+      e: champSelect.enemyChampions,
+      b: champSelect.bannedChampions || [],
+    });
+    if (lastDraftKeyRef.current === key) return;
+    lastDraftKeyRef.current = key;
+
+    let cancelled = false;
+    setDraftAdviceLoading(true);
+    fetch('/api/overlay/draft-advice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        myRole: champSelect.myRole || 'JUNGLE',
+        allyChampions: champSelect.allyChampions,
+        enemyChampions: champSelect.enemyChampions,
+        bannedChampions: champSelect.bannedChampions || [],
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.ok && json.advice) {
+          setDraftAdvice(json.advice);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDraftAdviceLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [champSelect]);
+
   // ゲーム未起動時の待機画面（SPEC 53: 表示プレビュー・ステータス色点凡例・コントラスト改善）
   if (!data.inGame) {
+    // チャンピオンピック画面（LCU検知 or 手動プレビュー）ではドラフトアドバイスHUDを表示
+    if (champSelect?.inChampSelect) {
+      return (
+        <div className={isNativeMode ? "fixed inset-0 bg-transparent pointer-events-none select-none" : "min-h-screen w-screen bg-zinc-950/95 select-none"}>
+          <DraftAdvisorHud
+            session={champSelect}
+            advice={draftAdvice}
+            loading={draftAdviceLoading}
+            onClosePreview={
+              draftPreviewMode
+                ? () => {
+                    setDraftPreviewMode(false);
+                    setChampSelect(null);
+                  }
+                : undefined
+            }
+          />
+        </div>
+      );
+    }
     // WebView2 ネイティブ透過シェル時は画面を塞がない極小ガラスピルのみ表示
     if (isNativeMode) {
       return (
@@ -629,14 +721,33 @@ export default function OverlayPage() {
             onChange={handleUpdateHudPrefs}
           />
 
-          {/* 表示プレビュー（サンプルHUD）トグル */}
-          <button
-            type="button"
-            onClick={() => setShowSamplePreview((v) => !v)}
-            className="w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-black text-xs transition cursor-pointer"
-          >
-            {showSamplePreview ? 'サンプルプレビューを閉じる' : '試合中の表示プレビュー（サンプル）を見る'}
-          </button>
+          {/* 表示プレビュー（サンプルHUD）＆ ドラフトアドバイス試算トグル */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setShowSamplePreview((v) => !v)}
+              className="w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-black text-xs transition cursor-pointer"
+            >
+              {showSamplePreview ? 'サンプルプレビューを閉じる' : '試合中の表示プレビューを見る'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftPreviewMode(true);
+                setChampSelect({
+                  inChampSelect: true,
+                  myRole: 'JUNGLE',
+                  allyChampions: ['Yasuo', 'Jinx', 'Thresh'],
+                  enemyChampions: ['Ornn', 'Sejuani', 'Orianna'],
+                  bannedChampions: ['Kindred'],
+                  phase: 'PLANNING',
+                });
+              }}
+              className="w-full py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-black text-xs transition cursor-pointer"
+            >
+              ピック画面ドラフトアドバイスを試す
+            </button>
+          </div>
 
           {showSamplePreview && (
             <div className="w-full rounded-xl border border-amber-500/30 bg-zinc-950 p-3 text-left space-y-2">
@@ -707,23 +818,64 @@ export default function OverlayPage() {
       : 'bottom-4 right-4';
   const prioPanelSideClass = hudPosition === 'top-left' ? 'right-4' : 'left-4';
 
+  // Sovereign HUD v3.0 共通パフォーマンス・オブジェクト・ゴールド差算出
+  const myPlayerRowCommon = me
+    ? (data.allPlayers || []).find(
+        (p) =>
+          (me.summonerName && p.summonerName === me.summonerName) ||
+          p.championName === me.championName,
+      )
+    : undefined;
+  const myTeamCommon = myPlayerRowCommon?.team || null;
+  const allEventsCommon = data.events ?? data.recentEvents;
+  const dragonCdCommon = computeObjectiveCountdown({
+    type: 'dragon',
+    gameTimeSec: data.gameTimeSec,
+    events: allEventsCommon,
+  });
+  const baronCdCommon = computeObjectiveCountdown({
+    type: 'baron',
+    gameTimeSec: data.gameTimeSec,
+    events: allEventsCommon,
+  });
+  const baronBuffCommon = computeObjectiveBuffRemaining({
+    type: 'baron',
+    gameTimeSec: data.gameTimeSec,
+    events: allEventsCommon,
+    allPlayers: data.allPlayers,
+    myTeam: myTeamCommon,
+  });
+  const elderBuffCommon = computeObjectiveBuffRemaining({
+    type: 'elder',
+    gameTimeSec: data.gameTimeSec,
+    events: allEventsCommon,
+    allPlayers: data.allPlayers,
+    myTeam: myTeamCommon,
+  });
+  const kpPercentCommon = me
+    ? computeKillParticipation({
+        myKills: me.kills,
+        myAssists: me.assists,
+        allPlayers: data.allPlayers,
+        myTeam: myTeamCommon,
+      })
+    : 0;
+  const goldPerMinCommon =
+    me && typeof data.gameTimeSec === 'number'
+      ? computeEffectiveGoldPerMin({
+          itemGold: myPlayerRowCommon?.itemGold ?? 0,
+          currentGold: me.currentGold,
+          gameTimeSec: data.gameTimeSec,
+        })
+      : 0;
+  const scoreboardGoldDiff = computeScoreboardGoldDiff({
+    allPlayers: data.allPlayers,
+    myTeam: myTeamCommon,
+  });
+
   // Sovereign HUD v3.0 引き算UI（F1周辺視野 / WeakAuras短バッジ / LCKコンテクスト展開）
-  // ?native=1 時はデフォルトON、[F]キーまたはボタンでフル表示と相互切替
+  // ?native=1 時はデフォルトON、[F10]キーまたはボタンでフル表示と相互切替
   if (focusMode && me && typeof data.gameTimeSec === 'number') {
-    const myPlayerRow = (data.allPlayers || []).find(
-      (p) => p.championName === me.championName,
-    );
-    const allEvents = data.events ?? data.recentEvents;
-    const dragonCd = computeObjectiveCountdown({
-      type: 'dragon',
-      gameTimeSec: data.gameTimeSec,
-      events: allEvents,
-    });
-    const baronCd = computeObjectiveCountdown({
-      type: 'baron',
-      gameTimeSec: data.gameTimeSec,
-      events: allEvents,
-    });
     const missionLine = buildOverlayMissionLine({
       pinnedCard: pinnedMissionCard,
       missionActionRule: missionLedger?.mission?.action_rule ?? null,
@@ -741,9 +893,14 @@ export default function OverlayPage() {
           cs={me.cs}
           wardScore={me.wardScore}
           currentGold={me.currentGold}
-          isDead={Boolean(myPlayerRow?.isDead)}
-          isJungle={String(myPlayerRow?.position || '').toUpperCase() === 'JUNGLE'}
-          items={myPlayerRow?.items || []}
+          goldPerMin={goldPerMinCommon}
+          killParticipation={kpPercentCommon}
+          teamGoldDiff={scoreboardGoldDiff.hasData ? scoreboardGoldDiff.teamGoldDiff : null}
+          baronBuff={baronBuffCommon}
+          elderBuff={elderBuffCommon}
+          isDead={Boolean(myPlayerRowCommon?.isDead)}
+          isJungle={String(myPlayerRowCommon?.position || '').toUpperCase() === 'JUNGLE'}
+          items={myPlayerRowCommon?.items || []}
           lastVisionChangeSec={lastVisionChangeSecRef.current}
           hudScale={hudScale}
           isStaleInGame={isStaleInGame}
@@ -754,8 +911,8 @@ export default function OverlayPage() {
           recentMistakeFocus={coachBridge?.recentMistakeFocus}
           matchupNotes={coachBridge?.matchupNotes}
           scouterTags={coachBridge?.scouterTags}
-          dragonCd={dragonCd}
-          baronCd={baronCd}
+          dragonCd={dragonCdCommon}
+          baronCd={baronCdCommon}
           prioReport={prioReport}
           prefs={hudPrefs}
           settingsOpen={showSettingsPopover}
@@ -833,13 +990,25 @@ export default function OverlayPage() {
             <span className="tracking-wider">{formatTime(data.gameTimeSec)}</span>
           </div>
 
-          {/* リアルタイムペース（CS/分・視界/分・1stコアまで） */}
+          {/* リアルタイムパフォーマンス4指標（CS/分・ゴールド/分・キル関与率・毎分視界スコア） */}
           {me && (
-            <div className="flex items-center gap-3 border-r border-cyan-500/20 pr-4 text-xs font-mono">
+            <div className="flex items-center gap-3 border-r border-cyan-500/20 pr-4 text-xs font-mono tabular-nums">
               <div>
                 <div className="text-[9px] font-bold text-slate-300">CS / 分</div>
                 <div className="text-sm font-black text-emerald-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                   {csPerMin} <span className="text-[10px] text-slate-300 font-bold">({me.cs})</span>
+                </div>
+              </div>
+              <div>
+                <div className="text-[9px] font-bold text-slate-300">G / 分</div>
+                <div className="text-sm font-black text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                  {goldPerMinCommon}
+                </div>
+              </div>
+              <div>
+                <div className="text-[9px] font-bold text-slate-300">キル関与</div>
+                <div className="text-sm font-black text-sky-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                  {kpPercentCommon}%
                 </div>
               </div>
               <div>
@@ -850,13 +1019,16 @@ export default function OverlayPage() {
                     : '0.00'}
                 </div>
               </div>
-              {csDiff !== null && (
+              {scoreboardGoldDiff.hasData && (
                 <div>
-                  <div className="text-[9px] font-bold text-slate-300">対面CS差</div>
+                  <div className="text-[9px] font-bold text-slate-300">チームG差</div>
                   <div className={`text-sm font-black drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
-                    csDiff >= 0 ? "text-emerald-400" : "text-rose-400"
+                    scoreboardGoldDiff.teamGoldDiff >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}>
-                    {csDiff >= 0 ? `+${csDiff}` : csDiff}
+                    {scoreboardGoldDiff.teamGoldDiff >= 0 ? "+" : ""}
+                    {Math.abs(scoreboardGoldDiff.teamGoldDiff) >= 1000
+                      ? `${(scoreboardGoldDiff.teamGoldDiff / 1000).toFixed(1)}k`
+                      : scoreboardGoldDiff.teamGoldDiff}G
                   </div>
                 </div>
               )}
@@ -1139,6 +1311,30 @@ export default function OverlayPage() {
             <div className="rounded-xl bg-cyan-950/30 border border-cyan-500/25 p-2 text-[10px] text-cyan-200">
               <span className="font-bold text-cyan-300">🧭 方針:</span> {prioReport.overallAdvice}
             </div>
+
+            {/* スコアボードのレーン別ゴールド差（アイテム総額ベース） */}
+            {scoreboardGoldDiff.hasData && scoreboardGoldDiff.laneGoldDiffs.length > 0 && (
+              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2 space-y-1 tabular-nums">
+                <div className="flex items-center justify-between text-[10px] font-black border-b border-slate-800 pb-1">
+                  <span className="text-amber-300">💰 スコアボードG差</span>
+                  <span className={`font-mono ${scoreboardGoldDiff.teamGoldDiff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    計 {scoreboardGoldDiff.teamGoldDiff >= 0 ? '+' : ''}
+                    {scoreboardGoldDiff.teamGoldDiff.toLocaleString()}G
+                  </span>
+                </div>
+                <div className="space-y-0.5">
+                  {scoreboardGoldDiff.laneGoldDiffs.map((lg) => (
+                    <div key={lg.lane} className="flex items-center justify-between text-[10px] font-mono">
+                      <span className="text-slate-400 font-bold w-8">{lg.laneLabel}</span>
+                      <span className="text-slate-300 truncate flex-1 text-[9px]">{lg.allyChamp}</span>
+                      <span className={`font-black ${lg.goldDiff > 0 ? 'text-emerald-300' : lg.goldDiff < 0 ? 'text-rose-300' : 'text-slate-400'}`}>
+                        {lg.goldDiff >= 0 ? '+' : ''}{lg.goldDiff.toLocaleString()}G
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1415,9 +1611,9 @@ export default function OverlayPage() {
 
           return (
             <div className="rounded-2xl border border-cyan-500/25 bg-slate-950/75 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] ring-1 ring-cyan-500/15 backdrop-blur-md w-64 space-y-2">
-              <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+              <div className="grid grid-cols-2 gap-1.5 text-[10px] tabular-nums">
                 <div className="rounded-lg bg-slate-900/70 border border-slate-800 px-2 py-1 flex items-center justify-between">
-                  <span className="text-slate-400 font-bold">ドラゴン</span>
+                  <span className="text-slate-400 font-bold">{dragonCd.isElder ? 'エルダー' : 'ドラゴン'}</span>
                   <span className={`font-mono font-black ${dragonCd.status === 'ready' ? 'text-amber-300' : 'text-slate-500'}`}>
                     {dragonCd.label}
                   </span>
@@ -1428,6 +1624,33 @@ export default function OverlayPage() {
                     {baronCd.label}
                   </span>
                 </div>
+                {/* バロンバフ・エルダーバフ残り時間カウントダウン（発動中のみ表示） */}
+                {baronBuffCommon && (
+                  <div className="col-span-2 rounded-lg bg-purple-950/60 border border-purple-500/50 px-2 py-1 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-purple-200 font-bold">
+                        🟣 {baronBuffCommon.owner === 'ally' ? '味方' : baronBuffCommon.owner === 'enemy' ? '敵' : ''}バロンバフ残り
+                      </span>
+                      <span className="font-mono font-black text-purple-200">{baronBuffCommon.label}</span>
+                    </div>
+                    <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-400 transition-all duration-500" style={{ width: `${baronBuffCommon.percent}%` }} />
+                    </div>
+                  </div>
+                )}
+                {elderBuffCommon && (
+                  <div className="col-span-2 rounded-lg bg-amber-950/60 border border-amber-500/50 px-2 py-1 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-amber-200 font-bold">
+                        🔥 {elderBuffCommon.owner === 'ally' ? '味方' : elderBuffCommon.owner === 'enemy' ? '敵' : ''}エルダーバフ残り
+                      </span>
+                      <span className="font-mono font-black text-amber-200">{elderBuffCommon.label}</span>
+                    </div>
+                    <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${elderBuffCommon.percent}%` }} />
+                    </div>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => {
