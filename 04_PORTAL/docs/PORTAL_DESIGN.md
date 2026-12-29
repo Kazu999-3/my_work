@@ -702,11 +702,12 @@ sequenceDiagram
 - 管理画面 `MmrInfoPanel` とガイド（`#portal-mmr`）の説明を実装に合わせる。
 - 過去全試合の再計算（Rebuild）と参加者への告知は、プッシュとは別作業として本人の判断で実施する（Rebuild前にDBバックアップ必須）。次回測定はKDA記録200試合到達時。
 
-## KTMデジタルトレカ Phase 1 MVP（2026-12-28 本人承認・管理者限定プレビュー実装）
+## [廃止] 旧KTMデジタルトレカ（2026-12-28 実装 → 2026-12-29 本人指示でコード撤去）
 
-- 置き場所: `/casino?tab=cards`（`CardsTab.tsx`）。`CARDS_ADMIN_ONLY = true`（`src/lib/tradingCards.ts`）の間は、UI上で管理者以外へ非表示かつ API（`/api/cards`, `/api/cards/open-pack`, `/api/cards/fuse`）も `isAdminDiscordId` で 403 拒否する。全体公開時は同フラグを `false` に変更するのみ。
-- DB: `ktm_user_cards`（migration 154、RLS有効・`anon`/`authenticated` 権限剥奪、サーバー専用）。コイン収支は `coin_transactions`（`card_pack` / `card_fusion`）へ記録。
-- バランス: 1パック3枚＝300コイン（N 55% / R 27% / SR 12% / SSR 5% / UR 1%、Foil 10%）、錬金フュージョン＝同レア3枚＋100コインで1ランク上を確定錬成（N→R→SR→SSR→UR）。選手カードは `ktm_players` と `ktm_match_participants` の実測データから `ATK/DEF/SPD/CONDITION/signatureChamp` を自動算出し、LoL公式縦長アート×Hextech枠で描画。
-- **Phase 2 & 3（2026-12-28 実装・管理者限定プレビュー継続）**:
-  - **⚔️ 5v5ドリームチーム対戦**: `ktm_user_decks`（migration 155、RLS有効・サーバー専用）＋ `/api/cards/deck`・`/api/cards/battle`（`CardsBattlePanel.tsx`）。手持ち5枚編成（得意ロール一致+10%）・CPU 3難易度（初級/中級/王者）・1日3戦上限・3フェーズ実況ログ・報酬コイン（`card_battle`）。
-  - **🏆 ファンタジーKTM**: `ktm_fantasy_entries`（migration 155、RLS有効・サーバー専用）＋ `/api/cards/fantasy`（`CardsFantasyPanel.tsx`）。所持カードから最大3名エントリーし、最新カスタム結果（勝利+100 / 高KDA+80 / 最多ダメ+120）を二重受取防止付きで精算（`card_fantasy`）。
+- 12/24策定の正本仕様（`02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md`）へ一本化するため、旧トレカのUI（`CardsTab` 等）・ロジック（`tradingCards*.ts`）・API 6本（`/api/cards/*`）をすべて撤去済み（DB 3テーブル `ktm_user_cards` / `ktm_user_decks` / `ktm_fantasy_entries` のみRLS有効のまま非破壊残置）。
+
+## お題ルーレット式 3ラウンド同卓ディーラー戦 Phase 1（2026-12-29 管理者限定プレビュー実装）
+
+- 正本仕様: `02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md`
+- 置き場所: 既存カジノから独立した `/compare`（ロビー）および `/compare/[id]`（卓）。`COMPARE_ADMIN_ONLY = true`（`src/lib/compareGame.ts`）で管理者限定プレビュー中。
+- DB: `compare_stat_snapshots` / `compare_tables` / `compare_table_secrets` / `compare_table_entries` / `compare_coin_receipts`（migration 156、全テーブルRLS有効・サーバー専用）＋ `FOR UPDATE` 行ロック付き冪等決済RPC `compare_adjust_coins_idempotent`。

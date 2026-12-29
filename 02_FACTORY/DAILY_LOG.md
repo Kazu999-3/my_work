@@ -18,6 +18,15 @@
   2. ソート関数（`sortSecretMatchProposals` / `sortSecretMatchBatches`）を DB 依存処理から純粋関数として分離しておくと、同値分割・境界値テストを数ミリ秒で回せて回帰を防げる。
   3. 並び順を変えたときは UI 側にも「なぜ後ろにいるのか」を示す短いバッジ（`🎓 参加歴あり`）を添えると、管理画面での納得感と誤認防止につながる。
 
+### 🧹 【04_PORTAL 旧トレカ撤去】12/24仕様（`/compare`）へ一本化するため旧トレカ14ファイルを削除
+
+- **背景**: ユーザー判断（選択肢B）に基づき、12/28に実装された旧KTMデジタルトレカ（`/casino?tab=cards`・`/api/cards/*`）のコード一式を撤去し、12/24仕様（`/compare`）へ一本化。
+- **実施内容**:
+  - 削除（14ファイル）：`CardsTab.tsx` / `CardsBattlePanel.tsx` / `CardsFantasyPanel.tsx`、`tradingCards.ts` / `tradingCardsBattle.ts` / `tradingCardsServer.ts`、単体テスト2本、`api/cards/*` 6本。
+  - 参照解除：`casino/page.tsx`・`CasinoTabNav.tsx`・`casino/_casino/types.ts` から `cards` タブを完全除去（`coinLedger.ts` の旧理由4種は過去ログ互換のため型のみ維持）。
+  - DB 3テーブル（`ktm_user_cards` / `ktm_user_decks` / `ktm_fantasy_entries`）は破壊的DROPを避け、RLS有効・権限剥奪のまま非破壊残置。
+  - 設計書・台帳同期：`PORTAL_DESIGN.md`・`DECISIONS_DEFERRED.md`・`coin-consumption-system-spec-2026-12-24.md` を最新状態へ更新。
+
 ### 🎲 【コイン消費システム Phase 1 MVP】お題ルーレット式 3ラウンド同卓ディーラー戦（`/compare` ＆ `/compare/[id]`）を管理者限定で実装
 
 - **背景**: [`coin-consumption-system-spec-2026-12-24.md`](file:///d:/my_work/02_FACTORY/03_ASSETS/coin-consumption-system-spec-2026-12-24.md) の8章経済パラメータ確定に続き、既存カジノ非破壊で独立した最小プロトタイプ（Phase 1）を構築。

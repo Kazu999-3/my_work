@@ -7,11 +7,9 @@ import type { CasinoTab } from './types';
 export default function CasinoTabNav({
   activeTab,
   setActiveTab,
-  showCardsTab = false,
 }: {
   activeTab: CasinoTab;
   setActiveTab: (t: CasinoTab) => void;
-  showCardsTab?: boolean;
 }) {
   const isGamesActive = ['games', 'slot', 'plinko', 'mines', 'baccarat'].includes(activeTab);
 
@@ -19,7 +17,6 @@ export default function CasinoTabNav({
     { id: 'bet', label: '🎯 勝敗予想' },
     { id: 'games', label: '🎮 ミニゲーム (4種)' },
     { id: 'shop', label: '🛒 ショップ' },
-    ...(showCardsTab ? [{ id: 'cards' as CasinoTab, label: '🃏 トレカ (管理限定)' }] : []),
     { id: 'profit', label: '📊 収支ランキング' },
   ];
 
