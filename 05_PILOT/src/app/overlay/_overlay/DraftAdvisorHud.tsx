@@ -64,7 +64,7 @@ export default function DraftAdvisorHud({
           type="button"
           onClick={() => setCollapsed(false)}
           title="ドラフトアドバイスを展開（F9でクリック操作ON）"
-          className="flex items-center gap-1.5 rounded-full border border-cyan-500/45 bg-slate-950/90 px-3 py-1.5 text-[11px] font-black text-cyan-200 shadow-xl backdrop-blur-md hover:border-cyan-300 cursor-pointer"
+          className="flex items-center gap-1.5 rounded-full border border-cyan-500/45 bg-slate-950/55 px-3 py-1.5 text-[11px] font-black text-cyan-200 shadow-xl backdrop-blur-sm hover:border-cyan-300 cursor-pointer drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
         >
           <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
           <span>ドラフト ({session.myRole || "JG"})</span>
@@ -76,7 +76,7 @@ export default function DraftAdvisorHud({
 
   return (
     <div className={`fixed top-14 ${anchorClass} z-40 w-72 max-h-[82vh] overflow-y-auto pointer-events-auto select-none`}>
-      <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/88 p-2.5 shadow-[0_10px_32px_rgba(0,0,0,0.75)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-2 text-left">
+      <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/55 p-2.5 shadow-[0_10px_32px_rgba(0,0,0,0.5)] ring-1 ring-cyan-500/15 backdrop-blur-sm space-y-2 text-left drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
         {/* コンパクトヘッダー（左右移動・折りたたみ付き） */}
         <div className="flex items-center justify-between gap-1.5 border-b border-slate-800 pb-1.5">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -152,7 +152,7 @@ export default function DraftAdvisorHud({
               {advice.banRecommendations.map((ban) => (
                 <div
                   key={ban.championId}
-                  className="flex items-center gap-1.5 rounded-lg border border-rose-500/20 bg-slate-950/70 px-1.5 py-1"
+                  className="flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-slate-950/40 px-1.5 py-1"
                 >
                   <Image
                     src={getChampIcon(ban.championId)}
@@ -189,7 +189,7 @@ export default function DraftAdvisorHud({
             {advice.recommendations.map((rec, idx) => (
               <div
                 key={rec.championId}
-                className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/85 p-1.5"
+                className="flex items-start gap-2 rounded-xl border border-slate-700/60 bg-slate-950/40 p-1.5"
               >
                 <div className="relative shrink-0">
                   <Image

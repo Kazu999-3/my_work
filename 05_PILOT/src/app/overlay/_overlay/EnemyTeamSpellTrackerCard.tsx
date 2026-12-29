@@ -134,10 +134,10 @@ export default function EnemyTeamSpellTrackerCard({
               title={`${en.championName} (${en.position}) — ${onCd ? "クリックでリセット" : "クリックで300秒計測"}`}
               className={`flex flex-col items-center gap-0.5 rounded-lg border p-1 transition cursor-pointer ${
                 almostUp
-                  ? "border-rose-400/80 bg-rose-950/85 animate-pulse"
+                  ? "border-rose-400/80 bg-rose-950/60 animate-pulse"
                   : onCd
-                  ? "border-amber-400/70 bg-amber-950/75"
-                  : "border-slate-800 bg-slate-900/75 hover:border-amber-400/70"
+                  ? "border-amber-400/70 bg-amber-950/55"
+                  : "border-slate-700/50 bg-slate-950/35 hover:border-amber-400/70"
               }`}
             >
               <div className="relative">

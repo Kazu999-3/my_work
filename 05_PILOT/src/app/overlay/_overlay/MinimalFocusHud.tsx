@@ -162,8 +162,8 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
           </div>
         )}
 
-        {/* ① F1周辺視野UI: 上端極細テレメトリ1行 ＋ マイクロバー3本 ＋ WeakAuras短バッジ */}
-        <div className="flex w-fit max-w-[96vw] flex-wrap items-center gap-2.5 rounded-full border border-cyan-500/35 bg-slate-950/85 px-3.5 py-1 shadow-[0_6px_24px_rgba(0,0,0,0.65)] backdrop-blur-md tabular-nums">
+        {/* ① F1周辺視野UI: 上端極細テレメトリ1行 ＋ マイクロバー ＋ WeakAuras短バッジ（半透明シースルー） */}
+        <div className="flex w-fit max-w-[96vw] flex-wrap items-center gap-2.5 rounded-full border border-cyan-500/35 bg-slate-950/45 px-3.5 py-1 shadow-[0_6px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
           {/* 時計＆チャンプ簡易 */}
           <div className="flex items-center gap-1.5 border-r border-slate-700/70 pr-2.5 text-[11px] font-mono font-black text-white">
             <Clock className="h-3 w-3 text-cyan-400" />
@@ -270,7 +270,7 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
 
         {/* ③ LCK式 コンテクスト・モジュラリティ（条件時のみ1枚スライド展開、通常戦闘中は完全格納） */}
         {hud.activeDrawer === "opening" && (
-          <div className="w-fit max-w-2xl rounded-xl border border-purple-500/40 bg-slate-950/88 px-3.5 py-2 text-[11px] text-slate-200 shadow-xl backdrop-blur-md space-y-1.5">
+          <div className="w-fit max-w-2xl rounded-xl border border-purple-500/40 bg-slate-950/55 px-3.5 py-2 text-[11px] text-slate-100 shadow-xl backdrop-blur-sm space-y-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-purple-500/20 border border-purple-500/40 px-1.5 py-0.5 text-[9px] font-black text-purple-200">
                 開幕90秒ブリーフ
@@ -327,7 +327,7 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
         )}
 
         {hud.activeDrawer === "shop" && (
-          <div className="flex w-fit max-w-xl flex-wrap items-center gap-2.5 rounded-xl border border-emerald-500/45 bg-emerald-950/90 px-3.5 py-1.5 text-[11px] font-bold text-emerald-100 shadow-xl backdrop-blur-md">
+          <div className="flex w-fit max-w-xl flex-wrap items-center gap-2.5 rounded-xl border border-emerald-500/45 bg-emerald-950/55 px-3.5 py-1.5 text-[11px] font-bold text-emerald-100 shadow-xl backdrop-blur-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
             <span className="flex items-center gap-1 text-emerald-300 font-black">
               <ShoppingBag className="h-3.5 w-3.5" />
               リコール買い物 ({currentGold.toLocaleString()}G)
@@ -352,7 +352,7 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
         )}
 
         {hud.activeDrawer === "objective" && (
-          <div className="flex w-fit max-w-2xl flex-wrap items-center gap-2.5 rounded-xl border border-amber-500/45 bg-slate-950/90 px-3.5 py-1.5 text-[11px] text-slate-200 shadow-xl backdrop-blur-md tabular-nums">
+          <div className="flex w-fit max-w-2xl flex-wrap items-center gap-2.5 rounded-xl border border-amber-500/45 bg-slate-950/55 px-3.5 py-1.5 text-[11px] text-slate-100 shadow-xl backdrop-blur-sm tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
             <span className="flex items-center gap-1 font-black text-amber-300">
               <Compass className="h-3.5 w-3.5" />
               オブジェクト60秒前

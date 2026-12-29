@@ -125,7 +125,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
         className={`absolute ${dockAnchor} w-56 pointer-events-auto transition-transform duration-200`}
         style={{ transform: `scale(${hudScale})`, transformOrigin: scaleOrigin }}
       >
-        <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/88 p-2.5 shadow-[0_10px_32px_rgba(0,0,0,0.75)] ring-1 ring-cyan-500/15 backdrop-blur-md space-y-2 tabular-nums">
+        <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/45 p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-cyan-500/15 backdrop-blur-sm space-y-2 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
           {/* 接続断インジケータ */}
           {isStaleInGame && (
             <div className="flex items-center justify-center gap-1 rounded-lg border border-rose-500/60 bg-rose-950/85 px-2 py-0.5 text-[9px] font-black text-rose-200">
@@ -199,45 +199,45 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
 
           {/* ② パフォーマンス4指標（2×2 極小グリッド） */}
           <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
-            <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-400 font-bold">CS/分</span>
+            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
+              <span className="text-[9px] text-slate-300 font-bold">CS/分</span>
               <span className="font-black text-emerald-300">{csPerMin}</span>
             </div>
-            <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-400 font-bold">G/分</span>
+            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
+              <span className="text-[9px] text-slate-300 font-bold">G/分</span>
               <span className="font-black text-amber-300">{goldPerMin}</span>
             </div>
-            <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-400 font-bold">KP</span>
+            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
+              <span className="text-[9px] text-slate-300 font-bold">KP</span>
               <span className="font-black text-sky-300">{killParticipation}%</span>
             </div>
-            <div className="rounded-lg bg-slate-900/75 border border-slate-800 px-2 py-1 flex items-center justify-between">
-              <span className="text-[9px] text-slate-400 font-bold">視界/分</span>
+            <div className="rounded-lg bg-slate-950/35 border border-slate-700/50 px-2 py-1 flex items-center justify-between">
+              <span className="text-[9px] text-slate-300 font-bold">視界/分</span>
               <span className="font-black text-cyan-300">{visPerMin}</span>
             </div>
           </div>
 
           {/* ③ オブジェクト湧き ＆ バロン/エルダーバフ残時間 */}
           {prefs.showFullObjTimers && (
-            <div className="space-y-1 border-t border-slate-800/80 pt-1.5">
+            <div className="space-y-1 border-t border-slate-700/50 pt-1.5">
               <div className="grid grid-cols-2 gap-1">
-                <div className="rounded-lg bg-slate-900/80 border border-amber-500/30 px-2 py-1 flex items-center justify-between">
-                  <span className="text-[9px] font-bold text-amber-200/85">
+                <div className="rounded-lg bg-slate-950/35 border border-amber-500/35 px-2 py-1 flex items-center justify-between">
+                  <span className="text-[9px] font-bold text-amber-200/90">
                     {dragonCd.isElder ? "🔥エルダー" : "🐉ドラ"}
                   </span>
-                  <span className={`font-mono text-[11px] font-black ${dragonCd.status === "ready" ? "text-amber-300" : "text-slate-500"}`}>
+                  <span className={`font-mono text-[11px] font-black ${dragonCd.status === "ready" ? "text-amber-300" : "text-slate-400"}`}>
                     {dragonCd.label}
                   </span>
                 </div>
-                <div className="rounded-lg bg-slate-900/80 border border-purple-500/30 px-2 py-1 flex items-center justify-between">
-                  <span className="text-[9px] font-bold text-purple-200/85">👾バロン</span>
-                  <span className={`font-mono text-[11px] font-black ${baronCd.status === "ready" ? "text-purple-300" : "text-slate-500"}`}>
+                <div className="rounded-lg bg-slate-950/35 border border-purple-500/35 px-2 py-1 flex items-center justify-between">
+                  <span className="text-[9px] font-bold text-purple-200/90">👾バロン</span>
+                  <span className={`font-mono text-[11px] font-black ${baronCd.status === "ready" ? "text-purple-300" : "text-slate-400"}`}>
                     {baronCd.label}
                   </span>
                 </div>
               </div>
               {baronBuff && (
-                <div className="rounded-lg bg-purple-950/75 border border-purple-400/60 px-2 py-1 space-y-0.5">
+                <div className="rounded-lg bg-purple-950/45 border border-purple-400/60 px-2 py-1 space-y-0.5">
                   <div className="flex items-center justify-between text-[9px]">
                     <span className="text-purple-200 font-black">
                       🟣 {baronBuff.owner === "ally" ? "味方" : baronBuff.owner === "enemy" ? "敵" : ""}バロン残り
@@ -295,7 +295,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
                   return (
                     <div
                       key={roleKey}
-                      className="flex items-center justify-between gap-1 rounded bg-slate-900/60 px-1.5 py-0.5 text-[9px] font-mono"
+                      className="flex items-center justify-between gap-1 rounded bg-slate-950/35 px-1.5 py-0.5 text-[9px] font-mono"
                     >
                       <div className="flex items-center gap-1 min-w-0">
                         <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
