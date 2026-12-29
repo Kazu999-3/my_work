@@ -18,9 +18,13 @@ echo     [3] リプレイ道筋を取り込む (試合IDを手動入力して実
 echo     [4] リプレイ待機ワーカーを起動 (常駐待機)
 echo     [5] リプレイ待機ワーカーを停止
 echo.
-echo   【🎮 試合中HUDオーバーレイ】
-echo     [6] HUDオーバーレイを起動
+echo   【🎮 試合中HUDオーバーレイ (v3.0 透過WebView2)】
+echo     [6] HUDオーバーレイ v3.0 を起動 (F8表示 / F9操作 / F10極細切替)
 echo     [7] HUDオーバーレイを停止
+echo.
+echo   【🎙️ 海外配信 ライブ音声翻訳ツール】
+echo     [T] ライブ音声翻訳ツールを起動 (Twitch/YouTube対応)
+echo     [R] 音声翻訳サーバーのみ再起動
 echo.
 echo   【📹 動画解析 (Edge Worker)】
 echo     [8] Edge Worker を起動
@@ -41,6 +45,8 @@ if "%CHOICE%"=="4" goto START_REPLAY_WORKER
 if "%CHOICE%"=="5" goto STOP_REPLAY_WORKER
 if "%CHOICE%"=="6" goto START_OVERLAY
 if "%CHOICE%"=="7" goto STOP_OVERLAY
+if /i "%CHOICE%"=="T" goto START_TRANSLATOR
+if /i "%CHOICE%"=="R" goto RESTART_TRANSLATOR
 if "%CHOICE%"=="8" goto START_EDGE
 if "%CHOICE%"=="9" goto STOP_EDGE
 if /i "%CHOICE%"=="L" goto OPEN_LOG
@@ -126,8 +132,9 @@ goto MENU
 
 :START_OVERLAY
 echo.
-echo 🎮 HUDオーバーレイを起動中...
-call "D:\my_work\03_SYSTEMS\start_overlay.bat"
+echo 🎮 Sovereign HUD v3.0（透過WebView2・ドラフトアドバイス対応）を起動中...
+start "" "D:\my_work\.venv\Scripts\pythonw.exe" "D:\my_work\03_SYSTEMS\v2_CORE\_LOL\overlay\run_webview_hud.py"
+echo ✅ HUD v3.0 を起動しました（F8:表示切替 / F9:マウス貫通 / F10:極細⇔フル）。
 timeout /t 2 > nul
 goto MENU
 
@@ -135,6 +142,22 @@ goto MENU
 echo.
 echo 🛑 HUDオーバーレイを停止中...
 call "D:\my_work\03_SYSTEMS\stop_overlay.bat"
+timeout /t 2 > nul
+goto MENU
+
+:START_TRANSLATOR
+echo.
+echo 🎙️ ライブ音声翻訳ツールを起動中...
+start "Live Subtitle Translator" cmd /c "cd /d D:\my_work\03_SYSTEMS\live_subtitle_translator && call 起動する.bat"
+echo ✅ ライブ音声翻訳ツールを別ウィンドウで起動しました。
+timeout /t 2 > nul
+goto MENU
+
+:RESTART_TRANSLATOR
+echo.
+echo 🔄 音声翻訳サーバーを再起動中...
+start "Subtitle Server Restart" cmd /c "cd /d D:\my_work\03_SYSTEMS\live_subtitle_translator && call restart_server.bat"
+echo ✅ 音声翻訳サーバーを再起動しました。
 timeout /t 2 > nul
 goto MENU
 

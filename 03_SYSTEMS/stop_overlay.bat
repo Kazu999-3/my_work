@@ -8,8 +8,8 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":59124 "') do (
 
 if not "%PID%"=="" goto kill_proc
 
-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*run_overlay.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" > nul 2>&1
-echo [INFO] Sovereign HUD is not running.
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*run_overlay.py*' -or $_.CommandLine -like '*run_webview_hud.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" > nul 2>&1
+echo [SUCCESS] Sovereign HUD stopped.
 goto finish
 
 :kill_proc
