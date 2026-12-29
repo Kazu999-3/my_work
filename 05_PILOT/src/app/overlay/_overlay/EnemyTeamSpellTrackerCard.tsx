@@ -47,13 +47,13 @@ function shortRoleLabel(pos: string): string {
   return "-";
 }
 
-interface SpellSpec {
+export interface SpellSpec {
   short: string;
   cdSec: number;
   idleColor: string;
 }
 
-function resolveSpellSpec(rawName?: string, fallbackShort: string = "F"): SpellSpec {
+export function resolveSpellSpec(rawName?: string, fallbackShort: string = "F"): SpellSpec {
   const s = String(rawName || "").trim().toLowerCase();
   if (!s) {
     return {
@@ -92,7 +92,7 @@ function resolveSpellSpec(rawName?: string, fallbackShort: string = "F"): SpellS
   return { short: fallbackShort, cdSec: 240, idleColor: "text-slate-200 border-slate-600/50" };
 }
 
-function estimateUltCdSec(level?: number): number {
+export function estimateUltCdSec(level?: number): number {
   const lv = Number(level || 6);
   if (lv >= 16) return 75;
   if (lv >= 11) return 90;
@@ -160,7 +160,7 @@ export default function EnemyTeamSpellTrackerCard({
                 : "bg-slate-900/60 text-slate-300 border border-slate-700/60"
             }`}
           >
-            {interactiveHint ? "クリック可" : "Tab長押しで操作"}
+            {interactiveHint ? "クリック可" : "ホバーで操作"}
           </span>
           <button
             type="button"

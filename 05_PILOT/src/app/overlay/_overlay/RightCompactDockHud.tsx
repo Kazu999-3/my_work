@@ -1,18 +1,24 @@
 "use client";
 
-import { Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target, AlertTriangle, Sparkles, Eye } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Coins, Compass, Minimize2, Settings, Zap, ArrowLeftRight, Target, AlertTriangle, Sparkles, Eye, RotateCcw } from "lucide-react";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type { TacticalInsight } from "@/lib/referenceSearch";
 import type { HabitRadarSummary } from "@/lib/habitRadar";
 import type { NextMatchRule } from "@/lib/nextMatchRule";
-import type {
-  MetricDisplay,
-  ObjectiveBuffDisplay,
-  ScoreboardGoldDiffSummary,
+import {
+  formatMmSs,
+  type MetricDisplay,
+  type ObjectiveBuffDisplay,
+  type ScoreboardGoldDiffSummary,
 } from "@/lib/hudOverlayMetrics";
 import { evaluateOverlayShopAndVision } from "@/lib/overlayNativeBridge";
 import type { OverlayHudPrefs } from "@/lib/overlayHudPrefs";
-import EnemyTeamSpellTrackerCard, { type EnemySpellPlayer } from "./EnemyTeamSpellTrackerCard";
+import {
+  estimateUltCdSec,
+  resolveSpellSpec,
+  type EnemySpellPlayer,
+} from "./EnemyTeamSpellTrackerCard";
 
 interface RightCompactDockHudProps {
   gameTimeSec: number;
@@ -75,8 +81,18 @@ function formatClock(sec: number): string {
 
 function formatShortGold(g: number): string {
   const sign = g >= 0 ? "+" : "";
-  if (Math.abs(g) >= 1000) return `${sign}${(g / 1000).toFixed(1)}kG`;
-  return `${sign}${g}G`;
+  if (Math.abs(g) >= 1000) return `${sign}${(g / 1000).toFixed(1)}k`;
+  return `${sign}${g}`;
+}
+
+function normalizeEnemyRoleKey(pos?: string): "TOP" | "JUNGLE" | "MID" | "BOT" | "SUP" | null {
+  const p = String(pos || "").toUpperCase();
+  if (p === "TOP") return "TOP";
+  if (p === "JUNGLE" || p === "JG") return "JUNGLE";
+  if (p === "MIDDLE" || p === "MID") return "MID";
+  if (p === "BOTTOM" || p === "BOT" || p === "ADC") return "BOT";
+  if (p === "UTILITY" || p === "SUPPORT" || p === "SUP") return "SUP";
+  return null;
 }
 
 export default function RightCompactDockHud(props: RightCompactDockHudProps) {
@@ -142,6 +158,26 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     lastVisionChangeSec,
   });
 
+  const [spellReadyAtMap, setSpellReadyAtMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (enemies.length === 0) {
+      setSpellReadyAtMap({});
+    }
+  }, [enemies.length]);
+
+  const toggleEnemySpellCd = (key: string, cdSec: number) => {
+    setSpellReadyAtMap((prev) => {
+      const existing = prev[key];
+      if (typeof existing === "number" && existing > gameTimeSec) {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return { ...prev, [key]: gameTimeSec + cdSec };
+    });
+  };
+
   // 左右は hudPosition の left/right に従う（既定はミニマップ真上の右端）
   const isLeft = hudPosition === "top-left" || hudPosition === "bottom-left";
   const dockAnchor = isLeft ? "left-3 top-3" : "right-3 top-3";
@@ -151,7 +187,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     <div className="relative h-screen w-screen overflow-hidden bg-transparent select-none font-sans pointer-events-none">
       {/* 右端（または左端）コンパクト1列ドック：上端・反対側・中央を100%クリアに保つ */}
       <div
-        className={`absolute ${dockAnchor} w-64 max-h-[92vh] overflow-y-auto pointer-events-auto transition-transform duration-200`}
+        className={`absolute ${dockAnchor} w-[272px] max-h-[92vh] overflow-y-auto pointer-events-auto transition-transform duration-200`}
         style={{ transform: `scale(${hudScale})`, transformOrigin: scaleOrigin }}
       >
         <div className="rounded-2xl border border-cyan-500/35 bg-slate-950/45 p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)] ring-1 ring-cyan-500/15 backdrop-blur-sm space-y-2 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
@@ -289,79 +325,194 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
             </div>
           )}
 
-          {/* ④ レーン主導権 ＆ スコアボードG差（超スリム5行統合） */}
-          {prefs.showFullLanePrio && (prioReport || scoreboardGoldDiff.hasData) && (
-            <div className="space-y-1 border-t border-slate-800/80 pt-1.5">
-              <div className="flex items-center justify-between text-[9px] font-black">
-                <span className="flex items-center gap-1 text-cyan-300">
-                  <Compass className="h-2.5 w-2.5 text-cyan-400" /> 主導権 & G差
-                </span>
-                {scoreboardGoldDiff.hasData && (
-                  <span className={`font-mono ${scoreboardGoldDiff.teamGoldDiff >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                    計 {formatShortGold(scoreboardGoldDiff.teamGoldDiff)}
+          {/* ④ レーン主導権・G差 ＆ 敵5人サモスペ/ULT（縦5行へ完全統合・アイコン省略） */}
+          {(prefs.showFullLanePrio || prefs.showFullEnemyJgTracker) &&
+            (prioReport || scoreboardGoldDiff.hasData || enemies.length > 0) && (
+              <div className="space-y-1 border-t border-slate-800/80 pt-1.5">
+                <div className="flex items-center justify-between text-[9px] font-black">
+                  <span className="flex items-center gap-1 text-cyan-300">
+                    <Compass className="h-2.5 w-2.5 text-cyan-400" />
+                    {prefs.showFullLanePrio && prefs.showFullEnemyJgTracker
+                      ? "主導権・G差・敵スペル"
+                      : prefs.showFullEnemyJgTracker
+                      ? "敵5人スペル & ULT"
+                      : "主導権 & G差"}
                   </span>
+                  <div className="flex items-center gap-1">
+                    {prefs.showFullLanePrio && scoreboardGoldDiff.hasData && (
+                      <span
+                        className={`font-mono ${
+                          scoreboardGoldDiff.teamGoldDiff >= 0 ? "text-emerald-300" : "text-rose-300"
+                        }`}
+                      >
+                        計 {formatShortGold(scoreboardGoldDiff.teamGoldDiff)}G
+                      </span>
+                    )}
+                    {prefs.showFullEnemyJgTracker && enemies.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSpellReadyAtMap({})}
+                        title="敵5人のCDタイマーをすべてリセット"
+                        className="rounded p-0.5 text-slate-400 hover:text-white hover:bg-slate-800/70 cursor-pointer"
+                      >
+                        <RotateCcw className="h-2.5 w-2.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  {(["TOP", "JUNGLE", "MID", "BOT", "SUP"] as const).map((roleKey, idx) => {
+                    const shortLabel =
+                      roleKey === "TOP"
+                        ? "T"
+                        : roleKey === "JUNGLE"
+                        ? "J"
+                        : roleKey === "MID"
+                        ? "M"
+                        : roleKey === "BOT"
+                        ? "B"
+                        : "S";
+                    const prioRow = prioReport?.lanes.find((l) => l.lane === roleKey);
+                    const goldRow = scoreboardGoldDiff.laneGoldDiffs.find((g) => g.lane === roleKey);
+                    const enemyRow =
+                      enemies.find((e) => normalizeEnemyRoleKey(e.position) === roleKey) ||
+                      enemies[idx] ||
+                      null;
+                    if (!prioRow && !goldRow && !enemyRow) return null;
+
+                    const dotClass =
+                      prioRow?.prio === "ally_prio"
+                        ? "bg-emerald-400"
+                        : prioRow?.prio === "enemy_prio"
+                        ? "bg-rose-400"
+                        : "bg-slate-500";
+
+                    const sp1 = enemyRow ? resolveSpellSpec(enemyRow.spell1, "D") : null;
+                    const sp2 = enemyRow ? resolveSpellSpec(enemyRow.spell2, "F") : null;
+                    const ultCd = enemyRow ? estimateUltCdSec(enemyRow.level) : 110;
+                    const spellButtons =
+                      enemyRow && sp1 && sp2
+                        ? [
+                            {
+                              slot: "sp1",
+                              label: sp1.short,
+                              cdSec: sp1.cdSec,
+                              idleColor: sp1.idleColor,
+                              title: `${enemyRow.championName} ${enemyRow.spell1 || "スペル1"} (${sp1.cdSec}s)`,
+                            },
+                            {
+                              slot: "sp2",
+                              label: sp2.short,
+                              cdSec: sp2.cdSec,
+                              idleColor: sp2.idleColor,
+                              title: `${enemyRow.championName} ${enemyRow.spell2 || "スペル2"} (${sp2.cdSec}s)`,
+                            },
+                            {
+                              slot: "ult",
+                              label: "R",
+                              cdSec: ultCd,
+                              idleColor: "text-rose-200 border-rose-500/40",
+                              title: `${enemyRow.championName} ULT (${ultCd}s目安)`,
+                            },
+                          ]
+                        : [];
+
+                    return (
+                      <div
+                        key={roleKey}
+                        className="flex items-center justify-between gap-1 rounded bg-slate-950/35 px-1.5 py-0.5 text-[9px] font-mono"
+                        title={enemyRow ? `${roleKey}: vs ${enemyRow.championName}` : roleKey}
+                      >
+                        <div className="flex items-center gap-1 min-w-0 shrink-0">
+                          <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
+                          <span className="w-2.5 font-black text-slate-300 text-center shrink-0">
+                            {shortLabel}
+                          </span>
+                          {prefs.showFullLanePrio && (
+                            <>
+                              <span
+                                className={`w-7 text-right font-bold shrink-0 ${
+                                  !prioRow
+                                    ? "text-slate-500"
+                                    : prioRow.csDiff >= 0
+                                    ? "text-emerald-300"
+                                    : "text-rose-300"
+                                }`}
+                              >
+                                {prioRow
+                                  ? prioRow.csDiff >= 0
+                                    ? `+${prioRow.csDiff}`
+                                    : `${prioRow.csDiff}`
+                                  : "--"}
+                              </span>
+                              <span
+                                className={`w-10 text-right font-black shrink-0 ${
+                                  !goldRow || goldRow.goldDiff === 0
+                                    ? "text-slate-400"
+                                    : goldRow.goldDiff > 0
+                                    ? "text-emerald-300"
+                                    : "text-rose-300"
+                                }`}
+                              >
+                                {goldRow ? formatShortGold(goldRow.goldDiff) : "--"}
+                              </span>
+                              {prioRow?.spike && (
+                                <Zap className="h-2.5 w-2.5 text-amber-400 shrink-0" />
+                              )}
+                            </>
+                          )}
+                        </div>
+
+                        {prefs.showFullEnemyJgTracker && spellButtons.length > 0 && (
+                          <div className="grid grid-cols-3 gap-0.5 w-[112px] shrink-0">
+                            {spellButtons.map((b) => {
+                              const key = `${enemyRow!.championName}::${b.slot}`;
+                              const readyAt = spellReadyAtMap[key];
+                              const remaining =
+                                typeof readyAt === "number"
+                                  ? Math.max(0, Math.ceil(readyAt - gameTimeSec))
+                                  : 0;
+                              const onCd = remaining > 0;
+                              const almostUp = onCd && remaining <= 20;
+
+                              return (
+                                <button
+                                  key={b.slot}
+                                  type="button"
+                                  onClick={() => toggleEnemySpellCd(key, b.cdSec)}
+                                  title={
+                                    onCd
+                                      ? `${b.title} — クリックでリセット`
+                                      : `${b.title} — クリックで計測開始`
+                                  }
+                                  className={`rounded border px-0.5 py-0.5 text-[8px] font-mono font-black leading-none text-center transition cursor-pointer ${
+                                    almostUp
+                                      ? "border-rose-400/85 bg-rose-950/75 text-rose-100 animate-pulse"
+                                      : onCd
+                                      ? "border-amber-400/75 bg-amber-950/65 text-amber-200"
+                                      : `bg-slate-950/45 ${b.idleColor} hover:border-white/70`
+                                  }`}
+                                >
+                                  {onCd ? formatMmSs(remaining) : b.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {prefs.showFullLanePrio && prioReport?.overallAdvice && (
+                  <div
+                    className="rounded bg-cyan-950/35 border border-cyan-500/20 px-1.5 py-0.5 text-[9px] text-cyan-200 truncate"
+                    title={prioReport.overallAdvice}
+                  >
+                    🧭 {prioReport.overallAdvice}
+                  </div>
                 )}
               </div>
-              <div className="space-y-0.5">
-                {(["TOP", "JUNGLE", "MID", "BOT", "SUP"] as const).map((roleKey) => {
-                  const label = roleKey === "JUNGLE" ? "JG" : roleKey;
-                  const prioRow = prioReport?.lanes.find((l) => l.lane === roleKey);
-                  const goldRow = scoreboardGoldDiff.laneGoldDiffs.find((g) => g.lane === roleKey);
-                  if (!prioRow && !goldRow) return null;
-
-                  const dotClass =
-                    prioRow?.prio === "ally_prio"
-                      ? "bg-emerald-400"
-                      : prioRow?.prio === "enemy_prio"
-                      ? "bg-rose-400"
-                      : "bg-slate-500";
-
-                  return (
-                    <div
-                      key={roleKey}
-                      className="flex items-center justify-between gap-1 rounded bg-slate-950/35 px-1.5 py-0.5 text-[9px] font-mono"
-                    >
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
-                        <span className="w-6 font-black text-slate-400 shrink-0">{label}</span>
-                        {prioRow && (
-                          <span className={`font-bold ${prioRow.csDiff >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                            {prioRow.csDiff >= 0 ? `+${prioRow.csDiff}` : prioRow.csDiff}cs
-                          </span>
-                        )}
-                        {prioRow?.spike && <Zap className="h-2.5 w-2.5 text-amber-400 shrink-0" />}
-                      </div>
-                      {goldRow ? (
-                        <span className={`font-black shrink-0 ${goldRow.goldDiff > 0 ? "text-emerald-300" : goldRow.goldDiff < 0 ? "text-rose-300" : "text-slate-400"}`}>
-                          {formatShortGold(goldRow.goldDiff)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500">--</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {prioReport?.overallAdvice && (
-                <div className="rounded bg-cyan-950/35 border border-cyan-500/20 px-1.5 py-0.5 text-[9px] text-cyan-200 truncate" title={prioReport.overallAdvice}>
-                  🧭 {prioReport.overallAdvice}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ⑤ 敵5人フラッシュ（横5列アイコン＝高さ1行分） */}
-          {prefs.showFullEnemyJgTracker && enemies.length > 0 && (
-            <div className="border-t border-slate-800/80 pt-1.5">
-              <EnemyTeamSpellTrackerCard
-                inGame={true}
-                gameTimeSec={gameTimeSec}
-                enemies={enemies}
-                interactiveHint={nativeInteractive}
-                embedded={true}
-              />
-            </div>
-          )}
+            )}
 
           {/* ⑥ 対面の傾向（Habit Radar / 定石タイマー） */}
           {prefs.showFullHabitRadar && (
