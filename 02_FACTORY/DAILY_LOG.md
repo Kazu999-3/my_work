@@ -3,6 +3,32 @@
 
 ## 📅 2026-12-29（月）
 
+### 🩺 【毎朝の健康診断 異常完全解消】分解済み親記事の無限再統合ループ遮断 ＆ `VACUUM FULL` で -87.5MB 回収（全14項目 ✅ 異常なし）
+
+- **背景**: 2026-12-29 06:26 JST の健康診断（Issue `#61`）および 07:19 JST の `KTM Cloud Worker` で検出された異常（`dict-sync` 60秒タイムアウト、承認済み未統合記事 145→148件、DB容量 389MB/500MB・上限到達まで約26日）を実測調査し、根本原因を修正・本番検証まで完了。
+- **実測で判明した真因**:
+  1. 未統合扱いだった **148件中148件（100%）が分解・置換済みの親記事（`__DECOMPOSED__`・`__SUPERSEDED__` タグ付き）** で、純粋な未統合記事は **0件**。`integrate/route.ts` と `production_health_report.py` の2箇所でこれらタグの除外が漏れており、最大11体分のチャンピオン名を持つ親記事を3時間おきに再統合し続けて60秒タイムアウトとDB肥大を引き起こしていた。
+  2. `matchup_sentinel`（物理 81.5MB / 実データ 36.1MB）と `knowledge_revisions`（物理 78.9MB / 実データ 50.5MB）に大量のデッドTOAST領域が滞留しており、`VACUUM_TARGET_TABLES` に最大の肥大源である `public.matchup_sentinel` が入っていなかった。
+  3. 今朝 FAIL だった `CI（型・lint・テスト）` は 10:11 JST 以降の直近実行で既に `success` 復旧済み。
+- **変更・作成ファイル一覧**（コミット `214f480e`）:
+  1. [`05_PILOT/src/lib/knowledgeIntegrate.ts`](file:///d:/my_work/05_PILOT/src/lib/knowledgeIntegrate.ts) ＆ [`05_PILOT/src/app/api/knowledge/integrate/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/integrate/route.ts): `INTEGRATE_EXCLUDED_TAGS` と `buildIntegrateBatchTagFilter()` を導入し、`__DECOMPOSED__`・`__SUPERSEDED__` をバッチ対象から除外。
+  2. [`05_PILOT/src/lib/__tests__/knowledgeIntegrateFilter.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/knowledgeIntegrateFilter.test.ts)（新設）: PostgREST 除外フィルタの単体テスト追加。
+  3. [`scripts/production_health_report.py`](file:///d:/my_work/scripts/production_health_report.py) ＆ [`scripts/tests/test_health_report_db_size.py`](file:///d:/my_work/scripts/tests/test_health_report_db_size.py): `check_integration_backlog()` に `__MERGED__`・`__DECOMPOSED__`・`__SUPERSEDED__` 除外を追加、`VACUUM_TARGET_TABLES` に `public.matchup_sentinel` を追加、単体テスト追加。
+- **検証・本番実測結果**:
+  - `05_PILOT`: `npx tsc --noEmit` 通過、`npm test` **400 / 400 パス（fail 0）**、`npm run build` 成功（30/30ページ・Zero Egress 0MB）、`npm run check:shared` 36ファイル一致。
+  - Python: `py_compile` 通過、`unittest` **12 / 12 パス**。
+  - 本番 `KTM Cloud Worker (dict-sync)`（Run `52447556555`）: **5秒で成功**（タイムアウト完全解消）。
+  - 本番 `Daily Health Report (vacuum=true)`（Run `52447610942`）:
+    - `VACUUM FULL`: `239.5MB → 152.0MB`（**-87.5MB 回収**／`matchup_sentinel` 81.5→38.2MB, `knowledge_revisions` 78.9→55.3MB, `champion_build_samples` 65.8→48.7MB）。
+    - **DB容量**: `389MB (78%)` → **`302MB / 500MB（60% / 前日比 -85.9MB / 増加ペース -2.0MB/日）`**。
+    - **辞典への統合**: **`未統合の承認済み記事 0件（同期完了）`**。
+    - **定期ワークフロー（16本）**: **`直近の実行はすべて成功`**。
+    - Discord `#エラーログ` 送信結果: **`🩺 毎朝の健康診断: ✅ 異常なし`**（全14項目 ✅ OK）。
+- **再利用可能な3行ナレッジ**:
+  1. 記事分解（`__DECOMPOSED__`・`__SUPERSEDED__`）を導入した場合、レビュー系だけでなく「下流バッチ（辞典統合）」と「監視クエリ（健康診断）」の除外タグ定数も同時に揃えないと無限リトライと誤警報の温床になる。
+  2. 長文テキストを頻繁に UPDATE するテーブル（`matchup_sentinel` 等）はテーブル本体より TOAST 領域が数倍に膨らむため、`pg_total_relation_size` と `sum(pg_column_size(t.*))` の差分で物理肥大を実測すると `VACUUM FULL` の対象漏れを一発で特定できる。
+  3. 健康診断を全項目グリーンへ復旧するときは、「コード反映（Vercel READY）→ 失敗していた定期WFの再実行（`dict-sync`）→ 健康診断（`vacuum=true`）」の順で実行すると、その場で全項目の正常化と `#エラーログ` 通知まで一気通貫で証明できる。
+
 ### ✂️ 【04_PORTAL 個別案内】サーバー参加時の初回歓迎メッセージを最低限3ブロックへスリム化
 
 - **背景**: 自己紹介完了時に自動作成される個別案内チャンネルの初回チャットが最大14行・約550文字（内部MMR 1450・繰り上げ設定・合同卓・対面保護・ロール一覧等を含む）と長大で、初参加者が読む気を失う状態だったため、読みやすさ最優先の最低限構成へ刷新。

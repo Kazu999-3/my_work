@@ -71,9 +71,9 @@ test('notifyAndLogCombinedPromotions: 合同1卓(上位ベース)確定時に繰
   assert.deepEqual(targets.map((t) => t.userId), ['111', '222']);
 
   const dmText = buildCombinedPromoteDmContent();
-  assert.ok(dmText.includes('合同1卓'));
-  assert.ok(dmText.includes('同等レベル'));
-  assert.ok(dmText.includes('希望レーン優先権が0にリセットされます'));
+  assert.ok(dmText.includes('合同卓'));
+  assert.ok(dmText.includes('近い実力'));
+  assert.ok(dmText.includes('希望レーン優先権がリセットされます'));
 
   const sentDms = [];
   const recordedLogs = [];
@@ -124,8 +124,9 @@ test('notifyAndLogCombinedPromotions: 合同1卓(上位ベース)確定時に繰
 
 test('notifyAndLogCombinedExclusions: 上の帯NG見送り者へ代替枠DMを1回だけ送り、2回目は冪等スキップする', async () => {
   const dmText = buildCombinedExcludedDmContent();
-  assert.ok(dmText.includes('日曜・お祭りカスタム'));
+  assert.ok(dmText.includes('日曜お祭りカスタム'));
   assert.ok(dmText.includes('見学'));
+  assert.ok(dmText.includes('自分の帯のみ'));
 
   const sent = [];
   const logs = [];

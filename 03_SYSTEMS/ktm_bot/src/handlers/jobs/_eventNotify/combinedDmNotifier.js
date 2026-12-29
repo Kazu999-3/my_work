@@ -4,7 +4,7 @@ import { notifyAdminError, notifyAdminNotice } from '../../../utils/alert.js';
 import { fetchSupabase } from '../../../utils/supabase.js';
 import { recordRecruitmentActivity } from '../../../utils/recruitmentAudit.js';
 import { extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR } from '../../../utils/recruitmentStatus.js';
-import { KTM_RULE_COPY } from '../../../../../../shared/ktm_rules_copy.mjs';
+import { KTM_RULE_CONSTANTS } from '../../../../../../shared/ktm_rules_copy.mjs';
 
 /** 合同卓（上位ベース）確定時の繰り上げ対象中初級ユーザーを抽出する */
 export function extractCombinedPromotedTargets(combined, playerMap) {
@@ -32,11 +32,12 @@ export function extractCombinedPromotedTargets(combined, playerMap) {
 
 export function buildCombinedPromoteDmContent() {
   return [
-    '📢 **【土曜・実力均等カスタム】合同1卓（上位ベース）開催のお知らせ**',
+    '📢 **本日の土曜カスタム、出場確定です！**',
     '',
-    '本日20:00の判定で、上位帯＋中初級帯からの繰り上げによる**合同1卓**での開催が確定しました。',
-    '・チーム分けでは、**対面が同等レベルになるよう運営が個別調整**を行います。',
-    KTM_RULE_COPY.upgradeDmDeclineNote,
+    '人数調整のため、今日は上位帯と合わせた**合同卓**での開催になりました。',
+    '',
+    '・対面が近い実力になるよう、運営がチーム分けを調整します',
+    '・参加が難しい場合は辞退もできます（※確定後の辞退は希望レーン優先権がリセットされます）',
   ].join('\n');
 }
 
@@ -286,11 +287,12 @@ export async function runCombinedFollowupDmJob(env, {
 
 export function buildCombinedExcludedDmContent() {
   return [
-    'ℹ️ **【土曜・実力均等カスタム】今回のお見送り・代替枠のご案内**',
+    'ℹ️ **本日の土曜カスタムは「お見送り」となりました**',
     '',
-    '本日20:00の判定で上位ベース合同卓が確定したため、「上の帯NG」設定により今回はお見送り（次回優先枠）となりました。',
-    '・見学（観戦VC）でのご参加も歓迎しています。',
-    '・また、**日曜・お祭りカスタム（ランク不問）**でも募集中ですので、よろしければぜひご参加ください！',
+    `人数調整で合同卓になったため、「${KTM_RULE_CONSTANTS.NEVER_UPGRADE_LABEL}」設定に合わせて今回はお見送り（次回優先）となります。`,
+    '',
+    '・観戦VCでの見学はいつでも歓迎です👀',
+    '・明日の **日曜お祭りカスタム（ランク不問）** も募集中なので、ぜひどうぞ！',
   ].join('\n');
 }
 
