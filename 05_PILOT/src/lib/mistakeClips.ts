@@ -18,6 +18,8 @@ export interface DeathTimelineEntry {
   phase?: string;
   killer?: string;
   nearbyFightKills?: number;
+  isIsolated?: boolean | null;
+  nearestAllyDistance?: number | null;
   matchClassification?: string;
   teamGoldDiffAtDeath?: number;
 }
@@ -197,7 +199,7 @@ export function extractMistakeScenesFromAnalyses(
 ): MistakeScene[] {
   const maxPerMatch = options.maxPerMatch ?? 3;
   const maxTotal = options.maxTotal ?? 15;
-  const allScenes: MistakeScene[] = [];
+  const allScenes: { scene: MistakeScene; sortTime: number }[] = [];
 
   for (const row of analyses) {
     const timeline = Array.isArray(row.death_timeline) ? row.death_timeline : [];
@@ -206,6 +208,9 @@ export function extractMistakeScenesFromAnalyses(
     const role = normalizeRoleForMistake(row.role);
     const weaknessesText = (row.weaknesses || []).join(' ');
     const hasObjectiveLossWeakness = weaknessesText.includes('直後喪失');
+    const sortTimestampRaw = row.played_at || row.created_at || null;
+    const sortTimeParsed = sortTimestampRaw ? new Date(sortTimestampRaw).getTime() : 0;
+    const sortTime = Number.isFinite(sortTimeParsed) ? sortTimeParsed : 0;
 
     const sorted = [...timeline]
       .filter((d) => typeof d?.min === 'number' && Number.isFinite(d.min) && d.min >= 0)
@@ -217,7 +222,8 @@ export function extractMistakeScenesFromAnalyses(
       const prev = i > 0 ? sorted[i - 1] : null;
       const min = Math.floor(entry.min);
       const timePhase = minuteToTimePhase(min);
-      const isIsolated = entry.nearbyFightKills === 0;
+      const isConfirmedIsolated = entry.isIsolated === true;
+      const isLegacySolo = entry.isIsolated == null && entry.nearbyFightKills === 0;
       const isEarly = min <= 10;
       const isRapid = prev !== null && min - prev.min <= 3;
       const isBehind = typeof entry.teamGoldDiffAtDeath === 'number' && entry.teamGoldDiffAtDeath <= -2000;
@@ -227,9 +233,13 @@ export function extractMistakeScenesFromAnalyses(
       const reasonBadges: string[] = [];
       let severity = 10;
 
-      if (isIsolated) {
+      if (isConfirmedIsolated) {
         tags.push('rapid_death');
         reasonBadges.push('孤立デス');
+        severity += 30;
+      } else if (isLegacySolo) {
+        tags.push('rapid_death');
+        reasonBadges.push('単独デス');
         severity += 30;
       }
       if (isRapid) {
@@ -279,7 +289,7 @@ export function extractMistakeScenesFromAnalyses(
         enemyChampion: row.enemy_champion || null,
         role,
         win: row.win,
-        playedAt: row.played_at || row.created_at || null,
+        playedAt: row.played_at || null,
         deathMinute: min,
         deathTimeLabel: `${String(min).padStart(2, '0')}:00`,
         killer: entry.killer || null,
@@ -293,18 +303,16 @@ export function extractMistakeScenesFromAnalyses(
     perMatch
       .sort((a, b) => b.severityScore - a.severityScore || a.deathMinute - b.deathMinute)
       .slice(0, maxPerMatch)
-      .forEach((scene) => allScenes.push(scene));
+      .forEach((scene) => allScenes.push({ scene, sortTime }));
   }
 
-  // 新しい試合を優先しつつ、同一試合内は重要度順
+  // 新しい試合を優先しつつ、同一試合内は重要度順（表示用 playedAt には created_at を入れない）
   allScenes.sort((a, b) => {
-    const ta = a.playedAt ? new Date(a.playedAt).getTime() : 0;
-    const tb = b.playedAt ? new Date(b.playedAt).getTime() : 0;
-    if (tb !== ta) return tb - ta;
-    return b.severityScore - a.severityScore;
+    if (b.sortTime !== a.sortTime) return b.sortTime - a.sortTime;
+    return b.scene.severityScore - a.scene.severityScore;
   });
 
-  return allScenes.slice(0, maxTotal);
+  return allScenes.slice(0, maxTotal).map((item) => item.scene);
 }
 
 /** VodReviewPoint を照合用の situationTags と timePhase へ決定論的に変換する */

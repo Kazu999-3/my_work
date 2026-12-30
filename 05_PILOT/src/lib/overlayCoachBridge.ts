@@ -272,6 +272,7 @@ export function extractRecentMistakeFocus(analyses: any[]): BridgeRecentMistakeF
     behind_fight: 0,
     late_fatal: 0,
   };
+  let earlyConfirmedIsolatedCount = 0;
 
   for (const row of rows) {
     const timeline = Array.isArray(row?.death_timeline) ? row.death_timeline : [];
@@ -280,10 +281,14 @@ export function extractRecentMistakeFocus(analyses: any[]): BridgeRecentMistakeF
       if (!Number.isFinite(min)) continue;
       const nearby = Number(d?.nearbyFightKills ?? 0);
       const goldDiff = Number(d?.teamGoldDiffAtDeath ?? 0);
-      const isSolo = nearby === 0;
+      const hasExplicitIsolation = typeof d?.isIsolated === 'boolean';
+      const isSolo = hasExplicitIsolation ? d.isIsolated : nearby === 0;
 
       if (min <= 10 && isSolo) {
         counts.early_solo += 1;
+        if (d?.isIsolated === true) {
+          earlyConfirmedIsolatedCount += 1;
+        }
       } else if (min >= 20) {
         counts.late_fatal += 1;
       } else if (goldDiff <= -2500) {
@@ -294,9 +299,12 @@ export function extractRecentMistakeFocus(analyses: any[]): BridgeRecentMistakeF
     }
   }
 
+  const isEarlyConfirmedIsolated =
+    counts.early_solo > 0 && earlyConfirmedIsolatedCount === counts.early_solo;
+
   const catalog: Record<BridgeRecentMistakeFocus['category'], { label: string; tip: string }> = {
     early_solo: {
-      label: '序盤(10分以内)の孤立デス',
+      label: isEarlyConfirmedIsolated ? '序盤(10分以内)の孤立デス' : '序盤(10分以内)の単独デス',
       tip: 'Lv3〜6は敵JG位置を確認してから前へ出る',
     },
     mid_solo: {

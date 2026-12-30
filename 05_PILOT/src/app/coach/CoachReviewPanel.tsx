@@ -107,12 +107,12 @@ export default function CoachReviewPanel({
   const isSampleSummoner = summonerName === 'SampleSummoner#JP1';
 
   const loadHistory = useCallback(async () => {
-    if (!summonerName || isSampleSummoner) { setLoading(false); setAnalyses([]); return; }
+    if (!summonerName || isSampleSummoner) { setLoading(false); setError(''); setAnalyses([]); return; }
     setLoading(true); setError('');
-    // SPEC 67-6.1: 履歴取得は読み取りのみのため、通信失敗（応答前に fetch が
-    // 失敗する「Load failed」等）は1回だけ自動で再試行する。それでも失敗したら
-    // 平易なエラー帯＋再試行ボタンを出し、生の例外文は表示しない。
-    for (let attempt = 0; attempt < 2; attempt++) {
+    // SPEC 67-6.1 / SPEC 82: 履歴取得は読み取りのみのため、失敗時は1回だけ自動で再試行する。
+    // 再試行で成功した場合はエラー帯を残さず、最終試行が失敗した時だけ平易なエラー帯を出す。
+    const maxAttempts = 2;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const res = await fetch('/api/coach/reviews', {
           method: 'POST',
@@ -126,13 +126,15 @@ export default function CoachReviewPanel({
           throw new Error(plainErrorMessage(data.error, '自動振り返りの取得に失敗しました。再試行してください。'));
         }
         const list: Analysis[] = data.analyses || [];
+        setError('');
         setAnalyses(list);
         setExpanded(list.length > 0 ? new Set([list[0].matchId]) : new Set());
         setLoading(false);
         return;
       } catch (e: any) {
         const isNetworkFailure = e instanceof TypeError;
-        if (isNetworkFailure && attempt === 0) {
+        const isLastAttempt = attempt >= maxAttempts - 1;
+        if (!isLastAttempt) {
           await new Promise((resolve) => setTimeout(resolve, 1200));
           continue;
         }

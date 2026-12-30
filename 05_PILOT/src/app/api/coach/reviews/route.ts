@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
-import { fetchPuuidByRiotId, fetchMatchDetails, RiotRateLimitError } from '@/lib/riot';
+import { fetchPuuidByRiotId, RiotRateLimitError } from '@/lib/riot';
+import { resolveCoachPlayedAt } from '@/lib/coachPlayedAt';
 import { callGemini } from '@/lib/geminiClient';
 import {
   computeTrendAggregates,
@@ -50,49 +51,19 @@ export async function POST(req: NextRequest) {
         .order('created_at', { ascending: false }).limit(limit);
       if (error) throw error;
 
-      // SPEC 56 (高2): 試合日時（game_start_timestamp: ISO文字列/数値両対応）と生成時刻（created_at）を分離し、
-      // soloq_match_history に存在する試合はソロキュー(420)としてキュー種別の矛盾も解消する
+      // SPEC 56 / SPEC 82: 試合日時・キュー種別・試合詳細を共通ヘルパーで解決する
+      // （soloq_match_history 優先、不足分は最大15件を5件ずつ並列補完）
       const matchIds = (rows || []).map((r: any) => r.match_id).filter(Boolean);
-      const playedAtByMatchId = new Map<string, string>();
-      const soloHistoryMatchIds = new Set<string>();
-      if (matchIds.length > 0) {
-        const { data: histRows } = await supabase
-          .from('soloq_match_history')
-          .select('match_id, game_start_timestamp')
-          .in('match_id', matchIds);
-        for (const h of histRows || []) {
-          if (!h.match_id) continue;
-          const mid = String(h.match_id);
-          soloHistoryMatchIds.add(mid);
-          if (h.game_start_timestamp) {
-            const dt = new Date(h.game_start_timestamp);
-            if (!Number.isNaN(dt.getTime())) {
-              playedAtByMatchId.set(mid, dt.toISOString());
-            }
-          }
-        }
-      }
-
-      // SPEC 56 (△2): soloq_match_history 外の試合（フレックス／ノーマル）も最新最大15件まで Riot API から試合日時・キューを安全補完
-      const resolvedQueueByMatchId = new Map<string, number>();
-      const matchDetailsByMatchId = new Map<string, Awaited<ReturnType<typeof fetchMatchDetails>>>();
-      const missingTimeIds = matchIds.filter((id: string) => !playedAtByMatchId.has(String(id))).slice(0, 15);
-      if (missingTimeIds.length > 0) {
-        const fetched = await Promise.all(
-          missingTimeIds.map((id: string) => fetchMatchDetails(String(id), apiKey).catch(() => null)),
-        );
-        for (const d of fetched) {
-          if (!d?.matchId) continue;
-          const mid = String(d.matchId);
-          matchDetailsByMatchId.set(mid, d);
-          if (typeof d.gameStartTimestamp === 'number' && d.gameStartTimestamp > 0) {
-            playedAtByMatchId.set(mid, new Date(d.gameStartTimestamp).toISOString());
-          }
-          if (typeof (d as any).queueId === 'number') {
-            resolvedQueueByMatchId.set(mid, (d as any).queueId);
-          }
-        }
-      }
+      const {
+        playedAtByMatchId,
+        soloHistoryMatchIds,
+        resolvedQueueByMatchId,
+        matchDetailsByMatchId,
+      } = await resolveCoachPlayedAt({
+        supabase,
+        matchIds,
+        apiKey,
+      });
 
       const mappedAnalyses = (rows || []).map((row: any) => {
         const mid = String(row.match_id || '');

@@ -16,6 +16,7 @@ import { getChampionSearchVariations } from './championNames';
 import { getChampionKnowledge } from './championKnowledge';
 import { callGemini as callPilotGemini } from './geminiClient';
 import { analyzeSpatialContext, SpatialEvent } from './mapCoordinates';
+import { evaluateDeathIsolationFromFrame } from './fightPositionVerifier';
 import { getPlayerStylePromptContext } from './playerStyleProfile';
 import {
   getDefensiveItemsAtTimestamp,
@@ -473,6 +474,8 @@ export async function runPostGameReview(opts: {
     killer: string;
     teamGoldDiffAtDeath: number | null;
     nearbyFightKills: number;
+    isIsolated: boolean | null;
+    nearestAllyDistance: number | null;
     matchClassification?: MatchClassificationCategory;
   }[] = [];
   const turningPoints: { min: number; deltaGold: number; summary: string }[] = [];
@@ -535,6 +538,7 @@ export async function runPostGameReview(opts: {
         killer: string;
         teamGoldDiffAtDeath: number | null;
         pos?: { x: number; y: number };
+        deathPos?: { x: number; y: number };
         spatialInfo?: ReturnType<typeof analyzeSpatialContext>;
         wasFarmingMyJungle: boolean;
         myHpPct: number | null;
@@ -657,6 +661,14 @@ export async function runPostGameReview(opts: {
               const preEventPFrames = fIdx > 0 ? (frames[fIdx - 1]?.participantFrames || pFrames) : pFrames;
               const myFrameStats = preEventPFrames[String(myParticipantId)]?.championStats;
               const killerFrameStats = preEventPFrames[String(ev.killerId)]?.championStats;
+              const validDeathPos =
+                ev.position &&
+                typeof ev.position.x === 'number' &&
+                typeof ev.position.y === 'number' &&
+                Number.isFinite(ev.position.x) &&
+                Number.isFinite(ev.position.y)
+                  ? { x: ev.position.x, y: ev.position.y }
+                  : undefined;
               rawDeaths.push({
                 timestamp: ev.timestamp,
                 min: evMin,
@@ -666,6 +678,7 @@ export async function runPostGameReview(opts: {
                 killer: killerChamp,
                 teamGoldDiffAtDeath: currentTeamGoldDiff,
                 pos: evPos,
+                deathPos: validDeathPos,
                 spatialInfo,
                 wasFarmingMyJungle: Boolean(gainedJungleCsThisMin && spatialInfo?.isInMyJungle),
                 myHpPct: calcHpPercent(myFrameStats?.health, myFrameStats?.healthMax),
@@ -847,19 +860,41 @@ export async function runPostGameReview(opts: {
           contextTags.push(`集団戦トレードデス(前後15秒に味方が${allyTradeKills}キル獲得)`);
         }
 
+        const isolationEval = d.deathPos
+          ? evaluateDeathIsolationFromFrame({
+              frames,
+              timestampMs: d.timestamp,
+              deathPos: d.deathPos,
+              myParticipantId,
+              myTeamId: me.teamId,
+            })
+          : null;
+        const isIsolatedDeath: boolean | null = isolationEval ? isolationEval.isIsolated : null;
+        const nearestAllyDistance: number | null = isolationEval ? isolationEval.nearestAllyDistance : null;
+
         const fightNote = contextTags.length > 0
           ? ` [${contextTags.join(' / ')}]`
           : nearbyFightKills > 0
             ? `、前後20秒以内に他に${nearbyFightKills}件のキルが発生(集団戦の最中)`
-            : d.spatialInfo?.isolationLevel === 'ISOLATED'
-              ? `、味方最寄りまで距離${d.spatialInfo.closestAllyDistance}（完全孤立）`
+            : isIsolatedDeath === true
+              ? nearestAllyDistance != null
+                ? `、味方最寄りまで距離${nearestAllyDistance}（完全孤立）`
+                : '、味方圏外（完全孤立）'
               : '、味方近傍での被キャッチ';
 
         const locNote = d.spatialInfo ? `【${d.spatialInfo.areaName}】(周囲味方${d.spatialInfo.alliesCountNearby}人/敵${d.spatialInfo.enemiesCountNearby}人)` : '';
         const dg = deathGroundings.find((g) => g.timestamp === d.timestamp);
         const dgNote = dg ? ` | ${dg.summaryLine}` : '';
         deathTimeline.push(`${d.min}分${d.sec}秒(${d.phase}): ${d.killer}に討伐 ${locNote}${d.teamGoldDiffAtDeath !== null ? `（総ゴールド差: ${d.teamGoldDiffAtDeath >= 0 ? '+' : ''}${d.teamGoldDiffAtDeath}G）` : ''}${fightNote}${dgNote}`);
-        deathEvents.push({ min: d.min, phase: d.phase, killer: d.killer, teamGoldDiffAtDeath: d.teamGoldDiffAtDeath, nearbyFightKills });
+        deathEvents.push({
+          min: d.min,
+          phase: d.phase,
+          killer: d.killer,
+          teamGoldDiffAtDeath: d.teamGoldDiffAtDeath,
+          nearbyFightKills,
+          isIsolated: isIsolatedDeath,
+          nearestAllyDistance,
+        });
 
         // ワースト1デスのスコアリング (1〜100点)
         let impactScore = 20;
@@ -870,7 +905,7 @@ export async function runPostGameReview(opts: {
           impactScore += 25;
           reasons.push('味方デス後に自陣ジャングルでファーム継続中、敵のインベードを受けて討伐');
           lessons.push('味方が落ちた直後は敵JGが自陣へ侵入してくるため、キャンプを中断して即座に撤退・別サイドへ切り替える');
-        } else if (d.spatialInfo?.isolationLevel === 'ISOLATED') {
+        } else if (isIsolatedDeath === true) {
           impactScore += 30;
           reasons.push('味方から大きく離れた孤立位置での被キャッチ');
           lessons.push('視界のない敵陣深部への単独進入を控え、味方の寄れる範囲でアクションを起こす');

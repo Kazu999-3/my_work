@@ -87,10 +87,109 @@ test('extractMistakeScenesFromAnalyses: 孤立・序盤・連続デスを優先�
   assert.ok(scene7, '7分デスが抽出される');
   assert.ok(scene4.situationTags.includes('early_death'));
   assert.ok(scene4.situationTags.includes('rapid_death'));
-  assert.ok(scene4.reasonBadges.includes('孤立デス'));
+  assert.ok(scene4.reasonBadges.includes('単独デス'));
+  assert.ok(!scene4.reasonBadges.includes('孤立デス'));
   assert.ok(scene4.reasonBadges.includes('序盤デス'));
+  assert.equal(scene4.playedAt, null);
   assert.ok(scene7.reasonBadges.includes('連続デス'));
   assert.ok(scene7.reasonBadges.includes('オブジェクト影響'));
+});
+
+test('extractMistakeScenesFromAnalyses (SPEC 82): isIsolated に応じて孤立デス・単独デス・交戦圏内を正しく出し分ける', () => {
+  const analyses: CoachAnalysisForMistake[] = [
+    {
+      match_id: 'JP1_ISO',
+      champion: 'JarvanIV',
+      enemy_champion: 'Vi',
+      role: 'JUNGLE',
+      win: false,
+      deaths: 3,
+      played_at: '2026-12-27T12:00:00.000Z',
+      created_at: '2026-12-28T01:00:00.000Z',
+      death_timeline: [
+        { min: 12, phase: '中盤', killer: 'Vi', nearbyFightKills: 1, isIsolated: true, nearestAllyDistance: 3600 },
+        { min: 18, phase: '中盤', killer: 'Ahri', nearbyFightKills: 0, isIsolated: false, nearestAllyDistance: 1200 },
+        { min: 24, phase: '終盤', killer: 'Jinx', nearbyFightKills: 0, isIsolated: null, nearestAllyDistance: null },
+      ],
+    },
+  ];
+
+  const scenes = extractMistakeScenesFromAnalyses(analyses, { maxPerMatch: 3, maxTotal: 10 });
+  assert.equal(scenes.length, 3);
+
+  const isolatedScene = scenes.find((s) => s.deathMinute === 12);
+  const inFightScene = scenes.find((s) => s.deathMinute === 18);
+  const legacySoloScene = scenes.find((s) => s.deathMinute === 24);
+  assert.ok(isolatedScene);
+  assert.ok(inFightScene);
+  assert.ok(legacySoloScene);
+
+  // 判定済み孤立デス → 「孤立デス」バッジ＋加点
+  assert.ok(isolatedScene.reasonBadges.includes('孤立デス'));
+  assert.ok(!isolatedScene.reasonBadges.includes('単独デス'));
+  assert.ok(isolatedScene.situationTags.includes('rapid_death'));
+
+  // 判定済み交戦圏内（isIsolated:false かつ nearbyFightKills:0） → 孤立・単独バッジなし、孤立分の加点なし
+  assert.ok(!inFightScene.reasonBadges.includes('孤立デス'));
+  assert.ok(!inFightScene.reasonBadges.includes('単独デス'));
+  assert.ok(!inFightScene.situationTags.includes('rapid_death'));
+  assert.equal(isolatedScene.severityScore - inFightScene.severityScore, 30);
+
+  // 未判定（isIsolated:null）かつ nearbyFightKills:0 → 孤立と断定せず「単独デス」
+  assert.ok(legacySoloScene.reasonBadges.includes('単独デス'));
+  assert.ok(!legacySoloScene.reasonBadges.includes('孤立デス'));
+  assert.equal(legacySoloScene.severityScore, isolatedScene.severityScore);
+});
+
+test('extractMistakeScenesFromAnalyses (SPEC 82): 表示用 playedAt には played_at だけを使い created_at を入れない', () => {
+  const analyses: CoachAnalysisForMistake[] = [
+    {
+      match_id: 'JP1_WITH_PLAYED_AT',
+      champion: 'JarvanIV',
+      enemy_champion: 'Vi',
+      role: 'JUNGLE',
+      win: false,
+      deaths: 1,
+      played_at: '2026-12-27T10:00:00.000Z',
+      created_at: '2026-12-28T01:00:00.000Z',
+      death_timeline: [{ min: 5, phase: '序盤', killer: 'Vi', nearbyFightKills: 0, isIsolated: true }],
+    },
+    {
+      match_id: 'JP1_NULL_PLAYED_AT',
+      champion: 'Vi',
+      enemy_champion: 'LeeSin',
+      role: 'JUNGLE',
+      win: false,
+      deaths: 1,
+      played_at: null,
+      created_at: '2026-12-29T01:00:00.000Z',
+      death_timeline: [{ min: 6, phase: '序盤', killer: 'LeeSin', nearbyFightKills: 0, isIsolated: true }],
+    },
+    {
+      match_id: 'JP1_OMITTED_PLAYED_AT',
+      champion: 'Zyra',
+      enemy_champion: 'Viego',
+      role: 'JUNGLE',
+      win: false,
+      deaths: 1,
+      created_at: '2026-12-26T01:00:00.000Z',
+      death_timeline: [{ min: 7, phase: '序盤', killer: 'Viego', nearbyFightKills: 0, isIsolated: true }],
+    },
+  ];
+
+  const scenes = extractMistakeScenesFromAnalyses(analyses, { maxPerMatch: 1, maxTotal: 10 });
+  assert.equal(scenes.length, 3);
+
+  const byMatch = new Map(scenes.map((s) => [s.matchId, s]));
+  assert.equal(byMatch.get('JP1_WITH_PLAYED_AT')?.playedAt, '2026-12-27T10:00:00.000Z');
+  assert.equal(byMatch.get('JP1_NULL_PLAYED_AT')?.playedAt, null);
+  assert.equal(byMatch.get('JP1_OMITTED_PLAYED_AT')?.playedAt, null);
+
+  // 並び順のフォールバックは created_at を許容しつつ表示用 playedAt には入れない
+  assert.deepEqual(
+    scenes.map((s) => s.matchId),
+    ['JP1_NULL_PLAYED_AT', 'JP1_WITH_PLAYED_AT', 'JP1_OMITTED_PLAYED_AT'],
+  );
 });
 
 test('extractTimestampClipsFromKnowledge: Markdown時刻リンクを抽出し5秒未満やメタ行を除外する（境界値）', () => {

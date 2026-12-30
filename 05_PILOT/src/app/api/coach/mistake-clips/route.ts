@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchPuuidByRiotId, RiotRateLimitError } from '@/lib/riot';
+import { resolveCoachPlayedAt } from '@/lib/coachPlayedAt';
 import {
   knowledgeCardFromRow,
   type KnowledgeCard,
@@ -198,7 +199,17 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const rows = (analysesRes.data || []) as CoachAnalysisForMistake[];
+    const rawRows = (analysesRes.data || []) as CoachAnalysisForMistake[];
+    const matchIds = rawRows.map((r) => r.match_id).filter(Boolean);
+    const { playedAtByMatchId } = await resolveCoachPlayedAt({
+      supabase,
+      matchIds,
+      apiKey,
+    });
+    const rows: CoachAnalysisForMistake[] = rawRows.map((r) => ({
+      ...r,
+      played_at: playedAtByMatchId.get(String(r.match_id || '')) ?? null,
+    }));
     const scenes = extractMistakeScenesFromAnalyses(rows, {
       maxPerMatch: 3,
       maxTotal: limit,

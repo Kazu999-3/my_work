@@ -158,5 +158,49 @@ test('extractRecentMistakeFocus: death_timeline から最多の悪質デスパ�
   ]);
   assert.ok(focus);
   assert.equal(focus.category, 'early_solo');
+  assert.equal(focus.label, '序盤(10分以内)の単独デス');
   assert.equal(focus.count, 3);
+});
+
+test('extractRecentMistakeFocus (SPEC 82): isIsolated に応じて単独系集計と孤立ラベルを出し分ける', () => {
+  // 1. 判定済み孤立（isIsolated:true）のみが根拠なら「孤立デス」ラベルを使う
+  const confirmedIsolated = extractRecentMistakeFocus([
+    {
+      death_timeline: [
+        { min: 4, nearbyFightKills: 2, isIsolated: true },
+        { min: 8, nearbyFightKills: 0, isIsolated: true },
+      ],
+    },
+  ]);
+  assert.ok(confirmedIsolated);
+  assert.equal(confirmedIsolated.category, 'early_solo');
+  assert.equal(confirmedIsolated.label, '序盤(10分以内)の孤立デス');
+  assert.equal(confirmedIsolated.count, 2);
+
+  // 2. 判定済み交戦圏内（isIsolated:false）は nearbyFightKills:0 でも単独系カテゴリに数えない
+  const inFightOnly = extractRecentMistakeFocus([
+    {
+      death_timeline: [
+        { min: 4, nearbyFightKills: 0, isIsolated: false },
+        { min: 7, nearbyFightKills: 0, isIsolated: false },
+        { min: 14, nearbyFightKills: 0, isIsolated: false },
+        { min: 16, nearbyFightKills: 0, isIsolated: false },
+      ],
+    },
+  ]);
+  assert.equal(inFightOnly, null);
+
+  // 3. 判定済み孤立と既存データ（isIsolated無し）が混在する場合は孤立と断定せず「単独デス」
+  const mixed = extractRecentMistakeFocus([
+    {
+      death_timeline: [
+        { min: 5, nearbyFightKills: 0, isIsolated: true },
+        { min: 8, nearbyFightKills: 0 },
+      ],
+    },
+  ]);
+  assert.ok(mixed);
+  assert.equal(mixed.category, 'early_solo');
+  assert.equal(mixed.label, '序盤(10分以内)の単独デス');
+  assert.equal(mixed.count, 2);
 });
