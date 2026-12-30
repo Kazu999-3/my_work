@@ -129,7 +129,8 @@ export async function GET(req: NextRequest) {
       puuid
         ? supabase
             .from('coach_analyses')
-            .select('win, champion, enemy_champion, weaknesses, match_classification, death_timeline')
+            // SPEC 82: DBに存在しない match_classification をselectするとPostgRESTエラーで全体が失敗するため含めない
+            .select('win, champion, enemy_champion, weaknesses, death_timeline')
             .eq('puuid', puuid)
             .order('created_at', { ascending: false })
             .limit(30)

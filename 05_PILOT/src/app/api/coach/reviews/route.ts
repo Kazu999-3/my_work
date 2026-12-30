@@ -21,11 +21,13 @@ import { detectAlliesTroll, detectEnemyTroll } from '@/lib/trollDetector';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+// SPEC 82: DBに存在しない列（match_classification / timing_comparison）をselectするとPostgRESTエラーで全体が500になるため含めない。
+// 試合分類は death_timeline 等からのフォールバック判定で解決する。
 const COACH_HISTORY_COLUMNS =
-  'match_id, queue_id, win, champion, enemy_champion, role, kills, deaths, assists, kda_ratio, cs_per_min, vision_per_min, weaknesses, advice, focus, focus_achieved, death_timeline, match_classification, notes, created_at';
+  'match_id, queue_id, win, champion, enemy_champion, role, kills, deaths, assists, kda_ratio, cs_per_min, vision_per_min, weaknesses, advice, focus, focus_achieved, death_timeline, notes, created_at';
 
 const COACH_TRENDS_COLUMNS =
-  'queue_id, win, role, cs_per_min, vision_per_min, weaknesses, death_timeline, match_classification, timing_comparison';
+  'queue_id, win, role, cs_per_min, vision_per_min, weaknesses, death_timeline';
 
 // 自動振り返りの履歴・傾向分析（旧ポータル /api/coach/analyze の history / trends モードの移植）。2026-10-04
 // coach_analyses は旧ポータルのcron(/api/cron/soloq-coach)が試合ごとに貯めている。
