@@ -35,6 +35,7 @@ import {
   applyAltMenuVote,
   handleAltMenuVoteButtons,
 } from '../src/handlers/buttons/altMenuVote.js';
+import { refreshRecruitEntryPanel } from '../src/utils/recruitEntryPanel.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -948,5 +949,202 @@ describe('決定16: 代替メニュー2択投票（altMenuVote）', () => {
     state = applyAltMenuVote(state, '2', 'normal');
     state = applyAltMenuVote(state, '3', 'aram');
     assert.deepEqual(state, { aramVoters: ['1', '3'], normalVoters: ['2'] });
+  });
+});
+
+describe('決定17: 入口パネル再投稿抑止（refreshRecruitEntryPanel）', () => {
+  async function runRefreshTest({
+    channelId = 'ch_recruit',
+    oldPanel = { channel_id: 'ch_recruit', message_id: 'panel_old_1' },
+    recruitments = [],
+    participants = [],
+    latestResponse = () => jsonResponse([{ id: 'panel_old_1' }]),
+    patchResponse = () => jsonResponse({ id: 'panel_old_1' }),
+    postMessageId = 'panel_new_2',
+  } = {}) {
+    const origFetch = globalThis.fetch;
+    const calls = [];
+    const oldCh = oldPanel?.channel_id || channelId;
+
+    globalThis.fetch = async (url, options = {}) => {
+      const u = String(url);
+      const method = (options.method || 'GET').toUpperCase();
+      const body = options.body ? JSON.parse(options.body) : null;
+      calls.push({ url: u, method, body });
+
+      if (u.includes('ktm_settings') && method === 'GET') {
+        return jsonResponse(oldPanel ? [{ value: oldPanel }] : []);
+      }
+      if (u.includes('ktm_settings') && method === 'POST') {
+        return jsonResponse([body]);
+      }
+      if (u.includes('recruitment_participants') && method === 'GET') {
+        return jsonResponse(participants);
+      }
+      if (u.includes('recruitments') && method === 'GET') {
+        return jsonResponse(recruitments);
+      }
+      if (u.includes(`/channels/${channelId}/messages?limit=1`) && method === 'GET') {
+        return latestResponse();
+      }
+      if (oldPanel && u.includes(`/channels/${oldCh}/messages/${oldPanel.message_id}`) && method === 'PATCH') {
+        return patchResponse();
+      }
+      if (oldPanel && u.includes(`/channels/${oldCh}/messages/${oldPanel.message_id}`) && method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      if (u.endsWith(`/channels/${channelId}/messages`) && method === 'POST') {
+        return jsonResponse({ id: postMessageId });
+      }
+      return jsonResponse({});
+    };
+
+    try {
+      const result = await refreshRecruitEntryPanel(makeEnv(), channelId);
+      return { result, calls };
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  }
+
+  it('旧パネルがチャンネル末尾にある場合は PATCH のみでその場編集し、DELETE/POST/ktm_settings保存を行わない', async () => {
+    const { result, calls } = await runRefreshTest({
+      recruitments: [
+        {
+          id: 'rec_1',
+          discord_message_id: 'card_1',
+          discord_channel_id: 'ch_recruit',
+          owner_discord_id: 'owner_1',
+          mode: 'ノーマル',
+          max_count: 5,
+          start_at: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      participants: [
+        { recruitment_id: 'rec_1', discord_id: 'owner_1', style: 'full', is_cancelled: false },
+      ],
+    });
+
+    assert.deepEqual(result, {
+      ok: true,
+      messageId: 'panel_old_1',
+      channelId: 'ch_recruit',
+      deletedOldMessageId: null,
+      editedInPlace: true,
+    });
+
+    const patchCalls = calls.filter((c) => c.url.includes('/channels/ch_recruit/messages/panel_old_1') && c.method === 'PATCH');
+    assert.equal(patchCalls.length, 1, 'PATCH が1回実行されること');
+    assert.equal('flags' in patchCalls[0].body, false, 'PATCH 編集時は flags を送らないこと');
+    assert.ok(patchCalls[0].body.embeds[0].description.includes('いま募集中'), '募集中リストが含まれること');
+    assert.ok(patchCalls[0].body.embeds[0].description.includes('1/5人'), '最新の参加人数が反映されること');
+    assert.equal(calls.filter((c) => c.method === 'DELETE').length, 0, 'DELETE は呼ばれないこと');
+    assert.equal(
+      calls.filter((c) => c.url.endsWith('/channels/ch_recruit/messages') && c.method === 'POST').length,
+      0,
+      'POST 再投稿は呼ばれないこと'
+    );
+    assert.equal(
+      calls.filter((c) => c.url.includes('ktm_settings') && c.method === 'POST').length,
+      0,
+      'ktm_settings 保存は不要であること'
+    );
+  });
+
+  it('旧パネルがチャンネル末尾にない場合は DELETE → POST で再投稿し、ktm_settings を保存する', async () => {
+    const { result, calls } = await runRefreshTest({
+      latestResponse: () => jsonResponse([{ id: 'other_msg_999' }]),
+      postMessageId: 'panel_new_2',
+    });
+
+    assert.deepEqual(result, {
+      ok: true,
+      messageId: 'panel_new_2',
+      channelId: 'ch_recruit',
+      deletedOldMessageId: 'panel_old_1',
+    });
+    assert.equal(calls.filter((c) => c.method === 'PATCH').length, 0, 'PATCH は呼ばれないこと');
+
+    const deleteIdx = calls.findIndex((c) => c.url.includes('/channels/ch_recruit/messages/panel_old_1') && c.method === 'DELETE');
+    const postIdx = calls.findIndex((c) => c.url.endsWith('/channels/ch_recruit/messages') && c.method === 'POST');
+    assert.ok(deleteIdx >= 0 && postIdx > deleteIdx, 'DELETE の後に POST で再投稿されること');
+    assert.equal(calls[postIdx].body.flags, 4096, '再投稿時は通知抑止フラグ(4096)が付与されること');
+
+    const settingsPost = calls.find((c) => c.url.includes('ktm_settings') && c.method === 'POST');
+    assert.equal(settingsPost?.body?.value?.message_id, 'panel_new_2');
+    assert.equal(settingsPost?.body?.value?.channel_id, 'ch_recruit');
+  });
+
+  it('最新メッセージ取得に失敗した場合は DELETE → POST にフォールバックする', async () => {
+    const { result, calls } = await runRefreshTest({
+      latestResponse: () => jsonResponse({ message: 'Forbidden' }, 403),
+      postMessageId: 'panel_new_3',
+    });
+
+    assert.deepEqual(result, {
+      ok: true,
+      messageId: 'panel_new_3',
+      channelId: 'ch_recruit',
+      deletedOldMessageId: 'panel_old_1',
+    });
+    assert.equal(calls.filter((c) => c.method === 'PATCH').length, 0, 'PATCH は呼ばれないこと');
+
+    const deleteIdx = calls.findIndex((c) => c.url.includes('/channels/ch_recruit/messages/panel_old_1') && c.method === 'DELETE');
+    const postIdx = calls.findIndex((c) => c.url.endsWith('/channels/ch_recruit/messages') && c.method === 'POST');
+    assert.ok(deleteIdx >= 0 && postIdx > deleteIdx, 'DELETE → POST にフォールバックすること');
+    assert.equal(calls[postIdx].body.flags, 4096);
+
+    const settingsPost = calls.find((c) => c.url.includes('ktm_settings') && c.method === 'POST');
+    assert.equal(settingsPost?.body?.value?.message_id, 'panel_new_3');
+  });
+
+  it('PATCH 編集に失敗した場合は DELETE → POST にフォールバックする', async () => {
+    const { result, calls } = await runRefreshTest({
+      latestResponse: () => jsonResponse([{ id: 'panel_old_1' }]),
+      patchResponse: () => jsonResponse({ message: 'Unknown Message' }, 404),
+      postMessageId: 'panel_new_4',
+    });
+
+    assert.deepEqual(result, {
+      ok: true,
+      messageId: 'panel_new_4',
+      channelId: 'ch_recruit',
+      deletedOldMessageId: 'panel_old_1',
+    });
+
+    const patchIdx = calls.findIndex((c) => c.url.includes('/channels/ch_recruit/messages/panel_old_1') && c.method === 'PATCH');
+    const deleteIdx = calls.findIndex((c) => c.url.includes('/channels/ch_recruit/messages/panel_old_1') && c.method === 'DELETE');
+    const postIdx = calls.findIndex((c) => c.url.endsWith('/channels/ch_recruit/messages') && c.method === 'POST');
+    assert.ok(patchIdx >= 0, 'PATCH が試行されること');
+    assert.ok(deleteIdx > patchIdx && postIdx > deleteIdx, 'PATCH 失敗後に DELETE → POST へフォールバックすること');
+    assert.equal(calls[postIdx].body.flags, 4096);
+
+    const settingsPost = calls.find((c) => c.url.includes('ktm_settings') && c.method === 'POST');
+    assert.equal(settingsPost?.body?.value?.message_id, 'panel_new_4');
+  });
+
+  it('旧パネルが別チャンネルにある場合は PATCH せず、旧チャンネルを削除して対象チャンネルへ再投稿する', async () => {
+    const { result, calls } = await runRefreshTest({
+      channelId: 'ch_recruit',
+      oldPanel: { channel_id: 'ch_other', message_id: 'panel_old_1' },
+      postMessageId: 'panel_new_5',
+    });
+
+    assert.deepEqual(result, {
+      ok: true,
+      messageId: 'panel_new_5',
+      channelId: 'ch_recruit',
+      deletedOldMessageId: 'panel_old_1',
+    });
+    assert.equal(calls.filter((c) => c.method === 'PATCH').length, 0);
+
+    const deleteIdx = calls.findIndex((c) => c.url.includes('/channels/ch_other/messages/panel_old_1') && c.method === 'DELETE');
+    const postIdx = calls.findIndex((c) => c.url.endsWith('/channels/ch_recruit/messages') && c.method === 'POST');
+    assert.ok(deleteIdx >= 0 && postIdx > deleteIdx, '旧チャンネルを DELETE し対象チャンネルへ POST すること');
+
+    const settingsPost = calls.find((c) => c.url.includes('ktm_settings') && c.method === 'POST');
+    assert.equal(settingsPost?.body?.value?.channel_id, 'ch_recruit');
+    assert.equal(settingsPost?.body?.value?.message_id, 'panel_new_5');
   });
 });

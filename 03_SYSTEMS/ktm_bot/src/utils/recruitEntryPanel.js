@@ -484,7 +484,9 @@ export function buildRecruitDetailModal(preset = null) {
 }
 
 /**
- * #募集 チャンネルの末尾にある入口パネルを削除して最新位置へ再投稿する
+ * #募集 チャンネルの入口パネルを更新する。
+ * 旧パネルが既に対象チャンネルの末尾にある場合は削除・再投稿せずその場編集（PATCH）し、
+ * 末尾にない場合・別チャンネルの場合・確認または編集に失敗した場合は旧削除→末尾へサイレント再投稿する。
  */
 export async function refreshRecruitEntryPanel(env, channelId = CONFIG.RECRUIT_CHANNEL_ID) {
   const botToken = env?.DISCORD_TOKEN || env?.DISCORD_BOT_TOKEN;
@@ -492,21 +494,69 @@ export async function refreshRecruitEntryPanel(env, channelId = CONFIG.RECRUIT_C
     return { ok: false, error: 'DISCORD_TOKEN or channelId missing' };
   }
 
-  let deletedOldMessageId = null;
+  let oldMsgId = null;
+  let oldChannelId = channelId;
   try {
     const rows = await fetchSupabase(env, 'ktm_settings', `key=eq.${RECRUIT_ENTRY_PANEL_KEY}&select=value`);
-    const oldMsgId = rows?.[0]?.value?.message_id;
-    const oldChannelId = rows?.[0]?.value?.channel_id || channelId;
-    if (oldMsgId) {
-      await sendDiscordMessage(`channels/${oldChannelId}/messages/${oldMsgId}`, botToken, 'DELETE').catch(() => {});
-      deletedOldMessageId = oldMsgId;
-    }
+    oldMsgId = rows?.[0]?.value?.message_id || null;
+    oldChannelId = rows?.[0]?.value?.channel_id || channelId;
   } catch (e) {
-    console.warn('[RecruitEntryPanel] 旧パネル取得/削除スキップ:', e?.message || e);
+    console.warn('[RecruitEntryPanel] 旧パネル取得スキップ:', e?.message || e);
+  }
+
+  let isAlreadyAtBottom = false;
+  if (oldMsgId && oldChannelId === channelId) {
+    try {
+      const latestRes = await sendDiscordMessage(`channels/${channelId}/messages?limit=1`, botToken, 'GET');
+      if (latestRes?.ok) {
+        const latestMessages = await latestRes.json();
+        if (Array.isArray(latestMessages) && latestMessages[0]?.id === oldMsgId) {
+          isAlreadyAtBottom = true;
+        }
+      }
+    } catch (e) {
+      console.warn('[RecruitEntryPanel] 最新メッセージ確認失敗（再投稿へフォールバック）:', e?.message || e);
+    }
   }
 
   const list = await fetchPanelRecruitmentList(env).catch(() => null);
-  const res = await sendDiscordMessage(`channels/${channelId}/messages`, botToken, 'POST', buildRecruitEntryPanelPayload(list));
+  const payload = buildRecruitEntryPanelPayload(list);
+
+  if (isAlreadyAtBottom) {
+    try {
+      const { flags: _flags, ...editPayload } = payload;
+      const patchRes = await sendDiscordMessage(
+        `channels/${channelId}/messages/${oldMsgId}`,
+        botToken,
+        'PATCH',
+        editPayload
+      );
+      if (patchRes?.ok) {
+        return {
+          ok: true,
+          messageId: oldMsgId,
+          channelId,
+          deletedOldMessageId: null,
+          editedInPlace: true,
+        };
+      }
+      console.warn(`[RecruitEntryPanel] パネルその場編集失敗（HTTP ${patchRes?.status}、再投稿へフォールバック）`);
+    } catch (e) {
+      console.warn('[RecruitEntryPanel] パネルその場編集例外（再投稿へフォールバック）:', e?.message || e);
+    }
+  }
+
+  let deletedOldMessageId = null;
+  if (oldMsgId) {
+    try {
+      await sendDiscordMessage(`channels/${oldChannelId}/messages/${oldMsgId}`, botToken, 'DELETE').catch(() => {});
+      deletedOldMessageId = oldMsgId;
+    } catch (e) {
+      console.warn('[RecruitEntryPanel] 旧パネル削除スキップ:', e?.message || e);
+    }
+  }
+
+  const res = await sendDiscordMessage(`channels/${channelId}/messages`, botToken, 'POST', payload);
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     return { ok: false, error: `HTTP ${res.status}: ${detail.slice(0, 200)}`, deletedOldMessageId };
