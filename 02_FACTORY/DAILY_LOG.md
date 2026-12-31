@@ -3,6 +3,26 @@
 
 ## 📅 2027-01-01（金）
 
+### ⚡ 【05_PILOT 記事の承認（`/admin/review`）高速化】1枚ずつ回すモード・チャンプ適用即承認・自動補充・上部2段整理
+
+- **背景**: 記事の承認をさらに手軽に回したいという要望を受け、ボトルネック（縦長一覧のスクロール負荷、チャンプ適用後の即時承認ロック不具合、10件消化後の手動更新、上部ボタン9個混在）を解消した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 1枚モード・見送り候補一括却下・編集後即承認・自動補充の仕様を先行反映。
+  2. [`05_PILOT/src/app/admin/review/_review/reviewQuickHelpers.ts`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/reviewQuickHelpers.ts)（新設）＆ [`reviewQuickHelpers.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/reviewQuickHelpers.test.ts)（新設）: `resolveEffectiveChampion`・`canQuickApproveItem`・`rotateDeferredItem`・`shouldAutoRefillAfterRemoval` の純粋関数と単体テスト4件を追加。
+  3. [`05_PILOT/src/app/admin/review/_review/ReviewFocusCard.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/ReviewFocusCard.tsx)（新設）: 1件に集中できる「1枚ずつ回す」カード（進捗・鮮度・AI判定・統合先＆1タップ候補適用・要点最大5件・折りたたみ本文・下部3大ボタン `却下[X]` / `後回し[S]` / `承認[A]`）。
+  4. [`05_PILOT/src/app/admin/review/_review/ReviewItemCard.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/ReviewItemCard.tsx): 即時承認ボタンの有効判定を `item.champion` 直接参照から編集後を含む `canQuickApproveItem()` へ修正。
+  5. [`05_PILOT/src/app/admin/review/_review/ReviewControlBar.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/ReviewControlBar.tsx): 1段目に「一覧／1枚ずつ回す」切替＋おまかせ一括処理（自動承認／自動分解／見送り候補一括却下／古い記事保管）、2段目に絞り込みフィルター（見送り候補追加）へ整理。
+  6. [`05_PILOT/src/app/admin/review/page.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/page.tsx): 既定 `'list'` のまま1枚モード切替、`S`キー後回し（DB非変更で末尾移動）、10件消化かつ残件あり時の1回自動補充（無限ループ防止ガード付き）、見送り候補一括却下（件数・先頭タイトル確認付き）を統合。
+- **検証結果**:
+  - `npx tsc --noEmit`: **0エラー**
+  - `npm test`: **445 / 445 パス（fail 0）**
+  - `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB）
+- **再利用可能な3行ナレッジ**:
+  1. 審査UIで「一覧モード」を既定に保ちつつ「1枚ずつ回す」モードを切り分けられるようにすると、既存操作感を壊さずに連続審査のテンポだけを上げられる。
+  2. 編集フォームの値（`edit.champion`）と元データ（`item.champion`）で承認可否判定がズレていると、「1タップ適用したのにボタンが押せない」死にUIが生まれるため、共通純粋関数で一元判定するのが安全。
+  3. 消化完了時の自動補充は `removeFromList` 内でのみペンディングフラグを立て、発火直後に倒す設計にすれば、フィルター結果0件や通信失敗時の無限ループを防げる。
+- `[要検証]`: 本番 `/admin/review` で「1枚ずつ回す」モード切替・後回し（`S`）・チャンプ適用直後の即時承認・10件消化後の自動補充・見送り候補一括却下確認ダイアログを実機確認する。
+
 ### 🎨 【05_PILOT UI/UX全面刷新】ライトモード基調＋切替スイッチ・文字サイズ底上げ・A/B/Cナビ再編・よく使う4画面の引き算＆移動
 
 - **背景**: オーナーの実利用実態（「暗くて見にくい」「動画解析・記事承認・辞典・コーチを普段一番使う」「不要な説明文や二重ナビで画面上部が潰れている」）に合わせて、デザイン基盤・ナビ構成・主要4画面のレイアウトを抜本的に整理した。

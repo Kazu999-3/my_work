@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, ChevronUp, Zap, Archive, Scissors } from 'lucide-react';
+import { RefreshCw, Tv, Search, ArrowUpDown, SlidersHorizontal, ChevronDown, ChevronUp, Zap, Archive, Scissors, Trash2, LayoutList, Layers } from 'lucide-react';
 import { LANE_OPTIONS, type LaneKey } from './types';
 
 // 種別タブ・チャンネル・並び替え・検索・レーン絞り込み・件数
-export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, displayedCount, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning, onAutoDecompose, autoDecomposeRunning }: {
+export default function ReviewControlBar({ type, setType, channel, setChannel, channels, totalAll, total, displayedCount, sort, setSort, searchQuery, setSearchQuery, lane, setLane, laneCounts, loading, onReload, quality, setQuality, qualityCounts, onAutoPass, autoPassRunning, onAutoArchive, autoArchiveRunning, onAutoDecompose, autoDecomposeRunning, viewMode, setViewMode, onRejectAllSkip, rejectSkipRunning }: {
   type: '' | 'video' | 'atomic';
   setType: (v: '' | 'video' | 'atomic') => void;
   channel: string;
@@ -34,26 +34,126 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
   autoArchiveRunning?: boolean;
   onAutoDecompose?: () => void;
   autoDecomposeRunning?: boolean;
+  viewMode: 'list' | 'focus';
+  setViewMode: (v: 'list' | 'focus') => void;
+  onRejectAllSkip?: () => void;
+  rejectSkipRunning?: boolean;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const hasAdvancedFilter = Boolean(type || quality === 'thin' || quality === 'reanalyzed' || quality === 'reanalyzing');
 
   return (
-    <div className="p-3 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-2.5">
-      {/* 上段: メイン4大タブ ＆ チャンネル ＆ ソート ＆ 検索 ＆ 詳細トグル */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        {/* 左側: メインタブ（目的直結の4択のみ常時表示） */}
+    <div className="p-3 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-2.5">
+      {/* 1段目: モード切替 ＋ おまかせ一括処理 */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-zinc-800">
+        {/* 左側: 表示モード切替（既定: 一覧モード） */}
+        <div className="inline-flex items-center p-1 rounded-xl bg-zinc-950 border border-zinc-800 self-start" role="group" aria-label="表示モード切替">
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            aria-pressed={viewMode === 'list'}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition min-h-[36px] ${
+              viewMode === 'list'
+                ? 'bg-amber-500 text-white font-black shadow-sm'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <LayoutList className="w-3.5 h-3.5" />
+            <span>一覧モード</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('focus')}
+            aria-pressed={viewMode === 'focus'}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition min-h-[36px] ${
+              viewMode === 'focus'
+                ? 'bg-amber-500 text-white font-black shadow-sm'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>1枚ずつ回す</span>
+          </button>
+        </div>
+
+        {/* 右側: おまかせ一括処理 */}
         <div className="flex flex-wrap items-center gap-1.5">
+          {onAutoPass && (
+            <button
+              onClick={onAutoPass}
+              disabled={autoPassRunning || loading}
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white shadow-sm disabled:opacity-50 min-h-[40px]"
+              title="単一チャンプ特定の安全な良質記事を、事前確認で内訳を見てからまとめて自動承認します"
+            >
+              <Zap className={`w-3.5 h-3.5 ${autoPassRunning ? 'animate-bounce' : ''}`} />
+              <span>{autoPassRunning ? '確認中...' : 'まとめて自動承認'}</span>
+            </button>
+          )}
+
+          {onAutoDecompose && (
+            <button
+              onClick={onAutoDecompose}
+              disabled={autoDecomposeRunning || loading}
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 border-purple-500 text-white shadow-sm disabled:opacity-50 min-h-[40px]"
+              title="複数チャンプ記事の分解案を事前確認で見てからまとめて自動分解します"
+            >
+              <Scissors className={`w-3.5 h-3.5 ${autoDecomposeRunning ? 'animate-bounce' : ''}`} />
+              <span>{autoDecomposeRunning ? '確認中...' : '自動分解の確認'}</span>
+            </button>
+          )}
+
+          {onRejectAllSkip && (
+            <button
+              type="button"
+              onClick={onRejectAllSkip}
+              disabled={rejectSkipRunning || loading || (qualityCounts.skip ?? 0) === 0}
+              className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1.5 bg-rose-950/50 hover:bg-rose-600 hover:text-white border-rose-500/50 text-rose-300 disabled:opacity-40 min-h-[40px]"
+              title="AIが見送り候補と判定した記事を、件数とタイトルを確認してからまとめて却下します"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{rejectSkipRunning ? '取得中...' : `見送り候補を一括却下（${qualityCounts.skip ?? 0}）`}</span>
+            </button>
+          )}
+
+          {onAutoArchive && (
+            <button
+              onClick={onAutoArchive}
+              disabled={autoArchiveRunning || loading}
+              className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-100 disabled:opacity-50 min-h-[40px]"
+              title="作成90日超かつ見送り候補または旧パッチの記事を、事前確認で件数・内訳を見てから保管へ移します（消えず、戻せます）"
+            >
+              <Archive className="w-3.5 h-3.5 text-amber-400" />
+              <span>{autoArchiveRunning ? '確認中...' : '古い記事を保管'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 2段目: 絞り込みフィルター ＋ 詳細 ＋ 更新 */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => setQuality('')}
+            title="全審査対象記事"
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
+              quality === '' && !hasAdvancedFilter
+                ? 'bg-amber-500/15 border-amber-500/60 text-amber-300 shadow-sm'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+            } min-h-[40px]`}
+          >
+            すべて（{totalAll}）
+          </button>
+
           <button
             onClick={() => {
               setLane('JG');
               setQuality('determined');
             }}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition ${
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
               lane === 'JG' && quality === 'determined'
-                ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-sm'
+                ? 'bg-amber-500 text-white border-amber-400 shadow-sm'
                 : 'bg-amber-950/40 border-amber-700/60 text-amber-300 hover:bg-amber-900/40'
-            } min-h-[44px]`}
+            } min-h-[40px]`}
             title="JG（メインプール）かつチャンピオン確定済みの記事に一発絞り込み"
           >
             未承認×JG確定
@@ -69,118 +169,82 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 setSort('priority');
               }
             }}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition ${
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
               quality === 'core_fresh'
                 ? 'bg-rose-500 text-white border-rose-400 shadow-sm'
-                : 'bg-rose-950/40 border-rose-700/60 text-rose-200 hover:bg-rose-900/40'
-            } min-h-[44px]`}
+                : 'bg-rose-950/40 border-rose-700/60 text-rose-300 hover:bg-rose-900/40'
+            } min-h-[40px]`}
             title="主力プール18体・現行パッチ鮮度OK・薄い記事除外の良質記事を優先度順に表示"
           >
             🔥 主力18体×高鮮度（{qualityCounts.coreFresh ?? 0}）
           </button>
 
           <button
-            onClick={() => setQuality('')}
-            title="全審査対象記事（確定・複数・未定の合計と一致します）"
-            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
-              quality === '' && !hasAdvancedFilter
-                ? 'bg-amber-500/15 border-amber-500/60 text-white shadow-sm'
-                : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            } min-h-[44px]`}
-          >
-            すべて（{totalAll}）
-          </button>
-
-          <button
             onClick={() => setQuality(quality === 'determined' ? '' : 'determined')}
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
               quality === 'determined'
-                ? 'bg-emerald-500/20 border-emerald-500/70 text-emerald-200 shadow-sm'
-                : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            } min-h-[44px]`}
+                ? 'bg-emerald-500/20 border-emerald-500/70 text-emerald-300 shadow-sm'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+            } min-h-[40px]`}
             title="チャンピオンが1体特定できており、教本へ即時統合できる記事"
           >
-            🎯 チャンプ確定（{qualityCounts.determined ?? 0}）
+            🎯 確定（{qualityCounts.determined ?? 0}）
           </button>
 
           <button
             onClick={() => setQuality(quality === 'multi' ? '' : 'multi')}
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
               quality === 'multi'
-                ? 'bg-purple-500/20 border-purple-500/70 text-purple-200 shadow-sm'
-                : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            } min-h-[44px]`}
-            title="複数のチャンピオンを扱っている記事（キャラごとに分けるのがおすすめ）"
+                ? 'bg-purple-500/20 border-purple-500/70 text-purple-300 shadow-sm'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+            } min-h-[40px]`}
+            title="複数のチャンピオンを扱っている記事"
           >
-            ✂️ 複数チャンプ（{qualityCounts.multi ?? 0}）
+            ✂️ 複数（{qualityCounts.multi ?? 0}）
           </button>
 
           <button
             onClick={() => setQuality(quality === 'unknown' ? '' : 'unknown')}
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
               quality === 'unknown'
-                ? 'bg-amber-500/20 border-amber-500/70 text-amber-200 shadow-sm'
-                : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-white'
-            } min-h-[44px]`}
-            title="特定チャンピオン未確定（レーン一般論やマクロ知見など）"
+                ? 'bg-amber-500/20 border-amber-500/70 text-amber-300 shadow-sm'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+            } min-h-[40px]`}
+            title="特定チャンピオン未確定"
           >
-            ❓ チャンプ未定（{qualityCounts.unknown ?? 0}）
+            ❓ 未定（{qualityCounts.unknown ?? 0}）
           </button>
 
-          {onAutoPass && (
-            <button
-              onClick={onAutoPass}
-              disabled={autoPassRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/40 disabled:opacity-50 ml-1 min-h-[44px]"
-              title="単一チャンプ特定の安全な良質記事（第一パス800字以上／第二パス400字以上＋事実8件以上）を、事前確認で内訳を見てからまとめて自動承認します"
-            >
-              <Zap className={`w-3.5 h-3.5 text-amber-300 ${autoPassRunning ? 'animate-bounce' : ''}`} />
-              <span>{autoPassRunning ? '⚡ 確認中...' : '⚡ まとめて自動承認'}</span>
-            </button>
-          )}
-
-          {onAutoDecompose && (
-            <button
-              onClick={onAutoDecompose}
-              disabled={autoDecomposeRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white shadow-md shadow-purple-950/40 disabled:opacity-50 min-h-[44px]"
-              title="複数チャンプ記事の分解案（どの記事をどのチャンプへ分解するか）と未特定記事の推定候補を事前確認で見てからまとめて自動分解します"
-            >
-              <Scissors className={`w-3.5 h-3.5 text-purple-200 ${autoDecomposeRunning ? 'animate-bounce' : ''}`} />
-              <span>{autoDecomposeRunning ? '🧩 確認中...' : '🧩 複数チャンプ自動分解の確認'}</span>
-            </button>
-          )}
-
-          {onAutoArchive && (
-            <button
-              onClick={onAutoArchive}
-              disabled={autoArchiveRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border-zinc-600 text-zinc-100 disabled:opacity-50 min-h-[44px]"
-              title="作成90日超かつ見送り候補または旧パッチの記事を、事前確認で件数・内訳を見てから保管へ移します（消えず、戻せます）"
-            >
-              <Archive className="w-3.5 h-3.5 text-amber-300" />
-              <span>{autoArchiveRunning ? '🗄️ 確認中...' : '🗄️ 古い記事を保管へ移す確認'}</span>
-            </button>
-          )}
+          <button
+            onClick={() => setQuality(quality === 'skip' ? '' : 'skip')}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
+              quality === 'skip'
+                ? 'bg-rose-500/20 border-rose-500/70 text-rose-300 shadow-sm'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+            } min-h-[40px]`}
+            title="AIが見送り候補と判定した記事"
+          >
+            ⚠️ 見送り候補（{qualityCounts.skip ?? 0}）
+          </button>
         </div>
 
-        {/* 右側: 詳細フィルター開閉ボタン＋リロード（チャンネル・並び順・検索は折りたたみ内へ集約） */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* 右側: 詳細フィルター開閉ボタン＋リロード */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             onClick={() => setShowAdvanced(!showAdvanced)}
             className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
               hasAdvancedFilter
                 ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'
                 : showAdvanced
-                ? 'bg-zinc-800 border-zinc-700 text-white'
+                ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
                 : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
-            } min-h-[44px]`}
+            } min-h-[40px]`}
             title="詳細フィルター（種別・薄い記事・再解析版）"
           >
-            <SlidersHorizontal className="w-3 h-3" />
+            <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>詳細</span>
             {hasAdvancedFilter && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
-            {showAdvanced ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           {/* 更新ボタン */}
@@ -188,7 +252,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             onClick={onReload}
             disabled={loading}
             title="最新に更新"
-            className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white flex items-center cursor-pointer transition disabled:opacity-50 min-h-[44px]"
+            className="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center cursor-pointer transition disabled:opacity-50 min-h-[40px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>

@@ -15,6 +15,8 @@ import ReviewBulkActionBar from './_review/ReviewBulkActionBar';
 import { AutoPassPreviewPanel, AutoArchivePanel, AutoDecomposePanel, AutoDecomposeResultsPanel, ActionResultPanel, type AutoPassPreview, type AutoArchivePreview, type AutoDecomposePreview, type AutoDecomposeResultItem, type ActionResultLine } from './_review/BacklogActionPanels';
 import RecentAutoApprovedPanel from './_review/RecentAutoApprovedPanel';
 import ReviewItemCard from './_review/ReviewItemCard';
+import ReviewFocusCard from './_review/ReviewFocusCard';
+import { rotateDeferredItem, shouldAutoRefillAfterRemoval } from './_review/reviewQuickHelpers';
 import PreviewModal from './_review/PreviewModal';
 import DecomposeModal from './_review/DecomposeModal';
 import ReanalyzeModal from './_review/ReanalyzeModal';
@@ -66,6 +68,9 @@ export default function ReviewPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sort, setSort] = useState<string>('created_asc');
   const [displayLimit, setDisplayLimit] = useState<number>(10);
+  const [viewMode, setViewMode] = useState<'list' | 'focus'>('list');
+  const [rejectSkipRunning, setRejectSkipRunning] = useState(false);
+  const autoRefillPendingRef = useRef(false);
   const [groupByChampion, setGroupByChampion] = useState<boolean>(false);
   const [channels, setChannels] = useState<{ name: string; count: number }[]>([]);
   const [laneCounts, setLaneCounts] = useState<Record<string, number>>({});
@@ -268,6 +273,9 @@ export default function ReviewPage() {
     const s = new Set(ids);
     setItems((prev) => {
       const nextItems = prev.filter((i) => !s.has(i.id));
+      if (nextItems.length === 0) {
+        autoRefillPendingRef.current = true;
+      }
       setFocusedIndex((cur) => {
         if (nextItems.length === 0) return -1;
         const nextIdx = Math.min(cur, nextItems.length - 1);
@@ -287,6 +295,70 @@ export default function ReviewPage() {
     // SPEC 68 #191: 全体件数も楽観的消去に合わせて減らし、再取得まで古い件数を出さない
     setTotalAll((t) => Math.max(0, t - ids.length));
     setSelected((prev) => new Set(Array.from(prev).filter((id) => !s.has(id))));
+  };
+
+  // 表示中の全件をさばき終え、サーバーに残件がある場合のみ次バッチを1回自動補充する
+  useEffect(() => {
+    if (!autoRefillPendingRef.current) return;
+    if (
+      shouldAutoRefillAfterRemoval({
+        remainingVisibleCount: items.length,
+        remainingServerTotal: total,
+        isLoading: loading,
+        isBusy: busy,
+      })
+    ) {
+      autoRefillPendingRef.current = false;
+      showMessage('次の記事を自動で読み込みました', 'success');
+      void load({ bypassCache: true });
+    } else if (items.length > 0 || total === 0) {
+      autoRefillPendingRef.current = false;
+    }
+  }, [items.length, total, loading, busy, load]);
+
+  // 1枚モードの「後回し」: DBは変更せず配列末尾へ送って次の記事を表示する
+  const deferItem = (item: ReviewItem) => {
+    if (items.length <= 1) return;
+    setItems((prev) => rotateDeferredItem(prev, item.id));
+    setFocusedIndex(0);
+    showMessage(`「${item.title}」を後回しにしました（末尾へ移動）`, 'success');
+  };
+
+  // ⚠️ 見送り候補を一括却下（件数と先頭タイトルを確認してから実行）
+  const handleRejectAllSkip = async () => {
+    if (rejectSkipRunning || busy) return;
+    try {
+      setRejectSkipRunning(true);
+      const res = await fetch(`/api/knowledge/review?quality=skip&limit=100&t=${Date.now()}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || '見送り候補の取得に失敗しました');
+      const targets: ReviewItem[] = json.items || [];
+      if (targets.length === 0) {
+        showMessage('見送り候補の記事はありません', 'success');
+        return;
+      }
+      const previewTitles = targets
+        .slice(0, 3)
+        .map((t) => `・${t.title || '(無題)'}`)
+        .join('\n');
+      const moreNote = targets.length > 3 ? `\n…ほか ${targets.length - 3}件` : '';
+      if (!confirm(`見送り候補 ${targets.length}件をまとめて却下して削除しますか？\n\n${previewTitles}${moreNote}`)) {
+        return;
+      }
+      const ids = targets.map((t) => t.id);
+      const result = await post({ ids, action: 'reject' });
+      if (result.ok) {
+        setActionResult({
+          title: `見送り候補の一括却下結果（${ids.length}件対象）`,
+          lines: resultLinesFromData(result.data, '見送り候補の一括却下'),
+        });
+        await load({ bypassCache: true });
+      }
+    } catch (e: any) {
+      showMessage(userErrorMessage(e, '見送り候補の一括却下'), 'error');
+    } finally {
+      setRejectSkipRunning(false);
+    }
   };
 
   // SPEC 58 §3.7: APIレスポンスの明細から「対象記事→結果」の行を組み立てる
@@ -1076,6 +1148,13 @@ export default function ReviewPage() {
         return;
       }
 
+      // S: 1枚モード時の後回し（末尾へ移動）
+      if (key === 's' && viewMode === 'focus') {
+        e.preventDefault();
+        deferItem(currentItem);
+        return;
+      }
+
       // D: 攻略メモの分解
       if (key === 'd') {
         e.preventDefault();
@@ -1095,7 +1174,7 @@ export default function ReviewPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [items, focusedIndex, previewModalItem, decomposeModalItem, reanalyzeItems, compareItem, edits]);
+  }, [items, focusedIndex, previewModalItem, decomposeModalItem, reanalyzeItems, compareItem, edits, viewMode]);
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-6">
@@ -1220,6 +1299,13 @@ export default function ReviewPage() {
           onAutoPass={handleAutoPass} autoPassRunning={autoPassRunning}
           onAutoArchive={handleAutoArchive} autoArchiveRunning={autoArchiveRunning}
           onAutoDecompose={handleAutoDecompose} autoDecomposeRunning={autoDecomposeRunning}
+          viewMode={viewMode}
+          setViewMode={(m) => {
+            setViewMode(m);
+            if (m === 'focus' && items.length > 0 && focusedIndex < 0) setFocusedIndex(0);
+          }}
+          onRejectAllSkip={handleRejectAllSkip}
+          rejectSkipRunning={rejectSkipRunning}
         />
 
         {autoPassPreview && (
@@ -1258,19 +1344,21 @@ export default function ReviewPage() {
           />
         )}
 
-        {/* 一括操作バー ＆ キーボードショートカットガイド（外部コンポーネント化） */}
-        <ReviewBulkActionBar
-          items={items}
-          selected={selected}
-          setSelected={setSelected}
-          collapsedDetails={collapsedDetails}
-          setCollapsedDetails={setCollapsedDetails}
-          showHelp={showHelp}
-          setShowHelp={setShowHelp}
-          busy={busy}
-          onBatch={batch}
-          onStartBatchReanalysis={startBatchReanalysis}
-        />
+        {/* 一括操作バー ＆ キーボードショートカットガイド（1枚モードでは非表示にして集中） */}
+        {viewMode === 'list' && (
+          <ReviewBulkActionBar
+            items={items}
+            selected={selected}
+            setSelected={setSelected}
+            collapsedDetails={collapsedDetails}
+            setCollapsedDetails={setCollapsedDetails}
+            showHelp={showHelp}
+            setShowHelp={setShowHelp}
+            busy={busy}
+            onBatch={batch}
+            onStartBatchReanalysis={startBatchReanalysis}
+          />
+        )}
 
         <datalist id="roster-champions">
           {roster.map((c) => <option key={c.id} value={c.name}>{c.id}</option>)}
@@ -1308,7 +1396,31 @@ export default function ReviewPage() {
             </div>
           )}
 
-          {groupByChampion
+          {viewMode === 'focus'
+            ? (() => {
+                const idx = focusedIndex >= 0 && focusedIndex < items.length ? focusedIndex : 0;
+                const focusItem = items[idx];
+                if (!focusItem) return null;
+                return (
+                  <ReviewFocusCard
+                    item={focusItem}
+                    edit={edits[focusItem.id] || defaultEdit(focusItem)}
+                    currentIndex={idx}
+                    visibleCount={items.length}
+                    remainingTotal={total}
+                    busy={busy}
+                    processingAction={processingMap[focusItem.id] || null}
+                    onEdit={(patch) => updateEditField(focusItem.id, patch)}
+                    onApprove={() => approveOne(focusItem)}
+                    onReject={() => rejectOne(focusItem)}
+                    onDefer={() => deferItem(focusItem)}
+                    onPreview={() => openPreview(focusItem)}
+                    onReanalyze={() => setReanalyzeItems([focusItem])}
+                    onCompare={() => setCompareItem(focusItem)}
+                  />
+                );
+              })()
+            : groupByChampion
             ? groupItemsByChampionOldestFirst(items).map((grp) => (
                 <div key={grp.champLabel} className="space-y-2.5">
                   <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-sm">

@@ -28,6 +28,7 @@ import {
 import { LANE_OPTIONS, type ItemEditState, type LaneKey, type ReviewItem } from './types';
 import { estimateFactCategories } from './factRouting';
 import { partitionReadableFacts } from './factFilter';
+import { canQuickApproveItem, resolveEffectiveChampion } from './reviewQuickHelpers';
 import { extractArticleSummary, stripArticleChrome } from '@/lib/articleDensity';
 import { detectChampionsFromText } from '@/lib/championDetector';
 import { calculateFreshness } from '@/lib/patchFreshness';
@@ -103,7 +104,13 @@ export default function ReviewItemCard({
     () => partitionReadableFacts(item.analysis_meta?.facts),
     [item.analysis_meta?.facts]
   );
-  const needsChampionFix = !item.champion || String(item.champion).trim().toLowerCase() === 'unknown';
+  const effectiveChampion = resolveEffectiveChampion(edit.champion, item.champion);
+  const canApprove = canQuickApproveItem({
+    isMultiChampion: item.isMultiChampion,
+    editChampion: edit.champion,
+    itemChampion: item.champion,
+  });
+  const needsChampionFix = !canApprove;
 
   // 📺 YouTube動画ID抽出 ＆ プレイリスト（PLPiEXmmDzgcs）連携
   const targetPlaylistId = 'PLPiEXmmDzgcs';
@@ -851,21 +858,21 @@ export default function ReviewItemCard({
               <button
                 type="button"
                 onClick={() => onApprove()}
-                disabled={busy || !item.champion || String(item.champion).trim().toLowerCase() === 'unknown'}
+                disabled={busy || !canApprove}
                 className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-md transition active:scale-95 ${
                   item.density?.triage === 'approve'
                     ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-emerald-950/60 ring-1 ring-emerald-400/50'
                     : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950/40'
                 } min-h-[44px]`}
                 title={
-                  !item.champion || String(item.champion).trim().toLowerCase() === 'unknown'
+                  !canApprove
                     ? '統合先のチャンピオンが未定のため即時承認できません。詳細から対象を編集するか自動分解してください'
-                    : 'プレビューなしで現在の統合ルートへ即座に教本マージ (A)'
+                    : `プレビューなしで現在の統合ルート（${effectiveChampion}）へ即座に教本マージ (A)`
                 }
               >
                 <Zap className="w-4 h-4 text-amber-300" />
                 <span className="tracking-wide">
-                  {!item.champion || String(item.champion).trim().toLowerCase() === 'unknown'
+                  {!canApprove
                     ? '統合先未確定（要編集）'
                     : '⚡ 即時承認（教本統合）'}
                 </span>
