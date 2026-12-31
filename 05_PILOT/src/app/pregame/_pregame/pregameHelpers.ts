@@ -7,11 +7,39 @@ import { localizeCoachText } from '@/lib/localizeCoachText';
 import type { LiveRosterEntry } from '@/app/coach/ScoutTab';
 import type { ChampionDetail } from '@/app/_champions/types';
 
+import { normalizeRiotIdString } from '@/lib/pilotProfile';
+
 export const PREGAME_POLL_INTERVAL_MS = 30_000;
 
 /**
+ * メイン Riot ID とサブ Riot ID 一覧から、重複を除いた有効なスキャン対象IDリストを返す。
+ */
+export function buildScanRiotIds(
+  primaryRiotId: string | null | undefined,
+  subRiotIds?: readonly string[] | null
+): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  const pushIfValid = (raw: unknown) => {
+    const norm = normalizeRiotIdString(raw);
+    if (!norm) return;
+    const key = norm.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(norm);
+  };
+  pushIfValid(primaryRiotId);
+  if (Array.isArray(subRiotIds)) {
+    for (const sub of subRiotIds) {
+      pushIfValid(sub);
+    }
+  }
+  return result;
+}
+
+/**
  * Pilot 指示文35: /pregame の自動検出ポーリングを稼働させるべきか判定する純粋関数。
- * - Riot ID 読み込み済み かつ 有効な「名前#タグ」が登録済み
+ * - Riot ID 読み込み済み かつ 有効な「名前#タグ」が1件以上登録済み（メインまたはサブ）
  * - まだライブ試合が未検出（検出成功で自動停止）
  * - ユーザーが自動検出を有効にしている
  * - ブラウザタブが表示中（非表示時は停止し、復帰時に再開）
@@ -19,12 +47,13 @@ export const PREGAME_POLL_INTERVAL_MS = 30_000;
 export function shouldRunPregamePolling(params: {
   riotIdLoaded: boolean;
   riotId: string;
+  subRiotIds?: readonly string[];
   isLiveActive: boolean;
   pollingEnabled: boolean;
   isTabHidden: boolean;
 }): boolean {
-  const trimmed = (params.riotId || '').trim();
-  if (!params.riotIdLoaded || !trimmed.includes('#')) return false;
+  const targets = buildScanRiotIds(params.riotId, params.subRiotIds);
+  if (!params.riotIdLoaded || targets.length === 0) return false;
   if (params.isLiveActive) return false;
   if (!params.pollingEnabled) return false;
   if (params.isTabHidden) return false;

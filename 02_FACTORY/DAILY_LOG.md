@@ -1,6 +1,30 @@
 > 📦 **過去ログアーカイブ（2026-12-23以前・32,606行）は [logs_archive/DAILY_LOG_archive_2026_until_1223.md](file:///d:/my_work/02_FACTORY/logs_archive/DAILY_LOG_archive_2026_until_1223.md) に1行も削らず退避済み**（2026-12-28実施）。
 > 本ファイルには直近のログのみを保持し、肥大化したら月次で logs_archive/ へ退避すること。
 
+## 📅 2027-01-01（金）
+
+### 🧹 【05_PILOT 初期サンプル撤去（3画面）＆ `/pregame` Riot ID 複数登録・自動スキャン対応】
+
+- **背景**: `/pregame`（試合前の要点）の初期サンプル（`JarvanIV vs LeeSin`・サンプルレーン顔ぶれ）や他画面の勝手な見本表示を廃止したいという要望、および複数アカウント（メイン＋サブ垢）を登録してライブ試合を自動検出したい要望に対応。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 初期サンプル撤去（`/` 対面チェッカー・`/pregame`・`/coach`）と `/pregame` の複数 Riot ID 登録・順次自動検出仕様を先行反映。
+  2. [`05_PILOT/src/app/pregame/_pregame/pregameHelpers.ts`](file:///d:/my_work/05_PILOT/src/app/pregame/_pregame/pregameHelpers.ts) ＆ [`PregameBriefClient.tsx`](file:///d:/my_work/05_PILOT/src/app/pregame/_pregame/PregameBriefClient.tsx):
+     - 初期サンプル対面（`JarvanIV vs LeeSin`）・サンプルレーン顔ぶれを廃止し、未選択時は待機・手動選択案内のみ表示。
+     - 既存の `pilotProfile.subRiotIds`（`localStorage` ＋ `/api/pilot/settings` DB同期）を活用したサブアカウント追加・削除・メイン切替UIを実装。
+     - `buildScanRiotIds()` と複数ID対応 `shouldRunPregamePolling()` を追加し、手動検出・30秒自動ポーリングで全登録アカウントを順次チェックして試合中のアカウントを自動採用・表示する仕組みを実装。
+  3. [`05_PILOT/src/app/coach/page.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/page.tsx) ＆ [`MatchupBlueprintCard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/MatchupBlueprintCard.tsx): URL指定が無いときの勝手な代表対面（見本表示中）を廃止し、自キャラ・相手を選ぶまで未選択ガイドを表示する形へ変更（「定番対面」ボタンは維持）。
+  4. [`05_PILOT/src/app/_champions/MatchupPicker.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/MatchupPicker.tsx): 初期値 `LeeSin` サンプル表示を廃止し、未選択から相手JGを選ぶ形へ変更。
+  5. [`05_PILOT/src/lib/__tests__/pregameHelpers.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/pregameHelpers.test.ts): `buildScanRiotIds` の重複除去・不正形式スキップ・サブID単独ポーリング稼働テストを追加。
+- **検証結果**:
+  - `npx tsc --noEmit`: **0エラー**
+  - `npm test`: **440 / 440 パス（fail 0）**
+  - `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB）
+- **再利用可能な3行ナレッジ**:
+  1. 個人向けコックピットでは「画面が空にならないための初期サンプル」が逆に実戦データとの誤認・ノイズになりやすいため、未選択ガイド＋任意ショートカット（定番対面ボタン）の方がノイズが少ない。
+  2. 複数 Riot ID スキャンは `pilotProfile.subRiotIds` の既存DB同期枠をそのまま流用することで、マイグレーション不要かつ端末間同期ありで最小コスト実装できた。
+  3. サブID登録済みならメインID未設定でも自動ポーリングを回せるよう `buildScanRiotIds()` 経由で一括判定するとエッジケースの漏れを防げる。
+- `[要検証]`: デプロイ後の `/pregame` でメイン＋サブ垢を登録し、サブ垢で試合を開始した際に自動検出・アカウント名表示・ミッション連携が意図通り動くか実機確認する。
+
 ## 📅 2026-12-31（水）
 
 ### 🎯 【2027年パイロット再設計 Step 1〜2（Phase A）】設計書先行更新・シーズン定数＆ロール正規化集約・HUDリコール＆ギブ推奨ブレーキ＋通知音実装
@@ -58,7 +82,7 @@
   1. 自動振り返りの一覧で不可抗力負けを初期折りたたみ＋勝負試合優先展開にするだけで、敗戦直後のメンタル消耗とノイズを劇的に減らせる。
   2. APIで取れない「今の疲労感」を1タップ選択にして実測の連敗数・2連敗後勝率と掛け合わせることで、感情に流された連戦LP溶かしを客観的に止められる。
   3. 試合後フォームの前面を「対面メモ」と「次戦の1課題」の2本に絞ることで、入力の迷いが消え、試合前(`/pregame`)・試合中(`/overlay`)への還流率が上がる。
-- `[要検証]`: 本番デプロイ後に `/coach?tab=postgame` と `/overlay`（`run_webview_hud.bat`）で一連の2027年新ループを実戦味見する。
+- `[要検証]`: 本番実画面確認（1920px幅）で `/overlay`（通知音セレクター・テスト再生・ギブ/リコールトグル）および `/coach?tab=postgame`（連戦ブレーキ＆30分タイマー・HUD答え合わせカード・不可抗力負け1件折りたたみ・出口2本化フォーム）の表示・動作OKを確認済み。残確認はスマホ390px幅の横スクロール有無と実戦HUD（`run_webview_hud.bat`）での音・1秒ログ記録の味見。
 
 ## 📅 2026-12-30（火）
 

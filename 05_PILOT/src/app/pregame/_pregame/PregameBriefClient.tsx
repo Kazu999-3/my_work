@@ -22,6 +22,8 @@ import {
   Target,
   FileText,
   SlidersHorizontal,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { getChampIcon } from '@/lib/ddragonClient';
 import PageGuide from '@/components/PageGuide';
@@ -35,6 +37,7 @@ import {
   type NextMatchRule,
 } from '@/lib/nextMatchRule';
 import { usePilotProfile } from '@/lib/usePilotProfile';
+import { normalizeRiotIdString } from '@/lib/pilotProfile';
 import { loadActiveMatchup, saveActiveMatchup } from '@/lib/activeMatchup';
 import {
   resolveChampionDetail,
@@ -47,6 +50,7 @@ import {
   getMyBuildSummary,
   getRelatedIntelArticles,
   assignParticipantsToLanes,
+  buildScanRiotIds,
   shouldRunPregamePolling,
   PREGAME_POLL_INTERVAL_MS,
   type GankLaneReport,
@@ -66,6 +70,10 @@ export default function PregameBriefClient() {
   // 1. 状態管理
   const [riotId, setRiotId] = useState('');
   const [riotIdDraft, setRiotIdDraft] = useState('');
+  const [subRiotIds, setSubRiotIds] = useState<string[]>([]);
+  const [subRiotIdDraft, setSubRiotIdDraft] = useState('');
+  const [subRiotIdError, setSubRiotIdError] = useState<string | null>(null);
+  const [detectedRiotId, setDetectedRiotId] = useState<string | null>(null);
   const [riotIdLoaded, setRiotIdLoaded] = useState(false);
   const [riotIdError, setRiotIdError] = useState<string | null>(null);
   const riotIdInputRef = useRef<HTMLInputElement | null>(null);
@@ -73,7 +81,6 @@ export default function PregameBriefClient() {
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   // SPEC 66 #68: ライブ検出の結果（成功・未検出・失敗理由）を画面に残して表示する。
-  // 以前は detectMessage に入れるだけで画面に出していなかった。
   type DetectState = {
     kind: 'live' | 'not-in-game' | 'error' | 'unregistered';
     title: string;
@@ -85,17 +92,16 @@ export default function PregameBriefClient() {
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const autoDetectingRef = useRef(false);
+  const initialScanKeyRef = useRef<string>('');
 
-  // チャンピオン選択（URLクエリ ?my=&enemy= を優先し、未指定時はサンプル初期値）
-  const [myChamp, setMyChamp] = useState(() => qMy || 'JarvanIV');
-  const [enemyChamp, setEnemyChamp] = useState(() => qEnemy || 'LeeSin');
+  // チャンピオン選択（URLクエリ ?my=&enemy= を優先し、初期サンプルは表示せず空で待機）
+  const [myChamp, setMyChamp] = useState(() => qMy);
+  const [enemyChamp, setEnemyChamp] = useState(() => qEnemy);
 
-  // SPEC 72-77/87: 表示中の対面がどこから来たかを追跡し、チップ・案内文を実態と一致させる。
-  // 優先関係は URL指定 > 前回保存（引き継ぎ）> サンプル。手動変更・ライブ検出で置き換わる。
-  // 保存先・保存値そのものは従来どおり（下の saveActiveMatchup）で、この状態は表示用のみ。
-  type MatchupSource = 'url' | 'saved' | 'sample' | 'manual' | 'live';
+  // 優先関係は URL指定 > 前回保存（引き継ぎ）> 未選択。手動変更・ライブ検出で置き換わる。
+  type MatchupSource = 'url' | 'saved' | 'empty' | 'manual' | 'live';
   const [matchupSource, setMatchupSource] = useState<MatchupSource>(
-    hasUrlMatchup ? 'url' : 'sample'
+    hasUrlMatchup ? 'url' : 'empty'
   );
 
   // SPEC 56 (高1): /mypool 等から ?my=&enemy= 付きで遷移した際に該当対面を即時反映
@@ -118,20 +124,17 @@ export default function PregameBriefClient() {
     }
   }, [myChamp, enemyChamp]);
 
-  // 各レーンの顔ぶれ（SPEC 56 △5: サンプル表示で高・中・低の3段階が自然に実演される構成）
-  // 必須入力を最小化するため、前回値（手動設定・ライブ自動検出のどちらでも）を
-  // localStorage に保存し、次回表示時に自動で埋める。入力は必要な時だけ。
+  // 各レーンの顔ぶれ（初期サンプルは出さず空で待機。前回値やライブ検出があれば自動反映）
   type LanersState = {
     TOP: { ally: string; enemy: string };
     MID: { ally: string; enemy: string };
     BOT: { ally: string; allySup: string; enemy: string; enemySup: string };
   };
   const [laners, setLanersState] = useState<LanersState>({
-    TOP: { ally: 'Darius', enemy: 'Mordekaiser' },
-    MID: { ally: 'Ahri', enemy: 'Zed' },
-    BOT: { ally: 'Sivir', allySup: 'Yuumi', enemy: 'Ezreal', enemySup: 'Karma' },
+    TOP: { ally: '', enemy: '' },
+    MID: { ally: '', enemy: '' },
+    BOT: { ally: '', allySup: '', enemy: '', enemySup: '' },
   });
-  // SPEC 72-77: レーン顔ぶれがサンプル構成のままか（復元・手動・検出で置き換わったか）を表示用に追跡
   const [lanersTouched, setLanersTouched] = useState(false);
   const updateLaners = (next: LanersState | ((prev: LanersState) => LanersState)) => {
     setLanersTouched(true);
@@ -176,41 +179,113 @@ export default function PregameBriefClient() {
   // 手動モード設定ドロワー
   const [showManualEditor, setShowManualEditor] = useState(false);
 
-  // 初期化：localStorage または pilot_profile から Riot ID 取得 & 自動スキャン試行
+  // 初期化：localStorage または pilot_profile からメイン＋サブ Riot ID を取得 & 自動スキャン試行
   useEffect(() => {
-    let saved = '';
+    let savedPrimary = '';
+    const savedSubs = Array.isArray(profile.subRiotIds) ? profile.subRiotIds : [];
     try {
-      saved =
+      savedPrimary =
         profile.riotId ||
         localStorage.getItem(STORAGE_KEY) ||
         LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ||
         '';
-      if (saved.includes('#') && saved !== riotId) {
-        setRiotId(saved);
-        setRiotIdDraft(saved);
-        runLiveMatchScan(saved);
-      }
     } catch {}
-    setRiotIdLoaded(true);
-  }, [profile.riotId]);
 
-  // Riot ID 保存 & 即時スキャン
+    if (savedPrimary.includes('#') && savedPrimary !== riotId) {
+      setRiotId(savedPrimary);
+      setRiotIdDraft(savedPrimary);
+    }
+    setSubRiotIds(savedSubs);
+
+    const targets = buildScanRiotIds(savedPrimary, savedSubs);
+    const key = targets.join('|');
+    if (targets.length > 0 && key !== initialScanKeyRef.current) {
+      initialScanKeyRef.current = key;
+      runLiveMatchScan(targets);
+    }
+    setRiotIdLoaded(true);
+  }, [profile.riotId, profile.subRiotIds]);
+
+  const scanRiotIds = useMemo(
+    () => buildScanRiotIds(riotId, subRiotIds),
+    [riotId, subRiotIds]
+  );
+
+  // メイン Riot ID 保存 & 即時スキャン
   const handleSaveRiotId = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = riotIdDraft.trim();
-    if (!trimmed || !trimmed.includes('#')) {
+    const norm = normalizeRiotIdString(riotIdDraft);
+    if (!norm) {
       setRiotIdError('「名前#タグ」の形式で入力してください（例: Player#JP1）');
       riotIdInputRef.current?.focus();
       return;
     }
     try {
-      localStorage.setItem(STORAGE_KEY, trimmed);
+      localStorage.setItem(STORAGE_KEY, norm);
     } catch {}
-    setRiotId(trimmed);
-    setRiotIdDraft(trimmed);
+    const nextSubs = subRiotIds.filter((s) => s.toLowerCase() !== norm.toLowerCase());
+    setRiotId(norm);
+    setRiotIdDraft(norm);
+    setSubRiotIds(nextSubs);
     setRiotIdError(null);
-    void saveProfile({ riotId: trimmed });
-    runLiveMatchScan(trimmed);
+    void saveProfile({ riotId: norm, subRiotIds: nextSubs });
+    runLiveMatchScan(buildScanRiotIds(norm, nextSubs));
+  };
+
+  // サブ Riot ID 追加 & 即時スキャン
+  const handleAddSubRiotId = (e: React.FormEvent) => {
+    e.preventDefault();
+    const norm = normalizeRiotIdString(subRiotIdDraft);
+    if (!norm) {
+      setSubRiotIdError('「名前#タグ」の形式で入力してください（例: SubAcc#JP1）');
+      return;
+    }
+    if (scanRiotIds.some((id) => id.toLowerCase() === norm.toLowerCase())) {
+      setSubRiotIdError('この Riot ID はすでに登録済みです');
+      return;
+    }
+    // メインIDが未登録なら最初の1件目をメインへ登録する
+    if (!riotId) {
+      try {
+        localStorage.setItem(STORAGE_KEY, norm);
+      } catch {}
+      setRiotId(norm);
+      setRiotIdDraft(norm);
+      setSubRiotIdDraft('');
+      setSubRiotIdError(null);
+      void saveProfile({ riotId: norm, subRiotIds });
+      runLiveMatchScan(buildScanRiotIds(norm, subRiotIds));
+      return;
+    }
+    const nextSubs = [...subRiotIds, norm];
+    setSubRiotIds(nextSubs);
+    setSubRiotIdDraft('');
+    setSubRiotIdError(null);
+    void saveProfile({ riotId, subRiotIds: nextSubs });
+    runLiveMatchScan(buildScanRiotIds(riotId, nextSubs));
+  };
+
+  // サブ Riot ID 削除
+  const handleRemoveSubRiotId = (target: string) => {
+    const nextSubs = subRiotIds.filter((s) => s.toLowerCase() !== target.toLowerCase());
+    setSubRiotIds(nextSubs);
+    void saveProfile({ riotId, subRiotIds: nextSubs });
+  };
+
+  // サブ Riot ID をメインへ昇格
+  const handlePromoteSubRiotId = (target: string) => {
+    const nextSubs = [
+      ...(riotId ? [riotId] : []),
+      ...subRiotIds.filter((s) => s.toLowerCase() !== target.toLowerCase()),
+    ];
+    try {
+      localStorage.setItem(STORAGE_KEY, target);
+    } catch {}
+    setRiotId(target);
+    setRiotIdDraft(target);
+    setSubRiotIds(nextSubs);
+    void saveProfile({ riotId: target, subRiotIds: nextSubs });
+    runLiveMatchScan(buildScanRiotIds(target, nextSubs));
   };
 
   // 試合後処方箋から引き継いだ次戦ルール（PDCA連携）
@@ -253,15 +328,22 @@ export default function PregameBriefClient() {
     };
   }, [myChamp, enemyChamp]);
 
-  // ライブマッチ検出実行
-  const runLiveMatchScan = async (targetRiotId?: string) => {
-    const idToScan = (targetRiotId ?? riotId).trim();
-    if (!idToScan || !idToScan.includes('#')) {
+  // ライブマッチ検出実行（登録済みのメイン＋サブ Riot ID を順に確認し、最初に試合中のアカウントを採用）
+  const runLiveMatchScan = async (overrideIds?: string[] | string) => {
+    const targets =
+      typeof overrideIds === 'string'
+        ? buildScanRiotIds(overrideIds)
+        : Array.isArray(overrideIds)
+        ? buildScanRiotIds(overrideIds[0], overrideIds.slice(1))
+        : scanRiotIds;
+
+    if (targets.length === 0) {
       setIsLiveActive(false);
+      setDetectedRiotId(null);
       setDetectState({
         kind: 'unregistered',
         title: 'Riot IDが未登録のため、進行中の試合を自動で見つけられません',
-        detail: 'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。',
+        detail: 'Riot IDを登録すると試合を自動で見つけます（サブアカウントも複数登録できます）。登録しない場合は「手動で選ぶ」から対面を選んでください。',
       });
       return;
     }
@@ -269,115 +351,125 @@ export default function PregameBriefClient() {
     setAutoDetecting(true);
     autoDetectingRef.current = true;
     setRiotIdError(null);
-    // 取得そのものの失敗か、取得後の反映失敗かを区別して理由を出す
     let scanPhase: 'fetch' | 'apply' = 'fetch';
 
     try {
-      const res = await fetch('/api/admin/live-match', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ riotId: idToScan }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        // APIが返した理由をそのまま平易に示す（推測で理由を足さない）
-        const reason = data?.error || `サーバーがエラーを返しました（HTTP ${res.status}）`;
-        setIsLiveActive(false);
-        setDetectState({
-          kind: 'error',
-          title:
+      let lastErrorTitle = '';
+      let lastErrorDetail = '';
+      let sawNotInGame = false;
+
+      for (const idToScan of targets) {
+        scanPhase = 'fetch';
+        const res = await fetch('/api/admin/live-match', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ riotId: idToScan }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          const reason = data?.error || `サーバーがエラーを返しました（HTTP ${res.status}）`;
+          lastErrorTitle =
             res.status === 404
-              ? '登録したRiot IDの検索に失敗しました'
-              : '試合情報を取得できませんでした',
-          detail: `${reason} Riot IDが合っているか確認し、時間をおいて「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。`,
-        });
-        return;
-      }
-      scanPhase = 'apply';
-
-      if (data.isGameActive && data.allParticipants) {
-        setIsLiveActive(true);
-        setDetectState({
-          kind: 'live',
-          title: '進行中の試合を見つけました',
-          detail: '対面と各レーンの顔ぶれを自動で反映しています。',
-        });
-
-        // 自分と対面JGのセット（自動検出が手動設定・前回保存より優先され、保存値も更新される）
-        if (data.myChampionName) setMyChamp(data.myChampionName);
-        if (data.championName) setEnemyChamp(data.championName);
-        if (data.myChampionName || data.championName) setMatchupSource('live');
-
-        // 参加者マップの作成
-        const pMap: Record<string, any> = {};
-        const roster: LiveRosterEntry[] = [];
-
-        data.allParticipants.forEach((p: any) => {
-          if (p.championName) {
-            pMap[p.championName] = p;
-            roster.push({
-              champion: p.championName,
-              isEnemy: !!p.isEnemy,
-              isJungle: p.role === 'JG',
-            });
-          }
-        });
-        setParticipantsMap(pMap);
-
-        // レーン別自動割り当て（/api/champions/primary-roles を利用）
-        const lanersList = roster.filter((r) => !r.isJungle);
-        let preferredRoles: Record<string, string> = {};
-        if (lanersList.length > 0) {
-          try {
-            const roleRes = await fetch(
-              `/api/champions/primary-roles?champions=${lanersList
-                .map((l) => l.champion)
-                .join(',')}`,
-              { credentials: 'include' }
-            );
-            const roleData = await roleRes.json();
-            preferredRoles = roleData.roles || {};
-          } catch {}
+              ? `Riot ID（${idToScan}）の検索に失敗しました`
+              : `試合情報を取得できませんでした（${idToScan}）`;
+          lastErrorDetail = `${reason} Riot IDが合っているか確認し、時間をおいて「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。`;
+          continue;
         }
+        scanPhase = 'apply';
 
-        const assigned = assignParticipantsToLanes(roster, preferredRoles);
-        updateLaners({
-          TOP: { ally: assigned.ally.TOP, enemy: assigned.enemy.TOP },
-          MID: { ally: assigned.ally.MID, enemy: assigned.enemy.MID },
-          BOT: {
-            ally: assigned.ally.BOT,
-            allySup: assigned.ally.SUP,
-            enemy: assigned.enemy.BOT,
-            enemySup: assigned.enemy.SUP,
-          },
-        });
-      } else if (data.isGameActive) {
-        // 試合はあるが参加者情報が無い場合（理由はこれ以上区別できない）
-        setIsLiveActive(false);
-        setDetectState({
-          kind: 'error',
-          title: '試合は見つかりましたが、参加者の情報を取得できませんでした',
-          detail: '少し待って「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。',
-        });
-      } else if (data.isPreMatch) {
-        setIsLiveActive(false);
+        if (data.isGameActive && data.allParticipants) {
+          setIsLiveActive(true);
+          setDetectedRiotId(idToScan);
+          setDetectState({
+            kind: 'live',
+            title: `進行中の試合を見つけました（${idToScan}）`,
+            detail: '対面と各レーンの顔ぶれを自動で反映しています。',
+          });
+
+          if (data.myChampionName) setMyChamp(data.myChampionName);
+          if (data.championName) setEnemyChamp(data.championName);
+          if (data.myChampionName || data.championName) setMatchupSource('live');
+
+          const pMap: Record<string, any> = {};
+          const roster: LiveRosterEntry[] = [];
+
+          data.allParticipants.forEach((p: any) => {
+            if (p.championName) {
+              pMap[p.championName] = p;
+              roster.push({
+                champion: p.championName,
+                isEnemy: !!p.isEnemy,
+                isJungle: p.role === 'JG',
+              });
+            }
+          });
+          setParticipantsMap(pMap);
+
+          const lanersList = roster.filter((r) => !r.isJungle);
+          let preferredRoles: Record<string, string> = {};
+          if (lanersList.length > 0) {
+            try {
+              const roleRes = await fetch(
+                `/api/champions/primary-roles?champions=${lanersList
+                  .map((l) => l.champion)
+                  .join(',')}`,
+                { credentials: 'include' }
+              );
+              const roleData = await roleRes.json();
+              preferredRoles = roleData.roles || {};
+            } catch {}
+          }
+
+          const assigned = assignParticipantsToLanes(roster, preferredRoles);
+          updateLaners({
+            TOP: { ally: assigned.ally.TOP, enemy: assigned.enemy.TOP },
+            MID: { ally: assigned.ally.MID, enemy: assigned.enemy.MID },
+            BOT: {
+              ally: assigned.ally.BOT,
+              allySup: assigned.ally.SUP,
+              enemy: assigned.enemy.BOT,
+              enemySup: assigned.enemy.SUP,
+            },
+          });
+          return;
+        } else if (data.isGameActive) {
+          lastErrorTitle = `試合は見つかりましたが、参加者の情報を取得できませんでした（${idToScan}）`;
+          lastErrorDetail = '少し待って「再検出」を押してください。待たずに見る場合は「手動で選ぶ」から対面を選べます。';
+        } else {
+          sawNotInGame = true;
+        }
+      }
+
+      // 全アカウントで確認して進行中の試合が見つからなかった場合
+      setIsLiveActive(false);
+      setDetectedRiotId(null);
+      if (sawNotInGame) {
         setDetectState({
           kind: 'not-in-game',
-          title: '進行中の試合は見つかりませんでした',
-          detail: 'まだ試合が始まっていない可能性があります。試合が始まってから「再検出」を押してください（自動検出が有効な間は、試合開始後に自動で切り替わります）。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。',
+          title:
+            targets.length > 1
+              ? `登録中の全${targets.length}アカウントで進行中の試合は見つかりませんでした`
+              : '進行中の試合は見つかりませんでした',
+          detail:
+            'まだ試合が始まっていない可能性があります。試合が始まってから「再検出」を押してください（自動検出が有効な間は、試合開始後に自動で切り替わります）。待たずに確認したい場合は「手動で選ぶ」から対面を選べます。',
+        });
+      } else if (lastErrorTitle) {
+        setDetectState({
+          kind: 'error',
+          title: lastErrorTitle,
+          detail: lastErrorDetail,
         });
       } else {
-        // 直近履歴が無い・履歴の読み込み失敗など、APIの説明文をそのまま出す
-        setIsLiveActive(false);
         setDetectState({
           kind: 'not-in-game',
           title: '進行中の試合を検出できませんでした',
-          detail: `${data.message || '理由の詳細は取得できませんでした。'} Riot IDが合っているか確認し、試合開始後に「再検出」を押してください。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。`,
+          detail: 'Riot IDが合っているか確認し、試合開始後に「再検出」を押してください。',
         });
       }
     } catch (e: any) {
       setIsLiveActive(false);
+      setDetectedRiotId(null);
       setDetectState({
         kind: 'error',
         title:
@@ -412,6 +504,7 @@ export default function PregameBriefClient() {
   const isPollingActive = shouldRunPregamePolling({
     riotIdLoaded,
     riotId,
+    subRiotIds,
     isLiveActive,
     pollingEnabled,
     isTabHidden,
@@ -421,13 +514,13 @@ export default function PregameBriefClient() {
     if (!isPollingActive) return;
     const timerId = window.setInterval(() => {
       if (!autoDetectingRef.current) {
-        runLiveMatchScan(riotId);
+        runLiveMatchScan(scanRiotIds);
       }
     }, PREGAME_POLL_INTERVAL_MS);
     return () => {
       window.clearInterval(timerId);
     };
-  }, [isPollingActive, riotId]);
+  }, [isPollingActive, scanRiotIds]);
 
   // 2. 表示用データの計算（純粋関数を活用）
   const matchupPoints = useMemo(() => {
@@ -487,16 +580,28 @@ export default function PregameBriefClient() {
     return getRelatedIntelArticles(myChamp, enemyChamp);
   }, [myChamp, enemyChamp]);
 
+  const hasMatchup = Boolean(myChamp && enemyChamp);
+  const hasAnyLaner = Boolean(
+    laners.TOP.ally ||
+      laners.TOP.enemy ||
+      laners.MID.ally ||
+      laners.MID.enemy ||
+      laners.BOT.ally ||
+      laners.BOT.allySup ||
+      laners.BOT.enemy ||
+      laners.BOT.enemySup
+  );
+
   // SPEC 66 #68: 未登録時は検出を試みていないため、表示用に理由を補う
   // （URLで対面指定済みの場合は手動選択済みとみなし、未登録の案内は出さない）
   const displayDetectState =
     detectState ??
-    (riotIdLoaded && !riotId && !hasUrlMatchup
+    (riotIdLoaded && scanRiotIds.length === 0 && !hasUrlMatchup
       ? {
           kind: 'unregistered' as const,
           title: 'Riot IDが未登録のため、進行中の試合を自動で見つけられません',
           detail:
-            'Riot IDを登録すると試合を自動で見つけます。登録しない場合は「手動で選ぶ」から対面を選んでください。今表示している対面は、自動検出で見つかった試合のものではありません（対面欄の表示で確認できます）。',
+            'Riot IDを登録すると試合を自動で見つけます（サブアカウントも複数登録できます）。登録しない場合は「手動で選ぶ」から対面を選んでください。',
         }
       : null);
 
@@ -530,13 +635,13 @@ export default function PregameBriefClient() {
               className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 border ${
                 isLiveActive
                   ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70'
-                  : riotIdLoaded && !riotId
+                  : riotIdLoaded && scanRiotIds.length === 0
                   ? 'bg-amber-950/60 text-amber-300 border-amber-700/70'
                   : 'bg-zinc-900 text-amber-300 border-zinc-700'
               }`}
             >
               {isLiveActive
-                ? 'ライブ検出済'
+                ? `ライブ検出済${detectedRiotId ? ` (${detectedRiotId})` : ''}`
                 : matchupSource === 'url'
                 ? '対面指定表示中'
                 : matchupSource === 'saved'
@@ -545,9 +650,9 @@ export default function PregameBriefClient() {
                 ? '手動設定の対面'
                 : matchupSource === 'live'
                 ? '検出した対面を表示中'
-                : riotIdLoaded && !riotId
-                ? 'Riot ID未登録（サンプル）'
-                : 'サンプル表示中（対面未設定）'}
+                : riotIdLoaded && scanRiotIds.length === 0
+                ? 'Riot ID未登録'
+                : '対面未設定（検出待ち）'}
             </span>
           </div>
 
@@ -573,7 +678,7 @@ export default function PregameBriefClient() {
           </div>
         </div>
 
-        {riotIdLoaded && riotId && !isLiveActive && (
+        {riotIdLoaded && scanRiotIds.length > 0 && !isLiveActive && (
           <div className="max-w-4xl mx-auto mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
             <div className="flex items-center gap-1.5 font-bold text-zinc-400">
               <Radio
@@ -583,7 +688,7 @@ export default function PregameBriefClient() {
               />
               <span>
                 {isPollingActive
-                  ? `自動検出中（30秒間隔${lastCheckedAt ? `・最終確認 ${lastCheckedAt}` : ''}）`
+                  ? `自動検出中（30秒間隔・対象${scanRiotIds.length}件${lastCheckedAt ? `・最終確認 ${lastCheckedAt}` : ''}）`
                   : isTabHidden
                   ? `自動検出待機中（タブ非表示${lastCheckedAt ? `・最終確認 ${lastCheckedAt}` : ''}）`
                   : `自動検出停止中${lastCheckedAt ? `（最終確認 ${lastCheckedAt}）` : ''}`}
@@ -675,28 +780,29 @@ export default function PregameBriefClient() {
               <strong className="text-amber-300">試合前の要点（30秒版）：</strong>ローディング中に要点だけ確認。読む順：① 相手との要点 → ② 序盤の動き → ③ ガンク判断
             </span>
             <Link
-              href={`/coach?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&lane=JUNGLE`}
+              href={
+                hasMatchup
+                  ? `/coach?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&lane=JUNGLE`
+                  : '/coach'
+              }
               className="text-[11px] font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 shrink-0"
             >
               <span>詳しい手順・AI相談はコーチ（試合前詳細版）へ</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
-          {riotIdLoaded && riotId && (
+          {riotIdLoaded && scanRiotIds.length > 0 && (
             <p className="text-[11px] text-zinc-400">
-              入力は不要です。Riot ID登録済みのため進行中の試合を自動で見つけ、未検出の間は前回の対面・レーン顔ぶれを表示します（直したい時だけ右上の「手動設定」）。
+              入力は不要です。登録済みの Riot ID（{scanRiotIds.length}件）から進行中の試合を自動で見つけます（直したい時だけ右上の「手動設定」）。
             </p>
           )}
-          {/* SPEC 72-77/87: 表示中の対面の出どころを実態どおりに示す（前回保存・手動をサンプルと呼ばない） */}
-          {!isLiveActive && matchupSource !== 'live' && (
+          {!isLiveActive && matchupSource !== 'live' && matchupSource !== 'empty' && (
             <p className="text-[11px] text-zinc-400">
               {matchupSource === 'url'
-                ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれは${lanersTouched ? '前回保存・手動設定の内容' : 'サンプル構成'}のため、必要に応じて右上の「手動設定」で変更できます。`
+                ? `※ URL指定の対面（${getChampionJaName(myChamp)} vs ${getChampionJaName(enemyChamp)}）を表示中です。各レーン顔ぶれは必要に応じて右上の「手動設定」で変更できます。`
                 : matchupSource === 'saved'
                 ? '※ 前回保存した対面（引き継ぎ）を表示中です。進行中の試合が自動検出されると、その対面に置き換わります。直したい時は右上の「手動設定」から変更できます。'
-                : matchupSource === 'manual'
-                ? '※ 手動で選んだ対面を表示中です（この端末に保存済みで、次回も表示されます）。自動検出で試合が見つかると、その対面に置き換わります。'
-                : '※ 対面が未設定のためサンプル対面を表示中です。下の対面欄にある「手動で選ぶ」ボタン（または右上の「手動設定」）を押して、自分と敵のジャングラーを選んでください。Riot IDを登録すると進行中の試合を自動で見つけます。'}
+                : '※ 手動で選んだ対面を表示中です（この端末に保存済みで、次回も表示されます）。自動検出で試合が見つかると、その対面に置き換わります。'}
             </p>
           )}
         </section>
@@ -719,26 +825,32 @@ export default function PregameBriefClient() {
         />
 
         {/* SPEC 72-81: 読む順（対面確認→今の課題→①要点→②序盤→③ガンク）に配置を一致させる */}
-        {/* 1. ヘッダー：自分JG vs 敵JG（重複サンプルバナーは撤去し上部チップ1つに統一） */}
+        {/* 1. ヘッダー：自分JG vs 敵JG */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-3">
           {/* 自分 */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500 shrink-0 shadow-xs">
-              <Image
-                src={getChampIcon(myChamp)}
-                alt={myChamp}
-                width={48}
-                height={48}
-                className="w-full h-full object-cover"
-              />
-            </div>
+            {myChamp ? (
+              <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-500 shrink-0 shadow-xs">
+                <Image
+                  src={getChampIcon(myChamp)}
+                  alt={myChamp}
+                  width={48}
+                  height={48}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-xl border-2 border-dashed border-amber-500/50 bg-zinc-950 flex items-center justify-center text-sm font-black text-amber-400/70 shrink-0">
+                ?
+              </div>
+            )}
             <div className="min-w-0">
               <span className="text-[10px] font-black text-amber-200 tracking-wider block">
                 自分 JG
               </span>
               <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
-                {getChampionJaName(myChamp)}
+                {myChamp ? getChampionJaName(myChamp) : '未選択'}
               </div>
             </div>
           </div>
@@ -756,30 +868,35 @@ export default function PregameBriefClient() {
                 敵対面 JG
               </span>
               <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
-                {getChampionJaName(enemyChamp)}
+                {enemyChamp ? getChampionJaName(enemyChamp) : '未選択'}
               </div>
             </div>
-            <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-rose-500 shrink-0 shadow-xs">
-              <Image
-                src={getChampIcon(enemyChamp)}
-                alt={enemyChamp}
-                width={48}
-                height={48}
-                className="w-full h-full object-cover"
-              />
-            </div>
+            {enemyChamp ? (
+              <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-rose-500 shrink-0 shadow-xs">
+                <Image
+                  src={getChampIcon(enemyChamp)}
+                  alt={enemyChamp}
+                  width={48}
+                  height={48}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-xl border-2 border-dashed border-rose-500/50 bg-zinc-950 flex items-center justify-center text-sm font-black text-rose-400/70 shrink-0">
+                ?
+              </div>
+            )}
           </div>
           </div>
 
-          {/* SPEC 72-87: 引き継ぎ未設定（サンプル表示）のとき、次に押す場所を具体的に案内する */}
-          {matchupSource === 'sample' && !isLiveActive && (
-            <div className="rounded-xl border border-amber-700/60 bg-amber-950/40 p-3 space-y-2 text-xs">
-              <p className="text-amber-200 leading-relaxed">
-                <strong className="font-black">対面が未設定のため、上のサンプル対面を表示しています。</strong>
-                自分の試合の対策を見るには、下の「手動で選ぶ」を押して自分と敵のジャングラーを選んでください
-                {riotIdLoaded && !riotId
-                  ? '。Riot IDを登録すれば、進行中の試合を自動で見つけて対面を反映します。'
-                  : '。試合が始まれば自動検出でも反映されます。'}
+          {/* 対面未設定時の案内（初期サンプルは出さず、検出待ち／手動選択へ案内） */}
+          {!hasMatchup && (
+            <div className="rounded-xl border border-zinc-700 bg-zinc-950/80 p-3.5 space-y-2 text-xs">
+              <p className="text-zinc-200 leading-relaxed">
+                <strong className="font-black text-amber-200">対面がまだ設定されていません。</strong>
+                {riotIdLoaded && scanRiotIds.length === 0
+                  ? '「手動で選ぶ」から自分と敵のジャングラーを選ぶか、Riot IDを登録して試合の自動検出を有効にしてください。'
+                  : '試合が始まると自動で対面と各レーンが反映されます。事前に確認したい場合は「手動で選ぶ」から設定してください。'}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 <button
@@ -789,7 +906,7 @@ export default function PregameBriefClient() {
                 >
                   手動で選ぶ
                 </button>
-                {riotIdLoaded && !riotId && (
+                {riotIdLoaded && scanRiotIds.length === 0 && (
                   <button
                     type="button"
                     onClick={openRiotIdSettings}
@@ -831,8 +948,7 @@ export default function PregameBriefClient() {
               </p>
               <p>
                 <strong className="text-amber-200">優先関係：</strong>
-                URLで対面が指定されている場合はそれを最優先し、指定がなければ前回保存した対面、保存もなければサンプル対面を表示します
-                （サンプル対面はそのまま次回用の保存値になるため、自分の対面に変えたい時はここで選び直してください）。
+                URLで対面が指定されている場合はそれを最優先し、指定がなければ前回保存した対面を表示します（未設定の場合は空のまま待機します）。
                 進行中の試合が自動検出されると、対面・レーン顔ぶれとも検出結果で上書きされ、保存値も検出結果に更新されます。
                 未検出の間は30秒ごとに検出を試みるため、その間に手動で選んでも、試合が見つかった時点で検出結果に置き換わります。
                 検出済みの後は自動では上書きしません（「再検出」を押して見つかった場合は置き換わります）。
@@ -929,25 +1045,20 @@ export default function PregameBriefClient() {
           </section>
         )}
 
-        {/* 🎯 今の課題（次の試合：試合後から引き継ぎ） */}
         {/* 🎯 今の課題（試合前表示は課題1つだけ：coach_missions に一本化） */}
-        {riotId && riotId.includes('#') ? (
-          <MissionCard riotId={riotId} />
+        {(detectedRiotId || riotId) && (detectedRiotId || riotId).includes('#') ? (
+          <MissionCard riotId={detectedRiotId || riotId} />
         ) : (
           <InsightTipBanner />
         )}
 
         {/* 2. 対面の要点（最重要3点） */}
+        {hasMatchup && (
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
               <Target className="w-4 h-4 text-amber-500" />
               <span>① 対面の要点（最重要3点）</span>
-              {matchupSource === 'sample' && !isLiveActive && (
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
-                  サンプル
-                </span>
-              )}
             </h2>
             <Link
               href={`/?c=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}&t=matchup`}
@@ -1000,8 +1111,10 @@ export default function PregameBriefClient() {
             </div>
           )}
         </section>
+        )}
 
         {/* 3. 序盤プラン（初動3分・クリア方針） */}
+        {hasMatchup && (
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-2">
             <h2 className="text-xs font-black text-zinc-100 flex items-center gap-1.5 uppercase tracking-wider">
@@ -1038,6 +1151,7 @@ export default function PregameBriefClient() {
             ))}
           </div>
         </section>
+        )}
 
         {/* 4. ガンク判断パネル（TOP/MID/BOT） */}
         <section className="bg-zinc-900 rounded-2xl p-4 border border-zinc-800 shadow-xs space-y-3">
@@ -1047,16 +1161,26 @@ export default function PregameBriefClient() {
               <h2 className="text-xs font-black text-zinc-100 uppercase tracking-wider">
                 ③ ガンク判断パネル（3レーン）
               </h2>
-              {!isLiveActive && !lanersTouched && (
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
-                  サンプル構成
-                </span>
-              )}
             </div>
             <span className="text-[10px] text-stone-400 font-bold">
               ※推測捏造なし・客観事実のみ
             </span>
           </div>
+          {!hasAnyLaner ? (
+            <div className="bg-zinc-950 rounded-xl p-4 border border-zinc-800/80 text-xs text-zinc-400 space-y-2">
+              <p>
+                各レーンの顔ぶれが未設定です。進行中の試合を自動検出するか、右上の「手動設定」から各レーンのチャンピオンを選ぶと、ハードCC・移動手段に基づくガンク判断（高／中／低）が表示されます。
+              </p>
+              <button
+                type="button"
+                onClick={openManualEditor}
+                className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-700 transition cursor-pointer"
+              >
+                手動設定を開く
+              </button>
+            </div>
+          ) : (
+          <>
           <p className="text-[11px] text-zinc-400 leading-relaxed">
             尺度：<strong className="text-emerald-300">高（狙い目）</strong>＝味方にハードCCあり＆敵に移動手段なし ／{' '}
             <strong className="text-amber-200">中（状況次第）</strong>＝どちらかが欠ける（ウェーブ・HP次第） ／{' '}
@@ -1129,9 +1253,12 @@ export default function PregameBriefClient() {
               );
             })}
           </div>
+          </>
+          )}
         </section>
 
         {/* 30秒版の密度を守るため、詳細3節（警戒・ビルド・関連資料）は折りたたむ */}
+        {hasMatchup && (
         <details className="rounded-2xl border border-zinc-800 bg-zinc-900/60">
           <summary className="cursor-pointer px-4 py-3 text-xs font-black text-zinc-200 flex items-center justify-between select-none">
             <span>④ 詳しく見る（敵JG警戒タイミング・自分のビルド・関連資料）</span>
@@ -1283,60 +1410,141 @@ export default function PregameBriefClient() {
 
           </div>
         </details>
+        )}
 
-        {/* SPEC 54: Riot ID 入力欄を本文下の折りたたみへ配置（未登録時のみ既定で開く） */}
+        {/* SPEC 54 + 複数Riot ID対応: Riot ID 入力欄を本文下の折りたたみへ配置（未登録時のみ既定で開く） */}
         <details
           id="pregame-riot-id-settings"
-          open={riotIdLoaded && !riotId}
+          open={riotIdLoaded && scanRiotIds.length === 0}
           className={`rounded-2xl p-3 sm:p-3.5 border shadow-xs ${
-            riotIdLoaded && !riotId
+            riotIdLoaded && scanRiotIds.length === 0
               ? 'bg-amber-950/40 border-amber-600/60'
               : 'bg-zinc-900 border-zinc-800'
           }`}
         >
           <summary className="cursor-pointer text-xs font-black text-zinc-200 flex items-center justify-between select-none">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 flex-wrap">
               <Search className="w-3.5 h-3.5 text-amber-400" />
-              <span>ライブ試合の自動検出用 Riot ID 設定{riotId ? `（登録中: ${riotId}）` : '（未登録）'}</span>
+              <span>
+                ライブ試合の自動検出用 Riot ID 設定
+                {scanRiotIds.length > 0
+                  ? `（登録中: ${riotId || scanRiotIds[0]}${scanRiotIds.length > 1 ? ` 他${scanRiotIds.length - 1}件` : ''}）`
+                  : '（未登録）'}
+              </span>
             </span>
-            <span className="text-[10px] text-zinc-400 font-normal">クリックで開閉</span>
+            <span className="text-[10px] text-zinc-400 font-normal shrink-0">クリックで開閉</span>
           </summary>
-          <div className="pt-3 space-y-2">
-            <form onSubmit={handleSaveRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <label htmlFor="pregame-riot-id" className="sr-only">
-                自分の Riot ID
+          <div className="pt-3 space-y-3">
+            {/* メイン Riot ID */}
+            <div className="space-y-1.5">
+              <label htmlFor="pregame-riot-id" className="text-[11px] font-black text-amber-200 block">
+                メイン Riot ID（ミッション・振り返りの基準）
               </label>
-              <input
-                id="pregame-riot-id"
-                ref={riotIdInputRef}
-                type="text"
-                value={riotIdDraft}
-                onChange={(e) => {
-                  setRiotIdDraft(e.target.value);
-                  if (riotIdError) setRiotIdError(null);
-                }}
-                placeholder="名前#JP1"
-                className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
-              />
-              <button
-                type="submit"
-                disabled={autoDetecting}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50 ${
-                  riotId && riotIdDraft.trim() === riotId
-                    ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                }`}
-              >
-                {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : 'IDを保存して検出'}
-              </button>
-            </form>
-            {riotIdError && (
-              <p className="text-[11px] font-bold text-rose-400">{riotIdError}</p>
-            )}
-            {/* SPEC 72-77: Riot ID の保存先（対面・顔ぶれのブラウザ内保存とは別） */}
+              <form onSubmit={handleSaveRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <input
+                  id="pregame-riot-id"
+                  ref={riotIdInputRef}
+                  type="text"
+                  value={riotIdDraft}
+                  onChange={(e) => {
+                    setRiotIdDraft(e.target.value);
+                    if (riotIdError) setRiotIdError(null);
+                  }}
+                  placeholder="名前#JP1"
+                  className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
+                />
+                <button
+                  type="submit"
+                  disabled={autoDetecting}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition shrink-0 cursor-pointer disabled:opacity-50 ${
+                    riotId && riotIdDraft.trim() === riotId
+                      ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  }`}
+                >
+                  {autoDetecting ? '検出中...' : riotId && riotIdDraft.trim() === riotId ? '再検出' : 'メインを保存して検出'}
+                </button>
+              </form>
+              {riotIdError && (
+                <p className="text-[11px] font-bold text-rose-400">{riotIdError}</p>
+              )}
+            </div>
+
+            {/* サブアカウント（複数 Riot ID） */}
+            <div className="pt-2.5 border-t border-zinc-800 space-y-2">
+              <span className="text-[11px] font-black text-zinc-200 block">
+                サブアカウント（複数登録すると、どれか1つでも試合中なら自動検出します）
+              </span>
+
+              {subRiotIds.length > 0 && (
+                <ul className="space-y-1.5">
+                  {subRiotIds.map((subId) => (
+                    <li
+                      key={subId}
+                      className="flex items-center justify-between gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs"
+                    >
+                      <span className="font-bold text-zinc-200 truncate">
+                        {subId}
+                        {detectedRiotId && detectedRiotId.toLowerCase() === subId.toLowerCase() && (
+                          <span className="ml-2 text-[10px] font-black text-emerald-400">● 試合検出中</span>
+                        )}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handlePromoteSubRiotId(subId)}
+                          className="px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-300 text-[10px] font-bold border border-zinc-700 cursor-pointer"
+                          title="このアカウントをメイン Riot ID に切り替える"
+                        >
+                          メインにする
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubRiotId(subId)}
+                          aria-label={`${subId} を削除`}
+                          className="p-1.5 rounded-lg bg-zinc-900 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 border border-zinc-800 cursor-pointer"
+                          title="削除"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <form onSubmit={handleAddSubRiotId} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <label htmlFor="pregame-sub-riot-id" className="sr-only">
+                  サブ Riot ID を追加
+                </label>
+                <input
+                  id="pregame-sub-riot-id"
+                  type="text"
+                  value={subRiotIdDraft}
+                  onChange={(e) => {
+                    setSubRiotIdDraft(e.target.value);
+                    if (subRiotIdError) setSubRiotIdError(null);
+                  }}
+                  placeholder="サブ垢を追加（例: SubAcc#JP1）"
+                  className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 placeholder:text-stone-400 focus:outline-none focus:border-amber-500"
+                />
+                <button
+                  type="submit"
+                  disabled={autoDetecting}
+                  className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-black border border-zinc-700 transition shrink-0 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>サブを追加</span>
+                </button>
+              </form>
+              {subRiotIdError && (
+                <p className="text-[11px] font-bold text-rose-400">{subRiotIdError}</p>
+              )}
+            </div>
+
             <p className="text-[11px] text-zinc-400 leading-relaxed">
               保存先：この端末のブラウザとプロフィール設定（サーバーへ同期）に保存され、次回以降の自動検出に使われます。
-              「IDを保存して検出」を押した時点で保存され、そのまま検出を試みます。
+              複数登録している場合、メイン→サブの順にチェックして最初に進行中の試合が見つかったアカウントを表示します。
             </p>
           </div>
         </details>

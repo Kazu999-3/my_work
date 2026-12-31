@@ -36,14 +36,6 @@ const normalizeCoachLane = (raw?: string | null): string => {
   return 'JUNGLE';
 };
 
-const DEFAULT_MATCHUP_BY_LANE: Record<string, { my: string; enemy: string }> = {
-  TOP: { my: 'Darius', enemy: 'Aatrox' },
-  JUNGLE: { my: 'JarvanIV', enemy: 'LeeSin' },
-  MID: { my: 'Zed', enemy: 'Ahri' },
-  ADC: { my: 'Jinx', enemy: 'Lucian' },
-  SUP: { my: 'Thresh', enemy: 'Nautilus' },
-};
-
 function CoachPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -64,39 +56,32 @@ function CoachPageContent() {
     router.push(qs ? `/coach?${qs}` : '/coach', { scroll: false });
   };
 
-  // URLクエリパラメータの取得
-  const qMy = searchParams.get('my') || searchParams.get('champion');
-  const qEnemy = searchParams.get('enemy');
+  // URLクエリパラメータの取得（初期サンプルは出さず、未指定時は空文字で待機）
+  const qMy = (searchParams.get('my') || searchParams.get('champion') || '').trim();
+  const qEnemy = (searchParams.get('enemy') || '').trim();
   const qLane = searchParams.get('lane');
-  // SPEC 72-78: レーン未指定でチャンピオンだけ指定された場合は、固定の JUNGLE ではなく
-  // 対象チャンピオン（相手を優先、次に自分）の本職（主）レーンを初期値にする。
-  // レーン指定がある場合・どちらも未指定（見本対面）の場合は従来どおり。
-  // 手動でレーンを変えた後の挙動（handleLaneChange）・保存値は変えない。
   const initialLane = qLane
     ? normalizeCoachLane(qLane)
-    : getPrimaryLaneKey(qEnemy) || getPrimaryLaneKey(qMy) || normalizeCoachLane(qLane);
-  const initialPair = DEFAULT_MATCHUP_BY_LANE[initialLane] || DEFAULT_MATCHUP_BY_LANE.TOP;
-  // 片側だけ指定されたとき、もう片側の代表対面が指定チャンピオンと同キャラ（ミラー）にならないよう入れ替える
-  const initialMy = qMy || (initialPair.my === qEnemy ? initialPair.enemy : initialPair.my);
-  const initialEnemy = qEnemy || (initialPair.enemy === qMy ? initialPair.my : initialPair.enemy);
+    : getPrimaryLaneKey(qEnemy) || getPrimaryLaneKey(qMy) || 'JUNGLE';
 
-  // 対面設計図用ステート（URLパラメータを最優先で初期値に採用し、レーン指定時はそのレーンの代表対面と連動）
-  const [myChamp, setMyChamp] = useState(() => initialMy);
-  const [enemyChamp, setEnemyChamp] = useState(() => initialEnemy);
+  const [myChamp, setMyChamp] = useState(() => qMy);
+  const [enemyChamp, setEnemyChamp] = useState(() => qEnemy);
   const [lane, setLane] = useState(() => initialLane);
-  const [isSampleView, setIsSampleView] = useState(() => !qMy && !qEnemy);
+
+  const pregameHref =
+    myChamp && enemyChamp
+      ? `/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`
+      : '/pregame';
 
   // URLのチャンピオン指定・レーン指定が後から変わった時に反映
   useEffect(() => {
     if (qMy && qMy !== myChamp) {
       setMyChamp(qMy);
-      setIsSampleView(false);
     }
   }, [qMy]);
   useEffect(() => {
     if (qEnemy && qEnemy !== enemyChamp) {
       setEnemyChamp(qEnemy);
-      setIsSampleView(false);
     }
   }, [qEnemy]);
   useEffect(() => {
@@ -104,11 +89,6 @@ function CoachPageContent() {
       const normalized = normalizeCoachLane(qLane);
       if (normalized !== lane) {
         setLane(normalized);
-        if (!qMy && !qEnemy) {
-          const pair = DEFAULT_MATCHUP_BY_LANE[normalized] || DEFAULT_MATCHUP_BY_LANE.TOP;
-          setMyChamp(pair.my);
-          setEnemyChamp(pair.enemy);
-        }
       }
     }
   }, [qLane]);
@@ -116,11 +96,6 @@ function CoachPageContent() {
   const handleLaneChange = (nextLane: string) => {
     const normalized = normalizeCoachLane(nextLane);
     setLane(normalized);
-    if (isSampleView) {
-      const pair = DEFAULT_MATCHUP_BY_LANE[normalized] || DEFAULT_MATCHUP_BY_LANE.TOP;
-      setMyChamp(pair.my);
-      setEnemyChamp(pair.enemy);
-    }
   };
 
   return (
@@ -138,7 +113,7 @@ function CoachPageContent() {
               <strong className="text-amber-300">試合前30秒は「試合前の要点」、詳しい対策・振り返りはこの画面</strong>
               <span className="text-zinc-400">（この画面）。ローディング中の要点確認は</span>
               <Link
-                href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
+                href={pregameHref}
                 className="text-amber-400 hover:text-amber-300 font-bold inline-flex items-center gap-0.5"
               >
                 試合前の要点（30秒版）<ArrowRight className="w-3 h-3" />
@@ -165,9 +140,9 @@ function CoachPageContent() {
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
-              href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
+              href={pregameHref}
               className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-black transition flex items-center gap-1.5 shadow-xs"
-              title="試合直前に30秒で要点確認できるジャングル向け画面（現在の対面を引き継ぎます）"
+              title="試合直前に30秒で要点確認できるジャングル向け画面"
             >
               <span>試合前の要点</span>
               <span className="text-[10px] font-medium text-amber-200/80 hidden sm:inline">（30秒版）</span>
@@ -228,7 +203,7 @@ function CoachPageContent() {
                 <strong className="text-amber-300">読む順：</strong>① 対面を選ぶ → ② 結論（要点・結論3点・警戒）を確認 → ③ 疑問はAIコーチへ質問（スキル・詳細手順はその下）
               </span>
               <Link
-                href={`/pregame?my=${encodeURIComponent(myChamp)}&enemy=${encodeURIComponent(enemyChamp)}`}
+                href={pregameHref}
                 className="text-[11px] font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1 shrink-0"
               >
                 <span>ローディング中に30秒で確認するなら「試合前の要点」へ</span>
@@ -236,29 +211,13 @@ function CoachPageContent() {
               </Link>
             </div>
 
-            {/* SPEC 66-90: 初期表示の見本対面を自分の選択と誤認しないよう帯で示す。
-                自分で対面（自キャラ／相手／定番対面）を選ぶと isSampleView が false になり消える */}
-            {isSampleView && (
-              <div
-                role="status"
-                className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border-2 border-amber-500/60 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
-              >
-                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-zinc-950 font-black shrink-0">
-                  見本表示中
-                </span>
-                <span className="text-amber-200">
-                  これは見本の対面です。あなたの試合・選択ではありません。下の欄で自分のキャラと相手を選ぶと、選んだ対面の対策に切り替わります。
-                </span>
-              </div>
-            )}
-
             {/* 対面設計図カード（マッチアップ選択が最上部・定番対面は入力欄直下へ） */}
             <MatchupBlueprintCard
               myChampion={myChamp}
               enemyChampion={enemyChamp}
               lane={lane}
-              onMyChampionChange={(v) => { setMyChamp(v); setIsSampleView(false); }}
-              onEnemyChampionChange={(v) => { setEnemyChamp(v); setIsSampleView(false); }}
+              onMyChampionChange={(v) => setMyChamp(v)}
+              onEnemyChampionChange={(v) => setEnemyChamp(v)}
               onLaneChange={handleLaneChange}
               presetsBar={
                 <div className="pt-2.5 border-t border-zinc-800/80 flex items-center gap-2 overflow-x-auto text-xs">
@@ -273,7 +232,7 @@ function CoachPageContent() {
                     <button
                       key={p.label}
                       type="button"
-                      onClick={() => { setMyChamp(p.my); setEnemyChamp(p.enemy); setLane(p.lane); setIsSampleView(false); }}
+                      onClick={() => { setMyChamp(p.my); setEnemyChamp(p.enemy); setLane(p.lane); }}
                       className={`px-2.5 py-1 rounded-lg border font-bold shrink-0 transition-colors cursor-pointer ${
                         myChamp === p.my && enemyChamp === p.enemy && lane === p.lane
                           ? 'bg-amber-500/20 border-amber-500/70 text-amber-300'

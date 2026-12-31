@@ -7,7 +7,7 @@ import { getChampIcon } from '@/lib/ddragonClient';
 import { loadActiveMatchup, type ActiveMatchupState } from '@/lib/activeMatchup';
 
 interface MatchupPickerProps {
-  /** 自分の候補を選んだとき。enemyId は相手を実際に選んだ場合のみ渡り、サンプル表示中は空文字 */
+  /** 自分の候補を選んだとき。選択した自キャラと相手JGのIDを渡す */
   onSelectMyChampion: (champId: string, enemyId: string) => void;
   favorites: string[];
   onClose?: () => void;
@@ -18,15 +18,13 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
   favorites,
   onClose,
 }) => {
-  // SPEC 71-62: 初期値リー・シンはサンプル表示。実際に相手を選ぶまでは
-  // 「自分の選択・現在の対面」と誤認しないようサンプル明記し、引き継ぎもしない。
-  const [selectedEnemyId, setSelectedEnemyId] = useState<string>('LeeSin');
-  const [hasChosenEnemy, setHasChosenEnemy] = useState(false);
+  // 初期サンプルは表示せず未選択から開始。相手JGを選んでから候補を表示する。
+  const [selectedEnemyId, setSelectedEnemyId] = useState<string>('');
+  const hasChosenEnemy = Boolean(selectedEnemyId);
   const chooseEnemy = (id: string) => {
     // SPEC 72-72: 相手を変更しただけでは保存済みの対面（activeMatchup）は
     // 消えない・上書きされない。保存が変わるのは候補の決定ボタンを押したときだけ。
     setSelectedEnemyId(id);
-    setHasChosenEnemy(true);
   };
 
   // SPEC 72-72: 保存済みの対面を表示し、表示中の相手（未保存）と取り違えないようにする
@@ -158,7 +156,7 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
           {/* 敵JG選択ドロップダウン（スマホ等用） */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-zinc-400 shrink-0">
-              相手JG{hasChosenEnemy ? ':' : '（サンプル表示中）:'}
+              相手JG:
             </span>
             <select
               value={selectedEnemyId}
@@ -166,6 +164,7 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
               aria-label="相手JGを選択"
               className="w-full sm:w-48 min-h-[40px] bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-100 focus:outline-none focus:border-rose-500"
             >
+              <option value="">相手JGを選ぶ...</option>
               {enemyList.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.name} ({e.id})
@@ -176,13 +175,8 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
         </div>
       </div>
 
-      {/* SPEC 71-62: サンプル明記＋選択方式・判定根拠の説明（実態どおり） */}
+      {/* 選択方式・判定根拠の説明（実態どおり） */}
       <div className="space-y-1.5 text-[11px] leading-relaxed text-zinc-400">
-        {!hasChosenEnemy && (
-          <p className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 font-bold">
-            初期表示はサンプル（リー・シン相手）です。実際の相手JGを選んでください。
-          </p>
-        )}
         <p>
           選択方式: 相手は対策データが登録済みの主要JG {enemyList.length}体から、プルダウンか下のボタンで選びます（名前検索や全チャンピオンからの選択はありません）。
         </p>
@@ -222,12 +216,10 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                 key={e.id}
                 type="button"
                 onClick={() => chooseEnemy(e.id)}
-                aria-pressed={isSelected && hasChosenEnemy}
+                aria-pressed={isSelected}
                 className={`flex items-center gap-2 px-3 min-h-[40px] rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  isSelected && hasChosenEnemy
+                  isSelected
                     ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/30 ring-2 ring-rose-400 scale-105'
-                    : isSelected
-                    ? 'bg-amber-500/10 text-amber-200 border border-dashed border-amber-500/60'
                     : 'bg-zinc-800/80 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700/50'
                 }`}
               >
@@ -240,12 +232,23 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                   }}
                 />
                 <span>{e.name}</span>
-                {isSelected && !hasChosenEnemy && <span className="text-[10px] font-black">サンプル</span>}
               </button>
             );
           })}
         </div>
       </div>
+
+      {/* 未選択時の待機ガイド */}
+      {!enemyProfile && (
+        <div className="bg-zinc-950/80 border border-zinc-800 rounded-xl p-5 text-center space-y-1.5">
+          <p className="text-xs font-black text-zinc-200">
+            相手JGがまだ選ばれていません
+          </p>
+          <p className="text-[11px] text-zinc-400">
+            上のプルダウン、または「主要JGからクイック選択」から相手JGを選ぶと、対面対策とカウンター候補が表示されます。
+          </p>
+        </div>
+      )}
 
       {/* 選択された敵JGのプロファイル */}
       {enemyProfile && (
@@ -260,11 +263,6 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-black text-zinc-100">{enemyProfile.name}</h3>
-                  {!hasChosenEnemy && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-black border border-amber-500/40">
-                      サンプル表示
-                    </span>
-                  )}
                   <span className="text-xs px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 font-bold border border-zinc-700">
                     {enemyProfile.archetype}
                   </span>
@@ -295,16 +293,15 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
       )}
 
       {/* あなたのおすすめピック一覧 */}
+      {enemyProfile && (
       <div className="space-y-3">
         <div className="space-y-1">
           <h3 className="text-xs sm:text-sm font-black text-zinc-200 uppercase tracking-wider flex items-center gap-2 flex-wrap">
             <Zap className="w-4 h-4 text-amber-400" />
             カウンター候補（★マイプール優先） ({sortedAdvice.length}体)
-            {!hasChosenEnemy && <span className="text-[11px] text-amber-300 normal-case">※サンプル（リー・シン相手）の候補です</span>}
           </h3>
-          {/* SPEC 71-62: 引き継ぎの実態と表示を一致させる */}
           <p className="text-[11px] text-zinc-500 leading-relaxed">
-            カード本体を押しても選択されません（スクロール中の誤タップ防止）。各カード下部の決定ボタンを押すと、そのキャラの詳細ガイドが開きます。相手を選んでから押した場合はその対面が保存され、試合前画面（プレゲーム）へ引き継がれます（詳細画面・AIコーチには相手は自動表示されません）。サンプル表示のまま押した場合はサンプルの相手は保存されず、保存済みの相手があればそのまま残ります。
+            カード本体を押しても選択されません（スクロール中の誤タップ防止）。各カード下部の決定ボタンを押すと、その対面が保存されて試合前画面（プレゲーム）へ引き継がれ、そのキャラの詳細ガイドが開きます。
           </p>
         </div>
 
@@ -367,19 +364,11 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
                   <button
                     type="button"
                     onClick={() => selectCandidate(advice.myChampId)}
-                    aria-label={
-                      hasChosenEnemy
-                        ? `${advice.myChampName} vs ${enemyProfile?.name || selectedEnemyId} の対面を保存してガイドを見る`
-                        : `${advice.myChampName}のガイドを見る（サンプルの相手は保存しません）`
-                    }
+                    aria-label={`${advice.myChampName} vs ${enemyProfile.name} の対面を保存してガイドを見る`}
                     className="mt-2 w-full min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
                   >
                     <span>
-                      {hasChosenEnemy
-                        ? `この対面（${advice.myChampName} vs ${enemyProfile?.name || selectedEnemyId}）を保存してガイドを見る`
-                        : savedMatchup?.enemy
-                        ? 'ガイドを見る（保存済みの相手はそのまま）'
-                        : 'ガイドを見る（相手は保存しません）'}
+                      この対面（{advice.myChampName} vs {enemyProfile.name}）を保存してガイドを見る
                     </span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   </button>
@@ -389,6 +378,7 @@ export const MatchupPicker: React.FC<MatchupPickerProps> = ({
           })}
         </div>
       </div>
+      )}
     </div>
   );
 };

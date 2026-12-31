@@ -95,8 +95,8 @@ const LANES = [
 ] as const;
 
 export default function MatchupBlueprintCard({
-  myChampion: initialMyChampion = 'JarvanIV',
-  enemyChampion: initialEnemyChampion = 'LeeSin',
+  myChampion: initialMyChampion = '',
+  enemyChampion: initialEnemyChampion = '',
   lane: initialLaneProp,
   onMyChampionChange,
   onEnemyChampionChange,
@@ -120,8 +120,6 @@ export default function MatchupBlueprintCard({
     if (up === 'BOT') return 'ADC';
     return up || 'TOP';
   };
-  // SPEC 72-78: レーン未指定時の初期値は固定値（旧 TOP）ではなく、対象チャンピオン
-  // （相手を優先、次に自分）の本職（主）レーンにする。手動変更後の挙動・保存値は変えない。
   const initialLane =
     initialLaneProp ||
     getPrimaryLaneKey(initialEnemyChampion) ||
@@ -130,18 +128,18 @@ export default function MatchupBlueprintCard({
   const [currentLane, setCurrentLane] = useState(() => normalizeBlueprintLane(initialLane));
   const [showAllWeakness, setShowAllWeakness] = useState(false);
   const [data, setData] = useState<BlueprintResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   // SPEC 67-95: 取得失敗を「データなし」と混同しないよう、失敗状態を保持してエラー帯＋再試行を出す
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [allKnowledgeCards, setAllKnowledgeCards] = useState<KnowledgeCard[]>([]);
 
   useEffect(() => {
-    if (initialMyChampion) setMyChamp(initialMyChampion);
+    setMyChamp(initialMyChampion);
   }, [initialMyChampion]);
 
   useEffect(() => {
-    if (initialEnemyChampion) setEnemyChamp(initialEnemyChampion);
+    setEnemyChamp(initialEnemyChampion);
   }, [initialEnemyChampion]);
 
   useEffect(() => {
@@ -165,8 +163,15 @@ export default function MatchupBlueprintCard({
     if (onLaneChange) onLaneChange(l);
   };
 
+  const hasBothChamps = Boolean(myChamp && enemyChamp);
+
   useEffect(() => {
-    if (!enemyChamp) return;
+    if (!myChamp || !enemyChamp) {
+      setLoading(false);
+      setData(null);
+      setFetchError(null);
+      return;
+    }
     setLoading(true);
     setFetchError(null);
     let cancelled = false;
@@ -279,12 +284,20 @@ export default function MatchupBlueprintCard({
               )}
             </div>
             <div className="flex items-center gap-2 min-w-0">
-              <img
-                src={getChampIcon(myChamp)}
-                alt={getChampionJaName(myChamp)}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-2 border-amber-500 shadow shrink-0"
-              />
-              <span className="text-sm font-black text-amber-100 truncate">{getChampionJaName(myChamp)}</span>
+              {myChamp ? (
+                <img
+                  src={getChampIcon(myChamp)}
+                  alt={getChampionJaName(myChamp)}
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-2 border-amber-500 shadow shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-2 border-dashed border-amber-500/50 bg-zinc-950 flex items-center justify-center text-xs font-black text-amber-400/70 shrink-0">
+                  ?
+                </div>
+              )}
+              <span className="text-sm font-black text-amber-100 truncate">
+                {myChamp ? getChampionJaName(myChamp) : '未選択'}
+              </span>
             </div>
             <ChampSelect
               value={myChamp}
@@ -317,12 +330,20 @@ export default function MatchupBlueprintCard({
               )}
             </div>
             <div className="flex items-center gap-2 min-w-0">
-              <img
-                src={getChampIcon(enemyChamp)}
-                alt={getChampionJaName(enemyChamp)}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-2 border-rose-500 shadow shrink-0"
-              />
-              <span className="text-sm font-black text-rose-100 truncate">{getChampionJaName(enemyChamp)}</span>
+              {enemyChamp ? (
+                <img
+                  src={getChampIcon(enemyChamp)}
+                  alt={getChampionJaName(enemyChamp)}
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border-2 border-rose-500 shadow shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-2 border-dashed border-rose-500/50 bg-zinc-950 flex items-center justify-center text-xs font-black text-rose-400/70 shrink-0">
+                  ?
+                </div>
+              )}
+              <span className="text-sm font-black text-rose-100 truncate">
+                {enemyChamp ? getChampionJaName(enemyChamp) : '未選択'}
+              </span>
             </div>
             <ChampSelect
               value={enemyChamp}
@@ -371,6 +392,18 @@ export default function MatchupBlueprintCard({
         {/* SPEC 54: 定番対面を入力欄直下へ配置 */}
         {presetsBar}
       </div>
+
+      {/* 未選択時の待機ガイド */}
+      {!hasBothChamps && (
+        <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 text-center space-y-2">
+          <p className="text-sm font-black text-zinc-100">
+            自分と相手のチャンピオンを選ぶと対策が表示されます
+          </p>
+          <p className="text-xs text-zinc-400">
+            上の欄から自キャラと相手キャラを検索して選ぶか、すぐ下の「定番対面」ボタンから選んでください。
+          </p>
+        </div>
+      )}
 
       {/* SPEC 67-95: 取得失敗のエラー帯＋再試行（本当にデータが無い場合と表示を分ける） */}
       {fetchError && !loading && (
@@ -555,22 +588,26 @@ export default function MatchupBlueprintCard({
         </div>
       )}
 
-      {/* ③ AIコーチへ質問（結論の直後） */}
-      <CoachFreeQuestionCard
-        myChampion={myChamp}
-        enemyChampion={enemyChamp}
-        lane={currentLane}
-      />
+      {/* ③ AIコーチへ質問（対面選択後） */}
+      {hasBothChamps && (
+        <CoachFreeQuestionCard
+          myChampion={myChamp}
+          enemyChampion={enemyChamp}
+          lane={currentLane}
+        />
+      )}
 
       {/* Knowledge Card 試合前30秒チェック（0件時は非表示） */}
-      <KnowledgeCardStrip
-        title="⚡ 試合前30秒チェック（Knowledge Card）"
-        cards={queryPreGameCards(allKnowledgeCards, {
-          championId: myChamp,
-          enemyChampionId: enemyChamp || null,
-        })}
-        onFeedback={handleKnowledgeFeedback}
-      />
+      {myChamp && (
+        <KnowledgeCardStrip
+          title="⚡ 試合前30秒チェック（Knowledge Card）"
+          cards={queryPreGameCards(allKnowledgeCards, {
+            championId: myChamp,
+            enemyChampionId: enemyChamp || null,
+          })}
+          onFeedback={handleKnowledgeFeedback}
+        />
+      )}
 
       {/* 対面チャンピオンスキル一覧（comaneci LoLOverlay参考） */}
       {enemyChamp && (

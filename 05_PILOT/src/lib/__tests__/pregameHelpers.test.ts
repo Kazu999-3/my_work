@@ -5,6 +5,7 @@ import {
   extractPersonalMatchupMemos,
   stripPersonalMatchupMemos,
   isMatchupErrorLine,
+  buildScanRiotIds,
   shouldRunPregamePolling,
   PREGAME_POLL_INTERVAL_MS,
   getEarlyJunglePlan,
@@ -364,4 +365,26 @@ test('shouldRunPregamePolling - obeys SPEC 35 conditions (30s interval, stop on 
     }),
     false,
   );
+
+  // メイン未設定でもサブRiot IDがあればポーリング稼働
+  assert.equal(
+    shouldRunPregamePolling({
+      riotIdLoaded: true,
+      riotId: '',
+      subRiotIds: ['SubAcc#JP1'],
+      isLiveActive: false,
+      pollingEnabled: true,
+      isTabHidden: false,
+    }),
+    true,
+  );
+});
+
+test('buildScanRiotIds - deduplicates case-insensitively and ignores invalid IDs', () => {
+  assert.deepEqual(
+    buildScanRiotIds('Main#JP1', ['Sub1#JP1', 'main#jp1', 'invalid-no-tag', '  Sub2#KR1  ', 'sub1#jp1']),
+    ['Main#JP1', 'Sub1#JP1', 'Sub2#KR1'],
+  );
+  assert.deepEqual(buildScanRiotIds('', ['SubOnly#JP1']), ['SubOnly#JP1']);
+  assert.deepEqual(buildScanRiotIds('', []), []);
 });
