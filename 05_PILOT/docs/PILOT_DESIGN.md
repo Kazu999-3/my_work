@@ -47,7 +47,7 @@ tags: [KTM, Pilot, 05_PILOT, Architecture, VOD, Coach, Overlay, Design, SSoT]
 | 項目 | 構成・バージョン | 備考 |
 | :--- | :--- | :--- |
 | **フレームワーク** | Next.js `16.4.6`（App Router / Turbopack） | `experimental.agentUpgrade: 'security'` |
-| **UI / スタイル** | React `19.2.8` / TypeScript `5` / Tailwind CSS `4` / `lucide-react` `^1.28.0` | ダークテーマ固定（`<html lang="ja" className="dark">`） |
+| **UI / スタイル** | React `19.2.8` / TypeScript `5` / Tailwind CSS `4` / `lucide-react` `^1.28.0` | **明るいライトモード基調（白カード×淡いグレー背景）**＋ヘッダーのワンタップでソフトダーク切替（`localStorage['pilot_theme']` 保存）。文字サイズは最低12px以上に底上げ。`/overlay` のみ透過ダーク固定 |
 | **データ基盤** | `@supabase/supabase-js` `^2.111.0` | サーバー側で `SUPABASE_SERVICE_ROLE_KEY` を使用 |
 | **外部API連携** | Riot Games API（Account-V1 / Match-V5 / Spectator-V5 / DataDragon）、Live Client Data API（`127.0.0.1:2999`）、Lolalytics、Gemini API、YouTube oEmbed / Data API v3 | 既存 Gemini 無料枠内での運用を前提 |
 | **テスト / 型チェック** | テスト: `npx tsx --test src/lib/__tests__/*.test.ts`<br/>型チェック: `npx tsc --noEmit` | `node:test` + `node:assert/strict` 形式（Vitest 不使用）。`package.json` に `typecheck` スクリプトは未定義のため `npx tsc --noEmit` を直接実行 |
@@ -114,20 +114,19 @@ flowchart TB
 
 `src/app/layout.tsx` および `src/components/GlobalNavbar.tsx` に基づく構成。
 
-- **日常4画面の固定ナビ（`lg` 以上は上部バー / `lg` 未満は下部ボトムバー。切替は SPEC 70追補で `md` から `lg` へ移行）**:
+- **日常4画面の固定ナビ（`lg` 以上は上部バー / `lg` 未満は下部ボトムバー。2027-01-01 オーナー利用実態に合わせて A/B/C へ再編）**:
   1. `チャンピオン辞典`（`/`、短縮名「辞典」）
-  2. `試合前の要点`（`/pregame`、短縮名「試合前」）
-  3. `試合の対策と振り返り`（`/coach`、短縮名「コーチ」。タブは「詳しい対面対策／試合後／成績の分析」）
-  4. `よく使うキャラ`（`/mypool`、短縮名「よく使う」）
-  - 各項目には補足説明（`desc`）を付け、項目名だけでは役割が分からない状態にしない（SPEC 73-3・4）。`lg〜xl未満` は短縮表記（ログインは名前のみ、取り込みは「取り込む」、「その他」の現在画面は短縮名のみ）＋余白を詰めてヘッダーを1段に収める。`lg` 未満は検索の文字ラベルを残し、状態バッジ・取り込みは「その他」ドロワー内へ移す（SPEC 70-20・追補）。
+  2. `YouTube解析`（`/admin/youtube`、短縮名「YouTube」）
+  3. `記事の承認`（`/admin/review`、短縮名「承認」）
+  4. `試合の対策と振り返り`（`/coach`、短縮名「コーチ」。タブは「詳しい対面対策／試合後／成績の分析」）
 - **「その他」メニュー（PCドロップダウン / スマホ全画面ドロワー）**:
-  - **ナレッジ ＆ 記事**: `攻略メモの保管庫`（`/library`）、`レーン別の基本`（`/lane-guides`）、`試合中の小窓`（`/overlay`）、初期設定・Riot ID設定ウィザード（`src/components/OnboardingWizardModal.tsx`。最終ステップに日常4画面の使い分け早見表、各ステップに設定内容と後からの変更場所の説明。✕で閉じた場合とスキップした場合の違いを明記し、保存失敗時はモーダル内に表示して再試行できる。SPEC 66-2、70-35・38、73-16）
-  - **運用・管理メニュー（折りたたみ）**: `記事の承認`（`/admin/review`）、`note下書き`（`/note`）、`運用の状態`（`/admin/dashboard`）、`YouTube解析`（`/admin/youtube`）、`辞典の点検`（`/admin/dict-health`）、`教本の編集`（`/admin/dict-maintenance`）。項目名は平易な言葉とし専門用語は補足説明に回す（SPEC 73-5）。「その他」では現在開いている画面が分かる表示にする（SPEC 73-11）。
+  - **試合・知識（6画面）**: `試合前の要点`（`/pregame`）、`試合中の小窓`（`/overlay`）、`よく使うキャラ`（`/mypool`）、`攻略メモの保管庫`（`/library`）、`レーン別の基本`（`/lane-guides`）、`note下書き`（`/note`）、初期設定・Riot ID設定ウィザード（`src/components/OnboardingWizardModal.tsx`）
+  - **メンテナンス（3画面・折りたたみ）**: `運用の状態`（`/admin/dashboard`）、`辞典の点検`（`/admin/dict-health`）、`教本の編集`（`/admin/dict-maintenance`）
   - ※ `/share-target` は PWA 共有・ブックマークレット起点、`/login` は未認証リダイレクト先。
-- **右端共通アクション**: 検索（`Ctrl+K` クイックジャンプ、`src/components/QuickJumpPalette.tsx`。結果の並び順を明記。SPEC 73-8）、状態バッジ（`src/components/SystemStatusBadge.tsx`。実測でない「稼働中」表示はせず「応答あり／応答なし・最終応答○分前」と判定基準〔動画解析2分以内・HUD1分以内〕を出し、記録が無ければ「応答の記録なし」、取得できていなければ「状態は確認できません」と書く。SPEC 69-225・追補）、通知ベル（`src/components/NotificationBell.tsx`。未読バッジの数え方と既読化の案内付き。SPEC 73-6）、取り込みモーダル（`src/components/KnowledgeIngestModal.tsx`。即時保存先は辞典の対面メモで、保管庫へ行くのはYouTube解析待ち経由であることを書き分ける。SPEC 73-10）。ログイン表示の意味も案内する（SPEC 73-9）。
+- **右端共通アクション**: テーマ切替（☀️ ライト / 🌙 ダーク）、検索（`Ctrl+K` クイックジャンプ）、状態バッジ、通知ベル、取り込みモーダル、プロフィール設定（コンパクト表示・冗長な「ログイン中」文言を撤去）。
 - **ナビ非表示画面**: `/overlay`（透過HUD）および `/login`（認証画面）では `src/components/GlobalNavbar.tsx` を非表示にする。
-- **共通フッター**: `src/components/SiteFooter.tsx`（SPEC 73-12で新設）。日常の4画面／学ぶ・見る／管理（運用・編集）の3グループ＋各リンクの説明文。`/overlay`・`/login`・`/share-target` では非表示。
-- **ページ案内**: `PageGuide` は画面ごとに開閉を `localStorage` で記憶する（初回展開、閉じたら次回から畳む。SPEC 66-17）。辞典一覧では目的文1行＋出典・母数・ティア対応の折りたたみ（SPEC 71-40）。
+- **共通フッター**: `src/components/SiteFooter.tsx`（1行の極薄フッターへスリム化）。`/overlay`・`/login`・`/share-target` では非表示。
+- **ページ案内 ＆ 管理ヘッダー**: `PageGuide` は既定折りたたみとし、メイン昇格した `/admin/youtube`・`/admin/review` では二重ナビ・現在地説明・長い補足・`PageGuide` を撤去してタイトル1行構成へスリム化（`/admin/youtube` のURL追加フォームはタブ直下の最上部へ移動、`/admin/review` の内訳ボード・自動承認履歴は既定折りたたみ、`/coach` はタイトル＋最小限リンク＋3タブ直結、`/` 一覧上部の `PageGuide` も撤去）。
 
 ```mermaid
 flowchart TD

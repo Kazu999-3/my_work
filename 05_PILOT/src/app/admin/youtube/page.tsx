@@ -62,12 +62,9 @@ function YoutubeAdminContent() {
   }, [searchParams]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
-      <div className="max-w-5xl mx-auto space-y-5">
-        <AdminNavHeader
-          title="YouTube動画解析"
-          subtitle="解説動画を解析待ちリストに登録すると、PCで動く解析プログラムが字幕取得→要約→攻略メモの保管庫への保存まで自動で行います。動画の入れ方は「通常解析（1本ずつ入れる）」「深掘り（教本へ直接追記）」「自動で集める（監視登録）」の3つです。"
-        />
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-6">
+      <div className="max-w-6xl mx-auto space-y-4">
+        <AdminNavHeader title="YouTube解析" />
 
         {/* 稼働状況は要約のみ先頭に置き、異常警告は常時表示する（詳細はパネル内で展開） */}
         <WorkerStatusPanel />

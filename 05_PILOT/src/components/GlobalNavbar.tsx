@@ -26,8 +26,11 @@ import {
   Settings,
   Edit3,
   UserCheck,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { usePilotProfile } from '@/lib/usePilotProfile';
+import { usePilotTheme } from '@/lib/usePilotTheme';
 import KnowledgeIngestModal from './KnowledgeIngestModal';
 import NotificationBell from './NotificationBell';
 import SystemStatusBadge from './SystemStatusBadge';
@@ -42,29 +45,29 @@ interface NavItem {
   desc?: string;
 }
 
-// SPEC 53 / 54: 日常4画面を固定ナビ（PC上部 / スマホ下部）に常時表示（名称・役割を統一）
+// A: 普段よく開く4画面を固定ナビ（PC上部 / スマホ下部）に常時表示
 const CORE_NAV_ITEMS: NavItem[] = [
-  { name: 'チャンピオン辞典', shortName: '辞典', href: '/', icon: Crown, desc: 'キャラの性能・装備・苦手な相手を調べる' },
-  { name: '試合前の要点', shortName: '試合前', href: '/pregame', icon: Zap, desc: '試合直前に30秒で要点を確認（ジャングル向け）' },
-  { name: '試合の対策と振り返り', shortName: 'コーチ', href: '/coach', icon: Bot, desc: '試合前の詳しい対策・試合後の振り返り・成績の分析' },
-  { name: 'よく使うキャラ', shortName: 'よく使う', href: '/mypool', icon: Star, desc: 'よく使うキャラ（マイプール）の苦手な相手と対策' },
+  { name: 'チャンピオン辞典', shortName: '辞典', href: '/', icon: Crown, desc: 'キャラの性能・装備・苦手な相手' },
+  { name: 'YouTube解析', shortName: 'YouTube', href: '/admin/youtube', icon: Video, desc: '動画URL投入・解析待ち管理' },
+  { name: '記事の承認', shortName: '承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析メモの確認と辞典統合' },
+  { name: 'コーチ', shortName: 'コーチ', href: '/coach', icon: Bot, desc: '対面対策・試合後振り返り・成績分析' },
 ];
 
-// SPEC 53: ライブラリ・レーンガイド・ノート・承認・管理系は「その他」配下へ集約
-// 「その他」は日常グループ（ライブラリ・実戦メモ・HUD・初期設定）と管理グループを見出しで分ける
+// B: 試合するとき・調べたいときの画面（その他 ＞ 試合・知識）
 const CONTENT_OTHER_ITEMS: NavItem[] = [
-  { name: '攻略メモの保管庫', shortName: '攻略メモ', href: '/library', icon: Library, desc: '動画・記事から集めた攻略メモを検索' },
-  { name: 'レーン別の基本', shortName: 'レーン基本', href: '/lane-guides', icon: BookOpen, desc: '担当レーンごとの基本の考え方' },
-  { name: '試合中の小窓', shortName: '小窓', href: '/overlay', icon: Gauge, desc: '試合中に画面へ重ねて出す小さな表示（HUD）の設定' },
+  { name: '試合前の要点', shortName: '試合前', href: '/pregame', icon: Zap, desc: 'ローディング30秒版（複数Riot ID自動検出）' },
+  { name: '試合中の小窓', shortName: '小窓', href: '/overlay', icon: Gauge, desc: '試合中HUDの設定' },
+  { name: 'よく使うキャラ', shortName: 'よく使う', href: '/mypool', icon: Star, desc: 'マイプールの苦手対面トップ3' },
+  { name: '攻略メモの保管庫', shortName: '保管庫', href: '/library', icon: Library, desc: '集めた動画メモ・知見の検索' },
+  { name: 'レーン別の基本', shortName: '基本', href: '/lane-guides', icon: BookOpen, desc: '担当レーンごとの基本の考え方' },
+  { name: 'note下書き', shortName: 'note', href: '/note', icon: FileText, desc: 'note記事下書きとX拡散文' },
 ];
 
+// C: メンテ・トラブル時のみ開く画面（その他 ＞ メンテナンス・折りたたみ）
 const ADMIN_OTHER_ITEMS: NavItem[] = [
-  { name: '記事の承認', shortName: '承認', href: '/admin/review', icon: ClipboardCheck, desc: '解析した攻略メモを確認して承認する' },
-  { name: 'note下書き', shortName: 'note', href: '/note', icon: FileText, desc: 'note記事の構成と下書きを作る' },
-  { name: '運用の状態', shortName: '状態', href: '/admin/dashboard', icon: LayoutDashboard, desc: '解析プログラムやBotが動いているか確認' },
-  { name: 'YouTube解析', shortName: 'YouTube', href: '/admin/youtube', icon: Video, desc: '動画の解析待ちと進み具合を確認' },
-  { name: '辞典の点検', shortName: '点検', href: '/admin/dict-health', icon: Activity, desc: '辞典の古い情報・足りない情報を点検' },
-  { name: '教本の編集', shortName: '教本', href: '/admin/dict-maintenance', icon: Edit3, desc: 'キャラごとの教本を直接書き換える' },
+  { name: '運用の状態', shortName: '状態', href: '/admin/dashboard', icon: LayoutDashboard, desc: 'ワーカー死活・失敗タスク再実行' },
+  { name: '辞典の点検', shortName: '点検', href: '/admin/dict-health', icon: Activity, desc: '173体の鮮度チェック' },
+  { name: '教本の編集', shortName: '教本', href: '/admin/dict-maintenance', icon: Edit3, desc: 'キャラ教本の手動編集' },
 ];
 
 const ALL_OTHER_ITEMS = [...CONTENT_OTHER_ITEMS, ...ADMIN_OTHER_ITEMS];
@@ -87,11 +90,12 @@ export default function GlobalNavbar() {
   // セッションに個人名は含まれないため、「誰として見ているか」はプロフィールの Riot ID で示す。
   // このナビが出る画面は proxy 通過済み（/login・/overlay では非表示）なので、非表示時はfetchを抑止して401ノイズを防ぐ。
   const { profile, loaded: profileLoaded } = usePilotProfile({ enabled: !hideNavbar });
+  const { theme, toggleTheme, mounted: themeMounted } = usePilotTheme();
   const riotId = profile.riotId;
   const riotName = riotId ? riotId.split('#')[0] : '';
   const loginStatusTitle = riotId
-    ? `合言葉でログイン中／表示プロフィール: ${riotId}（メインロール ${profile.mainRole}）。クリックで初期設定を開く`
-    : '合言葉でログイン中／表示プロフィールの Riot ID は未設定です。クリックで初期設定を開く';
+    ? `プロフィール: ${riotId}（${profile.mainRole}）— クリックで設定`
+    : 'Riot ID未設定 — クリックで初期設定を開く';
 
   const activeOtherItem = ALL_OTHER_ITEMS.find((it) => isPathActive(pathname, it.href));
   const isAdminPath = ADMIN_OTHER_ITEMS.some((it) => isPathActive(pathname, it.href));
@@ -194,28 +198,10 @@ export default function GlobalNavbar() {
               </button>
 
               {isOtherDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-zinc-900/95 border border-zinc-800 p-2 shadow-2xl backdrop-blur-xl z-50 space-y-2">
-                  {/* ログイン状態（合言葉セッション＋表示プロフィール） */}
-                  <div className="px-2.5 py-1.5 rounded-xl bg-zinc-950/70 border border-zinc-800 text-[11px]">
-                    <span className="flex items-center gap-1.5 font-bold text-emerald-300">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                      ログイン中
-                      <span className="text-zinc-500 font-normal">（合言葉セッション）</span>
-                    </span>
-                    <span className="block mt-0.5 text-zinc-400 truncate" title={loginStatusTitle}>
-                      {profileLoaded
-                        ? riotId
-                          ? `表示プロフィール: ${riotId}（${profile.mainRole}）`
-                          : '表示プロフィール: Riot ID 未設定'
-                        : '表示プロフィールを確認中…'}
-                    </span>
-                    <span className="block mt-1 text-[10px] leading-relaxed text-zinc-500">
-                      緑の丸は合言葉でログイン中という意味です。Riot IDはログイン名ではなく、成績やよく使うキャラを表示するためのプロフィールで、下の初期設定から変えられます。
-                    </span>
-                  </div>
-                  <div className="rounded-xl border-l-2 border-amber-500/60 pl-1">
-                    <div className="px-2.5 py-1 text-[10px] font-extrabold text-amber-400/90 tracking-wider">
-                      日常
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-zinc-900 border border-zinc-800 p-2 shadow-2xl z-50 space-y-2">
+                  <div className="rounded-xl border-l-2 border-amber-500/70 pl-1">
+                    <div className="px-2.5 py-1 text-xs font-extrabold text-amber-400 tracking-wider">
+                      試合・知識
                     </div>
                     <div className="space-y-0.5 mt-0.5">
                       {CONTENT_OTHER_ITEMS.map((item) => {
@@ -229,20 +215,20 @@ export default function GlobalNavbar() {
                             aria-current={isActive ? 'page' : undefined}
                             className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors ${
                               isActive
-                                ? 'bg-amber-500 text-zinc-950 font-black'
+                                ? 'bg-amber-500 text-white font-black'
                                 : 'text-zinc-200 hover:text-white hover:bg-zinc-800/80'
                             }`}
                           >
-                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-zinc-950' : 'text-amber-400/80'}`} />
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-amber-500'}`} />
                             <div className="min-w-0">
                               <div className="font-bold leading-tight flex items-center gap-1.5">
                                 <span className="truncate">{item.name}</span>
                                 {isActive && (
-                                  <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>
+                                  <span className="shrink-0 px-1.5 py-px rounded bg-black/15 text-xs font-black">現在</span>
                                 )}
                               </div>
                               {item.desc && (
-                                <div className={`text-[10px] truncate ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>
+                                <div className={`text-xs truncate ${isActive ? 'opacity-90' : 'text-zinc-400'}`}>
                                   {item.desc}
                                 </div>
                               )}
@@ -257,20 +243,20 @@ export default function GlobalNavbar() {
                         setIsOtherDropdownOpen(false);
                         setIsOnboardingOpen(true);
                       }}
-                      className="w-full mt-1 flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-amber-300 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
+                      className="w-full mt-1 flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-amber-400 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
                     >
-                      <Settings className="w-4 h-4 shrink-0 text-amber-400" />
+                      <Settings className="w-4 h-4 shrink-0 text-amber-500" />
                       <div className="min-w-0">
                         <div className="font-bold leading-tight">初期設定・Riot ID設定</div>
-                        <div className="text-[10px] text-zinc-400 truncate">1分の初期設定・担当レーン・よく使うキャラの変更</div>
+                        <div className="text-xs text-zinc-400 truncate">担当レーン・Riot IDの変更</div>
                       </div>
                     </button>
                   </div>
 
-                  <details className="border-t border-zinc-800 pt-2 group rounded-xl border-l-2 border-l-zinc-600 pl-1" open={isAdminPath}>
-                    <summary className="px-2.5 py-1 text-[10px] font-extrabold text-zinc-400 tracking-wider cursor-pointer list-none flex items-center justify-between hover:text-zinc-200">
-                      <span>🔧 管理（運用・編集）</span>
-                      <ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180" />
+                  <details className="border-t border-zinc-800 pt-2 group rounded-xl border-l-2 border-l-zinc-500 pl-1" open={isAdminPath}>
+                    <summary className="px-2.5 py-1 text-xs font-extrabold text-zinc-400 tracking-wider cursor-pointer list-none flex items-center justify-between hover:text-zinc-200">
+                      <span>🔧 メンテナンス</span>
+                      <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="space-y-0.5 mt-1">
                       {ADMIN_OTHER_ITEMS.map((item) => {
@@ -284,20 +270,20 @@ export default function GlobalNavbar() {
                             aria-current={isActive ? 'page' : undefined}
                             className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors ${
                               isActive
-                                ? 'bg-amber-500 text-zinc-950 font-black'
+                                ? 'bg-amber-500 text-white font-black'
                                 : 'text-zinc-200 hover:text-white hover:bg-zinc-800/80'
                             }`}
                           >
-                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-zinc-950' : 'text-zinc-400'}`} />
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-zinc-400'}`} />
                             <div className="min-w-0">
                               <div className="font-bold leading-tight flex items-center gap-1.5">
                                 <span className="truncate">{item.name}</span>
                                 {isActive && (
-                                  <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>
+                                  <span className="shrink-0 px-1.5 py-px rounded bg-black/15 text-xs font-black">現在</span>
                                 )}
                               </div>
                               {item.desc && (
-                                <div className={`text-[10px] truncate ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>
+                                <div className={`text-xs truncate ${isActive ? 'opacity-90' : 'text-zinc-400'}`}>
                                   {item.desc}
                                 </div>
                               )}
@@ -312,35 +298,39 @@ export default function GlobalNavbar() {
             </div>
           </nav>
 
-          {/* 右端アクション（ログイン状態 ＋ 検索 ＋ システム稼働バッジ ＋ 通知ベル ＋ 戦術取込） */}
-          {/* SPEC 70-20/§5: lg未満では稼働バッジ・取り込みを「その他」ドロワーへ移し、
-              検索の文字ラベルは残したままヘッダーを1段に収める。lg〜xl未満は短縮表記、xl以上は従来どおり */}
+          {/* 右端アクション（テーマ切替 ＋ 検索 ＋ 稼働バッジ ＋ 通知ベル ＋ 取り込み ＋ プロフィール） */}
           <div className="flex flex-wrap lg:flex-nowrap lg:shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:gap-1.5 xl:gap-2 min-w-0 max-w-full ml-auto">
-            {/* ログイン状態: 緑ドット＋Riot ID。クリックで初期設定（プロフィール変更） */}
+            {/* ライト／ダーク テーマ切替 */}
             <button
               type="button"
-              onClick={() => setIsOnboardingOpen(true)}
-              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/40 text-emerald-200 text-xs font-bold border border-emerald-500/40 cursor-pointer transition whitespace-nowrap"
-              title={loginStatusTitle}
-              aria-label={loginStatusTitle}
+              onClick={toggleTheme}
+              aria-label={themeMounted && theme === 'dark' ? '明るいライトモードに切り替え' : '落ち着いたダークモードに切り替え'}
+              title={themeMounted && theme === 'dark' ? 'ライトモードへ切替' : 'ダークモードへ切替'}
+              className="flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-              <UserCheck className="hidden sm:block w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xl:inline">ログイン中</span>
-              <span className="max-w-[56px] sm:max-w-[72px] xl:max-w-[110px] truncate text-emerald-100">
-                {profileLoaded ? (riotId ? <><span className="xl:hidden">{riotName}</span><span className="hidden xl:inline">{riotId}</span></> : 'Riot ID未設定') : '確認中…'}
-              </span>
+              {themeMounted && theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="hidden xl:inline">ライト</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <span className="hidden xl:inline">ダーク</span>
+                </>
+              )}
             </button>
+
             <button
               type="button"
               onClick={() => setIsQuickJumpOpen(true)}
-              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
+              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
               title="チャンピオン・対面へ0msジャンプ (Ctrl+K)"
               aria-label="検索（チャンピオン・対面へジャンプ）"
             >
-              <Search className="w-3.5 h-3.5 text-amber-400" />
+              <Search className="w-3.5 h-3.5 text-amber-500" />
               <span>検索</span>
-              <span className="hidden xl:inline text-[11px] text-zinc-400 font-mono">Ctrl+K</span>
+              <span className="hidden xl:inline text-xs text-zinc-400 font-mono">Ctrl+K</span>
             </button>
             {/* 稼働バッジはlg未満では「その他」ドロワー内に出す */}
             <div className="hidden lg:block">
@@ -351,13 +341,25 @@ export default function GlobalNavbar() {
             <button
               type="button"
               onClick={() => setIsIngestModalOpen(true)}
-              className="hidden lg:flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
-              title="取り込み画面を開く：URL・メモ・DiscordログをAIで整理し、確認後に辞典の対面メモへ保存します。YouTube動画は解析待ちリストにも登録できます"
-              aria-label="記事・動画を取り込む（取り込み画面を開く）"
+              className="hidden lg:flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-bold transition border border-amber-500/40 cursor-pointer whitespace-nowrap"
+              title="記事・メモ・動画URLを取り込む"
+              aria-label="記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">記事・動画を取り込む</span>
-              <span className="xl:hidden">取り込む</span>
+              <span className="hidden xl:inline">取り込む</span>
+            </button>
+            {/* コンパクトなプロフィールボタン（冗長な「ログイン中」文字を撤去） */}
+            <button
+              type="button"
+              onClick={() => setIsOnboardingOpen(true)}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-800 cursor-pointer transition whitespace-nowrap"
+              title={loginStatusTitle}
+              aria-label={loginStatusTitle}
+            >
+              <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <span className="hidden sm:inline max-w-[84px] truncate">
+                {profileLoaded ? (riotId ? riotName : '設定') : '…'}
+              </span>
             </button>
           </div>
         </div>
@@ -379,28 +381,9 @@ export default function GlobalNavbar() {
             </button>
           </div>
 
-          {/* ログイン状態（合言葉セッション＋表示プロフィール） */}
-          <div className="px-3 py-2.5 rounded-2xl bg-zinc-900/80 border border-emerald-500/30 text-xs">
-            <span className="flex items-center gap-1.5 font-bold text-emerald-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-              ログイン中
-              <span className="text-zinc-500 font-normal">（合言葉セッション）</span>
-            </span>
-            <span className="block mt-0.5 text-zinc-400">
-              {profileLoaded
-                ? riotId
-                  ? `表示プロフィール: ${riotId}（メインロール ${profile.mainRole}）`
-                  : '表示プロフィール: Riot ID 未設定（下の初期設定から登録）'
-                : '表示プロフィールを確認中…'}
-            </span>
-            <span className="block mt-1 text-[10px] leading-relaxed text-zinc-500">
-              緑の丸は合言葉でログイン中という意味です。Riot IDはログイン名ではなく表示用プロフィールで、下の初期設定から変えられます。
-            </span>
-          </div>
-
-          {/* SPEC 70-20: スマホ幅でヘッダーから移した稼働状態と取り込み */}
+          {/* 稼働状態・取り込み */}
           <div className="space-y-2">
-            <div className="text-[11px] font-extrabold text-zinc-400 px-2 tracking-wider">稼働状態と取り込み</div>
+            <div className="text-xs font-extrabold text-zinc-400 px-2 tracking-wider">稼働状態と取り込み</div>
             <SystemStatusBadge showLabels />
             <button
               type="button"
@@ -408,59 +391,21 @@ export default function GlobalNavbar() {
                 setIsOtherDrawerOpen(false);
                 setIsIngestModalOpen(true);
               }}
-              className="w-full flex items-center justify-between p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 cursor-pointer"
+              className="w-full flex items-center justify-between p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Plus className="w-4 h-4 shrink-0" />
                 <div className="text-left min-w-0">
                   <div className="text-xs font-bold">記事・動画を取り込む</div>
-                  <div className="text-[10px] text-zinc-400">URL・メモ・DiscordログをAIで整理し、確認後に辞典の対面メモへ保存（動画は解析待ち登録も可）</div>
+                  <div className="text-xs text-zinc-400">URL・メモをAI整理して保存</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
             </button>
           </div>
 
-          {/* SPEC 73-3/4: 下部ナビの短い名前だけでは役割が分からないため、ドロワーで日常4画面の説明を見せる */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-2">
-            <div className="text-[11px] font-extrabold text-zinc-300 px-2 mb-2 tracking-wider">日常の4画面（下のボタン）</div>
-            <div className="space-y-1.5">
-              {CORE_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isActive = isPathActive(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setIsOtherDrawerOpen(false)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center justify-between p-3 rounded-2xl transition-all ${
-                      isActive
-                        ? 'bg-amber-500 text-zinc-950 font-black'
-                        : 'bg-zinc-900/80 border border-zinc-800 text-zinc-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold flex items-center gap-1.5">
-                          <span className="truncate">{item.name}</span>
-                          {isActive && <span className="shrink-0 px-1 py-px rounded bg-zinc-950/20 text-[9px] font-black">現在</span>}
-                        </div>
-                        {item.desc && (
-                          <div className={`text-[10px] ${isActive ? 'text-zinc-800' : 'text-zinc-400'}`}>{item.desc}</div>
-                        )}
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border-l-2 border-amber-500/60 pl-2">
-            <div className="text-[11px] font-extrabold text-amber-400/90 px-2 mb-2 tracking-wider">日常</div>
+          <div className="rounded-2xl border-l-2 border-amber-500/70 pl-2">
+            <div className="text-xs font-extrabold text-amber-400 px-2 mb-2 tracking-wider">試合・知識</div>
             <div className="space-y-1.5">
               {CONTENT_OTHER_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -514,9 +459,9 @@ export default function GlobalNavbar() {
             </button>
           </div>
 
-          <details open={isAdminPath} className="group rounded-2xl border-l-2 border-zinc-600 pl-2">
-            <summary className="text-[11px] font-extrabold text-zinc-400 px-2 mb-2 cursor-pointer list-none flex items-center justify-between tracking-wider">
-              <span>🔧 管理（運用・編集）</span>
+          <details open={isAdminPath} className="group rounded-2xl border-l-2 border-zinc-500 pl-2">
+            <summary className="text-xs font-extrabold text-zinc-400 px-2 mb-2 cursor-pointer list-none flex items-center justify-between tracking-wider">
+              <span>🔧 メンテナンス</span>
               <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
             </summary>
             <div className="space-y-1.5">

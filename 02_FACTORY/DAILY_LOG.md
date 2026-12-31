@@ -3,6 +3,32 @@
 
 ## 📅 2027-01-01（金）
 
+### 🎨 【05_PILOT UI/UX全面刷新】ライトモード基調＋切替スイッチ・文字サイズ底上げ・A/B/Cナビ再編・よく使う4画面の引き算＆移動
+
+- **背景**: オーナーの実利用実態（「暗くて見にくい」「動画解析・記事承認・辞典・コーチを普段一番使う」「不要な説明文や二重ナビで画面上部が潰れている」）に合わせて、デザイン基盤・ナビ構成・主要4画面のレイアウトを抜本的に整理した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): ライトモード基調＋ソフトダーク切替仕様、文字12px以上底上げ、A/B/Cナビ再編、各画面引き算ルールを先行反映。
+  2. [`05_PILOT/src/lib/usePilotTheme.ts`](file:///d:/my_work/05_PILOT/src/lib/usePilotTheme.ts)（新設）＆ [`pilotTheme.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/pilotTheme.test.ts)（新設）: `localStorage['pilot_theme']` 保存・タブ間同期・`/overlay` 分離保護付きテーマフックと単体テスト。
+  3. [`05_PILOT/src/app/layout.tsx`](file:///d:/my_work/05_PILOT/src/app/layout.tsx)、[`globals.css`](file:///d:/my_work/05_PILOT/src/app/globals.css)、[`overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): 明るいライトモード基調（白カード×`#f4f6f9`背景×濃色文字）とソフトダーク切替（`#111827`）、初回ちらつき防止スクリプト、ソリッドボタン・白背景文字コントラスト保護、文字サイズ底上げ（`9〜10px`→`12px` / `11px`→`13px`）、`/overlay` の透過ダーク固定ガードを実装。
+  4. [`05_PILOT/src/components/GlobalNavbar.tsx`](file:///d:/my_work/05_PILOT/src/components/GlobalNavbar.tsx)、[`SiteFooter.tsx`](file:///d:/my_work/05_PILOT/src/components/SiteFooter.tsx)、[`PageGuide.tsx`](file:///d:/my_work/05_PILOT/src/components/PageGuide.tsx)、[`AdminNavHeader.tsx`](file:///d:/my_work/05_PILOT/src/components/AdminNavHeader.tsx):
+     - A（上段4つ）: 辞典・YouTube解析・記事の承認・コーチ ／ B（その他＞試合・知識 6画面） ／ C（その他＞メンテナンス 3画面・折りたたみ）。
+     - ヘッダーへ ☀️/🌙 テーマ切替を追加し、冗長な「ログイン中」文字・説明ボックスを撤去。
+     - フッターを極薄1行化、`PageGuide` を既定折りたたみ化。メイン昇格した `/admin/youtube`・`/admin/review` の二重ナビ・長い説明文・`PageGuide` を撤去してタイトル1行化。
+  5. [`05_PILOT/src/app/admin/youtube/page.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/youtube/page.tsx)＆[`QueueTab.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/youtube/QueueTab.tsx): URL追加フォームを一覧底からタブ直下（最上部）へ移動。
+  6. [`05_PILOT/src/app/admin/review/page.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/page.tsx): 内訳ボード・最近の自動承認履歴を既定1行折りたたみにしてファーストビューに記事カードを表示。
+  7. [`05_PILOT/src/app/coach/page.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/page.tsx): 上部の説明文・無料表記・`PageGuide`・重複リンクを引き算し、タイトル＋試合前リンク1つ＋3タブへ整理。
+  8. [`05_PILOT/src/app/page.tsx`](file:///d:/my_work/05_PILOT/src/app/page.tsx)＆[`ChampionListView.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/ChampionListView.tsx): 一覧上部の `PageGuide` 撤去、ハードコード暗色背景統一、カード間隔・余白を拡大。
+- **検証結果**:
+  - `npx tsc --noEmit`: **0エラー**
+  - `npm test`: **441 / 441 パス（fail 0）**
+  - `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB）
+  - ブラウザ自動検証は Chrome DevTools リモートデバッグ接続が2回タイムアウトしたため未完了（ユーザー承認により先に本番反映して目視確認する方針）。
+- **再利用可能な3行ナレッジ**:
+  1. Tailwind v4 の `--color-zinc-*` / `--color-amber-*` 等を `html:not(.dark)` スコープで再定義し、`/overlay` に `data-overlay-page="true"` ガードを敷くことで、数百ファイルの個別クラス書き換えなしに全画面ライト基調化と透過HUD保護を両立できる。
+  2. ライトモード化時は「通常面の `.text-white` 濃色化」と「ソリッド濃色ボタン（`.bg-amber-500` 等）配下の `.text-white` / `.text-zinc-950` 純白固定」を対で定義するのが必須。
+  3. 毎日開く画面（YouTube解析・記事承認）を上段ナビへ昇格した際は、既存の管理用2段目ナビや長い説明・`PageGuide` を同時に削るとファーストビューの密度と操作速度が劇的に改善する。
+- `[要検証]`: Vercel本番反映後、PC・スマホ（390px）の両方でライトモード／ソフトダークモードのコントラスト（白地白文字・バッジ視認性）、ヘッダーの1段収まり、`/overlay` の透過ダーク維持を目視確認し、違和感があれば即調整する。
+
 ### 🧹 【05_PILOT 初期サンプル撤去（3画面）＆ `/pregame` Riot ID 複数登録・自動スキャン対応】
 
 - **背景**: `/pregame`（試合前の要点）の初期サンプル（`JarvanIV vs LeeSin`・サンプルレーン顔ぶれ）や他画面の勝手な見本表示を廃止したいという要望、および複数アカウント（メイン＋サブ垢）を登録してライブ試合を自動検出したい要望に対応。

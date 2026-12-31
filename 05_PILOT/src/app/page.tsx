@@ -163,10 +163,10 @@ function PilotApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#101012] text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
       {/* 👑 詳細表示時の戻るサブバー */}
       {selectedDetail && (
-        <div className="bg-[#16161a] border-b border-zinc-800/80 px-4 py-2">
+        <div className="bg-zinc-900 border-b border-zinc-800 px-4 py-2">
           <div className="max-w-7xl mx-auto flex items-center justify-between">
             <button
               onClick={clearSelection}
@@ -282,27 +282,7 @@ function PilotApp() {
           /* =========================================================
              👑 チャンピオン一覧 (エイリアス検索・お気に入り対応)
              ========================================================= */
-          <>
-          {/* SPEC 71-40: 一覧上部の積み重なり整理のため初回も畳んで出し、目的文だけ常時見せる
-              （開閉を記憶済みの場合はその状態が優先される）。 */}
-          <PageGuide
-            className="mb-3"
-            collapsible
-            purpose="キャラの性能・装備（ビルド）・苦手な相手・立ち回りを調べる画面です。キャラを選ぶと詳しいページが開きます。"
-            items={[
-              { label: '検索と絞り込み', desc: '名前・担当レーン・お気に入りで探します' },
-              { label: 'キャラの一覧', desc: '押すと性能と対策の詳細が開きます' },
-              { label: '詳細の4つの切り替え', desc: '装備／対面／実戦メモ／攻略メモ' },
-            ]}
-            terms={[
-              { term: 'ビルド', meaning: '買うアイテムの組み合わせと順番' },
-              { term: '対面', meaning: '同じレーンで向かい合う相手キャラ' },
-              { term: 'パワースパイク', meaning: 'レベルやアイテムで急に強くなる時期' },
-              { term: 'ルーン', meaning: '試合前に選ぶ小さな強化の組み合わせ' },
-            ]}
-          />
           <ChampionListView search={search} setSearch={setSearch} roleFilter={roleFilter} setRoleFilter={setRoleFilter} showFavoritesOnly={showFavoritesOnly} setShowFavoritesOnly={setShowFavoritesOnly} favorites={favorites} champSort={champSort} setChampSort={setChampSort} showMatchupPicker={showMatchupPicker} setShowMatchupPicker={setShowMatchupPicker} setIsLaneModalOpen={setIsLaneModalOpen} setFocusedLaneChampId={setFocusedLaneChampId} laneMeta={laneMeta} toggleFavorite={toggleFavorite} filteredChampions={filteredChampions} selectChampion={selectChampion} />
-          </>
         )}
       </main>
 
@@ -366,7 +346,7 @@ function PilotApp() {
 export default function Page() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#101012] flex items-center justify-center text-amber-400">
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-amber-500">
         <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
       </div>
     }>

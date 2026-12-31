@@ -24,12 +24,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#101012',
+  themeColor: '#f4f6f9',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var p=location.pathname||'';var r=document.documentElement;if(p==='/overlay'||p.indexOf('/overlay/')===0){r.setAttribute('data-overlay-page','true');r.classList.add('dark');return;}var t=localStorage.getItem('pilot_theme');r.setAttribute('data-theme',t==='dark'?'dark':'light');if(t==='dark'){r.classList.add('dark');}else{r.classList.remove('dark');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -37,8 +39,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ja" className="dark">
-      <body className="min-h-screen bg-[#0a0d14] text-zinc-100 antialiased selection:bg-amber-500/30 flex flex-col pb-16 lg:pb-0">
+    <html lang="ja" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-amber-500/25 flex flex-col pb-16 lg:pb-0">
         <GlobalNavbar />
         <div className="flex-1">
           {children}

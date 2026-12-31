@@ -218,6 +218,27 @@ export default function OverlayPage() {
   const [pinnedMissionCard, setPinnedMissionCard] = useState<{ actionTrigger: string } | null>(null);
   const missionFetchedForRef = useRef<string | null>(null);
 
+  // /overlay は常に透過ダーク表示へ分離固定し、アンマウント時にユーザー設定テーマを復元する
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.setAttribute('data-overlay-page', 'true');
+    root.classList.add('dark');
+    return () => {
+      root.removeAttribute('data-overlay-page');
+      try {
+        const saved = localStorage.getItem('pilot_theme');
+        if (saved === 'dark') {
+          root.classList.add('dark');
+        } else {
+          root.classList.remove('dark');
+        }
+      } catch {
+        root.classList.remove('dark');
+      }
+    };
+  }, []);
+
   // 次戦ルールをローカル＆クラウド(ktm_settings)から同期
   useEffect(() => {
     if (typeof window !== 'undefined') {

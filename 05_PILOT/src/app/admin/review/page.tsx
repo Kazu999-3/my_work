@@ -1098,16 +1098,15 @@ export default function ReviewPage() {
   }, [items, focusedIndex, previewModalItem, decomposeModalItem, reanalyzeItems, compareItem, edits]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
-      <div className="max-w-5xl mx-auto space-y-5">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-6">
+      <div className="max-w-6xl mx-auto space-y-4">
         <AdminNavHeader
-          title="攻略メモの確認と取り込み"
-          subtitle="YouTube解析で作られた攻略メモを確認し、承認したものを辞典とレーン別の基本へ取り込みます。"
+          title="記事の承認"
           action={
             <Link
               href="/lane-guides"
               target="_blank"
-              className="text-sm text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 min-h-[44px]"
+              className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 min-h-[40px]"
             >
               <Compass className="w-3.5 h-3.5" />
               <span>レーン別の基本 ↗</span>
@@ -1167,34 +1166,51 @@ export default function ReviewPage() {
           </div>
         )}
 
-        {/* 内訳・優先順位は常時表示し、どこから何件残っているかを見て1件ずつ判断できるようにする */}
-        <ReviewBacklogSummary
-          summary={backlogSummary || summarizeReviewBacklog(items)}
-          activeSearchQuery={searchQuery}
-          onSelectChampionFilter={(term) => setSearchQuery(term)}
-          groupByChampion={groupByChampion}
-          setGroupByChampion={setGroupByChampion}
-          activeQuality={quality}
-          onSelectQuality={setQuality}
-          sortLabel={
-            ({
-              priority: '優先度順（承認候補・鮮度・古さ）',
-              facts_desc: '事実・知見数順',
-              created_asc: '登録古い順',
-              created_desc: '登録新しい順',
-              channel_asc: 'チャンネル順',
-              volume_desc: 'ボリューム順',
-              title_asc: 'タイトル順',
-            } as Record<string, string>)[sort] || sort
-          }
-        />
+        {/* 内訳ボード ＆ 最近の自動承認履歴（ファーストビューに記事カードを出すため既定1行折りたたみ） */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <details className="rounded-2xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5">
+            <summary className="cursor-pointer text-xs font-bold text-zinc-200 flex items-center justify-between gap-2 select-none">
+              <span>📊 未承認の内訳・優先順位（全 {totalAll} 件）</span>
+              <span className="text-xs text-zinc-400 font-normal">開く</span>
+            </summary>
+            <div className="pt-3">
+              <ReviewBacklogSummary
+                summary={backlogSummary || summarizeReviewBacklog(items)}
+                activeSearchQuery={searchQuery}
+                onSelectChampionFilter={(term) => setSearchQuery(term)}
+                groupByChampion={groupByChampion}
+                setGroupByChampion={setGroupByChampion}
+                activeQuality={quality}
+                onSelectQuality={setQuality}
+                sortLabel={
+                  ({
+                    priority: '優先度順（承認候補・鮮度・古さ）',
+                    facts_desc: '事実・知見数順',
+                    created_asc: '登録古い順',
+                    created_desc: '登録新しい順',
+                    channel_asc: 'チャンネル順',
+                    volume_desc: 'ボリューム順',
+                    title_asc: 'タイトル順',
+                  } as Record<string, string>)[sort] || sort
+                }
+              />
+            </div>
+          </details>
 
-        {/* 🤖 最近の自動承認履歴（おかしな統合を1クリックで取り消す） */}
-        <RecentAutoApprovedPanel
-          refreshSignal={recentAutoRefresh}
-          onRolledBack={() => load({ silent: true, bypassCache: true })}
-          onNotify={showMessage}
-        />
+          <details className="rounded-2xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5">
+            <summary className="cursor-pointer text-xs font-bold text-zinc-200 flex items-center justify-between gap-2 select-none">
+              <span>🤖 最近の自動承認履歴（取り消し確認）</span>
+              <span className="text-xs text-zinc-400 font-normal">開く</span>
+            </summary>
+            <div className="pt-3">
+              <RecentAutoApprovedPanel
+                refreshSignal={recentAutoRefresh}
+                onRolledBack={() => load({ silent: true, bypassCache: true })}
+                onNotify={showMessage}
+              />
+            </div>
+          </details>
+        </div>
 
         <ReviewControlBar
           type={type} setType={setType} channel={channel} setChannel={setChannel} channels={channels}

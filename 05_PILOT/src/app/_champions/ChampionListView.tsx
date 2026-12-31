@@ -62,7 +62,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
             {/* 一覧ヘッダー（SPEC 71-40: 説明文は上のページ案内に一本化し、ここは見出しと
                 パッチ表示だけにする。ティア対応・鮮度注記は下の出典折りたたみへ集約） */}
             <div className="px-1 flex flex-wrap items-center justify-between gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-white">👑 チャンピオン辞典</h1>
+              <h1 className="text-lg sm:text-xl font-black text-zinc-100">👑 チャンピオン辞典</h1>
               {laneMeta?.patch && (
                 <span className="text-[11px] font-mono font-bold text-amber-300 bg-zinc-900/80 border border-zinc-800 rounded-xl px-2.5 py-1">
                   {/^\d+$/.test(String(laneMeta.patch).trim())
@@ -265,7 +265,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                 </button>
               </div>
             ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
               {filteredChampions.map((c) => {
                 const isFav = favorites.includes(c.id);
                 const cardRole = roleFilter !== "ALL" ? (roleFilter === "BOT" ? "ADC" : roleFilter) : (c.roles[0] === "BOT" ? "ADC" : c.roles[0] || "TOP");
@@ -291,7 +291,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   <div
                     key={c.id}
                     onClick={() => selectChampion(c.id)}
-                    className="group relative rounded-xl bg-zinc-900 border border-zinc-800/80 hover:border-amber-500/50 p-2 transition cursor-pointer hover:shadow-md hover:bg-zinc-850"
+                    className="group relative rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-500/60 p-2.5 transition cursor-pointer hover:shadow-md"
                   >
                     {/* SPEC 72-66: 上段=アイコン＋名前（英語名は薄字で添える）＋★、
                         下段=統計／レーン札／🤖 の2段構成にして、情報は落とさず密度を下げる。

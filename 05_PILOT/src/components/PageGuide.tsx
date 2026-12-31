@@ -79,15 +79,14 @@ export default function PageGuide({ purpose, items, terms, collapsible, classNam
     try {
       saved = window.localStorage.getItem(storageKey);
     } catch {
-      // localStorage が使えない環境では初回表示の扱いにする
+      // localStorage が使えない環境では既定（折りたたみ）にする
     }
     if (saved === 'open') setOpen(true);
-    else if (saved === 'closed') setOpen(false);
-    else setOpen(!collapsible);
+    else setOpen(false);
   }, [storageKey, collapsible]);
 
   const toggle = () => {
-    const next = !(open ?? !collapsible);
+    const next = !(open ?? false);
     setOpen(next);
     try {
       window.localStorage.setItem(storageKey, next ? 'open' : 'closed');
