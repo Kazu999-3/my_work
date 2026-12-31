@@ -597,7 +597,16 @@ def build_write_prompt(title, channel, extraction, transcript="", is_short=False
 
 def _is_quota_error(err):
     s = str(err)
-    return "429" in s or "RESOURCE_EXHAUSTED" in s or "quota" in s.lower()
+    sl = s.lower()
+    return (
+        "429" in s
+        or "503" in s
+        or "RESOURCE_EXHAUSTED" in s
+        or "UNAVAILABLE" in s
+        or "quota" in sl
+        or "high demand" in sl
+        or "overloaded" in sl
+    )
 
 
 def safe_json_loads(text):
@@ -632,14 +641,33 @@ def safe_json_loads(text):
     return json.loads(target, strict=False)
 
 
-def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, retries=3, log_prefix="gemini"):
-    """Gemini（REST）を呼んで JSON を返す。クォータポーズ中または 429 が続いたら GeminiQuotaError。"""
-    paused_until = _get_quota_paused_until()
-    if paused_until is not None:
-        resume_str = time.strftime("%H:%M", time.localtime(paused_until))
-        raise GeminiQuotaError(
-            f"Gemini クォータ一時停止中（{resume_str} まで）のため呼び出しを見送りました"
-        )
+def is_daily_quota_error(err_or_msg):
+    """日次クォータ上限（PerDay / 60秒超の retryDelay）かを判定する純粋関数。"""
+    s = str(err_or_msg or "").lower()
+    if any(k in s for k in ("generaterequestsperday", "per day", "perday", "requests per day")):
+        return True
+    m = re.search(r"retrydelay['\"]?\s*[:=]\s*['\"]?(\d+(?:\.\d+)?)s", s)
+    if m:
+        try:
+            if float(m.group(1)) > 60:
+                return True
+        except ValueError:
+            pass
+    return False
+
+
+GEMINI_HTTP_TIMEOUT_SEC = int(os.environ.get("GEMINI_HTTP_TIMEOUT_SEC", "90"))
+
+
+def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, retries=3, log_prefix="gemini", ignore_quota_pause=False):
+    """Gemini（REST）を呼んで JSON を返す。日次429は再試行せず即座に GeminiQuotaError を送出する。"""
+    if not ignore_quota_pause:
+        paused_until = _get_quota_paused_until()
+        if paused_until is not None:
+            resume_str = time.strftime("%H:%M", time.localtime(paused_until))
+            raise GeminiQuotaError(
+                f"Gemini クォータ一時停止中（{resume_str} まで）のため呼び出しを見送りました"
+            )
 
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -656,7 +684,7 @@ def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, r
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}",
                 data=json.dumps(body).encode(), method="POST")
             req.add_header("Content-Type", "application/json")
-            with urllib.request.urlopen(req, timeout=240) as r:
+            with urllib.request.urlopen(req, timeout=GEMINI_HTTP_TIMEOUT_SEC) as r:
                 res = json.loads(r.read().decode())
             # 返事は複数の part に分かれることがある。最初の part だけだと途中で切れるため、考え中のメモ以外をつなげる（2026-10-20）
             text = "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"] if not p.get("thought")).strip()
@@ -671,14 +699,17 @@ def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, r
             except Exception:
                 pass
             if err.code == 429:
+                if is_daily_quota_error(detail):
+                    raise GeminiQuotaError(f"Gemini 日次クォータ上限 ({model}): {detail}") from err
                 if attempt >= 1:
-                    _set_quota_pause(f"Gemini 429 レート制限: {detail}")
-                    raise GeminiQuotaError(f"Gemini 429 レート制限: {detail}") from err
+                    raise GeminiQuotaError(f"Gemini 429 レート制限 ({model}): {detail}") from err
                 wait = 5
                 print(f"[{log_prefix}] 429 レート制限。{wait}秒待って再試行 ({attempt + 1}/{retries})")
                 time.sleep(wait)
                 continue
             if err.code in (500, 502, 503, 504):
+                if err.code == 503 and attempt >= 1:
+                    raise GeminiQuotaError(f"Gemini 503 一時過負荷 ({model}): {detail}") from err
                 wait = 5 * (attempt + 1)
                 print(f"[{log_prefix}] Google側一時エラー {err.code} ({detail[:60]})。{wait}秒待って再試行 ({attempt + 1}/{retries})")
                 time.sleep(wait)
@@ -689,6 +720,9 @@ def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, r
             time.sleep(3)
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as err:
             last_err = err
+            if isinstance(err, TimeoutError) or "timed out" in str(err).lower():
+                if attempt >= 1:
+                    raise GeminiQuotaError(f"Gemini 応答タイムアウト ({model}): {err}") from err
             wait = 4 * (attempt + 1)
             print(f"[{log_prefix}] 通信一時切断 ({err})。{wait}秒待って再試行 ({attempt + 1}/{retries})")
             time.sleep(wait)
@@ -697,8 +731,7 @@ def call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=0.2, r
             print(f"[{log_prefix}] 応答の解釈に失敗: {err} ({attempt + 1}/{retries})")
             time.sleep(2)
     if last_err is not None and _is_quota_error(last_err):
-        _set_quota_pause(f"Gemini 429（{retries}回待っても回復せず）: {last_err}")
-        raise GeminiQuotaError(f"Gemini 429（{retries}回待っても回復せず）: {last_err}")
+        raise GeminiQuotaError(f"Gemini 429（{model} / {retries}回待っても回復せず）: {last_err}")
     raise RuntimeError(f"Gemini の応答を JSON として読めませんでした: {last_err}")
 
 
@@ -1094,9 +1127,10 @@ def _extract_facts_for_chunk(
     chunk_info=None,
     min_facts=4,
     max_attempts=3,
+    ignore_quota_pause=False,
 ):
     """単一チャンク（または通常字幕全文）から Stage 1 の事実抽出を自律リトライ付きで行う。
-    429 (GeminiQuotaError) はクォータポーズを記録した上で即座に呼び出し元へ伝播する。
+    429 (GeminiQuotaError) はグローバルポーズを書かずに即座に呼び出し元へ伝播する（上位で多段モデル切替を行うため）。
     """
     extraction = None
     facts = []
@@ -1131,11 +1165,22 @@ def _extract_facts_for_chunk(
             try:
                 from llm_fallback_adapter import call_extract_facts_hybrid
                 extraction = call_extract_facts_hybrid(
-                    prompt, api_key, model, temperature=temp, log_prefix=f"{prefix_base}-{attempt + 1}"
+                    prompt,
+                    api_key,
+                    model,
+                    temperature=temp,
+                    log_prefix=f"{prefix_base}-{attempt + 1}",
+                    ignore_quota_pause=ignore_quota_pause,
                 )
             except ImportError:
                 extraction = call_gemini_json(
-                    prompt, api_key, model, max_tokens=8192, temperature=temp, log_prefix=f"{prefix_base}-{attempt + 1}"
+                    prompt,
+                    api_key,
+                    model,
+                    max_tokens=8192,
+                    temperature=temp,
+                    log_prefix=f"{prefix_base}-{attempt + 1}",
+                    ignore_quota_pause=ignore_quota_pause,
                 )
             if not isinstance(extraction, dict):
                 raise ValueError("抽出結果が JSON オブジェクトではありません")
@@ -1144,14 +1189,10 @@ def _extract_facts_for_chunk(
             if len(facts) >= min_facts:
                 return extraction
             print(f"[{prefix_base}] 事実が基準未満です（{len(facts)}件 < {min_facts}件）。指示を強化して再試行 ({attempt + 1}/{max_attempts})")
-        except GeminiQuotaError as qe:
-            if _get_quota_paused_until() is None:
-                _set_quota_pause(str(qe))
+        except GeminiQuotaError:
             raise
         except Exception as e:
             if _is_quota_error(e):
-                if _get_quota_paused_until() is None:
-                    _set_quota_pause(str(e))
                 raise GeminiQuotaError(str(e)) from e
             if attempt == max_attempts - 1:
                 raise
@@ -1161,7 +1202,7 @@ def _extract_facts_for_chunk(
     return extraction or {"facts": facts}
 
 
-def generate_article(title, channel, transcript, api_key, model, is_short=False, reanalysis=None):
+def generate_article(title, channel, transcript, api_key, model, is_short=False, reanalysis=None, ignore_quota_pause=False):
     """字幕 → ①事実抽出（長尺30,000字超はチャンク分割抽出＆統合・自己修復） → ②記事化（完全性検証・最大3回）。
     戻り値は記事の dict（title/summary/genre/tags/champion/analysis_meta）。
 
@@ -1189,8 +1230,10 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
             chunk_info=None,
             min_facts=min_facts,
             max_attempts=3,
+            ignore_quota_pause=ignore_quota_pause,
         )
         facts = extraction.get("facts") or []
+        print(f"[抽出] 完了 ({model}): {len(facts)}件")
     else:
         print(
             f"[抽出] 長尺字幕（{len(transcript or '')}字 > {LONG_TRANSCRIPT_THRESHOLD_CHARS}字）を "
@@ -1215,6 +1258,7 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
                     chunk_info=cinfo,
                     min_facts=1,
                     max_attempts=2,
+                    ignore_quota_pause=ignore_quota_pause,
                 )
                 chunk_results.append(res)
                 print(
@@ -1233,6 +1277,7 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
 
         extraction = _merge_chunk_extractions(chunk_results, is_short=is_short)
         facts = extraction.get("facts") or []
+        print(f"[抽出] 完了 ({model}): {len(facts)}件")
         print(f"[抽出] {len(chunk_results)}/{len(chunks)} チャンクを統合完了: 重複排除後 {len(facts)}件")
 
     if not facts or len(facts) < min_facts:
@@ -1255,7 +1300,15 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
             )
         base_prompt = build_write_prompt(title, channel, extraction, transcript=transcript, is_short=is_short, reanalysis=reanalysis)
         temp = 0.25 if attempt == 0 else (0.35 if attempt == 1 else 0.5)
-        article = call_gemini_json(base_prompt + extra_prompt, api_key, model, max_tokens=8192, temperature=temp, log_prefix=f"記事化-{attempt + 1}")
+        article = call_gemini_json(
+            base_prompt + extra_prompt,
+            api_key,
+            model,
+            max_tokens=8192,
+            temperature=temp,
+            log_prefix=f"記事化-{attempt + 1}",
+            ignore_quota_pause=ignore_quota_pause,
+        )
 
         ok, reason = _check_article_quality(article, is_short=is_short, fact_count=len(facts))
         if ok:

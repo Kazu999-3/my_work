@@ -86,6 +86,7 @@ from article_pipeline import (
     SITUATION_TAGS,
     CATEGORIES,
     infer_explicit_role,
+    is_daily_quota_error,
 )
 
 # チャンピオン判定モジュール（DDragon公式173体＋タイトル照合）
@@ -114,7 +115,13 @@ if not SUPABASE_KEY:
         "SUPABASE_SERVICE_ROLE_KEY（推奨）または SUPABASE_KEY を登録してください。"
     )
 GEMINI_KEY = os.environ["GEMINI_API_KEY"]
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODELS = (
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+)
 FORBIDDEN_GEMINI_MODELS = frozenset({"gemini-3.1-flash-lite", "gemini-2.5-flash"})
 
 
@@ -129,6 +136,17 @@ def resolve_gemini_model(raw_model, default=DEFAULT_GEMINI_MODEL):
             f"環境変数に非推奨モデル '{candidate}' が指定されていたため '{default}' へ自動補正しました",
         )
     return candidate, None
+
+
+def build_model_fallback_chain(primary_model=None, fallback_models=GEMINI_FALLBACK_MODELS):
+    """優先モデルを先頭にし、重複を除いた多段フォールバックモデル列を返す。"""
+    primary, _ = resolve_gemini_model(primary_model)
+    ordered = []
+    for m in (primary, *fallback_models):
+        mm = (m or "").strip()
+        if mm and mm not in FORBIDDEN_GEMINI_MODELS and mm not in ordered:
+            ordered.append(mm)
+    return ordered
 
 
 # ポータル側(lib/geminiClient.ts)と同じ安定モデルに揃える（2026-10-29健全化）。
@@ -628,18 +646,11 @@ def _is_timeout_error(err) -> bool:
     )
 
 
-def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None, extra_instructions="", run_started=None):
+def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None, extra_instructions="", run_started=None, model=None):
     """YouTube URL を Gemini に直接渡して解析する。
 
-    字幕も音声も無い動画（テロップのみ・実況なし）でも中身を読み取れる。
-    yt-dlp を経由しないので cookie も bot判定も関係しない。
-    ⚠️ トークン消費は動画の長さにほぼ比例する（低解像度で1秒あたり約103トークン）。
-    Shorts(60秒未満)の場合は格安（数千トークン）で解析可能。
-
-    長さの扱い（2026-10-04）:
-    - MAX_VIDEO_ANALYSIS_SEC(35分)以下 … 丸ごと1回で読む
-    - 長さが分かっていて 35分×MAX_VIDEO_CHUNKS(=105分) 以下 … 35分ずつ区切って読み、最後に1本の記事へまとめる
-    - 長さ不明・それ以上（主に長時間配信のアーカイブ）… 先頭35分だけを読む
+    model を明示指定した場合はその1モデルのみを実行する。
+    省略時は build_model_fallback_chain(VIDEO_MODEL) の順で429/503時に自動切替する。
     """
     from google import genai
     from google.genai import types
@@ -655,23 +666,46 @@ def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None,
     prompt_text = SHORTS_PROMPT if is_short else VIDEO_PROMPT
     known = bool(duration_sec) and duration_sec < DURATION_UNKNOWN
 
-    if not is_short and known and MAX_VIDEO_ANALYSIS_SEC < duration_sec <= MAX_VIDEO_ANALYSIS_SEC * MAX_VIDEO_CHUNKS:
-        return _analyze_video_in_chunks(client, types, url, head, prompt_text, title, int(duration_sec), run_started=run_started)
+    candidate_models = [model] if model else build_model_fallback_chain(VIDEO_MODEL)
+    last_quota_err = None
+    for idx, target_model in enumerate(candidate_models):
+        try:
+            if not is_short and known and MAX_VIDEO_ANALYSIS_SEC < duration_sec <= MAX_VIDEO_ANALYSIS_SEC * MAX_VIDEO_CHUNKS:
+                return _analyze_video_in_chunks(
+                    client, types, url, head, prompt_text, title, int(duration_sec),
+                    run_started=run_started, model=target_model,
+                )
 
-    clip_end = None
-    if not is_short and (not known or duration_sec > MAX_VIDEO_ANALYSIS_SEC):
-        clip_end = MAX_VIDEO_ANALYSIS_SEC
-        head += f"（注意: 長時間の動画のため、冒頭{MAX_VIDEO_ANALYSIS_SEC // 60}分のみを解析対象としています。それ以降の内容に触れないこと）\n\n"
-        print(f"  ✂️ 長さ{'不明' if not known else f'{duration_sec // 60}分'}のため、冒頭{MAX_VIDEO_ANALYSIS_SEC // 60}分だけを映像解析します")
-    try:
-        res = _generate_video(client, types, url, head, prompt_text, clip_end=clip_end)
-    except Exception as e:
-        if _is_quota_error(e):
-            raise GeminiQuotaExceeded(str(e)[:200]) from e
-        if _is_timeout_error(e):
-            raise TimeoutError(f"Gemini映像解析がタイムアウトしました（上限 {VIDEO_API_TIMEOUT_SEC}秒）: {str(e)[:120]}") from e
-        raise
-    return _finish_video_result(res, (res.text or "").strip(), url, is_short, title=title)
+            clip_end = None
+            model_head = head
+            if not is_short and (not known or duration_sec > MAX_VIDEO_ANALYSIS_SEC):
+                clip_end = MAX_VIDEO_ANALYSIS_SEC
+                model_head += f"（注意: 長時間の動画のため、冒頭{MAX_VIDEO_ANALYSIS_SEC // 60}分のみを解析対象としています。それ以降の内容に触れないこと）\n\n"
+                print(f"  ✂️ 長さ{'不明' if not known else f'{duration_sec // 60}分'}のため、冒頭{MAX_VIDEO_ANALYSIS_SEC // 60}分だけを映像解析します ({target_model})")
+            res = _generate_video(client, types, url, model_head, prompt_text, clip_end=clip_end, model=target_model)
+            return _finish_video_result(res, (res.text or "").strip(), url, is_short, title=title, model=target_model)
+        except NonInstructionalVideo:
+            raise
+        except GeminiQuotaExceeded as qe:
+            last_quota_err = qe
+            if idx < len(candidate_models) - 1:
+                next_model = candidate_models[idx + 1]
+                print(f"  ↻ [{target_model}] 利用上限/過負荷のため {next_model} へ切り替えます", file=sys.stderr)
+                continue
+            raise
+        except Exception as e:
+            if _is_quota_error(e):
+                last_quota_err = GeminiQuotaExceeded(str(e)[:250])
+                if idx < len(candidate_models) - 1:
+                    next_model = candidate_models[idx + 1]
+                    print(f"  ↻ [{target_model}] 利用上限/過負荷のため {next_model} へ切り替えます", file=sys.stderr)
+                    continue
+                raise last_quota_err from e
+            if _is_timeout_error(e):
+                raise TimeoutError(f"Gemini映像解析がタイムアウトしました（上限 {VIDEO_API_TIMEOUT_SEC}秒 / {target_model}）: {str(e)[:120]}") from e
+            raise
+    if last_quota_err:
+        raise last_quota_err
 
 
 def _fmt_ts(sec):
@@ -786,15 +820,11 @@ def _merge_video_facts(results):
     return merged_facts
 
 
-def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, duration_sec, run_started=None):
-    """35分ずつ区切って映像解析し、区間ごとの結果を1本の記事にまとめる。
-
-    無料枠は1分あたり約25万トークンなので、区間の間は VIDEO_CHUNK_INTERVAL_SEC 空ける。
-    2区間目以降で利用上限(429)などに当たったら、そこで打ち切って読めた区間だけで記事を作る
-    （残り利用枠を数える仕組みは無いため、事前予測ではなく実際の応答で判断する）。
-    """
+def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, duration_sec, run_started=None, model=None):
+    """35分ずつ区切って映像解析し、区間ごとの結果を1本の記事にまとめる。"""
+    target_model = model or VIDEO_MODEL
     n = math.ceil(duration_sec / MAX_VIDEO_ANALYSIS_SEC)
-    print(f"  🧩 {duration_sec // 60}分の動画を{n}区間（{MAX_VIDEO_ANALYSIS_SEC // 60}分ずつ）に分けて映像解析します")
+    print(f"  🧩 {duration_sec // 60}分の動画を{n}区間（{MAX_VIDEO_ANALYSIS_SEC // 60}分ずつ）に分けて映像解析します ({target_model})")
     results, stopped_reason = [], None
     for i in range(n):
         start = i * MAX_VIDEO_ANALYSIS_SEC
@@ -809,12 +839,12 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
             f"（この映像は動画全体（{duration_sec // 60}分）のうち {_fmt_ts(start)}〜{_fmt_ts(end)} の区間です。"
             f"この区間の内容だけを扱い、タイムスタンプは動画の先頭からの時刻で書くこと）\n\n")
         try:
-            res = _generate_video(client, types, url, chunk_head, prompt_text, clip_start=start, clip_end=end)
+            res = _generate_video(client, types, url, chunk_head, prompt_text, clip_start=start, clip_end=end, model=target_model)
             data = _parse_video_json(res, False)
         except Exception as e:
             if i == 0:
                 if _is_quota_error(e):
-                    raise GeminiQuotaExceeded(str(e)[:200]) from e
+                    raise GeminiQuotaExceeded(str(e)[:250]) from e
                 if _is_timeout_error(e):
                     raise TimeoutError(f"Gemini映像解析（区間1/{n}）がタイムアウトしました（上限 {VIDEO_API_TIMEOUT_SEC}秒）: {str(e)[:120]}") from e
                 raise
@@ -823,8 +853,6 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
                 else f"タイムアウト（上限 {VIDEO_API_TIMEOUT_SEC}秒）" if _is_timeout_error(e)
                 else f"エラー（{str(e)[:80]}）"
             )
-            if _is_quota_error(e):
-                _set_quota_pause(str(e))
             print(f"  ⚠️ 区間{i + 1}/{n}で{stopped_reason}のため打ち切り、読めた{len(results)}区間で記事を作ります", file=sys.stderr)
             break
         # 区間の先頭からの時刻で返ってきた場合は動画全体の時刻に直す
@@ -848,20 +876,21 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
     analyzed_until = results[-1]["range"].split("〜")[1]
     note = (f"区間{len(results)}/{n}まで解析。{stopped_reason}のため {analyzed_until} 以降は未解析"
             if stopped_reason else "")
-    merged = _merge_chunk_results(client, types, title, results, note)
+    merged = _merge_chunk_results(client, types, title, results, note, model=target_model)
     cleaned_facts = _clean_facts(merged.get("facts"))
     is_non_inst, reason = detect_non_instructional_video(merged, cleaned_facts, is_short=False)
     if is_non_inst:
         raise NonInstructionalVideo(reason)
-    merged["analysis_meta"] = build_video_analysis_meta(merged, VIDEO_MODEL, is_short=False, title=title)
+    merged["analysis_meta"] = build_video_analysis_meta(merged, target_model, is_short=False, title=title)
     key_clips = merged.get("key_clips") or []
     if merged.get("summary"):
         merged["summary"] = enrich_summary_with_timestamps(merged["summary"], key_clips, url)
     return merged
 
 
-def _merge_chunk_results(client, types, title, results, note):
+def _merge_chunk_results(client, types, title, results, note, model=None):
     """区間ごとの解析結果を、同じJSON形式の記事1本にまとめる（文字だけのやり取りなので安い）。"""
+    target_model = model or VIDEO_MODEL
     if len(results) == 1:
         data = dict(results[0]["data"])
         if note and data.get("summary"):
@@ -884,7 +913,7 @@ def _merge_chunk_results(client, types, title, results, note):
         + "\n" + parts)
     try:
         res = client.models.generate_content(
-            model=VIDEO_MODEL, contents=prompt,
+            model=target_model, contents=prompt,
             config=types.GenerateContentConfig(temperature=0.2),
         )
         merged = _parse_video_json(res, False)
@@ -910,7 +939,8 @@ def _merge_chunk_results(client, types, title, results, note):
     return base
 
 
-def _generate_video(client, types, url, head, prompt_text, clip_start=0, clip_end=None):
+def _generate_video(client, types, url, head, prompt_text, clip_start=0, clip_end=None, model=None):
+    target_model = model or VIDEO_MODEL
     video_part = types.Part(file_data=types.FileData(file_uri=url))
     if clip_end:
         video_part = types.Part(
@@ -923,7 +953,7 @@ def _generate_video(client, types, url, head, prompt_text, clip_start=0, clip_en
     for attempt in range(max_retries):
         try:
             return client.models.generate_content(
-                model=VIDEO_MODEL,
+                model=target_model,
                 contents=types.Content(parts=[
                     video_part,
                     types.Part(text=head + prompt_text),
@@ -937,12 +967,14 @@ def _generate_video(client, types, url, head, prompt_text, clip_start=0, clip_en
             )
         except Exception as e:
             if _is_quota_error(e):
+                if is_daily_quota_error(e):
+                    raise GeminiQuotaExceeded(f"[{target_model}] 日次上限429のため即座に切替: {str(e)[:200]}") from e
                 if attempt < max_retries - 1:
                     wait_sec = backoffs[attempt]
-                    print(f"  ⏳ Gemini API 一時過負荷/制限 ({e}) を検知。{wait_sec}秒待機後に再試行 ({attempt+1}/{max_retries})...")
+                    print(f"  ⏳ [{target_model}] Gemini API 一時過負荷/制限 ({e}) を検知。{wait_sec}秒待機後に再試行 ({attempt+1}/{max_retries})...")
                     time.sleep(wait_sec)
                     continue
-                raise GeminiQuotaExceeded(str(e)[:200]) from e
+                raise GeminiQuotaExceeded(f"[{target_model}] {str(e)[:200]}") from e
             raise
 
 
@@ -987,13 +1019,14 @@ def _parse_video_json(res, is_short):
     return data
 
 
-def _finish_video_result(res, txt, url, is_short, title=""):
+def _finish_video_result(res, txt, url, is_short, title="", model=None):
+    target_model = model or VIDEO_MODEL
     data = _parse_video_json(res, is_short)
     cleaned_facts = _clean_facts(data.get("facts"))
     is_non_inst, reason = detect_non_instructional_video(data, cleaned_facts, is_short=is_short)
     if is_non_inst:
         raise NonInstructionalVideo(reason)
-    data["analysis_meta"] = build_video_analysis_meta(data, VIDEO_MODEL, is_short=is_short, title=title)
+    data["analysis_meta"] = build_video_analysis_meta(data, target_model, is_short=is_short, title=title)
     # 実演タイムスタンプを本文にリンクとして埋め込む
     key_clips = data.get("key_clips") or []
     if data.get("summary"):
@@ -1012,11 +1045,23 @@ def validate_article_json(data):
     return True
 
 def summarize_transcript(title, channel, transcript, is_short=False):
-    """字幕 → 記事（article_pipeline の2段階）。上限エラーはこのワーカーの例外に読み替える。"""
-    try:
-        return generate_article(title, channel, transcript, GEMINI_KEY, GEMINI_MODEL, is_short=is_short)
-    except GeminiQuotaError as e:
-        raise GeminiQuotaExceeded(str(e)[:200]) from e
+    """字幕 → 記事（article_pipeline の2段階・多段モデルフォールバック対応）。"""
+    candidate_models = build_model_fallback_chain(GEMINI_MODEL)
+    last_err = None
+    for idx, target_model in enumerate(candidate_models):
+        try:
+            return generate_article(
+                title, channel, transcript, GEMINI_KEY, target_model,
+                is_short=is_short, ignore_quota_pause=True,
+            )
+        except GeminiQuotaError as e:
+            last_err = e
+            if idx < len(candidate_models) - 1:
+                next_model = candidate_models[idx + 1]
+                print(f"  ↻ [{target_model}] 字幕解析が利用上限/過負荷のため {next_model} へ切り替えます", file=sys.stderr)
+                continue
+            raise GeminiQuotaExceeded(str(e)[:200]) from e
+    raise GeminiQuotaExceeded(str(last_err)[:200])
 
 
 def insert_knowledge(row):

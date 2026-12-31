@@ -208,24 +208,28 @@ def main():
     ):
         reanalysis["previous_article"] = ""
 
-    # 稼働実績のある安定モデルプール（gemini-3.5-flash を最優先、禁止モデル 3.1-flash-lite は除外）
-    fallback_pool = [yw.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+    # 多段フォールバックチェーン（gemini-3.8-flash → 3.7-flash → 3.5-flash → 3.5-flash-lite）
+    fallback_pool = yw.build_model_fallback_chain(yw.GEMINI_MODEL)
     # 順序を保ちつつ重複排除
     models = list(dict.fromkeys([yw.VIDEO_MODEL] + fallback_pool if use_high else fallback_pool))
     article, used_model, notes = None, None, []
     for model in models:
         try:
             if transcript:
-                article = generate_article(title_src, channel, transcript, yw.GEMINI_KEY, model,
-                                           is_short=is_short, reanalysis=reanalysis)
+                article = generate_article(
+                    title_src, channel, transcript, yw.GEMINI_KEY, model,
+                    is_short=is_short, reanalysis=reanalysis, ignore_quota_pause=True,
+                )
                 article["summary"] = link_timestamps(article.get("summary") or "", url)
             else:
                 if not yw.ENABLE_VIDEO_ANALYSIS:
                     out(False, f"字幕が無く（{source}）、映像解析も無効のため再解析できません")
                 source = f"映像解析（{source}）"
-                article = yw.gemini_analyze_video(url, title_src, channel, is_short=is_short,
-                                                  extra_instructions=reanalysis_instructions(reanalysis))
-                article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": yw.VIDEO_MODEL})
+                article = yw.gemini_analyze_video(
+                    url, title_src, channel, is_short=is_short,
+                    extra_instructions=reanalysis_instructions(reanalysis), model=model,
+                )
+                article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": model})
             used_model = model
             break
         except yw.NonInstructionalVideo as ne:
@@ -259,9 +263,11 @@ def main():
                     print(f"  [フォールバック] 字幕から事実が取れなかったため映像直接解析を試みます: {title_src}")
                     try:
                         source = "映像解析（字幕なしフォールバック）"
-                        article = yw.gemini_analyze_video(url, title_src, channel, is_short=is_short,
-                                                          extra_instructions=reanalysis_instructions(reanalysis))
-                        article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": yw.VIDEO_MODEL})
+                        article = yw.gemini_analyze_video(
+                            url, title_src, channel, is_short=is_short,
+                            extra_instructions=reanalysis_instructions(reanalysis), model=model,
+                        )
+                        article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": model})
                         used_model = model
                         break
                     except yw.NonInstructionalVideo:

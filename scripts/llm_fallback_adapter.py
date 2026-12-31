@@ -109,7 +109,7 @@ def call_ollama_json(prompt: str, model: Optional[str] = None, temperature: floa
         return json.loads(clean)
 
 
-def call_extract_facts_hybrid(prompt: str, api_key: str, model: str, temperature: float = 0.2, log_prefix: str = "抽出") -> dict:
+def call_extract_facts_hybrid(prompt: str, api_key: str, model: str, temperature: float = 0.2, log_prefix: str = "抽出", ignore_quota_pause: bool = False) -> dict:
     """事実抽出（ステップ①）:
     ローカルOllamaが稼働していれば先行実行してGeminiトークン消費をゼロにし、
     未起動またはエラー時は自動で Gemini API へ安全フォールバックする。
@@ -123,7 +123,15 @@ def call_extract_facts_hybrid(prompt: str, api_key: str, model: str, temperature
     
     # 通常の Gemini API 呼び出し
     from article_pipeline import call_gemini_json
-    return call_gemini_json(prompt, api_key, model, max_tokens=8192, temperature=temperature, log_prefix=log_prefix)
+    return call_gemini_json(
+        prompt,
+        api_key,
+        model,
+        max_tokens=8192,
+        temperature=temperature,
+        log_prefix=log_prefix,
+        ignore_quota_pause=ignore_quota_pause,
+    )
 
 
 if __name__ == "__main__":

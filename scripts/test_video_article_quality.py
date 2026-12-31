@@ -66,7 +66,7 @@ class TestModelResolution(unittest.TestCase):
     def test_forbidden_models_corrected_with_warning(self):
         for bad in ("gemini-3.1-flash-lite", "gemini-2.5-flash"):
             model, warn = yw.resolve_gemini_model(bad)
-            self.assertEqual(model, "gemini-3.5-flash")
+            self.assertEqual(model, "gemini-3.8-flash")
             self.assertIsNotNone(warn)
             self.assertIn(bad, warn)
 
@@ -77,8 +77,29 @@ class TestModelResolution(unittest.TestCase):
 
         for empty in (None, "", "   "):
             model, warn = yw.resolve_gemini_model(empty)
-            self.assertEqual(model, "gemini-3.5-flash")
+            self.assertEqual(model, "gemini-3.8-flash")
             self.assertIsNone(warn)
+
+    def test_model_fallback_chain_order_and_dedupe(self):
+        chain = yw.build_model_fallback_chain("gemini-3.7-flash")
+        self.assertEqual(
+            chain,
+            ["gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+        )
+        chain_bad = yw.build_model_fallback_chain("gemini-3.1-flash-lite")
+        self.assertEqual(chain_bad[0], "gemini-3.8-flash")
+        self.assertNotIn("gemini-3.1-flash-lite", chain_bad)
+
+    def test_daily_quota_error_detection(self):
+        daily_err = (
+            "429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier "
+            "limit: 20 model: gemini-3.6-flash retryDelay: '32195s'"
+        )
+        self.assertTrue(ap.is_daily_quota_error(daily_err))
+        self.assertFalse(ap.is_daily_quota_error("503 UNAVAILABLE high demand"))
+        self.assertFalse(ap.is_daily_quota_error("429 retryDelay: '15s'"))
+        # 503 UNAVAILABLE も多段モデル切替対象として _is_quota_error で True になること
+        self.assertTrue(ap._is_quota_error("503 UNAVAILABLE high demand"))
 
 
 class TestVideoV2MetaAndCardConversion(unittest.TestCase):
@@ -201,6 +222,8 @@ class TestPromptsAndAdaptersSync(unittest.TestCase):
         self.assertTrue(pool_line)
         self.assertNotIn("gemini-3.1-flash-lite", pool_line)
         self.assertNotIn("gemini-2.5-flash", pool_line)
+        self.assertIn("build_model_fallback_chain", pool_line)
+        self.assertIn("model=model", src)
         self.assertIn("NonInstructionalVideo", src)
         self.assertNotIn('"prompt_version": "video-v1"', src)
 

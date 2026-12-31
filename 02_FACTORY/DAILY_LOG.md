@@ -3,6 +3,32 @@
 
 ## 📅 2027-01-01（金）
 
+### 🔁 【多段Geminiモデルフォールバック ＆ 429/503/タイムアウト即時切替 ＆ 実データ3本再解析テスト全完走】
+
+- **障害原因**:
+  1. `gemini-3.5-flash` が内部マップ先（`gemini-3.6-flash`）の **無料枠日次20回上限（429、`retryDelay: 32195s`）** に到達し、他の空きモデル（`gemini-3.8-flash`・`gemini-3.7-flash`・`gemini-3.5-flash-lite`・`gemini-3-flash-preview`）が `200 OK` で生きていたのに停止していた。
+  2. `youtube_worker.py` の `gemini_analyze_video()` が `model` 引数を受け取らず常に `VIDEO_MODEL` 固定で、`reanalyze_article.py` からのモデル切替が効いていなかった。
+  3. `article_pipeline.py` の `_is_quota_error()` に `503` / `UNAVAILABLE` が無く、また `call_gemini_json()` が単一モデル429時にグローバルポーズを書いてしまい、さらに `timeout=240` で応答待ちハングしていた。
+- **変更ファイル一覧**:
+  1. [`scripts/article_pipeline.py`](file:///d:/my_work/scripts/article_pipeline.py): `is_daily_quota_error()` 新設、`_is_quota_error()` に `503`/`UNAVAILABLE`/`high demand`/`overloaded` 追加、`GEMINI_HTTP_TIMEOUT_SEC`（既定90秒）導入、日次429・503連続・タイムアウト連続時はグローバルポーズを書かず `GeminiQuotaError` で即上位の多段フォールバックへ渡すよう修正、`ignore_quota_pause` 引数伝播と抽出完了ログ追加。
+  2. [`scripts/llm_fallback_adapter.py`](file:///d:/my_work/scripts/llm_fallback_adapter.py): `call_extract_facts_hybrid()` に `ignore_quota_pause` を追加伝播。
+  3. [`scripts/youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py): `DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"` ＆ `GEMINI_FALLBACK_MODELS = ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite")`、`build_model_fallback_chain()` 新設。`gemini_analyze_video()` の `model` 引数対応と字幕・映像双方の多段切替、日次429時の即時切替を実装。
+  4. [`scripts/reanalyze_article.py`](file:///d:/my_work/scripts/reanalyze_article.py): `fallback_pool` を `yw.build_model_fallback_chain(yw.GEMINI_MODEL)` へ統一し、映像解析呼び出し2箇所へ `model=model` を明示渡し、`generate_article()` へ `ignore_quota_pause=True` を伝播。
+  5. [`scripts/test_video_article_quality.py`](file:///d:/my_work/scripts/test_video_article_quality.py): `build_model_fallback_chain`・`is_daily_quota_error`・`_is_quota_error("503 UNAVAILABLE")`・`model=model` 確認テストを追加。
+- **検証結果（全件通過）**:
+  - `py -m py_compile`（5ファイル）: **EXIT 0**
+  - `py -m unittest`（新設＋`test_resource_guard`＋`test_hybrid_extract`＋`test_ingest_knowledge_cards`）: **44 / 44 パス（0.362s）**
+  - **実データ3本の再解析 Before / After（全3本完走）**:
+    1. **`#44922`（容姿雑談・`video-v1`）**: `NonInstructionalVideo` で検知し、`__DELETED__` / `非攻略自動除外` へ自動退避完了（入力2,862 / 出力198トークン）。
+    2. **`#44921` → `#44968`（Ekko ダークシール8スタック）**: `gemini-3.8-flash`（1分8秒）。`video-v1` → **`video-v2-facts-2027`**、`Harvest` 節消滅、`facts` `0→1`（`numbers=1`）、`role=UNKNOWN`（汎用ビルド知識のため無理な推定をしない正常挙動）。
+    3. **`#44918` → `#44969`（英語解説「旧：ミッドシングド」）**: `gemini-3.8-flash`（1分9秒）。**`yt_gV02JLT2aaM.en-orig.vtt` 採用**、タイトル **`ミッドシングド` → `ミッドシンジド`**、文字数 **`1,326→2,933字（2.21倍）`**、`facts` **`4→5`（`convert_fact` 5/5=100%）**。
+- **再利用可能な3行ナレッジ**:
+  1. 無料枠の単一モデル依存（日次20回上限）は、下位モデルが枯渇しても別世代 Flash モデルが生きていることが多いため、多段フォールバックチェーンと「日次429の即時切替」をセットで組むと稼働率が劇的に上がる。
+  2. REST 呼び出しの `urlopen(timeout=240)` はハング時に丸ごと処理時間を食い潰すため、既定90秒＋503/タイムアウト2回目で即次モデルへ渡す構成が安定する。
+  3. 多段フォールバックを使う時は、低層の共通関数でグローバルポーズファイル（`gemini_quota_pause.json`）を書かず、全モデルが枯渇した最上位だけ書き込むことで「1モデルの429で全モデル巻き添え停止」を防げる。
+- `[要検証]`: ユーザー判断後、良質記事の即時自動承認フック（`_trigger_pilot_auto_approve` への `dryRun: false` 付与）を有効化する。
+- `[継続ウォッチ]`: 現行 `gemini-3.8-flash` を最優先とした日次429発生頻度と、`reanalyze_article` で元動画タイトルヘッダーに残る旧誤訳表記の扱い。
+
 ### 🚀 【動画解析→記事生成 第2弾品質改善】`facts` チャンプ正規化・明示ロール補完・Whisper時刻修正・2027年メタ更新・再解析字幕再取得
 
 - **背景**: 第1弾（`5783d0f8`）に続き、`knowledge_cards` 変換時の27.5%脱落・Whisper時刻欠落バグ＆30,000字頭切り・2026年メタ定数陳腐化・再解析時の旧翻訳字幕再利用を解消した。なお解析完了直後の自動承認フック（`dryRun: false`）は、実データ品質をユーザーが確認してから有効化する方針のため今回は未変更。
