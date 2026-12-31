@@ -1557,7 +1557,7 @@ def _trigger_pilot_auto_approve(done_count: int):
             return json.loads(res.read().decode("utf-8"))
 
     try:
-        out = _post({"action": "auto_pass", "limit": 20, "minLength": 800, "excludeOldPatch": True})
+        out = _post({"action": "auto_pass", "limit": 20, "minLength": 800, "excludeOldPatch": True, "dryRun": False})
         approved_n = len(out.get("approvedItems") or [])
         multi_candidates = out.get("multiCandidates") or []
         print(f"⚡ [即時連鎖] 自動承認・教本統合: {approved_n}件 (解析完了 {done_count}件)")

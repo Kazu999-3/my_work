@@ -3,6 +3,22 @@
 
 ## 📅 2027-01-01（金）
 
+### ✅ 【自動承認フック有効化 ＆ 再解析ヘッダータイトル同期】＋ 既存記事・レーン別攻略の実態監査
+
+- **背景**: 改善後の実データ比較（`#44969` シンジド / `#44968` Ekko / `#44922` 雑談自動除外）の品質確認を受け、ユーザー承認により①解析完了直後の自動承認フック（`dryRun: False`）を有効化、②再解析時に旧記事ヘッダーの誤訳タイトルが残る問題を修正した。あわせて「既存記事の再生成」「レーン別攻略の見直し」に向けた本番DB監査を実施した。
+- **変更ファイル一覧**:
+  1. [`scripts/youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py): `_trigger_pilot_auto_approve()` の `auto_pass` ペイロードへ `"dryRun": False` を明示追加（プレビュー止まりを解消し良質記事を即時承認・統合）。
+  2. [`scripts/reanalyze_article.py`](file:///d:/my_work/scripts/reanalyze_article.py): `sync_meta_header_title()` を新設し、再解析版の作成時に `元動画情報` ヘッダー内の `動画タイトル` 行も新版タイトル（先頭 `[旧] ` 除去）へ同期。
+  3. [`scripts/test_video_article_quality.py`](file:///d:/my_work/scripts/test_video_article_quality.py): `sync_meta_header_title` と `"dryRun": False` の確認テスト2件を追加。
+- **検証結果**:
+  - `py -m py_compile`（3ファイル）: **EXIT 0**
+  - `py -m unittest`（新設＋`test_resource_guard`＋`test_hybrid_extract`＋`test_ingest_knowledge_cards`）: **46 / 46 パス（0.378s）**
+- **本番実態監査（次フェーズ計画用）**:
+  - 現役YouTube親記事（削除・旧保管除く）に旧品質記事が計 **1,499件**（未承認 438件: `3.1-flash-lite` 233 / `video-v1` 152 / その他旧 53、承認済み 1,061件: `3.1-flash-lite` 495 / `video-v1` 218 / その他旧 348）。
+  - `lane_guides` 全6件: JG **99,576字**（未統合動画37本・アーカイブ章3重重複・`Harvest` 2箇所・`2026` 表記15箇所）、TOP 31,596字（10本）、ADC 28,472字（8本）、COMMON 27,152字（8本）、MID 21,552字（4本）、SUP 10,157字（0本）。
+- `[要検証]`: 次回 `youtube_worker.py` 実稼働時の `[即時連鎖] 自動承認・教本統合` ログで、`dryRun: False` による実承認・統合動作を確認する。
+- `[発信候補]`: ユーザー承認後に①優先順位付き既存記事再生成バッチ（`batch_reanalyze_old_articles.py`）、②レーン別攻略（`laneGuideIntegrate.ts` / `optimize/route.ts` / `lane-guides` UI・JG 10万字の圧縮再構築）に着手する。
+
 ### 🔁 【多段Geminiモデルフォールバック ＆ 429/503/タイムアウト即時切替 ＆ 実データ3本再解析テスト全完走】
 
 - **障害原因**:

@@ -288,6 +288,24 @@ class TestPhase2QualityUpgrades(unittest.TestCase):
         self.assertIn("2027年", ap.CURRENT_SEASON_META_NOTE)
         self.assertIn("Faelights", ap.CURRENT_SEASON_META_NOTE)
 
+    def test_sync_meta_header_title(self):
+        header = (
+            "> 📺 **元動画情報**\n"
+            "> - **動画タイトル**: ミッドシングド：レベル2オールイン\n"
+            "> - **チャンネル**: Skill Capped\n\n---\n\n"
+        )
+        synced = ra.sync_meta_header_title(
+            header, "[旧] ミッドシンジド完全攻略：レベル2フラッシュイン"
+        )
+        self.assertIn("> - **動画タイトル**: ミッドシンジド完全攻略：レベル2フラッシュイン\n", synced)
+        self.assertNotIn("シングド", synced)
+        self.assertNotIn("[旧]", synced)
+
+    def test_auto_approve_hook_has_dry_run_false(self):
+        src = (SCRIPTS_DIR / "youtube_worker.py").read_text(encoding="utf-8")
+        self.assertIn('"action": "auto_pass"', src)
+        self.assertIn('"dryRun": False', src)
+
 
 if __name__ == "__main__":
     unittest.main()

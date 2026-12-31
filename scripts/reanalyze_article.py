@@ -43,6 +43,21 @@ def out(ok, message, **extra):
     sys.exit(0 if ok else 1)
 
 
+def sync_meta_header_title(header, new_title):
+    """元動画情報ヘッダー内の動画タイトル行を新版タイトル（[旧] 除外）へ同期する。"""
+    if not header or not new_title:
+        return header
+    clean_title = re.sub(r"^\[旧\]\s*", "", str(new_title)).strip()
+    if not clean_title:
+        return header
+    return re.sub(
+        r"(>\s*-\s*\*\*動画タイトル\*\*:\s*)([^\n]+)",
+        lambda m: f"{m.group(1)}{clean_title}",
+        header,
+        count=1,
+    )
+
+
 def strip_header(content):
     """元動画情報・チャプター一覧を除いた本文（前回の記事として渡す用）"""
     body = META_HEADER_RE.sub("", content or "", count=1)
@@ -317,15 +332,16 @@ def main():
             if model == models[-1]:
                 out(False, f"再解析に失敗しました: {type(e).__name__} - {e}"[:400])
 
+    title = article.get("title") or row.get("title")
+    if (row.get("title") or "").startswith("[旧]") and not title.startswith("[旧]"):
+        title = f"[旧] {title}"
+
     header_m = META_HEADER_RE.match(row.get("content") or "")
-    header = header_m.group(1) if header_m else ""
+    header = sync_meta_header_title(header_m.group(1) if header_m else "", title)
     content = f"{header}{article.get('summary') or ''}"
 
     old_tags = [t for t in (row.get("tags") or []) if not str(t).startswith("__")]
     tags = list(dict.fromkeys(old_tags + [t for t in (article.get("tags") or []) if isinstance(t, str)] + ["再解析"]))[:10]
-    title = article.get("title") or row.get("title")
-    if (row.get("title") or "").startswith("[旧]") and not title.startswith("[旧]"):
-        title = f"[旧] {title}"
 
     meta = dict(article.get("analysis_meta") or {})
     meta.update({
