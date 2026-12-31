@@ -70,11 +70,36 @@ function Switch-ToGameMode {
 function Switch-ToFullMode {
     Write-Host ""
     Write-Host "🚀 フル稼働モードへ切り替えています（動画解析 ＋ 試合監視 ＋ HUD v3.0 ステルス常駐）..." -ForegroundColor Cyan
-    # 単体起動中のHUDがあれば二重起動防止のため一度閉じる
+    # 既存の残骸・単体HUDがあれば二重起動・ログ競合防止のため一度閉じる
+    Stop-BackgroundWorkers
     Stop-HudOnly
-    Start-Sleep -Milliseconds 500
-    Start-Process -FilePath "wscript.exe" -ArgumentList "`"$RootDir\scripts\run_supervisor_silent.vbs`""
-    Write-Host "✅ フル稼働モードを起動しました（ピック画面・試合中のみHUD自動表示）" -ForegroundColor Green
+    Start-Sleep -Milliseconds 600
+
+    $supScript = "$RootDir\scripts\sovereign_supervisor.py"
+    $started = $false
+    try {
+        $res = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+            CommandLine = "`"$PythonwExe`" `"$supScript`""
+            CurrentDirectory = $RootDir
+        } -ErrorAction Stop
+        if ($res.ReturnValue -eq 0) {
+            $started = $true
+        }
+    } catch {
+        # CIM が使えない環境のみ Start-Process へフォールバック
+    }
+
+    if (-not $started) {
+        Start-Process -FilePath $PythonwExe -ArgumentList "`"$supScript`"" -WorkingDirectory $RootDir
+    }
+
+    Start-Sleep -Seconds 2
+    $after = Get-RunningState
+    if ($after.Supervisor -or $after.Edge) {
+        Write-Host "✅ フル稼働モードを起動しました（ピック画面・試合中のみHUD自動表示）" -ForegroundColor Green
+    } else {
+        Write-Host "❌ 起動を確認できませんでした（logs\supervisor.log を確認してください）" -ForegroundColor Red
+    }
     Start-Sleep -Seconds 2
 }
 

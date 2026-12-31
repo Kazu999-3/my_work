@@ -3,6 +3,28 @@
 
 ## 📅 2027-01-01（金）
 
+### 🛠️ 【PCデーモン・統合ランチャー `[2]` 起動不全修復 ＆ スタートアップ統合 ＆ GitHub Issue 6件クローズ】
+
+- **障害原因**:
+  1. [`scripts/run_supervisor_silent.vbs`](file:///d:/my_work/scripts/run_supervisor_silent.vbs) が UTF-8（LF）の日本語コメントを含んでいたため、Windows Script Host（cp932解釈）で改行が文字化けに飲み込まれ、`WshShell.Run` 行がコメントアウトされてサイレント終了していた。
+  2. スタートアップに `Sovereign_Edge_Worker.lnk`・`Sovereign_HUD_Overlay.lnk`・`Sovereign_Supervisor.lnk` が重複登録されており、`edge_worker.log` が `[Errno 13] Permission denied` で競合して Edge Worker の起動が失敗していた（Issue #81: 2.3日停止・キュー39本滞留）。
+  3. 過去の定期ジョブ失敗 Issue（#80, #79, #78, #77, #62）はすでに直近2回実行がすべて `success` 復旧済みで未クローズのまま残っていた。
+- **変更・対処一覧**:
+  1. [`scripts/run_supervisor_silent.vbs`](file:///d:/my_work/scripts/run_supervisor_silent.vbs): 日本語コメント・絵文字を廃止し純粋 ASCII＋CRLF へ修正。
+  2. [`scripts/sovereign_launcher.ps1`](file:///d:/my_work/scripts/sovereign_launcher.ps1): `[2] フル稼働モード` で既存残骸を掃除後、VBS を経由せず CIM（`Win32_Process Create`）で `sovereign_supervisor.py` を直接起動し、2秒後に実稼働状態を確認して成功／失敗を表示するよう改善（BOM付きUTF-8維持）。
+  3. [`scripts/sovereign_supervisor.py`](file:///d:/my_work/scripts/sovereign_supervisor.py): `log_file` の `PermissionError` 時に `_fallback.log`（不可なら `DEVNULL`）へ退避して必ず子プロセスを起動するロック耐性を追加。
+  4. [`scripts/check_daemons.py`](file:///d:/my_work/scripts/check_daemons.py): `sovereign_supervisor.py` / `ktm_match_watcher.mjs` / `run_webview_hud.py` および `logs/supervisor.log`・`00_LOGS/webview_hud.log` の現行構成へ同期。
+  5. スタートアップ整理（個別承認済み）: 重複していた `Sovereign_Edge_Worker.lnk`・`Sovereign_HUD_Overlay.lnk` を削除し、`Sovereign_Supervisor.lnk` 1本へ統合。
+  6. GitHub Issue 整理: 実稼働復旧を確認して #81、直近連続成功確認済みの #80・#79・#78・#77・#62 をすべてコメント付きでクローズ（open Issue 0件化）。
+- **検証結果**:
+  - `py_compile`（`sovereign_supervisor.py` / `check_daemons.py`）: EXIT 0
+  - PowerShell 構文チェック（`sovereign_launcher.ps1`）: エラー 0件、BOM `239,187,191` 維持
+  - 実起動確認（`check_daemons.py` / 2027-01-01 06:38 JST）: Supervisor・Edge Worker・Match Watcher・HUD Overlay v3.0 がすべて `[OK] 稼働中`、ハートビート監視スレッド開始および `edge_tasks` 実行開始を確認。
+- **再利用可能な3行ナレッジ**:
+  1. Windows の `.vbs` ファイルに UTF-8（LF）の日本語コメントや絵文字を書くと、cp932解釈で改行が消えて後続コードが丸ごとコメントアウトされる（エラー0でサイレント失敗する）。VBScript は必ず ASCII＋CRLF のみで書く。
+  2. 統合ランチャーや管理スクリプトは「起動コマンドを投げた＝成功」とせず、数秒後の実プロセス確認結果をそのまま表示すると無言停止の事故を防げる。
+  3. 常駐監視を Supervisor に一本化したら、スタートアップの個別 `.lnk` も同時整理し、さらにログファイル競合時は `_fallback.log` へ退避する防御を入れておくと二重起動・権限ロックで動画解析が止まらない。
+
 ### ⚡ 【05_PILOT 記事の承認（`/admin/review`）高速化】1枚ずつ回すモード・チャンプ適用即承認・自動補充・上部2段整理
 
 - **背景**: 記事の承認をさらに手軽に回したいという要望を受け、ボトルネック（縦長一覧のスクロール負荷、チャンプ適用後の即時承認ロック不具合、10件消化後の手動更新、上部ボタン9個混在）を解消した。

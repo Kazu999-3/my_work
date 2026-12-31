@@ -25,23 +25,33 @@ try:
     res = subprocess.run(cmd, shell=True, capture_output=True, text=True, encoding='utf-8', errors='ignore')
     lines = res.stdout.splitlines()
 
+    supervisor_pids = []
     edge_pids = []
     watcher_pids = []
     overlay_pids = []
 
     for line in lines:
-        if 'edge_worker_daemon' in line:
+        if 'sovereign_supervisor.py' in line:
+            parts = line.strip().split()
+            if parts and parts[0].isdigit():
+                supervisor_pids.append(parts[0])
+        elif 'edge_worker_daemon' in line:
             parts = line.strip().split()
             if parts and parts[0].isdigit():
                 edge_pids.append(parts[0])
-        elif 'match_watcher_daemon' in line:
+        elif 'ktm_match_watcher.mjs' in line or 'match_watcher_daemon' in line:
             parts = line.strip().split()
             if parts and parts[0].isdigit():
                 watcher_pids.append(parts[0])
-        elif 'overlay' in line and 'python' in line.lower():
+        elif ('run_webview_hud.py' in line or 'run_overlay.py' in line) and 'python' in line.lower():
             parts = line.strip().split()
             if parts and parts[0].isdigit():
                 overlay_pids.append(parts[0])
+
+    if supervisor_pids:
+        print(f"  \033[32m[OK] Sovereign Supervisor  : 稼働中 (PID: {', '.join(supervisor_pids)})\033[0m")
+    else:
+        print("  \033[90m[--] Sovereign Supervisor  : 停止中 (起動: start_supervisor.bat)\033[0m")
 
     if edge_pids:
         print(f"  \033[32m[OK] Sovereign Edge Worker : 稼働中 (PID: {', '.join(edge_pids)})\033[0m")
@@ -56,7 +66,7 @@ try:
     if overlay_pids:
         print(f"  \033[32m[OK] Sovereign HUD Overlay : 稼働中 (PID: {', '.join(overlay_pids)})\033[0m")
     else:
-        print("  \033[90m[--] Sovereign HUD Overlay : 待機/停止中 (Web版: http://localhost:3000/overlay)\033[0m")
+        print("  \033[90m[--] Sovereign HUD Overlay : 待機/停止中 (Web版: https://ktm-pilot.vercel.app/overlay)\033[0m")
 
 except Exception as e:
     print(f"  プロセス確認エラー: {e}")
@@ -66,9 +76,11 @@ print()
 # 2. ログファイル状況
 print("--- 2. 最新ログ最終更新 ---")
 logs = [
+    ("Supervisor ログ", REPO_ROOT / "logs" / "supervisor.log"),
     ("Edge Worker ログ", REPO_ROOT / "03_SYSTEMS" / "logs" / "edge_worker.log"),
+    ("WebView HUD ログ", REPO_ROOT / "00_LOGS" / "webview_hud.log"),
     ("Sovereign OS ログ", REPO_ROOT / "00_LOGS" / "sovereign_os.log"),
-    ("HUD Overlay ログ", REPO_ROOT / "00_LOGS" / "overlay.log")
+    ("HUD Overlay ログ", REPO_ROOT / "00_LOGS" / "overlay.log"),
 ]
 
 for label, log_path in logs:

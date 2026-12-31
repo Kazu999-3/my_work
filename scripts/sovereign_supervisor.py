@@ -103,8 +103,18 @@ class ManagedService:
             out_target = subprocess.DEVNULL
             if self.log_file:
                 self.log_file.parent.mkdir(parents=True, exist_ok=True)
-                self.log_fp = open(self.log_file, "a", encoding="utf-8", buffering=1, errors="replace")
-                out_target = self.log_fp
+                try:
+                    self.log_fp = open(self.log_file, "a", encoding="utf-8", buffering=1, errors="replace")
+                    out_target = self.log_fp
+                except PermissionError as pe:
+                    fallback = self.log_file.with_name(self.log_file.stem + "_fallback" + self.log_file.suffix)
+                    log(f"⚠️ {self.name} のログ ({self.log_file}) が別プロセスにロックされているため、{fallback.name} へ切り替えて起動します: {pe}")
+                    try:
+                        self.log_fp = open(fallback, "a", encoding="utf-8", buffering=1, errors="replace")
+                        out_target = self.log_fp
+                    except Exception:
+                        self.log_fp = None
+                        out_target = subprocess.DEVNULL
 
             flags = CREATE_NO_WINDOW | (BELOW_NORMAL_PRIORITY_CLASS if self.low_priority else 0)
             self.process = subprocess.Popen(
