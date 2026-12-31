@@ -40,6 +40,62 @@ interface ReviewFocusCardProps {
   onCompare?: () => void;
 }
 
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-black text-zinc-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
+function renderFormattedArticle(text: string) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed text-zinc-200">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} className="h-1.5" />;
+        if (line.startsWith('### ')) {
+          return (
+            <h4 key={idx} className="pt-2 text-sm font-black text-amber-400">
+              {renderInlineBold(line.slice(4))}
+            </h4>
+          );
+        }
+        if (line.startsWith('## ')) {
+          return (
+            <h3 key={idx} className="pt-2.5 pb-1 border-b border-zinc-800 text-sm font-black text-zinc-100">
+              {renderInlineBold(line.slice(3))}
+            </h3>
+          );
+        }
+        if (line.startsWith('# ')) {
+          return (
+            <h3 key={idx} className="pt-2 text-base font-black text-zinc-100">
+              {renderInlineBold(line.slice(2))}
+            </h3>
+          );
+        }
+        if (/^(?:[-*・•]\s+)/.test(line)) {
+          return (
+            <p key={idx} className="pl-3.5 relative">
+              <span className="absolute left-0 text-amber-500 font-bold">・</span>
+              {renderInlineBold(line.replace(/^(?:[-*・•]\s+)/, ''))}
+            </p>
+          );
+        }
+        return <p key={idx}>{renderInlineBold(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 /**
  * サクサク1枚モード用の集中審査カード。
  * 1件だけを大きく表示し、要点確認 → 却下[X] / 後回し[S] / 承認[A] でテンポよく回す。
@@ -61,6 +117,7 @@ export default function ReviewFocusCard({
   onCompare,
 }: ReviewFocusCardProps) {
   const [showRoutingEditor, setShowRoutingEditor] = useState(false);
+  const [expandBody, setExpandBody] = useState(false);
 
   const isDraft = item.reanalysis_of != null;
   const task = item.reanalysisTask;
@@ -291,46 +348,56 @@ export default function ReviewFocusCard({
         )}
       </div>
 
-      {/* 4. 要点ブロック（字幕事実最大5件、なければ本文抜粋） */}
+      {/* 4. 要点ブロック（字幕事実最大5件）または解析本文全文 */}
       {readableFacts.length > 0 ? (
-        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
-          <div className="flex items-center gap-1.5 text-xs font-black text-amber-300">
-            <Lightbulb className="w-4 h-4 text-amber-500" />
-            <span>要点（字幕から抽出・{readableFacts.length}件中 上位{Math.min(5, readableFacts.length)}件）</span>
+        <>
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-black text-amber-300">
+              <Lightbulb className="w-4 h-4 text-amber-500" />
+              <span>要点（字幕から抽出・{readableFacts.length}件中 上位{Math.min(5, readableFacts.length)}件）</span>
+            </div>
+            <ul className="space-y-1.5 text-sm text-zinc-100">
+              {readableFacts.slice(0, 5).map((f, idx) => (
+                <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                  <span className="shrink-0 font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-amber-500/40 text-amber-400 mt-0.5">
+                    {f.ts || '•'}
+                  </span>
+                  <span>
+                    {f.uncertain && <span className="text-rose-400 font-bold mr-1">[要確認]</span>}
+                    {f.claim}
+                    {f.numbers && <span className="ml-1.5 font-mono text-xs text-emerald-400">[{f.numbers}]</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="space-y-1.5 text-sm text-zinc-100">
-            {readableFacts.slice(0, 5).map((f, idx) => (
-              <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                <span className="shrink-0 font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-amber-500/40 text-amber-400 mt-0.5">
-                  {f.ts || '•'}
-                </span>
-                <span>
-                  {f.uncertain && <span className="text-rose-400 font-bold mr-1">[要確認]</span>}
-                  {f.claim}
-                  {f.numbers && <span className="ml-1.5 font-mono text-xs text-emerald-400">[{f.numbers}]</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+
+          <details className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5">
+            <summary className="cursor-pointer text-xs font-bold text-zinc-300 hover:text-amber-400 select-none">
+              📝 解析本文の全文を読む
+            </summary>
+            <div className="pt-2.5 max-h-[460px] overflow-y-auto pr-1">
+              {renderFormattedArticle(cleanBody || item.content)}
+            </div>
+          </details>
+        </>
       ) : (
-        <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-1.5">
-          <div className="text-xs font-bold text-zinc-400">📝 本文の冒頭抜粋</div>
-          <p className="text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap line-clamp-6">
-            {cleanBody || item.content}
-          </p>
+        <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black text-zinc-300">📝 解析本文</span>
+            <button
+              type="button"
+              onClick={() => setExpandBody((v) => !v)}
+              className="text-xs font-bold text-amber-400 hover:text-amber-300 cursor-pointer"
+            >
+              {expandBody ? 'スクロール枠に戻す' : '枠を広げて全文表示'}
+            </button>
+          </div>
+          <div className={expandBody ? 'pr-1' : 'max-h-[460px] overflow-y-auto pr-1'}>
+            {renderFormattedArticle(cleanBody || item.content)}
+          </div>
         </div>
       )}
-
-      {/* 5. 本文全文（既定折りたたみ） */}
-      <details className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5">
-        <summary className="cursor-pointer text-xs font-bold text-zinc-300 hover:text-amber-400 select-none">
-          📝 解析本文の全文を読む
-        </summary>
-        <p className="pt-2.5 text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
-          {item.content}
-        </p>
-      </details>
 
       {/* 6. 下部メインアクションバー（却下 / 後回し / 承認） */}
       <div className="pt-3 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

@@ -3,6 +3,14 @@
 
 ## 📅 2027-01-01（金）
 
+### 📝 【`/admin/review` 本文切り捨て解消】見出しだけで切れていた「本文の冒頭抜粋」を整形付き全文表示へ改善
+
+- **背景**: 記事承認画面の「本文の冒頭抜粋」が `line-clamp-6`（一覧は `line-clamp-5`）で切れており、`## 🎬 この動画の種類`・`### ルール1` 等の見出ししか見えず判断できなかった。
+- **変更ファイル**:
+  1. [`05_PILOT/src/app/admin/review/_review/ReviewFocusCard.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/ReviewFocusCard.tsx): 簡易Markdown整形表示（見出し・箇条書き・太字）を導入し、字幕事実0件時は `line-clamp-6` を撤去して最初から全文スクロール表示（「枠を広げて全文表示」切替付き・重複`<details>`撤去）へ改善。字幕事実あり時も折りたたみ本文を整形表示化。
+  2. [`05_PILOT/src/app/admin/review/_review/ReviewItemCard.tsx`](file:///d:/my_work/05_PILOT/src/app/admin/review/_review/ReviewItemCard.tsx): 一覧カードの `line-clamp-5` を `max-h-72 overflow-y-auto` に変更し、最初から中身をスクロール読了可能にした。
+- **検証結果**: `npx tsc --noEmit` 0エラー / `npm test` **445 / 445 パス（fail 0）** / `npm run build` **30 / 30 成功**（Zero Egress 0MB）。
+
 ### 🛠️ 【PCデーモン・統合ランチャー `[2]` 起動不全修復 ＆ スタートアップ統合 ＆ GitHub Issue 6件クローズ】
 
 - **障害原因**:

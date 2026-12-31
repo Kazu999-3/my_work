@@ -581,9 +581,9 @@ export default function ReviewItemCard({
                 </button>
               )}
             </div>
-            <p className={`text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap ${isOpen ? '' : 'line-clamp-5'}`}>
+            <div className={`text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap ${isOpen ? '' : 'max-h-72 overflow-y-auto pr-1'}`}>
               {isOpen ? item.content : cleanBody || item.content}
-            </p>
+            </div>
           </div>
 
           {/* 補助設定（統合パラメータ手動調整 ＆ 辞典マージ対象：未確定チャンプ時のみ自動展開） */}
