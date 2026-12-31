@@ -3,6 +3,30 @@
 
 ## 📅 2027-01-01（金）
 
+### 🎯 【動画解析→記事生成 第1弾品質改善】英語原文字幕優先・禁止モデル自動補正・映像解析 `video-v2` 構造化＆雑談除外
+
+- **背景**: 本番DB直近100本のYouTube由来記事を実測したところ、①海外動画で壊れたYouTube自動翻訳 `.ja.vtt` を最優先（91/92本がja）、②環境変数残骸で禁止モデル `gemini-3.1-flash-lite` が58本を処理、③映像解析（`video-v1`・41本）で `facts` 0件＆容姿雑談等の空記事素通り＆`Harvest` ノイズが発生、という3大課題が判明した。
+- **変更・作成ファイル一覧**:
+  1. [`scripts/youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py):
+     - `select_best_subtitle_file()` 新設＆ `--sub-langs ja-orig,en-orig,en,ja` 化（`ja-orig` > `en-orig` > `en` > `ja` 優先で海外動画の機械翻訳崩壊を回避）。
+     - `resolve_gemini_model()` 新設（環境変数に `gemini-3.1-flash-lite` / `gemini-2.5-flash` が残っていても警告ログ付きで `gemini-3.5-flash` へ自動補正）。
+     - `VIDEO_PROMPT` / `SHORTS_PROMPT` を `video-v2-facts-2026` へ刷新：`## 🌾 拾い上げ（Harvest）` を廃止し、`is_lol_instructional`・`non_instructional_reason`・`role`・`facts`（固定10語彙 `situation_tag` / 1行 `action_trigger` 付き）を出力スキーマへ追加。
+     - `detect_non_instructional_video()` / `build_video_analysis_meta()` / `_merge_video_facts()` / `NonInstructionalVideo` 例外を新設。雑談・非攻略動画は保存せず `youtube_queue` を `manually_closed`（`[スキップ: 非攻略・雑談動画]`）で安全に閉じ、チャンク解析時も `facts` を重複排除統合する。
+  2. [`scripts/article_pipeline.py`](file:///d:/my_work/scripts/article_pipeline.py): `build_extract_prompt` / `build_write_prompt` に英語原文字幕（`en-orig` / `en`）入力時の公式表記統一ルール（`Singed→シンジド` 等）を追記。
+  3. [`scripts/reanalyze_article.py`](file:///d:/my_work/scripts/reanalyze_article.py): モデル優先順を `yw.GEMINI_MODEL` 先頭へ統一して `gemini-3.1-flash-lite` を除外。映像解析フォールバック時に `video-v2` の `analysis_meta` を `video-v1` で上書きしないよう修正し、`NonInstructionalVideo` 時は `__DELETED__` / `非攻略自動除外` で退避。
+  4. [`scripts/llm_fallback_adapter.py`](file:///d:/my_work/scripts/llm_fallback_adapter.py): Ollama向け出力JSONスキーマ例へ `situation_tag`（固定10語彙）・`action_trigger`・`subject_champion`・`enemy_champion` を同期。
+  5. [`scripts/test_video_article_quality.py`](file:///d:/my_work/scripts/test_video_article_quality.py)（新設）: 字幕優先順・禁止モデル自動補正・`video-v2` → `ingest_knowledge_cards.convert_fact` 結合・雑談除外・プロンプト＆アダプタ同期を検証する16テストを追加。
+- **検証結果**:
+  - `py -m py_compile`（5ファイル）: **EXIT 0**
+  - `py -m unittest`（新設＋`test_resource_guard`＋`test_hybrid_extract`＋`test_ingest_knowledge_cards`）: **36 / 36 パス（0.004s）**。テスト実行時にも環境変数の `gemini-3.1-flash-lite` が `gemini-3.5-flash` へ自動補正される警告ログを実機確認。
+- **再利用可能な3行ナレッジ**:
+  1. 海外YouTube動画で `ja` を無条件に優先すると自動翻訳の壊れた日本語字幕だけを読むことになるため、`ja-orig > en-orig > en > ja` の順で原文字幕を優先し、LLM側に公式用語で日本語化させる方が圧倒的に正確。
+  2. 環境変数の旧モデル残骸（`.env` 等）はコード変更だけでは気づきにくいため、ワーカー入口に `resolve_gemini_model()` のような禁止モデル自動補正ガードを置くと再発を構造的に防げる。
+  3. 映像解析経路にも字幕ルートと同一の `analysis_meta`（`facts`・`role`・固定10語彙 `situation_tag`）を持たせることで、承認画面の要点表示・`knowledge_cards` 変換・雑談ゴミ動画スキップを一括で有効化できる。
+- `[要検証]`: 次回 `youtube_worker.py` 実稼働時の新規記事で、①英語動画の `📝 字幕採用: ...en-orig.vtt` ログと固有名詞精度、②`video-v2-facts-2026` 記事の `facts` 件数とカード変換通過率、③雑談動画の `manually_closed` 自動スキップ動作を確認する。
+- `[継続ウォッチ]`: 環境変数側の `GEMINI_MODEL` 自体は未編集のため、次回の環境点検時に `gemini-3.5-flash` へ直接揃えるか判断する。
+- `[発信候補]`: 第2弾（`facts` 内チャンピオンID自動正規化・Whisper時刻認識バグ修正・2027年メタ定数更新＆即時自動承認 `dryRun: false` 見直し）の着手可否。
+
 ### 📝 【`/admin/review` 本文切り捨て解消】見出しだけで切れていた「本文の冒頭抜粋」を整形付き全文表示へ改善
 
 - **背景**: 記事承認画面の「本文の冒頭抜粋」が `line-clamp-6`（一覧は `line-clamp-5`）で切れており、`## 🎬 この動画の種類`・`### ルール1` 等の見出ししか見えず判断できなかった。

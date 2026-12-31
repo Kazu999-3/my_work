@@ -48,9 +48,14 @@ def build_ollama_chat_payload(prompt: str, model: Optional[str] = None, temperat
         "【最重要: 出力指示】\n"
         "上の字幕から抽出した事実を、必ず以下のJSON形式のみで出力してください。\n"
         "挨拶、解説、考察文などの前置き・後書きは一切禁止です。直ちに { から始まる純粋なJSONのみを出力してください。\n"
+        "situation_tag は必ず article_pipeline.SITUATION_TAGS の固定10語彙キー"
+        "（early_death / rapid_death / gank_response / wave_management / object_setup / "
+        "tempo_conversion / teamfight_positioning / build_choice / matchup_trade / macro_rotation）から1つ選ぶこと。\n"
         "{\"video_type\": \"...\", \"champion\": \"...\", \"role\": \"...\", \"is_multi_champion\": false, "
         "\"enemy\": null, \"combos\": [], \"first_timing\": null, \"behind_recovery\": null, "
-        "\"facts\": [{\"category\": \"...\", \"claim\": \"...\", \"condition\": null, \"reason\": null, \"numbers\": null, \"ts\": null, \"uncertain\": false}], "
+        "\"facts\": [{\"category\": \"...\", \"situation_tag\": \"macro_rotation\", \"action_trigger\": \"...\", "
+        "\"subject_champion\": null, \"enemy_champion\": null, "
+        "\"claim\": \"...\", \"condition\": null, \"reason\": null, \"numbers\": null, \"ts\": null, \"uncertain\": false}], "
         "\"not_covered\": []}"
     )
     user_prompt = prompt if "【最重要: 出力指示】" in prompt else (prompt + suffix)

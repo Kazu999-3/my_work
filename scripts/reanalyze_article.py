@@ -155,8 +155,8 @@ def main():
                     pass
                 out(False, f"動画がYouTube上で削除または非公開のため再解析不可: {err_msg}"[:300], skipped=True, is_video_unavailable=True)
 
-    # 稼働実績のある健全なモデルプール（429過負荷を避け、即座に応答可能なモデルを最優先）
-    fallback_pool = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", yw.GEMINI_MODEL]
+    # 稼働実績のある安定モデルプール（gemini-3.5-flash を最優先、禁止モデル 3.1-flash-lite は除外）
+    fallback_pool = [yw.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
     # 順序を保ちつつ重複排除
     models = list(dict.fromkeys([yw.VIDEO_MODEL] + fallback_pool if use_high else fallback_pool))
     article, used_model, notes = None, None, []
@@ -172,9 +172,19 @@ def main():
                 source = f"映像解析（{source}）"
                 article = yw.gemini_analyze_video(url, title_src, channel, is_short=is_short,
                                                   extra_instructions=reanalysis_instructions(reanalysis))
-                article["analysis_meta"] = {"prompt_version": "video-v1", "model": model}
+                article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": yw.VIDEO_MODEL})
             used_model = model
             break
+        except yw.NonInstructionalVideo as ne:
+            try:
+                old_tags = list(dict.fromkeys((row.get("tags") or []) + ["__DELETED__", "非攻略自動除外"]))
+                yw.sb("PATCH", f"personal_knowledge?id=eq.{article_id}", {
+                    "tags": old_tags,
+                })
+                print(f"  [自動退避] 非攻略・雑談動画のため元記事 #{article_id} を __DELETED__ に退避しました")
+            except Exception as pe:
+                print(f"  [自動退避失敗] {pe}")
+            out(False, f"非攻略・雑談動画のため承認待ちから除外（__DELETED__）しました: {ne}", skipped=True, is_content_issue=True)
         except (GeminiQuotaError, yw.GeminiQuotaExceeded) as e:
             notes.append(f"{model}: 利用上限 (429/503)")
             if model == models[-1]:
@@ -198,9 +208,11 @@ def main():
                         source = "映像解析（字幕なしフォールバック）"
                         article = yw.gemini_analyze_video(url, title_src, channel, is_short=is_short,
                                                           extra_instructions=reanalysis_instructions(reanalysis))
-                        article["analysis_meta"] = {"prompt_version": "video-v1", "model": model}
+                        article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": yw.VIDEO_MODEL})
                         used_model = model
                         break
+                    except yw.NonInstructionalVideo:
+                        raise
                     except Exception as ve:
                         print(f"  [フォールバック失敗] 映像直接解析も失敗: {ve}")
 

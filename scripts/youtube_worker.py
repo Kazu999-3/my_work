@@ -75,8 +75,17 @@ from notify import notify, COLOR_OK, COLOR_WARN
 from video_filter import is_shorts_video, detect_other_game_title
 from resource_guard import check_heavy_task_allowed, unload_ollama_models
 # 字幕→記事の2段階パイプライン（2026-10-19。旧 gemini_summarize の「7章固定・5,000字以上」を置き換え）
-from article_pipeline import (generate_article, vtt_to_timestamped_text, link_timestamps,
-                              GeminiQuotaError)
+from article_pipeline import (
+    generate_article,
+    vtt_to_timestamped_text,
+    link_timestamps,
+    GeminiQuotaError,
+    _clean_facts,
+    _is_duplicate_fact,
+    _merge_two_facts,
+    SITUATION_TAGS,
+    CATEGORIES,
+)
 
 # チャンピオン判定モジュール（DDragon公式173体＋タイトル照合）
 _lol_core_dir = Path(__file__).resolve().parent.parent / "03_SYSTEMS" / "v2_CORE" / "_LOL"
@@ -104,9 +113,28 @@ if not SUPABASE_KEY:
         "SUPABASE_SERVICE_ROLE_KEY（推奨）または SUPABASE_KEY を登録してください。"
     )
 GEMINI_KEY = os.environ["GEMINI_API_KEY"]
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+FORBIDDEN_GEMINI_MODELS = frozenset({"gemini-3.1-flash-lite", "gemini-2.5-flash"})
+
+
+def resolve_gemini_model(raw_model, default=DEFAULT_GEMINI_MODEL):
+    """環境変数で禁止/非推奨モデルが指定されていても安定モデルへ自動補正する。"""
+    candidate = (raw_model or "").strip()
+    if not candidate:
+        return default, None
+    if candidate in FORBIDDEN_GEMINI_MODELS:
+        return (
+            default,
+            f"環境変数に非推奨モデル '{candidate}' が指定されていたため '{default}' へ自動補正しました",
+        )
+    return candidate, None
+
+
 # ポータル側(lib/geminiClient.ts)と同じ安定モデルに揃える（2026-10-29健全化）。
 # 3.1-flash-lite は503過負荷、2.5-flash は日次20回上限の地雷があるため使用禁止。
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+GEMINI_MODEL, _gm_warn = resolve_gemini_model(os.environ.get("GEMINI_MODEL"))
+if _gm_warn:
+    print(f"⚠️ [GEMINI_MODEL] {_gm_warn}", file=sys.stderr)
 MAX_ITEMS = int(os.environ.get("MAX_ITEMS", "3"))
 # 1回の実行で新しい動画に着手してよい時間（秒）。PCデーモンはこのスクリプトを2400秒で強制終了するため、
 # 3本目の途中で切られて再試行を繰り返さないよう、経過したら残りは次の実行（10分おき）に回す。
@@ -125,7 +153,10 @@ WHISPER_MAX_SEC = int(os.environ.get("WHISPER_MAX_SEC", "1200"))
 ENABLE_VIDEO_ANALYSIS = os.environ.get("ENABLE_VIDEO_ANALYSIS", "1") not in ("0", "false", "False")
 ENABLE_VIDEO_ANALYSIS_ALWAYS = os.environ.get("ENABLE_VIDEO_ANALYSIS_ALWAYS", "0") in ("1", "true", "True")
 # 映像解析に使うモデル。2026-10-29: 2.5-flashの20回制限トラップを排除し 3.5-flash へ統一。
-VIDEO_MODEL = os.environ.get("VIDEO_MODEL", "gemini-3.5-flash")
+VIDEO_MODEL, _vm_warn = resolve_gemini_model(os.environ.get("VIDEO_MODEL"))
+if _vm_warn:
+    print(f"⚠️ [VIDEO_MODEL] {_vm_warn}", file=sys.stderr)
+VIDEO_PROMPT_VERSION = "video-v2-facts-2026"
 # 映像解析で読む最大秒数。低解像度で約103トークン/秒（2026-09-23実測: 12分で74,179）。
 # 長さ不明(99999)の動画は長時間配信のアーカイブが多く、丸ごと渡すと入力上限(約100万)超過の
 # 400 INVALID_ARGUMENT で失敗し続けていた（2026-10-04: "KHA SHYVANA TO RANK 1" 等）。長い動画は先頭だけを解析する。
@@ -152,6 +183,10 @@ MAX_RETRY = 3
 
 class NoTranscript(RuntimeError):
     """字幕が取得できなかった。再試行しても回復しないので区別する。"""
+
+
+class NonInstructionalVideo(RuntimeError):
+    """LoL攻略要素を含まない雑談・ネタ動画。記事保存せずキューをクローズする。"""
 
 class GeminiQuotaExceeded(RuntimeError):
     """Gemini API の利用上限(429 RESOURCE_EXHAUSTED)。動画の問題ではないため retry_count を消費しない。
@@ -278,6 +313,34 @@ def sb(method, path, body=None, prefer=None):
 
 import tempfile, shutil
 
+def select_best_subtitle_file(files):
+    """取得した VTT 候補から最も翻訳崩壊が少ない原文字幕を選ぶ。
+
+    優先順位:
+      0: .ja-orig.vtt （日本語動画の原文）
+      1: .en-orig.vtt （英語動画の原文。自動翻訳 .ja.vtt より優先）
+      2: .en.vtt / .en-*.vtt （英語字幕）
+      3: .ja.vtt / .ja-*.vtt （手動日本語などフォールバック）
+      4: その他
+    """
+    if not files:
+        return None
+
+    def _score(path):
+        name = os.path.basename(str(path)).lower()
+        if name.endswith(".ja-orig.vtt"):
+            return (0, name)
+        if name.endswith(".en-orig.vtt"):
+            return (1, name)
+        if name.endswith(".en.vtt") or ".en-" in name:
+            return (2, name)
+        if name.endswith(".ja.vtt") or ".ja-" in name:
+            return (3, name)
+        return (4, name)
+
+    return sorted(files, key=_score)[0]
+
+
 def fetch_subtitles(url, vid):
     tmp_dir = tempfile.gettempdir()
     out = os.path.join(tmp_dir, f"yt_{vid}")
@@ -287,7 +350,7 @@ def fetch_subtitles(url, vid):
 
     cmd.extend([
         "--skip-download", "--write-subs", "--write-auto-subs",
-        "--sub-langs", "ja,ja-orig,en", "--sub-format", "vtt",
+        "--sub-langs", "ja-orig,en-orig,en,ja", "--sub-format", "vtt",
         # android_vr は署名済み直リンクを返すためcookie併用時にも弾かれにくい。
         # android/webは非cookie時の保険として残す（2026-07-31実測でandroid_vrが最も安定）。
         "--extractor-args", "youtube:player_client=android_vr,android,web",
@@ -307,10 +370,12 @@ def fetch_subtitles(url, vid):
     # 23件がこの429で、いずれも retry_count を3まで使い切って error_generation に
     # 固定されていた（2026-09-22 16:53〜2026-09-23 08:54 に発生）。
     BACKOFF_SEC = [10, 30]
+    chosen = None
     for attempt in range(len(BACKOFF_SEC) + 1):
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-        files = sorted(glob.glob(f"{out}*.vtt"), key=lambda f: (0 if ".ja" in f else 1))
+        files = glob.glob(f"{out}*.vtt")
         if files:
+            chosen = select_best_subtitle_file(files)
             break
         err = (res.stderr or "").strip()
         tail = err.splitlines()[-1] if err else "(yt-dlpの出力なし)"
@@ -338,14 +403,22 @@ def fetch_subtitles(url, vid):
         raise RateLimited(tail)
     # 2026-10-19: 時刻を残す（[MM:SS] を20秒おきに付ける）。記事の各記述に「動画の何分何秒の話か」を
     # 付けられるようにするため。以前は時刻を捨てて本文だけにしていた。
-    with open(files[0], encoding="utf-8", errors="ignore") as fh:
+    print(f"  📝 字幕採用: {os.path.basename(chosen)}")
+    with open(chosen, encoding="utf-8", errors="ignore") as fh:
         text = vtt_to_timestamped_text(fh.read())
     for f in glob.glob(f"{out}*"):
         try: os.remove(f)
         except Exception: pass
     return text
 
-VIDEO_PROMPT = """あなたはLoLのコーチです。この動画から、**視聴者が自分の試合で再現できる判断ルール**を抜き出してください。
+_CATEGORY_KEYS_STR = " / ".join(f"{k}={v}" for k, v in CATEGORIES.items())
+_SITUATION_TAG_LIST_STR = " / ".join(f"{k}={v}" for k, v in SITUATION_TAGS.items())
+_SITUATION_TAG_KEYS_STR = ", ".join(SITUATION_TAGS.keys())
+
+VIDEO_PROMPT = f"""あなたはLoLのコーチです。この動画から、**視聴者が自分の試合で再現できる判断ルール**と**構造化された事実（facts）**を抜き出してください。
+
+【攻略動画かどうかの事前判定（最重要）】
+この動画がLoLの戦術・立ち回り・ビルド・メカニクス・マッチアップのいずれの実戦知識も含まない場合（ストリーマー同士の容姿・日常雑談、単なるリアクション・ネタ切り抜き等）は、`is_lol_instructional` を `false`、`non_instructional_reason` に短い理由を書き、`facts` は空配列 `[]` にすること。無理やり「なし」で記事を作らないこと。
 
 【絶対に書かないこと】
 - 動画で何が起きたかの実況・あらすじ
@@ -361,22 +434,44 @@ VIDEO_PROMPT = """あなたはLoLのコーチです。この動画から、**視
 【実演タイムスタンプの記録】
 各判断ルールやコンボ、重要なテクニックが動画内の「何分何秒」で実演・解説されているかを必ず記録してください（例: "02:15"）。
 
-【動画に無いことは書かない】（2026-10-19 追加）
+【動画に無いことは書かない】
 - 現在のパッチでの強さ・勝率・流行のビルドなど、動画で語られていない知識で埋めないこと
 - 動画で扱っていない見出しは作らないこと（下の構成のうち該当しない節は省く）。文字数の目安は無い
 - 聞き取り・読み取りに自信の無い固有名詞（チャンピオン名・アイテム名）には直後に [要確認] を付ける
 - 出力前に、各文が動画の内容に根拠を持つか確認し、根拠の無い文を削除すること
 
+【facts の厳格ルール】
+- `category`: {_CATEGORY_KEYS_STR} のどれか1つのキー
+- `situation_tag`: 必ず固定10語彙（{_SITUATION_TAG_LIST_STR}）から1つ選ぶこと
+- `action_trigger`: 試合中に即発動できる1行の行動トリガー（改行禁止・逃げ言葉禁止）
+- `subject_champion` / `enemy_champion`: 英語公式IDまたは null
+
 【優先順位】
 「何を差し置いても先にやること」だけを**最大5件**。話題の羅列にしないこと。
 
 【出力】純粋なJSONのみ（コードブロック不要）:
-{"title":"<日本語の記事タイトル>",
+{{"is_lol_instructional": true,
+ "non_instructional_reason": null,
+ "title":"<日本語の記事タイトル>",
  "summary":"<下記のMarkdown構成で本文>",
  "genre":"<LoL攻略/ビルド/マクロ/その他 から1つ>",
  "tags":["<最大5つ>"],
  "champion":"<主題のチャンピオン英語ID。無ければUnknown>",
- "key_clips":[{"timestamp":"<MM:SS形式。例: 02:15>", "label":"<実演内容の簡潔な説明>"}]}
+ "role":"<JUNGLE / TOP / MID / ADC / SUPPORT / UNKNOWN>",
+ "key_clips":[{{"timestamp":"<MM:SS形式。例: 02:15>", "label":"<実演内容の簡潔な説明>"}}],
+ "facts":[
+   {{"category":"<9分類キー>",
+    "situation_tag":"<固定10語彙({_SITUATION_TAG_KEYS_STR})から1つ>",
+    "action_trigger":"<試合中に即発動する1行の行動トリガー（改行なし・逃げ言葉禁止）>",
+    "subject_champion":"<操作チャンプ英語IDまたはnull>",
+    "enemy_champion":"<敵チャンプ英語IDまたはnull>",
+    "claim":"<1〜2文>",
+    "condition":"<具体的状況条件>",
+    "reason":"<論理的理由>",
+    "numbers":"<数値またはnull>",
+    "ts":"<MM:SSまたはnull>",
+    "uncertain":false}}
+ ]}}
 
 summary は次の構成にすること:
 ## 🎬 この動画の種類
@@ -401,26 +496,42 @@ summary は次の構成にすること:
 ## 🤔 実戦への問いかけ（思考トリガー）
 （この解説を実戦で活かすための、プレイヤー自身への具体的な問いかけを1行で提示。「何を学んだか？」のような汎用的な問いは【絶対厳禁】。例：「相手JGがLv3でBotガンクに見えたとき、自分のトップ側ヘラルド判断とリコールタイミングはどう動かすか？」のように具体的状況に基づく問い）
 
-## 🌾 拾い上げ（Harvest）
-- **要検証**: 実戦・カスタムで試す仮説や未検証事項
-- **継続ウォッチ**: パッチ推移やメタ変化における注意点
-
 日本語で書くこと。チャンピオン名・アイテム名・ルーン名などの固有名詞のみ英語可。"""
 
-SHORTS_PROMPT = """あなたはLoL(League of Legends)の最高峰戦術アナリスト・プロコーチAIです。
-このショート動画（Shorts）の映像または字幕・音声から、**1分間で凝縮された核心テクニック・ワンポイントTips**を漏れなく抽出してください。
+SHORTS_PROMPT = f"""あなたはLoL(League of Legends)の最高峰戦術アナリスト・プロコーチAIです。
+このショート動画（Shorts）の映像または字幕・音声から、**1分間で凝縮された核心テクニック・ワンポイントTips**と**構造化された事実（facts）**を漏れなく抽出してください。
+
+【攻略動画かどうかの事前判定（最重要）】
+LoLの戦術・コンボ・仕様・ビルド・対面対策を含まない場合（単なる雑談・容姿トーク・ネタ切り抜き・リアクション等）は、`is_lol_instructional` を `false`、`non_instructional_reason` に短い理由を書き、`facts` は空配列 `[]` にすること。
 
 【厳格ルール】
 - 存在しない長文の試合展開や架空のルーン・アイテムビルドを捏造（ハルシネーション）することは【絶対厳禁】です。
 - 動画内で実際に解説・実演されている「小技」「コンボ手順」「隠れた仕様」「特定の対面対策」だけに集中して、高密度かつ端的に言語化してください。
 - 動画で触れていない節は作らないこと。聞き取りに自信の無い固有名詞には直後に [要確認] を付けること。
+- `facts[].situation_tag` は必ず固定10語彙（{_SITUATION_TAG_KEYS_STR}）から選び、`action_trigger` は1行（改行・逃げ言葉禁止）にすること。
 
 【出力】純粋なJSONのみ（コードブロック不要）:
-{"title":"【1分Tips】<具体的で分かりやすい日本語タイトル>",
+{{"is_lol_instructional": true,
+ "non_instructional_reason": null,
+ "title":"【1分Tips】<具体的で分かりやすい日本語タイトル>",
  "summary":"<下記のMarkdown構成で本文。動画が扱った内容だけを書く（文字数の目安は無い）>",
  "genre":"LoL攻略",
  "tags":["Shorts", "Tips", "<チャンピオン名英語>", "<関連タグ最大2つ>"],
- "champion":"<主題のチャンピオン英語ID。無ければUnknown>"}
+ "champion":"<主題のチャンピオン英語ID。無ければUnknown>",
+ "role":"<JUNGLE / TOP / MID / ADC / SUPPORT / UNKNOWN>",
+ "facts":[
+   {{"category":"<9分類キー({_CATEGORY_KEYS_STR})>",
+    "situation_tag":"<固定10語彙({_SITUATION_TAG_KEYS_STR})から1つ>",
+    "action_trigger":"<試合中に即発動する1行の行動トリガー（改行なし・逃げ言葉禁止）>",
+    "subject_champion":"<操作チャンプ英語IDまたはnull>",
+    "enemy_champion":"<敵チャンプ英語IDまたはnull>",
+    "claim":"<1〜2文>",
+    "condition":"<具体的状況条件>",
+    "reason":"<論理的理由>",
+    "numbers":"<数値またはnull>",
+    "ts":"<MM:SSまたはnull>",
+    "uncertain":false}}
+ ]}}
 
 summary は次の構成にすること:
 # 💡 【1分Tips】<タイトル>
@@ -580,6 +691,97 @@ def _ts_to_sec(ts):
     return None
 
 
+_NON_INSTRUCTIONAL_SUMMARY_PATTERNS = (
+    r"##\s*🧭\s*判断ルール\s*\n+\s*(?:なし|該当なし|含まれていません)",
+    r"ゲームプレイに関する判断ルールや解説は含まれていません",
+    r"容姿についての雑談動画",
+    r"攻略要素は含まれていません",
+)
+
+
+def detect_non_instructional_video(data, cleaned_facts, is_short=False):
+    """映像解析結果が非攻略・雑談動画かを安全側で判定する。"""
+    if not isinstance(data, dict):
+        return False, None
+    if data.get("is_lol_instructional") is False:
+        reason = str(data.get("non_instructional_reason") or "攻略要素なしの雑談・ネタ動画").strip()[:80]
+        return True, reason or "攻略要素なしの雑談・ネタ動画"
+    if not cleaned_facts:
+        summary = str(data.get("summary") or "")
+        for pat in _NON_INSTRUCTIONAL_SUMMARY_PATTERNS:
+            if re.search(pat, summary):
+                return True, "判断ルールなし（雑談・非攻略）"
+    return False, None
+
+
+def build_video_analysis_meta(data, model, is_short=False):
+    """映像解析JSONから article_pipeline.generate_article と完全互換の analysis_meta を構築する。"""
+    cleaned_facts = _clean_facts((data or {}).get("facts"))
+    raw_role = str((data or {}).get("role") or "").strip().upper()
+    role = raw_role if raw_role in ("JUNGLE", "TOP", "MID", "ADC", "SUPPORT") else "UNKNOWN"
+    champion = str((data or {}).get("champion") or "Unknown").strip() or "Unknown"
+    is_multi = "," in champion
+    cats = {}
+    sit_counts = {}
+    for f in cleaned_facts:
+        cats[f["category"]] = cats.get(f["category"], 0) + 1
+        st = f.get("situation_tag")
+        if st in SITUATION_TAGS:
+            sit_counts[st] = sit_counts.get(st, 0) + 1
+    not_covered = [c for c in CATEGORIES if c not in cats]
+    video_type = "shorts" if is_short else ("multi_tier" if is_multi else "video_guide")
+    return {
+        "prompt_version": VIDEO_PROMPT_VERSION,
+        "model": model,
+        "video_type": video_type,
+        "role": role,
+        "champion": champion,
+        "is_multi_champion": is_multi,
+        "fact_count": len(cleaned_facts),
+        "facts_with_reason": sum(1 for f in cleaned_facts if f.get("reason")),
+        "facts_with_numbers": sum(1 for f in cleaned_facts if f.get("numbers")),
+        "facts_with_ts": sum(1 for f in cleaned_facts if f.get("ts")),
+        "facts_with_action_trigger": sum(1 for f in cleaned_facts if f.get("action_trigger")),
+        "uncertain_count": sum(1 for f in cleaned_facts if f.get("uncertain")),
+        "categories": cats,
+        "situation_tags": sit_counts,
+        "not_covered": not_covered,
+        "facts": [
+            {
+                k: (str(f.get(k))[:200] if f.get(k) is not None else None)
+                for k in (
+                    "category",
+                    "situation_tag",
+                    "action_trigger",
+                    "subject_champion",
+                    "enemy_champion",
+                    "claim",
+                    "condition",
+                    "reason",
+                    "numbers",
+                    "ts",
+                )
+            }
+            | {"uncertain": bool(f.get("uncertain"))}
+            for f in cleaned_facts[:30]
+        ],
+    }
+
+
+def _merge_video_facts(results):
+    """複数区間の映像解析 facts を重複排除して統合する。"""
+    merged_facts = []
+    for r in results:
+        raw_facts = (r.get("data") or {}).get("facts") or []
+        for f in _clean_facts(raw_facts):
+            dup_idx = next((i for i, ex in enumerate(merged_facts) if _is_duplicate_fact(ex, f)), None)
+            if dup_idx is None:
+                merged_facts.append(dict(f))
+            else:
+                merged_facts[dup_idx] = _merge_two_facts(merged_facts[dup_idx], f)
+    return merged_facts
+
+
 def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, duration_sec, run_started=None):
     """35分ずつ区切って映像解析し、区間ごとの結果を1本の記事にまとめる。
 
@@ -626,13 +828,28 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
             sec = _ts_to_sec(c.get("timestamp")) if isinstance(c, dict) else None
             if sec is not None:
                 c["timestamp"] = _fmt_ts(sec + start if sec < start else sec)
+        for f in data.get("facts") or []:
+            if isinstance(f, dict) and f.get("ts"):
+                sec = _ts_to_sec(f.get("ts"))
+                if sec is not None:
+                    f["ts"] = _fmt_ts(sec + start if sec < start else sec)
         results.append({"range": f"{_fmt_ts(start)}〜{_fmt_ts(end)}", "data": data})
         print(f"  ✅ 区間{i + 1}/{n}（{_fmt_ts(start)}〜{_fmt_ts(end)}）を解析しました")
+
+    # 全区間が非攻略だった場合は統合前にスキップする
+    if results and all(r["data"].get("is_lol_instructional") is False for r in results):
+        reason = str(results[0]["data"].get("non_instructional_reason") or "攻略要素なしの雑談・ネタ動画").strip()[:80]
+        raise NonInstructionalVideo(reason)
 
     analyzed_until = results[-1]["range"].split("〜")[1]
     note = (f"区間{len(results)}/{n}まで解析。{stopped_reason}のため {analyzed_until} 以降は未解析"
             if stopped_reason else "")
     merged = _merge_chunk_results(client, types, title, results, note)
+    cleaned_facts = _clean_facts(merged.get("facts"))
+    is_non_inst, reason = detect_non_instructional_video(merged, cleaned_facts, is_short=False)
+    if is_non_inst:
+        raise NonInstructionalVideo(reason)
+    merged["analysis_meta"] = build_video_analysis_meta(merged, VIDEO_MODEL, is_short=False)
     key_clips = merged.get("key_clips") or []
     if merged.get("summary"):
         merged["summary"] = enrich_summary_with_timestamps(merged["summary"], key_clips, url)
@@ -642,16 +859,20 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
 def _merge_chunk_results(client, types, title, results, note):
     """区間ごとの解析結果を、同じJSON形式の記事1本にまとめる（文字だけのやり取りなので安い）。"""
     if len(results) == 1:
-        data = results[0]["data"]
+        data = dict(results[0]["data"])
         if note and data.get("summary"):
             data["summary"] += f"\n\n> ⚠️ {note}"
         return data
+    merged_facts = _merge_video_facts(results)
     parts = "\n\n".join(
         f"### 区間 {r['range']}\n{json.dumps(r['data'], ensure_ascii=False)}" for r in results)
     prompt = (
         f"以下は動画「{title}」を時間帯ごとに区切って解析した結果（JSON）です。\n"
-        "これらを1本の記事にまとめ、各区間と同じJSON形式（title/summary/genre/tags/champion/key_clips）だけを出力してください。\n"
+        "これらを1本の記事にまとめ、各区間と同じJSON形式"
+        "（is_lol_instructional/non_instructional_reason/title/summary/genre/tags/champion/role/key_clips/facts）"
+        "だけを出力してください。\n"
         "- summary の章立ては各区間と同じにし、判断ルールは動画全体で重要なものを選び直すこと（重複は統合）\n"
+        "- facts も各区間のものを統合し、重複はまとめて最大30件まで残すこと\n"
         "- 優先順位は動画全体で最大5件\n"
         "- [実演: 時刻] と key_clips の時刻は各区間の値をそのまま使い、新しい時刻を作らないこと\n"
         "- 区間に書かれていない内容を足さないこと\n"
@@ -664,6 +885,11 @@ def _merge_chunk_results(client, types, title, results, note):
         )
         merged = _parse_video_json(res, False)
         if validate_article_json(merged):
+            if not merged.get("facts") and merged_facts:
+                merged["facts"] = merged_facts
+            if not merged.get("role"):
+                roles = [str(r["data"].get("role") or "").upper() for r in results]
+                merged["role"] = next((rl for rl in roles if rl in ("JUNGLE", "TOP", "MID", "ADC", "SUPPORT")), "UNKNOWN")
             return merged
         print("  ⚠️ まとめの出力が形式を満たさないため、区間ごとの結果を連結します", file=sys.stderr)
     except Exception as e:
@@ -673,6 +899,10 @@ def _merge_chunk_results(client, types, title, results, note):
     extra = "\n\n".join(f"## 🎞️ 区間 {r['range']}\n\n{r['data'].get('summary', '')}" for r in results[1:])
     base["summary"] = (base.get("summary") or "") + "\n\n" + extra + (f"\n\n> ⚠️ {note}" if note else "")
     base["key_clips"] = [c for r in results for c in (r["data"].get("key_clips") or [])]
+    base["facts"] = merged_facts
+    if any(r["data"].get("is_lol_instructional") is not False for r in results):
+        base["is_lol_instructional"] = True
+        base["non_instructional_reason"] = None
     return base
 
 
@@ -755,6 +985,11 @@ def _parse_video_json(res, is_short):
 
 def _finish_video_result(res, txt, url, is_short):
     data = _parse_video_json(res, is_short)
+    cleaned_facts = _clean_facts(data.get("facts"))
+    is_non_inst, reason = detect_non_instructional_video(data, cleaned_facts, is_short=is_short)
+    if is_non_inst:
+        raise NonInstructionalVideo(reason)
+    data["analysis_meta"] = build_video_analysis_meta(data, VIDEO_MODEL, is_short=is_short)
     # 実演タイムスタンプを本文にリンクとして埋め込む
     key_clips = data.get("key_clips") or []
     if data.get("summary"):
@@ -951,6 +1186,9 @@ def main():
                 print(f"  🎬 映像解析で読み取ります ({'Shorts特化' if is_short else '常用設定'}): {vid}")
                 try:
                     a = gemini_analyze_video(url, it.get("title") or "", it.get("channel_name") or "", is_short=is_short, duration_sec=it.get("duration_sec"), run_started=run_started)
+                except NonInstructionalVideo:
+                    # 非攻略・雑談判定されたShorts等は字幕ルートへフォールバックさせずスキップする
+                    raise
                 except Exception as ve:
                     print(f"  ⚠️ 映像解析に失敗: {ve}。字幕取得へフォールバックします。", file=sys.stderr)
                     a = None
@@ -1098,7 +1336,7 @@ def main():
                 "content": final_content,
                 "raw_content": transcript[:8000] if transcript else f"映像直接解析による自動抽出 (ID: {vid})",
                 "transcript": transcript or None,
-                "analysis_meta": a.get("analysis_meta") or {"prompt_version": "video-v1", "model": VIDEO_MODEL},
+                "analysis_meta": a.get("analysis_meta") or {"prompt_version": VIDEO_PROMPT_VERSION, "model": VIDEO_MODEL},
                 "source_url": url,
                 "genre": a.get("genre") or "LoL攻略",
                 "tags": tags,
@@ -1116,6 +1354,16 @@ def main():
             done.append({"title": title, "id": created_id})
             print(f"✅ 完了 (ID: {created_id}): {title}")
             _clear_inflight()
+        except NonInstructionalVideo as ne:
+            clean_title = re.sub(r"\s*\[(?:エラー|スキップ):.*\]", "", it.get("title") or "").strip()
+            skip_note = f"[スキップ: 非攻略・雑談動画（{str(ne)[:60]}）]"
+            sb("PATCH", f"youtube_queue?id=eq.{vid}", {
+                "status": "manually_closed",
+                "title": f"{clean_title} {skip_note}".strip()[:250],
+            })
+            print(f"  🚫 非攻略・雑談ガードにより除外 ({ne}): {clean_title}")
+            _clear_inflight()
+            continue
         except GeminiQuotaExceeded as e:
             # 動画ではなくAPIの利用上限の問題なので retry_count を消費せず pending に戻し、
             # 一定時間は実行自体を止める（以降の動画も同じ429で回数を失うため、この回も打ち切る）
