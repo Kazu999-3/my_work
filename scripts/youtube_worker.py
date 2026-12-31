@@ -28,13 +28,13 @@ def check_video_freshness(published_at_str, title=""):
             delta = now - dt
             days_ago = max(0, delta.days)
             pub_date_display = dt.strftime("%Y-%m-%d")
-            if days_ago > 60 or dt.year < 2026:
+            if days_ago > 60 or dt.year < now.year - 1:
                 is_stale = True
         except Exception:
             pass
 
     # タイトルに明示的に古いシーズン表記がある場合 (Season 14, 15, S14, S15, パッチ14.xなど)
-    if re.search(r"\b(s1[0-5]|season\s*1[0-5]|パッチ\s*1[0-5]\.)", title or "", re.IGNORECASE):
+    if re.search(r"\b(s1[0-5]|season\s*1[0-5]|パッチ\s*1[0-5]\.|patch\s*1[0-5]\.)", title or "", re.IGNORECASE):
         is_stale = True
 
     return {
@@ -85,6 +85,7 @@ from article_pipeline import (
     _merge_two_facts,
     SITUATION_TAGS,
     CATEGORIES,
+    infer_explicit_role,
 )
 
 # チャンピオン判定モジュール（DDragon公式173体＋タイトル照合）
@@ -156,7 +157,7 @@ ENABLE_VIDEO_ANALYSIS_ALWAYS = os.environ.get("ENABLE_VIDEO_ANALYSIS_ALWAYS", "0
 VIDEO_MODEL, _vm_warn = resolve_gemini_model(os.environ.get("VIDEO_MODEL"))
 if _vm_warn:
     print(f"⚠️ [VIDEO_MODEL] {_vm_warn}", file=sys.stderr)
-VIDEO_PROMPT_VERSION = "video-v2-facts-2026"
+VIDEO_PROMPT_VERSION = "video-v2-facts-2027"
 # 映像解析で読む最大秒数。低解像度で約103トークン/秒（2026-09-23実測: 12分で74,179）。
 # 長さ不明(99999)の動画は長時間配信のアーカイブが多く、丸ごと渡すと入力上限(約100万)超過の
 # 400 INVALID_ARGUMENT で失敗し続けていた（2026-10-04: "KHA SHYVANA TO RANK 1" 等）。長い動画は先頭だけを解析する。
@@ -670,7 +671,7 @@ def gemini_analyze_video(url, title, channel, is_short=False, duration_sec=None,
         if _is_timeout_error(e):
             raise TimeoutError(f"Gemini映像解析がタイムアウトしました（上限 {VIDEO_API_TIMEOUT_SEC}秒）: {str(e)[:120]}") from e
         raise
-    return _finish_video_result(res, (res.text or "").strip(), url, is_short)
+    return _finish_video_result(res, (res.text or "").strip(), url, is_short, title=title)
 
 
 def _fmt_ts(sec):
@@ -714,11 +715,14 @@ def detect_non_instructional_video(data, cleaned_facts, is_short=False):
     return False, None
 
 
-def build_video_analysis_meta(data, model, is_short=False):
+def build_video_analysis_meta(data, model, is_short=False, title=""):
     """映像解析JSONから article_pipeline.generate_article と完全互換の analysis_meta を構築する。"""
     cleaned_facts = _clean_facts((data or {}).get("facts"))
-    raw_role = str((data or {}).get("role") or "").strip().upper()
-    role = raw_role if raw_role in ("JUNGLE", "TOP", "MID", "ADC", "SUPPORT") else "UNKNOWN"
+    role = infer_explicit_role(
+        (data or {}).get("role"),
+        title=title or (data or {}).get("title") or "",
+        tags=(data or {}).get("tags"),
+    )
     champion = str((data or {}).get("champion") or "Unknown").strip() or "Unknown"
     is_multi = "," in champion
     cats = {}
@@ -849,7 +853,7 @@ def _analyze_video_in_chunks(client, types, url, head, prompt_text, title, durat
     is_non_inst, reason = detect_non_instructional_video(merged, cleaned_facts, is_short=False)
     if is_non_inst:
         raise NonInstructionalVideo(reason)
-    merged["analysis_meta"] = build_video_analysis_meta(merged, VIDEO_MODEL, is_short=False)
+    merged["analysis_meta"] = build_video_analysis_meta(merged, VIDEO_MODEL, is_short=False, title=title)
     key_clips = merged.get("key_clips") or []
     if merged.get("summary"):
         merged["summary"] = enrich_summary_with_timestamps(merged["summary"], key_clips, url)
@@ -983,13 +987,13 @@ def _parse_video_json(res, is_short):
     return data
 
 
-def _finish_video_result(res, txt, url, is_short):
+def _finish_video_result(res, txt, url, is_short, title=""):
     data = _parse_video_json(res, is_short)
     cleaned_facts = _clean_facts(data.get("facts"))
     is_non_inst, reason = detect_non_instructional_video(data, cleaned_facts, is_short=is_short)
     if is_non_inst:
         raise NonInstructionalVideo(reason)
-    data["analysis_meta"] = build_video_analysis_meta(data, VIDEO_MODEL, is_short=is_short)
+    data["analysis_meta"] = build_video_analysis_meta(data, VIDEO_MODEL, is_short=is_short, title=title)
     # 実演タイムスタンプを本文にリンクとして埋め込む
     key_clips = data.get("key_clips") or []
     if data.get("summary"):
@@ -1243,7 +1247,7 @@ def main():
                               file=sys.stderr)
                     else:
                         print(f"  ✅ Whisperで {len(text)} 文字を取得しました")
-                        transcript = text[:30000]
+                        transcript = text
                 except Exception as we:
                     whisper_error = str(we)
                     print(f"  ⚠️ Whisperに失敗: {we}", file=sys.stderr)

@@ -25,20 +25,31 @@ article_pipeline.py - 動画の字幕から攻略記事を作る2段階パイプ
 import json
 import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-PROMPT_VERSION = "2stage-v4-coach-2026"
+# チャンピオンID正規化モジュールを安全インポート（未配置・通信不可環境でもフォールバック可能）
+_lol_core_dir = Path(__file__).resolve().parent.parent / "03_SYSTEMS" / "v2_CORE" / "_LOL"
+if str(_lol_core_dir) not in sys.path:
+    sys.path.insert(0, str(_lol_core_dir))
+try:
+    from champ_id_normalizer import normalize_champion_id, resolve_roster_champion
+except ImportError:
+    def normalize_champion_id(name): return name
+    def resolve_roster_champion(name): return None
 
-# 2026年最新シーズン（Season 16 / Patch 26.x）準拠メタ注記
+PROMPT_VERSION = "2stage-v5-coach-2027"
+
+# 2027年最新シーズン（Season 17 / Patch 27.x）準拠メタ注記
 CURRENT_SEASON_META_NOTE = """
-【2026年シーズン（Season 16 / Patch 26.x）最新メタ前提】
-- 過去シーズン（Season 14以前の旧仕様）の知識は厳禁。
-- 序盤オブジェクト: リフトスカトル初湧き（02:55前倒し）への初動ルート、第1ドラゴン（05:00湧き）、ヴォイドグラブ（08:00湧き・1試合1回のみ）。
-- JG基準: 初動クリア（02:55スカトル対応）、敵JGトラッキング（逆サイド交換）。
-- 中盤オブジェクト: リフトヘラルド（15:00湧き）および バロン・ナッシャー（20:00湧き）。※アタカンは2026年最新パッチで完全削除済み。
+【2027年シーズン（Season 17 / Patch 27.x）最新メタ前提】
+- 過去シーズン（Season 14 / 15 以前の旧仕様）の知識は厳禁。
+- 序盤オブジェクト: リフトスカトル初湧き（02:55）、第1ドラゴン（05:00）、ヴォイドグラブ（08:00湧き〜14:45消滅・1試合1回のみ）。
+- 中盤以降オブジェクト: リフトヘラルド（15:00湧き〜19:45）、バロン・ナッシャー（20:00湧き）。※アタカンは削除済み。
+- 2027年環境注記: ロールクエスト調整・Faelights（視界補助）廃止・アイテム/ルーン改定があるが、動画内で語られていない最新評価・数値をAIの記憶で補わないこと。
 - 逃げ言葉の禁止: 「状況に応じて」「味方と連携して」「意識することが大切」「落ち着いて」は出力禁止。
 """
 
@@ -190,15 +201,24 @@ def vtt_to_timestamped_text(vtt_text, marker_interval_sec=20, max_chars=None):
 
 
 def has_timestamps(transcript):
-    return bool(re.search(r"^\[\d{1,2}:\d{2}(?::\d{2})?\]", transcript or "", re.M))
+    """VTT形式 `[MM:SS]` および Whisper形式 `[MM:SS --> MM:SS]` の両方を時刻付きと認識する。"""
+    return bool(re.search(
+        r"^\[\d{1,2}:\d{2}(?::\d{2})?(?:\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?)?\]",
+        transcript or "",
+        re.M,
+    ))
 
 
-_TS_LINE_RE = re.compile(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)\]")
+_TS_LINE_RE = re.compile(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?)?\]")
 
 
 def _extract_ts_range(text):
-    """テキスト内の最初と最後の行頭タイムスタンプ (start_ts, end_ts) を返す。"""
-    matches = re.findall(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)\]", text or "", re.M)
+    """テキスト内の最初と最後の行頭タイムスタンプ (start_ts, end_ts) を返す（Whisper形式にも対応）。"""
+    matches = re.findall(
+        r"^\[(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?)?\]",
+        text or "",
+        re.M,
+    )
     if not matches:
         return None, None
     return matches[0], matches[-1]
@@ -332,7 +352,7 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
             f"\n【長尺分割パート {chunk_info['index']}/{chunk_info['total']}】{ts_range}\n"
             f"このパート内で話されている事実だけを漏れなく抽出し、ts には字幕内の時刻をそのまま記載してください。\n"
         )
-    return f"""あなたは League of Legends の試合分析者・プロコーチです。以下の YouTube 動画の字幕から「視聴者が自分の試合で使える2026年最新の事実」だけを抜き出してください。記事はまだ書きません。
+    return f"""あなたは League of Legends の試合分析者・プロコーチです。以下の YouTube 動画の字幕から「視聴者が自分の試合で使える2027年最新の事実」だけを抜き出してください。記事はまだ書きません。
 
 動画タイトル: {title}
 チャンネル: {channel}
@@ -355,7 +375,7 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
 - action_trigger: 試合中に即発動できる「1行の行動トリガー」（改行禁止）。「〇〇したら△△する」のように具体的な物理トリガー（敵JG位置・スキルCD・HP・ウェーブ・時間）と行動を1行で書く。逃げ言葉（「状況に応じて判断」「味方と連携して」「意識することが大切」「落ち着いて対処」）は禁止。
 
 【絶対に書かないこと】
-- 2026年以前の旧仕様（Season 14以前の古い神話アイテムや旧パッチ）の知識
+- 2027年以前の旧仕様（Season 14 / 15 以前の古い神話アイテムや旧パッチ）の知識
 - 字幕で触れていない話題（数を水増ししない）
 - 試合の実況・あらすじ（「この試合では3分にキルを取った」）。そこから読み取れる判断の理由があれば、それを事実として書く
 
@@ -534,7 +554,7 @@ def build_write_prompt(title, channel, extraction, transcript="", is_short=False
 
     return f"""あなたは League of Legends の最高峰戦術アナリスト・プロコーチ（Veigar v2 スタイル）です。
 下の「事実リスト（検証済みの客観的事実・骨格）」を主軸とし、字幕の生きた文脈やプレイヤーの思考プロセス、さらに前回の旧版記事の良質な解説を融合して、
-読者が自分の実戦（ソロQ）でそのまま再現できる、圧倒的密度と読み応えを持つ2026年最新の日本語攻略バイブル（Markdown）を執筆してください。
+読者が自分の実戦（ソロQ）でそのまま再現できる、圧倒的密度と読み応えを持つ2027年最新の日本語攻略バイブル（Markdown）を執筆してください。
 
 動画タイトル: {title}
 チャンネル: {channel}
@@ -697,6 +717,69 @@ FORBIDDEN_VAGUE_PHRASES = (
 )
 
 
+_EXPLICIT_ROLE_TAG_MAP = {
+    "JUNGLE": "JUNGLE", "JG": "JUNGLE", "ジャングル": "JUNGLE",
+    "TOP": "TOP", "トップ": "TOP", "トップレーン": "TOP",
+    "MID": "MID", "ミッド": "MID", "ミッドレーン": "MID",
+    "ADC": "ADC", "BOT": "ADC", "マークスマン": "ADC",
+    "SUPPORT": "SUPPORT", "SUP": "SUPPORT", "サポート": "SUPPORT",
+}
+
+_EXPLICIT_ROLE_TITLE_PATTERNS = {
+    "JUNGLE": re.compile(r"(?:(?<![a-zA-Z0-9])(?:jungle|jg)(?![a-zA-Z0-9])|ジャングル)", re.IGNORECASE),
+    "TOP": re.compile(r"(?:(?<![a-zA-Z0-9])top(?![a-zA-Z0-9])|トップレーン)", re.IGNORECASE),
+    "MID": re.compile(r"(?:(?<![a-zA-Z0-9])mid(?![a-zA-Z0-9])|ミッドレーン)", re.IGNORECASE),
+    "ADC": re.compile(r"(?:(?<![a-zA-Z0-9])(?:adc|bot\s*lane)(?![a-zA-Z0-9])|マークスマン)", re.IGNORECASE),
+    "SUPPORT": re.compile(r"(?:(?<![a-zA-Z0-9])(?:support|sup)(?![a-zA-Z0-9])|サポート)", re.IGNORECASE),
+}
+
+
+def _normalize_fact_champion(raw_value):
+    """fact 内の champion 文字列を正規DDragon IDへ変換する（複数・Unknown・空は None）。"""
+    if raw_value is None:
+        return None
+    s = str(raw_value).strip()
+    if not s or s.lower() in ("null", "none", "unknown") or "," in s or "、" in s:
+        return None
+    resolved = None
+    try:
+        resolved = resolve_roster_champion(s)
+    except Exception:
+        resolved = None
+    if resolved:
+        return resolved
+    try:
+        normed = normalize_champion_id(s)
+        if normed and str(normed).strip().lower() not in ("null", "none", "unknown"):
+            return str(normed).strip()
+    except Exception:
+        pass
+    return s
+
+
+def infer_explicit_role(raw_role, title="", tags=None):
+    """明示ロールのみを返す（複数ロール混在や根拠なし時は UNKNOWN のまま推測しない）。"""
+    role_str = str(raw_role or "").strip().upper()
+    if role_str == "SUP":
+        return "SUPPORT"
+    if role_str in ("TOP", "JUNGLE", "MID", "ADC", "SUPPORT"):
+        return role_str
+
+    found = set()
+    for tag in (tags or []):
+        t_raw = str(tag or "").strip()
+        mapped = _EXPLICIT_ROLE_TAG_MAP.get(t_raw) or _EXPLICIT_ROLE_TAG_MAP.get(t_raw.upper())
+        if mapped:
+            found.add(mapped)
+
+    title_text = str(title or "")
+    for role_key, pat in _EXPLICIT_ROLE_TITLE_PATTERNS.items():
+        if pat.search(title_text):
+            found.add(role_key)
+
+    return next(iter(found)) if len(found) == 1 else "UNKNOWN"
+
+
 def _clean_facts(facts):
     """形の崩れた事実・英語オウム返しゴミを落とし、situation_tag（固定10語彙）と action_trigger（1行）を正規化する。"""
     out = []
@@ -747,10 +830,7 @@ def _clean_facts(facts):
         else:
             item["ts"] = None
         for ck in ("subject_champion", "enemy_champion"):
-            val = item.get(ck)
-            if val is not None:
-                sval = str(val).strip()
-                item[ck] = sval if sval and sval.lower() not in ("null", "none", "unknown") else None
+            item[ck] = _normalize_fact_champion(item.get(ck))
         item["uncertain"] = bool(item.get("uncertain"))
         out.append(item)
     return out
@@ -1209,7 +1289,7 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
         # SPEC 59: ingest_knowledge_cards.convert_fact が role 必須・champion を
         # subject フォールバックに使う。書かないと全 fact がスキップされカード0件になる。
         # 取れなかった場合は null / "Unknown" のまま残し、推測で埋めない。
-        "role": extraction.get("role"),
+        "role": infer_explicit_role(extraction.get("role"), title=title, tags=tags),
         "champion": article.get("champion"),
         "is_multi_champion": is_multi,
         "chunk_count": len(chunks),

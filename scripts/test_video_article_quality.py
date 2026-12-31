@@ -28,6 +28,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import article_pipeline as ap  # noqa: E402
 import ingest_knowledge_cards as ikc  # noqa: E402
 import llm_fallback_adapter as lfa  # noqa: E402
+import reanalyze_article as ra  # noqa: E402
 import youtube_worker as yw  # noqa: E402
 
 
@@ -106,7 +107,7 @@ class TestVideoV2MetaAndCardConversion(unittest.TestCase):
             ],
         }
         meta = yw.build_video_analysis_meta(sample_video_data, "gemini-3.5-flash", is_short=False)
-        self.assertEqual(meta["prompt_version"], "video-v2-facts-2026")
+        self.assertEqual(meta["prompt_version"], "video-v2-facts-2027")
         self.assertEqual(meta["role"], "JUNGLE")
         self.assertEqual(meta["champion"], "Ekko")
         self.assertEqual(meta["fact_count"], 1)
@@ -195,9 +196,74 @@ class TestPromptsAndAdaptersSync(unittest.TestCase):
 
     def test_reanalyze_excludes_forbidden_model(self):
         src = (SCRIPTS_DIR / "reanalyze_article.py").read_text(encoding="utf-8")
-        self.assertNotIn("gemini-3.1-flash-lite", src)
+        # fallback_pool に禁止モデルが含まれていないことを確認（再取得判定の文字列比較は許可）
+        pool_line = next((line for line in src.splitlines() if "fallback_pool =" in line), "")
+        self.assertTrue(pool_line)
+        self.assertNotIn("gemini-3.1-flash-lite", pool_line)
+        self.assertNotIn("gemini-2.5-flash", pool_line)
         self.assertIn("NonInstructionalVideo", src)
         self.assertNotIn('"prompt_version": "video-v1"', src)
+
+
+class TestPhase2QualityUpgrades(unittest.TestCase):
+    def test_clean_facts_normalizes_champion_ids(self):
+        raw_facts = [
+            {
+                "category": "jungle",
+                "situation_tag": "gank_response",
+                "action_trigger": "敵JGが逆サイドに見えたら即座にインベードする",
+                "subject_champion": "Lee Sin",
+                "enemy_champion": "Kha'Zix",
+                "claim": "敵JGの位置が割れたら反対側のジャングルを奪う",
+                "condition": "敵JGがBot側に見えた時",
+                "reason": "テンポとゴールド差を確実に広げるため",
+                "ts": "03:15",
+            }
+        ]
+        with mock.patch.object(ap, "resolve_roster_champion", side_effect=lambda x: {"Lee Sin": "LeeSin", "Kha'Zix": "Khazix"}.get(x)):
+            cleaned = ap._clean_facts(raw_facts)
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(cleaned[0]["subject_champion"], "LeeSin")
+        self.assertEqual(cleaned[0]["enemy_champion"], "Khazix")
+
+    def test_infer_explicit_role_safe_fallback(self):
+        self.assertEqual(ap.infer_explicit_role("UNKNOWN", title="Volibear Jungle Guide"), "JUNGLE")
+        self.assertEqual(ap.infer_explicit_role("UNKNOWN", title="TOP/MID対策まとめ"), "UNKNOWN")
+        self.assertEqual(ap.infer_explicit_role("SUP", title=""), "SUPPORT")
+        self.assertEqual(ap.infer_explicit_role("UNKNOWN", title="雑多な解説", tags=["ジャングル"]), "JUNGLE")
+
+    def test_whisper_timestamp_detection_and_range(self):
+        whisper_text = "[00:12 --> 00:18] Hello junglers\n[01:05 --> 01:12] Clear raptors first"
+        self.assertTrue(ap.has_timestamps(whisper_text))
+        self.assertEqual(ap._extract_ts_range(whisper_text), ("00:12", "01:05"))
+        self.assertIsNotNone(ap._TS_LINE_RE.match("[01:05 --> 01:12] text"))
+
+    def test_year_rollover_freshness_check(self):
+        # 2027-01-01 時点で 2026-12-31 公開の動画が誤って旧パッチにならないこと
+        recent = yw.check_video_freshness("2026-12-31T10:00:00Z", "New Season Guide")
+        self.assertFalse(recent["is_stale"])
+        old_year = yw.check_video_freshness("2025-12-01T10:00:00Z", "Old Guide")
+        self.assertTrue(old_year["is_stale"])
+
+    def test_reanalyze_should_refetch_transcript(self):
+        # 明示指定
+        self.assertEqual(ra.should_refetch_transcript({}, {"refetch_transcript": True}, "abc")[0], True)
+        self.assertEqual(ra.should_refetch_transcript({}, {"refetch_transcript": False}, "abc")[0], False)
+        # 旧モデル 3.1-flash-lite 生成
+        row_lite = {"title": "ガイド", "analysis_meta": {"model": "gemini-3.1-flash-lite"}}
+        self.assertTrue(ra.should_refetch_transcript(row_lite, {}, "[00:00] テスト字幕")[0])
+        # 英語タイトルなのに日本語仮名だらけの自動翻訳字幕
+        row_en = {"title": "Agurin NA Rank 1 Jungle Guide", "analysis_meta": {"model": "gemini-3.5-flash"}}
+        auto_ja = "[00:00] それは私の権利です。お父さん、ここを突いてみてください。どうして彼らは私たちを貶めるんだ？"
+        self.assertTrue(ra.should_refetch_transcript(row_en, {}, auto_ja)[0])
+        # 日本語動画で安定モデル済みなら再取得不要
+        row_ja = {"title": "カミール立ち回り解説", "analysis_meta": {"model": "gemini-3.5-flash"}}
+        self.assertFalse(ra.should_refetch_transcript(row_ja, {}, auto_ja)[0])
+
+    def test_2027_season_constants(self):
+        self.assertEqual(ap.PROMPT_VERSION, "2stage-v5-coach-2027")
+        self.assertIn("2027年", ap.CURRENT_SEASON_META_NOTE)
+        self.assertIn("Faelights", ap.CURRENT_SEASON_META_NOTE)
 
 
 if __name__ == "__main__":

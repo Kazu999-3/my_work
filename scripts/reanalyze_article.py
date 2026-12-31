@@ -100,6 +100,40 @@ def resolve_unique_title(candidate_title, article_id):
     return f"{base} (再解析 #{article_id}-{v})"
 
 
+def should_refetch_transcript(row, payload, saved_transcript):
+    """(再取得するか, 理由) を返す純粋関数。
+
+    - payload.refetch_transcript が明示されていればそれを最優先する
+    - 未指定でも旧モデル(3.1-flash-lite)生成や、英語動画×日本語自動翻訳字幕の疑いがあれば再取得する
+    """
+    explicit = payload.get("refetch_transcript")
+    if explicit is True:
+        return True, "明示指定(refetch_transcript=true)"
+    if explicit is False:
+        return False, None
+
+    if not saved_transcript:
+        return True, "保存済み字幕なし"
+
+    meta = (row or {}).get("analysis_meta") or {}
+    if str(meta.get("model") or "").strip() == "gemini-3.1-flash-lite":
+        return True, "旧モデル(3.1-flash-lite)生成のため原文字幕を再取得"
+
+    title_text = str((row or {}).get("title") or "")
+    content_text = str((row or {}).get("content") or "")
+    m_src_title = re.search(r">\s*-\s*\*\*動画タイトル\*\*:\s*([^\n]+)", content_text)
+    if m_src_title:
+        title_text = f"{title_text} {m_src_title.group(1)}"
+
+    en_words = len(re.findall(r"[A-Za-z]{3,}", title_text))
+    ja_kana = len(re.findall(r"[\u3040-\u309f\u30a0-\u30ff]", title_text))
+    tr_kana = len(re.findall(r"[\u3040-\u309f\u30a0-\u30ff]", (saved_transcript or "")[:1000]))
+    if en_words >= 3 and ja_kana <= 2 and tr_kana >= 20:
+        return True, "英語動画の自動翻訳日本語字幕の疑い"
+
+    return False, None
+
+
 def main():
     if len(sys.argv) < 2:
         out(False, "payload が指定されていません")
@@ -131,29 +165,48 @@ def main():
     if m:
         channel = m.group(1).strip()
     is_short = "Shorts" in (row.get("tags") or [])
+    force_video = payload.get("force_video") is True
+    clean_reanalyze = payload.get("clean_reanalyze") is True
+    base_meta = (base.get("analysis_meta") or {})
+    prev_article = "" if clean_reanalyze else strip_header(base.get("content"))
     reanalysis = {"reason": reason, "focus": focus, "note": note,
-                  "previous_article": strip_header(base.get("content"))}
+                  "previous_article": prev_article}
 
-    transcript, source = load_transcript(base)
-    if not transcript and base is not row:
+    transcript, source = (None, "映像解析の明示指定(force_video=true)") if force_video else load_transcript(base)
+    if not force_video and not transcript and base is not row:
         transcript, source = load_transcript(row)
-    if not transcript:
-        vid_m = re.search(r"(?:v=|youtu\.be/|shorts/)([a-zA-Z0-9_-]{11})", url)
-        try:
-            transcript = yw.fetch_subtitles(url, vid_m.group(1) if vid_m else "video")
-            if transcript:
-                source = "字幕を取り直した"
-        except Exception as e:  # GitHub Actions の IP は YouTube に弾かれやすい（RateLimited 等）
-            err_msg = str(e)
-            print(f"字幕の取り直しに失敗: {err_msg}", file=sys.stderr)
-            # 動画がYouTube上で削除・非公開・利用不能の場合は、映像解析やAPI無駄打ちを行わず恒久エラーとして即時退避
-            if any(k in err_msg for k in ("This video is unavailable", "Video unavailable", "Private video", "This video has been removed")):
-                try:
-                    old_tags = list(dict.fromkeys((row.get("tags") or []) + ["__DELETED__", "動画削除済自動除外"]))
-                    yw.sb("PATCH", f"personal_knowledge?id=eq.{article_id}", {"tags": old_tags})
-                except Exception:
-                    pass
-                out(False, f"動画がYouTube上で削除または非公開のため再解析不可: {err_msg}"[:300], skipped=True, is_video_unavailable=True)
+
+    refetched_now = False
+    if not force_video:
+        do_refetch, refetch_reason = should_refetch_transcript(base, payload, transcript)
+        if do_refetch:
+            vid_m = re.search(r"(?:v=|youtu\.be/|shorts/)([a-zA-Z0-9_-]{11})", url)
+            try:
+                fresh = yw.fetch_subtitles(url, vid_m.group(1) if vid_m else "video")
+                if fresh:
+                    transcript = fresh
+                    source = f"字幕を取り直した（{refetch_reason}）"
+                    refetched_now = True
+            except Exception as e:  # GitHub Actions の IP は YouTube に弾かれやすい（RateLimited 等）
+                err_msg = str(e)
+                print(f"字幕の取り直しに失敗: {err_msg}", file=sys.stderr)
+                # 動画がYouTube上で削除・非公開・利用不能の場合は、映像解析やAPI無駄打ちを行わず恒久エラーとして即時退避
+                if any(k in err_msg for k in ("This video is unavailable", "Video unavailable", "Private video", "This video has been removed")):
+                    try:
+                        old_tags = list(dict.fromkeys((row.get("tags") or []) + ["__DELETED__", "動画削除済自動除外"]))
+                        yw.sb("PATCH", f"personal_knowledge?id=eq.{article_id}", {"tags": old_tags})
+                    except Exception:
+                        pass
+                    out(False, f"動画がYouTube上で削除または非公開のため再解析不可: {err_msg}"[:300], skipped=True, is_video_unavailable=True)
+                if transcript:
+                    print("  ⚠️ 字幕再取得に失敗したため保存済み字幕で継続します", file=sys.stderr)
+
+    # 新しく字幕を取り直した場合、旧版が 3.1-flash-lite または video-v1 なら壊れた旧記述を引きずらないようクリーン化
+    if refetched_now and (
+        str(base_meta.get("model") or "") == "gemini-3.1-flash-lite"
+        or str(base_meta.get("prompt_version") or "") == "video-v1"
+    ):
+        reanalysis["previous_article"] = ""
 
     # 稼働実績のある安定モデルプール（gemini-3.5-flash を最優先、禁止モデル 3.1-flash-lite は除外）
     fallback_pool = [yw.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3-flash-preview"]

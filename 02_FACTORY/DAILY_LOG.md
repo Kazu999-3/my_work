@@ -3,6 +3,38 @@
 
 ## 📅 2027-01-01（金）
 
+### 🚀 【動画解析→記事生成 第2弾品質改善】`facts` チャンプ正規化・明示ロール補完・Whisper時刻修正・2027年メタ更新・再解析字幕再取得
+
+- **背景**: 第1弾（`5783d0f8`）に続き、`knowledge_cards` 変換時の27.5%脱落・Whisper時刻欠落バグ＆30,000字頭切り・2026年メタ定数陳腐化・再解析時の旧翻訳字幕再利用を解消した。なお解析完了直後の自動承認フック（`dryRun: false`）は、実データ品質をユーザーが確認してから有効化する方針のため今回は未変更。
+- **変更ファイル一覧**:
+  1. [`scripts/article_pipeline.py`](file:///d:/my_work/scripts/article_pipeline.py):
+     - `PROMPT_VERSION` を `2stage-v5-coach-2027` へ、`CURRENT_SEASON_META_NOTE` を Season 17 / Patch 27.x（スカトル02:55・ドラゴン05:00・グラブ08:00〜14:45・ヘラルド15:00〜19:45・バロン20:00・Faelights廃止・ロールクエスト調整）へ更新。
+     - `has_timestamps()` / `_TS_LINE_RE` / `_extract_ts_range()` を Whisper の `[MM:SS --> MM:SS]` 形式にも対応。
+     - `_normalize_fact_champion()` を追加し、`_clean_facts()` 内で `subject_champion` / `enemy_champion` を公式DDragon IDへ正規化。
+     - `infer_explicit_role()` を追加（タイトル・タグに明示ロールが1種類のみ出現した場合だけ補完し、複数混在は `UNKNOWN` のまま誤帰属を回避）。英字境界に `(?<![a-zA-Z0-9])` を使い `TOP/MID対策` 等の日本語隣接表記にも対応。
+  2. [`scripts/youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py):
+     - `check_video_freshness()` の年判定を `dt.year < now.year - 1` へ変更し、年またぎ（2027-01-01 時点の 2026-12-31 動画）での誤 `[旧]` 化を防止。
+     - `VIDEO_PROMPT_VERSION` を `video-v2-facts-2027` へ更新し、`build_video_analysis_meta()` へ `infer_explicit_role()` を統合。
+     - Whisper 取得後の `transcript = text[:30000]` 頭切りを撤去し、長尺チャンク分割へ全文を渡すよう変更。
+  3. [`scripts/reanalyze_article.py`](file:///d:/my_work/scripts/reanalyze_article.py):
+     - `should_refetch_transcript()` を新設（`refetch_transcript` 明示指定、保存字幕なし、旧モデル `gemini-3.1-flash-lite` 生成、英語タイトル×日本語仮名字幕の自動翻訳疑いを検知して字幕を再取得）。
+     - `clean_reanalyze`（旧記述引きずり防止）および `force_video`（`video-v1` 記事の `video-v2` 再解析）オプションを追加。
+  4. [`scripts/test_video_article_quality.py`](file:///d:/my_work/scripts/test_video_article_quality.py): 第2弾6テストを追加。
+- **検証結果**:
+  - `py -m py_compile`（4ファイル）: **EXIT 0**
+  - `py -m unittest`（新設＋`test_resource_guard`＋`test_hybrid_extract`＋`test_ingest_knowledge_cards`）: **42 / 42 パス（0.256s）**
+  - **本番新規記事2本の実測確認**（第1弾 `5783d0f8` 反映直後に常駐 `youtube_worker.py` が自動生成）:
+    - `#44960`（Belveth）: `gemini-3.5-flash`、**2,823字**、`facts=7`、`numbers=3`、`convert_fact` **7 / 7 成功（100%）**
+    - `#44961`（Shaco）: **英語原文字幕取得**、`gemini-3.5-flash`、**2,895字**、`facts=6`、`numbers=2`、`convert_fact` **6 / 6 成功（100%）**
+    - （旧 `3.1-flash-lite` 平均1,418字から **約2倍の密度**・カード変換 **13 / 13 = 100%** へ向上）
+  - 手動再解析3本（`#44918`, `#44921`, `#44922`）は現在 Gemini API 側が一時的な `503 UNAVAILABLE (high demand)` 過負荷＆応答待ちとなったため、無理打ちを避けて見送り。
+- **再利用可能な3行ナレッジ**:
+  1. Python正規表現の `\b` は日本語文字と英字の境目（例: `MID対策`）で単語境界にならないため、英字ロール・キーワード照合は `(?<![a-zA-Z0-9])...(?![a-zA-Z0-9])` を使うと誤爆・取りこぼしを防げる。
+  2. 年またぎ鮮度判定を `dt.year < 2026` のような固定値にすると、翌年1月に前年末の動画まで一斉に `[旧]` 化するため `dt.year < now.year - 1` と日数基準で判定する。
+  3. 既存記事の再解析テストがAPIの503過負荷で詰まった際は連打せず、直近の本番自動生成記事の実測値で品質効果を確認したうえで時間を置いて再実行する方が枠と時間を守れる。
+- `[要検証]`: Gemini API の503混雑が落ち着いたタイミングで、手動再解析3本（`#44918` 英語解説、`#44921` Ekko `video-v1`→`video-v2`、`#44922` 容姿雑談の自動除外）を実行して Before / After を確認する。
+- `[継続ウォッチ]`: ユーザー確認後に `_trigger_pilot_auto_approve` への `dryRun: false` 付与（良質記事の即時自動承認・統合有効化）を判断する。
+
 ### 🎯 【動画解析→記事生成 第1弾品質改善】英語原文字幕優先・禁止モデル自動補正・映像解析 `video-v2` 構造化＆雑談除外
 
 - **背景**: 本番DB直近100本のYouTube由来記事を実測したところ、①海外動画で壊れたYouTube自動翻訳 `.ja.vtt` を最優先（91/92本がja）、②環境変数残骸で禁止モデル `gemini-3.1-flash-lite` が58本を処理、③映像解析（`video-v1`・41本）で `facts` 0件＆容姿雑談等の空記事素通り＆`Harvest` ノイズが発生、という3大課題が判明した。
