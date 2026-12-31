@@ -76,6 +76,8 @@ export default function CoachReviewPanel({
   const [trendError, setTrendError] = useState('');
   // SPEC 65: 履歴のキュー絞り込み（ランク／フレックス／ノーマルを別枠で見る）
   const [queueFilter, setQueueFilter] = useState<'all' | 'solo' | 'flex' | 'normal'>('all');
+  // 2027 Phase C: 不可抗力負けは初期折りたたみにして勝負試合を前面表示する
+  const [hideUnavoidable, setHideUnavoidable] = useState<boolean>(true);
 
   // SPEC 27: 自動振り返り各行の「ひとことメモ」入力状態（matchId ごとに管理）
   const [memoDrafts, setMemoDrafts] = useState<Record<string, string>>({});
@@ -128,7 +130,9 @@ export default function CoachReviewPanel({
         const list: Analysis[] = data.analyses || [];
         setError('');
         setAnalyses(list);
-        setExpanded(list.length > 0 ? new Set([list[0].matchId]) : new Set());
+        const firstContested = list.find((item) => item.matchClassification?.category !== 'unavoidable_loss');
+        const initialOpenId = firstContested?.matchId ?? list[0]?.matchId;
+        setExpanded(initialOpenId ? new Set([initialOpenId]) : new Set());
         setLoading(false);
         return;
       } catch (e: any) {
@@ -324,9 +328,15 @@ export default function CoachReviewPanel({
     flex: analyses.filter((a) => queueGroupOf(a) === 'flex').length,
     normal: analyses.filter((a) => queueGroupOf(a) === 'normal').length,
   };
-  const filteredAnalyses = queueFilter === 'all'
+  const queueFiltered = queueFilter === 'all'
     ? analyses
     : analyses.filter((a) => queueGroupOf(a) === queueFilter);
+  const unavoidableCount = queueFiltered.filter(
+    (a) => a.matchClassification?.category === 'unavoidable_loss',
+  ).length;
+  const filteredAnalyses = hideUnavoidable
+    ? queueFiltered.filter((a) => a.matchClassification?.category !== 'unavoidable_loss')
+    : queueFiltered;
 
   return (
     <div className="space-y-4">
@@ -439,9 +449,26 @@ export default function CoachReviewPanel({
         <div className="space-y-2">
           {/* SPEC 56 (高2): 母集団（対象ID・キュー種別・期間・件数）を明示 */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-            <span>
-              対象: <strong className="text-zinc-200">{summonerName}</strong> ／ 直近{analyses.length}件中{filteredAnalyses.length}件を表示（クリックで開閉）
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                対象: <strong className="text-zinc-200">{summonerName}</strong> ／ 直近{analyses.length}件中{filteredAnalyses.length}件を表示（クリックで開閉）
+              </span>
+              {unavoidableCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHideUnavoidable((v) => !v)}
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${
+                    hideUnavoidable
+                      ? 'border-amber-500/50 bg-amber-950/40 text-amber-200 hover:bg-amber-900/50'
+                      : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500'
+                  }`}
+                >
+                  {hideUnavoidable
+                    ? `🛡️ 不可抗力負け ${unavoidableCount}件を折りたたみ中（表示する）`
+                    : `🛡️ 不可抗力負け ${unavoidableCount}件を表示中（折りたたむ）`}
+                </button>
+              )}
+            </div>
             {filteredAnalyses.length > 1 && (
               <button
                 type="button"

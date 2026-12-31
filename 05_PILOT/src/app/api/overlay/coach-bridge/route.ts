@@ -15,6 +15,7 @@ import {
 } from '@/lib/overlayCoachBridge';
 import { getTargetTier, tierNeedsDivision } from '@/lib/coachSettings';
 import { BENCHMARK_WINDOW_DAYS } from '@/lib/coachTargetMetrics';
+import { computeHudFiveMatchEffect, sanitizeHudSessionLog } from '@/lib/hudSessionLog';
 import { GET as runSoloqCoachCron } from '@/app/api/cron/soloq-coach/route';
 import { GET as runCoachMission } from '@/app/api/coach/mission/route';
 
@@ -110,7 +111,7 @@ export async function GET(req: NextRequest) {
     const tierDisplay = `${tierToken}${tierDiv ? ` ${tierDiv}` : ''}`;
 
     // 並列で確定実測データのみを軽量取得
-    const [ruleRes, missionRes, analysesRes, matchupRes, cardRes, benchRes] = await Promise.all([
+    const [ruleRes, missionRes, analysesRes, matchupRes, cardRes, benchRes, hudLogsRes] = await Promise.all([
       supabase
         .from('ktm_settings')
         .select('value')
@@ -158,6 +159,11 @@ export async function GET(req: NextRequest) {
         p_division: tierDiv,
         p_days: BENCHMARK_WINDOW_DAYS,
       }),
+      supabase
+        .from('ktm_settings')
+        .select('value')
+        .eq('key', 'pilot_hud_session_logs_v1')
+        .maybeSingle(),
     ]);
 
     const nextMatchRule = normalizeNextMatchRuleForBridge(ruleRes.data?.value);
@@ -184,6 +190,13 @@ export async function GET(req: NextRequest) {
     const matchedBench = benchRows.find((r: any) => r?.role === targetRole) || null;
     const benchmark = formatBridgeBenchmark(matchedBench, tierDisplay, targetRole);
 
+    const hudLogs = Array.isArray(hudLogsRes.data?.value)
+      ? hudLogsRes.data.value
+          .map(sanitizeHudSessionLog)
+          .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      : [];
+    const hudEffect = computeHudFiveMatchEffect(hudLogs);
+
     return NextResponse.json({
       ok: true,
       mission,
@@ -194,6 +207,7 @@ export async function GET(req: NextRequest) {
       knowledgeTrigger,
       benchmark,
       scouterTags,
+      hudRecurringAlert: hudEffect.recurringFocusAlert,
       meta: {
         riotId: riotId || null,
         myChampion: myChamp || null,

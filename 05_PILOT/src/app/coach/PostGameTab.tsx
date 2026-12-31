@@ -8,6 +8,8 @@ import MistakeClipsCard from './MistakeClipsCard';
 import PostGameJournalCard from './PostGameJournalCard';
 import MySoloQDashboard from './MySoloQDashboard';
 import MissionCard from './MissionCard';
+import HudSessionReviewCard from './HudSessionReviewCard';
+import PostGameReadyCheckCard from './PostGameReadyCheckCard';
 import LaneDiffCard from './LaneDiffCard';
 import TacticScoreCard from './TacticScoreCard';
 import { useCoachRiotId } from './riotIdContext';
@@ -279,10 +281,16 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </a>
           </nav>
 
+          {/* 連戦LP溶かしブレーキ（1タップ状態チェック × 連敗ストッパー連動） */}
+          <PostGameReadyCheckCard riotId={activeRiotId} />
+
           {/* ① 今の課題（今日の課題） */}
           <div id="postgame-mission" className="scroll-mt-20">
             <MissionCard riotId={activeRiotId} />
           </div>
+
+          {/* ①-B HUD 1秒ログ答え合わせ ＆ 直近5戦の癖チェック */}
+          <HudSessionReviewCard />
 
           {/* ② 自動振り返り（最新1件のみ初期展開、2件目以降は折りたたみ） */}
           <section id="postgame-reviews" className="scroll-mt-20 rounded-2xl border border-amber-500/30 bg-stone-900/70 p-4 space-y-3">

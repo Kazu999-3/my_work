@@ -1,6 +1,65 @@
 > 📦 **過去ログアーカイブ（2026-12-23以前・32,606行）は [logs_archive/DAILY_LOG_archive_2026_until_1223.md](file:///d:/my_work/02_FACTORY/logs_archive/DAILY_LOG_archive_2026_until_1223.md) に1行も削らず退避済み**（2026-12-28実施）。
 > 本ファイルには直近のログのみを保持し、肥大化したら月次で logs_archive/ へ退避すること。
 
+## 📅 2026-12-31（水）
+
+### 🎯 【2027年パイロット再設計 Step 1〜2（Phase A）】設計書先行更新・シーズン定数＆ロール正規化集約・HUDリコール＆ギブ推奨ブレーキ＋通知音実装
+
+- **背景**: 2027年に向けた `05_PILOT` の再設計を「①データ循環のムダ解消」「②勝つ・上手くなるための情報の質」の2視点で総点検。クイズ系（詰将棋・3秒ドリル）は不採用、柱1（インプット基盤）は現状維持と確定し、柱2（HUD行動トリガー＋1秒ログ）と柱3（試合後出口統一＋連戦ブレーキ＋効果測定）および保守性5点へ集中する方針を決定。まずは設計書更新＋Phase A（保守基盤＋HUD行動トリガー＆音声通知）を実装した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md) ＆ [`.agent/DECISIONS_DEFERRED.md`](file:///d:/my_work/.agent/DECISIONS_DEFERRED.md): 2027年パイロット再設計（Phase A〜C・保守性5点）および見送り決定（詰将棋・3秒ドリル・柱1現状維持）を先行記録。
+  2. [`05_PILOT/src/lib/seasonConstants.ts`](file:///d:/my_work/05_PILOT/src/lib/seasonConstants.ts)（新設）＆ [`05_PILOT/src/lib/roleNormalizer.ts`](file:///d:/my_work/05_PILOT/src/lib/roleNormalizer.ts)（新設）＆ [`05_PILOT/src/lib/hudOverlayMetrics.ts`](file:///d:/my_work/05_PILOT/src/lib/hudOverlayMetrics.ts): 2027年シーズン環境定数・行動トリガー閾値を単一正本化し、全レイヤーのロール表記ゆれ正規化モジュールを新設。
+  3. [`05_PILOT/src/lib/hudActionAdvisor.ts`](file:///d:/my_work/05_PILOT/src/lib/hudActionAdvisor.ts)（新設）＆ [`05_PILOT/src/lib/hudSoundNotifier.ts`](file:///d:/my_work/05_PILOT/src/lib/hudSoundNotifier.ts)（新設）: リコールタイミング通知（ドラ/バロン60〜75秒前かつ700G+またはピンク未所持／通常時1,200G+）、オブジェクトギブ推奨ブレーキ（確定4条件＋ソウル/エルダー/バロン警告トーン）、および45秒クールダウン付きSE/短文音声通知を純粋関数＋ブラウザヘルパーで実装。
+  4. [`05_PILOT/src/lib/overlayHudPrefs.ts`](file:///d:/my_work/05_PILOT/src/lib/overlayHudPrefs.ts)、[`HudCustomizePanel.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/HudCustomizePanel.tsx)、[`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx)、[`RightCompactDockHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/RightCompactDockHud.tsx)、[`overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): 行動トリガー1行バナー・`OFF / SEのみ / SE＋音声` 切替・テスト再生ボタンをHUDへ統合。
+  5. [`05_PILOT/src/lib/__tests__/hudActionAdvisor.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/hudActionAdvisor.test.ts)（新設）: ロール正規化・リコール通知・ギブ推奨4条件・ソウル/バロン警告・ドラゴン集計・クールダウンの単体テスト10件を追加。
+- **検証結果**:
+  - `npx tsc --noEmit`: **0エラー**
+  - `npm test`: **423 / 423 パス（fail 0）**
+  - `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB）
+- **再利用可能な3行ナレッジ**:
+  1. オブジェクトのギブ判断は「APIで取れない位置・ウェーブ」を推測せず、確定4条件（序盤ドラ×総G差・未消費G・敵JG Lv差・サイド劣勢）＋ソウル/バロン時は警告トーンへ落とす設計にすると誤爆を防げる。
+  2. HUDのSE/音声通知はレンダー内直呼びを避け、専用ブリッジコンポーネントの `useEffect`＋45秒クールダウン管理へ分離するとReact 19再レンダリング下でも二重再生しない。
+  3. 湧き時間・バフ秒数・行動トリガー閾値を `seasonConstants.ts` へ集約しておくことで、2027年新シーズン改定時の修正漏れとテスト乖離を構造的に防げる。
+- `[要検証]`: 実機HUD（`run_webview_hud.bat`）で `OFF / SEのみ / SE＋音声` の音量バランスと、ドラ60〜75秒前リコール通知・ギブ推奨バナーの視認性を確認する。
+- `[継続ウォッチ]`: 続けて Phase B（1秒粒度ログ・ロード画面自動ブリーフ・試合後答え合わせ）と Phase C（試合後出口統一・連戦ブレーキ・効果測定・掃除）へ進む。
+
+### 📡 【2027年パイロット再設計 Step 3（Phase B）】HUD 1秒粒度ログ・開幕90秒自動ブリーフ・試合後答え合わせカード実装
+
+- **背景**: Phase A で実装した行動トリガー（リコール通知・ギブ推奨ブレーキ）を「出しっぱなし」にせず、試合中の1秒粒度データ（デス直前HP%・未消費G・通知遵守/無視）を記録して試合後に答え合わせし、さらに直近5戦の再発傾向を次戦HUDの開幕90秒自動ブリーフへ還流させるループを接続した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/src/lib/hudSessionLog.ts`](file:///d:/my_work/05_PILOT/src/lib/hudSessionLog.ts)（新設）＆ [`05_PILOT/src/app/api/overlay/session-logs/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/session-logs/route.ts)（新設）: `HudSessionRecorder`（デス直前15秒リングバッファからHP%・1,000G+抱え落ち記録、リコール/ギブ通知の60秒以内遵守・無視デス判定）、`sanitizeHudSessionLog` 型バリデータ、`computeHudFiveMatchEffect`（直近5戦ビフォーアフター効果測定＆再発警告生成）を実装。
+  2. [`05_PILOT/src/lib/hudOpeningBrief.ts`](file:///d:/my_work/05_PILOT/src/lib/hudOpeningBrief.ts)（新設）: 軽量 `champion_gank_dict.json` のみを用いて3レーンガンク優先度（狙い目／普通／危険）を0ms算出（50MB辞書バンドル混入を回避）。
+  3. [`05_PILOT/src/app/api/overlay/live-client-data/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/live-client-data/route.ts) ＆ [`03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.py): `activePlayer` に `currentHealth` / `maxHealth` を追加。
+  4. [`05_PILOT/src/app/api/overlay/coach-bridge/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/overlay/coach-bridge/route.ts)、[`MinimalFocusHud.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/_overlay/MinimalFocusHud.tsx)、[`overlay/page.tsx`](file:///d:/my_work/05_PILOT/src/app/overlay/page.tsx): 開幕90秒自動ブリーフへ「3レーンガンク優先度」と「直近5戦HUD再発警告」を自動表示し、試合終了検知時に1秒粒度ログをローカル＆サーバーへ自動保存。
+  5. [`05_PILOT/src/app/coach/HudSessionReviewCard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/HudSessionReviewCard.tsx)（新設）＆ [`PostGameTab.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameTab.tsx): 試合後タブに「HUD 1秒ログ答え合わせ ＆ 直近5戦の癖チェック」カードを配備。
+  6. [`05_PILOT/src/lib/__tests__/hudSessionLog.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/hudSessionLog.test.ts)（新設）: 単体テスト6件追加。
+- **検証結果**:
+  - `py -m py_compile run_webview_hud.py`: 通過
+  - `npx tsc --noEmit`: **0エラー**
+  - `npm test`: **429 / 429 パス（fail 0）**
+  - `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB）
+- `[継続ウォッチ]`: 残るは Step 4（Phase C：不可抗力負け初期折りたたみ・試合後出口2本化・試合後1タップ連戦ブレーキ・`src/proxy.ts` の `/tools/*` 残骸撤去）。
+
+### 🏁 【2027年パイロット再設計 Step 4（Phase C）】不可抗力負け初期折りたたみ・試合後出口2本化・連戦LP溶かしブレーキ実装
+
+- **背景**: 2027年パイロット再設計の最終仕上げとして、試合後タブのメンタル消耗・入力分散・惰性連戦LP溶かしを防ぐ3機能と残骸点検を完了した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/src/lib/sessionBrake.ts`](file:///d:/my_work/05_PILOT/src/lib/sessionBrake.ts)（新設）＆ [`05_PILOT/src/app/coach/PostGameReadyCheckCard.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameReadyCheckCard.tsx)（新設）: 試合後1タップ状態チェック（`🔥集中OK / 😐普通 / 🛑休憩・疲れ`）× 直近連敗数 × 2連敗後実測勝率から次戦GO／15分・30分休憩クールダウンタイマーを提案する連戦ブレーキを配備。
+  2. [`05_PILOT/src/app/coach/CoachReviewPanel.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/CoachReviewPanel.tsx): 不可抗力負け（`unavoidable_loss`）を初期折りたたみ（`hideUnavoidable = true`）とし、勝負試合を前面表示。ワンタップで展開・折りたたみ切替可。
+  3. [`05_PILOT/src/app/coach/PostGameReflectionForm.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameReflectionForm.tsx): 前面を「① 対面メモ（`/pregame`・開幕90秒HUDへ直結）」と「② 次の試合の1課題（HUD常駐＆ミッション根拠）」の2本へスリム化し、補足反省・5段階メンタルを初期折りたたみへ収納。
+  4. [`05_PILOT/src/app/coach/PostGameTab.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/PostGameTab.tsx): 連戦ブレーキカードを「① 今の課題」直上へ配置。
+  5. [`05_PILOT/src/lib/__tests__/sessionBrake.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/sessionBrake.test.ts)（新設）: 連戦ブレーキの境界値テスト3件を追加。
+  6. 残骸確認: `05_PILOT` 配下の `public/tools`・`src/app/tools` 0件および [`src/proxy.ts`](file:///d:/my_work/05_PILOT/src/proxy.ts) からの `/tools/*` 除外撤去済みを実コード確認。
+- **検証結果**:
+  - `npx tsc --noEmit`: **0エラー**
+  - `npm test`: **432 / 432 パス（fail 0）**（Phase A〜C 合計19テスト新規追加）
+  - `npm run build`: **30 / 30 ページ成功**（Zero Egress 0MB）
+- **再利用可能な3行ナレッジ**:
+  1. 自動振り返りの一覧で不可抗力負けを初期折りたたみ＋勝負試合優先展開にするだけで、敗戦直後のメンタル消耗とノイズを劇的に減らせる。
+  2. APIで取れない「今の疲労感」を1タップ選択にして実測の連敗数・2連敗後勝率と掛け合わせることで、感情に流された連戦LP溶かしを客観的に止められる。
+  3. 試合後フォームの前面を「対面メモ」と「次戦の1課題」の2本に絞ることで、入力の迷いが消え、試合前(`/pregame`)・試合中(`/overlay`)への還流率が上がる。
+- `[要検証]`: 本番デプロイ後に `/coach?tab=postgame` と `/overlay`（`run_webview_hud.bat`）で一連の2027年新ループを実戦味見する。
+
 ## 📅 2026-12-30（火）
 
 ### 🎮 【Sovereign HUD v3.0 実機修正】最前面64bitバグ修復・ホバー自動クリック可・Tab連動撤去・重複情報削除

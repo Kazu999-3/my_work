@@ -21,6 +21,49 @@ import { calculateLanePriority, MacroPriorityReport } from "@/lib/lanePriorityCa
 import { getLiveTacticalInsight, TacticalInsight } from "@/lib/referenceSearch";
 import { findEnemyJungler } from "@/lib/hudEnemyJgTracker";
 import {
+  countDragonsByTeam,
+  evaluateHudActionAdvice,
+} from "@/lib/hudActionAdvisor";
+import {
+  HudSoundCooldownTracker,
+  triggerHudNotificationSound,
+  type HudSoundMode,
+} from "@/lib/hudSoundNotifier";
+import { isJungleRole } from "@/lib/roleNormalizer";
+import { computeOpeningGankLanes } from "@/lib/hudOpeningBrief";
+import {
+  HudSessionRecorder,
+  saveHudSessionLogToStorage,
+} from "@/lib/hudSessionLog";
+
+function HudSoundEffectBridge({
+  enabled,
+  mode,
+  eventKey,
+  tone,
+  voiceText,
+  tracker,
+}: {
+  enabled: boolean;
+  mode: HudSoundMode;
+  eventKey: string | null;
+  tone: 'cyan' | 'amber' | 'rose';
+  voiceText: string | null;
+  tracker: HudSoundCooldownTracker;
+}) {
+  useEffect(() => {
+    if (!enabled || mode === 'off' || !eventKey) return;
+    triggerHudNotificationSound({
+      mode,
+      eventKey,
+      tone,
+      voiceText,
+      tracker,
+    });
+  }, [enabled, mode, eventKey, tone, voiceText, tracker]);
+  return null;
+}
+import {
   computeObjectiveCountdown,
   computeObjectiveBuffRemaining,
   computeKillParticipation,
@@ -48,6 +91,8 @@ interface LiveGameData {
     summonerName: string;
     level: number;
     currentGold: number;
+    currentHealth?: number | null;
+    maxHealth?: number | null;
     kills: number;
     deaths: number;
     assists: number;
@@ -164,6 +209,9 @@ export default function OverlayPage() {
     saveOverlayHudPrefs(next);
   };
   const nativeBridgeActiveRef = useRef<boolean>(false);
+  const soundTrackerRef = useRef<HudSoundCooldownTracker>(new HudSoundCooldownTracker());
+  const sessionRecorderRef = useRef<HudSessionRecorder>(new HudSessionRecorder());
+  const wasInGameRef = useRef<boolean>(false);
   const lastVisionScoreRef = useRef<number>(0);
   const lastVisionChangeSecRef = useRef<number>(0);
   const coachBridgeFetchedForRef = useRef<string | null>(null);
@@ -256,6 +304,28 @@ export default function OverlayPage() {
       })
       .catch(() => {});
   }, [data.inGame, overlayChampionName, overlayEnemyChamp, data.activePlayer?.summonerName]);
+
+  // 試合終了検知（inGame: true -> false）時に HUD 1秒粒度ログをローカル＆サーバーへ自動送信
+  useEffect(() => {
+    if (data.inGame) {
+      wasInGameRef.current = true;
+      return;
+    }
+    if (!wasInGameRef.current) return;
+    wasInGameRef.current = false;
+    soundTrackerRef.current.reset();
+
+    const finalized = sessionRecorderRef.current.finalize();
+    sessionRecorderRef.current.reset();
+    if (!finalized) return;
+
+    saveHudSessionLogToStorage(finalized);
+    fetch('/api/overlay/session-logs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ log: finalized }),
+    }).catch(() => {});
+  }, [data.inGame]);
 
   // M キーでミニモード/通常モードをトグル切替
   useEffect(() => {
@@ -911,6 +981,67 @@ export default function OverlayPage() {
     myTeam: myTeamCommon,
   });
 
+  // 2027 Phase A: リコールタイミング通知 ＆ オブジェクトギブ推奨ブレーキ
+  const dragonCountsCommon = countDragonsByTeam({
+    events: allEventsCommon,
+    allPlayers: data.allPlayers,
+    myTeam: myTeamCommon,
+  });
+  const enemyJgRowCommon = (data.allPlayers || []).find(
+    (p) => myTeamCommon && p.team !== myTeamCommon && isJungleRole(p.position),
+  );
+  const actionAdviceCommon =
+    me && typeof data.gameTimeSec === 'number'
+      ? evaluateHudActionAdvice({
+          gameTimeSec: data.gameTimeSec,
+          isDead: Boolean(myPlayerRowCommon?.isDead),
+          currentGold: me.currentGold,
+          myLevel: me.level,
+          enemyJgLevel: typeof enemyJgRowCommon?.level === 'number' ? enemyJgRowCommon.level : null,
+          items: myPlayerRowCommon?.items || [],
+          dragonRemainingSec: dragonCdCommon.status === 'ready' ? dragonCdCommon.remainingSec : null,
+          dragonIsElder: dragonCdCommon.isElder,
+          baronRemainingSec: baronCdCommon.status === 'ready' ? baronCdCommon.remainingSec : null,
+          allyDragonCount: dragonCountsCommon.allyDragons,
+          enemyDragonCount: dragonCountsCommon.enemyDragons,
+          teamGoldDiff: scoreboardGoldDiff.hasData ? scoreboardGoldDiff.teamGoldDiff : null,
+          prioReport,
+        })
+      : null;
+
+  const soundBannerToTrigger =
+    hudPrefs.showActionAdvisor &&
+    actionAdviceCommon?.primaryBanner &&
+    actionAdviceCommon.primaryBanner.id !== 'normal_recall'
+      ? actionAdviceCommon.primaryBanner
+      : null;
+
+  const openingGankLanesCommon = computeOpeningGankLanes({
+    allPlayers: data.allPlayers,
+    myTeam: myTeamCommon,
+  });
+
+  // 1秒粒度イベント記録（デス直前HP%/未消費G・リコール/ギブ通知の遵守・無視）
+  if (me && typeof data.gameTimeSec === 'number') {
+    sessionRecorderRef.current.recordTick({
+      gameTimeSec: data.gameTimeSec,
+      championName: me.championName,
+      enemyChampion: enemy?.championName ?? null,
+      role: String(myPlayerRowCommon?.position || 'JUNGLE'),
+      isDead: Boolean(myPlayerRowCommon?.isDead),
+      currentGold: me.currentGold,
+      currentHealth: typeof me.currentHealth === 'number' ? me.currentHealth : null,
+      maxHealth: typeof me.maxHealth === 'number' ? me.maxHealth : null,
+      activeBanner: actionAdviceCommon?.primaryBanner
+        ? {
+            id: actionAdviceCommon.primaryBanner.id,
+            eventKey: actionAdviceCommon.primaryBanner.eventKey,
+            text: actionAdviceCommon.primaryBanner.text,
+          }
+        : null,
+    });
+  }
+
   // Sovereign HUD v3.0:
   // - 上端極細1行バー (focusMode) ⇔ 右端コンパクト1列ドック (!focusMode) を F10 またはボタンで切替
   const missionLineCommon = buildOverlayMissionLine({
@@ -922,6 +1053,14 @@ export default function OverlayPage() {
   if (focusMode && me && typeof data.gameTimeSec === 'number') {
     return (
       <>
+        <HudSoundEffectBridge
+          enabled={Boolean(soundBannerToTrigger)}
+          mode={hudPrefs.soundMode}
+          eventKey={soundBannerToTrigger?.eventKey ?? null}
+          tone={soundBannerToTrigger?.tone ?? 'cyan'}
+          voiceText={soundBannerToTrigger?.voiceText ?? null}
+          tracker={soundTrackerRef.current}
+        />
         <MinimalFocusHud
           gameTimeSec={data.gameTimeSec}
           championName={me.championName}
@@ -953,6 +1092,9 @@ export default function OverlayPage() {
           dragonCd={dragonCdCommon}
           baronCd={baronCdCommon}
           prioReport={prioReport}
+          actionAdvice={actionAdviceCommon}
+          openingGankLanes={openingGankLanesCommon}
+          hudRecurringAlert={(coachBridge as { hudRecurringAlert?: string | null } | null)?.hudRecurringAlert ?? null}
           prefs={hudPrefs}
           settingsOpen={showSettingsPopover}
           onOpenSettings={() => setShowSettingsPopover((v) => !v)}
@@ -982,6 +1124,14 @@ export default function OverlayPage() {
 
   return (
     <>
+      <HudSoundEffectBridge
+        enabled={Boolean(soundBannerToTrigger)}
+        mode={hudPrefs.soundMode}
+        eventKey={soundBannerToTrigger?.eventKey ?? null}
+        tone={soundBannerToTrigger?.tone ?? 'cyan'}
+        voiceText={soundBannerToTrigger?.voiceText ?? null}
+        tracker={soundTrackerRef.current}
+      />
       {me && (
         <RightCompactDockHud
           gameTimeSec={data.gameTimeSec ?? 0}
@@ -1008,6 +1158,7 @@ export default function OverlayPage() {
           baronBuff={baronBuffCommon}
           elderBuff={elderBuffCommon}
           prioReport={prioReport}
+          actionAdvice={actionAdviceCommon}
           scoreboardGoldDiff={scoreboardGoldDiff}
           enemies={enemySpellRows}
           enemyChampName={enemy?.championName || null}

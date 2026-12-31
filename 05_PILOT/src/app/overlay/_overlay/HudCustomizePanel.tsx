@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, RotateCcw, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Check, RotateCcw, SlidersHorizontal, Sparkles, Volume2, X } from "lucide-react";
 import {
   DEFAULT_OVERLAY_HUD_PREFS,
   MINIMAL_COMBAT_OVERLAY_HUD_PREFS,
@@ -11,6 +11,11 @@ import {
   type OverlayHudPrefs,
   type OverlayHudToggleKey,
 } from "@/lib/overlayHudPrefs";
+import {
+  playSoftHudChime,
+  speakShortHudAlert,
+  type HudSoundMode,
+} from "@/lib/hudSoundNotifier";
 
 interface HudCustomizePanelProps {
   prefs: OverlayHudPrefs;
@@ -39,6 +44,16 @@ const DEFAULT_MODE_OPTIONS: Array<{
     label: "常にぜんぶ表示",
     hint: "起動直後から左右パネル込みの詳細HUDで開く",
   },
+];
+
+const SOUND_MODE_OPTIONS: Array<{
+  value: HudSoundMode;
+  label: string;
+  hint: string;
+}> = [
+  { value: "off", label: "🔇 音OFF", hint: "HUDの1行表示のみ（無音）" },
+  { value: "se", label: "🔔 SEのみ", hint: "控えめな2音チャイムで合図" },
+  { value: "voice", label: "🗣️ SE＋音声", hint: "チャイム＋短い日本語コール" },
 ];
 
 export default function HudCustomizePanel({
@@ -144,6 +159,55 @@ export default function HudCustomizePanel({
           <RotateCcw className="h-3 w-3 text-slate-400" />
           すべてオン（初期値）
         </button>
+      </div>
+
+      {/* 行動トリガーの通知音設定（リコール通知・ギブ推奨） */}
+      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold text-slate-100 flex items-center gap-1.5">
+              <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
+              リコール・ギブ判断の通知音
+            </p>
+            <p className="text-[10px] text-slate-400">
+              ドラ/バロン前リコール合図やギブ推奨時に鳴ります（同一イベントは45秒クールダウン）。
+            </p>
+          </div>
+          {prefs.soundMode !== "off" && (
+            <button
+              type="button"
+              onClick={() => {
+                playSoftHudChime("cyan");
+                if (prefs.soundMode === "voice") {
+                  speakShortHudAlert("ドラ前、リコール準備");
+                }
+              }}
+              className="rounded-md border border-cyan-500/40 bg-cyan-950/50 px-2 py-1 text-[10px] font-bold text-cyan-200 hover:border-cyan-300 cursor-pointer shrink-0"
+            >
+              テスト再生
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+          {SOUND_MODE_OPTIONS.map((opt) => {
+            const active = prefs.soundMode === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => applyPrefs({ ...prefs, soundMode: opt.value })}
+                className={`rounded-lg border px-2.5 py-2 text-left transition cursor-pointer ${
+                  active
+                    ? "border-cyan-400 bg-cyan-950/60 text-cyan-100"
+                    : "border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-600"
+                }`}
+              >
+                <div className="text-[11px] font-black">{opt.label}</div>
+                <div className="text-[10px] text-slate-400 leading-snug mt-0.5">{opt.hint}</div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 起動時の表示モード */}

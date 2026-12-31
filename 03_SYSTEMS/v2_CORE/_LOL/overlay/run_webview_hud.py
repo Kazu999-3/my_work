@@ -307,6 +307,7 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
             "spell2": str(sp2),
         })
 
+    my_stats = active_player.get("championStats") or {}
     return {
         "inGame": True,
         "gameTimeSec": int(game_data.get("gameTime", 0) or 0),
@@ -315,6 +316,8 @@ def transform_live_client_to_web_payload(raw_data: Optional[dict]) -> dict:
             "summonerName": active_summoner,
             "level": active_player.get("level", 1),
             "currentGold": int(active_player.get("currentGold", 0) or 0),
+            "currentHealth": int(round(my_stats.get("currentHealth"))) if isinstance(my_stats.get("currentHealth"), (int, float)) else None,
+            "maxHealth": int(round(my_stats.get("maxHealth"))) if isinstance(my_stats.get("maxHealth"), (int, float)) else None,
             "kills": my_scores.get("kills", 0),
             "deaths": my_scores.get("deaths", 0),
             "assists": my_scores.get("assists", 0),

@@ -3,6 +3,8 @@
 import { Compass, Eye, Maximize2, Settings, ShoppingBag, Target, AlertTriangle } from "lucide-react";
 import type { MacroPriorityReport } from "@/lib/lanePriorityCalculator";
 import type { MetricDisplay, ObjectiveBuffDisplay } from "@/lib/hudOverlayMetrics";
+import type { HudActionAdviceResult } from "@/lib/hudActionAdvisor";
+import type { OpeningGankLaneItem } from "@/lib/hudOpeningBrief";
 import {
   evaluateMinimalHudState,
   type MinimalHudTone,
@@ -49,6 +51,9 @@ interface MinimalFocusHudProps {
   dragonCd: MetricDisplay;
   baronCd: MetricDisplay;
   prioReport: MacroPriorityReport | null;
+  actionAdvice?: HudActionAdviceResult | null;
+  openingGankLanes?: OpeningGankLaneItem[];
+  hudRecurringAlert?: string | null;
   prefs: OverlayHudPrefs;
   settingsOpen: boolean;
   onOpenSettings: () => void;
@@ -118,6 +123,9 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
     dragonCd,
     baronCd,
     prioReport,
+    actionAdvice,
+    openingGankLanes,
+    hudRecurringAlert,
     prefs,
     settingsOpen,
     onOpenSettings,
@@ -159,6 +167,15 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
           <div className="flex items-center gap-1.5 rounded-full border border-rose-500/60 bg-rose-950/90 px-2.5 py-0.5 text-[10px] font-bold text-rose-200 backdrop-blur-md tabular-nums">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-ping" />
             更新停止 {staleSec}s
+          </div>
+        )}
+
+        {/* ②-B 行動トリガー1行バナー（リコールタイミング通知 / オブジェクトギブ推奨ブレーキ） */}
+        {prefs.showActionAdvisor && actionAdvice?.primaryBanner && (
+          <div
+            className={`max-w-[92vw] rounded-full border px-3 py-1 text-[11px] font-black tracking-tight shadow-lg backdrop-blur-md ${BADGE_STYLE[actionAdvice.primaryBanner.tone]}`}
+          >
+            {actionAdvice.primaryBanner.text}
           </div>
         )}
 
@@ -276,6 +293,32 @@ export default function MinimalFocusHud(props: MinimalFocusHudProps) {
                     {t.label}
                   </span>
                 ))}
+              </div>
+            )}
+            {openingGankLanes && openingGankLanes.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                <span className="font-bold text-slate-400">ガンク優先:</span>
+                {openingGankLanes.map((g) => (
+                  <span
+                    key={g.lane}
+                    className={`rounded-md border px-1.5 py-0.5 font-bold ${
+                      g.tone === "emerald"
+                        ? "border-emerald-500/50 bg-emerald-950/75 text-emerald-200"
+                        : g.tone === "rose"
+                          ? "border-rose-500/50 bg-rose-950/75 text-rose-200"
+                          : "border-amber-500/40 bg-amber-950/60 text-amber-200"
+                    }`}
+                    title={g.reason}
+                  >
+                    {g.lane} {g.status}
+                  </span>
+                ))}
+              </div>
+            )}
+            {hudRecurringAlert && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-rose-500/55 bg-rose-950/70 px-2 py-1 text-[10px] font-black text-rose-200">
+                <AlertTriangle className="h-3 w-3 shrink-0 text-rose-300" />
+                <span>直近5戦HUD警告: {hudRecurringAlert}</span>
               </div>
             )}
             {recentMistakeFocus && (

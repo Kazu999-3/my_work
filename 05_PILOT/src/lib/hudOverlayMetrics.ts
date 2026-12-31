@@ -66,13 +66,15 @@ export interface MissionProgressDisplay {
   label: string;
 }
 
-export const DRAGON_FIRST_SPAWN_SEC = 300;
-export const DRAGON_RESPAWN_SEC = 300;
-export const ELDER_RESPAWN_SEC = 360;
-export const BARON_FIRST_SPAWN_SEC = 1200;
-export const BARON_RESPAWN_SEC = 360;
-export const BARON_BUFF_DURATION_SEC = 180;
-export const ELDER_BUFF_DURATION_SEC = 150;
+import { OBJECTIVE_TIMERS } from './seasonConstants';
+
+export const DRAGON_FIRST_SPAWN_SEC = OBJECTIVE_TIMERS.DRAGON_FIRST_SPAWN_SEC;
+export const DRAGON_RESPAWN_SEC = OBJECTIVE_TIMERS.DRAGON_RESPAWN_SEC;
+export const ELDER_RESPAWN_SEC = OBJECTIVE_TIMERS.ELDER_RESPAWN_SEC;
+export const BARON_FIRST_SPAWN_SEC = OBJECTIVE_TIMERS.BARON_FIRST_SPAWN_SEC;
+export const BARON_RESPAWN_SEC = OBJECTIVE_TIMERS.BARON_RESPAWN_SEC;
+export const BARON_BUFF_DURATION_SEC = OBJECTIVE_TIMERS.BARON_BUFF_DURATION_SEC;
+export const ELDER_BUFF_DURATION_SEC = OBJECTIVE_TIMERS.ELDER_BUFF_DURATION_SEC;
 
 export function formatMmSs(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));

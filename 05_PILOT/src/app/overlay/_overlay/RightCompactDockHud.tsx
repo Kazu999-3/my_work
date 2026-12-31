@@ -16,6 +16,7 @@ import {
   type ScoreboardGoldDiffSummary,
 } from "@/lib/hudOverlayMetrics";
 import { evaluateOverlayShopAndVision } from "@/lib/overlayNativeBridge";
+import type { HudActionAdviceResult } from "@/lib/hudActionAdvisor";
 import type { OverlayHudPrefs } from "@/lib/overlayHudPrefs";
 import {
   estimateUltCdSec,
@@ -48,6 +49,7 @@ interface RightCompactDockHudProps {
   baronBuff: ObjectiveBuffDisplay | null;
   elderBuff: ObjectiveBuffDisplay | null;
   prioReport: MacroPriorityReport | null;
+  actionAdvice?: HudActionAdviceResult | null;
   scoreboardGoldDiff: ScoreboardGoldDiffSummary;
   enemies: EnemySpellPlayer[];
   enemyChampName: string | null;
@@ -124,6 +126,7 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
     baronBuff,
     elderBuff,
     prioReport,
+    actionAdvice,
     scoreboardGoldDiff,
     enemies,
     enemyChampName,
@@ -243,6 +246,21 @@ export default function RightCompactDockHud(props: RightCompactDockHudProps) {
               </button>
             </div>
           </div>
+
+          {/* ①-B 行動トリガー1行バナー（リコール通知 ＆ オブジェクトギブ推奨ブレーキ） */}
+          {prefs.showActionAdvisor && actionAdvice?.primaryBanner && (
+            <div
+              className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-black leading-snug break-words ${
+                actionAdvice.primaryBanner.tone === "rose"
+                  ? "border-rose-400/70 bg-rose-950/75 text-rose-100"
+                  : actionAdvice.primaryBanner.tone === "cyan"
+                    ? "border-cyan-400/70 bg-cyan-950/75 text-cyan-100"
+                    : "border-amber-400/70 bg-amber-950/75 text-amber-100"
+              }`}
+            >
+              {actionAdvice.primaryBanner.text}
+            </div>
+          )}
 
           {/* ② パフォーマンス4指標（2×2 グリッド・目標ランク比付き） */}
           <div className="grid grid-cols-2 gap-1.5 text-xs font-mono">

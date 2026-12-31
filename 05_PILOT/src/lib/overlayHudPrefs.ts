@@ -1,10 +1,15 @@
 import type { MinimalHudState } from './overlayNativeBridge';
+import type { HudSoundMode } from './hudSoundNotifier';
 
 export type OverlayDefaultMode = 'auto' | 'focus' | 'full';
 
 export interface OverlayHudPrefs {
   /** 起動時の表示モード（auto: WebView2透過起動時はスッキリ表示、ブラウザ時はぜんぶ表示） */
   defaultMode: OverlayDefaultMode;
+  /** 行動トリガー通知音モード（off: 消音 / se: 控えめチャイムのみ / voice: SE＋短文音声） */
+  soundMode: HudSoundMode;
+  /** 行動トリガー1行バナー（リコール通知・オブジェクトギブ推奨ブレーキ）の表示 */
+  showActionAdvisor: boolean;
 
   // --- スッキリ表示（Focus）上端テレメトリ ---
   showFocusChampKda: boolean;
@@ -42,7 +47,7 @@ export interface OverlayHudPrefs {
   showFullEnemyJgTracker: boolean;
 }
 
-export type OverlayHudToggleKey = Exclude<keyof OverlayHudPrefs, 'defaultMode'>;
+export type OverlayHudToggleKey = Exclude<keyof OverlayHudPrefs, 'defaultMode' | 'soundMode'>;
 
 export interface OverlayHudPrefItemMeta {
   key: OverlayHudToggleKey;
@@ -61,6 +66,8 @@ export const OVERLAY_HUD_PREFS_STORAGE_KEY = 'pilot_overlay_hud_prefs_v1';
 
 export const DEFAULT_OVERLAY_HUD_PREFS: OverlayHudPrefs = {
   defaultMode: 'auto',
+  soundMode: 'se',
+  showActionAdvisor: true,
 
   showFocusChampKda: true,
   showFocusGold: true,
@@ -230,6 +237,11 @@ export const OVERLAY_HUD_PREF_GROUPS: OverlayHudPrefGroupMeta[] = [
         description: 'デス中や1,300G以上の時にピンク購入・トリンケット切替の要点を表示します。',
       },
       {
+        key: 'showActionAdvisor',
+        label: 'リコール通知 ＆ オブジェクトギブ推奨',
+        description: 'ドラ/バロン60〜75秒前のリコール合図と、不利条件時のギブ推奨ブレーキを1行で表示します。',
+      },
+      {
         key: 'showDrawerObjective',
         label: 'オブジェクト60秒前カード',
         description: 'ドラゴン/バロン湧き60秒前にカウントダウンと各レーン優劣を展開します。',
@@ -291,6 +303,9 @@ export function normalizeOverlayHudPrefs(raw: unknown): OverlayHudPrefs {
 
   if (obj.defaultMode === 'auto' || obj.defaultMode === 'focus' || obj.defaultMode === 'full') {
     base.defaultMode = obj.defaultMode;
+  }
+  if (obj.soundMode === 'off' || obj.soundMode === 'se' || obj.soundMode === 'voice') {
+    base.soundMode = obj.soundMode;
   }
 
   for (const key of TOGGLE_KEYS) {

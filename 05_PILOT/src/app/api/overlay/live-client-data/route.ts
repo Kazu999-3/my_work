@@ -72,6 +72,8 @@ export async function GET() {
         summonerName: activeSummonerName,
         level: activePlayer?.level || 1,
         currentGold: Math.floor(activePlayer?.currentGold || 0),
+        currentHealth: typeof activePlayer?.championStats?.currentHealth === 'number' ? Math.round(activePlayer.championStats.currentHealth) : null,
+        maxHealth: typeof activePlayer?.championStats?.maxHealth === 'number' ? Math.round(activePlayer.championStats.maxHealth) : null,
         kills: myPlayer?.scores?.kills || 0,
         deaths: myPlayer?.scores?.deaths || 0,
         assists: myPlayer?.scores?.assists || 0,
