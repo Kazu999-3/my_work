@@ -146,6 +146,14 @@ class TestRebuildGuides2027(unittest.TestCase):
         res = rg.validate_optimization(before, after)
         self.assertTrue(res["ok"], res["reasons"])
 
+    def test_pick_canonical_global_row(self):
+        rows = [
+            {"matchup_id": "champ_KhaZix_global", "strategy": "短"},
+            {"matchup_id": "champ_Khazix_global", "strategy": "正規の長い本文" * 100},
+        ]
+        picked = rg.pick_canonical_global_row(rows, "Khazix")
+        self.assertEqual(picked["matchup_id"], "champ_Khazix_global")
+
     def test_daily_exhausted_models_skipped(self):
         rg._DAILY_EXHAUSTED_MODELS.clear()
         rg._DAILY_EXHAUSTED_MODELS.update(("m1", "m2"))

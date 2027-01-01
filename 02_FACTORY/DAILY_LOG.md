@@ -3,6 +3,36 @@
 
 ## 📅 2027-01-01（金）
 
+### ✅ 【第2フェーズ残り完走（17:05 JST タイマー発火）】`Zyra`・`Elise`・`Khazix`正規行＋全6レーン攻略2027年再構築・`champions_detail_map.json` 49.34MB達成
+
+- **背景**: 17:05 JST の定期タイマー発火を受け、Gemini 無料枠回復後の第2フェーズ残り対象（チャンピオン辞典3体 `Zyra, Elise, Khazix` ＋ 全6レーン攻略 `JG, TOP, ADC, COMMON, MID, SUP`）を2027年仕様で再構築し、静的キャッシュ同期・50MB未満化・フル検証まで完走した。途中で `matchup_sentinel(GLOBAL)` の重複行3件（`Sion`, `Graves`, `Khazix`）を発見し、[`rebuild_guides_2027.py`](file:///d:/my_work/scripts/rebuild_guides_2027.py) を正規/最長行優先選択（`pick_canonical_global_row`）へ修正して `Khazix` 正規行（`224564` / 73,625字）も再構築した。
+- **チャンピオン辞典3体 Before / After（全件 `knowledge_revisions` 退避済み・`hasDup7: false`・`facts` 7項目更新）**:
+  | チャンピオン | 文字数 (Before → After) | URL温存 | Harvest | 2026 | 未統合記事 | 使用モデル |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | `Zyra` | `44,631 → 13,159`（JSON: `13,163`） | `79→79` | `23→0` | `6→1` | `24→0` | `gemini-3.8-flash` / `3.5-flash-lite` |
+  | `Elise` | `87,961 → 11,145`（JSON: `11,151`） | `98→98` | `51→0` | `3→1` | `56→0` | `gemini-3-flash-preview` / `3.5-flash-lite` |
+  | `Khazix`（正規行 `224564`） | `73,625 → 10,276`（JSON: `10,279`） | `76→76` | `34→0` | `2→1` | `37→0` | `gemini-3-flash-preview` / `3.5-flash-lite` |
+  ※副次的に初回実行時に旧重複行 `221138`（`champ_KhaZix_global`）が `161 → 2,947字` へ更新されたが、`champions_detail_map.json` は `id` 昇順で正規行 `224564`（`10,279字`）を採用済み。
+- **全6レーン攻略 Before / After（6 / 6 完走・全件 `gemini-3-flash-preview`・URL 100% 温存）**:
+  | レーン | 文字数 (Before → After) | URL温存 | Harvest | 2026 | 時刻数 |
+  | --- | --- | --- | --- | --- | --- |
+  | `JG` | `106,846 → 10,020` | `75→75` | `2→0` | `19→1` | `92→20` |
+  | `TOP` | `34,511 → 8,546` | `29→29` | `0→0` | `8→5` | `6→8` |
+  | `ADC` | `30,829 → 6,057` | `25→25` | `0→0` | `6→3` | `18→19` |
+  | `COMMON` | `29,132 → 6,865` | `18→18` | `0→0` | `5→1` | `6→9` |
+  | `MID` | `24,170 → 9,790` | `42→42` | `0→0` | `7→4` | `15→9` |
+  | `SUP` | `12,011 → 6,350` | `11→11` | `0→0` | `6→2` | `9→18` |
+- **検証結果（全件通過）**:
+  - `compile_champions.mjs --force-sync --force-supabase`: **18秒・エラー0**、`champions_detail_map.json` **`50.08 MB → 49.34 MB`（GitHub推奨 50.00 MB 未満クリア）**。
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **448 / 448 パス（fail 0）** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**。
+  - Python: `py_compile` EXIT 0 / `unittest`（3ファイル）**45 / 45 パス（0.333s）**。
+- **変更ファイル（明示6ファイル）**: [`scripts/rebuild_guides_2027.py`](file:///d:/my_work/scripts/rebuild_guides_2027.py), [`scripts/test_rebuild_guides_2027.py`](file:///d:/my_work/scripts/test_rebuild_guides_2027.py), [`05_PILOT/src/data/champions_detail_map.json`](file:///d:/my_work/05_PILOT/src/data/champions_detail_map.json), [`05_PILOT/src/data/champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json), [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md), [`02_FACTORY/TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md)。
+- **再利用可能な3行ナレッジ**:
+  1. `matchup_sentinel(enemy=GLOBAL)` には過去に表記揺れ由来の重複行（`Sion` `id=238412` / `Graves` `id=222866` / `Khazix` `id=221138`）が混在しており、`limit=1` で取ると短い重複行を誤更新する。必ず `matchup_id == champ_{id}_global` または最長行を優先選択する。
+  2. `JG` 攻略（10.6万字）や `Elise`（8.7万字）・`Khazix`（7.3万字）は `gemini-3-flash-preview` 1発統合で 1万〜1.3万字へ綺麗に重複解消でき、`URL 100%` と `Harvest 0` を同時に達成できる。
+  3. 肥大上位2〜3体をスリム化するだけで `champions_detail_map.json` は `50.08 MB → 49.34 MB` と GitHub 推奨上限（50.00 MB）を下回る。
+- `[要検証]`: `matchup_sentinel(GLOBAL)` の重複ゴミ行3件（`Sion` `id=238412` 596字 / `Graves` `id=222866` 1,795字 / `Khazix` `id=221138` 2,947字）はユーザー確認のうえ削除整理する。
+
 ### 🚀 【第2フェーズ仕上げ（クォータ消費ゼロ）】辞典6体の静的キャッシュ本番反映・178MB→50MB軽量化・見出し重複＆`#44025`クラッシュ修正
 
 - **背景**: Gemini無料枠の日次20回上限（17:00 JST 頃回復）を待つ間に、API消費ゼロで完結できる①再構築済み6体の静的キャッシュ本番反映、②6体すべてに出ていた末尾見出し重複番号（`## 7. 実戦動画...`）根絶、③`Zyra` 向けユニーク時刻判定適正化、④`#44025` で発生した `reanalyze_article.py` の `NonInstructionalVideo` 未捕捉クラッシュ修正を実施した。同期作業の途中で **`compile_champions.mjs` の `Promise.all` 負荷スパイク＆`globalGuide.sections`（未使用27.4M文字）による `178.07 MB` OOM 爆発** という重大地雷を発見し、あわせて根本解消した。

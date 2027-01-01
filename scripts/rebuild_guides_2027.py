@@ -679,17 +679,34 @@ def build_facts_refresh_prompt(champion_id, bible_text, existing_facts, existing
 }}"""
 
 
+def pick_canonical_global_row(rows, champion_id):
+    """重複行がある場合に正規ID（champ_{champion_id}_global）または最長行を返す。"""
+    if not rows:
+        return None
+    canonical_id = f"champ_{champion_id}_global"
+    return sorted(
+        rows,
+        key=lambda r: (
+            1 if str(r.get("matchup_id") or "") == canonical_id else 0,
+            len(str(r.get("strategy") or "")),
+        ),
+        reverse=True,
+    )[0]
+
+
 def rebuild_champion(db, api_key, champion_id, *, dry_run=False, timeout_sec=120):
     encoded = urllib.parse.quote(champion_id)
     rows = db.get(
         f"matchup_sentinel?champion=eq.{encoded}&enemy=eq.GLOBAL"
-        "&select=matchup_id,champion,strategy,created_at&limit=1"
+        "&select=matchup_id,champion,strategy,created_at&limit=10"
     )
     if not rows:
         print(f"  ⚠️ {champion_id}: matchup_sentinel(GLOBAL) が存在しません", flush=True)
         return {"target": champion_id, "status": "missing"}
+    if len(rows) > 1:
+        print(f"  ⚠️ {champion_id}: GLOBAL重複行を{len(rows)}件検出。正規/最長行を優先選択します", flush=True)
 
-    rec = rows[0]
+    rec = pick_canonical_global_row(rows, champion_id)
     matchup_id = rec["matchup_id"]
     before_strategy = str(rec.get("strategy") or "")
     before_noise = count_noise_markers(before_strategy)
