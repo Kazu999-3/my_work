@@ -84,7 +84,7 @@ class TestModelResolution(unittest.TestCase):
         chain = yw.build_model_fallback_chain("gemini-3.7-flash")
         self.assertEqual(
             chain,
-            ["gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+            ["gemini-3.7-flash", "gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
         )
         chain_bad = yw.build_model_fallback_chain("gemini-3.1-flash-lite")
         self.assertEqual(chain_bad[0], "gemini-3.8-flash")

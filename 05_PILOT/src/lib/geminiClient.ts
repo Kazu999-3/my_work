@@ -1,15 +1,15 @@
 // Gemini API 呼び出しヘルパー（上から順に試す自動フォールバック）
 //
-// 2026-11-21 実測:
-// - gemini-3.5-flash-lite / gemini-flash-lite-latest が 200 OK で高速かつ安定稼働中。
-// - gemini-2.5-flash は無料枠の1日20回制限(429)で即死するため除外。
-// - gemini-3.5-flash / gemini-3.6-flash は現在一時的な429制限中。
+// 2027-01-01 実測:
+// - gemini-3.8-flash / gemini-3.7-flash / gemini-3.5-flash-lite が 200 OK で安定稼働中。
+// - gemini-3.5-flash は内部で 3.6-flash にマップされ無料枠日次20回制限(429)にかかりやすいため後順位。
 const FALLBACK_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
+  'gemini-3-flash-preview',
   'gemini-3.5-flash-lite',
   'gemini-flash-lite-latest',
   'gemini-3.5-flash',
-  'gemini-3.6-flash',
-  'gemini-3.7-flash',
   'gemini-flash-latest',
 ];
 

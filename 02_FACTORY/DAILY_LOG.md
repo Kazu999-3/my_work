@@ -3,6 +3,45 @@
 
 ## 📅 2027-01-01（金）
 
+### 🧱 【第2フェーズ実行（順番: 2 → 3 → 1）】チャンピオン辞典6/7体再構築・未承認旧記事4/5件再生成・全6レーンはクォータ安全中断
+
+- **背景**: 第1フェーズ（`77c52fab`）に続き、ユーザー指示「`2,3,1の順で`」に沿って本番データ再構築を実行した。途中で無料枠日次上限（`limit: 20`、`gemini-3.8-flash`/`3.7-flash`/`3.5-flash` 枯渇・回復目安 17:00 JST）が判明したため、①`gemini-3-flash-preview` の多段フォールバック追加、②ローカル1発統合化（2段圧縮の閾値を120,000字へ引き上げ・`BIBLE_MODELS`/`FACTS_MODELS` 分離）、③`validate_optimization` のノイズ除去後正味文字数基準化＆大規模重複整理のユニーク時刻判定を実装し、`knowledge_revisions` 退避＋品質ガード厳守のもと実行した。
+- **変更・作成ファイル一覧（明示7ファイル）**:
+  1. [`05_PILOT/src/lib/geminiClient.ts`](file:///d:/my_work/05_PILOT/src/lib/geminiClient.ts): `FALLBACK_MODELS` を `3.8-flash → 3.7-flash → 3-flash-preview → 3.5-flash-lite` 優先へ更新。
+  2. [`scripts/youtube_worker.py`](file:///d:/my_work/scripts/youtube_worker.py): `GEMINI_FALLBACK_MODELS` に `gemini-3-flash-preview` を追加。
+  3. [`scripts/test_video_article_quality.py`](file:///d:/my_work/scripts/test_video_article_quality.py): フォールバック順期待配列を同期。
+  4. [`scripts/batch_reanalyze_old_articles.py`](file:///d:/my_work/scripts/batch_reanalyze_old_articles.py): `NEW_MODELS` に `gemini-3-flash-preview` を追加。
+  5. [`scripts/rebuild_guides_2027.py`](file:///d:/my_work/scripts/rebuild_guides_2027.py)（新設）: 2027年7章再構築・レーン攻略再構築スクリプト（`knowledge_revisions` 必須退避・品質ガード・`## 🌾 拾い上げ` 表記揺れ除去・脱落URL機械補完・`note_draft` AIお断り文自動掃除・`_DAILY_EXHAUSTED_MODELS` スキップ）。
+  6. [`scripts/test_rebuild_guides_2027.py`](file:///d:/my_work/scripts/test_rebuild_guides_2027.py)（新設）: 単体テスト11件。
+  7. [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **実測結果（① チャンピオン辞典7体 → ② 未承認旧記事5件 → ③ 全6レーン攻略）**:
+  - **① チャンピオン辞典（6/7体 更新成功・DB破損ゼロ）** ※使用モデル: 本文 `gemini-3-flash-preview` / 要点7項目 `gemini-3.5-flash-lite`:
+    | チャンピオン | 文字数 (Before→After) | URL温存 | Harvest | アタカン | 2026 | 未統合記事 | facts / 備考 |
+    | --- | --- | --- | --- | --- | --- | --- | --- |
+    | `Belveth` | `102,429 → 12,565` | `148→148` | `60→0` | `3→0` | `27→9` | `58→0` | `7項目` + `note_draft`お断り文掃除 |
+    | `Lillia` | `95,926 → 11,939` | `127→127` | `44→0` | `1→0` | `10→3` | `58→0` | `7項目` |
+    | `JarvanIV` | `89,641 → 11,546` | `110→110` | `43→0` | `1→0` | `17→5` | `56→0` | `7項目` |
+    | `Shyvana` | `87,396 → 10,312` | `99→99` | `51→0` | `0→0` | `11→3` | `53→0` | `7項目` |
+    | `MonkeyKing` | `64,798 → 8,939` | `74→74` | `34→0` | `0→0` | `13→3` | `30→0` | `7項目` |
+    | `Vi` | `28,805 → 5,651` | `22→22` | `10→0` | `1→0` | `4→2` | `20→0` | `7項目` |
+    | `Zyra` | 未更新（安全停止） | `79`保持 | 元のまま | 元のまま | 元のまま | 元のまま | `時刻リンク大幅減少 (105→19)` で中止 |
+  - **② 未承認旧記事5件小ロット再生成（4/5件 成功・失敗1件）**:
+    - `#44858 → #45012`: `1,223→1,944字` / `3.1-flash-lite → gemini-3-flash-preview` / `facts 4→6`
+    - `#44053 → #45013`: `1,499→3,146字` / `3.1-flash-lite → gemini-3-flash-preview` / `facts 5→18`
+    - `#44023 → #45020`: `604→556字` / `3.1-flash-lite → gemini-3.5-flash-lite` / `facts 1→1`
+    - `#44019 → #45021`: `1,448→2,329字` / `3.1-flash-lite → gemini-3.5-flash-lite` / `facts 4→5`
+    - `#44025`: 失敗（`reanalyze_article.py:234`）
+  - **③ 全6レーン攻略（`JG,TOP,ADC,COMMON,MID,SUP`）**: `JG` 開始時点で全上位モデル（`3.8-flash`/`3-flash-preview`/`3.7-flash`/`3.5-flash`）が日次20回上限(429)到達のため、品質保護で**安全中断（DB未変更・回復目安 17:00 JST 頃）**。
+- **検証結果**:
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **448 / 448 パス（fail 0）**
+  - Python: `py_compile`（5ファイル）EXIT 0 / `unittest`（3ファイル）**41 / 41 パス（0.298s）**
+- **再利用可能な3行ナレッジ**:
+  1. 無料枠の `gemini-3.8-flash` と `3.7-flash` は同一の日次20回枠を共有しているが、`gemini-3-flash-preview` は別枠で生きており 1M入力/長文1発統合に使える。
+  2. 2段分割圧縮を `3.5-flash-lite` で回すと動画実演時刻（`[実演 59:51]` 等）が99%近く消滅するが、上位モデル1発統合＋`BIBLE_MODELS`/`FACTS_MODELS` 分離にすると品質維持と枠節約を両立できる。
+  3. 品質検証の文字数比を「生テキスト（`元動画情報` ヘッダー重複や `Harvest` 込み）」で測ると正当な整理が誤拒否されるため、ノイズ除去後の正味文字数基準＋URL/実演時刻の厳格チェックが有効。
+- `[要検証]`: 17:00 JST のクォータ回復後に①残り `Zyra`（再構築）と③全6レーン攻略（`JG,TOP,ADC,COMMON,MID,SUP`）を実行し、必要に応じて `05_PILOT` の静的キャッシュ（`compile_champions.mjs --force-sync`）を同期する。また `#44023`/`#44019` の `3.5-flash-lite` 版と `#44025` の失敗原因を確認する。
+- `[継続ウォッチ]`: 1チャンプあたり上位モデル1コールに抑えても無料枠は日次20回×2枠のため、176体の段階再構築は優先度順バッチで日次配分する。
+
 ### 🏗️ 【第1フェーズ完了】チャンピオン辞典刷新・レーン別攻略2027年化＆超肥大分割対応・既存記事優先再生成バッチ新設
 
 - **背景**: 本番DB監査で①チャンピオン辞典の統合バイブル肥大化（Belveth 96,873字・30,000字超27体）・重複追記・`BibleTab` 内の他タブ再掲、②レーン別攻略（特に JG 99,576字・アーカイブ章3重重複・`Harvest` 混入・暗色ハードコード・二重章番号）、③現役YouTube旧品質記事1,499件の存在が判明。ユーザー承認（文字数固定なし・重複とノイズのみ除去・要点とバイブルの2層分離）のもと、仕組み・UI・バッチを一式刷新した。

@@ -27,7 +27,7 @@ REANALYZE_SCRIPT = REPO_ROOT / "scripts" / "reanalyze_article.py"
 
 EXCLUDED_TAGS = frozenset({"__DELETED__", "__SUPERSEDED__", "__AUTO_ARCHIVED__"})
 NEW_PROMPT_VERSIONS = frozenset({"2stage-v5-coach-2027", "video-v2-facts-2027"})
-NEW_MODELS = frozenset({"gemini-3.8-flash", "gemini-3.7-flash"})
+NEW_MODELS = frozenset({"gemini-3.8-flash", "gemini-3.7-flash", "gemini-3-flash-preview"})
 
 
 def _load_env():
