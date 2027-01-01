@@ -11,10 +11,9 @@
 ## 🚀 進行中・次期タスク
 
 - [x] **【2027-01-01 17:05 JST 完了】第2フェーズ残り再構築（Zyra・Elise・Khazix正規行 ＋ 全6レーン攻略 ＋ 静的キャッシュ同期・49.34MB達成）**: 全件 `knowledge_revisions` 退避＆品質検証合格、`tsc`/`npm test`(448/448)/`npm run build`(30/30)/Python(45/45)全パス。
-- [ ] **【ユーザー確認待ち】`matchup_sentinel(GLOBAL)` 重複ゴミ行3件の削除整理**（2027-01-01 発見）:
-  - `Sion`: `id=238412`（`matchup_id=None`, 596字）※正規は `id=62249`（`champ_Sion_global`）
-  - `Graves`: `id=222866`（`champ_グレイブス_global`, 1,795字）※正規は `id=3382`（`champ_Graves_global`）
-  - `Khazix`: `id=221138`（`champ_KhaZix_global`, 2,947字）※正規は `id=224564`（`champ_Khazix_global`）
+- [x] **【2027-01-01 完了】`matchup_sentinel(GLOBAL)` 重複ゴミ行3件の退避・削除整理**（`knowledge_revisions` 退避済み、176→**173件**・重複 **0件**・正規3行残存確認）:
+  - 削除済み: `Sion` (`id=238412`, 596字) / `Graves` (`id=222866`, 1,795字) / `Khazix` (`id=221138`, 2,947字)
+  - 残存確認（正規行）: `id=62249` (`champ_Sion_global`) / `id=3382` (`champ_Graves_global`) / `id=224564` (`champ_Khazix_global`)
 
 - [ ] **Sovereign HUD v3.0 実機味見 ＆ 引き算UIチューニング（LCK / WeakAuras / F1式）**（2026-12-28追加）:
   - **味見手順**: [`run_webview_hud.bat`](file:///d:/my_work/03_SYSTEMS/v2_CORE/_LOL/overlay/run_webview_hud.bat)（試合外は `--mock`）でガラス透過・最前面・`F8`表示切替・`F9`マウス貫通を実機確認。

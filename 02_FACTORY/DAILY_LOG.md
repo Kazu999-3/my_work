@@ -1,6 +1,30 @@
 > 📦 **過去ログアーカイブ（2026-12-23以前・32,606行）は [logs_archive/DAILY_LOG_archive_2026_until_1223.md](file:///d:/my_work/02_FACTORY/logs_archive/DAILY_LOG_archive_2026_until_1223.md) に1行も削らず退避済み**（2026-12-28実施）。
 > 本ファイルには直近のログのみを保持し、肥大化したら月次で logs_archive/ へ退避すること。
 
+## 📅 2027-01-02（土）
+
+### 🛡️ 【タスク1〜4実行結果】`note_draft` お断り文20体一括掃除・Dependabot #133（`minimatch`）解消・API枯渇分は安全中断
+
+- **背景**: ユーザー承認「`1,2,3,4全部して`」を受け、API消費ゼロの②・④を先行実行したうえで、①肥大チャンピオン辞典上位12体、③未承認旧記事5件を順次実行した。
+- **タスク別実測結果**:
+  1. **タスク2（`champion_facts.note_draft` AIお断り文掃除）: ✅ 完了（`20 → 0件`）**
+     - `Ambessa, Aphelios, Velkoz, Sion, Ziggs, Aurora, Evelynn, Kindred, Taric, Nocturne, Naafiri, Leona, Sylas, Vayne, TahmKench, Bard, Tryndamere, Zeri, Karthus, Kennen` の20体を `knowledge_revisions` 退避のうえ空文字化。再取得で残存 **0件** を確認。
+  2. **タスク4（GitHub Dependabot #133 / `04_PORTAL` `minimatch` 脆弱性）: ✅ 完了**
+     - [`04_PORTAL/package.json`](file:///d:/my_work/04_PORTAL/package.json) の `overrides.minimatch` を `^11.0.1 → ^11.0.25` へ引き上げ、`npm install` で全件 **`minimatch@11.0.33`** へ更新。
+     - 検証: `npm audit --omit=dev` **0 vulnerabilities** / `npx tsc --noEmit` **0エラー** / `npm test` **278 / 278 パス（fail 0）**。
+     - （別件メモ: devDependencies 側に `js-yaml` の high 1件が残っているがスコープ外のため未変更。）
+  3. **タスク1（肥大辞典上位12体再構築）: ⏸ 安全中断（DB未変更）**
+     - 太平洋時間0時（**17:00 JST**）リセット前のため、`gemini-3.8-flash` / `3-flash-preview` / `3.7-flash` が日次429、`gemini-3.5-flash` が `Graves/MasterYi/LeeSin` で503→`Talon` で429となり `quota_stopped: true` で安全中断。
+     - 未処理12体: `Graves, MasterYi, LeeSin, Talon, Viego, Chogath, Shaco, Kindred, Ekko, Nocturne, Volibear, Aphelios`。
+  4. **タスク3（未承認旧記事5件再生成）: ⏸ 品質保護のため見送り**
+     - 上位モデル枯渇状態で回すと `3.5-flash-lite` での低品質再生成になるため未実行（17:00 JST リセット後に再実行）。
+- **静的キャッシュ同期・フル検証（全緑）**:
+  - `compile_champions.mjs --force-sync --force-supabase`: **`統合本文 (enemy=GLOBAL) 取得成功: 173 件`（全173体・重複0件）**、`champions_detail_map.json` **`49.88 MB`**（50MB未満維持）。
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **448 / 448 パス** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**。
+- **変更ファイル（明示6ファイル）**: [`04_PORTAL/package.json`](file:///d:/my_work/04_PORTAL/package.json), [`04_PORTAL/package-lock.json`](file:///d:/my_work/04_PORTAL/package-lock.json), [`05_PILOT/src/data/champions_detail_map.json`](file:///d:/my_work/05_PILOT/src/data/champions_detail_map.json), [`05_PILOT/src/data/champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json), [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md), [`02_FACTORY/TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md)。
+- `[要検証]`: 17:00 JST 以降のクォータ回復後にタスク1（上位12体）とタスク3（未承認旧記事5件・`#44025` の `_handle_non_instructional` 挙動確認含む）を再実行する。
+- `[継続ウォッチ]`: `04_PORTAL` devDependencies の `js-yaml`（high 1件）は別タスクで必要に応じて更新検討する。
+
 ## 📅 2027-01-01（金）
 
 ### ✅ 【第2フェーズ残り完走（17:05 JST タイマー発火）】`Zyra`・`Elise`・`Khazix`正規行＋全6レーン攻略2027年再構築・`champions_detail_map.json` 49.34MB達成
@@ -32,6 +56,7 @@
   2. `JG` 攻略（10.6万字）や `Elise`（8.7万字）・`Khazix`（7.3万字）は `gemini-3-flash-preview` 1発統合で 1万〜1.3万字へ綺麗に重複解消でき、`URL 100%` と `Harvest 0` を同時に達成できる。
   3. 肥大上位2〜3体をスリム化するだけで `champions_detail_map.json` は `50.08 MB → 49.34 MB` と GitHub 推奨上限（50.00 MB）を下回る。
 - `[要検証]`: `matchup_sentinel(GLOBAL)` の重複ゴミ行3件（`Sion` `id=238412` 596字 / `Graves` `id=222866` 1,795字 / `Khazix` `id=221138` 2,947字）はユーザー確認のうえ削除整理する。
+- **✅ 追記（2027-01-01 17:55 JST）**: ユーザー承認（`y`）により上記3行を `knowledge_revisions` 退避後に安全削除完了（**176 → 173件・重複 0件**・正規3行 `62249` / `3382` / `224564` 残存確認済み）。
 
 ### 🚀 【第2フェーズ仕上げ（クォータ消費ゼロ）】辞典6体の静的キャッシュ本番反映・178MB→50MB軽量化・見出し重複＆`#44025`クラッシュ修正
 
