@@ -447,26 +447,87 @@ async function main() {
     return;
   }
 
+  // 一時タイムアウト時に既存キャッシュから globalGuide / 実測ビルドを温存するための退避読み込み
+  let prevDetailMap = null;
+  if (fs.existsSync(DETAILS_FILE)) {
+    try {
+      prevDetailMap = JSON.parse(fs.readFileSync(DETAILS_FILE, 'utf-8'));
+    } catch {
+      prevDetailMap = null;
+    }
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const queryWithRetry = async (fn, label, retries = 2) => {
+    let lastRes = { data: null, error: null };
+    for (let i = 0; i <= retries; i++) {
+      lastRes = await fn();
+      if (!lastRes?.error) return lastRes;
+      console.warn(`⚠️ ${label} 失敗(${i + 1}/${retries + 1}): ${lastRes.error.message}`);
+      if (i < retries) await sleep(2000);
+    }
+    return lastRes;
+  };
+  let buildSummaryFailed = false;
+  let globalSentinelFailed = false;
+
   if (supabase) {
     try {
-      console.log('☁️ Supabase から facts, matchups, spikes, timings, roles, personal_knowledge を取得中...');
-      const [
-        { data: factsData, error: factsErr },
-        { data: sentinelData, error: sentinelErr },
-        { data: powerSpikesData },
-        { data: jungleTimingData },
-        { data: laneRolesData },
-        { data: knowledgeData },
-        { data: globalSentinelData, error: globalSentinelErr }
-      ] = await Promise.all([
-        supabase.from('champion_facts').select('*'),
-        supabase.from('matchup_sentinel').select('id, champion, enemy, title, strategy, raw_data').neq('enemy', 'GLOBAL').neq('enemy', 'PROCESS_INTERROGATION'),
-        supabase.from('champion_power_spikes').select('champion, early_game_score, mid_game_score, late_game_score, peak_window, summary'),
-        supabase.from('champion_jungle_timing_agg').select('champion, sample_count, avg_first_core_sec, avg_second_core_sec, tier, external_fastest_clear_sec'),
-        supabase.from('champion_lane_roles').select('champion, role, rank'),
-        supabase.from('personal_knowledge').select('id, champion, title, content, tags, source_url, created_at').order('created_at', { ascending: false }).limit(2000),
-        supabase.from('matchup_sentinel').select('id, champion, enemy, title, strategy, raw_data, created_at').eq('enemy', 'GLOBAL'),
-      ]);
+      console.log('☁️ Supabase から facts, matchups, spikes, timings, roles, personal_knowledge を逐次取得中...');
+      const { data: factsData, error: factsErr } = await queryWithRetry(
+        () => supabase.from('champion_facts').select('*'),
+        'champion_facts'
+      );
+      await sleep(150);
+      const { data: sentinelData, error: sentinelErr } = await queryWithRetry(
+        () => supabase.from('matchup_sentinel').select('id, champion, enemy, title, strategy, raw_data').neq('enemy', 'GLOBAL').neq('enemy', 'PROCESS_INTERROGATION'),
+        'matchup_sentinel'
+      );
+      await sleep(150);
+      const { data: powerSpikesData } = await queryWithRetry(
+        () => supabase.from('champion_power_spikes').select('champion, early_game_score, mid_game_score, late_game_score, peak_window, summary'),
+        'champion_power_spikes'
+      );
+      await sleep(150);
+      const { data: jungleTimingData } = await queryWithRetry(
+        () => supabase.from('champion_jungle_timing_agg').select('champion, sample_count, avg_first_core_sec, avg_second_core_sec, tier, external_fastest_clear_sec'),
+        'champion_jungle_timing_agg'
+      );
+      await sleep(150);
+      const { data: laneRolesData } = await queryWithRetry(
+        () => supabase.from('champion_lane_roles').select('champion, role, rank'),
+        'champion_lane_roles'
+      );
+      await sleep(150);
+      const { data: knowledgeData } = await queryWithRetry(
+        () => supabase.from('personal_knowledge').select('id, champion, title, content, tags, source_url, created_at').order('created_at', { ascending: false }).limit(2000),
+        'personal_knowledge'
+      );
+      await sleep(150);
+
+      // 統合本文 (enemy=GLOBAL) は長文行が多いため、statement timeout 回避で25件ずつ逐次リトライ取得する
+      let globalSentinelData = [];
+      let globalSentinelErr = null;
+      for (let from = 0; ; from += 25) {
+        const { data: gRows, error: gErr } = await queryWithRetry(
+          () => supabase
+            .from('matchup_sentinel')
+            .select('id, champion, enemy, title, strategy, created_at')
+            .eq('enemy', 'GLOBAL')
+            .order('id', { ascending: true })
+            .range(from, from + 24),
+          `matchup_sentinel(GLOBAL ${from}..${from + 24})`
+        );
+        if (gErr) {
+          globalSentinelErr = gErr;
+          break;
+        }
+        if (gRows && gRows.length > 0) globalSentinelData.push(...gRows);
+        if (!gRows || gRows.length < 25) break;
+        await sleep(150);
+      }
+      if (globalSentinelErr || globalSentinelData.length === 0) {
+        globalSentinelFailed = true;
+      }
 
       // 辞典の各記述の出典（champion_fact_claims、migration 89）。2,000件を超えるため1000件ずつ取る
       for (let from = 0; ; from += 1000) {
@@ -486,9 +547,14 @@ async function main() {
       console.log(`✅ champion_fact_claims 取得成功: ${Object.keys(claimsMap).length} 体`);
 
       // 実測ビルド（champion_build_samples の集計、migration 90）。直近30日・20試合以上のチャンピオン×ロールだけ返る
-      const { data: buildRows, error: buildErr } = await supabase.rpc('champion_build_summary', { p_days: 30, p_min: 20 });
+      await sleep(150);
+      const { data: buildRows, error: buildErr } = await queryWithRetry(
+        () => supabase.rpc('champion_build_summary', { p_days: 30, p_min: 20 }),
+        'champion_build_summary'
+      );
       if (buildErr) {
-        console.warn('⚠️ champion_build_summary 取得エラー:', buildErr.message);
+        buildSummaryFailed = true;
+        console.warn('⚠️ champion_build_summary 取得エラー（既存キャッシュを温存）:', buildErr.message);
       } else {
         for (const row of buildRows || []) {
           const k = String(row.champion || '').toLowerCase();
@@ -498,7 +564,11 @@ async function main() {
       }
 
       // 試合時間帯別の勝率（migration 92）。パワースパイク推移を実測にする。各時間帯15試合以上のものだけ返る
-      const { data: durRows, error: durErr } = await supabase.rpc('champion_duration_winrates', { p_days: 60, p_min: 15 });
+      await sleep(150);
+      const { data: durRows, error: durErr } = await queryWithRetry(
+        () => supabase.rpc('champion_duration_winrates', { p_days: 60, p_min: 15 }),
+        'champion_duration_winrates'
+      );
       if (durErr) {
         console.warn('⚠️ champion_duration_winrates 取得エラー:', durErr.message);
       } else {
@@ -547,8 +617,9 @@ async function main() {
             id: row.id,
             title: row.title || '基本戦略・総合ガイド',
             strategy: strat,
-            sections: row.raw_data?.customFields || [],
-            noteDraft: row.raw_data?.note_draft || '',
+            // 未使用かつ27M文字超でJSON肥大化・OOM原因になる raw_data.customFields は格納しない
+            sections: [],
+            noteDraft: '',
             createdAt: row.created_at,
           };
         }
@@ -921,8 +992,10 @@ async function main() {
         skillOrder: dbFact?.patch_meta?.skill_order || ['Q', 'E', 'W'],
         // 各項目の出典。出典のある記述（新しい順に5件）→ 出典の無い AI 推定（2件まで）の順
         claims: buildClaimsView(claimsMap[lowerId]),
-        // 実測ビルド（ロール別）。あるロールでは「標準コア」をこちらで置き換える
-        measuredBuilds: buildMeasuredView(buildSummaryMap[lowerId]),
+        // 実測ビルド（ロール別）。あるロールでは「標準コア」をこちらで置き換える（取得失敗時は前回キャッシュを温存）
+        measuredBuilds: buildSummaryFailed
+          ? (prevDetailMap?.[champId]?.facts?.measuredBuilds ?? prevDetailMap?.[lowerId]?.facts?.measuredBuilds ?? undefined)
+          : buildMeasuredView(buildSummaryMap[lowerId]),
         // 試合時間帯別の勝率（ロール別）。あるロールでは「パワースパイク推移」をこちらで表示する
         measuredSpikes: buildSpikeView(durationMap[lowerId]),
         // おすすめアイテム・ルーンの根拠になった検索結果の件数（0 なら出典なしの AI 推定）
@@ -962,7 +1035,9 @@ async function main() {
       powerSpikes: dbSpikes,
       jungleTiming: dbTiming,
       pickGuide: getPickGuide(champId, roles, raw.tags || []),
-      globalGuide: globalGuideMap[lowerId] || globalGuideMap[champId.toLowerCase()] || undefined,
+      globalGuide: globalGuideMap[lowerId]
+        || globalGuideMap[champId.toLowerCase()]
+        || (globalSentinelFailed ? (prevDetailMap?.[champId]?.globalGuide || prevDetailMap?.[lowerId]?.globalGuide || undefined) : undefined),
     };
 
     // 小文字キーでも引けるように登録

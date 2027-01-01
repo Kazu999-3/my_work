@@ -43,6 +43,19 @@ def out(ok, message, **extra):
     sys.exit(0 if ok else 1)
 
 
+def _handle_non_instructional(row, article_id, err):
+    """非攻略・雑談動画を __DELETED__ / 非攻略自動除外 に退避して安全終了する。"""
+    try:
+        old_tags = list(dict.fromkeys((row.get("tags") or []) + ["__DELETED__", "非攻略自動除外"]))
+        yw.sb("PATCH", f"personal_knowledge?id=eq.{article_id}", {
+            "tags": old_tags,
+        })
+        print(f"  [自動退避] 非攻略・雑談動画のため元記事 #{article_id} を __DELETED__ に退避しました")
+    except Exception as pe:
+        print(f"  [自動退避失敗] {pe}")
+    out(False, f"非攻略・雑談動画のため承認待ちから除外（__DELETED__）しました: {err}", skipped=True, is_content_issue=True)
+
+
 def sync_meta_header_title(header, new_title):
     """元動画情報ヘッダー内の動画タイトル行を新版タイトル（[旧] 除外）へ同期する。"""
     if not header or not new_title:
@@ -248,15 +261,7 @@ def main():
             used_model = model
             break
         except yw.NonInstructionalVideo as ne:
-            try:
-                old_tags = list(dict.fromkeys((row.get("tags") or []) + ["__DELETED__", "非攻略自動除外"]))
-                yw.sb("PATCH", f"personal_knowledge?id=eq.{article_id}", {
-                    "tags": old_tags,
-                })
-                print(f"  [自動退避] 非攻略・雑談動画のため元記事 #{article_id} を __DELETED__ に退避しました")
-            except Exception as pe:
-                print(f"  [自動退避失敗] {pe}")
-            out(False, f"非攻略・雑談動画のため承認待ちから除外（__DELETED__）しました: {ne}", skipped=True, is_content_issue=True)
+            _handle_non_instructional(row, article_id, ne)
         except (GeminiQuotaError, yw.GeminiQuotaExceeded) as e:
             notes.append(f"{model}: 利用上限 (429/503)")
             if model == models[-1]:
@@ -285,8 +290,8 @@ def main():
                         article.setdefault("analysis_meta", {"prompt_version": yw.VIDEO_PROMPT_VERSION, "model": model})
                         used_model = model
                         break
-                    except yw.NonInstructionalVideo:
-                        raise
+                    except yw.NonInstructionalVideo as ne:
+                        _handle_non_instructional(row, article_id, ne)
                     except Exception as ve:
                         print(f"  [フォールバック失敗] 映像直接解析も失敗: {ve}")
 

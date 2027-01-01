@@ -74,7 +74,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 3",
     "winRate": 51
   },
@@ -153,7 +153,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 15,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 1",
     "winRate": 51
   },
@@ -312,9 +312,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 4,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 4",
-    "winRate": 49
+    "libraryKnowledgeCount": 5,
+    "tier": "Tier 3",
+    "winRate": 50
   },
   {
     "id": "Akshan",
@@ -391,7 +391,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 4,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -470,9 +470,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 4,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 5",
-    "winRate": 47
+    "winRate": 48
   },
   {
     "id": "Ashe",
@@ -550,7 +550,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -629,9 +629,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
-    "tier": "Tier 3",
-    "winRate": 51
+    "libraryKnowledgeCount": 6,
+    "tier": "Tier 1",
+    "winRate": 52
   },
   {
     "id": "Anivia",
@@ -709,9 +709,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 6,
+    "libraryKnowledgeCount": 4,
     "tier": "Tier 4",
-    "winRate": 51
+    "winRate": 52
   },
   {
     "id": "Aphelios",
@@ -791,7 +791,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 10,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -871,9 +871,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 5,
-    "libraryKnowledgeCount": 4,
-    "tier": "Tier 3",
-    "winRate": 51
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 4",
+    "winRate": 50
   },
   {
     "id": "Alistar",
@@ -950,8 +950,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -1029,7 +1029,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 9,
     "tier": "Tier 4",
     "winRate": 48
   },
@@ -1108,7 +1108,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 5,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -1187,9 +1187,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Irelia",
@@ -1267,7 +1267,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -1346,8 +1346,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 16,
-    "libraryKnowledgeCount": 6,
-    "tier": "Tier 4",
+    "libraryKnowledgeCount": 3,
+    "tier": "Tier 2",
     "winRate": 49
   },
   {
@@ -1425,9 +1425,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 5,
-    "tier": "Tier 4",
-    "winRate": 49
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 3",
+    "winRate": 50
   },
   {
     "id": "Viego",
@@ -1504,9 +1504,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 7,
-    "libraryKnowledgeCount": 25,
-    "tier": "Tier 2",
-    "winRate": 49
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 1",
+    "winRate": 50
   },
   {
     "id": "MonkeyKing",
@@ -1514,7 +1514,6 @@
     "jpName": "ウーコン",
     "title": "美猴王",
     "roles": [
-      "TOP",
       "JG"
     ],
     "skills": {
@@ -1584,8 +1583,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 21,
-    "tier": "Tier 4",
+    "libraryKnowledgeCount": 5,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -1664,9 +1663,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 5,
-    "tier": "Tier 5",
-    "winRate": 48
+    "libraryKnowledgeCount": 1,
+    "tier": "Tier 4",
+    "winRate": 49
   },
   {
     "id": "Vex",
@@ -1743,8 +1742,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 1",
     "winRate": 52
   },
   {
@@ -1824,9 +1823,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
-    "winRate": 52
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 4",
+    "winRate": 51
   },
   {
     "id": "Udyr",
@@ -1909,7 +1908,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 51
   },
@@ -1990,7 +1989,7 @@
     "hasBible": true,
     "videoBibleCount": 3,
     "libraryKnowledgeCount": 9,
-    "tier": "Tier 2",
+    "tier": "Tier 3",
     "winRate": 50
   },
   {
@@ -1999,8 +1998,8 @@
     "jpName": "エコー",
     "title": "砕けた時を渡る少年",
     "roles": [
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -2069,8 +2068,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 5,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 13,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -2079,6 +2078,7 @@
     "jpName": "エズリアル",
     "title": "光の冒険心",
     "roles": [
+      "MID",
       "BOT"
     ],
     "skills": {
@@ -2148,9 +2148,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 3,
-    "tier": "Tier 4",
-    "winRate": 46
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 5",
+    "winRate": 44
   },
   {
     "id": "Elise",
@@ -2229,7 +2229,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 9,
-    "libraryKnowledgeCount": 24,
+    "libraryKnowledgeCount": 12,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -2309,7 +2309,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 5",
     "winRate": 50
   },
@@ -2388,7 +2388,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -2467,9 +2467,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 8,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
-    "winRate": 50
+    "winRate": 51
   },
   {
     "id": "Orianna",
@@ -2546,7 +2546,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 8,
     "tier": "Tier 4",
     "winRate": 48
   },
@@ -2705,7 +2705,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 5",
     "winRate": 47
   },
@@ -2784,7 +2784,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 14,
-    "libraryKnowledgeCount": 22,
+    "libraryKnowledgeCount": 6,
     "tier": "Tier 2",
     "winRate": 50
   },
@@ -2864,9 +2864,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 5",
-    "winRate": 49
+    "winRate": 48
   },
   {
     "id": "Kaisa",
@@ -2943,9 +2943,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 1",
-    "winRate": 50
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 2",
+    "winRate": 49
   },
   {
     "id": "Kassadin",
@@ -3022,9 +3022,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Cassiopeia",
@@ -3101,9 +3101,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 7,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 5",
-    "winRate": 47
+    "winRate": 48
   },
   {
     "id": "Katarina",
@@ -3181,8 +3181,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 4,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -3261,7 +3261,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 9,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -3341,9 +3341,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
-    "winRate": 49
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 2",
+    "winRate": 51
   },
   {
     "id": "Kalista",
@@ -3420,7 +3420,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 4",
     "winRate": 49
   },
@@ -3500,7 +3500,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 49
   },
@@ -3510,8 +3510,7 @@
     "jpName": "ガレン",
     "title": "デマーシアの勇士",
     "roles": [
-      "TOP",
-      "MID"
+      "TOP"
     ],
     "skills": {
       "passive": {
@@ -3580,7 +3579,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 9,
     "tier": "Tier 1",
     "winRate": 51
   },
@@ -3669,8 +3668,8 @@
     "jpName": "キヤナ",
     "title": "エレメントの女帝",
     "roles": [
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -3739,9 +3738,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 12,
-    "tier": "Tier 5",
-    "winRate": 46
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 4",
+    "winRate": 49
   },
   {
     "id": "Kindred",
@@ -3818,9 +3817,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 10,
-    "libraryKnowledgeCount": 17,
-    "tier": "Tier 4",
-    "winRate": 50
+    "libraryKnowledgeCount": 1,
+    "tier": "Tier 2",
+    "winRate": 51
   },
   {
     "id": "Quinn",
@@ -3898,9 +3897,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 4",
-    "winRate": 52
+    "winRate": 51
   },
   {
     "id": "Gwen",
@@ -3909,8 +3908,8 @@
     "title": "聖なるお針子",
     "roles": [
       "TOP",
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -3979,9 +3978,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Gragas",
@@ -3990,8 +3989,8 @@
     "title": "騒乱の飲んだくれ",
     "roles": [
       "TOP",
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -4060,7 +4059,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 4",
     "winRate": 50
   },
@@ -4139,8 +4138,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 5,
-    "libraryKnowledgeCount": 22,
-    "tier": "Tier 3",
+    "libraryKnowledgeCount": 5,
+    "tier": "Tier 2",
     "winRate": 49
   },
   {
@@ -4218,7 +4217,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 51
   },
@@ -4297,7 +4296,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
     "winRate": 48
   },
@@ -4377,9 +4376,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 3",
-    "winRate": 51
+    "libraryKnowledgeCount": 10,
+    "tier": "Tier 2",
+    "winRate": 52
   },
   {
     "id": "Kayn",
@@ -4456,7 +4455,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 7,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 2",
     "winRate": 50
   },
@@ -4466,7 +4465,8 @@
     "jpName": "ケネン",
     "title": "雷雲の担い手",
     "roles": [
-      "TOP"
+      "TOP",
+      "BOT"
     ],
     "skills": {
       "passive": {
@@ -4536,8 +4536,8 @@
     "hasBible": true,
     "videoBibleCount": 1,
     "libraryKnowledgeCount": 1,
-    "tier": "Tier 4",
-    "winRate": 50
+    "tier": "Tier 3",
+    "winRate": 51
   },
   {
     "id": "Corki",
@@ -4615,8 +4615,8 @@
     "hasBible": true,
     "videoBibleCount": 0,
     "libraryKnowledgeCount": 2,
-    "tier": "Tier 4",
-    "winRate": 48
+    "tier": "Tier 2",
+    "winRate": 50
   },
   {
     "id": "KogMaw",
@@ -4694,9 +4694,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 4",
-    "winRate": 50
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 5",
+    "winRate": 51
   },
   {
     "id": "Zaahen",
@@ -4704,7 +4704,8 @@
     "jpName": "ザーヘン",
     "title": "沈まぬ者",
     "roles": [
-      "TOP"
+      "TOP",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -4773,9 +4774,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 4",
-    "winRate": 50
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 2",
+    "winRate": 51
   },
   {
     "id": "Sion",
@@ -4783,7 +4784,9 @@
     "jpName": "サイオン",
     "title": "不死身の重戦車",
     "roles": [
-      "TOP"
+      "TOP",
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -4852,9 +4855,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 2",
-    "winRate": 51
+    "libraryKnowledgeCount": 10,
+    "tier": "Tier 3",
+    "winRate": 50
   },
   {
     "id": "Zyra",
@@ -4931,9 +4934,9 @@
       }
     },
     "hasBible": true,
-    "videoBibleCount": 2,
-    "libraryKnowledgeCount": 7,
-    "tier": "Tier 3",
+    "videoBibleCount": 4,
+    "libraryKnowledgeCount": 9,
+    "tier": "Tier 2",
     "winRate": 52
   },
   {
@@ -4943,8 +4946,8 @@
     "title": "解き放たれし者",
     "roles": [
       "TOP",
-      "JG",
       "MID",
+      "JG",
       "SUP"
     ],
     "skills": {
@@ -5014,8 +5017,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 5,
-    "tier": "Tier 4",
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 5",
     "winRate": 49
   },
   {
@@ -5094,9 +5097,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 4",
-    "winRate": 51
+    "winRate": 52
   },
   {
     "id": "Samira",
@@ -5173,7 +5176,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -5252,9 +5255,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 1",
-    "winRate": 52
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 2",
+    "winRate": 51
   },
   {
     "id": "Shyvana",
@@ -5331,7 +5334,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 9,
-    "libraryKnowledgeCount": 36,
+    "libraryKnowledgeCount": 19,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -5410,7 +5413,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -5420,8 +5423,7 @@
     "jpName": "ジェイス",
     "title": "未来への希望",
     "roles": [
-      "TOP",
-      "MID"
+      "TOP"
     ],
     "skills": {
       "passive": {
@@ -5491,7 +5493,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 6,
     "tier": "Tier 4",
     "winRate": 48
   },
@@ -5571,9 +5573,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 4,
     "tier": "Tier 2",
-    "winRate": 52
+    "winRate": 51
   },
   {
     "id": "Ziggs",
@@ -5651,7 +5653,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 5",
     "winRate": 50
   },
@@ -5730,9 +5732,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 9,
-    "libraryKnowledgeCount": 25,
-    "tier": "Tier 2",
-    "winRate": 50
+    "libraryKnowledgeCount": 18,
+    "tier": "Tier 1",
+    "winRate": 51
   },
   {
     "id": "Shaco",
@@ -5810,9 +5812,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 6,
+    "libraryKnowledgeCount": 8,
     "tier": "Tier 2",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Jax",
@@ -5890,9 +5892,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 9,
     "tier": "Tier 3",
-    "winRate": 50
+    "winRate": 49
   },
   {
     "id": "Janna",
@@ -5969,8 +5971,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 3,
+    "tier": "Tier 1",
     "winRate": 52
   },
   {
@@ -6048,9 +6050,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 2",
-    "winRate": 51
+    "winRate": 52
   },
   {
     "id": "Jhin",
@@ -6127,7 +6129,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 1",
     "winRate": 50
   },
@@ -6206,7 +6208,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 5,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -6285,7 +6287,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 6,
     "tier": "Tier 1",
     "winRate": 51
   },
@@ -6364,9 +6366,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 52
   },
   {
     "id": "Syndra",
@@ -6444,9 +6446,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 2",
-    "winRate": 50
+    "libraryKnowledgeCount": 5,
+    "tier": "Tier 3",
+    "winRate": 49
   },
   {
     "id": "Swain",
@@ -6604,7 +6606,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 5,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 4",
     "winRate": 51
   },
@@ -6614,7 +6616,6 @@
     "jpName": "スモルダー",
     "title": "炎の幼龍",
     "roles": [
-      "MID",
       "BOT"
     ],
     "skills": {
@@ -6684,9 +6685,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 5",
-    "winRate": 43
+    "libraryKnowledgeCount": 6,
+    "tier": "Tier 1",
+    "winRate": 51
   },
   {
     "id": "Thresh",
@@ -6765,7 +6766,7 @@
     "videoBibleCount": 1,
     "libraryKnowledgeCount": 1,
     "tier": "Tier 1",
-    "winRate": 52
+    "winRate": 51
   },
   {
     "id": "Sejuani",
@@ -6842,7 +6843,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
     "winRate": 51
   },
@@ -6921,9 +6922,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 2",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Zed",
@@ -6931,8 +6932,9 @@
     "jpName": "ゼド",
     "title": "影の頭領",
     "roles": [
-      "JG",
-      "MID"
+      "TOP",
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -7001,9 +7003,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 5",
-    "winRate": 47
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 4",
+    "winRate": 51
   },
   {
     "id": "Senna",
@@ -7080,9 +7082,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 2",
-    "winRate": 51
+    "libraryKnowledgeCount": 5,
+    "tier": "Tier 1",
+    "winRate": 52
   },
   {
     "id": "Xerath",
@@ -7161,9 +7163,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 2",
-    "winRate": 52
+    "winRate": 51
   },
   {
     "id": "Seraphine",
@@ -7171,7 +7173,6 @@
     "jpName": "セラフィーン",
     "title": "希望のメロディー",
     "roles": [
-      "BOT",
       "SUP"
     ],
     "skills": {
@@ -7241,8 +7242,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 4",
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 2",
     "winRate": 50
   },
   {
@@ -7320,8 +7321,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
+    "libraryKnowledgeCount": 7,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -7400,7 +7401,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -7479,9 +7480,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 2",
-    "winRate": 51
+    "winRate": 52
   },
   {
     "id": "Soraka",
@@ -7568,8 +7569,8 @@
     "jpName": "ダイアナ",
     "title": "嘲りの月",
     "roles": [
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -7638,9 +7639,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 9,
-    "libraryKnowledgeCount": 12,
-    "tier": "Tier 3",
-    "winRate": 50
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 2",
+    "winRate": 51
   },
   {
     "id": "TahmKench",
@@ -7718,9 +7719,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 4",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Darius",
@@ -7798,9 +7799,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 1",
-    "winRate": 51
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 2",
+    "winRate": 50
   },
   {
     "id": "Taric",
@@ -7878,8 +7879,8 @@
     "hasBible": true,
     "videoBibleCount": 0,
     "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
-    "winRate": 52
+    "tier": "Tier 2",
+    "winRate": 53
   },
   {
     "id": "Taliyah",
@@ -7887,8 +7888,9 @@
     "jpName": "タリヤ",
     "title": "ストーンウィーバー",
     "roles": [
+      "MID",
       "JG",
-      "MID"
+      "BOT"
     ],
     "skills": {
       "passive": {
@@ -7957,9 +7959,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 5,
-    "libraryKnowledgeCount": 7,
-    "tier": "Tier 3",
-    "winRate": 51
+    "libraryKnowledgeCount": 9,
+    "tier": "Tier 4",
+    "winRate": 50
   },
   {
     "id": "Talon",
@@ -7967,8 +7969,8 @@
     "jpName": "タロン",
     "title": "将軍の懐刀",
     "roles": [
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -8038,7 +8040,7 @@
     "hasBible": true,
     "videoBibleCount": 6,
     "libraryKnowledgeCount": 15,
-    "tier": "Tier 3",
+    "tier": "Tier 4",
     "winRate": 50
   },
   {
@@ -8117,9 +8119,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 19,
+    "libraryKnowledgeCount": 12,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "TwistedFate",
@@ -8196,8 +8198,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 8,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 10,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -8206,8 +8208,7 @@
     "jpName": "ティーモ",
     "title": "俊足の斥候",
     "roles": [
-      "TOP",
-      "SUP"
+      "TOP"
     ],
     "skills": {
       "passive": {
@@ -8276,7 +8277,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 7,
     "tier": "Tier 3",
     "winRate": 51
   },
@@ -8355,8 +8356,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -8365,7 +8366,8 @@
     "jpName": "ドクター・ムンド",
     "title": "ゾウンの狂人",
     "roles": [
-      "TOP"
+      "TOP",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -8434,7 +8436,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 10,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -8514,8 +8516,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 9,
-    "tier": "Tier 4",
+    "libraryKnowledgeCount": 15,
+    "tier": "Tier 5",
     "winRate": 49
   },
   {
@@ -8593,7 +8595,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 7,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -8672,9 +8674,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Draven",
@@ -8830,7 +8832,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 6,
     "tier": "Tier 4",
     "winRate": 49
   },
@@ -8840,8 +8842,7 @@
     "jpName": "ナサス",
     "title": "砂漠の司書",
     "roles": [
-      "TOP",
-      "MID"
+      "TOP"
     ],
     "skills": {
       "passive": {
@@ -8910,9 +8911,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 4,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Naafiri",
@@ -8920,8 +8921,8 @@
     "jpName": "ナフィーリ",
     "title": "百刃の猟犬",
     "roles": [
-      "JG",
-      "MID"
+      "MID",
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -8990,9 +8991,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 4",
-    "winRate": 50
+    "winRate": 51
   },
   {
     "id": "Nami",
@@ -9069,8 +9070,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 10,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 3,
+    "tier": "Tier 1",
     "winRate": 51
   },
   {
@@ -9148,9 +9149,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
-    "tier": "Tier 4",
-    "winRate": 48
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 3",
+    "winRate": 50
   },
   {
     "id": "Nilah",
@@ -9227,9 +9228,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
-    "winRate": 52
+    "libraryKnowledgeCount": 1,
+    "tier": "Tier 4",
+    "winRate": 51
   },
   {
     "id": "Nidalee",
@@ -9307,9 +9308,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 7,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Nunu",
@@ -9463,7 +9464,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 5,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 2",
     "winRate": 49
   },
@@ -9542,9 +9543,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 5,
-    "libraryKnowledgeCount": 14,
-    "tier": "Tier 4",
-    "winRate": 49
+    "libraryKnowledgeCount": 8,
+    "tier": "Tier 1",
+    "winRate": 51
   },
   {
     "id": "Bard",
@@ -9621,9 +9622,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 4,
     "tier": "Tier 3",
-    "winRate": 49
+    "winRate": 50
   },
   {
     "id": "Pyke",
@@ -9700,8 +9701,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 2,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 3,
+    "tier": "Tier 3",
     "winRate": 49
   },
   {
@@ -9779,9 +9780,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 4",
-    "winRate": 50
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 5",
+    "winRate": 49
   },
   {
     "id": "Pantheon",
@@ -9860,7 +9861,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 6,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -9940,9 +9941,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 4,
-    "tier": "Tier 3",
-    "winRate": 48
+    "libraryKnowledgeCount": 10,
+    "tier": "Tier 2",
+    "winRate": 49
   },
   {
     "id": "Fiora",
@@ -10019,7 +10020,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -10029,7 +10030,6 @@
     "jpName": "フィズ",
     "title": "波間のトリックスター",
     "roles": [
-      "JG",
       "MID"
     ],
     "skills": {
@@ -10099,9 +10099,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 5",
-    "winRate": 50
+    "libraryKnowledgeCount": 6,
+    "tier": "Tier 1",
+    "winRate": 52
   },
   {
     "id": "Fiddlesticks",
@@ -10109,8 +10109,7 @@
     "jpName": "フィドルスティックス",
     "title": "古の恐怖",
     "roles": [
-      "JG",
-      "SUP"
+      "JG"
     ],
     "skills": {
       "passive": {
@@ -10180,7 +10179,7 @@
     "hasBible": true,
     "videoBibleCount": 0,
     "libraryKnowledgeCount": 2,
-    "tier": "Tier 4",
+    "tier": "Tier 3",
     "winRate": 51
   },
   {
@@ -10261,7 +10260,7 @@
     "hasBible": true,
     "videoBibleCount": 0,
     "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
+    "tier": "Tier 2",
     "winRate": 51
   },
   {
@@ -10339,9 +10338,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 5,
-    "tier": "Tier 1",
-    "winRate": 52
+    "libraryKnowledgeCount": 3,
+    "tier": "Tier 2",
+    "winRate": 50
   },
   {
     "id": "Braum",
@@ -10418,7 +10417,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 1",
     "winRate": 52
   },
@@ -10499,9 +10498,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 4",
-    "winRate": 50
+    "libraryKnowledgeCount": 4,
+    "tier": "Tier 5",
+    "winRate": 49
   },
   {
     "id": "Brand",
@@ -10510,7 +10509,6 @@
     "title": "復讐の炎",
     "roles": [
       "MID",
-      "BOT",
       "SUP"
     ],
     "skills": {
@@ -10580,9 +10578,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 4,
-    "libraryKnowledgeCount": 2,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 5",
-    "winRate": 50
+    "winRate": 49
   },
   {
     "id": "Blitzcrank",
@@ -10739,9 +10737,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Hecarim",
@@ -10818,9 +10816,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 4,
-    "tier": "Tier 3",
-    "winRate": 49
+    "libraryKnowledgeCount": 6,
+    "tier": "Tier 2",
+    "winRate": 50
   },
   {
     "id": "Belveth",
@@ -10897,8 +10895,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 12,
-    "tier": "Tier 3",
+    "libraryKnowledgeCount": 14,
+    "tier": "Tier 2",
     "winRate": 52
   },
   {
@@ -10977,9 +10975,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 3",
-    "winRate": 52
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 4",
+    "winRate": 51
   },
   {
     "id": "Volibear",
@@ -11057,9 +11055,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 7,
-    "libraryKnowledgeCount": 9,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 4",
-    "winRate": 48
+    "winRate": 49
   },
   {
     "id": "Maokai",
@@ -11067,7 +11065,6 @@
     "jpName": "マオカイ",
     "title": "歪みし樹人",
     "roles": [
-      "JG",
       "SUP"
     ],
     "skills": {
@@ -11137,7 +11134,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 3",
     "winRate": 51
   },
@@ -11216,9 +11213,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 23,
-    "tier": "Tier 1",
-    "winRate": 51
+    "libraryKnowledgeCount": 9,
+    "tier": "Tier 2",
+    "winRate": 50
   },
   {
     "id": "Malzahar",
@@ -11295,7 +11292,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -11306,7 +11303,6 @@
     "title": "モノリスの欠片",
     "roles": [
       "TOP",
-      "JG",
       "MID"
     ],
     "skills": {
@@ -11376,7 +11372,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 1",
     "winRate": 51
   },
@@ -11455,9 +11451,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 2",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Milio",
@@ -11534,9 +11530,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 4,
     "tier": "Tier 2",
-    "winRate": 50
+    "winRate": 51
   },
   {
     "id": "Mel",
@@ -11545,8 +11541,7 @@
     "title": "魂の反照",
     "roles": [
       "MID",
-      "BOT",
-      "SUP"
+      "BOT"
     ],
     "skills": {
       "passive": {
@@ -11615,9 +11610,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 5",
-    "winRate": 46
+    "libraryKnowledgeCount": 6,
+    "tier": "Tier 4",
+    "winRate": 49
   },
   {
     "id": "Morgana",
@@ -11696,7 +11691,7 @@
     "videoBibleCount": 1,
     "libraryKnowledgeCount": 0,
     "tier": "Tier 3",
-    "winRate": 50
+    "winRate": 49
   },
   {
     "id": "Mordekaiser",
@@ -11773,8 +11768,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 6,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 8,
+    "tier": "Tier 3",
     "winRate": 50
   },
   {
@@ -11854,9 +11849,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 3",
-    "winRate": 50
+    "libraryKnowledgeCount": 3,
+    "tier": "Tier 4",
+    "winRate": 49
   },
   {
     "id": "Yuumi",
@@ -11934,7 +11929,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
     "winRate": 48
   },
@@ -12013,8 +12008,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 2,
-    "tier": "Tier 3",
+    "libraryKnowledgeCount": 0,
+    "tier": "Tier 2",
     "winRate": 50
   },
   {
@@ -12093,7 +12088,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 5,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 3",
     "winRate": 49
   },
@@ -12172,7 +12167,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 4",
     "winRate": 49
   },
@@ -12182,6 +12177,7 @@
     "jpName": "ライズ",
     "title": "ルーンの魔導師",
     "roles": [
+      "TOP",
       "MID"
     ],
     "skills": {
@@ -12251,9 +12247,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
-    "tier": "Tier 5",
-    "winRate": 47
+    "libraryKnowledgeCount": 2,
+    "tier": "Tier 4",
+    "winRate": 51
   },
   {
     "id": "Rakan",
@@ -12330,7 +12326,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -12411,7 +12407,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 8,
     "tier": "Tier 2",
     "winRate": 51
   },
@@ -12490,7 +12486,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 4,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 3",
     "winRate": 52
   },
@@ -12571,9 +12567,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 2,
     "tier": "Tier 5",
-    "winRate": 47
+    "winRate": 48
   },
   {
     "id": "LeeSin",
@@ -12650,9 +12646,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 7,
-    "libraryKnowledgeCount": 22,
-    "tier": "Tier 3",
-    "winRate": 48
+    "libraryKnowledgeCount": 9,
+    "tier": "Tier 1",
+    "winRate": 49
   },
   {
     "id": "Riven",
@@ -12660,7 +12656,8 @@
     "jpName": "リヴェン",
     "title": "贖罪の追放者",
     "roles": [
-      "TOP"
+      "TOP",
+      "MID"
     ],
     "skills": {
       "passive": {
@@ -12729,9 +12726,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 12,
     "tier": "Tier 4",
-    "winRate": 50
+    "winRate": 49
   },
   {
     "id": "Lissandra",
@@ -12809,7 +12806,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 3,
+    "libraryKnowledgeCount": 0,
     "tier": "Tier 4",
     "winRate": 51
   },
@@ -12888,7 +12885,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 8,
-    "libraryKnowledgeCount": 29,
+    "libraryKnowledgeCount": 23,
     "tier": "Tier 1",
     "winRate": 52
   },
@@ -13047,9 +13044,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 3,
     "tier": "Tier 2",
-    "winRate": 51
+    "winRate": 50
   },
   {
     "id": "Lulu",
@@ -13126,8 +13123,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 2,
-    "tier": "Tier 2",
+    "libraryKnowledgeCount": 1,
+    "tier": "Tier 1",
     "winRate": 50
   },
   {
@@ -13205,9 +13202,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 1,
+    "libraryKnowledgeCount": 5,
     "tier": "Tier 1",
-    "winRate": 52
+    "winRate": 51
   },
   {
     "id": "RekSai",
@@ -13284,8 +13281,8 @@
     },
     "hasBible": true,
     "videoBibleCount": 2,
-    "libraryKnowledgeCount": 1,
-    "tier": "Tier 3",
+    "libraryKnowledgeCount": 5,
+    "tier": "Tier 2",
     "winRate": 52
   },
   {
@@ -13363,7 +13360,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0
+    "libraryKnowledgeCount": 1
   },
   {
     "id": "Renekton",
@@ -13440,7 +13437,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 1,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 10,
     "tier": "Tier 3",
     "winRate": 50
   },
@@ -13519,7 +13516,7 @@
     },
     "hasBible": true,
     "videoBibleCount": 0,
-    "libraryKnowledgeCount": 0,
+    "libraryKnowledgeCount": 1,
     "tier": "Tier 2",
     "winRate": 52
   },
@@ -13598,9 +13595,9 @@
     },
     "hasBible": true,
     "videoBibleCount": 3,
-    "libraryKnowledgeCount": 7,
+    "libraryKnowledgeCount": 14,
     "tier": "Tier 4",
-    "winRate": 49
+    "winRate": 47
   },
   {
     "id": "Locke",
@@ -13678,8 +13675,8 @@
     "hasBible": true,
     "videoBibleCount": 0,
     "libraryKnowledgeCount": 3,
-    "tier": "Tier 2",
-    "winRate": 50
+    "tier": "Tier 3",
+    "winRate": 49
   },
   {
     "id": "Warwick",
@@ -13759,6 +13756,6 @@
     "videoBibleCount": 5,
     "libraryKnowledgeCount": 1,
     "tier": "Tier 3",
-    "winRate": 52
+    "winRate": 51
   }
 ]

@@ -216,6 +216,14 @@ def reattach_video_index_section(optimized_body, preserved_index_section, new_ar
             body = "\n\n".join(p for p in (before_part, after_part) if p)
 
     index_block = preserved_index_section
+    if index_block:
+        # 退避インデックス先頭の古い章番号（例: ## 7. ）を除去して章番号重複を防ぐ
+        index_block = re.sub(
+            r"^##\s*\d+\.\s*(実戦動画・プロ(?:解説|解析)マクロインデックス)",
+            r"## \1",
+            index_block,
+            flags=re.MULTILINE,
+        )
     if new_article_videos:
         appended = "\n".join(f"- **[{v['title']}]({v['url']})**" for v in new_article_videos)
         if index_block:
@@ -315,7 +323,7 @@ def validate_optimization(
         )
     if before_urls and url_ratio < min_url_ratio:
         reasons.append(f"URL欠損 ({len(before_urls)} -> {len(after_urls)}, {url_ratio * 100:.1f}%)")
-    if effective_before_chars >= 40000:
+    if effective_before_chars >= 30000:
         if before_ts_unique >= 15 and after_ts_unique < 15 and unique_ts_ratio < 0.15:
             reasons.append(
                 f"実演時刻大幅欠損 (ユニーク {before_ts_unique} -> {after_ts_unique}, {unique_ts_ratio * 100:.1f}%)"

@@ -3,6 +3,28 @@
 
 ## 📅 2027-01-01（金）
 
+### 🚀 【第2フェーズ仕上げ（クォータ消費ゼロ）】辞典6体の静的キャッシュ本番反映・178MB→50MB軽量化・見出し重複＆`#44025`クラッシュ修正
+
+- **背景**: Gemini無料枠の日次20回上限（17:00 JST 頃回復）を待つ間に、API消費ゼロで完結できる①再構築済み6体の静的キャッシュ本番反映、②6体すべてに出ていた末尾見出し重複番号（`## 7. 実戦動画...`）根絶、③`Zyra` 向けユニーク時刻判定適正化、④`#44025` で発生した `reanalyze_article.py` の `NonInstructionalVideo` 未捕捉クラッシュ修正を実施した。同期作業の途中で **`compile_champions.mjs` の `Promise.all` 負荷スパイク＆`globalGuide.sections`（未使用27.4M文字）による `178.07 MB` OOM 爆発** という重大地雷を発見し、あわせて根本解消した。
+- **変更・更新ファイル一覧（明示10ファイル）**:
+  1. [`scripts/rebuild_guides_2027.py`](file:///d:/my_work/scripts/rebuild_guides_2027.py) & [`scripts/test_rebuild_guides_2027.py`](file:///d:/my_work/scripts/test_rebuild_guides_2027.py): `reattach_video_index_section` で退避インデックスの古い章番号（`## 7. ` 等）を除去し、ユニーク時刻判定の分岐を `effective_before_chars >= 30000` へ適正化（`Zyra` 対応）。テスト2件追加。
+  2. [`05_PILOT/src/lib/bibleOptimizeGuard.ts`](file:///d:/my_work/05_PILOT/src/lib/bibleOptimizeGuard.ts) & [`05_PILOT/src/lib/__tests__/bibleOptimizeGuard.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/bibleOptimizeGuard.test.ts): `reattachVideoIndexSection` でも古い章番号を除去。検証アサーション追加。
+  3. [`scripts/reanalyze_article.py`](file:///d:/my_work/scripts/reanalyze_article.py) & [`scripts/test_video_article_quality.py`](file:///d:/my_work/scripts/test_video_article_quality.py): `_handle_non_instructional()` を切り出し、`except ValueError` 内映像フォールバックで `except yw.NonInstructionalVideo: raise` になっていた未捕捉クラッシュを修正。テスト追加。
+  4. [`05_PILOT/scripts/compile_champions.mjs`](file:///d:/my_work/05_PILOT/scripts/compile_champions.mjs): `Promise.all` 一斉発射を逐次 `await`＋25件分割＋`queryWithRetry`＋失敗時キャッシュ温存へ改修。さらに `matchup_sentinel(GLOBAL)` の `select` から完全未使用かつ27.4M文字超の `raw_data`（`globalGuide.sections`）を除外。
+  5. [`05_PILOT/src/data/champions_detail_map.json`](file:///d:/my_work/05_PILOT/src/data/champions_detail_map.json) & [`05_PILOT/src/data/champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json): 本番同期完了（**178.07 MB → 50.08 MB（-128 MB）**・`globalGuide` 176件・実測ビルド300件反映）。
+  6. [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **本番DB更新**: `Belveth, Lillia, JarvanIV, Shyvana, MonkeyKing, Vi` の6体すべてで `## 7. 実戦動画...` → `## 実戦動画...` へ正規化（全件 `knowledge_revisions` 退避済み）。
+- **検証結果（全件通過）**:
+  - `compile_champions.mjs --force-sync --force-supabase`: **14秒・エラー0**（全176件 `globalGuide`・300件実測ビルド同期、`champions_detail_map.json` **50.08 MB**）。
+  - 6体実値確認: `Belveth`(12,565字) / `Lillia`(11,939字) / `JarvanIV`(11,547字) / `Shyvana`(10,312字) / `MonkeyKing`(8,939字) / `Vi`(5,651字) — 全件 `hasDup7: false` / `coreCombos: true` / `behindPlaybook: true`。
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **448 / 448 パス（fail 0・OOM ゼロ）** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**。
+  - Python: `py_compile` EXIT 0 / `unittest`（3ファイル）**44 / 44 パス（0.286s）**。
+- **再利用可能な3行ナレッジ**:
+  1. `matchup_sentinel(GLOBAL)` の `raw_data.customFields`（27.4M文字）はUI完全未使用で、静的JSONに入れると178MBへ膨張し V8 `Zone Allocation OOM` と GitHub 100MB制限の両方に直撃する。必要列だけ `select` するだけで14秒同期＆50MBへ収まる。
+  2. Supabase Micro枠では `Promise.all` での大テーブル一斉読み＋RPC連打が `statement timeout` / 一時 `521` を引き起こす。逐次取得＋25件分割＋リトライ＋失敗時キャッシュ温存が鉄則。
+  3. Pythonの同一 `try` 内にある別 `except` ブロックから `raise` しても同じレベルの `except` には入らない。フォールバック内の共通例外は必ずヘルパー関数へ切り出して呼ぶ。
+- `[要検証]`: 17:00 JST 以降のクォータ回復後、`Zyra`（再構築）および全6レーン攻略（`JG,TOP,ADC,COMMON,MID,SUP`）を実行し、`compile_champions.mjs --force-sync --force-supabase` で再度画面へ反映する。
+
 ### 🧱 【第2フェーズ実行（順番: 2 → 3 → 1）】チャンピオン辞典6/7体再構築・未承認旧記事4/5件再生成・全6レーンはクォータ安全中断
 
 - **背景**: 第1フェーズ（`77c52fab`）に続き、ユーザー指示「`2,3,1の順で`」に沿って本番データ再構築を実行した。途中で無料枠日次上限（`limit: 20`、`gemini-3.8-flash`/`3.7-flash`/`3.5-flash` 枯渇・回復目安 17:00 JST）が判明したため、①`gemini-3-flash-preview` の多段フォールバック追加、②ローカル1発統合化（2段圧縮の閾値を120,000字へ引き上げ・`BIBLE_MODELS`/`FACTS_MODELS` 分離）、③`validate_optimization` のノイズ除去後正味文字数基準化＆大規模重複整理のユニーク時刻判定を実装し、`knowledge_revisions` 退避＋品質ガード厳守のもと実行した。

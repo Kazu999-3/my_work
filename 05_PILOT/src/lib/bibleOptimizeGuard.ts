@@ -200,7 +200,12 @@ export function reattachVideoIndexSection(
     }
   }
 
-  let indexBlock = preservedIndexSection;
+  let indexBlock = preservedIndexSection
+    ? preservedIndexSection.replace(
+        /^##\s*\d+\.\s*(実戦動画・プロ(?:解説|解析)マクロインデックス)/m,
+        '## $1'
+      )
+    : preservedIndexSection;
   if (newArticleVideos.length > 0) {
     const appendedLines = newArticleVideos.map((v) => `- **[${v.title}](${v.url})**`);
     if (indexBlock) {

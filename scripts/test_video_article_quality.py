@@ -306,6 +306,11 @@ class TestPhase2QualityUpgrades(unittest.TestCase):
         self.assertIn('"action": "auto_pass"', src)
         self.assertIn('"dryRun": False', src)
 
+    def test_reanalyze_handles_non_instructional_in_fallback(self):
+        src = (SCRIPTS_DIR / "reanalyze_article.py").read_text(encoding="utf-8")
+        self.assertIn("def _handle_non_instructional(", src)
+        self.assertNotIn("except yw.NonInstructionalVideo:\n                        raise", src)
+
 
 if __name__ == "__main__":
     unittest.main()

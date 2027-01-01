@@ -132,6 +132,20 @@ class TestRebuildGuides2027(unittest.TestCase):
         self.assertTrue(res["ok"], res["reasons"])
         self.assertLess(res["metrics"]["effective_before_chars"], 20000)
 
+    def test_reattach_strips_old_chapter_number(self):
+        preserved = "## 7. 実戦動画・プロ解説マクロインデックス\n- [旧](https://www.youtube.com/watch?v=old1)"
+        out = rg.reattach_video_index_section("## 7. 絶対回避事項\nNG", preserved, [])
+        self.assertIn("## 実戦動画・プロ解説マクロインデックス", out)
+        self.assertNotIn("## 7. 実戦動画", out)
+
+    def test_validate_optimization_unique_timestamps_at_36k(self):
+        before_ts = "\n".join(f"[実演 0{i // 10}:{i % 10}0]\n" * 2 for i in range(50))
+        before = "## 1. 章\n## 2. 章\n## 3. 章\n" + ("あ" * 35000) + "\n" + before_ts
+        after_ts = "\n".join(f"[実演 0{i // 10}:{i % 10}0]" for i in range(18))
+        after = "## 1. 章\n## 2. 章\n## 3. 章\n" + ("い" * 8000) + "\n" + after_ts
+        res = rg.validate_optimization(before, after)
+        self.assertTrue(res["ok"], res["reasons"])
+
     def test_daily_exhausted_models_skipped(self):
         rg._DAILY_EXHAUSTED_MODELS.clear()
         rg._DAILY_EXHAUSTED_MODELS.update(("m1", "m2"))

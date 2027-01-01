@@ -46,6 +46,8 @@ describe('bibleOptimizeGuard（教本最適化の欠損防止）', () => {
     assert.ok(merged.includes('https://www.youtube.com/watch?v=py2DsBOWH3U'));
     assert.ok(merged.includes('https://www.youtube.com/watch?v=NEWVID12345'));
     assert.ok(!merged.includes('URL省略'));
+    assert.ok(!merged.includes('## 8. 実戦動画'));
+    assert.ok(merged.includes('## 実戦動画・プロ解説マクロインデックス'));
   });
 
   it('URL欠損・文字数不足・時刻大幅減少・章立て欠落を正しく検知して拒否する', () => {
