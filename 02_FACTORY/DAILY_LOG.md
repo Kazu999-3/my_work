@@ -22,8 +22,10 @@
   - `compile_champions.mjs --force-sync --force-supabase`: **`統合本文 (enemy=GLOBAL) 取得成功: 173 件`（全173体・重複0件）**、`champions_detail_map.json` **`49.88 MB`**（50MB未満維持）。
   - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **448 / 448 パス** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**。
 - **変更ファイル（明示6ファイル）**: [`04_PORTAL/package.json`](file:///d:/my_work/04_PORTAL/package.json), [`04_PORTAL/package-lock.json`](file:///d:/my_work/04_PORTAL/package-lock.json), [`05_PILOT/src/data/champions_detail_map.json`](file:///d:/my_work/05_PILOT/src/data/champions_detail_map.json), [`05_PILOT/src/data/champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json), [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md), [`02_FACTORY/TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md)。
+- **追加対応（2027-01-02 00:53 JST）**:
+  - [`04_PORTAL/package.json`](file:///d:/my_work/04_PORTAL/package.json) に `overrides.js-yaml: "^4.3.3"` を追加して `GHSA-2xrw-5p2q-h55j`（High）を解消。`npm ls js-yaml` → **`js-yaml@4.3.3`**、`npm audit` → **`found 0 vulnerabilities`（完全ゼロ件）**、`npx tsc --noEmit` **0エラー**、`npm test` **278 / 278 パス**。
+  - 本日 **17:05 JST** 発火のワンショットタイマーを設定し、タスク1（肥大辞典上位12体）＋タスク3（未承認旧記事5件）＋静的キャッシュ同期を予約済み。
 - `[要検証]`: 17:00 JST 以降のクォータ回復後にタスク1（上位12体）とタスク3（未承認旧記事5件・`#44025` の `_handle_non_instructional` 挙動確認含む）を再実行する。
-- `[継続ウォッチ]`: `04_PORTAL` devDependencies の `js-yaml`（high 1件）は別タスクで必要に応じて更新検討する。
 
 ## 📅 2027-01-01（金）
 
