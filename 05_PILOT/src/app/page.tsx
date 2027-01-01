@@ -242,9 +242,9 @@ function PilotApp() {
                 SPEC 71-45: 折りたたみは各カード内部（閉じても結論だけsummaryに見える） */}
             <LaneTempoHud currentRole={currentRole} spikeValues={spikeValues} measuredSpikes={measuredSpikes} laneTempo={laneTempo} />
 
-            {/* 🎯 ピック判断ガイド (先出し / 後出し / 構成マッチング)（SPEC 71-45: カード内部で折りたたみ） */}
+            {/* ⚡ 0秒チートシート 兼 ピック判断ガイド（閉じた1行で先出し・初動・勝ち筋） */}
             {dynamicPickGuide && (
-              <PickGuideCard dynamicPickGuide={dynamicPickGuide} />
+              <PickGuideCard dynamicPickGuide={dynamicPickGuide} selectedDetail={selectedDetail} />
             )}
 
             {/* 3. 🧭 4大タブナビゲーション */}

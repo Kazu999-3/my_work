@@ -4,7 +4,10 @@ import {
   splitVideoIndexSection,
   reattachVideoIndexSection,
   validateOptimizationQuality,
+  dedupeArchiveHeadings,
+  splitOversizedBodyForOptimize,
 } from '../bibleOptimizeGuard';
+import { formatCompactArticleSection } from '../knowledgeIntegrate';
 
 describe('bibleOptimizeGuard（教本最適化の欠損防止）', () => {
   it('動画インデックスを切り離し、最適化後に既存URLと新規記事URLを確実に再結合する', () => {
@@ -92,5 +95,73 @@ describe('bibleOptimizeGuard（教本最適化の欠損防止）', () => {
 
     const res = validateOptimizationQuality(before, goodAfter);
     assert.equal(res.ok, true, `Expected ok, got reasons: ${res.reasons.join(', ')}`);
+  });
+
+  it('重複したアーカイブ見出しを1本化し Harvest 節を除去する', () => {
+    const raw = [
+      '## 1. 基本',
+      'テンポが全て。',
+      '',
+      '## 🌾 拾い上げ（Harvest）',
+      '- 要検証: テスト',
+      '',
+      '## 実戦動画・プロ解説からの最新マクロ知見（Why & When アーカイブ）',
+      '### 📺 動画A',
+      '内容A',
+      '',
+      '## 8. 実戦動画・プロ解析からの最新マクロ知見（Why & When アーカイブ）',
+      '### 📺 動画B',
+      '内容B',
+    ].join('\n');
+
+    const cleaned = dedupeArchiveHeadings(raw);
+    assert.ok(!cleaned.includes('拾い上げ'));
+    assert.ok(!cleaned.includes('プロ解析'));
+    assert.equal(
+      (cleaned.match(/実戦動画・プロ解説からの最新マクロ知見/g) || []).length,
+      1
+    );
+    assert.ok(cleaned.includes('動画A') && cleaned.includes('動画B'));
+  });
+
+  it('超肥大本文を本体と未統合記事チャンクへ分割し、40,000字超の重複整理を許可する', () => {
+    const base = '## 1. 基本\n' + 'あ'.repeat(3000);
+    const art1 = '## 【記事】動画1\n' + 'い'.repeat(20000);
+    const art2 = '## 【記事】動画2\n' + 'う'.repeat(20000);
+    const oversized = [base, art1, art2].join('\n\n');
+
+    const split = splitOversizedBodyForOptimize(oversized, 22000);
+    assert.ok(split.baseBody.includes('## 1. 基本'));
+    assert.equal(split.articleChunks.length, 2);
+
+    const compressed = [
+      '## 1. 基本',
+      '## 2. 序盤',
+      '## 3. 中盤',
+      'え'.repeat(6000),
+    ].join('\n');
+    const validation = validateOptimizationQuality(oversized, compressed);
+    assert.equal(validation.ok, true, `Expected ok for oversized dedupe, got: ${validation.reasons.join(', ')}`);
+  });
+
+  it('formatCompactArticleSection は facts ありなら全文コピペせず要点のみ返す', () => {
+    const compact = formatCompactArticleSection(
+      'ミッドシンジド解説',
+      'とても長い元記事全文...'.repeat(200),
+      'https://www.youtube.com/watch?v=gV02JLT2aaM',
+      {
+        facts: [
+          {
+            action_trigger: 'Lv2で敵がスキルを落としたらFlash>AA>E',
+            reason: '基礎ADが高いため',
+            numbers: 'Lv2',
+            ts: '03:12',
+          },
+        ],
+      }
+    );
+    assert.ok(compact.includes('Lv2で敵がスキルを落としたらFlash>AA>E'));
+    assert.ok(compact.includes('https://youtu.be/gV02JLT2aaM?t=192'));
+    assert.ok(!compact.includes('とても長い元記事全文'));
   });
 });

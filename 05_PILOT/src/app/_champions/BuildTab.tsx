@@ -42,6 +42,18 @@ export default function BuildTab({ buildPreset, setBuildPreset, setIsItemDictMod
                   error={lolalyticsError}
                   onRetry={retryLolalytics}
                 />
+
+                {/* 🛠️ ビルド分岐の判断軸（Why & When） */}
+                {selectedDetail.facts?.buildGuidance && selectedDetail.facts.buildGuidance.trim() && (
+                  <div className="bg-zinc-900 border border-amber-500/30 rounded-2xl p-4 shadow-sm space-y-2">
+                    <h3 className="text-sm font-black text-amber-300 flex items-center gap-2">
+                      🛠️ ビルド分岐の判断軸（Why &amp; When）
+                    </h3>
+                    <p className="text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                      {selectedDetail.facts.buildGuidance}
+                    </p>
+                  </div>
+                )}
                 <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button

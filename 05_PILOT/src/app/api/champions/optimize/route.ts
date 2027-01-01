@@ -5,6 +5,8 @@ import {
   splitVideoIndexSection,
   reattachVideoIndexSection,
   validateOptimizationQuality,
+  dedupeArchiveHeadings,
+  splitOversizedBodyForOptimize,
 } from '@/lib/bibleOptimizeGuard';
 
 export const dynamic = 'force-dynamic';
@@ -144,7 +146,9 @@ export async function POST(req: NextRequest) {
     }
 
     const currentStrategy = record.strategy;
-    const split = splitVideoIndexSection(currentStrategy);
+    // 重複アーカイブ見出し・Harvestノイズを機械除去した上で、インデックスを切り離す
+    const preCleaned = dedupeArchiveHeadings(currentStrategy);
+    const split = splitVideoIndexSection(preCleaned);
 
     // 冗長なメタデータヘッダーや連続改行を整理（動画インデックスは分離して機械温存）
     const cleanedForPrompt = split.bodyForOptimize
@@ -152,27 +156,62 @@ export async function POST(req: NextRequest) {
       .replace(/\n{3,}/g, '\n\n')
       .trim();
 
+    // 35,000字超（例: Belveth 9.6万字）の場合は、未統合記事チャンクを先に重複排除リストへ統合する2段パス
+    let preparedBody = cleanedForPrompt;
+    if (cleanedForPrompt.length > 35000) {
+      const oversized = splitOversizedBodyForOptimize(cleanedForPrompt, 26000);
+      if (oversized.articleChunks.length > 0) {
+        const compressedChunks: string[] = [];
+        for (let i = 0; i < oversized.articleChunks.length; i++) {
+          const chunkPrompt = `あなたはLoLのトッププロアナリストです。以下は【${championId}】の未統合記事群（パート ${i + 1}/${oversized.articleChunks.length}）です。
+重複する記述・前置き・Harvest・旧仕様（アタカン等）を除去し、固有の実戦判断ルール（Why & When・コンボ順・数値・時刻・対面対策・劣勢リカバリー・NG行動）だけを箇条書きで重複なく抽出してください。
+文字数の下限・固定上限はありません。固有情報だけを落とさずに整理してください。
+
+${oversized.articleChunks[i]}`;
+          const compressed = await callGeminiWithRetry(chunkPrompt, {
+            temperature: 0.15,
+            maxOutputTokens: 8192,
+            timeoutMs: 90000,
+          });
+          if (compressed?.trim()) {
+            compressedChunks.push(compressed.trim());
+          }
+        }
+        preparedBody = [
+          oversized.baseBody,
+          compressedChunks.length > 0
+            ? `## 統合対象の固有知見リスト（記事チャンク重複排除済み）\n\n${compressedChunks.join('\n\n')}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+      }
+    }
+
     const prompt = `あなたはLeague of Legendsのトッププロアナリスト兼エグゼクティブコーチです。
 以下は【${championId}】の現在の統合戦術マスター教本（GLOBAL戦略）の本文です（動画インデックス一覧はシステム側で自動温存するため除外済みです）。
-末尾に「## 【記事】...」として蓄積された新規動画記事の知見（プロの判断基準 Why & When、スキル回し・コンボ、パワースパイク、序盤・中盤・集団戦の立ち回り、苦手対面対策、NG行動）を、前半の体系的な戦術構造へ自然に統合・肉付けし、重複する表現を1本化して、実戦で即座に判断できる【最高峰のチャンピオン完全攻略バイブル（目安 8,000〜16,000文字程度）】へ再構築・最適化してください。
+蓄積された新規動画記事の知見（プロの判断基準 Why & When、スキル回し・コンボ、パワースパイク、序盤・中盤・集団戦、劣勢時の立て直し、苦手対面対策、NG行動）を、体系的な7章構成へ自然に統合・1本化してください。
 
 【現在の教本本文】
-${cleanedForPrompt}
+${preparedBody}
 
-【再構築・最適化の指針（絶対遵守）】:
-1. **本質情報の完全保持（情報の切り捨て厳禁・高密度化）**:
-   - 動画知見に含まれる具体的な判断根拠（Why & When）、コンボ順（例: Q3温存、Eキャンセル）、時刻（MM:SS）、アイテム選択基準、実戦Tipsなどの重要な知見は**一切切り捨てず**、該当する各セクションに漏らさず組み込んでください。
-2. **重複の整理と現行仕様の整合性**:
-   - 似たような解説は統合・整理し、一目で判断できるように体系化してください。
-   - 現行2026年シーズン仕様（ミニオン0:30・キャンプ0:55・リーシュ不要・スカトル2:55・タワープレート永続）と矛盾する旧仕様（「味方リーシュを受けて開始」「14:00タワープレート消滅」等）が残っている場合は修正・除去してください。
-3. **章立ての統一（Markdown形式）**:
-   - 以下の階層構造を尊重して視覚的に美しく整理してください（動画インデックスはシステム側で自動結合するため出力不要です）：
-     - ## 1. チャンピオンの本質と勝利条件（コアコンセプト）
-     - ## 2. スキル運用・コンボ・固有メカニクス（ミクロ極意）
-     - ## 3. 序盤の立ち回りとテンポ管理（Lv1〜6・ファーム・ガンク）
-     - ## 4. ビルドパス・パワースパイク・アイテム使い分け
-     - ## 5. 中盤・オブジェクト・集団戦のポジショニング
-     - ## 6. 🚨 絶対回避事項（NG行動リスト）
+【再構築・最適化の指針（絶対遵守・文字数固定なし）】:
+1. **文字数は固定しない（下限なし・一律上限なし）**:
+   - 情報が少ない場合は短くて構いません（一般論での水増し厳禁）。
+   - 固有の判断ルール・数値・条件・コンボ順・時刻リンクが多い主力チャンピオンは、**固有の具体情報を一切削らず**自然な長さに保ってください。
+   - 減らす対象は「同じ意味の重複記述」「挨拶・前置き」「Harvest節」「旧仕様ノイズ」だけです。
+2. **現行2027年シーズン仕様（Season 17 / Patch 27.x）との整合性**:
+   - 序盤オブジェクト: リフトスカトル（02:55）・第1ドラゴン（05:00）・ヴォイドグラブ（08:00〜14:45、1試合1回）。
+   - 中盤以降オブジェクト: リフトヘラルド（15:00〜19:45）・バロン（20:00）。※アタカンは削除済み・Faelights廃止・リーシュ不要・14:00プレート消滅等の旧記述は修正・除去してください。
+3. **章立ての統一（7章構成・Markdown形式）**:
+   - 以下の7章構成で整理してください（動画インデックスはシステム側で自動結合するため出力不要です）：
+     - ## 1. ⚡ 0秒チートシート（勝ち筋・初動・絶対NG）
+     - ## 2. 🧭 チャンピオンの本質とピック判断
+     - ## 3. ⌨️ スキル運用・コンボ・固有メカニクス
+     - ## 4. ⏱️ 序盤の立ち回りとテンポ管理
+     - ## 5. 🛠️ ビルドパスとパワースパイク分岐
+     - ## 6. ⚔️ 中盤・オブジェクト・集団戦と劣勢リカバリー
+     - ## 7. 🚨 絶対回避事項（NG行動リスト）
 4. **出力形式**:
    - 最適化後の教本本文をMarkdown形式のみで出力してください（\`\`\`markdown などのコードブロック記法は不要です）。`;
 

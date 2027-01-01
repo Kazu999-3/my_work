@@ -1,7 +1,6 @@
 'use client';
 
 import LiteMarkdown from "@/components/LiteMarkdown";
-import PageGuide from "@/components/PageGuide";
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -126,6 +125,7 @@ function LaneGuidesApp() {
       const n = nextChapterNumber++;
       const rest = sec.title
         .replace(/^第\s*\d+\s*章\s*[:：・\-—]?\s*/, '')
+        .replace(/^\d+\.\s*/, '')
         .replace(/^セクション\s*\d+$/, '')
         .trim();
       return { ...sec, displayTitle: rest ? `第${n}章：${rest}` : `第${n}章` };
@@ -174,31 +174,22 @@ function LaneGuidesApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#101012] text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
 
       {/* 📖 メインコンテンツ */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4">
-        <div>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <h1 className="text-lg sm:text-xl font-black text-white">📖 レーン別の基本</h1>
-          <p className="text-xs text-zinc-400 mt-1">担当レーンごとの基本の考え方を、章ごとにまとめた読み物です。</p>
+          {currentGuide && (
+            <div className="text-xs text-zinc-400 font-bold">
+              全 <strong className="text-amber-400">{sections.length}</strong> 章 ｜ もとになった記事: <strong className="text-zinc-200">{currentGuide.source_count}</strong> 件
+            </div>
+          )}
         </div>
-        <PageGuide
-          purpose="担当レーンの基本の考え方を、順番に読んで身につける画面です。"
-          items={[
-            { label: '上のレーン切り替え', desc: '自分の担当レーンを選びます' },
-            { label: '章の一覧（PCは左）', desc: '読みたい章へ飛べます' },
-            { label: '本文', desc: '章を開くと詳しい説明が出ます' },
-          ]}
-          terms={[
-            { term: 'マクロ', meaning: '試合全体の動き方。どこへ行くか、何を取るかの判断' },
-            { term: 'テンポ', meaning: '先に動けるかどうか。先手を取り続ける速さ' },
-            { term: 'ウェーブ', meaning: 'レーンを進むミニオンの群れ' },
-          ]}
-        />
 
         {/* レーンセレクターバー */}
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-900/90 p-2.5 rounded-2xl border border-zinc-800 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-900 p-2.5 rounded-2xl border border-zinc-800 shadow-sm">
             <div className="flex flex-wrap items-center gap-1.5">
               {lanes.map((l) => (
                 <button
@@ -209,13 +200,13 @@ function LaneGuidesApp() {
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                     activeLane === l.key
-                      ? 'bg-amber-500 text-zinc-950 shadow-sm scale-102'
+                      ? 'bg-amber-500 text-zinc-950 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
                   }`}
                 >
                   <span>{l.label}</span>
                   {typeof l.targetChampionsCount === 'number' && (
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                    <span className={`text-[11px] px-1.5 py-0.2 rounded font-mono font-bold ${
                       activeLane === l.key ? 'bg-zinc-950/20 text-zinc-950' : 'bg-zinc-800 text-zinc-400'
                     }`}>
                       {l.targetChampionsCount}体
@@ -224,18 +215,9 @@ function LaneGuidesApp() {
                 </button>
               ))}
             </div>
-
-            {currentGuide && (
-              <div className="text-[11px] text-zinc-400 font-bold shrink-0 hidden sm:block">
-                全 <strong className="text-amber-400">{sections.length}</strong> 章構成 ｜ もとになった記事: <strong className="text-zinc-200">{currentGuide.source_count}</strong> 件
-              </div>
-            )}
           </div>
-          <div className="text-[10px] text-zinc-500 px-1">
-            ※各レーンの対象チャンピオン数は正本（全{totalCanonical}体）のうち適性を持つチャンピオン数です（複数レーン兼任を含むため合算値はユニーク総数と異なります）。
-          </div>
-          <div className="text-[10px] text-zinc-500 px-1">
-            ※章番号は表示順に一意に振り直しています（序章は番号なし。本文中の「第○章」への参照は元の番号の場合があります）。
+          <div className="text-[11px] text-zinc-500 px-1">
+            ※対象数は正本全{totalCanonical}体のうち適性ありの数（複数レーン兼任を含む）。
           </div>
         </div>
 
@@ -636,7 +618,7 @@ function LaneGuidesApp() {
 export default function Page() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#101012] flex items-center justify-center text-amber-400">
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-amber-400">
         <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
       </div>
     }>

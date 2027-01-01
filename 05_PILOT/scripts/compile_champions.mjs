@@ -914,6 +914,10 @@ async function main() {
         trendRunes: dbFact?.patch_meta?.trend_runes || undefined,
         gameplayGuide: dbFact?.strategy || '',
         powerSpikes: dbFact?.power_spikes || '',
+        fullClearTime: dbFact?.full_clear_time || '',
+        buildGuidance: dbFact?.build_runes || '',
+        coreCombos: parseList(dbFact?.custom_fields?.core_combos),
+        behindPlaybook: parseList(dbFact?.custom_fields?.behind_playbook),
         skillOrder: dbFact?.patch_meta?.skill_order || ['Q', 'E', 'W'],
         // 各項目の出典。出典のある記述（新しい順に5件）→ 出典の無い AI 推定（2件まで）の順
         claims: buildClaimsView(claimsMap[lowerId]),
@@ -926,7 +930,9 @@ async function main() {
       },
       bible: bibleData ? {
         playstyleSummary: bibleData.summary,
-        killCombo: bibleData.killLine,
+        killCombo: (Array.isArray(dbFact?.custom_fields?.core_combos)
+          ? dbFact.custom_fields.core_combos.join(' / ')
+          : dbFact?.custom_fields?.core_combos) || bibleData.killLine,
         stages: {
           early: bibleData.phases.p1,
           mid: bibleData.phases.p2,
@@ -936,7 +942,9 @@ async function main() {
         rawMarkdown: bibleData.fullMarkdown,
       } : (dbFact && (dbFact.strategy || Object.keys(dbFact).some(k => k.startsWith('sovereign_draft')))) ? {
         playstyleSummary: dbFact.strategy || `${nameJa}のプロ戦術考察`,
-        killCombo: dbFact.power_spikes || '',
+        killCombo: (Array.isArray(dbFact?.custom_fields?.core_combos)
+          ? dbFact.custom_fields.core_combos.join(' / ')
+          : dbFact?.custom_fields?.core_combos) || '',
         stages: {
           early: '序盤の有利を築き、主導権を確保。',
           mid: 'パワースパイクを活かしてオブジェクトに圧力をかける。',

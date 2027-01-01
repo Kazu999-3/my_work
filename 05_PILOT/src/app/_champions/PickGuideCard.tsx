@@ -3,23 +3,41 @@
 import { Target } from "lucide-react";
 import { getDynamicPickGuide } from "@/lib/pickGuideDynamic";
 import { localizeCoachText } from "@/lib/localizeCoachText";
+import type { ChampionDetail } from "./types";
 
-// 🎯 ピック判断ガイド
-// 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
-export default function PickGuideCard({ dynamicPickGuide }: {
+// ⚡ 0秒チートシート 兼 ピック判断ガイド（閉じた1行で結論＋勝ち筋／NG要点を確認可能）
+export default function PickGuideCard({ dynamicPickGuide, selectedDetail }: {
   dynamicPickGuide: NonNullable<ReturnType<typeof getDynamicPickGuide>>;
+  selectedDetail?: ChampionDetail | null;
 }) {
+  const winLine = dynamicPickGuide.whenToPick?.winCondition
+    || selectedDetail?.facts?.strengths?.[0]
+    || "";
+  const ngLine = selectedDetail?.bible?.traps?.[0]
+    || selectedDetail?.facts?.weaknesses?.[0]
+    || "";
+  const clearTime = selectedDetail?.facts?.fullClearTime || "";
+
   return (
-              // SPEC 71-45: タブ本文に早く届くよう折りたたみ化。閉じた状態でも先出し適性の結論だけは見える
               <details className="group bg-gradient-to-r from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800 rounded-2xl shadow-sm">
                 <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 p-3.5 sm:p-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
                   <Target size={16} className="text-amber-400 shrink-0" />
                   <span className="text-xs sm:text-sm font-black text-zinc-100">
-                    🎯 ピック判断ガイド
+                    ⚡ 0秒チートシート
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-md font-black border bg-zinc-950 text-amber-300 border-amber-500/40">
-                    先出し ランク {dynamicPickGuide.blindPick?.rating || "A"} : {dynamicPickGuide.blindPick?.label || "先出し安定"}
+                  <span className="text-[11px] px-2 py-0.5 rounded-md font-black border bg-zinc-950 text-amber-300 border-amber-500/40">
+                    先出し {dynamicPickGuide.blindPick?.rating || "A"}
                   </span>
+                  {clearTime && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-zinc-950 text-cyan-300 border border-cyan-500/30">
+                      初動 {clearTime}
+                    </span>
+                  )}
+                  {winLine && (
+                    <span className="text-[11px] text-zinc-300 truncate max-w-md hidden sm:inline">
+                      勝ち筋: {winLine}
+                    </span>
+                  )}
                   <span className="ml-auto text-[11px] font-bold text-zinc-400">
                     <span className="group-open:hidden">詳細を開く ▾</span>
                     <span className="hidden group-open:inline">閉じる ▴</span>
@@ -27,9 +45,15 @@ export default function PickGuideCard({ dynamicPickGuide }: {
                 </summary>
                 <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2">
-                  <span className="text-[11px] font-bold text-zinc-400">先出し・後出し・構成マッチング</span>
-                  <span className="text-[10px] text-zinc-500 font-mono">SOLOQ PICK STRATEGY</span>
+                  <span className="text-[11px] font-bold text-zinc-400">先出し・後出し・構成マッチング・絶対NG要点</span>
+                  <span className="text-[11px] text-zinc-500 font-mono">0SEC CHEAT SHEET</span>
                 </div>
+                {ngLine && (
+                  <div className="p-2.5 rounded-xl bg-rose-950/25 border border-rose-500/30 text-xs text-rose-200 flex items-start gap-2">
+                    <span className="font-black text-rose-400 shrink-0">⚠️ 絶対NG:</span>
+                    <span className="leading-relaxed">{ngLine}</span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   {/* 1. 先出しおすすめ度 */}

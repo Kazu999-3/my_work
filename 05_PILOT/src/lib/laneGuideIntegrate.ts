@@ -32,26 +32,23 @@ export async function extractLaneGuideKnowledge(article: LaneGuideMergeArticle, 
   if (rawBody.length < 150) return rawBody;
 
   const laneInfo = LANE_CONFIG[lane] || LANE_CONFIG.COMMON;
-  const prompt = `あなたはLeague of Legendsのトッププロコーチです。以下の記事から、【${laneInfo.name}】レーンをプレイする上で役立つ本質的なマクロ知見、立ち回り、状況判断（Why & When）を、重要な情報を一切端折らずに漏らさず全て抽出・構造化してください。
+  const prompt = `あなたはLeague of Legendsのトッププロコーチです。以下の記事から、【${laneInfo.name}】レーンで即再現できる本質的なマクロ判断ルール（Why & When）だけを **5〜10行に凝縮して** 抽出してください。
 
 【対象記事: ${article.title || '無題'}】
-${rawBody.slice(0, 15000)}
+${rawBody.slice(0, 12000)}
 
-【抽出指針（最重要・絶対遵守）】:
-1. **重要知見の完全網羅（薄い要約・端折りの厳禁）**:
-   - 動画や解説の前置き、挨拶、雑談などのノイズのみを除去し、戦術的な知見、判断根拠（Why）、状況・条件（When）、ウェーブ管理、視界確保、寄りの判断、時間帯ごとの定石は余すところなく全て網羅してください。
-   - 数行の浅いまとめにせず、実戦で迷った時に読めばそのまま答えになる充実した分量・具体性で記述してください。
-2. **体系的な構造化見出し**:
-   記事の内容に合わせて、該当する項目を見出し付きで記述してください（該当しない項目は省略可）:
-   - #### 🌊 【レーン戦・ウェーブ＆テンポ管理】
-   - #### 🗺️ 【オブジェクト・寄り・ローム判断】
-   - #### ⚔️ 【集団戦・立ち回り・仕掛けの条件】
-   - #### 💡 【思考ロジック＆定石の根拠（Why & When）】
-3. Markdown形式で出力してください（コードブロック \`\`\` は不要です）。`;
+【抽出指針（2027年シーズン・Season 17 / Patch 27.x 基準）】:
+1. **5〜10行への凝縮（長文・前置き・Harvest禁止）**:
+   - 挨拶・雑談・重複表現・抽象論（「意識することが大切」等）は一切書かないでください。
+   - 具体的な物理トリガー（時刻・HP・ウェーブ・敵JG位置）と理由（Why）を箇条書き5〜10行に絞って出力してください。
+2. **形式**:
+   - 「- **【場面/トリガー】**: 行動 → 理由（数値・時刻があれば明記）」の箇条書き形式
+   - 該当しない場合は無理に水増ししないこと。
+3. Markdown形式のみで出力してください（コードブロック \`\`\` は不要です）。`;
 
-  // ★ 2026-10-06: 以前は失敗時に記事本文をそのまま返し、レーンガイドへ全文（1万字超・記事の大見出し込み）が
-  // 「成功」として貼り付けられていた（Gemini の 503 混雑時に COMMON/JG で実際に発生）。失敗は呼び出し元へ伝える。
-  const res = await callHybridLlm(prompt, { temperature: 0.2, maxOutputTokens: 3500 });
+  // ★ 2026-10-06: 以前は失敗時に記事本文をそのまま返し、レーンガイドへ全文が貼り付けられていた。
+  // 2027-01-01: 肥大化（JG 10万字）を防ぐため、1記事あたり5〜10行の凝縮ルール（maxOutputTokens: 1200）へスリム化。
+  const res = await callHybridLlm(prompt, { temperature: 0.2, maxOutputTokens: 1200 });
   const cleaned = (res || '').trim().replace(/^```[a-z]*\n?/, '').replace(/```$/, '').trim();
   if (!cleaned) throw new Error('AIの応答が空でした');
   return demoteHeadings(cleaned);
@@ -100,9 +97,10 @@ export async function formatLaneGuideSection(
 /** 既存のレーンガイド本文に新しい知見ブロックを安全に統合する */
 export function appendSectionToLaneGuide(existingBody: string, newSection: string): string {
   const headerSection = '## 実戦動画・プロ解説からの最新マクロ知見（Why & When アーカイブ）';
-  
-  // 既にマクロ知見見出しが存在する場合
-  if (existingBody.includes(headerSection) || existingBody.includes('## 8. 実戦動画・プロ解説からの最新マクロ知見')) {
+  const hasArchiveHeader = /##\s*(?:\d+\.\s*)?実戦動画・プロ(?:解説|解析)からの最新マクロ知見/.test(existingBody);
+
+  // 既にマクロ知見見出しが存在する場合（解説/解析の表記揺れも統一検知）
+  if (hasArchiveHeader) {
     return `${existingBody.trim()}\n\n---\n\n${newSection}`;
   }
 

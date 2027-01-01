@@ -32,10 +32,100 @@ export interface OptimizationValidationResult {
   };
 }
 
-const INDEX_HEADING_RE = /^##\s*(?:\d+\.\s*)?実戦動画・プロ解説マクロインデックス[^\n]*$/m;
+const INDEX_HEADING_RE = /^##\s*(?:\d+\.\s*)?実戦動画・プロ(?:解説|解析)マクロインデックス[^\n]*$/m;
+const ARCHIVE_HEADING_RE = /^##\s*(?:\d+\.\s*)?実戦動画・プロ(?:解説|解析)からの最新マクロ知見[^\n]*$/m;
+const HARVEST_SECTION_RE = /\n*##\s*🌾?\s*拾い上げ[（(]Harvest[）)][\s\S]*?(?=\n##\s+|$)/gi;
 const NEXT_H2_RE = /^##\s+/m;
 const URL_RE = /https?:\/\/[^\s)>\]"']+/g;
 const TIMESTAMP_RE = /\b\d{1,2}:\d{2}\b/g;
+
+export interface SplitOversizedResult {
+  /** 本体部分（最初の未統合記事ブロックより前） */
+  baseBody: string;
+  /** 未統合記事ブロック群を maxChunkChars 以内に束ねたチャンク配列 */
+  articleChunks: string[];
+}
+
+/**
+ * 末尾に重複した「実戦動画・プロ解説/解析からの最新マクロ知見」見出しを1本化し、
+ * ノイズとなっている「拾い上げ（Harvest）」セクションを機械除去する。
+ */
+export function dedupeArchiveHeadings(markdown: string): string {
+  let text = String(markdown || '').replace(HARVEST_SECTION_RE, '').trim();
+  const lines = text.split(/\r?\n/);
+  const out: string[] = [];
+  let seenArchiveHeading = false;
+
+  for (const line of lines) {
+    if (ARCHIVE_HEADING_RE.test(line.trim())) {
+      if (seenArchiveHeading) {
+        continue;
+      }
+      seenArchiveHeading = true;
+      out.push('## 実戦動画・プロ解説からの最新マクロ知見（Why & When アーカイブ）');
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * 超肥大本文（9万字超など）を「本体」と「未統合記事チャンク配列」へ安全に分割する。
+ * maxChunkChars 以下なら分割せず { baseBody: markdown, articleChunks: [] } を返す。
+ */
+export function splitOversizedBodyForOptimize(
+  markdown: string,
+  maxChunkChars = 28000
+): SplitOversizedResult {
+  const src = String(markdown || '').trim();
+  if (src.length <= maxChunkChars) {
+    return { baseBody: src, articleChunks: [] };
+  }
+
+  const parts = src.split(/\n(?=##\s*【記事】|###\s*📺)/);
+  if (parts.length <= 1) {
+    // 記事境界が無い超長文の場合は単純に段落境界でチャンク化
+    const paragraphs = src.split(/\n\n+/);
+    const baseLines: string[] = [];
+    const chunks: string[] = [];
+    let cur = '';
+    let baseDone = false;
+    for (const p of paragraphs) {
+      if (!baseDone && baseLines.join('\n\n').length + p.length <= maxChunkChars) {
+        baseLines.push(p);
+        continue;
+      }
+      baseDone = true;
+      if (cur && cur.length + p.length + 2 > maxChunkChars) {
+        chunks.push(cur);
+        cur = p;
+      } else {
+        cur = cur ? `${cur}\n\n${p}` : p;
+      }
+    }
+    if (cur) chunks.push(cur);
+    return { baseBody: baseLines.join('\n\n').trim(), articleChunks: chunks };
+  }
+
+  const baseBody = parts[0].trim();
+  const articleBlocks = parts.slice(1).map((b) => b.trim()).filter(Boolean);
+  const articleChunks: string[] = [];
+  let current = '';
+
+  for (const block of articleBlocks) {
+    const safeBlock = block.length > maxChunkChars ? block.slice(0, maxChunkChars) : block;
+    if (current && current.length + safeBlock.length + 2 > maxChunkChars) {
+      articleChunks.push(current);
+      current = safeBlock;
+    } else {
+      current = current ? `${current}\n\n${safeBlock}` : safeBlock;
+    }
+  }
+  if (current) articleChunks.push(current);
+
+  return { baseBody, articleChunks };
+}
 
 function extractUniqueUrls(text: string): string[] {
   return Array.from(new Set(text.match(URL_RE) || []));
@@ -156,7 +246,12 @@ export function validateOptimizationQuality(
   const timestampRatio = beforeTimestamps > 0 ? afterTimestamps / beforeTimestamps : 1;
 
   const reasons: string[] = [];
-  if (!a || a.length < Math.max(minChars, Math.floor(b.length * minLengthRatio))) {
+  // 超肥大データ（未統合記事が大量重複した 40,000字超）では正当な重複整理が
+  // minLengthRatio で拒否されないよう、最低文字数下限ベースで判定する
+  const requiredMinChars = b.length >= 40000
+    ? Math.max(minChars, 4000)
+    : Math.max(minChars, Math.floor(b.length * minLengthRatio));
+  if (!a || a.length < requiredMinChars) {
     reasons.push(`文字数不足 (${b.length} -> ${a.length}, ${(charRatio * 100).toFixed(1)}%)`);
   }
   if (beforeUrls.length > 0 && urlRatio < minUrlRatio) {

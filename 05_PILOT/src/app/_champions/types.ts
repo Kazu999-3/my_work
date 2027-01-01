@@ -61,6 +61,10 @@ export interface ChampionDetail {
     trendRunes?: { keystone?: string; primary?: string[]; secondary?: string[] };
     gameplayGuide?: string;
     powerSpikes?: string;
+    fullClearTime?: string;
+    buildGuidance?: string;
+    coreCombos?: string[];
+    behindPlaybook?: string[];
     skillOrder?: string[];
     /** 項目ごとの出典付き記述（champion_fact_claims）。無い項目は従来の文字列だけを表示する */
     claims?: Partial<Record<'strengths' | 'weaknesses' | 'counters' | 'mustBan' | 'powerSpikes', FactClaim[]>>;

@@ -3,6 +3,32 @@
 
 ## 📅 2027-01-01（金）
 
+### 🏗️ 【第1フェーズ完了】チャンピオン辞典刷新・レーン別攻略2027年化＆超肥大分割対応・既存記事優先再生成バッチ新設
+
+- **背景**: 本番DB監査で①チャンピオン辞典の統合バイブル肥大化（Belveth 96,873字・30,000字超27体）・重複追記・`BibleTab` 内の他タブ再掲、②レーン別攻略（特に JG 99,576字・アーカイブ章3重重複・`Harvest` 混入・暗色ハードコード・二重章番号）、③現役YouTube旧品質記事1,499件の存在が判明。ユーザー承認（文字数固定なし・重複とノイズのみ除去・要点とバイブルの2層分離）のもと、仕組み・UI・バッチを一式刷新した。
+- **変更・作成ファイル一覧**:
+  1. [`05_PILOT/docs/PILOT_DESIGN.md`](file:///d:/my_work/05_PILOT/docs/PILOT_DESIGN.md): 新4タブ構成・要点5枠＋7章バイブル・レーン別攻略仕様を先行更新。
+  2. [`05_PILOT/src/lib/bibleOptimizeGuard.ts`](file:///d:/my_work/05_PILOT/src/lib/bibleOptimizeGuard.ts): `dedupeArchiveHeadings()`（重複アーカイブ見出し1本化＆`Harvest` 除去）、`splitOversizedBodyForOptimize()`（9万字超の分割）、40,000字超の重複整理を許可する `validateOptimizationQuality()` を実装。
+  3. [`05_PILOT/src/lib/championFactsMerge.ts`](file:///d:/my_work/05_PILOT/src/lib/championFactsMerge.ts): 「一文字も消さない追記」を改め、重複統合＆最大3〜5箇条書きマージへ刷新。`custom_fields` に新設2項目（`core_combos` / `behind_playbook`）を追加保存。
+  4. [`05_PILOT/src/lib/knowledgeIntegrate.ts`](file:///d:/my_work/05_PILOT/src/lib/knowledgeIntegrate.ts) & [`05_PILOT/src/app/api/knowledge/integrate/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/knowledge/integrate/route.ts): `formatCompactArticleSection()` 新設。`facts` がある記事は全文コピペせず「出典＋1行判断ルール」のみ追記し、無い記事もヘッダー・`Harvest` を機械除去。
+  5. [`05_PILOT/src/lib/laneGuideIntegrate.ts`](file:///d:/my_work/05_PILOT/src/lib/laneGuideIntegrate.ts): レーンガイド追記を2027年基準・5〜10行凝縮（`maxOutputTokens: 1200`）へスリム化し、`解説`/`解析` 表記揺れの重複見出し新設を防止。
+  6. [`05_PILOT/src/app/api/champions/optimize/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/champions/optimize/route.ts) & [`05_PILOT/src/app/api/lane-guides/optimize/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/lane-guides/optimize/route.ts): **文字数固定を撤廃**、2027年シーズン（Season 17 / Patch 27.x）基準へ更新、35,000字超（JG 10万字 / Belveth 9.6万字等）の2段分割最適化を実装。
+  7. チャンピオン辞典UI（[`types.ts`](file:///d:/my_work/05_PILOT/src/app/_champions/types.ts), [`compile_champions.mjs`](file:///d:/my_work/05_PILOT/scripts/compile_champions.mjs), [`DetailTabsNav.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/DetailTabsNav.tsx), [`PickGuideCard.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/PickGuideCard.tsx), [`page.tsx`](file:///d:/my_work/05_PILOT/src/app/page.tsx), [`BuildTab.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/BuildTab.tsx), [`BibleTab.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/BibleTab.tsx), [`LibraryTab.tsx`](file:///d:/my_work/05_PILOT/src/app/_champions/LibraryTab.tsx)）:
+     - タブ名称刷新（`ビルド・ルーン` / `対面・ピック` / `戦術バイブル` / `元記事・動画`、`?t=` 後方互換）。
+     - ヒーロー直下を極薄 `⚡ 0秒チートシート` 化、ビルドタブに「ビルド分岐の判断軸」追加。
+     - `BibleTab` の重複再掲2枠・生原文ダンプ・JG決め打ち7項目枠を撤去し、最上部に「要点5枠カード（勝ち筋・弱み/NG・スパイク/初動・コアコンボ・劣勢立て直し）」＋Knowledge Card＋7章バイブルへ整理。
+  8. レーン別攻略UI（[`lane-guides/page.tsx`](file:///d:/my_work/05_PILOT/src/app/lane-guides/page.tsx), [`LaneGuideOptimizeModal.tsx`](file:///d:/my_work/05_PILOT/src/app/lane-guides/_parts/LaneGuideOptimizeModal.tsx)）: 暗色ハードコード解消（ライトモード対応）、二重章番号（`第1章：1. 〜`）除去、冗長 `PageGuide`・重複注記の引き算。
+  9. [`scripts/batch_reanalyze_old_articles.py`](file:///d:/my_work/scripts/batch_reanalyze_old_articles.py) & [`scripts/test_batch_reanalyze.py`](file:///d:/my_work/scripts/test_batch_reanalyze.py)（新設）: `3.1-flash-lite` → `video-v1` → その他旧世代の優先順・上限付き・429安全中断対応バッチと単体テスト。
+  10. [`05_PILOT/src/lib/__tests__/bibleOptimizeGuard.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/bibleOptimizeGuard.test.ts): 重複見出し整理・超肥大分割・`formatCompactArticleSection` テスト3件を追加。
+- **検証結果（全件通過）**:
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **448 / 448 パス（fail 0）** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**
+  - Python: `py_compile` EXIT 0 / `unittest` **36 / 36 パス（0.333s）** / `batch_reanalyze_old_articles.py --dry-run --limit 10` 本番候補10件正常抽出。
+- **再利用可能な3行ナレッジ**:
+  1. バイブルやレーン攻略の最適化は「文字数の下限/一律上限」を設けず、「重複統合・ノイズ（`Harvest`/旧仕様）除去・固有ルール全温存」を目的にする方が水増しも欠損も防げる。
+  2. 試合前30秒の視認性と深掘り情報の厚みを両立するには、「要点5枠カード（短く速く）」と「章別バイブル（濃く深く）」を明確に2層分離し、他タブの再掲を削る。
+  3. 9万字超の超肥大テキストをAI最適化に通す時は、本体と未統合記事チャンクを先に分割圧縮してから最終統合する2段パスにすると出力上限パンクを避けられる。
+- `[要検証]`: 第2フェーズとして①全6レーン攻略（JG 10万字含む）の2027年再構築、②肥大化上位チャンプ辞典の再構築、③直近60日未承認旧記事の小ロット再生成（`--limit 5` 等）を順次実行する。
+
 ### ✅ 【自動承認フック有効化 ＆ 再解析ヘッダータイトル同期】＋ 既存記事・レーン別攻略の実態監査
 
 - **背景**: 改善後の実データ比較（`#44969` シンジド / `#44968` Ekko / `#44922` 雑談自動除外）の品質確認を受け、ユーザー承認により①解析完了直後の自動承認フック（`dryRun: False`）を有効化、②再解析時に旧記事ヘッダーの誤訳タイトルが残る問題を修正した。あわせて「既存記事の再生成」「レーン別攻略の見直し」に向けた本番DB監査を実施した。

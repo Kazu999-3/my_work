@@ -8,7 +8,7 @@ export const maxDuration = 60;
 // 2026-12-27: 15件バッチが maxDuration 60秒を超えてタイムアウトし、dict-syncが失敗していた。
 // 5件に下げてもワークフロー側が最大40回ループするため1実行で最大200件処理できる（SPEC 74）。
 const BATCH_LIMIT_MAX = 3; // 2026-12-28: 再試行込みで60秒を超えたため5→3
-const SELECT = 'id, title, content, raw_content, champion, tags, source_url';
+const SELECT = 'id, title, content, raw_content, champion, tags, source_url, analysis_meta';
 
 // 攻略ライブラリの記事をチャンピオン辞典へ統合する（旧ポータル knowledge/sync の後継）。
 //   { ids: [..] }                          … 指定した記事を統合（承認画面の「承認して統合」）

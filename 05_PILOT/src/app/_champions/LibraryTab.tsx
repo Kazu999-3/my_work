@@ -20,7 +20,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                     </div>
                     <div>
                       <h3 className="text-sm sm:text-base font-black text-zinc-100 flex items-center gap-2">
-                        <span>📒 {selectedDetail.jpName} の攻略メモ</span>
+                        <span>🎬 {selectedDetail.jpName} の元記事・動画</span>
                         {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-mono font-bold border border-amber-500/30">
                             {selectedDetail.libraryKnowledge.length}件
@@ -28,7 +28,7 @@ export default function LibraryTab({ setIsIngestOpen, openKnowledgeModal, select
                         )}
                       </h3>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        攻略メモの保管庫から自動抽出された、OTP極意・負け筋回避・立ち回りメモ。攻略メモの正本はこのタブで、実戦メモ・対面タブの表示はここからの再掲です。
+                        戦術バイブル・対面相性の根拠になったYouTube動画と解説記事の保管庫です。元ソースを深掘りしたい時だけここから開きます。
                       </p>
                     </div>
                   </div>

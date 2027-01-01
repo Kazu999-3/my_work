@@ -24,7 +24,7 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
                   }`}
                 >
-                  <Swords size={14} /> ビルド
+                  <Swords size={14} /> ビルド・ルーン
                 </button>
                 <button
                   onClick={() => setActiveTab("matchup")}
@@ -34,7 +34,7 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
                   }`}
                 >
-                  <ShieldAlert size={14} /> 対面相性
+                  <ShieldAlert size={14} /> 対面・ピック
                   {(() => {
                     const memoCount = selectedDetail.matchups?.length || 0;
                     const articleCount = selectedDetail.libraryKnowledge?.filter(k => /vs|対面/i.test(k.title))?.length || 0;
@@ -54,13 +54,11 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
                   }`}
                 >
-                  <BookOpen size={14} /> 実戦メモ
-                  {selectedDetail.videoBibles && selectedDetail.videoBibles.length > 0 ? (
-                    <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold">
-                      {selectedDetail.videoBibles.length}
-                    </span>
-                  ) : selectedDetail.bible ? (
+                  <BookOpen size={14} /> 戦術バイブル
+                  {selectedDetail.globalGuide?.strategy ? (
                     <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  ) : selectedDetail.bible ? (
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
                   ) : null}
                 </button>
                 <button
@@ -71,7 +69,7 @@ export default function DetailTabsNav({ activeTab, setActiveTab, selectedDetail 
                       : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
                   }`}
                 >
-                  <BookOpen size={14} /> 攻略メモ
+                  <BookOpen size={14} /> 元記事・動画
                   {selectedDetail.libraryKnowledge && selectedDetail.libraryKnowledge.length > 0 ? (
                     <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
                       activeTab === "library" ? "bg-zinc-950 text-amber-400" : "bg-amber-500/20 text-amber-300 border border-amber-500/30"

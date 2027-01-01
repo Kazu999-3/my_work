@@ -80,7 +80,7 @@ export default function LaneGuideOptimizeModal({
       onClick={onClose}
     >
       <div
-        className="bg-[#141418] border border-amber-500/40 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto"
+        className="bg-zinc-900 border border-amber-500/40 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ヘッダー */}

@@ -9,6 +9,16 @@ export interface IntegrateArticle {
   champion: string | null;
   tags?: string[] | null;
   source_url?: string | null;
+  analysis_meta?: {
+    facts?: Array<{
+      action_trigger?: string | null;
+      claim?: string | null;
+      reason?: string | null;
+      numbers?: string | null;
+      ts?: string | null;
+      situation_tag?: string | null;
+    }>;
+  } | null;
 }
 
 export const INTEGRATED_TAG = '__INTEGRATED__';
@@ -40,6 +50,61 @@ export interface IntegrateResult {
 export function formatChampionArticleSection(title: string, body: string): string {
   const header = `## 【記事】${title.trim()}`;
   return `${header}\n\n${body.trim()}`;
+}
+
+/**
+ * 記事丸ごと貼り付けによる教本肥大化を防ぐスリム本文ビルダー。
+ * analysis_meta.facts があれば「出典＋各factの判断ルール1行」だけ抽出し、
+ * 無ければ元動画ヘッダーと Harvest ノイズを除去して返す。
+ */
+export function formatCompactArticleSection(
+  title: string,
+  body: string,
+  sourceUrl?: string | null,
+  analysisMeta?: IntegrateArticle['analysis_meta']
+): string {
+  const safeTitle = title.trim() || '(無題)';
+  const url = String(sourceUrl || '').trim();
+  const vid = extractYoutubeId(url);
+  const facts = Array.isArray(analysisMeta?.facts) ? analysisMeta!.facts.filter(Boolean) : [];
+
+  if (facts.length > 0) {
+    const lines: string[] = [];
+    if (url) lines.push(`- **出典**: [${safeTitle}](${url})`);
+    for (const f of facts.slice(0, 12)) {
+      const trig = String(f.action_trigger || f.claim || '').replace(/\s+/g, ' ').trim();
+      if (!trig) continue;
+      const reason = String(f.reason || '').replace(/\s+/g, ' ').trim();
+      const num = String(f.numbers || '').replace(/\s+/g, ' ').trim();
+      const ts = String(f.ts || '').trim();
+      let tsLink = '';
+      if (ts && vid) {
+        const parts = ts.split(':').map((n) => parseInt(n, 10));
+        const sec = parts.length === 3
+          ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+          : parts.length === 2
+          ? parts[0] * 60 + parts[1]
+          : NaN;
+        tsLink = Number.isFinite(sec) ? ` [▶ ${ts}](https://youtu.be/${vid}?t=${sec})` : ` [${ts}]`;
+      } else if (ts) {
+        tsLink = ` [${ts}]`;
+      }
+      const extras = [num ? `数値: ${num}` : '', reason ? `理由: ${reason}` : ''].filter(Boolean).join(' / ');
+      lines.push(`- ${trig}${extras ? `（${extras}）` : ''}${tsLink}`);
+    }
+    if (lines.length > (url ? 1 : 0)) {
+      return lines.join('\n');
+    }
+  }
+
+  // facts が無い場合はヘッダーと Harvest ノイズだけ機械除去してスリム化
+  const cleaned = String(body || '')
+    .replace(/^>\s*📺\s*\*\*元動画情報\*\*[\s\S]*?---\s*\n+/g, '')
+    .replace(/\n*##\s*🌾?\s*拾い上げ[（(]Harvest[）)][\s\S]*?(?=\n##\s+|$)/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const headerLine = url && !cleaned.includes(url) ? `- **出典**: [${safeTitle}](${url})\n\n` : '';
+  return `${headerLine}${cleaned}`.trim();
 }
 
 
@@ -145,7 +210,11 @@ export async function integrateArticles(sb: SupabaseClient, articles: IntegrateA
   for (const a of articles) {
     const champions = await resolveChampions(a.champion);
     if (champions.length === 0) { result.skippedNoChampion.push(a.id); continue; }
-    resolved.push({ a, champions, title: a.title || '(無題)', body: a.content || a.raw_content || '', sourceUrl: a.source_url || null });
+    const rawBody = a.content || a.raw_content || '';
+    const title = a.title || '(無題)';
+    const sourceUrl = a.source_url || null;
+    const compactBody = formatCompactArticleSection(title, rawBody, sourceUrl, a.analysis_meta);
+    resolved.push({ a, champions, title, body: compactBody, sourceUrl });
   }
 
   // チャンピオン単位でまとめて1回だけ読み書きする
