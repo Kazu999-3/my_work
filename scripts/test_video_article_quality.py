@@ -311,6 +311,32 @@ class TestPhase2QualityUpgrades(unittest.TestCase):
         self.assertIn("def _handle_non_instructional(", src)
         self.assertNotIn("except yw.NonInstructionalVideo:\n                        raise", src)
 
+    def test_should_reset_generic_champion(self):
+        # 実例 ID=45162: 汎用メンタル動画が単発言及の Ashe に吸い寄せられたケース
+        self.assertTrue(
+            ap.should_reset_generic_champion(
+                "2027年最新ソロQ撤退戦略：連敗を物理的に遮断しMMRを保護する",
+                "Ashe",
+                [{"subject_champion": "Ashe"}, {"subject_champion": None}, {"subject_champion": None}],
+            )
+        )
+        # タイトルにチャンプ名が入っていれば維持
+        self.assertFalse(
+            ap.should_reset_generic_champion(
+                "Ashe 連敗を抜ける立ち回り解説",
+                "Ashe",
+                [{"subject_champion": None}],
+            )
+        )
+        # facts の過半数が主題チャンプなら維持
+        self.assertFalse(
+            ap.should_reset_generic_champion(
+                "ソロQ撤退戦略とマクロ",
+                "Ashe",
+                [{"subject_champion": "Ashe"}, {"subject_champion": "Ashe"}],
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

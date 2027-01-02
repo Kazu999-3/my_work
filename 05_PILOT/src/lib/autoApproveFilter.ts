@@ -1,6 +1,8 @@
 import { assessArticleDensity } from './articleDensity';
 import { calculateFreshness } from './patchFreshness';
 import { detectOtherGameArticle } from './otherGameFilter';
+import { detectNumericDirectionMismatch, isGenericTopicMismatchedChampion } from './articleQualityGuard';
+import { getChampionJaName } from '@/app/_champions/champDisplayHelper';
 
 export const AUTO_APPROVED_TAG = '__AUTO_APPROVED__';
 export const ROLLED_BACK_TAG = '__ROLLED_BACK__';
@@ -82,6 +84,14 @@ export function evaluateAutoApproveEligibility(
   }
 
   const body = (row.content || row.raw_content || '').trim();
+  const numCheck = detectNumericDirectionMismatch(body);
+  if (numCheck.matched) {
+    return { eligible: false, reason: 'numeric_contradiction' };
+  }
+  const champJa = getChampionJaName(resolvedChampion);
+  if (isGenericTopicMismatchedChampion(row.title || '', resolvedChampion, champJa !== resolvedChampion ? champJa : null, row.analysis_meta?.facts)) {
+    return { eligible: false, reason: 'generic_topic_champ_mismatch' };
+  }
   const density = assessArticleDensity(body, row.analysis_meta);
   if (density.triage === 'skip') {
     return { eligible: false, reason: 'triage_skip' };

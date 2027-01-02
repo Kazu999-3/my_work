@@ -6,6 +6,7 @@ import { integrateArticles, IntegrateArticle } from './knowledgeIntegrate';
 import { integrateMatchupArticle } from './matchupMemo';
 import { detectArticleMatchup } from './matchupDetector';
 import { assessArticleDensity } from './articleDensity';
+import { detectNumericDirectionMismatch } from './articleQualityGuard';
 
 export interface DecomposedInsight {
   champion: string; // チャンピオン英語ID、または 'Unknown'（操作する自チャンピオン）
@@ -18,6 +19,8 @@ export interface DecomposedInsight {
   scope: 'champion_specific' | 'lane_general';
   enemyChampion?: string; // 対面・敵チャンピオン英語ID (例: 'Poppy')
   enemyChampionNameJa?: string;
+  situationTag?: string | null;
+  actionTrigger?: string | null;
   selected?: boolean;
 }
 
@@ -50,6 +53,10 @@ export function evaluateDecomposedInsightQuality(
   const body = String(insight.content || '').trim();
   if (body.length < minChars) {
     return { eligible: false, reason: `too_short (${body.length} < ${minChars})` };
+  }
+  const numCheck = detectNumericDirectionMismatch(body);
+  if (numCheck.matched) {
+    return { eligible: false, reason: `numeric_contradiction (${numCheck.excerpt || ''})` };
   }
   const density = assessArticleDensity(body);
   if (density.level === 'thin') {
@@ -147,9 +154,12 @@ ${primaryEvidenceBlock}
 3. **アイテム・全体マクロの抽出（該当する場合）**:
    - 特定チャンピオンに限らないアイテム調整や、レーン全体のメタがあれば、scope="lane_general", champion="Unknown" として抽出してください。
 
-4. **子知見1件あたりの分量（厳守）**:
+4. **文体・数値整合・字幕誤変換補正・分量（厳守）**:
    - 各知見の content は **400字以上**で記述してください。短い要約や一言メモは品質ゲートで除外されます。
-   - 分量は水増しや一般論の繰り返しではなく、発動条件・具体的な手順・数値やタイミング・理由（Why）・例外や失敗パターンまで具体化して満たしてください。
+   - **硬い論文調禁止**: 「〜が極めて重要となる」「〜べきである」のような冗長な前置き・論文調は禁止し、**「条件（いつ）→ 行動（何をする）→ 理由（なぜ）」**を軸にした2027年最新のキレある実戦文体で書いてください。
+   - **数値の増減整合（最重要）**: 「AからBへ増加/上昇/延長」と書く時は必ず A < B、「AからBへ減少/低下/短縮/半減」と書く時は必ず A > B であることを厳密確認してください。矛盾がある数値は書かないでください。
+   - **自動字幕の誤変換補正**: 明らかに文脈に合わない聞き間違い（例: タゲ切り文脈の「リクエスト」等）はそのまま転記せず、意味が通る表現へ直すか省略してください。
+   - **時刻・トリガー継承**: 一次情報に [MM:SS] の時刻がある場合は本文内にも [MM:SS] を残してください。
    - 入力記事・一次情報に根拠がない内容は創作しないでください。根拠が薄く400字に届かない話題は、無理に独立した知見にせず、関連する知見へ統合してください。
 
 5. **出力フォーマット**:
@@ -163,7 +173,9 @@ ${primaryEvidenceBlock}
       "scope": "champion_specific または lane_general",
       "targetLane": "TOP または JG または MID または ADC または SUP または COMMON",
       "title": "具体的でわかりやすい日本語タイトル (例: 【対面対策】ジャーヴァンIV vs ポッピーの立ち回り)",
-      "content": "詳細なMarkdown戦術本文・400字以上 (スキル運用、立ち回り、意識すべきWhy&When、条件・手順・例外)",
+      "content": "詳細なMarkdown戦術本文・400字以上 (条件→行動→理由、具体的な数値・タイミング・例外、[MM:SS]時刻)",
+      "situationTag": "関連する状況タグ1語（無ければ null）",
+      "actionTrigger": "試合中に即発動できる1行の行動トリガー（改行なし、無ければ null）",
       "tags": ["Patch26.20", "JG", "JarvanIV", "vs_Poppy"]
     }
   ]
@@ -245,6 +257,8 @@ ${primaryEvidenceBlock}
       content: linkInsightTimestamps((item.content || '').trim(), article.source_url),
       tags: Array.isArray(item.tags) ? item.tags : ['LoL攻略'],
       scope: item.scope === 'lane_general' ? 'lane_general' : 'champion_specific',
+      situationTag: typeof item.situationTag === 'string' && item.situationTag.trim() ? item.situationTag.trim() : null,
+      actionTrigger: typeof item.actionTrigger === 'string' && item.actionTrigger.trim() ? item.actionTrigger.trim().replace(/\r?\n/g, ' ') : null,
       selected: true,
     });
   }
@@ -396,6 +410,12 @@ export async function saveDecomposedInsights(
         parent_id: parentArticleId,
         is_atomic: true,
         review_status: shouldApprove ? 'approved' : 'pending',
+        analysis_meta: {
+          source: 'decomposed',
+          parent_id: parentArticleId,
+          situation_tag: insight.situationTag || null,
+          action_trigger: insight.actionTrigger || null,
+        },
       };
     });
 

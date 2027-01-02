@@ -378,6 +378,8 @@ def build_extract_prompt(title, channel, transcript, is_short=False, reanalysis=
 - 2027年以前の旧仕様（Season 14 / 15 以前の古い神話アイテムや旧パッチ）の知識
 - 字幕で触れていない話題（数を水増ししない）
 - 試合の実況・あらすじ（「この試合では3分にキルを取った」）。そこから読み取れる判断の理由があれば、それを事実として書く
+- **汎用テーマでの誤チャンプ紐づけ**: メンタル・連敗対策・MMR・ダメージ計算・アイテム仕様・共通マクロが主題の動画で、例として一瞬チャンピオン名が出ただけの場合は、必ず champion を `"Unknown"` とする
+- **数値の増減矛盾**: 「AからBへ増加/上昇/延長」は A < B、「AからBへ減少/低下/短縮/半減」は A > B であることを厳密確認する
 
 【固有名詞の扱い】
 自動字幕は固有名詞をよく聞き間違える（例: チャンピオン名・アイテム名がカタカナの別語になる）。
@@ -765,6 +767,35 @@ _EXPLICIT_ROLE_TITLE_PATTERNS = {
     "ADC": re.compile(r"(?:(?<![a-zA-Z0-9])(?:adc|bot\s*lane)(?![a-zA-Z0-9])|マークスマン)", re.IGNORECASE),
     "SUPPORT": re.compile(r"(?:(?<![a-zA-Z0-9])(?:support|sup)(?![a-zA-Z0-9])|サポート)", re.IGNORECASE),
 }
+
+
+_GENERIC_TOPIC_RE = re.compile(
+    r"連敗|MMR|メンタル|撤退戦略|ランク停滞|ソロQ.*戦略|ダメージ計算|物理防御|魔法防御|リコール妨害|ホームガード|オブジェクト獲得術|視界.*基本",
+    re.IGNORECASE,
+)
+
+
+def should_reset_generic_champion(title, champion, facts=None):
+    """汎用テーマ動画が本文中の単発言及チャンプへ誤分類されていたら True を返す。"""
+    clean_title = str(title or "").strip()
+    clean_champ = str(champion or "").strip()
+    if not clean_title or not clean_champ or clean_champ.lower() == "unknown":
+        return False
+    if "," in clean_champ or "、" in clean_champ:
+        return False
+    if not _GENERIC_TOPIC_RE.search(clean_title):
+        return False
+    if clean_champ.lower() in clean_title.lower():
+        return False
+    if isinstance(facts, list) and len(facts) > 0:
+        matched = sum(
+            1
+            for f in facts
+            if isinstance(f, dict) and str(f.get("subject_champion") or "").strip().lower() == clean_champ.lower()
+        )
+        if matched * 2 >= len(facts):
+            return False
+    return True
 
 
 def _normalize_fact_champion(raw_value):
@@ -1285,6 +1316,11 @@ def generate_article(title, channel, transcript, api_key, model, is_short=False,
 
     if is_short:
         extraction["video_type"] = "shorts"
+
+    # 汎用テーマ動画で例示チャンプへ誤分類されていた場合は Unknown へ戻す（将来の自動承認安全弁）
+    if should_reset_generic_champion(title, extraction.get("champion"), facts):
+        print(f"[補正] 汎用テーマ動画のチャンプ誤分類を検知: {extraction.get('champion')} -> Unknown")
+        extraction["champion"] = "Unknown"
 
     # ② 記事化（完全性検証・自律リトライ最大3回）
     article = None

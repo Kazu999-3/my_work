@@ -1517,3 +1517,19 @@
 - `[要検証]`: なし。
 - `[継続ウォッチ]`: 1時間超長尺アーカイブでのチャンク分割パイプラインE2E試行（`PILOT_DESIGN.md` 第9章）。
 - `[発信候補]`: なし。
+
+### 🛡️ 【品質向上・自動承認安全弁】数値矛盾・汎用誤分類の機械ゲート整備（2027-01-02 18:05 JST）
+
+- **実施内容**:
+  1. `05_PILOT/src/lib/articleQualityGuard.ts` を新設（`detectNumericDirectionMismatch` / `isGenericTopicMismatchedChampion`）。直近実例 `ID=45156`（増減矛盾）・`ID=45162`（汎用メンタル動画の `Ashe` 誤分類）を機械的にブロック。
+  2. `05_PILOT/src/lib/knowledgeDecompose.ts`: プロンプトを「条件→行動→理由」の実戦文体・数値増減整合・字幕誤変換補正へ刷新し、品質ゲートに数値矛盾チェックを追加。`saveDecomposedInsights` で `analysis_meta`（`situation_tag` / `action_trigger` / `parent_id`）を継承保存。
+  3. `05_PILOT/src/lib/autoApproveFilter.ts`: 将来の完全自動承認向けに数値矛盾・汎用テーマ誤分類の2ガードを追加。
+  4. `scripts/article_pipeline.py`: 汎用テーマ誤分類の自動補正関数 `should_reset_generic_champion` と抽出プロンプト2ルールを追加。
+  5. `05_PILOT/src/app/api/knowledge/ingest/route.ts`: 手動取り込みプロンプトを2027年基準・根拠限定・数値整合・実戦文体へ底上げ。
+  6. `articleQualityGuard.test.ts`（TS）と `test_should_reset_generic_champion`（Python）を追加。
+- **再利用可能な3行ナレッジ**:
+  - 自動承認を拡大する前は、プロンプト改善だけでなく「大小関係の逆転」「汎用タイトル×単発チャンプ」のような決定論的機械ゲートを同じ関数で分解・自動承認の両方に張るべき。
+  - 分解時に親記事の `situation_tag` / `action_trigger` を `analysis_meta` へ継承すると、将来のHUD・コーチ連動の素材ロスを防げる。
+- `[要検証]`: 次回の動画解析・自動承認ログで `numeric_contradiction` / `generic_topic_champ_mismatch` の誤爆がないか確認する。
+- `[継続ウォッチ]`: 1時間超長尺アーカイブでのチャンク分割パイプラインE2E試行。
+- `[発信候補]`: なし。
