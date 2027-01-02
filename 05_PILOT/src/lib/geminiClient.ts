@@ -145,7 +145,7 @@ export async function callGemini(prompt: string, options: GeminiOptions = {}): P
       const data = await res.json();
       const content = data.choices?.[0]?.message?.content;
       if (content) {
-        console.log(`[Ollama ${ollamaModel}] ローカルLLMフォールバックに成功しました`);
+        console.info(`[Ollama ${ollamaModel}] ローカルLLMフォールバックに成功しました`);
         return content;
       }
     }
@@ -256,7 +256,7 @@ export async function callGeminiDetailed(prompt: string, options: GeminiOptions 
       const data = await res.json();
       const content = data.choices?.[0]?.message?.content;
       if (content) {
-        console.log(`[Ollama ${ollamaModel}] ローカルLLMフォールバックに成功しました`);
+        console.info(`[Ollama ${ollamaModel}] ローカルLLMフォールバックに成功しました`);
         return content;
       }
     }

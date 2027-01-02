@@ -81,7 +81,7 @@ export default function LolalyticsMatchupCard({
         <a
           href={`https://lolalytics.com/lol/${data.champion.id.toLowerCase()}/build/?lane=${currentRole.toLowerCase()}`}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className="text-[10px] text-zinc-400 hover:text-amber-300 transition flex items-center gap-1"
         >
           <span>Lolalyticsで詳細を見る</span>

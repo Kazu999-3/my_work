@@ -298,7 +298,7 @@ export default function ArticleDetailModal({ detailArticle, detailLoading, detai
                       <a
                         href={detailArticle.source_url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-amber-400 hover:text-amber-300 font-bold shrink-0 flex items-center gap-0.5"
                       >
                         開く <ExternalLink size={11} />

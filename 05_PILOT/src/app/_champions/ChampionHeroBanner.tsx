@@ -156,7 +156,7 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                           <a
                             href={`https://lolalytics.com/lol/${selectedDetail.id.toLowerCase()}/build/?lane=${(currentRole === "BOT" || currentRole === "ADC" ? "bottom" : currentRole === "JG" ? "jungle" : currentRole).toLowerCase()}`}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-semibold flex items-center gap-1 transition"
                             title={`Lolalytics実測の${selectedDetail.jpName} (${currentRole}) ビルド・成績を開く`}
                           >

@@ -250,7 +250,7 @@ export async function handleGetReview(req: NextRequest) {
           })
           .in('id', tasksToSelfHeal)
       ).then(
-        () => console.log(`[ReanalyzeSelfHeal] ${tasksToSelfHeal.length}件のタイムアウト/過負荷タスクをpendingに自動復旧しました`),
+        () => console.info(`[ReanalyzeSelfHeal] ${tasksToSelfHeal.length}件のタイムアウト/過負荷タスクをpendingに自動復旧しました`),
         (e: unknown) => console.error('[ReanalyzeSelfHeal] 復旧エラー:', e)
       );
     }

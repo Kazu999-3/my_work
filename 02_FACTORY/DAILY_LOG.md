@@ -1425,3 +1425,18 @@
 - `[要検証]`: デプロイ後に `/`・`/pregame` の詳細表示速度とログアウト動作、次回月曜Cronの `freshness-check` 200 OK を実測確認する。
 - `[継続ウォッチ]`: `/api/knowledge/focus-champions` はローカル翻訳ツール用フックとして残置中。
 - `[発信候補]`: なし（内部品質・性能改善）。
+
+### 🛡️ 【横断】Dependabot脆弱性2件解消 ＆ 05_PILOT仕上げ3件対応（2027-01-02 17:35 JST）
+
+- **実施内容**:
+  1. **Dependabot高脆弱性2件（#138/#139）解消**（`1db07953`）: `03_SYSTEMS/ktm_bot/package.json` の `overrides` に `"ws": ">=8.23.4"` を追加して lockfile 更新（`wrangler` の破壊的ダウングレード回避）。`npm audit` 0 vulnerabilities、`dryrun:recruitment`・`wrangler deploy --dry-run` 全パス。
+  2. **重いAPI 2本に `maxDuration = 60` 追加**: `knowledge/ingest/route.ts`・`soloq/recent-matches/route.ts`。
+  3. **外部リンク `rel="noopener noreferrer"` 統一（4箇所）**: `ArticleDetailModal.tsx`・`ChampionHeroBanner.tsx`・`LolalyticsMatchupCard.tsx`・`KnowledgeIngestModal.tsx`。
+  4. **ログ整理 ＆ 共通 `loading.tsx` 新設**: `geminiClient.ts`・`ingest/route.ts`・`ollamaClient.ts`・`getReviewBacklog.ts` の `console.log` 6箇所を `console.info` へ整理し、`05_PILOT/src/app/loading.tsx` を新設。
+- **再利用可能な3行ナレッジ**:
+  - `wrangler` の推移的依存（`miniflare -> ws`）の脆弱性は `npm audit fix --force` ではなく `package.json` の `overrides` でピン留めすると破壊的変更を回避できる。
+  - Gemini や Riot 詳細取得ループを伴う API ルートは `export const maxDuration = 60;` を明示しておくと Vercel デフォルトタイムアウト事故を防げる。
+  - ルート共通の `loading.tsx` を1枚置くだけで、App Router 全画面の遷移時体感待ち時間を軽減できる。
+- `[要検証]`: GitHub Dependabot 画面で `#138`・`#139` が再スキャン後にクローズされたことを確認する。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。

@@ -580,7 +580,7 @@ export default function KnowledgeIngestModal({
                           <a
                             href={item.url}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="hover:text-zinc-300 flex items-center gap-0.5 truncate"
                           >
                             <span>{item.url}</span>

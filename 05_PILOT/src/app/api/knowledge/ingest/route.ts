@@ -5,6 +5,7 @@ import { formatChampId } from '@/lib/ddragonClient';
 import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
@@ -245,7 +246,7 @@ export async function POST(req: NextRequest) {
     // 🎥 1. 動画が検出された場合: Gemini File API によるマルチモーダル動画直接解析
     if (videoUrlToFetch) {
       try {
-        console.log('[Ingest] X動画を検出。マルチモーダル深層解析を開始します:', videoUrlToFetch);
+        console.info('[Ingest] X動画を検出。マルチモーダル深層解析を開始します:', videoUrlToFetch);
         const vidRes = await fetch(videoUrlToFetch, { signal: AbortSignal.timeout(15000) });
         if (vidRes.ok) {
           const arrayBuf = await vidRes.arrayBuffer();
@@ -280,7 +281,7 @@ export async function POST(req: NextRequest) {
               });
               if (geminiText) {
                 isVideoAnalyzed = true;
-                console.log('[Ingest] マルチモーダル動画解析に成功しました');
+                console.info('[Ingest] マルチモーダル動画解析に成功しました');
               }
             }
           }

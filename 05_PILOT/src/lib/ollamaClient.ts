@@ -113,7 +113,7 @@ export async function callHybridLlm(prompt: string, options: GeminiOptions = {})
 
   if (isLocalReady) {
     try {
-      console.log(`[Hybrid LLM] 🏠 ローカル Ollama (${OLLAMA_MODEL}) で優先実行中（Geminiトークン消費0）...`);
+      console.info(`[Hybrid LLM] 🏠 ローカル Ollama (${OLLAMA_MODEL}) で優先実行中（Geminiトークン消費0）...`);
       const localResult = await callOllama(prompt, options);
       return localResult;
     } catch (err: any) {

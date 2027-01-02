@@ -3,6 +3,7 @@ import { fetchPuuidByRiotId, fetchRecentMatchIds, fetchMatchDetails } from '@/li
 import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 // 直近のソロQ試合一覧（旧ポータル /api/soloq/recent-matches の移植）。2026-10-04
 // 旧版は Riot ID 未指定時に環境変数 DEFAULT_RIOT_IGN を使っていた。05では画面に保存した Riot ID を必須にする。
