@@ -4,7 +4,11 @@ import {
   detectNumericDirectionMismatch,
   isGenericTopicMismatchedChampion,
 } from '../articleQualityGuard';
-import { evaluateDecomposedInsightQuality } from '../knowledgeDecompose';
+import {
+  evaluateDecomposedInsightQuality,
+  buildChildInheritedFacts,
+  ensureInsightTimestampLink,
+} from '../knowledgeDecompose';
 import { evaluateAutoApproveEligibility } from '../autoApproveFilter';
 
 test('detectNumericDirectionMismatch - 実例(ID=45156)の増減矛盾を検出し正常文は通す', () => {
@@ -99,4 +103,33 @@ test('evaluateAutoApproveEligibility - 数値矛盾・汎用誤分類を自動�
   );
   assert.equal(genericBad.eligible, false);
   assert.equal(genericBad.reason, 'generic_topic_champ_mismatch');
+});
+
+test('buildChildInheritedFacts & ensureInsightTimestampLink - 親facts継承と時刻リンク補完', () => {
+  const parentFacts = [
+    { subject_champion: 'JarvanIV', enemy_champion: 'Poppy', claim: 'Wを見てからEQする', ts: '04:12', reason: 'EQが止められる' },
+    { subject_champion: 'LeeSin', claim: '赤バフスタート', ts: '01:05' },
+  ];
+  const inherited = buildChildInheritedFacts(parentFacts, {
+    champion: 'JarvanIV',
+    enemyChampion: 'Poppy',
+    title: '【対面対策】J4 vs ポッピー',
+  });
+  assert.equal(inherited.length, 1);
+  assert.equal(inherited[0].ts, '04:12');
+
+  const fallback = buildChildInheritedFacts([], {
+    champion: 'Mel',
+    title: 'メル対策',
+    actionTrigger: 'W使用後23秒間は強気に仕掛ける',
+    ts: '06:56',
+  });
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].action_trigger, 'W使用後23秒間は強気に仕掛ける');
+
+  const withLink = ensureInsightTimestampLink('本文です。', 'https://www.youtube.com/watch?v=hjnPKQ3AWmo', '06:56');
+  assert.ok(withLink.includes('[▶ 06:56](https://youtu.be/hjnPKQ3AWmo?t=416)'));
+
+  const alreadyLinked = ensureInsightTimestampLink('本文 [▶ 01:00](https://youtu.be/hjnPKQ3AWmo?t=60)', 'https://www.youtube.com/watch?v=hjnPKQ3AWmo', '06:56');
+  assert.ok(!alreadyLinked.includes('06:56'), '既存リンクあり時は重複付与しない');
 });

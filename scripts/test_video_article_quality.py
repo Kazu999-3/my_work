@@ -337,6 +337,28 @@ class TestPhase2QualityUpgrades(unittest.TestCase):
             )
         )
 
+    def test_detect_numeric_direction_mismatch_and_quality_check(self):
+        self.assertIsNotNone(
+            ap.detect_numeric_direction_mismatch("Wのクールダウンが35-38秒から23-26秒へと増加しました。")
+        )
+        self.assertIsNone(
+            ap.detect_numeric_direction_mismatch("Wのクールダウンが35-38秒から23-26秒へと短縮しました。")
+        )
+        bad_article = {
+            "title": "メル調整解説",
+            "summary": "Wのクールダウンが35-38秒から23-26秒へと増加しました。" + "Lv3でトレードを行う。" * 30,
+        }
+        ok, reason = ap._check_article_quality(bad_article, is_short=True)
+        self.assertFalse(ok)
+        self.assertIn("数値の増減方向", reason)
+
+        good_article = {
+            "title": "メル調整解説",
+            "summary": "Wのクールダウンが35-38秒から23-26秒へと短縮しました。" + "Lv3でトレードを行う。" * 30,
+        }
+        ok2, _ = ap._check_article_quality(good_article, is_short=True)
+        self.assertTrue(ok2)
+
 
 if __name__ == "__main__":
     unittest.main()

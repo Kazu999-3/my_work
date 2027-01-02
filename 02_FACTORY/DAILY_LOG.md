@@ -1533,3 +1533,19 @@
 - `[要検証]`: 次回の動画解析・自動承認ログで `numeric_contradiction` / `generic_topic_champ_mismatch` の誤爆がないか確認する。
 - `[継続ウォッチ]`: 1時間超長尺アーカイブでのチャンク分割パイプラインE2E試行。
 - `[発信候補]`: なし。
+
+### 🔁 【第2ラウンド品質向上】生成時自己検品 ＆ 分解記事facts/時刻継承（2027-01-02 18:10 JST）
+
+- **実測レビュー結果（直近50件）**:
+  - 最新 `v5`（6件）：逃げ言葉 0件、壊れた時刻 0件、英語タイトル 0件、`facts` 付与率 100%、時刻リンク率 100%（`ID=45164` の中身も実戦的で高水準）。
+  - 発見した構造穴：① `article_pipeline.py` の生成時検品に数値増減矛盾チェックが無かった点、② 分解記事44件すべてで時刻リンク＆`analysis_meta.facts` が空になり教本スリム統合が効いていなかった点。
+- **実施内容**:
+  1. `scripts/article_pipeline.py`: `detect_numeric_direction_mismatch` を追加し、`_check_article_quality` でDB保存前に最大3回の自己修復リトライへ回すよう強化。
+  2. `05_PILOT/src/lib/knowledgeDecompose.ts`: `buildChildInheritedFacts`・`ensureInsightTimestampLink` を追加し、親 `facts` の自動継承（最大6件・無ければ自身から1件）＋時刻リンク欠落時の自動補完＋`analysis_meta.facts` 永続化を実装。
+  3. Python・TS 双方に単体テストを追加。
+- **再利用可能な3行ナレッジ**:
+  - 事後の承認フィルタだけでなく、生成時の品質検証（`_check_article_quality`）にも同じ決定論的ルールを入れると「保存前にAIが自分で直してくる」自己修復ループが回る。
+  - 分解記事にも `analysis_meta.facts` を持たせると、`knowledgeIntegrate.ts` のスリム統合（出典＋1行ルール＋時刻リンク）がそのまま効いて教本肥大化も防げる。
+- `[要検証]`: なし。
+- `[継続ウォッチ]`: 次回生成バッチでの分解記事 `facts_count` と時刻リンク付与率を定点観測。
+- `[発信候補]`: なし。

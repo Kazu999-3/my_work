@@ -8,6 +8,17 @@ import { detectArticleMatchup } from './matchupDetector';
 import { assessArticleDensity } from './articleDensity';
 import { detectNumericDirectionMismatch } from './articleQualityGuard';
 
+export interface InheritedFact {
+  claim?: string | null;
+  action_trigger?: string | null;
+  reason?: string | null;
+  numbers?: string | null;
+  ts?: string | null;
+  situation_tag?: string | null;
+  subject_champion?: string | null;
+  enemy_champion?: string | null;
+}
+
 export interface DecomposedInsight {
   champion: string; // チャンピオン英語ID、または 'Unknown'（操作する自チャンピオン）
   championNameJa?: string;
@@ -21,6 +32,8 @@ export interface DecomposedInsight {
   enemyChampionNameJa?: string;
   situationTag?: string | null;
   actionTrigger?: string | null;
+  ts?: string | null;
+  inheritedFacts?: InheritedFact[];
   selected?: boolean;
 }
 
@@ -63,6 +76,78 @@ export function evaluateDecomposedInsightQuality(
     return { eligible: false, reason: 'thin_density' };
   }
   return { eligible: true };
+}
+
+/**
+ * 親記事の facts から対象子知見（champion / enemyChampion）に関連する事実を最大6件抽出する。
+ * 該当なしの場合は子知見自身の actionTrigger / situationTag / ts から1件の fact を生成して返す。
+ */
+export function buildChildInheritedFacts(
+  parentFacts: unknown,
+  insight: Pick<DecomposedInsight, 'champion' | 'enemyChampion' | 'title' | 'actionTrigger' | 'situationTag' | 'ts'>,
+): InheritedFact[] {
+  const champLower = String(insight.champion || '').trim().toLowerCase();
+  const enemyLower = String(insight.enemyChampion || '').trim().toLowerCase();
+  const matched: InheritedFact[] = [];
+
+  if (Array.isArray(parentFacts) && champLower && champLower !== 'unknown') {
+    for (const raw of parentFacts) {
+      if (!raw || typeof raw !== 'object') continue;
+      const f = raw as InheritedFact;
+      const subj = String(f.subject_champion || '').trim().toLowerCase();
+      const enemy = String(f.enemy_champion || '').trim().toLowerCase();
+      const champMatch = subj === champLower || (enemyLower && enemy === enemyLower && subj === champLower);
+      if (champMatch) {
+        matched.push({
+          claim: f.claim || null,
+          action_trigger: f.action_trigger || null,
+          reason: f.reason || null,
+          numbers: f.numbers || null,
+          ts: f.ts || null,
+          situation_tag: f.situation_tag || null,
+          subject_champion: f.subject_champion || null,
+          enemy_champion: f.enemy_champion || null,
+        });
+      }
+      if (matched.length >= 6) break;
+    }
+  }
+
+  if (matched.length > 0) return matched;
+
+  if (insight.actionTrigger || insight.ts || insight.situationTag) {
+    return [
+      {
+        claim: insight.title || null,
+        action_trigger: insight.actionTrigger || null,
+        ts: insight.ts || null,
+        situation_tag: insight.situationTag || null,
+        subject_champion: insight.champion !== 'Unknown' ? insight.champion : null,
+        enemy_champion: insight.enemyChampion || null,
+      },
+    ];
+  }
+
+  return [];
+}
+
+/**
+ * 本文内に時刻リンクが無い場合、代表時刻（ts）と元動画URLがあれば末尾に再生リンクを補完する。
+ */
+export function ensureInsightTimestampLink(
+  content: string,
+  sourceUrl?: string | null,
+  fallbackTs?: string | null,
+): string {
+  const linked = linkInsightTimestamps(content, sourceUrl);
+  if (!sourceUrl || !fallbackTs) return linked;
+  if (/\[▶\s*\d+:\d+|youtu\.be\/|youtube\.com\/watch\?[^\s)]*t=\d+/i.test(linked)) {
+    return linked;
+  }
+  const cleanTs = String(fallbackTs).trim();
+  if (!/^\d{1,2}:\d{2}(?::\d{2})?$/.test(cleanTs)) return linked;
+  const suffix = linkInsightTimestamps(`[実演 ${cleanTs}]`, sourceUrl);
+  return suffix === `[実演 ${cleanTs}]` ? linked : `${linked}\n\n${suffix}`;
 }
 
 /**
@@ -176,6 +261,7 @@ ${primaryEvidenceBlock}
       "content": "詳細なMarkdown戦術本文・400字以上 (条件→行動→理由、具体的な数値・タイミング・例外、[MM:SS]時刻)",
       "situationTag": "関連する状況タグ1語（無ければ null）",
       "actionTrigger": "試合中に即発動できる1行の行動トリガー（改行なし、無ければ null）",
+      "ts": "元字幕の代表時刻（MM:SS または H:MM:SS、無ければ null）",
       "tags": ["Patch26.20", "JG", "JarvanIV", "vs_Poppy"]
     }
   ]
@@ -246,6 +332,20 @@ ${primaryEvidenceBlock}
       ? item.targetLane
       : 'COMMON') as LaneKey;
 
+    const situationTag = typeof item.situationTag === 'string' && item.situationTag.trim() ? item.situationTag.trim() : null;
+    const actionTrigger = typeof item.actionTrigger === 'string' && item.actionTrigger.trim() ? item.actionTrigger.trim().replace(/\r?\n/g, ' ') : null;
+    const itemTs = typeof item.ts === 'string' && item.ts.trim() ? item.ts.trim() : null;
+    const insightTitle = item.title || `${champNameJa || champId} 戦術知見`;
+    const inheritedFacts = buildChildInheritedFacts(rawFacts, {
+      champion: champId,
+      enemyChampion: enemyChampId,
+      title: insightTitle,
+      actionTrigger,
+      situationTag,
+      ts: itemTs,
+    });
+    const fallbackTs = itemTs || inheritedFacts.find((f) => f.ts)?.ts || null;
+
     formatted.push({
       champion: champId,
       championNameJa: champNameJa,
@@ -253,12 +353,14 @@ ${primaryEvidenceBlock}
       enemyChampionNameJa: enemyNameJa,
       lane,
       laneLabel: LANE_CONFIG[lane]?.label || lane,
-      title: item.title || `${champNameJa || champId} 戦術知見`,
-      content: linkInsightTimestamps((item.content || '').trim(), article.source_url),
+      title: insightTitle,
+      content: ensureInsightTimestampLink((item.content || '').trim(), article.source_url, fallbackTs),
       tags: Array.isArray(item.tags) ? item.tags : ['LoL攻略'],
       scope: item.scope === 'lane_general' ? 'lane_general' : 'champion_specific',
-      situationTag: typeof item.situationTag === 'string' && item.situationTag.trim() ? item.situationTag.trim() : null,
-      actionTrigger: typeof item.actionTrigger === 'string' && item.actionTrigger.trim() ? item.actionTrigger.trim().replace(/\r?\n/g, ' ') : null,
+      situationTag,
+      actionTrigger,
+      ts: fallbackTs,
+      inheritedFacts,
       selected: true,
     });
   }
@@ -415,6 +517,8 @@ export async function saveDecomposedInsights(
           parent_id: parentArticleId,
           situation_tag: insight.situationTag || null,
           action_trigger: insight.actionTrigger || null,
+          facts: Array.isArray(insight.inheritedFacts) ? insight.inheritedFacts : [],
+          facts_count: Array.isArray(insight.inheritedFacts) ? insight.inheritedFacts.length : 0,
         },
       };
     });

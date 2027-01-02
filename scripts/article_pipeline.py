@@ -1126,8 +1126,34 @@ def _is_truncated(text):
     return True
 
 
+_INCREASE_VERBS = {"増加", "上昇", "延長", "強化", "アップ"}
+_DECREASE_VERBS = {"減少", "低下", "短縮", "半減", "ダウン"}
+_NUMERIC_CHANGE_RE = re.compile(
+    r"(\d+(?:\.\d+)?)(?:[-〜~]\d+(?:\.\d+)?)?\s*(?:秒|%|％|G|ゴールド|ダメージ|AD|AP|HP|MS|マナ)?\s*から\s*"
+    r"(\d+(?:\.\d+)?)(?:[-〜~]\d+(?:\.\d+)?)?\s*(?:秒|%|％|G|ゴールド|ダメージ|AD|AP|HP|MS|マナ)?\s*"
+    r"(?:へ|へと|に)\s*(増加|上昇|延長|強化|アップ|減少|低下|短縮|半減|ダウン)"
+)
+
+
+def detect_numeric_direction_mismatch(text):
+    """「AからBへ(と)増加/減少」の大小関係が矛盾している表現を検出する（TS版と同一ルール）。"""
+    if not text:
+        return None
+    for m in _NUMERIC_CHANGE_RE.finditer(text):
+        before = float(m.group(1))
+        after = float(m.group(2))
+        verb = m.group(3)
+        if before == after:
+            continue
+        if verb in _INCREASE_VERBS and before > after:
+            return m.group(0)
+        if verb in _DECREASE_VERBS and before < after:
+            return m.group(0)
+    return None
+
+
 def _check_article_quality(article, is_short=False, fact_count=0):
-    """記事の品質（タイトル・本文・文字数・文末途切れ・逃げ言葉）を検証する。問題があれば (False, 理由) を返す。"""
+    """記事の品質（タイトル・本文・文字数・文末途切れ・逃げ言葉・数値増減矛盾）を検証する。問題があれば (False, 理由) を返す。"""
     if not _valid_article(article):
         return False, "title または summary が不足しています"
 
@@ -1143,6 +1169,10 @@ def _check_article_quality(article, is_short=False, fact_count=0):
     for phrase in FORBIDDEN_VAGUE_PHRASES:
         if phrase in summary:
             return False, f"抽象的な逃げ言葉（'{phrase}'）が含まれています。具体的な数値・スキル・盤面条件へ書き換えてください"
+
+    mismatch = detect_numeric_direction_mismatch(summary)
+    if mismatch:
+        return False, f"数値の増減方向が矛盾しています（'{mismatch}'）。元数値と増加/減少・短縮の表現を一致させてください"
 
     return True, "OK"
 
