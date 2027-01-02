@@ -130,6 +130,7 @@ html:not(.dark):not([data-overlay-page="true"]) {
   --color-zinc-300: #334155;
   --color-zinc-200: #1e293b;
   --color-zinc-100: #0f172a;
+  --color-zinc-50: #020617;
 
   --color-slate-950: #f4f6f9;
   --color-slate-900: #ffffff;
@@ -141,6 +142,7 @@ html:not(.dark):not([data-overlay-page="true"]) {
   --color-slate-300: #334155;
   --color-slate-200: #1e293b;
   --color-slate-100: #0f172a;
+  --color-slate-50: #020617;
 
   --color-stone-950: #f4f6f9;
   --color-stone-900: #ffffff;
@@ -152,6 +154,7 @@ html:not(.dark):not([data-overlay-page="true"]) {
   --color-stone-300: #334155;
   --color-stone-200: #1e293b;
   --color-stone-100: #0f172a;
+  --color-stone-50: #0c0a09;
 
   /* アクセント・バッジ系を白背景でくっきり映える淡背景×濃文字へ補正 */
   --color-amber-950: #fef3c7;
@@ -356,6 +359,19 @@ html:not(.dark):not([data-overlay-page="true"]) :is(
   .bg-cyan-600, .bg-purple-600
 ):is(.text-zinc-950, .text-black) {
   color: #ffffff;
+}
+
+/* 無効ボタンは有効と見分けがつくよう一律に薄くする（overlay除く） */
+html:not([data-overlay-page="true"]) button:disabled {
+  opacity: 0.45;
+  filter: saturate(0.4);
+  cursor: not-allowed;
+}
+
+/* 横スクロール列は右端をフェードさせて続きがあることを示す */
+html:not([data-overlay-page="true"]) .overflow-x-auto {
+  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
 }
 
 /* ライト基調でカード境界が薄すぎないよう一段濃くする */

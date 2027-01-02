@@ -353,7 +353,7 @@ function LaneGuidesApp() {
                     type="text"
                     value={chapterQuery}
                     onChange={(e) => setChapterQuery(e.target.value)}
-                    placeholder="章内キーワード検索（例: スカトル、レベル3、ガンク、ドラゴン...）"
+                    placeholder="章内キーワード検索"
                     className="w-full pl-9 pr-8 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
                   />
                   {chapterQuery && (

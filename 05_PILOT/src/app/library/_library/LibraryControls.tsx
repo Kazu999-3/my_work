@@ -5,7 +5,7 @@ import type { LibraryCategory, LibrarySort, LibraryLane } from "./types";
 import { Search, Swords } from "lucide-react";
 
 // 件数はすべて3桁区切りで統一表示する（例: 4,841）
-const fmtCount = (n: number) => n.toLocaleString('ja-JP');
+const fmtCount = (n: number, loading = false) => (loading && n === 0 ? '—' : n.toLocaleString('ja-JP'));
 
 const LANES: { key: LibraryLane; label: string; icon: string }[] = [
   { key: 'ALL', label: '全レーン', icon: '🌐' },
@@ -75,7 +75,7 @@ export default function LibraryControls({
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                   activeCategory === 'lol' ? 'bg-zinc-950/20 text-zinc-950' : 'bg-zinc-800 text-amber-300'
                 }`}>
-                  {fmtCount(counts.lol)}
+                  {fmtCount(counts.lol, loading)}
                 </span>
               )}
             </button>
@@ -93,7 +93,7 @@ export default function LibraryControls({
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                   activeCategory === 'general' ? 'bg-amber-950 text-amber-200' : 'bg-zinc-800 text-zinc-300'
                 }`}>
-                  {fmtCount(counts.general)}
+                  {fmtCount(counts.general, loading)}
                 </span>
               )}
             </button>
@@ -139,7 +139,7 @@ export default function LibraryControls({
               {loading ? (
                 <span className="text-zinc-400">検索中...</span>
               ) : (
-                <>絞り込み後の表示対象 <strong className="text-amber-400">{fmtCount(totalCount)}</strong> 件</>
+                <>絞り込み後の表示対象 <strong className="text-amber-400">{fmtCount(totalCount, loading)}</strong> 件</>
               )}
             </div>
           </div>
@@ -172,7 +172,7 @@ export default function LibraryControls({
                           isSelected ? 'bg-zinc-950/20 text-zinc-950' : 'bg-zinc-800 text-zinc-400'
                         }`}
                       >
-                        {fmtCount(count)}
+                        {fmtCount(count, loading)}
                       </span>
                     )}
                   </button>
@@ -199,7 +199,7 @@ export default function LibraryControls({
                       matchupOnly ? 'bg-rose-500/30 text-rose-200' : 'bg-zinc-800 text-zinc-400'
                     }`}
                   >
-                    {fmtCount(laneCounts.MATCHUP)}
+                    {fmtCount(laneCounts.MATCHUP, loading)}
                   </span>
                 )}
               </button>
@@ -220,10 +220,10 @@ export default function LibraryControls({
               onChange={(e) => onChannelChange(e.target.value)}
               className="bg-zinc-900 text-zinc-200 border border-zinc-700/80 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-amber-500/80 max-w-64 cursor-pointer"
             >
-              <option value="">全チャンネル ({fmtCount(laneCounts.ALL ?? totalCount)}件)</option>
+              <option value="">全チャンネル ({fmtCount(laneCounts.ALL ?? totalCount, loading)}件)</option>
               {channels.map((ch) => (
                 <option key={ch.name} value={ch.name}>
-                  {ch.name} ({fmtCount(ch.count)}件)
+                  {ch.name} ({fmtCount(ch.count, loading)}件)
                 </option>
               ))}
             </select>

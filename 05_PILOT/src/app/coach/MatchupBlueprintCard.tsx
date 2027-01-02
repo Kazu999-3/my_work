@@ -302,7 +302,7 @@ export default function MatchupBlueprintCard({
             <ChampSelect
               value={myChamp}
               onChange={(v) => v && handleMyChange(v)}
-              placeholder="自分のキャラを検索"
+              placeholder="キャラを検索"
               ariaLabel="自分のキャラクターを選ぶ"
               className="!p-1.5 !rounded-lg !text-xs !font-bold !text-amber-300 !border-amber-700/60"
             />
@@ -348,7 +348,7 @@ export default function MatchupBlueprintCard({
             <ChampSelect
               value={enemyChamp}
               onChange={(v) => v && handleEnemyChange(v)}
-              placeholder="相手のキャラを検索"
+              placeholder="キャラを検索"
               ariaLabel="相手のキャラクターを選ぶ"
               className="!p-1.5 !rounded-lg !text-xs !font-bold !text-rose-300 !border-rose-700/60"
             />
@@ -400,7 +400,7 @@ export default function MatchupBlueprintCard({
             自分と相手のチャンピオンを選ぶと対策が表示されます
           </p>
           <p className="text-xs text-zinc-400">
-            上の欄から自キャラと相手キャラを検索して選ぶか、すぐ下の「定番対面」ボタンから選んでください。
+            上の欄から自キャラと相手キャラを検索して選ぶか、上の「定番対面」ボタンから選んでください。
           </p>
         </div>
       )}

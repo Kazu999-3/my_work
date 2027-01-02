@@ -247,7 +247,7 @@ export default function QueueTab({ children }: { children?: React.ReactNode }) {
 
   const errorCount = (counts.error_generation || 0) + (counts.error_no_transcript || 0) + (counts.failed || 0);
   const countFor = (key: string) =>
-    key === 'all' ? Object.values(counts).reduce((a, b) => a + b, 0) : key === 'errors' ? errorCount : counts[key] || 0;
+    (loading && Object.values(counts).reduce((a, b) => a + b, 0) === 0) ? '—' : (key === 'all' ? Object.values(counts).reduce((a, b) => a + b, 0) : key === 'errors' ? errorCount : counts[key] || 0);
 
   return (
     <div className="space-y-4">
@@ -277,7 +277,7 @@ export default function QueueTab({ children }: { children?: React.ReactNode }) {
       <form onSubmit={handleAdd} className="p-3 rounded-2xl bg-zinc-900 border border-zinc-800 flex flex-col sm:flex-row gap-2">
         <input
           type="text"
-          placeholder="YouTube URL を貼って解析待ちに追加（通常・Shorts・youtu.be 対応）"
+          placeholder="YouTube URL を貼って追加"
           value={newUrl}
           onChange={(e) => setNewUrl(e.target.value)}
           className="flex-1 px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500 min-h-[44px]"

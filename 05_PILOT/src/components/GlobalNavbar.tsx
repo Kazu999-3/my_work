@@ -131,7 +131,7 @@ export default function GlobalNavbar() {
   return (
     <>
       {/* 👑 トップ固定グローバルメニューバー */}
-      <header className="sticky top-0 z-50 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/80 px-3 xl:px-4 py-2">
+      <header className="sticky top-0 z-50 bg-zinc-950 border-b border-zinc-800 px-3 xl:px-4 py-2">
         {/* SPEC 70-20/§5: lg未満は1段に収める（上部ナビ・状態バッジ・取り込みは下部ナビ／「その他」ドロワーへ）。
             lg〜xl未満は短縮表記＋余白を詰めて1段にし、lg以上は折り返さない。
             極端に狭い幅では横スクロールを出さないようlg未満の折り返し自体は残す */}

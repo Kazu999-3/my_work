@@ -610,7 +610,7 @@ function DictHealthDashboardContent() {
                     type="button"
                     onClick={() => focusChampion(c.champion)}
                     title="中身を見てから確認済みにしてください"
-                    className="flex items-center gap-1 px-3 py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-black text-xs font-bold transition-colors min-h-[44px]"
+                    className="flex items-center gap-1 px-3 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold transition-colors min-h-[44px]"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     中身を見る
