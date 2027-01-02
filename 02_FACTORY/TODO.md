@@ -10,13 +10,7 @@
 
 ## 🚀 進行中・次期タスク
 
-- [ ] **【2027-01-02 17:05 JST 自動実行予定】肥大チャンピオン辞典 上位12体 ＋ 未承認旧記事5件 ＋ 静的キャッシュ同期**:
-  - **対象チャンプ（12体）**: `Graves, MasterYi, LeeSin, Talon, Viego, Chogath, Shaco, Kindred, Ekko, Nocturne, Volibear, Aphelios`
-  - **実行コマンド**:
-    - `py scripts/rebuild_guides_2027.py --mode champions --targets Graves,MasterYi,LeeSin,Talon,Viego,Chogath,Shaco,Kindred,Ekko,Nocturne,Volibear,Aphelios --timeout 150`
-    - `py scripts/batch_reanalyze_old_articles.py --status pending --days 60 --limit 5`
-    - `cd d:\my_work\05_PILOT; node scripts/compile_champions.mjs --force-sync --force-supabase`
-  - **完了条件**: 全件 `knowledge_revisions` 退避＆品質検証合格（429時は安全中断）、`champions_detail_map.json` 50MB未満確認、`05_PILOT` の `tsc`/`npm test`/`npm run build` 全パス、日誌・TODO更新＆明示ファイルのみコミット＆プッシュ。
+- [x] **【2027-01-02 17:05 JST 完了】肥大チャンピオン辞典 上位12体（12/12）＋ 未承認旧記事5件（5/5）＋ 静的キャッシュ同期（45.58MB達成）**: 全件 `knowledge_revisions` 退避＆URL 100%温存＆`Harvest 0`・`tsc`/`npm test`(458 pass, 0 fail, 1 skipped)/`npm run build`(30/30)全パス。新記事: `#45162`〜`#45166`。
 
 - [x] **【2027-01-01 17:05 JST 完了】第2フェーズ残り再構築（Zyra・Elise・Khazix正規行 ＋ 全6レーン攻略 ＋ 静的キャッシュ同期・49.34MB達成）**: 全件 `knowledge_revisions` 退避＆品質検証合格、`tsc`/`npm test`(448/448)/`npm run build`(30/30)/Python(45/45)全パス。
 - [x] **【2027-01-01 完了】`matchup_sentinel(GLOBAL)` 重複ゴミ行3件の退避・削除整理**（`knowledge_revisions` 退避済み、176→**173件**・重複 **0件**・正規3行残存確認）:

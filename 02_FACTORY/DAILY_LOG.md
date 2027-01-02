@@ -3,6 +3,40 @@
 
 ## 📅 2027-01-02（土）
 
+### ✅ 【17:05 JST タイマー完走】肥大チャンピオン辞典 上位12体（12/12）＋ 未承認旧記事5件（5/5）再構築・`champions_detail_map.json` 45.58MB達成
+
+- **背景**: 17:05 JST の定期タイマー発火に伴い、Gemini 無料枠リセット後の予約タスク1（肥大辞典上位12体）およびタスク3（未承認旧記事5件）を順番に実行し、静的キャッシュ同期・フル検証まで全勝完走した。
+- **タスク1：チャンピオン辞典 上位12体 Before / After（12 / 12 更新成功・全件 `knowledge_revisions` 退避済み・URL 100% 温存・`Harvest 0`・アタカン `0`・未統合 `0`・`facts` 7項目全更新・`hasDup7: false`）**:
+  | チャンピオン | 文字数 (Before → After) | URL | Harvest | アタカン | 2026 | 未統合 | JSON長 | モデル |
+  | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | --- |
+  | `Graves` | `68,669 → 10,822` | `103→103` | `37→0` | `0→0` | `14→6` | `36→0` | `10,825` | `3-flash-preview` |
+  | `MasterYi` | `68,982 → 11,424` | `102→102` | `54→0` | `1→0` | `18→7` | `43→0` | `11,427` | `3-flash-preview` |
+  | `LeeSin` | `60,441 → 8,523` | `81→81` | `26→0` | `0→0` | `22→9` | `32→0` | `8,526` | `3-flash-preview` |
+  | `Talon` | `59,126 → 9,600` | `77→77` | `30→0` | `1→0` | `9→4` | `40→0` | `9,603` | `3-flash-preview` |
+  | `Viego` | `57,062 → 13,131` | `69→69` | `18→0` | `0→0` | `12→5` | `28→0` | `13,134` | `3.8-flash` |
+  | `Chogath` | `56,790 → 8,602` | `78→78` | `32→0` | `1→0` | `17→6` | `41→0` | `8,606` | `3-flash-preview` |
+  | `Shaco` | `44,462 → 7,646` | `70→70` | `27→0` | `0→0` | `4→2` | `24→0` | `7,649` | `3-flash-preview` |
+  | `Kindred` | `43,735 → 7,945` | `26→26` | `12→0` | `0→0` | `0→0` | `18→0` | `7,948` | `3-flash-preview` |
+  | `Ekko` | `43,536 → 7,975` | `62→62` | `24→0` | `0→0` | `13→5` | `31→0` | `7,978` | `3-flash-preview` |
+  | `Nocturne` | `42,241 → 14,266` | `54→54` | `19→0` | `0→0` | `15→7` | `25→0` | `14,271` | `3.8-flash` |
+  | `Volibear` | `42,633 → 11,212` | `63→63` | `18→0` | `1→0` | `11→4` | `23→0` | `11,216` | `3.8-flash` |
+  | `Aphelios` | `40,253 → 6,576` | `41→41` | `26→0` | `0→0` | `9→3` | `14→0` | `6,579` | `3-flash-preview` |
+- **タスク3：未承認旧記事5件 Before / After（5 / 5 成功・失敗0・クォータ中断0）**:
+  - `#44025 → #45162`: `1,327 → 2,198字` / `3.1-flash-lite → gemini-3-flash-preview` / `facts 4 → 12`（非攻略退避せず2027年版ソロQ撤退戦略として再解析成功）
+  - `#44016 → #45163`: `1,550 → 1,792字` / `3.1-flash-lite → gemini-3-flash-preview` / `facts 4 → 4`
+  - `#43994 → #45164`: `1,326 → 1,963字` / `3.1-flash-lite → gemini-3-flash-preview` / `facts 4 → 6`
+  - `#43971 → #45165`: `881 → 804字` / `3.1-flash-lite → gemini-3.5-flash-lite` / `facts 1 → 1`
+  - `#43898 → #45166`: `997 → 846字` / `3.1-flash-lite → gemini-3.5-flash-lite` / `facts 4 → 4`
+- **静的キャッシュ同期・フル検証（全緑）**:
+  - `compile_champions.mjs --force-sync --force-supabase`: **19秒・エラー0**、**`champions_detail_map.json` `49.88 MB → 45.58 MB`（-4.30 MB）**、`統合本文 (enemy=GLOBAL) 取得成功: 173 件`（重複0件）。
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **458 pass / 0 fail / 1 skipped** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**。
+- **変更ファイル（明示4ファイル）**: [`05_PILOT/src/data/champions_detail_map.json`](file:///d:/my_work/05_PILOT/src/data/champions_detail_map.json), [`05_PILOT/src/data/champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json), [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md), [`02_FACTORY/TODO.md`](file:///d:/my_work/02_FACTORY/TODO.md)。
+- **再利用可能な3行ナレッジ**:
+  1. 17:00 JST リセット直後であれば、`gemini-3.8-flash`（混雑時503/タイムアウト）と `gemini-3-flash-preview`（高速安定）の多段切替で12体＋記事5件を1回も中断せず完走できる。
+  2. 上位12体を2027年7章構成へ再構築すると、`champions_detail_map.json` は **`49.88 MB → 45.58 MB`（-4.30 MB）** までスリム化され、ビルドも2.8秒台で軽快に回る。
+  3. 累計 **21体（初回6体＋Zyra/Elise/Khazix＋今回12体）＋ 全6レーン攻略** の2027年再構築が完了した。
+- `[継続ウォッチ]`: 残りの25,000〜40,000字未満の肥大化チャンピオン（18体前後）と直近60日未承認旧記事（約348件）は、日次リセット後の小ロットバッチで段階的に進める。
+
 ### 📊 【05_PILOT / scripts】チャンピオン辞典へ「自分の実測勝率」表示 ＆ Lolalyticsメタ定期更新スクリプト組み込み（17:10 JST）
 
 **概要**:
