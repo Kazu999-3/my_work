@@ -3,6 +3,29 @@
 
 ## 📅 2027-01-02（土）
 
+### 🍀 【ktm_bot】土曜カスタム開催確定時の「中初級ベース」強調表示を全導線へ実装
+
+- **背景**: ユーザー要望「土曜カスタムで開催が決定したタイミングで中級ベースだったらもう少し強調して表示できるようにしてほしい」を受け、募集カードバナー・チャンネルトピック・17:00リマインド・参加ボタンでの10名到達瞬間・20:00/20:30/観戦合流の開催確定告知すべてで「🍀【中初級ベース】」と緑色ハイライト Embed（中初級最優先＆上位オフレーン調整）を表示するようにした。
+- **変更ファイル（明示7ファイル）**:
+  - [`03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js): `buildLowerBandConfirmedEmbed()` を新設し、`buildDayBanner()` の `low?.isReady` / `COMBINED_LOWER` / `COMBINED_MATCH2_LOWER` 見出しを `✅ 🍀 **【中初級ベース】...**` ＋引用サブ行に強調。
+  - [`03_SYSTEMS/ktm_bot/src/utils/periodicChannelTopic.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/periodicChannelTopic.js): 20:00判定前後とも `✅ 🍀 土曜21:00カスタム【中初級ベース】合同1卓開催確定！` を表示。
+  - [`03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js): 17:00リマインド・20:00/20:30開催確定告知（中初級帯単独・合同1卓・第2戦〜）に `🍀【中初級ベース】` 見出しと `buildLowerBandConfirmedEmbed` を追加。
+  - [`03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/buttons/periodicRecruit.js): `join_periodic` で未確定→中初級ベース/中初級帯単独確定に変わった瞬間の強調返信（二重投稿防止付き）と、`spectator_accept` 確定時の強調 Embed 添付を追加。
+  - [`03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs): 強調バナー・トピック・`buildLowerBandConfirmedEmbed` のテストを更新・追加。
+  - [`03_SYSTEMS/ktm_bot/scripts/dry_run_recruitment_status.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/scripts/dry_run_recruitment_status.mjs): 新仕様（中初級ベース優先・最高レーンMMR基準・強調バナー）へ同期。
+  - [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **検証結果**:
+  - `node --check`（変更6ファイル全OK） / `npx wrangler deploy --dry-run`（582.28 KiB, gzip 127.26 KiB）OK。
+  - `node --test _tests_v3/periodicCardUi.test.mjs _tests_v3/discordRedesignPhase1.test.mjs _tests_v3/combinedProtection.test.mjs tests/bot_bugfixes.test.mjs`: **全パス（exit 0）**。
+  - `npm run dryrun:recruitment`: **全ケース不変条件クリア（exit 0）**。
+- **再利用可能な3行ナレッジ**:
+  1. `eventNotify.js` の二重投稿防止や20:30最終判定置換は `本日20:00 判定` の完全一致に依存しているため、強調装飾は絵文字や末尾追記で行い既存キー文字列を壊さない。
+  2. 参加ボタンでの10名到達即時通知は、10人⇄9人の出入りで連投されないよう直近15件から `【${def.shortName}：中初級` を重複チェックしてから返信する。
+  3. 仕様変更時は `scripts/dry_run_recruitment_status.mjs` も同時更新しておくと GitHub Actions `bot-syntax` ジョブの取りこぼしを防げる。
+- `[要検証]`: 次回の土曜カスタムで10名到達時・20:00判定時に緑色ハイライト Embed 付きの強調告知が投稿されること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🛠️ 【04_PORTAL】チーム分けページ（`/balancer`）全面ブラッシュアップ（不具合修正＋引き算UI＋当日時短機能）
 
 - **背景**: ユーザーから「ポータルのチーム分けページに何か改善案とかある？」「全部いれて」の依頼を受け、現行コードとユーザビリティ憲章（`04_usability_rules.md`）・最高レーンMMR 1450基準の統一状態と照合し、不具合4点＋副次バグ1点、引き算UI3点、当日時短機能3点、およびブラウザ検証で検出されたUI崩れ3点を一括実装・検証した。
