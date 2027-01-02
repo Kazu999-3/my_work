@@ -201,7 +201,7 @@ function LaneGuidesApp() {
                   className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                     activeLane === l.key
                       ? 'bg-amber-500 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+                      : 'text-zinc-300 border border-zinc-700 bg-zinc-950 hover:text-zinc-100 hover:bg-zinc-800'
                   }`}
                 >
                   <span>{l.label}</span>
@@ -245,7 +245,7 @@ function LaneGuidesApp() {
               </div>
 
               <p className="text-[11px] text-zinc-400 leading-relaxed">
-                読み方：初めてのレーンは序章・第1章から順に、特定のテーマだけ知りたいときは目次か章内検索から直接その章へ進んでください。章名を押すとその章が開いて移動します。
+                読み方：初めてのレーンは先頭の章から順に、特定のテーマだけ知りたいときは目次か章内検索から直接その章へ進んでください。章名を押すとその章が開いて移動します。
               </p>
               <ul className="space-y-1">
                 {headings.map((h) => {
@@ -369,7 +369,7 @@ function LaneGuidesApp() {
 
                 {/* 読み進め案内＋目次（スマホ幅では左カラム目次が隠れるためここに出す） */}
                 <p className="mt-3 text-[11px] text-zinc-400 leading-relaxed">
-                  読み方：初めてのレーンは序章・第1章から順に読み進め、特定のテーマだけ知りたいときは目次か上の章内検索から直接その章へ進んでください。閉じている章はタイトルを押すと開きます（最初は先頭の章だけ開いています）。
+                  読み方：初めてのレーンは先頭の章から順に読み進め、特定のテーマだけ知りたいときは目次か上の章内検索から直接その章へ進んでください。閉じている章はタイトルを押すと開きます（最初は先頭の章だけ開いています）。
                 </p>
                 {headings.length > 0 && (
                   <details className="mt-2 rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 lg:hidden">

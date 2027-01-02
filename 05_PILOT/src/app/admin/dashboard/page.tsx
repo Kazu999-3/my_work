@@ -264,6 +264,7 @@ export default function OpsDashboardPage() {
             <button
               onClick={load}
               disabled={loading}
+              title="この画面の表示を最新の状態に読み直します（60秒ごとの自動更新と同じ内容です）"
               className="shrink-0 self-start sm:self-auto px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

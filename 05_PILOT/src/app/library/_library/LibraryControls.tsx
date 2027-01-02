@@ -64,7 +64,7 @@ export default function LibraryControls({
           <div className="flex items-center gap-1.5 p-1 bg-zinc-900 rounded-xl border border-zinc-800 w-fit">
             <button
               onClick={() => onCategoryChange('lol')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+              className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
                 activeCategory === 'lol'
                   ? 'bg-amber-500 text-zinc-950 shadow-md scale-102'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
@@ -82,7 +82,7 @@ export default function LibraryControls({
 
             <button
               onClick={() => onCategoryChange('general')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+              className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap ${
                 activeCategory === 'general'
                   ? 'bg-amber-600 text-white shadow-md scale-102'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'

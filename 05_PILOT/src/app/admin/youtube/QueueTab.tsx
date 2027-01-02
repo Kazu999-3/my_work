@@ -347,7 +347,7 @@ export default function QueueTab({ children }: { children?: React.ReactNode }) {
             <button
               onClick={retryAllErrors}
               disabled={busy !== null}
-              className="px-3 py-2.5 rounded-lg bg-amber-950/40 border border-amber-800/60 text-sm font-bold text-amber-300 hover:bg-amber-950/70 flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
+              className="ml-4 px-3 py-2.5 rounded-lg bg-amber-950/40 border border-amber-800/60 text-sm font-bold text-amber-300 hover:bg-amber-950/70 flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]" title="実行前に確認ダイアログが出ます"
             >
               <RotateCcw className="w-3.5 h-3.5" /> 失敗{errorCount}件を一括再試行
             </button>

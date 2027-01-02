@@ -358,13 +358,13 @@ export default function MatchupBlueprintCard({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-bold text-zinc-400 shrink-0">レーン：</span>
           {/* レーン選択ボタングループ */}
-          <div className="flex flex-wrap items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+          <div className="flex flex-nowrap overflow-x-auto items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
             {LANES.map((l) => (
               <button
                 key={l.key}
                 type="button"
                 onClick={() => handleLaneSelect(l.key)}
-                className={`px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                className={`px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap ${
                   currentLane === l.key
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/60 shadow-xs'
                     : 'text-zinc-400 hover:text-white hover:bg-zinc-800/60'
@@ -395,7 +395,7 @@ export default function MatchupBlueprintCard({
 
       {/* 未選択時の待機ガイド */}
       {!hasBothChamps && (
-        <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 text-center space-y-2">
+        <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 text-center space-y-2">
           <p className="text-sm font-black text-zinc-100">
             自分と相手のチャンピオンを選ぶと対策が表示されます
           </p>

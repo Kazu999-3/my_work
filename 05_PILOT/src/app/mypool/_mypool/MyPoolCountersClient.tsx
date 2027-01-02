@@ -194,7 +194,7 @@ export default function MyPoolCountersClient() {
                     type="button"
                     title="メインJG 6体（ザイラ・ウーコン・ジャーヴァンⅣ・リリア・シヴァーナ・ヴァイ）を対象にする"
                     onClick={() => setPoolMode('default')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer min-h-[40px] ${
                       poolMode === 'default'
                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                         : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
@@ -206,7 +206,7 @@ export default function MyPoolCountersClient() {
                     type="button"
                     title="チャンピオン辞典で★お気に入り登録したチャンピオン（最大12体）を対象にする"
                     onClick={() => setPoolMode('favorites')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer min-h-[40px] ${
                       poolMode === 'favorites'
                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                         : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
