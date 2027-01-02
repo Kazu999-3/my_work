@@ -12,56 +12,82 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { action, champion, champions } = body;
 
-    // A. 一括タスク起票: bulk_enqueue_stale
+    // A. 一括タスク起票: bulk_enqueue_stale（既存確認1回＋バッチINSERT1回に集約）
     if (action === 'bulk_enqueue_stale' && Array.isArray(champions) && champions.length > 0) {
-      let enqueued = 0;
-      for (const champ of champions) {
-        const { data: existingTask } = await supabase
-          .from('edge_tasks')
-          .select('id')
-          .eq('task_type', 'champion_trend')
-          .eq('status', 'pending')
-          .filter('payload->champion', 'eq', champ)
-          .maybeSingle();
+      const uniqueChamps = Array.from(
+        new Set(champions.map((c: unknown) => String(c || '').trim()).filter(Boolean)),
+      );
+      const { data: existingRows } = await supabase
+        .from('edge_tasks')
+        .select('payload')
+        .eq('task_type', 'champion_trend')
+        .eq('status', 'pending')
+        .limit(5000);
 
-        if (!existingTask) {
-          const { error: taskErr } = await supabase.from('edge_tasks').insert({
-            task_type: 'champion_trend',
-            payload: { champion: champ, role: 'GLOBAL' },
-            status: 'pending',
-            created_at: new Date().toISOString(),
-          });
-          if (!taskErr || taskErr.code === '23505') enqueued++;
+      const pendingSet = new Set(
+        (existingRows || [])
+          .map((r: any) => String(r?.payload?.champion || '').trim().toLowerCase())
+          .filter(Boolean),
+      );
+
+      const nowIso = new Date().toISOString();
+      const toInsert = uniqueChamps
+        .filter((champ) => !pendingSet.has(champ.toLowerCase()))
+        .map((champ) => ({
+          task_type: 'champion_trend',
+          payload: { champion: champ, role: 'GLOBAL' },
+          status: 'pending',
+          created_at: nowIso,
+        }));
+
+      let enqueued = 0;
+      if (toInsert.length > 0) {
+        const { error: batchErr } = await supabase.from('edge_tasks').insert(toInsert);
+        if (!batchErr) {
+          enqueued = toInsert.length;
+        } else {
+          // ユニーク制約衝突等がある場合のみ個別投入へフォールバック
+          for (const row of toInsert) {
+            const { error: taskErr } = await supabase.from('edge_tasks').insert(row);
+            if (!taskErr || taskErr.code === '23505') enqueued++;
+          }
         }
       }
       return NextResponse.json({ success: true, message: `${enqueued} 体のチャンピオンを更新キューに追加しました` });
     }
 
-    // A2. 一括人間確認済みに変更: bulk_verify
+    // A2. 一括人間確認済みに変更: bulk_verify（10件チャンクで並列更新）
     if (action === 'bulk_verify' && Array.isArray(champions) && champions.length > 0) {
       const currentPatch = await getCalendarPatch();
       const nowIso = new Date().toISOString();
+      const cleanList = champions.map((c: unknown) => String(c || '').trim()).filter(Boolean);
       let verifiedCount = 0;
       let skippedCount = 0;
 
-      for (const champ of champions) {
-        const clean = String(champ || '').trim();
-        if (!clean) continue;
-        const { data: updatedRows, error: upErr } = await supabase
-          .from('champion_facts')
-          .update({
-            confidence: 'verified',
-            patch: currentPatch,
-            last_verified_at: nowIso,
-            last_verified_by: 'admin',
-            updated_at: nowIso,
-          })
-          .ilike('champion', clean)
-          .select('champion');
-        if (!upErr && Array.isArray(updatedRows) && updatedRows.length > 0) {
-          verifiedCount++;
-        } else {
-          skippedCount++;
+      const CHUNK_SIZE = 10;
+      for (let i = 0; i < cleanList.length; i += CHUNK_SIZE) {
+        const chunk = cleanList.slice(i, i + CHUNK_SIZE);
+        const results = await Promise.all(
+          chunk.map((clean) =>
+            supabase!
+              .from('champion_facts')
+              .update({
+                confidence: 'verified',
+                patch: currentPatch,
+                last_verified_at: nowIso,
+                last_verified_by: 'admin',
+                updated_at: nowIso,
+              })
+              .ilike('champion', clean)
+              .select('champion'),
+          ),
+        );
+        for (const { data: updatedRows, error: upErr } of results) {
+          if (!upErr && Array.isArray(updatedRows) && updatedRows.length > 0) {
+            verifiedCount++;
+          } else {
+            skippedCount++;
+          }
         }
       }
 

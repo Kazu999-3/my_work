@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeTaskPayload, taskKey } from '@/lib/youtubeUrl';
-import { apiErrorResponse } from '@/lib/apiError';
+import { apiErrorResponse, safeErrorLabel } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,15 +33,31 @@ export async function POST(req: NextRequest) {
 
     let retried = 0, skipped = 0;
     const errors: string[] = [];
+    const toInsert: Array<{ task_type: string; payload: any; status: string }> = [];
     for (const t of failed || []) {
       const key = taskKey(t.task_type, t.payload);
       if (!RETRYABLE_TASK_TYPES.has(t.task_type) || activeKeys.has(key)) { skipped++; continue; }
       // 登録系はURLの ?si= 等を除いて積み直す（同じURLのまま再実行して同じ理由で失敗し続けていた。2026-10-06）
       const payload = normalizeTaskPayload(t.task_type, t.payload);
-      const { error: insErr } = await supabase.from('edge_tasks').insert({ task_type: t.task_type, payload, status: 'pending' });
-      if (insErr) { errors.push(`${t.task_type}: ${insErr.message}`); continue; }
+      toInsert.push({ task_type: t.task_type, payload, status: 'pending' });
       activeKeys.add(key);
-      retried++;
+    }
+
+    if (toInsert.length > 0) {
+      const { error: batchErr } = await supabase.from('edge_tasks').insert(toInsert);
+      if (!batchErr) {
+        retried = toInsert.length;
+      } else {
+        // バッチ失敗時のみ個別登録へフォールバックして部分成功を拾う
+        for (const row of toInsert) {
+          const { error: insErr } = await supabase.from('edge_tasks').insert(row);
+          if (insErr) {
+            errors.push(`${row.task_type}: ${safeErrorLabel(insErr, 'タスク登録に失敗しました')}`);
+          } else {
+            retried++;
+          }
+        }
+      }
     }
 
     // GitHub Actions の定期実行は間隔が延びることがあるため、トークンがあれば即時起動する（無ければ次の定期実行で処理される）

@@ -51,9 +51,10 @@ export async function POST(req: NextRequest) {
     let retried = 0;
     let skipped = 0;
     const retriedTypes: Record<string, number> = {};
+    const toInsert: Array<{ task_type: string; payload: any; status: string }> = [];
 
     for (const row of failedRows || []) {
-      if (retried >= limit) break;
+      if (toInsert.length >= limit) break;
       if (!RETRYABLE_TASK_TYPES.has(row.task_type)) {
         skipped++;
         continue;
@@ -73,18 +74,29 @@ export async function POST(req: NextRequest) {
       }
 
       const payload = normalizeTaskPayload(row.task_type, row.payload);
-      const { error: insErr } = await supabase
-        .from('edge_tasks')
-        .insert({ task_type: row.task_type, payload, status: 'pending' });
-
-      if (insErr) {
-        skipped++;
-        continue;
-      }
-
+      toInsert.push({ task_type: row.task_type, payload, status: 'pending' });
       activeKeys.add(key);
-      retried++;
-      retriedTypes[row.task_type] = (retriedTypes[row.task_type] || 0) + 1;
+    }
+
+    if (toInsert.length > 0) {
+      const { error: batchErr } = await supabase.from('edge_tasks').insert(toInsert);
+      if (!batchErr) {
+        retried = toInsert.length;
+        for (const item of toInsert) {
+          retriedTypes[item.task_type] = (retriedTypes[item.task_type] || 0) + 1;
+        }
+      } else {
+        // バッチ失敗時のみ個別フォールバック
+        for (const item of toInsert) {
+          const { error: insErr } = await supabase.from('edge_tasks').insert(item);
+          if (insErr) {
+            skipped++;
+            continue;
+          }
+          retried++;
+          retriedTypes[item.task_type] = (retriedTypes[item.task_type] || 0) + 1;
+        }
+      }
     }
 
     return NextResponse.json({

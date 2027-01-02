@@ -1488,3 +1488,17 @@
 - `[要検証]`: なし（本番疎通結果はチャット報告参照）。
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし。
+
+### 🧹 【05_PILOT】robots.ts・大型lib単体テスト5本・DBバッチ化（2027-01-02 17:45 JST）
+
+- **実施内容**:
+  1. `05_PILOT/src/app/robots.ts` を新設（`Disallow: /` で不要なクローラー負荷を防止）。
+  2. 大型コアロジック5ファイルの純粋関数単体テストを新設：`riotHelpers.test.ts`・`tempoMetrics.test.ts`・`draftAdvisor.test.ts`・`postgameJgMetrics.test.ts`・`sessionAnalyticsCalculator.test.ts`。
+  3. ループ内直列 Supabase クエリをバッチ化・並列化：`dict-health/verify/route.ts`（`bulk_enqueue_stale` を既存SELECT1回＋バッチINSERT、`bulk_verify` を10件チャンク `Promise.all`）、`tasks/retry-all/route.ts`（バッチINSERT＋`safeErrorLabel` 安全化）、`tasks/auto-retry/route.ts`（バッチINSERT）。
+- **再利用可能な3行ナレッジ**:
+  - バッチ `INSERT` が一意制約等で失敗した場合だけ個別 `INSERT` へフォールバックする構成にすると、通常時の高速化と部分成功の安全性を両立できる。
+  - `proxy.ts` で `robots.txt` を除外していても実ファイル（`src/app/robots.ts`）が無いと404を返すため、個人コックピットでは `Disallow: /` を明示する。
+  - 大型 `lib` でも外部I/Oに依存しない純粋関数から小さくテストを張ることで、リファクタ時の安全網を低コストで増やせる。
+- `[要検証]`: デプロイ後に `https://ktm-pilot.vercel.app/robots.txt` が `200` で `Disallow: /` を返すことを確認する。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
