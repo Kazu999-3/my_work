@@ -1,17 +1,19 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import {
+  COACH_RIOT_ID_STORAGE_KEY,
+  RIOT_ID_CHANGED_EVENT,
+  broadcastRiotIdChange,
+  getNextPresetRiotId,
+} from '@/lib/pilotProfile';
 
 // コーチ画面の全タブで共有する「自分のRiot ID」（2026-10-04）。
 // 以前は各タブが別々に入力欄を持ち、どのタブで入力しても同じ保存場所(coach_riot_id)を上書きしていた。
 // そのため偵察タブで他人のIDを調べると自分のIDが置き換わっていた。
 // ここは画面上部の欄だけが書き換え、各タブでの一時的な書き換えはそのタブの中だけで使う。
-const STORAGE_KEY = 'coach_riot_id';
+const STORAGE_KEY = COACH_RIOT_ID_STORAGE_KEY;
 const LEGACY_KEYS = ['scout_own_riot_id', 'soloq_riot_id'];
-const PRESET_ACCOUNTS: { id: string; label: string }[] = [
-  { id: 'Kazurin#4036', label: 'Kazurin#4036 (ランク＋ノーマル)' },
-  { id: 'Kazu#4036', label: 'Kazu#4036 (ノーマル)' },
-];
 
 interface Ctx {
   riotId: string;
@@ -43,13 +45,30 @@ export function CoachRiotIdProvider({ children }: { children: React.ReactNode })
     setLoaded(true);
   }, []);
 
+  // グローバルヘッダー等の1クリック切替ボタンから届く変更イベントを即時反映
+  useEffect(() => {
+    const onRiotIdChanged = (e: Event) => {
+      const next = String((e as CustomEvent<{ riotId?: string }>).detail?.riotId || '').trim();
+      setRiotIdState((prev) => (prev === next ? prev : next));
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        const next = String(e.newValue || '').trim();
+        setRiotIdState((prev) => (prev === next ? prev : next));
+      }
+    };
+    window.addEventListener(RIOT_ID_CHANGED_EVENT, onRiotIdChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(RIOT_ID_CHANGED_EVENT, onRiotIdChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   const setRiotId = useCallback((v: string) => {
     const value = v.trim();
     setRiotIdState(value);
-    try {
-      if (value) localStorage.setItem(STORAGE_KEY, value);
-      else localStorage.removeItem(STORAGE_KEY);
-    } catch {}
+    broadcastRiotIdChange(value);
   }, []);
 
   return <CoachRiotIdContext.Provider value={{ riotId, setRiotId, loaded }}>{children}</CoachRiotIdContext.Provider>;
@@ -67,6 +86,7 @@ export function CoachRiotIdBar() {
 
   const valid = draft.trim().includes('#');
   const changed = draft.trim() !== riotId;
+  const nextPreset = getNextPresetRiotId(riotId);
 
   // SPEC 53: 初期表示は1行コンパクトバー（未登録時または「変更」クリック時のみ入力欄を展開）
   const showEditor = editing || (loaded && !riotId);
@@ -82,23 +102,14 @@ export function CoachRiotIdBar() {
             <span className="text-[11px] text-amber-400 font-bold">未登録</span>
           )}
           <span className="text-zinc-700">|</span>
-          {PRESET_ACCOUNTS.map((acc) => {
-            const active = riotId.toLowerCase() === acc.id.toLowerCase();
-            return (
-              <button
-                key={acc.id}
-                type="button"
-                onClick={() => { setRiotId(acc.id); setEditing(false); }}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${
-                  active
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
-                    : 'bg-zinc-950/70 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                }`}
-              >
-                {acc.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={() => { setRiotId(nextPreset.id); setEditing(false); }}
+            title={`${nextPreset.label} にワンクリック切替`}
+            className="px-2.5 py-0.5 rounded-md text-[11px] font-bold border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 transition cursor-pointer shrink-0"
+          >
+            ⇄ {nextPreset.id} に切替
+          </button>
         </div>
         <button
           type="button"

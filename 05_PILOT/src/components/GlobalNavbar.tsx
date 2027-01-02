@@ -28,8 +28,16 @@ import {
   UserCheck,
   Sun,
   Moon,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { usePilotProfile } from '@/lib/usePilotProfile';
+import {
+  PRESET_RIOT_ACCOUNTS,
+  COACH_RIOT_ID_STORAGE_KEY,
+  RIOT_ID_CHANGED_EVENT,
+  getNextPresetRiotId,
+  broadcastRiotIdChange,
+} from '@/lib/pilotProfile';
 import { usePilotTheme } from '@/lib/usePilotTheme';
 import KnowledgeIngestModal from './KnowledgeIngestModal';
 import NotificationBell from './NotificationBell';
@@ -91,11 +99,51 @@ export default function GlobalNavbar() {
   // このナビが出る画面は proxy 通過済み（/login・/overlay では非表示）なので、非表示時はfetchを抑止して401ノイズを防ぐ。
   const { profile, loaded: profileLoaded } = usePilotProfile({ enabled: !hideNavbar });
   const { theme, toggleTheme, mounted: themeMounted } = usePilotTheme();
+  const [activeRiotId, setActiveRiotId] = useState<string>(PRESET_RIOT_ACCOUNTS[0].id);
   const riotId = profile.riotId;
   const riotName = riotId ? riotId.split('#')[0] : '';
   const loginStatusTitle = riotId
     ? `プロフィール: ${riotId}（${profile.mainRole}）— クリックで設定`
     : 'Riot ID未設定 — クリックで初期設定を開く';
+  const nextPresetAccount = getNextPresetRiotId(activeRiotId);
+
+  // ヘッダーの1クリック切替ボタンを localStorage / profile / 他画面イベントと同期
+  useEffect(() => {
+    if (hideNavbar) return;
+    try {
+      const saved = (localStorage.getItem(COACH_RIOT_ID_STORAGE_KEY) || '').trim();
+      if (saved.includes('#')) {
+        setActiveRiotId(saved);
+      } else if (profile.riotId && profile.riotId.includes('#')) {
+        setActiveRiotId(profile.riotId);
+      }
+    } catch {}
+  }, [hideNavbar, profile.riotId]);
+
+  useEffect(() => {
+    if (hideNavbar) return;
+    const onRiotIdChanged = (e: Event) => {
+      const next = String((e as CustomEvent<{ riotId?: string }>).detail?.riotId || '').trim();
+      if (next.includes('#')) setActiveRiotId(next);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === COACH_RIOT_ID_STORAGE_KEY && e.newValue?.includes('#')) {
+        setActiveRiotId(e.newValue.trim());
+      }
+    };
+    window.addEventListener(RIOT_ID_CHANGED_EVENT, onRiotIdChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(RIOT_ID_CHANGED_EVENT, onRiotIdChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [hideNavbar]);
+
+  const handleTogglePresetAccount = () => {
+    const next = nextPresetAccount.id;
+    setActiveRiotId(next);
+    broadcastRiotIdChange(next);
+  };
 
   const activeOtherItem = ALL_OTHER_ITEMS.find((it) => isPathActive(pathname, it.href));
   const isAdminPath = ADMIN_OTHER_ITEMS.some((it) => isPathActive(pathname, it.href));
@@ -347,6 +395,17 @@ export default function GlobalNavbar() {
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">取り込む</span>
+            </button>
+            {/* 2アカウント1クリック切替ボタン（Kazurin#4036 ⇄ Kazu#4036） */}
+            <button
+              type="button"
+              onClick={handleTogglePresetAccount}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-amber-500/40 text-amber-300 text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0"
+              title={`現在: ${activeRiotId} — クリックで ${nextPresetAccount.id} に切替`}
+              aria-label={`現在: ${activeRiotId} — クリックで ${nextPresetAccount.id} に切替`}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="max-w-[76px] truncate">{activeRiotId.split('#')[0]}</span>
             </button>
             {/* コンパクトなプロフィールボタン（冗長な「ログイン中」文字を撤去） */}
             <button

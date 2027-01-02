@@ -128,6 +128,7 @@ export default function AnalyzerSearchPanel({ targetTier, onOpenRankGoalSettings
                 誤解を招くのでJP鯖のサンプルだけに絞った。 */}
             {[
               { raw: 'Kazurin#4036', label: 'Kazurin#4036 (JG)' },
+              { raw: 'Kazu#4036', label: 'Kazu#4036 (ノーマル)' },
               { raw: 'yukizo#7867', label: 'yukizo#7867 (SUP)' },
             ].map((p) => (
               <button

@@ -3,6 +3,25 @@
 
 ## 📅 2027-01-02（土）
 
+### 🔁 【05_PILOT UI改善】2アカウント（`Kazurin#4036` ⇄ `Kazu#4036`）を全画面1クリック切替に統一
+
+- **背景**: ユーザーから「パイロットのユーザーID2つ切り替え不要にしたい。合算というよりかはボタン1つで切り替えにしてほしい」との要望を受け、入力し直しや画面ごとのズレを無くし、どの画面にいても1タップで往復切替できる構成へ改修した。
+- **変更ファイル（明示7ファイル）**:
+  - [`05_PILOT/src/lib/pilotProfile.ts`](file:///d:/my_work/05_PILOT/src/lib/pilotProfile.ts): `PRESET_RIOT_ACCOUNTS` / `RIOT_ID_CHANGED_EVENT` / `COACH_RIOT_ID_STORAGE_KEY` / `getNextPresetRiotId` / `togglePresetRiotId` / `broadcastRiotIdChange` を追加。
+  - [`05_PILOT/src/components/GlobalNavbar.tsx`](file:///d:/my_work/05_PILOT/src/components/GlobalNavbar.tsx): ヘッダー右端に **`⇄ Kazurin` / `⇄ Kazu`** の1クリック切替ボタンを追加（`localStorage`・`profile`・カスタムイベント・`storage` イベントと即時同期）。
+  - [`05_PILOT/src/app/coach/riotIdContext.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/riotIdContext.tsx): 2ボタン並びを **`⇄ {次のID} に切替` の1ボタン** へ整理し、ヘッダー切替と即時連動。
+  - [`05_PILOT/src/app/coach/_analyzer/AnalyzerSearchPanel.tsx`](file:///d:/my_work/05_PILOT/src/app/coach/_analyzer/AnalyzerSearchPanel.tsx): 候補に `Kazu#4036 (ノーマル)` を追加。
+  - [`05_PILOT/src/app/pregame/_pregame/PregameBriefClient.tsx`](file:///d:/my_work/05_PILOT/src/app/pregame/_pregame/PregameBriefClient.tsx): `RIOT_ID_CHANGED_EVENT` / `storage` 購読を追加して1クリック切替に即時追従。
+  - [`05_PILOT/src/lib/__tests__/pilotProfile.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/pilotProfile.test.ts): プリセット往復切替（小文字・空文字・別ID含む）の単体テストを追加。
+  - [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **検証結果（全緑）**:
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **453 / 453 パス（fail 0）** / `npm run build` **30 / 30 ページ成功（Zero Egress 0MB）**。
+- **再利用可能な3行ナレッジ**:
+  1. 同一タブ内の複数コンポーネント間で `localStorage` を同期したい場合、ネイティブの `storage` イベントは発火しないため、`CustomEvent`（`broadcastRiotIdChange`）と併用すると全画面が即座に揃う。
+  2. 2アカウントを日常的に行き来する場合は、ヘッダー固定位置に「押すたび交互切替」の1ボタンだけ置くと、合算によるデータ混在を避けつつ入力・視線移動を最小化できる。
+  3. コーチの `/coach` の `PostGameTab` は `key={activeRiotId}` を持っているため、ID切替時に前アカウントの表示残留が構造的に起きない。
+- `[要検証]`: デプロイ後に PC / スマホ両方でヘッダーの切替ボタンを押し、`/coach`（試合後・成績の分析）と `/pregame` が即座に切り替わり、1段レイアウトが崩れないか実機確認する。
+
 ### 📬 【DMダイジェスト品質改善】要約の3重オウム返し・同一動画重複を解消し「核心＋具体ポイント」構成へ刷新
 
 - **背景**: ユーザーから「DMに届く記事の要約の質が悪くて同じことの繰り返し」「もっと要約だけで為になる動画だと分かるようにしてほしい」とのフィードバックを受け、直近5日分の `daily_digests` 実データと生成・配信コードを点検した。

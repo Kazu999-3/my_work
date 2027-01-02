@@ -37,7 +37,11 @@ import {
   type NextMatchRule,
 } from '@/lib/nextMatchRule';
 import { usePilotProfile } from '@/lib/usePilotProfile';
-import { normalizeRiotIdString } from '@/lib/pilotProfile';
+import {
+  COACH_RIOT_ID_STORAGE_KEY,
+  RIOT_ID_CHANGED_EVENT,
+  normalizeRiotIdString,
+} from '@/lib/pilotProfile';
 import { loadActiveMatchup, saveActiveMatchup } from '@/lib/activeMatchup';
 import {
   resolveChampionDetail,
@@ -205,6 +209,30 @@ export default function PregameBriefClient() {
     }
     setRiotIdLoaded(true);
   }, [profile.riotId, profile.subRiotIds]);
+
+  // グローバルヘッダー等の1クリック切替イベントに即時追従
+  useEffect(() => {
+    const onRiotIdChanged = (e: Event) => {
+      const next = normalizeRiotIdString((e as CustomEvent<{ riotId?: string }>).detail?.riotId);
+      if (!next) return;
+      setRiotId(next);
+      setRiotIdDraft(next);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === COACH_RIOT_ID_STORAGE_KEY) {
+        const next = normalizeRiotIdString(e.newValue);
+        if (!next) return;
+        setRiotId(next);
+        setRiotIdDraft(next);
+      }
+    };
+    window.addEventListener(RIOT_ID_CHANGED_EVENT, onRiotIdChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(RIOT_ID_CHANGED_EVENT, onRiotIdChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   const scanRiotIds = useMemo(
     () => buildScanRiotIds(riotId, subRiotIds),

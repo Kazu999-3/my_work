@@ -20,6 +20,43 @@ export const DEFAULT_PILOT_PROFILE: PilotProfile = {
   onboardedAt: null,
 };
 
+export const PRESET_RIOT_ACCOUNTS = [
+  { id: 'Kazurin#4036', shortLabel: 'Kazurin', label: 'Kazurin#4036 (ランク＋ノーマル)' },
+  { id: 'Kazu#4036', shortLabel: 'Kazu', label: 'Kazu#4036 (ノーマル)' },
+] as const;
+
+export const RIOT_ID_CHANGED_EVENT = 'pilot-riot-id-changed';
+export const COACH_RIOT_ID_STORAGE_KEY = 'coach_riot_id';
+
+/**
+ * 現在の Riot ID から、1クリックで切り替える次のプリセットアカウントを返す。
+ * Kazurin#4036 なら Kazu#4036、それ以外（Kazu#4036 / 未設定 / 別ID）なら Kazurin#4036 を返す。
+ */
+export function getNextPresetRiotId(currentId: string | null | undefined) {
+  const normalized = String(currentId || '').trim().toLowerCase();
+  if (normalized === PRESET_RIOT_ACCOUNTS[0].id.toLowerCase()) {
+    return PRESET_RIOT_ACCOUNTS[1];
+  }
+  return PRESET_RIOT_ACCOUNTS[0];
+}
+
+export function togglePresetRiotId(currentId: string | null | undefined): string {
+  return getNextPresetRiotId(currentId).id;
+}
+
+/**
+ * Riot ID の変更を localStorage と同一タブ内の全画面（カスタムイベント）へ即時通知する。
+ */
+export function broadcastRiotIdChange(nextId: string): void {
+  if (typeof window === 'undefined') return;
+  const value = String(nextId || '').trim();
+  try {
+    if (value) window.localStorage.setItem(COACH_RIOT_ID_STORAGE_KEY, value);
+    else window.localStorage.removeItem(COACH_RIOT_ID_STORAGE_KEY);
+  } catch {}
+  window.dispatchEvent(new CustomEvent(RIOT_ID_CHANGED_EVENT, { detail: { riotId: value } }));
+}
+
 export function normalizeRiotIdString(raw: unknown): string {
   const trimmed = String(raw || '').trim();
   const hashIdx = trimmed.indexOf('#');

@@ -2,9 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_PILOT_PROFILE,
+  PRESET_RIOT_ACCOUNTS,
+  getNextPresetRiotId,
   normalizePilotMainRole,
   normalizePilotProfile,
   normalizeRiotIdString,
+  togglePresetRiotId,
 } from '../pilotProfile';
 
 describe('pilotProfile', () => {
@@ -40,5 +43,15 @@ describe('pilotProfile', () => {
       onboardedAt: '2026-12-12T10:00:00Z',
     });
     assert.deepEqual(normalizePilotProfile(null), DEFAULT_PILOT_PROFILE);
+  });
+
+  it('togglePresetRiotId / getNextPresetRiotId で2アカウントを確実に往復切替する', () => {
+    assert.equal(PRESET_RIOT_ACCOUNTS.length, 2);
+    assert.equal(togglePresetRiotId('Kazurin#4036'), 'Kazu#4036');
+    assert.equal(togglePresetRiotId('  kazurin#4036  '), 'Kazu#4036');
+    assert.equal(togglePresetRiotId('Kazu#4036'), 'Kazurin#4036');
+    assert.equal(togglePresetRiotId(''), 'Kazurin#4036');
+    assert.equal(togglePresetRiotId('Other#JP1'), 'Kazurin#4036');
+    assert.equal(getNextPresetRiotId('Kazurin#4036').shortLabel, 'Kazu');
   });
 });
