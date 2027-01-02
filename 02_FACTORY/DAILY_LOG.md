@@ -3,6 +3,26 @@
 
 ## 📅 2027-01-02（土）
 
+### 🛡️ 【04_PORTAL】オフレーン除外による本人NG貫通バグ修正（案1：本人NG絶対保護＋段階緩和）＆ ごりさんNG整合統一
+
+- **背景**: 中初級ベース合同卓で上位帯にオフレーン除外（`forceOffroleForLowerBand`）がかかる際、`ng1`/`ng2` の2枠へ上書きマージしていたため、たみやさん（除外2＋本人NG2）やエマさん（除外1＋本人NG2）で本人NGが押し出されて貫通するバグがあった。また、ごりさんの `ng_roles`（`["JG","SUP"]`）と `ng_lane_1`/`ng_lane_2`（`SUP` のみ）が乖離していたため最新側へ統一した。
+- **変更ファイル（明示5ファイル）**:
+  - [`04_PORTAL/src/lib/balancer.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer.ts): `Player.offroleExcluded` を新設し、`greedyAssign` と `evaluateTeamPermutations` で本人NG（`ng1`/`ng2`）と分離。4段階カスケード（`strict` → `relax_secondary` → `relax_all` → 最終フォールバック `allowNg`）により本人NGを絶対保護しつつオフレーン除外を第2希望側から段階緩和する仕様へ改修。
+  - [`04_PORTAL/src/app/api/balancer/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/balancer/route.ts): `ng1`/`ng2` への上書きマージを廃止し、オフレーン除外は `offroleExcluded` へ分離して渡すよう修正。
+  - [`04_PORTAL/src/app/ktm-admin/_admin/useAdminRoster.ts`](file:///d:/my_work/04_PORTAL/src/app/ktm-admin/_admin/useAdminRoster.ts): 管理画面での `ng_lane_1`/`ng_lane_2` 更新時に `role_preferences.ng_roles` も同時更新するよう同期追加。
+  - [`04_PORTAL/src/lib/__tests__/balancer.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/balancer.test.ts): 本人NG2枠＋オフレーン除外2枠の厳守テストと、固定枠競合時の段階緩和（第2希望のみ緩和）テストを2件追加。
+  - [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **DB実データ整合（ごりさん）**: マイページ保存時は `ng_roles` と `ng_lane_1/2` を同時更新するため、後から管理/バランサー表で `ng_lane_2` が消された状態（`ng_lane_1='SUP'`, `ng_lane_2=null`）が最新。`role_preferences.ng_roles` を `["SUP"]` に統一済み。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` **0エラー** / `npm test` **293 pass / 0 fail** / `npm run build` **59/59 成功**。
+- **再利用可能な3行ナレッジ**:
+  1. 本人のNG制約（`ng1`/`ng2`）と一時的なルール制約（`offroleExcluded`）は同じフィールドへ混ぜず分離することで、枠数上限による押し出し貫通と緩和優先順位の制御を両立できる。
+  2. 管理画面とマイページで同じ設定を別カラム（`ng_lane_1/2` と `role_preferences.ng_roles`）に持つ場合は、両方の保存経路で同期更新しないと後から片方だけ取り残される。
+  3. 複数パス緩和（`strict` → `relax_secondary` → `relax_all`）とソフトペナルティを組み合わせると、緩和不要な分割が存在する限り制約を壊さず、詰まった時だけ安全に第2希望から緩められる。
+- `[要検証]`: デプロイ後のバランサー実行で、たみやさん・エマさんの本人NGが貫通しないこと。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### ⚖️ 【04_PORTAL / ktm_bot】合同1卓を「人数比に関わらず中初級ベース（`COMBINED_LOWER`）優先」へ変更
 
 - **背景**: 2027-01-02 土曜カスタムの参加者構成（上位6名・中初級5名）において、従来の「人数が多い帯をベース」では上位ベースが選ばれて低レート・初参加者がベンチへ回る逆転が起きていたため、合同1卓時は人数比に関わらず **常に中初級ベース（`COMBINED_LOWER`）を自動優先** するよう統一した。

@@ -22,6 +22,8 @@ export interface Player {
   pref2: string;
   ng1: string;
   ng2: string;
+  /** 中初級ベース合同卓での上位帯オフレーン除外（本人NGと分離し、必要時は第2希望側から段階緩和） */
+  offroleExcluded?: Role[];
   pity: number;
   off_role_pity: number;
   weight: number;
@@ -281,7 +283,8 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
     for (const i of priorityOrder) {
       if (assigned[i] !== -1) continue;
       const ri = ROLES.indexOf(team[i].pref1 as Role);
-      if (ri !== -1 && !roleUsed[ri] && ROLES[ri] !== team[i].ng1 && ROLES[ri] !== team[i].ng2) {
+      const isOffExcluded = ri !== -1 && (team[i].offroleExcluded?.includes(ROLES[ri]) ?? false);
+      if (ri !== -1 && !roleUsed[ri] && ROLES[ri] !== team[i].ng1 && ROLES[ri] !== team[i].ng2 && !isOffExcluded) {
         assigned[i] = ri; roleUsed[ri] = true;
       }
     }
@@ -289,11 +292,22 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
     for (const i of priorityOrder) {
       if (assigned[i] !== -1) continue;
       const ri = ROLES.indexOf(team[i].pref2 as Role);
-      if (ri !== -1 && !roleUsed[ri] && ROLES[ri] !== team[i].ng1 && ROLES[ri] !== team[i].ng2) {
+      const isOffExcluded = ri !== -1 && (team[i].offroleExcluded?.includes(ROLES[ri]) ?? false);
+      if (ri !== -1 && !roleUsed[ri] && ROLES[ri] !== team[i].ng1 && ROLES[ri] !== team[i].ng2 && !isOffExcluded) {
         assigned[i] = ri; roleUsed[ri] = true;
       }
     }
-    // 4. NG以外の空きロール
+    // 4a. 本人NGでもオフレーン除外でもない空きロール
+    for (let i = 0; i < 5; i++) {
+      if (assigned[i] !== -1) continue;
+      for (let r = 0; r < 5; r++) {
+        const isOffExcluded = team[i].offroleExcluded?.includes(ROLES[r]) ?? false;
+        if (!roleUsed[r] && ROLES[r] !== team[i].ng1 && ROLES[r] !== team[i].ng2 && !isOffExcluded) {
+          assigned[i] = r; roleUsed[r] = true; break;
+        }
+      }
+    }
+    // 4b. 本人NGではない空きロール（オフレーン除外のみ緩和）
     for (let i = 0; i < 5; i++) {
       if (assigned[i] !== -1) continue;
       for (let r = 0; r < 5; r++) {
@@ -380,8 +394,12 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
   const evaluateTeamPermutations = (team: Player[]): TeamAssignmentEval[] => {
     const results: TeamAssignmentEval[] = [];
 
-    const evaluatePerm = (p: number[], allowNg: boolean) => {
-      // 1. 固定枠チェック
+    const evaluatePerm = (
+      p: number[],
+      offroleMode: 'strict' | 'relax_secondary' | 'relax_all',
+      allowNg: boolean
+    ) => {
+      // 1. 固定枠・本人NG・オフレーン除外チェック
       for (let i = 0; i < 5; i++) {
         const role = ROLES[p[i]];
         if (team[i].isFixed && team[i].fixedRole && team[i].fixedRole !== role) {
@@ -389,6 +407,15 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
         }
         if (!allowNg && (role === team[i].ng1 || role === team[i].ng2)) {
           return null;
+        }
+        const offEx = team[i].offroleExcluded;
+        if (offEx && offEx.length > 0) {
+          if (offroleMode === 'strict' && offEx.includes(role)) {
+            return null;
+          }
+          if (offroleMode === 'relax_secondary' && offEx[0] === role) {
+            return null;
+          }
         }
       }
 
@@ -485,6 +512,10 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
           }
         }
 
+        if (player.offroleExcluded?.includes(role)) {
+          rolePenalty += player.offroleExcluded[0] === role ? 200000 : 80000;
+        }
+
         internalRolePenalty += rolePenalty;
       }
 
@@ -510,16 +541,32 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
       };
     };
 
-    // 1st pass: NGロール除外
+    // 1st pass: 本人NG＋オフレーン除外を全厳守
     for (const p of perms) {
-      const res = evaluatePerm(p, false);
+      const res = evaluatePerm(p, 'strict', false);
       if (res) results.push(res);
     }
 
-    // 2nd pass: もしNG除外で解が0件の場合はNG許可でフォールバック
+    // 2nd pass: 解が0件なら本人NG厳守のまま第2希望除外のみ緩和
     if (results.length === 0) {
       for (const p of perms) {
-        const res = evaluatePerm(p, true);
+        const res = evaluatePerm(p, 'relax_secondary', false);
+        if (res) results.push(res);
+      }
+    }
+
+    // 3rd pass: 解が0件なら本人NG厳守のままオフレーン除外を全緩和
+    if (results.length === 0) {
+      for (const p of perms) {
+        const res = evaluatePerm(p, 'relax_all', false);
+        if (res) results.push(res);
+      }
+    }
+
+    // 4th pass: 本人NG同士の競合時のみ最終フォールバック
+    if (results.length === 0) {
+      for (const p of perms) {
+        const res = evaluatePerm(p, 'relax_all', true);
         if (res) results.push(res);
       }
     }

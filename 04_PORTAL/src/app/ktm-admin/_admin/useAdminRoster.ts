@@ -206,14 +206,31 @@ export function useAdminRoster(enabled: boolean, setMessage: (m: AdminMessage) =
     if (field === "primary_role") return { ...p, role_preferences: { ...p.role_preferences, primary: value } };
     if (field === "secondary_role") return { ...p, role_preferences: { ...p.role_preferences, secondary: value } };
     if (field === "ng_lane_1") {
-      // ng_lane_1 を正として更新し、role_preferences.ignore_role にも同期する
+      // ng_lane_1 を正として更新し、role_preferences.ignore_role と ng_roles にも同期する
+      const nextNg1 = value === "-" ? null : value;
+      const nextNg2 = p.ng_lane_2 && p.ng_lane_2 !== "-" ? p.ng_lane_2 : null;
       return {
         ...p,
-        ng_lane_1: value === "-" ? null : value,
-        role_preferences: { ...p.role_preferences, ignore_role: value === "-" ? "-" : value }
+        ng_lane_1: nextNg1,
+        role_preferences: {
+          ...p.role_preferences,
+          ignore_role: value === "-" ? "-" : value,
+          ng_roles: [nextNg1, nextNg2].filter(Boolean),
+        }
       };
     }
-    if (field === "ng_lane_2") return { ...p, ng_lane_2: value === "-" ? null : value };
+    if (field === "ng_lane_2") {
+      const nextNg1 = p.ng_lane_1 && p.ng_lane_1 !== "-" ? p.ng_lane_1 : null;
+      const nextNg2 = value === "-" ? null : value;
+      return {
+        ...p,
+        ng_lane_2: nextNg2,
+        role_preferences: {
+          ...p.role_preferences,
+          ng_roles: [nextNg1, nextNg2].filter(Boolean),
+        }
+      };
+    }
     if (field === "notes") return { ...p, metadata: { ...p.metadata, notes: value } };
     return { ...p, [field]: value };
   };

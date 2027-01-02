@@ -178,6 +178,8 @@ export async function POST(request: Request) {
       let ng2 = roleMap[rawNg2] || rawNg2;
 
       // SPEC 10: 上位帯プレイヤーが下位帯にサポート参加する場合はオフレーン制限を自動適用
+      // 本人NG（ng1/ng2）とは分離し、offroleExcluded として渡すことで本人NGの押し出し貫通を防ぐ
+      let offroleExcluded: Role[] | undefined;
       if (input.forceOffroleForLowerBand) {
         const excluded = getDownwardExcludedRoles({
           mmr: dbPlayer.mmr,
@@ -187,13 +189,11 @@ export async function POST(request: Request) {
           mmr_adc: dbPlayer.mmr_adc,
           mmr_sup: dbPlayer.mmr_sup,
           role_preferences: { primary: pref1, secondary: pref2 },
-        });
+        }) as Role[];
         if (excluded.length > 0) {
-          const mergedNg = Array.from(new Set([...excluded, ng1, ng2].filter(Boolean)));
-          ng1 = (mergedNg[0] as any) || '';
-          ng2 = (mergedNg[1] as any) || '';
-          if (excluded.includes(String(pref1))) pref1 = 'ALL';
-          if (excluded.includes(String(pref2))) pref2 = 'ALL';
+          offroleExcluded = excluded;
+          if (excluded.includes(pref1 as Role)) pref1 = 'ALL';
+          if (excluded.includes(pref2 as Role)) pref2 = 'ALL';
         }
       }
 
@@ -211,6 +211,7 @@ export async function POST(request: Request) {
         pref2,
         ng1,
         ng2,
+        ...(offroleExcluded ? { offroleExcluded } : {}),
         pity: dbPlayer.pity || 0,
         spectator_pity: dbPlayer.spectator_pity || 0,
         off_role_pity: dbPlayer.off_role_pity || 0,

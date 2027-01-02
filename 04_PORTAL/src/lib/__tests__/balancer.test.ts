@@ -475,3 +475,78 @@ test('初参戦者（games=0）およびライト層は最優先で希望レー�
     `ライト層は第1希望(MID)または第2希望(SUP)に配属されること (実際: ${lightAssigned.currentRole})`
   );
 });
+
+test('offroleExcluded + 本人NG2枠（案1）: オフレーン除外で本人NGが押し出されず両方厳守されること', () => {
+  // たみや相当: 完全オフレーン ['MID','JG'] + 本人NG SUP/TOP -> ADC のみ可
+  const tamiya = makePlayer('Tamiya', 'ALL', '-', 1480, {
+    ng1: 'SUP',
+    ng2: 'TOP',
+    offroleExcluded: ['MID', 'JG'],
+  });
+  // エマ相当: オフレーン ['MID'] + 本人NG SUP/JG -> TOP/ADC 可
+  const ema = makePlayer('Ema', 'ALL', '-', 1460, {
+    ng1: 'SUP',
+    ng2: 'JG',
+    offroleExcluded: ['MID'],
+  });
+  const players: Player[] = [
+    tamiya,
+    ema,
+    makePlayer('TOP1', 'TOP', 'JG', 1350),
+    makePlayer('TOP2', 'TOP', 'ADC', 1350),
+    makePlayer('JG1', 'JG', 'TOP', 1350),
+    makePlayer('JG2', 'JG', 'SUP', 1350),
+    makePlayer('MID1', 'MID', 'SUP', 1350),
+    makePlayer('MID2', 'MID', 'TOP', 1350),
+    makePlayer('ADC2', 'ADC', 'SUP', 1350),
+    makePlayer('SUP1', 'SUP', 'MID', 1350),
+  ];
+
+  for (let i = 0; i < 5; i++) {
+    const res = coreBalanceTeams(players, emptyCtx());
+    const all = [...res.teamBlue, ...res.teamRed];
+    const t = all.find((p) => p.name === 'Tamiya')!;
+    const e = all.find((p) => p.name === 'Ema')!;
+    assert.equal(t.currentRole, 'ADC', `Tamiyaは本人NG(SUP/TOP)もオフレーン除外(MID/JG)も貫通しない: ${t.currentRole}`);
+    assert.ok(!['SUP', 'JG', 'MID'].includes(e.currentRole), `Emaは本人NG(SUP/JG)もオフレーン除外(MID)も貫通しない: ${e.currentRole}`);
+  }
+});
+
+test('offroleExcluded 段階緩和（案1）: 残り枠が固定枠で埋まっても本人NGと第1希望除外は守り、第2希望除外から緩和すること', () => {
+  // たみや相当: 本人NG SUP/TOP + offroleExcluded ['MID', 'JG'] -> 唯一残る ADC を固定枠ADCと同チームにすると、第2希望JGへ緩和される
+  const tamiya = makePlayer('Tamiya', 'ALL', '-', 1480, {
+    ng1: 'SUP',
+    ng2: 'TOP',
+    offroleExcluded: ['MID', 'JG'],
+  });
+  const fixedAdc = makePlayer('FixedADC', 'ADC', '-', 1250, {
+    isFixed: true,
+    fixedRole: 'ADC',
+  });
+  const players: Player[] = [
+    tamiya,
+    fixedAdc,
+    makePlayer('TOP1', 'TOP', '-', 1350),
+    makePlayer('TOP2', 'TOP', '-', 1350),
+    makePlayer('JG1', 'JG', 'MID', 1350),
+    makePlayer('MID1', 'MID', 'JG', 1350),
+    makePlayer('MID2', 'MID', 'ADC', 1350),
+    makePlayer('ADC2', 'ADC', 'SUP', 1350),
+    makePlayer('SUP1', 'SUP', '-', 1350),
+    makePlayer('SUP2', 'SUP', '-', 1350),
+  ];
+
+  const ctx: BalanceContext = {
+    ...emptyCtx(),
+    requiredPairs: [['Tamiya', 'FixedADC']],
+  };
+
+  for (let i = 0; i < 5; i++) {
+    const res = coreBalanceTeams(players, ctx);
+    const all = [...res.teamBlue, ...res.teamRed];
+    const t = all.find((p) => p.name === 'Tamiya')!;
+    assert.ok(!['SUP', 'TOP'].includes(t.currentRole), `本人NG(SUP/TOP)は絶対貫通しない: ${t.currentRole}`);
+    assert.notEqual(t.currentRole, 'MID', `第1希望除外(MID)は守られる: ${t.currentRole}`);
+    assert.equal(t.currentRole, 'JG', `第2希望除外(JG)のみ緩和される: ${t.currentRole}`);
+  }
+});
