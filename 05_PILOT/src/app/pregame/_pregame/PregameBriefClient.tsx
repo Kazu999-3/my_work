@@ -660,7 +660,7 @@ export default function PregameBriefClient() {
             <button
               onClick={() => runLiveMatchScan()}
               disabled={autoDetecting}
-              className="px-3 py-1.5 rounded-xl bg-amber-950/350 hover:bg-amber-400 text-zinc-950 text-xs font-black transition flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-black transition flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-60"
               title="ライブゲームを再検出"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${autoDetecting ? 'animate-spin' : ''}`} />
@@ -791,6 +791,9 @@ export default function PregameBriefClient() {
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
+          <details>
+            <summary className="cursor-pointer text-[11px] font-bold text-zinc-400 select-none">使い方・表示の説明を開く</summary>
+            <div className="space-y-1.5 pt-1.5">
           {riotIdLoaded && scanRiotIds.length > 0 && (
             <p className="text-[11px] text-zinc-400">
               入力は不要です。登録済みの Riot ID（{scanRiotIds.length}件）から進行中の試合を自動で見つけます（直したい時だけ右上の「手動設定」）。
@@ -805,6 +808,8 @@ export default function PregameBriefClient() {
                 : '※ 手動で選んだ対面を表示中です（この端末に保存済みで、次回も表示されます）。自動検出で試合が見つかると、その対面に置き換わります。'}
             </p>
           )}
+            </div>
+          </details>
         </section>
 
         <PageGuide

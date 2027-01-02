@@ -505,7 +505,7 @@ export default function GlobalNavbar() {
       {/* 📱 スマホ下部固定ボトムナビ（日常4画面 ＋ その他） */}
       <nav
         aria-label="下部固定ナビゲーション"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-2xl"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-950 border-t border-zinc-800/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-2xl"
       >
         {CORE_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -542,8 +542,13 @@ export default function GlobalNavbar() {
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Menu className="w-4 h-4" />
-          <span className="max-w-full truncate">{activeOtherItem ? activeOtherItem.shortName : 'その他'}</span>
+          <span className="relative">
+            <Menu className="w-4 h-4" />
+            {activeOtherItem && (
+              <span aria-hidden="true" className="absolute -top-1 -right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            )}
+          </span>
+          <span className="max-w-full truncate">その他</span>
         </button>
       </nav>
 

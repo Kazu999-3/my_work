@@ -146,11 +146,12 @@ html:not(.dark):not([data-overlay-page="true"]) {
   --color-stone-900: #ffffff;
   --color-stone-800: #e2e8f0;
   --color-stone-700: #cbd5e1;
+  --color-stone-600: #94a3b8;
   --color-stone-500: #64748b;
   --color-stone-400: #475569;
   --color-stone-300: #334155;
   --color-stone-200: #1e293b;
-  --color-stone-100: #e2e8f0;
+  --color-stone-100: #0f172a;
 
   /* アクセント・バッジ系を白背景でくっきり映える淡背景×濃文字へ補正 */
   --color-amber-950: #fef3c7;
@@ -339,6 +340,21 @@ html:not(.dark):not([data-overlay-page="true"]) :is(
   .bg-sky-500, .bg-sky-600,
   .bg-cyan-600, .bg-purple-600
 ) :is(.text-white, .text-zinc-950, .text-black, svg) {
+  color: #ffffff;
+}
+
+/* 同一要素に濃色背景＋text-zinc-950/text-blackが付くボタン（無効時含む）も白文字を維持 */
+html:not(.dark):not([data-overlay-page="true"]) :is(
+  .bg-amber-500, .bg-amber-600, .bg-amber-700,
+  .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
+  .bg-rose-500, .bg-rose-600, .bg-rose-700,
+  .bg-red-500, .bg-red-600, .bg-red-700,
+  .bg-blue-500, .bg-blue-600, .bg-blue-700,
+  .bg-indigo-500, .bg-indigo-600, .bg-indigo-700,
+  .bg-teal-500, .bg-teal-600, .bg-teal-700,
+  .bg-sky-500, .bg-sky-600,
+  .bg-cyan-600, .bg-purple-600
+):is(.text-zinc-950, .text-black) {
   color: #ffffff;
 }
 
