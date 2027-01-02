@@ -359,7 +359,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
           {/* SPEC 68 #191: total は表示上限適用前の絞り込み該当数なので「表示中」に使わない。
               実際に描画しているカード数（displayedCount）を表示中とし、該当・全体は別に明示する */}
           <span className="text-zinc-400 text-xs">
-            表示中: <b className="text-amber-300 font-mono">{displayedCount}</b>件
+            表示中: <b className="text-amber-300 font-mono">{fmtCount(displayedCount)}</b>件
             （絞り込み該当: <span className="font-mono">{fmtCount(total)}</span>件 / 全体: <span className="font-mono">{fmtCount(totalAll)}</span>件
             {displayedCount < total ? '・表示上限のため一部のみ表示' : ''}）
           </span>
