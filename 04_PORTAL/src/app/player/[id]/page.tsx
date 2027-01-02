@@ -1562,7 +1562,7 @@ export default function PlayerMyPage() {
                       <div className="bg-background/80 border border-border/80 rounded-2xl p-4 flex flex-col justify-between">
                         <div>
                           <span className="text-xs font-bold text-muted-strong uppercase tracking-wider">推定MMR（実力値）</span>
-                          <span className="block text-[11px] text-muted font-medium">1450基準のカスタム指標</span>
+                          <span className="block text-[11px] text-muted font-medium">帯分けは最高レーンMMR 1450基準</span>
                         </div>
                         <div className="my-2">
                           <span className="text-3xl sm:text-4xl font-black text-primary-700">

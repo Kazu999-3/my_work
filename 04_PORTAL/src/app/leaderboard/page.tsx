@@ -204,7 +204,7 @@ function LeaderboardContent() {
                 レーン別MMR順位（TOP/JG/MID/ADC/SUP）・メンバー名簿・デュオ相性・メタ統計（採用率/勝率の高いチャンピオン集計）・レーン別勝率
                 <span className="ml-2">
                   <Link href="/guide#portal-mmr" className="text-primary-700 hover:underline font-bold">
-                    📖 推定MMRランクの見方・帯基準(1450)ガイド
+                    📖 推定MMRランクの見方・帯基準(最高レーン1450)ガイド
                   </Link>
                 </span>
               </p>

@@ -6,7 +6,7 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { Spinner } from "../../components/Feedback";
 import dynamic from "next/dynamic";
 import { diagnoseMmrGaps } from "../../lib/balancer/diagnosis";
-import { buildTierBandLobbies, getPlayerTierBand } from "../../lib/balancer/tierBand";
+import { buildTierBandLobbies, getPlayerBandMmr, getPlayerTierBand } from "../../lib/balancer/tierBand";
 import { sortPlayers, filterPlayers } from "../../lib/balancer/playerList";
 import { buildFestivalResult } from "../../lib/balancer/teams";
 import { useBalancerAdminStats } from "./_parts/useBalancerAdminStats";
@@ -71,7 +71,7 @@ function buildParticipantPayloads({
     // 2026-12-24 統一仕様: フラグに関係なく上位帯全員を中初級帯の補充候補とし、オフレーン制限を維持
     const forceOffroleForLowerBand =
       selectedBand === 'LOWER' &&
-      getPlayerTierBand(p.mmr) === 'UPPER';
+      getPlayerTierBand(getPlayerBandMmr(p)) === 'UPPER';
 
     return {
       name: p.name,
@@ -176,7 +176,7 @@ export default function BalancerPage() {
     [players, handicapIds]
   );
 
-  // 帯分けロビー編成: 代表MMR 1450基準の2帯（10〜19名時は案A＋厳格保護を自動推奨）
+  // 帯分けロビー編成: 最高レーンMMR 1450基準の2帯（10〜19名時は案A＋厳格保護を自動推奨）
   const [selectedTable, setSelectedTable] = useState<TableSplit | null>(null);
   const [manualFlatOverride, setManualFlatOverride] = useState(false);
   const tableSplit = useMemo(() => buildTierBandLobbies(players), [players]);

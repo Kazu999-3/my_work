@@ -102,7 +102,7 @@ export default async function HomePage() {
               </div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">
-              <div className="text-xs font-bold text-muted-strong">帯分け（MMR 1450基準）</div>
+              <div className="text-xs font-bold text-muted-strong">帯分け（最高レーンMMR 1450基準）</div>
               <div className="text-sm font-black text-foreground mt-0.5 whitespace-nowrap">上位帯 / 中初級帯</div>
             </div>
             <div className="p-3 rounded-2xl bg-surface-subtle border border-border">

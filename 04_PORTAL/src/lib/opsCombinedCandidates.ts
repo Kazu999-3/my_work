@@ -5,10 +5,26 @@ export interface CandidatePlayerRow {
   discord_id?: string | null;
   name: string;
   mmr?: number | null;
+  mmr_top?: number | null;
+  mmr_jg?: number | null;
+  mmr_mid?: number | null;
+  mmr_adc?: number | null;
+  mmr_sup?: number | null;
   role_preferences?: any;
   allow_lower_support?: boolean | null;
   is_active?: boolean | null;
   metadata?: any;
+}
+
+/**
+ * 候補抽出用の帯判定MMR（最高レーンMMR、全レーン未設定時は代表MMR、それも無ければ null）を返す。
+ */
+export function getCandidateBandMmr(p: CandidatePlayerRow): number | null {
+  const laneValues = [p.mmr_top, p.mmr_jg, p.mmr_mid, p.mmr_adc, p.mmr_sup]
+    .map((v) => (v != null ? Number(v) : NaN))
+    .filter((v) => Number.isFinite(v) && v > 0);
+  if (laneValues.length > 0) return Math.max(...laneValues);
+  return p.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : null;
 }
 
 export interface LowerBaseCandidate {
@@ -97,7 +113,7 @@ export function computeLowerBaseCandidates(
   for (const p of players) {
     const uid = p.discord_id ? String(p.discord_id) : null;
     if (!uid || !currentParticipantIds.has(uid)) continue;
-    const mmr = p.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : null;
+    const mmr = getCandidateBandMmr(p);
     if (mmr === null || mmr >= tierBoundaryMmr) continue;
 
     lowParticipantCount += 1;
@@ -120,7 +136,7 @@ export function computeLowerBaseCandidates(
     const uid = p.discord_id ? String(p.discord_id) : null;
     if (uid && currentParticipantIds.has(uid)) continue;
 
-    const mmr = p.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : null;
+    const mmr = getCandidateBandMmr(p);
     if (mmr === null || mmr < tierBoundaryMmr) continue;
 
     // 繰り上げNG除外

@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 
 import {
   buildJoinTierPrefNotice,
+  isLowBandPlayer,
   TIER_PREF_LABELS,
 } from '../src/handlers/buttons/periodicRecruit.js';
+import { getBandMmr } from '../src/utils/ktmRank.js';
+import { determineParticipantAttributes } from '../src/utils/recruitmentLedger.js';
+import { getLineBand } from '../src/utils/recruitmentStatus.js';
 import {
   extractCombinedPromotedTargets,
   buildCombinedPromoteDmContent,
@@ -42,6 +46,15 @@ test('buildJoinTierPrefNotice: 上位帯(1450+)および日曜には出さない
   });
   assert.equal(upperSat, null);
 
+  // 代表MMR<1450でも最高レーンMMR>=1450なら上位帯扱い
+  const highLaneSat = buildJoinTierPrefNotice({
+    dayKey: 'sat',
+    playerRow: { mmr: 1397, mmr_top: 1487, mmr_jg: 1295, tier_promotion_pref: 'fill_only' },
+    msgId: 'msg-103',
+    portalUrl: 'https://portal.example.com',
+  });
+  assert.equal(highLaneSat, null);
+
   const lowSun = buildJoinTierPrefNotice({
     dayKey: 'sun',
     playerRow: { mmr: 1200, tier_promotion_pref: 'fill_only' },
@@ -49,6 +62,38 @@ test('buildJoinTierPrefNotice: 上位帯(1450+)および日曜には出さない
     portalUrl: 'https://portal.example.com',
   });
   assert.equal(lowSun, null);
+});
+
+test('最高レーンMMR基準: getBandMmr・determineParticipantAttributes・isLowBandPlayer・getLineBand が一貫して最高レーンMMRで判定する', () => {
+  const player = {
+    mmr: 1411,
+    mmr_top: 1324,
+    mmr_jg: 1383,
+    mmr_mid: 1233,
+    mmr_adc: 1499,
+    mmr_sup: 1345,
+    role_preferences: { primary: 'ALL' },
+  };
+  assert.equal(getBandMmr(player), 1499);
+  assert.equal(getBandMmr({ mmr: 1420, mmr_top: null }), 1420);
+  assert.equal(getBandMmr(null), null);
+
+  assert.equal(isLowBandPlayer(player), false);
+  assert.equal(isLowBandPlayer({ mmr: 1420, mmr_adc: 1425 }), true);
+
+  // 土曜は最高レーンMMRで lobby='high'・estimatedMmr=1499・ランクアイコン(GOLD I)を決める
+  const satAttrs = determineParticipantAttributes(player, 'full', 'sat');
+  assert.equal(satAttrs.lobby, 'high');
+  assert.equal(satAttrs.estimatedMmr, 1499);
+  assert.equal(satAttrs.rankTier, 'GOLD');
+
+  // 日曜は従来通り代表MMR
+  const sunAttrs = determineParticipantAttributes(player, 'full', 'sun');
+  assert.equal(sunAttrs.lobby, 'low');
+  assert.equal(sunAttrs.estimatedMmr, 1411);
+
+  const pMap = new Map([['u1', player]]);
+  assert.equal(getLineBand('- <@u1> 🟢フル', pMap), 'high');
 });
 
 test('notifyAndLogCombinedPromotions: 合同1卓(上位ベース)確定時に繰り上げ対象者へだけDM送信＆ログ記録し、2回目は冪等スキップする', async () => {

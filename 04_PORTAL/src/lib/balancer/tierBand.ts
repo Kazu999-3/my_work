@@ -1,19 +1,51 @@
 /**
  * 定期カスタムの帯分け・格上繰り上げ・格下サポート編成ロジック（SPEC 10）
  *
- * 確定仕様（2026-12-24 統一）:
- *  - 2帯制: 上位帯 (Portal MMR >= 1450) / 下位帯 (Portal MMR < 1450)
+ * 確定仕様（2026-12-24 統一 / 2027-01-02 最高レーンMMR基準へ変更）:
+ *  - 2帯制: 上位帯 (最高レーンMMR >= 1450) / 下位帯 (最高レーンMMR < 1450)
  *  - 格上許可 (tier_promotion_pref): 'mix_ok' | 'fill_only' (default) | 'never'
- *  - 繰り上げ優先順位: 'mix_ok' 優先、同区分内は MMR 1450 に近い順（MMR降順）
- *  - 格下参加（中初級帯への上位補充）: フラグ設定に関係なく上位帯全員を補充候補とする（MMR昇順・Pity降順）
+ *  - 繰り上げ優先順位: 'mix_ok' 優先、同区分内は 最高レーンMMR 1450 に近い順（MMR降順）
+ *  - 格下参加（中初級帯への上位補充）: フラグ設定に関係なく上位帯全員を補充候補とする（最高レーンMMR昇順・Pity降順）
  *  - 格下参加時オフレーン定義（維持）:
- *      - MMR 1450〜1549: 第1希望（メイン）以外可 (NON_PRIMARY)
- *      - MMR 1550以上 (1450 + 100): 第1・第2希望以外の完全オフレーン限定 (STRICT_OFFROLE)
+ *      - 最高レーンMMR 1450〜1549: 第1希望（メイン）以外可 (NON_PRIMARY)
+ *      - 最高レーンMMR 1550以上 (1450 + 100): 第1・第2希望以外の完全オフレーン限定 (STRICT_OFFROLE)
  */
 
 export const TIER_BAND_THRESHOLD = 1450;
 export const LOWER_SUPPORT_STRICT_OFFSET = 100; // 1450 + 100 = 1550
 export const LOWER_SUPPORT_STRICT_MMR = TIER_BAND_THRESHOLD + LOWER_SUPPORT_STRICT_OFFSET;
+
+export interface BandMmrPlayer {
+  mmr?: number | null;
+  mmr_top?: number | null;
+  mmr_jg?: number | null;
+  mmr_mid?: number | null;
+  mmr_adc?: number | null;
+  mmr_sup?: number | null;
+}
+
+/**
+ * 帯分け判定に使うMMR（最高レーンMMR）を返す。
+ * 各レーンMMR（mmr_top..mmr_sup）の有効値（有限な正の数）が1件以上あればその最大値、
+ * 全レーン未設定時のみ代表MMR（player.mmr）、それも未設定なら 1200 を返す。
+ */
+export function getPlayerBandMmr(player?: BandMmrPlayer | null): number {
+  const laneValues = [
+    player?.mmr_top,
+    player?.mmr_jg,
+    player?.mmr_mid,
+    player?.mmr_adc,
+    player?.mmr_sup,
+  ]
+    .map((v) => (v != null ? Number(v) : NaN))
+    .filter((v) => Number.isFinite(v) && v > 0);
+
+  if (laneValues.length > 0) {
+    return Math.max(...laneValues);
+  }
+  const overall = player?.mmr != null ? Number(player.mmr) : NaN;
+  return Number.isFinite(overall) ? overall : 1200;
+}
 
 export type TierBand = 'UPPER' | 'LOWER';
 export type TierPromotionPref = 'mix_ok' | 'fill_only' | 'never';
@@ -48,8 +80,7 @@ export function getDownwardOffroleRule(mmr?: number | null): DownwardOffroleRule
 /**
  * 上位帯プレイヤーが下位帯へ格下サポート参加する際に除外すべきレーン一覧を返す
  */
-export function getDownwardExcludedRoles(player: {
-  mmr?: number | null;
+export function getDownwardExcludedRoles(player: BandMmrPlayer & {
   role_preferences?: { primary?: string; secondary?: string } | null;
 }): string[] {
   const prefs = player.role_preferences || {};
@@ -60,7 +91,7 @@ export function getDownwardExcludedRoles(player: {
     excluded.push(primary);
   }
 
-  if (getDownwardOffroleRule(player.mmr) === 'STRICT_OFFROLE') {
+  if (getDownwardOffroleRule(getPlayerBandMmr(player)) === 'STRICT_OFFROLE') {
     const secondary = typeof prefs.secondary === 'string' ? prefs.secondary.toUpperCase() : '';
     if (VALID_LANES.has(secondary) && !excluded.includes(secondary)) {
       excluded.push(secondary);
@@ -96,7 +127,7 @@ export interface TierBandSplitResult {
 }
 
 /**
- * 参加中（is_active && !is_spectator_fixed）のプレイヤーを 2帯 (代表MMR 1450基準) に編成する。
+ * 参加中（is_active && !is_spectator_fixed）のプレイヤーを 2帯 (最高レーンMMR 1450基準) に編成する。
  *
  * - 2卓成立可能（重複なしで上位10名+・中初級10名+を組める）な場合は TWO_TABLES。
  * - 10〜19名等で1卓のみの場合は「上位ベース卓」「中初級ベース卓」を互いに潰さず独立評価し、
@@ -107,12 +138,12 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
   if (active.length < 10) return null;
 
   const upperNative = active
-    .filter((p: any) => getPlayerTierBand(p.mmr) === 'UPPER')
-    .sort((a: any, b: any) => (b.mmr || 1200) - (a.mmr || 1200));
+    .filter((p: any) => getPlayerTierBand(getPlayerBandMmr(p)) === 'UPPER')
+    .sort((a: any, b: any) => getPlayerBandMmr(b) - getPlayerBandMmr(a));
 
   const lowerNative = active
-    .filter((p: any) => getPlayerTierBand(p.mmr) === 'LOWER')
-    .sort((a: any, b: any) => (b.mmr || 1200) - (a.mmr || 1200));
+    .filter((p: any) => getPlayerTierBand(getPlayerBandMmr(p)) === 'LOWER')
+    .sort((a: any, b: any) => getPlayerBandMmr(b) - getPlayerBandMmr(a));
 
   const promotableCandidates = lowerNative
     .filter((p: any) => normalizeTierPromotionPref(p.tier_promotion_pref) !== 'never')
@@ -120,7 +151,7 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
       const prefA = normalizeTierPromotionPref(a.tier_promotion_pref) === 'mix_ok' ? 0 : 1;
       const prefB = normalizeTierPromotionPref(b.tier_promotion_pref) === 'mix_ok' ? 0 : 1;
       if (prefA !== prefB) return prefA - prefB;
-      const mmrDiff = (b.mmr || 1200) - (a.mmr || 1200);
+      const mmrDiff = getPlayerBandMmr(b) - getPlayerBandMmr(a);
       if (mmrDiff !== 0) return mmrDiff;
       return (b.pity || 0) - (a.pity || 0);
     });
@@ -131,7 +162,7 @@ export function buildTierBandLobbies(players: any[]): TierBandSplitResult | null
 
   // 上位帯メンバーはサポ許可設定に関係なく中初級ベース卓の補充候補にする（オフレーン制限は維持）
   const supportCandidates = [...upperNative].sort((a: any, b: any) => {
-    const mmrDiff = (a.mmr || 1200) - (b.mmr || 1200);
+    const mmrDiff = getPlayerBandMmr(a) - getPlayerBandMmr(b);
     if (mmrDiff !== 0) return mmrDiff;
     return (b.pity || 0) - (a.pity || 0);
   });

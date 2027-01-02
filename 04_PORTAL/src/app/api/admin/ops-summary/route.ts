@@ -99,7 +99,7 @@ export async function GET(req: Request) {
         .not('job', 'like', 'noop%')
         .order('started_at', { ascending: false })
         .limit(30),
-      supabase.from('ktm_players').select('discord_id, name, mmr, allow_lower_support, highest_rank, role_preferences, created_at, metadata, is_active'),
+      supabase.from('ktm_players').select('discord_id, name, mmr, mmr_top, mmr_jg, mmr_mid, mmr_adc, mmr_sup, allow_lower_support, highest_rank, role_preferences, created_at, metadata, is_active'),
       // 出場記録は1,000件を超えているため分けて読む。出場記録の created_at は記録を作り直すと変わるため、日付は試合側を使う
       fetchAllRows((from, to) =>
         supabase.from('ktm_match_participants').select('player_name, match_id').order('id').range(from, to)

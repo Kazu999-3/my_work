@@ -102,6 +102,29 @@ export function getHighestLaneMmr(player) {
 }
 
 /**
+ * 帯分け・土曜募集カード表示に使うMMR（最高レーンMMR）を取得する。
+ * 各レーンMMR（mmr_top..mmr_sup）の有効値（有限な正の数）が1件以上あればその最大値、
+ * 全レーン未設定時のみ代表MMR（player.mmr）、それも未設定なら null を返す。
+ */
+export function getBandMmr(player) {
+  if (!player) return null;
+  const laneMmrs = [
+    player.mmr_top,
+    player.mmr_jg,
+    player.mmr_mid,
+    player.mmr_adc,
+    player.mmr_sup,
+  ]
+    .map((v) => (v != null ? Number(v) : NaN))
+    .filter((v) => Number.isFinite(v) && v > 0);
+
+  if (laneMmrs.length > 0) {
+    return Math.max(...laneMmrs);
+  }
+  return getRepresentativeMmr(player);
+}
+
+/**
  * プレイヤーの経験度（初参加・ライト・復帰勢・常連）を判定してバッジオブジェクトを返す
  * ポータル（/balancer, /ktm-admin）と同一の判定基準
  * @param {object} p - プレイヤーオブジェクト (total_games, recent_games_30d, days_since_last_match 等)

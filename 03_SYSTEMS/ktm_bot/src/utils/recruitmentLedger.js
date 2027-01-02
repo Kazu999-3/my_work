@@ -6,7 +6,7 @@
  */
 
 import { fetchSupabase, fetchSupabaseAll } from './supabase.js';
-import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge, getPlayerActiveMark } from './ktmRank.js';
+import { getKtmRank, getRepresentativeMmr, getBandMmr, getPlayerExperienceBadge, getPlayerActiveMark } from './ktmRank.js';
 import { RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier } from './recruitmentStatus.js';
 import { formatRankBadge, formatLaneBadges } from './guildEmojis.js';
 
@@ -31,7 +31,8 @@ export function determineParticipantAttributes(playerRow, participationStyle, da
   let secondaryLane = null;
 
   if (playerRow) {
-    const mmr = getRepresentativeMmr(playerRow);
+    // 土曜は帯分け・ランクアイコンとも最高レーンMMR準拠。日曜・都度募集は代表MMR。
+    const mmr = dayKey === 'sat' ? getBandMmr(playerRow) : getRepresentativeMmr(playerRow);
     if (typeof mmr === 'number' && !Number.isNaN(mmr)) {
       estimatedMmr = mmr;
       const tier = getKtmRank(mmr);
@@ -61,7 +62,7 @@ export function determineParticipantAttributes(playerRow, participationStyle, da
   }
 
   // 帯ロビーの決定:
-  // 土曜: 推定MMR 1450以上なら 'high'、1450未満または未設定なら 'low'
+  // 土曜: 最高レーンMMR 1450以上なら 'high'、1450未満または未設定なら 'low'
   // 日曜: 帯分けなし（'low' に統一）
   // 都度募集 (dayKey === 'all' または null): 'all'
   let lobby = 'low';
@@ -176,14 +177,14 @@ export function formatParticipantDisplayLine(participant, playerRow, def, emojiM
   const expBadge = getPlayerExperienceBadge(playerRow);
   const expBadgeStr = expBadge?.tier === 'new' ? ' 🔰' : expBadge?.tier === 'light' ? ' 🌱' : '';
 
-  // ランク表記（土曜のみ）
+  // ランク表記（土曜のみ・最高レーンMMR基準）
   let rankStr = '';
   if (def.showRank) {
     const tierName = participant.rank_tier;
     if (tierName) {
       rankStr = formatRankBadge(tierName, emojiMap);
     } else if (playerRow) {
-      const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
+      const tier = getKtmRank(getBandMmr(playerRow) ?? 1200);
       if (tier?.name) {
         rankStr = formatRankBadge(tier.name, emojiMap);
       }
@@ -203,7 +204,7 @@ export function formatParticipantDisplayLine(participant, playerRow, def, emojiM
   // 指示文42: 中初級帯の参加者行に、繰り上げ拒否（tier_promotion_pref='never'）の人だけ「（上の帯NG）」を付与
   let promotionPrefStr = '';
   if (def.key === 'sat' && style !== 'spectator') {
-    const mmr = playerRow ? (getRepresentativeMmr(playerRow) ?? Number(playerRow.mmr)) : null;
+    const mmr = playerRow ? getBandMmr(playerRow) : null;
     let isLowBand = true;
     if (mmr != null && Number.isFinite(Number(mmr))) {
       isLowBand = Number(mmr) < BAND_BOUNDARY_MMR;
@@ -211,7 +212,7 @@ export function formatParticipantDisplayLine(participant, playerRow, def, emojiM
       const norm = getNormalizedTier(`【${participant.rank_tier}】`);
       isLowBand = norm !== 'プラチナ';
     } else if (playerRow) {
-      const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
+      const tier = getKtmRank(getBandMmr(playerRow) ?? 1200);
       const norm = getNormalizedTier(`【${tier?.name || ''}】`);
       isLowBand = norm !== 'プラチナ';
     }

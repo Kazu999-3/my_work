@@ -15,7 +15,7 @@ import { Spinner } from "../../../components/Feedback";
 import { RoleIcon, LaneBadge, getGroup } from "./helpers";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
-import { getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
+import { getPlayerBandMmr, getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
 import { duplicateNameIdentifiers } from "../../../lib/balancer/playerList";
 
 // 参加者リスト（フィルター・表・行ごとの設定）
@@ -388,14 +388,15 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             {/* 2行目: 帯＆繰り上げ・格下サポートバッジ */}
                             <div className="flex items-center gap-1 min-w-0 flex-wrap">
                               {(() => {
-                                const band = getPlayerTierBand(p.mmr);
+                                const bandMmr = getPlayerBandMmr(p);
+                                const band = getPlayerTierBand(bandMmr);
                                 if (band === 'UPPER') {
-                                  const strict = getDownwardOffroleRule(p.mmr) === 'STRICT_OFFROLE';
+                                  const strict = getDownwardOffroleRule(bandMmr) === 'STRICT_OFFROLE';
                                   return (
                                     <div className="inline-flex items-center gap-1 flex-wrap">
                                       <span
                                         className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-primary-500/10 text-primary-700 border border-primary-edge/50 whitespace-nowrap shrink-0"
-                                        title={`上位帯 (MMR ${TIER_BAND_THRESHOLD}+)／中初級帯補充時は${strict ? 'メイン・サブ除外（完全オフレーン）' : 'メイン除外（オフレーン）'}`}
+                                        title={`上位帯 (最高レーンMMR ${bandMmr} / 基準${TIER_BAND_THRESHOLD}+)／中初級帯補充時は${strict ? 'メイン・サブ除外（完全オフレーン）' : 'メイン除外（オフレーン）'}`}
                                       >
                                         上位帯
                                       </span>

@@ -8,7 +8,7 @@ import {
 } from '../../../lib/balancer';
 import { fetchAllRows } from '../../../lib/fetchAll';
 import { reportApiError } from '../../../lib/apiHandler';
-import { getDownwardExcludedRoles, getPlayerTierBand, normalizeTierPromotionPref } from '../../../lib/balancer/tierBand';
+import { getDownwardExcludedRoles, getPlayerBandMmr, getPlayerTierBand, normalizeTierPromotionPref } from '../../../lib/balancer/tierBand';
 
 export async function POST(request: Request) {
   try {
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       const blockedNever = playersData.filter(
         (p: any) =>
           nonSpectatorNames.has(p.name) &&
-          getPlayerTierBand(p.mmr) === 'LOWER' &&
+          getPlayerTierBand(getPlayerBandMmr(p)) === 'LOWER' &&
           normalizeTierPromotionPref(p.tier_promotion_pref) === 'never'
       );
       if (blockedNever.length > 0) {
@@ -181,6 +181,11 @@ export async function POST(request: Request) {
       if (input.forceOffroleForLowerBand) {
         const excluded = getDownwardExcludedRoles({
           mmr: dbPlayer.mmr,
+          mmr_top: dbPlayer.mmr_top,
+          mmr_jg: dbPlayer.mmr_jg,
+          mmr_mid: dbPlayer.mmr_mid,
+          mmr_adc: dbPlayer.mmr_adc,
+          mmr_sup: dbPlayer.mmr_sup,
           role_preferences: { primary: pref1, secondary: pref2 },
         });
         if (excluded.length > 0) {

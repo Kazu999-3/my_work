@@ -3,12 +3,57 @@ import assert from 'node:assert/strict';
 import {
   TIER_BAND_THRESHOLD,
   LOWER_SUPPORT_STRICT_MMR,
+  getPlayerBandMmr,
   getPlayerTierBand,
   getDownwardOffroleRule,
   getDownwardExcludedRoles,
   normalizeTierPromotionPref,
   buildTierBandLobbies,
 } from '../balancer/tierBand';
+
+test('getPlayerBandMmr: 最高レーンMMR優先・全レーン未設定時は代表MMRへフォールバックすること', () => {
+  // 代表MMRは1450未満でも、最高レーンMMRが1450以上なら1487を返す
+  assert.equal(
+    getPlayerBandMmr({ mmr: 1397, mmr_top: 1487, mmr_jg: 1295, mmr_mid: 1364, mmr_adc: 1310, mmr_sup: 1324 }),
+    1487
+  );
+  // 全レーン未設定/0以下なら代表MMRにフォールバック
+  assert.equal(
+    getPlayerBandMmr({ mmr: 1420, mmr_top: null, mmr_jg: 0, mmr_mid: undefined }),
+    1420
+  );
+  // どちらも未設定なら1200
+  assert.equal(getPlayerBandMmr({}), 1200);
+  // 完全オフレーン判定（1550+）も最高レーンMMR基準
+  assert.deepEqual(
+    getDownwardExcludedRoles({
+      mmr: 1489,
+      mmr_adc: 1568,
+      mmr_top: 1361,
+      role_preferences: { primary: 'ADC', secondary: 'MID' },
+    }),
+    ['ADC', 'MID']
+  );
+});
+
+test('buildTierBandLobbies: 代表MMR<1450でも最高レーンMMR>=1450ならUPPER帯に分類されること', () => {
+  const players = [
+    ...Array.from({ length: 9 }, (_, i) => ({
+      id: i + 1,
+      name: `U${i}`,
+      mmr: 1460,
+      mmr_top: 1500 + i,
+      is_active: true,
+    })),
+    // 代表MMRは1397だが最高レーンMMR(TOP)=1487なので上位帯
+    { id: 50, name: 'HighLaneLowAvg', mmr: 1397, mmr_top: 1487, mmr_jg: 1295, is_active: true },
+  ];
+  const res = buildTierBandLobbies(players);
+  assert.ok(res);
+  assert.equal(res.upper.nativeCount, 10);
+  assert.equal(res.upper.ids.includes(50), true);
+  assert.equal(res.recommendedBand, 'UPPER');
+});
 
 test('getPlayerTierBand: 1450以上がUPPER、1449以下がLOWERになること', () => {
   assert.equal(getPlayerTierBand(TIER_BAND_THRESHOLD), 'UPPER');

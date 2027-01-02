@@ -61,3 +61,25 @@ test('computeLowerBaseCandidates: 不足レーン(2枠未満)算出し、上位�
   assert.equal(res.candidates[0].upgradeLabel, '下位支援可');
   assert.equal(res.candidates[1].upgradeLabel, '繰り上げ可(未設定)');
 });
+
+test('computeLowerBaseCandidates: 代表MMR<1450でも最高レーンMMR>=1450なら上位候補として扱われる', () => {
+  const players = [
+    { discord_id: 'l1', name: 'Low1', mmr: 1300, mmr_top: 1320, role_preferences: { primary: 'TOP' }, is_active: true },
+    {
+      discord_id: 'h_lane',
+      name: 'HighLaneCand',
+      mmr: 1411,
+      mmr_adc: 1499,
+      mmr_mid: 1233,
+      role_preferences: { primary: 'ADC' },
+      allow_lower_support: true,
+      is_active: true,
+    },
+  ];
+  const res = computeLowerBaseCandidates(players, new Set(['l1']));
+  assert.equal(res.lowParticipantCount, 1);
+  assert.deepEqual(
+    res.candidates.map((c) => ({ name: c.name, mmr: c.mmr })),
+    [{ name: 'HighLaneCand', mmr: 1499 }],
+  );
+});

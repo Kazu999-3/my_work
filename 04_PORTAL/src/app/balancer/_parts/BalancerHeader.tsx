@@ -222,7 +222,7 @@ export default function BalancerHeader({ players, setPlayers, saving, isAdmin, p
                 <Users className="h-6 w-6 md:h-8 md:w-8 text-primary-700" /> チーム分けバランサー
               </h1>
               <p className="text-xs text-muted-strong font-medium">
-                参加メンバーの実力（MMR）と希望レーンから、公平な5v5チームを自動編成するページです。参加チェックや希望レーンの変更は誰でも行えます。（MMR 1450基準で上位帯・中初級帯に分けて編成し、不足時は繰り上げ調整されます）
+                参加メンバーの実力（MMR）と希望レーンから、公平な5v5チームを自動編成するページです。参加チェックや希望レーンの変更は誰でも行えます。（最高レーンMMR 1450基準で上位帯・中初級帯に分けて編成し、不足時は繰り上げ調整されます）
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">

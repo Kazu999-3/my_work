@@ -13,6 +13,7 @@
 //   その再発経路自体が無くなる。差し替えが必要な箇所では replaceBanner() を使うこと。
 
 import { KTM_RULE_CONSTANTS } from '../../../../shared/ktm_rules_copy.mjs';
+import { getBandMmr } from './ktmRank.js';
 
 export const RECRUITMENT_COLORS = {
   recruiting: 0x2980b9,        // 後方互換用（土曜ロイヤルブルー）
@@ -42,13 +43,16 @@ function getPlayerFromMap(playerMap, discordId) {
   return playerMap[discordId] || null;
 }
 
-/** 行またはプレイヤーが上位帯（代表MMR 1450+）か中初級帯（<1450）かを判定 */
+/** 行またはプレイヤーが上位帯（最高レーンMMR 1450+）か中初級帯（<1450）かを判定 */
 export function getLineBand(line, playerMap = null) {
   if (!line) return 'low';
   const discordId = extractDiscordId(line);
   const playerRow = getPlayerFromMap(playerMap, discordId);
-  if (playerRow && playerRow.mmr != null && Number.isFinite(Number(playerRow.mmr))) {
-    return Number(playerRow.mmr) >= BAND_BOUNDARY_MMR ? 'high' : 'low';
+  if (playerRow) {
+    const bandMmr = getBandMmr(playerRow);
+    if (bandMmr != null && Number.isFinite(Number(bandMmr))) {
+      return Number(bandMmr) >= BAND_BOUNDARY_MMR ? 'high' : 'low';
+    }
   }
   if (/上位帯/.test(line)) return 'high';
   if (/中初級帯/.test(line)) return 'low';
@@ -535,7 +539,7 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
         promotableLow.push({
           line,
           pref,
-          mmr: p?.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : 1200,
+          mmr: getBandMmr(p) ?? 1200,
         });
       }
     }
@@ -553,7 +557,7 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
       const p = getPlayerFromMap(playerMap, extractDiscordId(line));
       supportHigh.push({
         line,
-        mmr: p?.mmr != null && Number.isFinite(Number(p.mmr)) ? Number(p.mmr) : BAND_BOUNDARY_MMR,
+        mmr: getBandMmr(p) ?? BAND_BOUNDARY_MMR,
       });
     }
     supportHigh.sort((a, b) => a.mmr - b.mmr);

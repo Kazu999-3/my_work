@@ -416,7 +416,7 @@ export default function GuidePortalTab() {
               レーンごとに管理しているのは「TOPは得意だがSUPは不慣れ」といった差を正しく反映するためです。
             </p>
             <p>
-              🏟️ <strong>帯分けと繰り上げ参加:</strong> 定期カスタムは代表MMR {KTM_RULE_CONSTANTS.TIER_BOUNDARY_MMR} を境に「上位帯」「中初級帯」の2帯に分けて編成します。{KTM_RULE_COPY.guidePortalCombinedLobbyNote}
+              🏟️ <strong>帯分けと繰り上げ参加:</strong> 定期カスタムは最高レーンMMR {KTM_RULE_CONSTANTS.TIER_BOUNDARY_MMR} を境に「上位帯」「中初級帯」の2帯に分けて編成します。{KTM_RULE_COPY.guidePortalCombinedLobbyNote}
             </p>
             <p>
               🎟️ <strong>待機優先度 (Pity):</strong> 見学枠に回った場合や希望外レーンになった場合にポイントが貯まり、次回優先して出場・希望レーンに割り当てられます。

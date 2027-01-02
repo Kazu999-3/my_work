@@ -3,13 +3,14 @@
 import React from "react";
 import {
   getDownwardOffroleRule,
+  getPlayerBandMmr,
   normalizeTierPromotionPref,
   TIER_BAND_THRESHOLD,
   type TierBandSplitResult,
 } from "../../../lib/balancer/tierBand";
 import type { TableSplit } from "./types";
 
-// 定期カスタム 2帯ロビー編成パネル（SPEC 10: MMR 1450 基準）
+// 定期カスタム 2帯ロビー編成パネル（SPEC 10: 最高レーンMMR 1450 基準）
 export default function TableSplitPanel({
   selectedTable,
   setSelectedTable,
@@ -56,7 +57,7 @@ export default function TableSplitPanel({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-black text-primary-700">
-              🏟️ 帯分けロビー編成（参加 {tableSplit.total}人 / 代表MMR {TIER_BAND_THRESHOLD}基準）
+              🏟️ 帯分けロビー編成（参加 {tableSplit.total}人 / 最高レーンMMR {TIER_BAND_THRESHOLD}基準）
             </span>
             {readOnly && (
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-surface-subtle text-foreground-subtle border border-border">
@@ -159,7 +160,7 @@ export default function TableSplitPanel({
                     const isPromoted = promotedSet.has(m.id) && t.band === "UPPER";
                     const isPromotedDuplicateInLower = !tableSplit.isTwoTables && promotedSet.has(m.id) && t.band === "LOWER";
                     const isSupporter = supportSet.has(m.id) && t.band === "LOWER";
-                    const strict = isSupporter && getDownwardOffroleRule(m.mmr) === "STRICT_OFFROLE";
+                    const strict = isSupporter && getDownwardOffroleRule(getPlayerBandMmr(m)) === "STRICT_OFFROLE";
                     const promoPref = normalizeTierPromotionPref(m.tier_promotion_pref);
                     const pityVal = Number(m.pity || 0);
                     return (
@@ -193,7 +194,12 @@ export default function TableSplitPanel({
                             </span>
                           )}
                         </div>
-                        <span className="font-mono text-muted-strong shrink-0">{m.mmr || 1200}</span>
+                        <span
+                          className="font-mono text-muted-strong shrink-0"
+                          title={`最高レーンMMR: ${getPlayerBandMmr(m)} / 総合MMR: ${m.mmr || 1200}`}
+                        >
+                          {getPlayerBandMmr(m)}
+                        </span>
                       </div>
                     );
                   })

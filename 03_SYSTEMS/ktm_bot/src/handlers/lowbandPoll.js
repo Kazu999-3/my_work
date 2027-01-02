@@ -135,7 +135,7 @@ export function buildLowbandPollMessage(poll) {
     ? `🎯 **${decidedCandidate.label} に集中して応募しちゃおう！**\n一番人数が集まりそうなので、この日にみんなで合わせてエントリーしましょう✨（該当週の募集が出たら下のボタンからそのまま参加できます）`
     : [
         'まだ予定が確定していなくても **「この日なら行けそう！」** に気軽にポチッと押してください（複数選択OK・もう一度押すと解除）。',
-        `・**中初級帯（1450未満）の人数確認用**です（目安 **${targetCount}名**／6〜7名でも運営判断でGO可）`,
+        `・**中初級帯（最高レーンMMR 1450未満）の人数確認用**です（目安 **${targetCount}名**／6〜7名でも運営判断でGO可）`,
       ].join('\n');
 
   const embed = {
@@ -419,7 +419,7 @@ export async function handleLowbandPollButtons(interaction, env, ctx, { customId
         }
         if (!isLowBandPlayer(playerRow)) {
           await sendInteractionFollowup(appId, token, {
-            content: 'ℹ️ この仮押さえは **中初級帯（推定MMR 1450未満）の人数確認用** です。開催決定後に助っ人枠をご案内します！',
+            content: 'ℹ️ この仮押さえは **中初級帯（最高レーンMMR 1450未満）の人数確認用** です。開催決定後に助っ人枠をご案内します！',
             flags: 64,
           });
           return;

@@ -5,7 +5,7 @@
  */
 
 export const KTM_RULE_CONSTANTS = Object.freeze({
-  /** 上位帯 / 中初級帯の境界となる内部MMR */
+  /** 上位帯 / 中初級帯の境界となる最高レーンMMR */
   TIER_BOUNDARY_MMR: 1450,
   /** 繰り上げ設定の初期値 */
   DEFAULT_UPGRADE_PREFERENCE: 'fill_only',
@@ -35,18 +35,18 @@ export function buildKtmRuleCopy(c = KTM_RULE_CONSTANTS) {
   return {
     // 個別案内（onboardingProcessor.ts）用の短い帯・繰り上げ・保護説明
     onboardingTierLines: [
-      `🍀 帯分けは内部MMR ${c.TIER_BOUNDARY_MMR} 基準です（ソロランク名と一致しない場合があります）`,
+      `🍀 帯分けは最高レーンMMR ${c.TIER_BOUNDARY_MMR} 基準です（ソロランク名や総合MMRと一致しない場合があります）`,
       `・初期設定は「${c.DEFAULT_UPGRADE_LABEL}」です。${c.NEVER_UPGRADE_LABEL}にしたい場合はマイページで変更できます`,
       `・合同卓の日は上位帯と混ざります。対面保護はMMR差${c.LANE_PROTECT_MMR_DIFF}以内が目安です（構成次第で残る場合があります）`,
     ],
 
     // Bot welcomeメッセージ（embeds.js getWelcomeContent）用
     botWelcomeRuleLine:
-      `・帯分けは内部MMR ${c.TIER_BOUNDARY_MMR} 基準、初期設定は「${c.DEFAULT_UPGRADE_LABEL}」です（${c.NEVER_UPGRADE_LABEL}はマイページで変更可）。`,
+      `・帯分けは最高レーンMMR ${c.TIER_BOUNDARY_MMR} 基準、初期設定は「${c.DEFAULT_UPGRADE_LABEL}」です（${c.NEVER_UPGRADE_LABEL}はマイページで変更可）。`,
 
     // Bot 募集カードフッター（embeds.js PERIODIC_FOOTER_TEXT）用
     periodicFooterText:
-      `⚖️ 帯分けはMMR ${c.TIER_BOUNDARY_MMR}基準・初期設定は「${c.DEFAULT_UPGRADE_LABEL}」です | ⚠️ 開催確定後の辞退は希望レーン優先権がリセットされます`,
+      `⚖️ 帯分けは最高レーンMMR ${c.TIER_BOUNDARY_MMR}基準・初期設定は「${c.DEFAULT_UPGRADE_LABEL}」です | ⚠️ 開催確定後の辞退は希望レーン優先権がリセットされます`,
 
     // Bot 繰り上げDM（eventNotify.js）用
     upgradeDmDeclineNote:
@@ -59,7 +59,7 @@ export function buildKtmRuleCopy(c = KTM_RULE_CONSTANTS) {
 
     // ガイド（GuideRulesTab.tsx）②ランク差・保護
     guideTierAndProtectionBody:
-      `帯分けは内部MMR ${c.TIER_BOUNDARY_MMR} 基準です（ソロランク名と一致しない場合があります）。合同卓の日は上位帯と混ざります。「格上との対面」を🛡️守ってほしいにした場合はMMR差${c.LANE_PROTECT_MMR_DIFF}以内を目安に配慮しますが、構成次第で残る場合があります。`,
+      `帯分けは最高レーンMMR ${c.TIER_BOUNDARY_MMR} 基準です（ソロランク名や総合MMRと一致しない場合があります）。合同卓の日は上位帯と混ざります。「格上との対面」を🛡️守ってほしいにした場合はMMR差${c.LANE_PROTECT_MMR_DIFF}以内を目安に配慮しますが、構成次第で残る場合があります。`,
 
     // ガイド（GuideRulesTab.tsx）③20:00判定
     guideDecision2000Summary:

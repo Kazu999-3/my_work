@@ -3,7 +3,7 @@ import { sendDiscordMessage, sendDirectMessage, sendInteractionFollowup, fetchPo
 import { fetchSupabase } from '../../utils/supabase.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed, applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { parseMessageData } from '../../utils/helpers.js';
-import { getKtmRank, getRepresentativeMmr, getPlayerExperienceBadge } from '../../utils/ktmRank.js';
+import { getKtmRank, getBandMmr, getPlayerExperienceBadge } from '../../utils/ktmRank.js';
 import { detectDayKey, getDayDef, extractEntryLines, resolveWeekendTargets, buildRecruitmentContent, computeDayStatus, DAY_CAPACITY, RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
 import { cleanupOldReminderMessages, isClosedCard } from '../jobs/periodicCards.js';
 import { notifyAdminError } from '../../utils/alert.js';
@@ -136,11 +136,11 @@ function buildEntrySuffix(playerRow, def, emojiMap = null) {
   const expBadge = getPlayerExperienceBadge(playerRow);
   const expBadgeStr = expBadge?.tier === 'new' ? ' 🔰' : expBadge?.tier === 'light' ? ' 🌱' : '';
 
-  // ランク表記は土曜（代表MMRで帯分け・チーム分けする）でのみ意味を持つ。
+  // ランク表記は土曜（最高レーンMMRで帯分け・アイコン表示）でのみ意味を持つ。
   // 日曜はランク不問のお祭り枠なので出さない。
   let rankStr = "";
   if (def.showRank && playerRow) {
-    const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
+    const tier = getKtmRank(getBandMmr(playerRow) ?? 1200);
     if (tier && tier.name) {
       rankStr = formatRankBadge(tier.name, emojiMap);
     }
@@ -175,12 +175,12 @@ function buildEntrySuffix(playerRow, def, emojiMap = null) {
 
   let promotionPrefStr = "";
   if (def.key === 'sat' && playerRow) {
-    const mmr = getRepresentativeMmr(playerRow) ?? Number(playerRow.mmr);
+    const mmr = getBandMmr(playerRow);
     let isLowBand = true;
     if (mmr != null && Number.isFinite(Number(mmr))) {
       isLowBand = Number(mmr) < BAND_BOUNDARY_MMR;
     } else {
-      const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
+      const tier = getKtmRank(getBandMmr(playerRow) ?? 1200);
       const norm = getNormalizedTier(`【${tier?.name || ''}】`);
       isLowBand = norm !== 'プラチナ';
     }
@@ -230,14 +230,14 @@ export const TIER_PREF_LABELS = {
   never: '上の帯NG',
 };
 
-/** プレイヤーが中初級帯（代表MMR 1450未満または未設定）かどうかを判定する */
+/** プレイヤーが中初級帯（最高レーンMMR 1450未満または未設定）かどうかを判定する */
 export function isLowBandPlayer(playerRow) {
   if (!playerRow) return true;
-  const mmr = getRepresentativeMmr(playerRow) ?? Number(playerRow.mmr);
+  const mmr = getBandMmr(playerRow);
   if (mmr != null && Number.isFinite(Number(mmr))) {
     return Number(mmr) < BAND_BOUNDARY_MMR;
   }
-  const tier = getKtmRank(getRepresentativeMmr(playerRow) ?? 1200);
+  const tier = getKtmRank(getBandMmr(playerRow) ?? 1200);
   const norm = getNormalizedTier(`【${tier?.name || ''}】`);
   return norm !== 'プラチナ';
 }

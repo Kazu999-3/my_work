@@ -3,6 +3,30 @@
 
 ## 📅 2027-01-02（土）
 
+### 🎯 【04_PORTAL / ktm_bot】帯分け基準を「代表MMR 1450」→「最高レーンMMR 1450」へ統一（土曜カードランクアイコン含む）
+
+- **背景**: ユーザーからカスタムの上級帯と中級の境目見直し相談を受け、本番DB実測（直近60日アクティブ32名）で代表MMRと最高レーンMMRを比較。`MaNo(1469)`〜`Tele(1446)` 間に 23pt の自然な断層があり、アクティブ上位が `8名 → 13名` に増え得意レーン格差も防げる **「最高レーンMMR 1450 基準（＋土曜募集カードのランクアイコンも最高レーンMMRへ統一）」** が採用された。
+- **変更内容**:
+  - **Portal (`04_PORTAL`)**:
+    - `src/lib/balancer/tierBand.ts`: `getPlayerBandMmr()` を追加し、帯振り分け・繰り上げ/補充ソート・格下参加の完全オフレーン判定（`1550+`）をすべて最高レーンMMR基準に変更。
+    - `src/app/api/balancer/route.ts`, `src/app/balancer/page.tsx`, `src/app/balancer/_parts/PlayerListTable.tsx`, `src/app/balancer/_parts/TableSplitPanel.tsx`: `getPlayerBandMmr()` 参照へ統一し、`TableSplitPanel` の表示値も最高レーンMMR（ツールチップに総合MMR併記）に更新。
+    - `src/lib/opsCombinedCandidates.ts`, `src/app/api/admin/ops-summary/route.ts`: `getCandidateBandMmr()` 追加と `mmr_top..mmr_sup` の select 追加。
+    - `shared/ktm_rules_copy.mjs` & `04_PORTAL/src/lib/ktm_rules_copy.mjs` および関連UI文言（`page.tsx`, `BalancerHeader.tsx`, `PageSections.tsx`, `leaderboard/page.tsx`, `player/[id]/page.tsx`, `GuidePortalTab.tsx`）を「最高レーンMMR 1450」基準に統一。
+  - **Bot (`03_SYSTEMS/ktm_bot`)**:
+    - `src/utils/ktmRank.js`: `getBandMmr()` 追加（全レーン未設定時は代表MMR、それも無ければ `null`）。
+    - `src/utils/recruitmentLedger.js`, `src/utils/recruitmentStatus.js`, `src/handlers/buttons/periodicRecruit.js`, `src/handlers/lowbandPoll.js`: 土曜の帯判定・ランクアイコン・`上の帯NG` 判定・合同卓ソート・案内文を最高レーンMMR基準に統一（日曜・都度募集は代表MMR維持）。
+  - **テスト追加**: `tierBand.test.ts`, `opsCombinedCandidates.test.ts`, `combinedProtection.test.mjs`。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` **0エラー** / `npm test` **281 pass / 0 fail** / `ktmRulesCopyConsistency.test.mjs` **1 pass / 0 fail** / `npm run build` **59/59 成功**。
+  - `ktm_bot`: 変更対象5ファイルの `node --check` 全OK / `node --test _tests_v3/*.test.mjs` **55 pass / 2 fail**（失敗2件は今回無関係の既存 `adhocRecruitUi.test.mjs`・`recruitAutoJoin.test.mjs`）。
+- **再利用可能な3行ナレッジ**:
+  1. `getHighestLaneMmr()` は全レーン未設定時に `0` を返すため、帯判定には代表MMRへフォールバックして未設定時 `null` を返す `getBandMmr()` を分けると安全。
+  2. 帯分け基準を最高レーンMMRに変えるときは、土曜募集カードのランクアイコンも同時に揃えるとロビー分けとアイコン強さの違和感が消える。
+  3. 2027-01-02時点の実測では最高レーンMMR `1450` に 23pt の断層（`MaNo 1469` / `Tele 1446`）があり、完全オフレーン制限（`1550+`）も現役トップ3名に自然にかかる。
+- `[要検証]`: デプロイ後の次回土曜募集カードで、`こんぺいず`・`sutaro`・`mel21` 等が上位帯ロビー・最高レーン相当アイコンで表示されることを確認する。
+- `[継続ウォッチ]`: 既存で落ちている `adhocRecruitUi.test.mjs` / `recruitAutoJoin.test.mjs` の2件は別タスクで整備する。
+- `[発信候補]`: なし（内部帯分け運用改善）。
+
 ### 🔁 【第2フェーズ追加バッチ（18:08 JST）】`Nidalee` 完了（`38,774 → 7,449字`）・残り18体は日次上限(429)で安全中断
 
 - **背景**: ユーザー指示「`残りも今進めよう`」を受け、25,000字超の残り19体を前半8体→後半11体の2段で実行。`Nidalee` 完了後に全上位モデル（`3.8-flash` / `3-flash-preview` / `3.7-flash` / `3.5-flash`）が429/503枯渇したため `Garen` 時点で安全中断した（DB破損ゼロ）。
