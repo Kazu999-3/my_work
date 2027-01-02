@@ -357,7 +357,7 @@ export default function GlobalNavbar() {
               aria-label={loginStatusTitle}
             >
               <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span className="max-w-[84px] truncate">
+              <span className="whitespace-nowrap">
                 {profileLoaded ? (riotId ? riotName : '設定') : '…'}
               </span>
             </button>

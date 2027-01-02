@@ -127,7 +127,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                       key={r}
                       onClick={() => setRoleFilter(r)}
                       aria-pressed={roleFilter === r}
-                      className={`flex-1 min-w-0 px-1 sm:px-3 min-h-[32px] rounded-lg text-[11px] sm:text-xs font-black transition cursor-pointer whitespace-nowrap ${
+                      className={`${r === "ALL" ? "flex-[1.6]" : "flex-1"} min-w-0 px-1 sm:px-3 min-h-[32px] rounded-lg text-[11px] sm:text-xs font-black transition cursor-pointer whitespace-nowrap ${
                         roleFilter === r
                           ? "bg-amber-500 text-zinc-950 shadow-sm font-black"
                           : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80"
