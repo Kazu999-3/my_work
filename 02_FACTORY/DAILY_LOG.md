@@ -3,6 +3,20 @@
 
 ## 📅 2027-01-02（土）
 
+### 🔁 【第2フェーズ追加バッチ（18:08 JST）】`Nidalee` 完了（`38,774 → 7,449字`）・残り18体は日次上限(429)で安全中断
+
+- **背景**: ユーザー指示「`残りも今進めよう`」を受け、25,000字超の残り19体を前半8体→後半11体の2段で実行。`Nidalee` 完了後に全上位モデル（`3.8-flash` / `3-flash-preview` / `3.7-flash` / `3.5-flash`）が429/503枯渇したため `Garen` 時点で安全中断した（DB破損ゼロ）。
+- **完了（1 / 19 体）**:
+  - `Nidalee`: `38,774 → 7,449字`（JSON: `7,452字`）/ URL `52→52` / `Harvest 22→0` / `2026 1→0` / 未統合 `22→0` / 時刻 `78→26` / `facts` 7項目更新 / `hasDup7: false` / `coreCombos`・`behindPlaybook`: `true`（`gemini-3-flash-preview` + `3.5-flash-lite`、`knowledge_revisions` 退避済み）。
+- **未処理残り（18体・次回 17:05 JST リセット後）**:
+  - 30,000字超（7体）: `Rengar, Diana, Aatrox, Taliyah, Garen, Sion, Hecarim`
+  - 25,000〜29,999字（11体）: `Ambessa, Jax, Ahri, Syndra, Tristana, Caitlyn, Nami, Gwen, Cassiopeia, Sylas, Jinx`
+- **静的キャッシュ同期・検証（全緑）**:
+  - `compile_champions.mjs --force-sync --force-supabase`: **`champions_detail_map.json` `45.58 MB → 45.43 MB`**、`統合本文 (enemy=GLOBAL) 取得成功: 173 件`。
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **475 pass / 0 fail / 1 skipped** / `npm run build` **31 / 31 ページ成功（Zero Egress 0MB）**。
+- **変更ファイル（明示3ファイル）**: [`05_PILOT/src/data/champions_detail_map.json`](file:///d:/my_work/05_PILOT/src/data/champions_detail_map.json), [`05_PILOT/src/data/champions_summary.json`](file:///d:/my_work/05_PILOT/src/data/champions_summary.json), [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md)。
+- **累計実績**: **22体 ＋ 全6レーン攻略** の2027年再構築完了。
+
 ### ✅ 【17:05 JST タイマー完走】肥大チャンピオン辞典 上位12体（12/12）＋ 未承認旧記事5件（5/5）再構築・`champions_detail_map.json` 45.58MB達成
 
 - **背景**: 17:05 JST の定期タイマー発火に伴い、Gemini 無料枠リセット後の予約タスク1（肥大辞典上位12体）およびタスク3（未承認旧記事5件）を順番に実行し、静的キャッシュ同期・フル検証まで全勝完走した。
