@@ -311,12 +311,12 @@ export default function GlobalNavbar() {
               {themeMounted && theme === 'dark' ? (
                 <>
                   <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="hidden xl:inline">ライト</span>
+                  <span>ライト</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <span className="hidden xl:inline">ダーク</span>
+                  <span>ダーク</span>
                 </>
               )}
             </button>
@@ -346,7 +346,7 @@ export default function GlobalNavbar() {
               aria-label="記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">取り込む</span>
+              <span>取り込む</span>
             </button>
             {/* コンパクトなプロフィールボタン（冗長な「ログイン中」文字を撤去） */}
             <button
@@ -357,7 +357,7 @@ export default function GlobalNavbar() {
               aria-label={loginStatusTitle}
             >
               <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span className="hidden sm:inline max-w-[84px] truncate">
+              <span className="max-w-[84px] truncate">
                 {profileLoaded ? (riotId ? riotName : '設定') : '…'}
               </span>
             </button>

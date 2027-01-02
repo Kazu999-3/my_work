@@ -358,6 +358,14 @@ html:not(.dark):not([data-overlay-page="true"]) :is(
   color: #ffffff;
 }
 
+/* ライト基調でカード境界が薄すぎないよう一段濃くする */
+html:not(.dark):not([data-overlay-page="true"]) .border-zinc-800 {
+  border-color: #cbd5e1;
+}
+html:not(.dark):not([data-overlay-page="true"]) .border-zinc-700 {
+  border-color: #94a3b8;
+}
+
 /* ホバー時に白背景ボタン文字が消えるのを防ぐ */
 html:not(.dark):not([data-overlay-page="true"]) .hover\:text-white:hover {
   color: #0f172a;

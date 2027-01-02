@@ -854,7 +854,7 @@ export default function PregameBriefClient() {
               <span className="text-[10px] font-black text-amber-200 tracking-wider block">
                 自分 JG
               </span>
-              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
+              <div className="text-[13px] sm:text-base font-black text-zinc-100 leading-tight break-words">
                 {myChamp ? getChampionJaName(myChamp) : '未選択'}
               </div>
             </div>
@@ -872,7 +872,7 @@ export default function PregameBriefClient() {
               <span className="text-[10px] font-black text-rose-300 tracking-wider block">
                 敵対面 JG
               </span>
-              <div className="text-sm sm:text-base font-black text-zinc-100 truncate">
+              <div className="text-[13px] sm:text-base font-black text-zinc-100 leading-tight break-words">
                 {enemyChamp ? getChampionJaName(enemyChamp) : '未選択'}
               </div>
             </div>
