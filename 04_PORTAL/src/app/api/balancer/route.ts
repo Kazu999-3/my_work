@@ -212,6 +212,7 @@ export async function POST(request: Request) {
         ng1,
         ng2,
         ...(offroleExcluded ? { offroleExcluded } : {}),
+        ...(input.forceOffroleForLowerBand ? { isUpperSupporter: true } : {}),
         pity: dbPlayer.pity || 0,
         spectator_pity: dbPlayer.spectator_pity || 0,
         off_role_pity: dbPlayer.off_role_pity || 0,

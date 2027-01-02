@@ -3,6 +3,24 @@
 
 ## 📅 2027-01-02（土）
 
+### 🍀 【04_PORTAL】中初級ベース合同卓を「中初級最優先・上級NG後回し」へ刷新
+
+- **背景**: ユーザー方針「中級者が楽しめるのを最優先に上級者のNGレーンとかは後回しで対面決まるようにしてほしい」を受け、中初級ベース合同卓（`forceOffroleForLowerBand`）において中初級者の希望レーン獲得・本人NG厳守・近い対面MMRマッチを最優先とし、上級サポーター（`ALL` 設定含む）のNGレーンは最初から後回し（`+25,000` の軽微ペナルティのみ）で配置されるように改修した。
+- **変更ファイル（明示4ファイル）**:
+  - [`04_PORTAL/src/app/api/balancer/route.ts`](file:///d:/my_work/04_PORTAL/src/app/api/balancer/route.ts): `forceOffroleForLowerBand` 時に `isUpperSupporter: true` を付与（`ALL` 設定の `ジャクシマス`・`こんぺいず` も漏れなく対象化）。
+  - [`04_PORTAL/src/lib/balancer.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer.ts): `isUpperSup` 判定を導入し、`greedyAssign`・`evaluateTeamPermutations` で上級サポーターのNG/オフレーン除外のハードブロックを撤廃（NGは `+25,000` のみに軽減・`mainCount`/`ngCount` 集計対象外）。中初級者の第1希望ボーナス強化（常連も `-60,000`）・オフロール抑制と、中初級者対面への連続2乗ペナルティ（`laneMmrDiff^2 * 3.5`）およびレポート文言 `🔄 【中初級優先・対面調整】` を追加。
+  - [`04_PORTAL/src/lib/__tests__/balancer.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/balancer.test.ts): 中初級8名全員の第1希望獲得（テストA）・不要時は上級者NGも回避（テストB）・180pt差より20pt差の好対面を作るために上級者NG後回し（テストC）を追加。
+  - [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` **0エラー** / `npm test` **297 pass / 0 fail** / `npm run build` **59/59 成功**。
+- **再利用可能な3行ナレッジ**:
+  1. `ALL` 設定の上級者は `offroleExcluded` が空になるため、`api/balancer/route.ts` から `isUpperSupporter: true` を明示付与しないと中初級ベース時の上位サポーター扱いが漏れる。
+  2. 上級者のNGを「最初からハード除外せず `+25,000` の軽微ペナルティ」に落とし、中初級者の第1希望（`-60,000`〜`-100,000`）と対面MMR差2乗ペナルティ（`diff^2 * 3.5`）を組み合わせると、必要な時だけ自然に上級者NGが後回しになる。
+  3. テストで全員同値MMR＋`searchDepth: 5` にすると偏った分割5件だけしか探索されないため、ロール構成を検証するテストではペア別MMRや `searchDepth: 35` を指定する。
+- `[要検証]`: 本番デプロイ後の今夜の中初級ベース合同卓で、中初級メンバーが希望レーン・近い対面MMRで組まれ、必要に応じて上級者NGが後回しになること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
+
 ### 🔄 【04_PORTAL】MMRミスマッチ回避のためなら本人NGを条件付き緩和する2段階探索を追加
 
 - **背景**: ユーザー方針「他にマッチするMMRがないのであれば本人のNGを貫通させてもいい」を受け、通常時は本人NGを厳守しつつ、本人NGを守ると「対面MMR差250以上（または `allowHigher=false` で差200以上）」や「初参加者の希望外れ」が残る場合に限り、NG緩和を解禁して実力差の小さい対面を組めるようにした。

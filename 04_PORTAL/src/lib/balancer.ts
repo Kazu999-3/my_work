@@ -24,6 +24,8 @@ export interface Player {
   ng2: string;
   /** 中初級ベース合同卓での上位帯オフレーン除外（本人NGと分離し、必要時は第2希望側から段階緩和） */
   offroleExcluded?: Role[];
+  /** 中初級ベース合同卓の上位帯サポーターか（ALL設定含む。中初級者の希望・対面MMRを最優先しNGを後回しにする） */
+  isUpperSupporter?: boolean;
   pity: number;
   off_role_pity: number;
   weight: number;
@@ -261,15 +263,23 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
   const combinations = getCombinations([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5);
   const perms = getPermutations([0, 1, 2, 3, 4]);
 
+  const isUpperSup = (p: Player) => Boolean(p.isUpperSupporter || (p.offroleExcluded && p.offroleExcluded.length > 0));
+  const hasUpperSupporters = players.some(isUpperSup);
+
   // Greedy役割割り当て（フェーズ1スクリーニング用）
   function greedyAssign(team: Player[]) {
     const assigned = new Array(5).fill(-1);
     const roleUsed = new Array(5).fill(false);
     
-    // 希望ロール割り当て順（初参戦 > ライト層 > 新規 > 一般）
+    // 希望ロール割り当て順（中初級ベース時は中初級者を常に上位サポーターより先にする）
     const priorityOrder = [0, 1, 2, 3, 4].sort((ia, ib) => {
       const pa = team[ia];
       const pb = team[ib];
+      if (hasUpperSupporters) {
+        const uA = isUpperSup(pa) ? 1 : 0;
+        const uB = isUpperSup(pb) ? 1 : 0;
+        if (uA !== uB) return uA - uB;
+      }
       const sA = pa.isFirstTimer ? 4 : pa.isLightTier ? 3 : pa.isNewbie ? 2 : (pa.pity || 0);
       const sB = pb.isFirstTimer ? 4 : pb.isLightTier ? 3 : pb.isNewbie ? 2 : (pb.pity || 0);
       return sB - sA;
@@ -310,11 +320,11 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
         }
       }
     }
-    // 4b. 本人NGではない空きロール（オフレーン除外のみ緩和）
+    // 4b. 上位サポーターはオフレーン除外より先に本人NGの空きロールを割り当てる（中初級者は引き続き本人NGを除外）
     for (let i = 0; i < 5; i++) {
       if (assigned[i] !== -1) continue;
       for (let r = 0; r < 5; r++) {
-        if (!roleUsed[r] && ROLES[r] !== team[i].ng1 && ROLES[r] !== team[i].ng2) {
+        if (!roleUsed[r] && (isUpperSup(team[i]) || (ROLES[r] !== team[i].ng1 && ROLES[r] !== team[i].ng2))) {
           assigned[i] = r; roleUsed[r] = true; break;
         }
       }
@@ -404,12 +414,13 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
       offroleMode: 'strict' | 'relax_secondary' | 'relax_all',
       allowNg: boolean
     ) => {
-      // 1. 固定枠・本人NG・オフレーン除外チェック
+      // 1. 固定枠・本人NG・オフレーン除外チェック（上位サポーターは最初からNG/オフレーン除外をハードブロックしない）
       for (let i = 0; i < 5; i++) {
         const role = ROLES[p[i]];
         if (team[i].isFixed && team[i].fixedRole && team[i].fixedRole !== role) {
           return null;
         }
+        if (isUpperSup(team[i])) continue;
         if (!allowNg && (role === team[i].ng1 || role === team[i].ng2)) {
           return null;
         }
@@ -458,88 +469,112 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
         const isFixed = effectiveFixed.get(player) ?? player.isFixed;
         const targetFixedRole = player.fixedRole || (player.pref1 !== 'ALL' ? player.pref1 : null);
 
-        if (role === player.ng1 || role === player.ng2) {
-          ngCount++;
-          if (includeNgPermutations) {
-            if (!player.offroleExcluded?.length && (player.isFirstTimer || player.isLightTier)) {
-              rolePenalty = 2500000;
-            } else if (player.offroleExcluded && player.offroleExcluded.length > 0) {
-              rolePenalty = 300000;
-            } else if (w === 1) {
-              rolePenalty = 900000;
-            } else if (w === 2) {
-              rolePenalty = 400000;
+        if (hasUpperSupporters && isUpperSup(player)) {
+          if (isFixed && targetFixedRole && role !== targetFixedRole) {
+            rolePenalty = 2000000;
+          } else if (role === player.ng1 || role === player.ng2) {
+            // 上級者のNGは後回し（中初級者の希望や50pt以上の対面MMR改善があれば譲り、同条件時のみ避ける）
+            rolePenalty = 25000;
+          } else {
+            rolePenalty = 0;
+          }
+          if (player.offroleExcluded?.includes(role)) {
+            rolePenalty += player.offroleExcluded[0] === role ? 220000 : 90000;
+          }
+        } else {
+          if (role === player.ng1 || role === player.ng2) {
+            ngCount++;
+            if (includeNgPermutations) {
+              if (!player.offroleExcluded?.length && (player.isFirstTimer || player.isLightTier)) {
+                rolePenalty = 2500000;
+              } else if (player.offroleExcluded && player.offroleExcluded.length > 0) {
+                rolePenalty = 300000;
+              } else if (w === 1) {
+                rolePenalty = 900000;
+              } else if (w === 2) {
+                rolePenalty = 400000;
+              } else {
+                rolePenalty = 340000;
+              }
             } else {
-              rolePenalty = 340000;
+              rolePenalty = 1000000;
+              if (w === 1) rolePenalty *= 10;
+              else if (w === 2) rolePenalty *= 2;
+            }
+          } else if (isFixed && targetFixedRole && role !== targetFixedRole) {
+            // ★ 項目1: 固定ロール指定されているのに別のロールに配属された場合は完全除外
+            rolePenalty = 2000000;
+          } else if (isFixed || player.pref1 === 'ALL' || player.pref1 === role) {
+            // メインロール希望通りに配置された場合（初参戦・ライト層へ強力なボーナス）
+            let bonus = 0;
+            if (hasUpperSupporters && player.pref1 !== 'ALL' && player.pref1 === role) {
+              bonus = player.isFirstTimer ? -100000 : player.isLightTier ? -80000 : -60000;
+            } else {
+              if (player.isFirstTimer) bonus = -50000;      // 初参戦は大幅優先ボーナス
+              else if (player.isLightTier) bonus = -25000;  // ライト層も優先ボーナス
+              else if (player.isNewbie) bonus = -30000;
+            }
+            rolePenalty = bonus;
+            mainCount++;
+          } else if (player.pref2 && player.pref2 !== 'なし' && player.pref2 !== '-' && player.pref2 === role) {
+            // 第2希望に配置された場合
+            rolePenalty = 500 + (player.pity * 10000);
+            if (player.isFirstTimer) rolePenalty += 300000;    // 初参戦は第2希望でも大きなペナルティ（第1希望を最優先）
+            else if (player.isLightTier) rolePenalty += 120000; // ライト層も第1希望を優先探索
+            else if (player.isNewbie) rolePenalty += 80000;
+            if (player.pity >= 4) rolePenalty += 40000;
+            if (isSpecialist) rolePenalty *= 2;
+            if (w === 1) rolePenalty *= 10;
+            if (w === 3) rolePenalty *= 0.5;
+            rolePenalty += player.off_role_pity * 30000;
+            if (hasUpperSupporters) {
+              rolePenalty = Math.max(rolePenalty, 180000 + player.pity * 15000);
             }
           } else {
-            rolePenalty = 1000000;
-            if (w === 1) rolePenalty *= 10;
-            else if (w === 2) rolePenalty *= 2;
+            // 完全オフロールに配置された場合
+            const hasPref2 = !!(player.pref2 && player.pref2 !== 'なし' && player.pref2 !== '-');
+            rolePenalty = (hasPref2 ? 5000 : 3000) + (player.pity * 20000);
+            if (player.isFirstTimer) rolePenalty += 1500000;   // ★ 初参戦の完全オフロールは事実上の絶対禁止
+            else if (player.isLightTier) rolePenalty += 500000; // ★ ライト層の完全オフロールも極大ペナルティで回避
+            else if (player.isNewbie) rolePenalty += 120000;
+            if (player.pity >= 4) rolePenalty += 60000;
+            if (isSpecialist) rolePenalty *= 3;
+            if (w === 1) rolePenalty *= 20;
+            if (w === 3) rolePenalty *= 0.2;
+            rolePenalty += player.off_role_pity * 50000;
+            if (hasUpperSupporters && player.pref1 !== 'ALL') {
+              rolePenalty = Math.max(rolePenalty, 550000 + player.pity * 25000);
+            }
           }
-        } else if (isFixed && targetFixedRole && role !== targetFixedRole) {
-          // ★ 項目1: 固定ロール指定されているのに別のロールに配属された場合は完全除外
-          rolePenalty = 2000000;
-        } else if (isFixed || player.pref1 === 'ALL' || player.pref1 === role) {
-          // メインロール希望通りに配置された場合（初参戦・ライト層へ強力なボーナス）
-          let bonus = 0;
-          if (player.isFirstTimer) bonus = -50000;      // 初参戦は大幅優先ボーナス
-          else if (player.isLightTier) bonus = -25000;  // ライト層も優先ボーナス
-          else if (player.isNewbie) bonus = -30000;
-          rolePenalty = bonus;
-          mainCount++;
-        } else if (player.pref2 && player.pref2 !== 'なし' && player.pref2 !== '-' && player.pref2 === role) {
-          // 第2希望に配置された場合
-          rolePenalty = 500 + (player.pity * 10000);
-          if (player.isFirstTimer) rolePenalty += 300000;    // 初参戦は第2希望でも大きなペナルティ（第1希望を最優先）
-          else if (player.isLightTier) rolePenalty += 120000; // ライト層も第1希望を優先探索
-          else if (player.isNewbie) rolePenalty += 80000;
-          if (player.pity >= 4) rolePenalty += 40000;
-          if (isSpecialist) rolePenalty *= 2;
-          if (w === 1) rolePenalty *= 10;
-          if (w === 3) rolePenalty *= 0.5;
-          rolePenalty += player.off_role_pity * 30000;
-        } else {
-          // 完全オフロールに配置された場合
-          const hasPref2 = !!(player.pref2 && player.pref2 !== 'なし' && player.pref2 !== '-');
-          rolePenalty = (hasPref2 ? 5000 : 3000) + (player.pity * 20000);
-          if (player.isFirstTimer) rolePenalty += 1500000;   // ★ 初参戦の完全オフロールは事実上の絶対禁止
-          else if (player.isLightTier) rolePenalty += 500000; // ★ ライト層の完全オフロールも極大ペナルティで回避
-          else if (player.isNewbie) rolePenalty += 120000;
-          if (player.pity >= 4) rolePenalty += 60000;
-          if (isSpecialist) rolePenalty *= 3;
-          if (w === 1) rolePenalty *= 20;
-          if (w === 3) rolePenalty *= 0.2;
-          rolePenalty += player.off_role_pity * 50000;
-        }
 
-        if (player.isFirstTimer && !player.offroleExcluded?.length && player.pref1 !== 'ALL' && player.pref1 !== '-' && role !== player.pref1) {
-          firstTimerOffCount++;
-        }
-
-        if ((player.isFirstTimer || player.isLightTier || player.isNewbie || player.isOutlierLow) && (role === 'JG' || role === 'MID') && player.pref1 !== role) {
-          rolePenalty += 20000;
-        }
-
-        // ★ 項目2: JGオフロール時のセーフティ（初参戦・ライト・初心者のJG配属防止 & 高ランクJG担当優遇）
-        if (role === 'JG' && player.pref1 !== 'JG' && player.pref2 !== 'JG' && !player.offroleExcluded?.includes('JG')) {
-          if (player.isFirstTimer || player.isLightTier) {
-            rolePenalty += 250000; // 初参戦・ライト層が希望していないJGに回されるのを鉄壁ガード
-          } else if (player.isNewbie || player.isOutlierLow) {
-            rolePenalty += 45000;
-          } else if (HIGH_RANKS.includes((player.rank || '').trim().toUpperCase().split(/\s+/)[0])) {
-            rolePenalty -= 15000;
+          if (player.isFirstTimer && !player.offroleExcluded?.length && player.pref1 !== 'ALL' && player.pref1 !== '-' && role !== player.pref1) {
+            firstTimerOffCount++;
           }
-        }
 
-        if (player.isOutlierLow) {
-          if (role !== player.pref1 && player.pref1 !== 'ALL' && player.pref1 !== '-') {
-            rolePenalty += (role === player.pref2) ? 50000 : 150000;
+          if ((player.isFirstTimer || player.isLightTier || player.isNewbie || player.isOutlierLow) && (role === 'JG' || role === 'MID') && player.pref1 !== role) {
+            rolePenalty += 20000;
           }
-        }
 
-        if (player.offroleExcluded?.includes(role)) {
-          rolePenalty += player.offroleExcluded[0] === role ? 200000 : 80000;
+          // ★ 項目2: JGオフロール時のセーフティ（初参戦・ライト・初心者のJG配属防止 & 高ランクJG担当優遇）
+          if (role === 'JG' && player.pref1 !== 'JG' && player.pref2 !== 'JG' && !player.offroleExcluded?.includes('JG')) {
+            if (player.isFirstTimer || player.isLightTier) {
+              rolePenalty += 250000; // 初参戦・ライト層が希望していないJGに回されるのを鉄壁ガード
+            } else if (player.isNewbie || player.isOutlierLow) {
+              rolePenalty += 45000;
+            } else if (HIGH_RANKS.includes((player.rank || '').trim().toUpperCase().split(/\s+/)[0])) {
+              rolePenalty -= 15000;
+            }
+          }
+
+          if (player.isOutlierLow) {
+            if (role !== player.pref1 && player.pref1 !== 'ALL' && player.pref1 !== '-') {
+              rolePenalty += (role === player.pref2) ? 50000 : 150000;
+            }
+          }
+
+          if (player.offroleExcluded?.includes(role)) {
+            rolePenalty += player.offroleExcluded[0] === role ? 200000 : 80000;
+          }
         }
 
         internalRolePenalty += rolePenalty;
@@ -760,17 +795,22 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
             const laneMmrDiff = Math.abs(mmrA - mmrB);
             const weakerSide = mmrA < mmrB ? pLayerA : pLayerB;
             const gapScale = weakerSide.allowHigher ? 0.25 : 1.0;
+            const isLowerMatchup = hasUpperSupporters && (!isUpperSup(pLayerA) || !isUpperSup(pLayerB));
+            const effectiveGapScale = isLowerMatchup ? Math.max(gapScale, 0.85) : gapScale;
             const isUnmatchedLane =
               laneMmrDiff >= 250 ||
               (laneMmrDiff >= 200 && weakerSide.allowHigher === false);
             if (isUnmatchedLane) unmatchedLaneCount++;
 
+            if (isLowerMatchup) {
+              penalty += Math.pow(laneMmrDiff, 2) * 3.5 * roleGapMultiplier;
+            }
             if (laneMmrDiff >= 300) {
-              penalty += 120000 * gapScale * roleGapMultiplier;
+              penalty += 120000 * effectiveGapScale * roleGapMultiplier;
             } else if (laneMmrDiff >= 200) {
-              penalty += 60000 * gapScale * roleGapMultiplier;
+              penalty += 60000 * effectiveGapScale * roleGapMultiplier;
             } else if (laneMmrDiff >= 150) {
-              penalty += 20000 * gapScale * roleGapMultiplier;
+              penalty += 20000 * effectiveGapScale * roleGapMultiplier;
             }
             if (includeNgPermutations) {
               if (laneMmrDiff >= 300) penalty += 650000;
@@ -1056,7 +1096,12 @@ function buildBalanceResult(
   const ngRelaxedPlayers = allAssigned.filter(p => p.currentRole === p.ng1 || p.currentRole === p.ng2);
   if (ngRelaxedPlayers.length > 0) {
     ngRelaxedPlayers.forEach(np => {
-      balanceReport.push(`🔄 **【対面MMRマッチ優先（NG緩和）】**: 他にMMRがマッチする対面がないため、**${np.name}** 選手をNG設定の **${np.currentRole}**（MMR: ${np.mmr}）へ配置して対面格差を抑えました。`);
+      const isSup = Boolean(np.isUpperSupporter || (np.offroleExcluded && np.offroleExcluded.length > 0));
+      if (isSup) {
+        balanceReport.push(`🔄 **【中初級優先・対面調整】**: 中初級メンバーの希望レーンと対面MMRバランスを最優先し、上位帯の **${np.name}** 選手を **${np.currentRole}**（MMR: ${np.mmr}・NG後回し）へ配置しました。`);
+      } else {
+        balanceReport.push(`🔄 **【対面MMRマッチ優先（NG緩和）】**: 他にMMRがマッチする対面がないため、**${np.name}** 選手をNG設定の **${np.currentRole}**（MMR: ${np.mmr}）へ配置して対面格差を抑えました。`);
+      }
     });
   }
 

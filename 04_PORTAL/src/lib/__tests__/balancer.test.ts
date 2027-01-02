@@ -476,39 +476,103 @@ test('初参戦者（games=0）およびライト層は最優先で希望レー�
   );
 });
 
-test('offroleExcluded + 本人NG2枠（案1）: オフレーン除外で本人NGが押し出されず両方厳守されること', () => {
-  // たみや相当: 完全オフレーン ['MID','JG'] + 本人NG SUP/TOP -> ADC のみ可
-  const tamiya = makePlayer('Tamiya', 'ALL', '-', 1480, {
+test('中初級最優先・上級NG後回し(テストA): 中初級8名全員が第1希望を獲得し、上級者のNG(SUP)は後回しにされること', () => {
+  // 上級2名はいずれも ng1: 'SUP' だが、中初級8名が TOPx2, JGx2, MIDx2, ADCx1, SUPx1 を希望しているため、
+  // 上級者のどちらかが SUP を引き受けて中初級8名全員の第1希望と本人NGを守る。
+  const tamiya = makePlayer('Tamiya', 'ALL', '-', 1440, {
     ng1: 'SUP',
     ng2: 'TOP',
     offroleExcluded: ['MID', 'JG'],
+    isUpperSupporter: true,
   });
-  // エマ相当: オフレーン ['MID'] + 本人NG SUP/JG -> TOP/ADC 可
-  const ema = makePlayer('Ema', 'ALL', '-', 1460, {
+  const ema = makePlayer('Ema', 'ALL', '-', 1430, {
     ng1: 'SUP',
     ng2: 'JG',
     offroleExcluded: ['MID'],
+    isUpperSupporter: true,
   });
-  const players: Player[] = [
-    tamiya,
-    ema,
-    makePlayer('TOP1', 'TOP', 'JG', 1350),
-    makePlayer('TOP2', 'TOP', 'ADC', 1350),
-    makePlayer('JG1', 'JG', 'TOP', 1350),
-    makePlayer('JG2', 'JG', 'SUP', 1350),
-    makePlayer('MID1', 'MID', 'SUP', 1350),
-    makePlayer('MID2', 'MID', 'TOP', 1350),
-    makePlayer('ADC2', 'ADC', 'SUP', 1350),
-    makePlayer('SUP1', 'SUP', 'MID', 1350),
+  const lowers: Player[] = [
+    makePlayer('TOP1', 'TOP', 'JG', 1360, { ng1: 'SUP', games: 40 }),
+    makePlayer('TOP2', 'TOP', 'ADC', 1350, { ng1: 'SUP', games: 40 }),
+    makePlayer('JG1', 'JG', 'TOP', 1340, { ng1: 'SUP', games: 40 }),
+    makePlayer('JG2', 'JG', 'ADC', 1330, { ng1: 'SUP', games: 40 }),
+    makePlayer('MID1', 'MID', 'TOP', 1320, { ng1: 'SUP', games: 40 }),
+    makePlayer('MID2', 'MID', 'ADC', 1310, { ng1: 'SUP', games: 40 }),
+    makePlayer('ADC1', 'ADC', 'SUP', 1380, { ng1: 'MID', games: 40 }),
+    makePlayer('SUP1', 'SUP', 'MID', 1370, { ng1: 'JG', games: 40 }),
   ];
 
+  const ctx = { ...emptyCtx(), searchDepth: 35 };
   for (let i = 0; i < 5; i++) {
-    const res = coreBalanceTeams(players, emptyCtx());
+    const res = coreBalanceTeams([tamiya, ema, ...lowers], ctx);
+    const all = [...res.teamBlue, ...res.teamRed];
+    for (const lp of lowers) {
+      const assigned = all.find((p) => p.name === lp.name)!;
+      assert.equal(assigned.currentRole, lp.pref1, `中初級(${lp.name})が第1希望(${lp.pref1})を獲得すること: 実際=${assigned.currentRole}`);
+      assert.ok(assigned.currentRole !== lp.ng1 && assigned.currentRole !== lp.ng2, `中初級の本人NGは守られること`);
+    }
+  }
+});
+
+test('中初級最優先・上級NG後回し(テストB): 不要な時は上級者NG(SUP)も避けて空きレーン(ADC)に入ること', () => {
+  const tamiya = makePlayer('Tamiya', 'ALL', '-', 1440, {
+    ng1: 'SUP',
+    ng2: 'TOP',
+    offroleExcluded: ['MID', 'JG'],
+    isUpperSupporter: true,
+  });
+  const ema = makePlayer('Ema', 'ALL', '-', 1430, {
+    ng1: 'SUP',
+    ng2: 'JG',
+    offroleExcluded: ['MID'],
+    isUpperSupporter: true,
+  });
+  const lowers: Player[] = [
+    makePlayer('TOP1', 'TOP', 'JG', 1360, { games: 40 }),
+    makePlayer('TOP2', 'TOP', 'ADC', 1350, { games: 40 }),
+    makePlayer('JG1', 'JG', 'TOP', 1340, { games: 40 }),
+    makePlayer('JG2', 'JG', 'SUP', 1330, { games: 40 }),
+    makePlayer('MID1', 'MID', 'SUP', 1320, { games: 40 }),
+    makePlayer('MID2', 'MID', 'TOP', 1310, { games: 40 }),
+    makePlayer('SUP1', 'SUP', 'MID', 1300, { games: 40 }),
+    makePlayer('SUP2', 'SUP', 'MID', 1290, { games: 40 }),
+  ];
+
+  const ctx = { ...emptyCtx(), searchDepth: 35 };
+  for (let i = 0; i < 5; i++) {
+    const res = coreBalanceTeams([tamiya, ema, ...lowers], ctx);
     const all = [...res.teamBlue, ...res.teamRed];
     const t = all.find((p) => p.name === 'Tamiya')!;
     const e = all.find((p) => p.name === 'Ema')!;
-    assert.equal(t.currentRole, 'ADC', `Tamiyaは本人NG(SUP/TOP)もオフレーン除外(MID/JG)も貫通しない: ${t.currentRole}`);
-    assert.ok(!['SUP', 'JG', 'MID'].includes(e.currentRole), `Emaは本人NG(SUP/JG)もオフレーン除外(MID)も貫通しない: ${e.currentRole}`);
+    assert.equal(t.currentRole, 'ADC', `空きADCがある時はTamiyaもNG(SUP)を避ける: ${t.currentRole}`);
+    assert.equal(e.currentRole, 'ADC', `空きADCがある時はEmaもNG(SUP)を避ける: ${e.currentRole}`);
+  }
+});
+
+test('中初級最優先・上級NG後回し(テストC): 180pt差より20pt差の好対面を作るために上級者NGを後回しにすること', () => {
+  // 空き枠は JG と ADC（ただし実際は2名いるので、片方の中級は希望なしALLにして、上級者はJG[ng1, MMR1270]かADC[非NG, MMR1430]かで選択される状況を作る）
+  const upperSup = makePlayer('UpperSup', 'ALL', '-', 1430, {
+    ng1: 'JG',
+    isUpperSupporter: true,
+    rates: { TOP: 1500, JG: 1270, MID: 1500, ADC: 1430, SUP: 1500 },
+  });
+  const lowers: Player[] = [
+    makePlayer('TOP1', 'TOP', '-', 1250, { games: 30 }),
+    makePlayer('TOP2', 'TOP', '-', 1250, { games: 30 }),
+    makePlayer('JG1', 'JG', '-', 1250, { games: 30 }),
+    makePlayer('MID1', 'MID', '-', 1250, { games: 30 }),
+    makePlayer('MID2', 'MID', '-', 1250, { games: 30 }),
+    makePlayer('ADC1', 'ADC', '-', 1250, { games: 30 }),
+    makePlayer('FlexLow', 'ALL', '-', 1250, { games: 30 }),
+    makePlayer('SUP1', 'SUP', '-', 1250, { games: 30 }),
+    makePlayer('SUP2', 'SUP', '-', 1250, { games: 30 }),
+  ];
+
+  for (let i = 0; i < 5; i++) {
+    const res = coreBalanceTeams([upperSup, ...lowers], emptyCtx());
+    const all = [...res.teamBlue, ...res.teamRed];
+    const u = all.find((p) => p.name === 'UpperSup')!;
+    assert.equal(u.currentRole, 'JG', `ADC(1430 vs 1250 = 差180)より、上級者NGのJG(1270 vs 1250 = 差20)を選んで好対面を作ること: ${u.currentRole}`);
   }
 });
 
@@ -574,7 +638,10 @@ test('他にマッチするMMRがない時は本人NGを貫通してMMRがマッ
   const all = [...res.teamBlue, ...res.teamRed];
   const u = all.find((p) => p.name === 'UpperP')!;
   assert.equal(u.currentRole, 'TOP', `TOP以外は差300以上のため、本人NGのTOPに配置してMMRマッチを優先する: ${u.currentRole}`);
-  assert.ok(res.balanceReport.some((line) => line.includes('NG緩和')), 'レポートにNG緩和の理由が記載されること');
+  assert.ok(
+    res.balanceReport.some((line) => line.includes('NG緩和') || line.includes('NG後回し')),
+    'レポートにNG緩和またはNG後回しの理由が記載されること'
+  );
 });
 
 test('NGを貫通してもMMRミスマッチが解消しない場合は無駄にNGを貫通しないこと', () => {
