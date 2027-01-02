@@ -599,6 +599,17 @@ verified_at: unverified
 - **要検証**: 自身のメインチャンピオンプールにおける「キャスターミニオン一掃の正確なレベル・アイテムの境界線（ブレークポイント）」をプラクティスツールで事前にすべて洗い出すこと [実演 10:07]。
 - **継続ウォッチ**: メタやアイテム変更に伴うパワースパイク（レベル7・9のスキルCD短縮やコアアイテム完成タイミング）の変動に注意する [実演 10:27, 11:07]。
 
+---
+
+## 【記事】Patch 26.23 ソロキュー攻略：メタチャンピオンの最適化とビルド選択
+
+- **出典**: [Patch 26.23 ソロキュー攻略：メタチャンピオンの最適化とビルド選択](https://www.youtube.com/watch?v=gChOsJ69rsw)
+- Corki's win rate is significantly improved（理由: His critical build is more effective）
+- Corki's win rate is significantly improved（理由: His critical build is more effective）
+- Corki's win rate is significantly improved（理由: His critical build is more effective）
+- Corki's win rate is significantly improved（理由: His critical build is more effective）
+- Corki's win rate is significantly improved（理由: His critical build is more effective）
+
 ### vs Malphite
 ## 【記事】【対面対策】フィオラ vs マルファイトの相性と注意点
 
