@@ -370,8 +370,10 @@ html:not([data-overlay-page="true"]) button:disabled {
 
 /* 横スクロール列は右端をフェードさせて続きがあることを示す */
 html:not([data-overlay-page="true"]) .overflow-x-auto {
-  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
-  -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, rgba(0,0,0,1) calc(100% - 24px), rgba(0,0,0,0));
+  -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,1) calc(100% - 24px), rgba(0,0,0,0));
+  mask-mode: alpha;
+  -webkit-mask-mode: alpha;
 }
 
 /* ライト基調でカード境界が薄すぎないよう一段濃くする */
