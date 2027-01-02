@@ -28,7 +28,9 @@ SUPABASE_KEY = (
     or ""
 ).strip()
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash").strip()
+BANNED_MODELS = {"gemini-3.1-flash-lite", "gemini-2.5-flash"}
+FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
 
 
 def sb_request(method, path, body=None, prefer=None):
@@ -51,17 +53,31 @@ def sb_request(method, path, body=None, prefer=None):
 def call_gemini(prompt):
     if not GEMINI_KEY:
         raise RuntimeError("GEMINI_API_KEY が未設定です。")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_KEY}"
     jp_guard = "\n\n【出力形式】完全なMarkdown形式。解説文章は必ず日本語とし、チャンピオン名・アイテム名・スキル名などの固有名詞は英語表記のまま残すこと。"
     body = {
         "contents": [{"parts": [{"text": prompt + jp_guard}]}],
         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 3500}
     }
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=120) as r:
-        res = json.loads(r.read().decode())
-    # 返事は複数の part に分かれることがある。考え中のメモ以外をつなげて読む（2026-10-20）
-    return "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"] if not p.get("thought")).strip()
+    models = []
+    if GEMINI_MODEL and GEMINI_MODEL not in BANNED_MODELS:
+        models.append(GEMINI_MODEL)
+    for m in FALLBACK_MODELS:
+        if m not in models:
+            models.append(m)
+
+    last_err = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_KEY}"
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                res = json.loads(r.read().decode())
+            # 返事は複数の part に分かれることがある。考え中のメモ以外をつなげて読む（2026-10-20）
+            return "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"] if not p.get("thought")).strip()
+        except Exception as err:
+            print(f"[WARN] Gemini モデル {model} 失敗 ({err})。次を試行...")
+            last_err = err
+    raise last_err if last_err else RuntimeError("利用可能な Gemini モデルがありません。")
 
 
 def enqueue_videos(champion):

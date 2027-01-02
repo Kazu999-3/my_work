@@ -1481,9 +1481,8 @@ def main():
             lines += [f"・{item['title'] if isinstance(item, dict) else item}" for item in done]
 
             # 承認は Pilot 側の記事承認画面で行う（旧 /admin/knowledge は 05 /admin/review へ移行済み）
-            portal_url = os.environ.get("PORTAL_URL", "https://my-work-8jbd.vercel.app").rstrip("/")
             pilot_url = os.environ.get("PILOT_URL", "https://ktm-pilot.vercel.app").rstrip("/")
-            if pilot_url or portal_url:
+            if pilot_url:
                 components = [{
                     "type": 1,
                     "components": [{

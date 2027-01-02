@@ -17,6 +17,18 @@ const DRAFTS_DIR = path.join(REPO_ROOT, '02_FACTORY', '01_DRAFTS', 'note');
 const OUT_FILE = path.join(PILOT_ROOT, 'src', 'data', 'note_drafts.json');
 const PUBLIC_OUT_FILE = path.join(PILOT_ROOT, 'public', 'data', 'note_drafts.json');
 
+function collectMarkdownFiles(dir, baseDir = dir, out = []) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      collectMarkdownFiles(full, baseDir, out);
+    } else if (ent.isFile() && ent.name.endsWith('.md')) {
+      out.push(path.relative(baseDir, full).replace(/\\/g, '/'));
+    }
+  }
+  return out;
+}
+
 export function compileNoteDrafts() {
   console.log('📝 note ドラフトの事前コンパイル中...');
 
@@ -34,11 +46,11 @@ export function compileNoteDrafts() {
     return;
   }
 
-  const files = fs.readdirSync(DRAFTS_DIR).filter(f => f.endsWith('.md'));
+  const files = collectMarkdownFiles(DRAFTS_DIR);
   const drafts = [];
 
   for (const filename of files) {
-    const filePath = path.join(DRAFTS_DIR, filename);
+    const filePath = path.join(DRAFTS_DIR, ...filename.split('/'));
     const content = fs.readFileSync(filePath, 'utf8');
 
     // フロントマターの簡易パース

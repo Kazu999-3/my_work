@@ -291,9 +291,9 @@ def _call_gemini_with_fallback(prompt):
 
     from google import genai
     client = genai.Client(api_key=api_key)
-    # 2026-09-20 gemini-model-health-check実測: gemini-1.5-flash/gemini-2.0-flashは
-    # 404 NOT_FOUNDで死亡確認済みのため除去し、実際に生存確認済みのモデルのみ使用する。
-    candidate_models = ["gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+    # 2027-01-02 更新: 禁止モデル(gemini-2.5-flash / gemini-3.1-flash-lite)を撤去し、
+    # youtube_worker.py / geminiClient.ts と同じ最新優先順へ統一。
+    candidate_models = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
     for m_name in candidate_models:
         try:
             response = client.models.generate_content(model=m_name, contents=prompt)

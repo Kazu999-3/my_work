@@ -1502,3 +1502,18 @@
 - `[要検証]`: デプロイ後に `https://ktm-pilot.vercel.app/robots.txt` が `200` で `Disallow: /` を返すことを確認する。
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし。
+
+### 🎬 【動画解析・記事作成】禁止モデル撤去・旧URL削除・サブフォルダ対応（2027-01-02 17:55 JST）
+
+- **実施内容**:
+  1. `scripts/champion_researcher.py`: 既定モデルを `gemini-3.8-flash` へ更新し、禁止モデル（`gemini-3.1-flash-lite` / `gemini-2.5-flash`）除外＋多段フォールバックを導入。
+  2. `scripts/extract_video_tactics.py`: `candidate_models` から禁止モデルを撤去し、最新優先順（`gemini-3.8-flash` → `3.7-flash` → `3-flash-preview` → `3.5-flash-lite`）へ統一。
+  3. `scripts/youtube_worker.py`: 未使用の旧ポータルURL変数 `portal_url` を撤去。
+  4. `05_PILOT/scripts/compile_note_drafts.mjs`: サブフォルダ（`vending_packs/` 等）の `.md` も再帰収集する `collectMarkdownFiles` を追加。
+  5. あわせて `05_PILOT` の記事作成周り（`/api/knowledge/ingest`・`/api/knowledge/review`・`article_pipeline.py`・`reanalyze_article.py`・`/note`）を追点検し、モデル優先順・タイムアウト・エラー処理・キュー実測（直近100件 100/100 completed）とも正常であることを確認。
+- **再利用可能な3行ナレッジ**:
+  - 補助Pythonスクリプトはメインの `youtube_worker.py` のモデル更新から取り残されやすいため、定期点検で `gemini-` 文字列を横断grepすると禁止モデル残存を早期発見できる。
+  - `compile_note_drafts.mjs` のように直下のみを読むスクリプトは `vending_packs/` 等の派生フォルダがUIから漏れるため、再帰走査＋相対パスIDにしておくと取りこぼしがない。
+- `[要検証]`: なし。
+- `[継続ウォッチ]`: 1時間超長尺アーカイブでのチャンク分割パイプラインE2E試行（`PILOT_DESIGN.md` 第9章）。
+- `[発信候補]`: なし。
