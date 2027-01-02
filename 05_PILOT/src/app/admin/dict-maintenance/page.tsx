@@ -418,7 +418,7 @@ function DictMaintenanceContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0c] text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans pb-24 lg:pb-6">
       <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 pb-0">
         <AdminNavHeader
           onNavigate={(href, name) => {
@@ -639,14 +639,14 @@ function DictMaintenanceContent() {
           <div className="flex items-center gap-1 border-b border-zinc-800 pb-2 overflow-x-auto text-sm font-bold">
             <button
               onClick={() => setActiveTab("global")}
-              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
+              className={`px-3 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                 activeTab === "global"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
               } min-h-[44px]`}
             >
               <Crown size={14} />
-              <span>👑 統合マスター教本 ({globalStrategy.length.toLocaleString()}文字)</span>
+              <span>👑 統合マスター教本 ({loading && !globalStrategy ? "—" : globalStrategy.length.toLocaleString()}文字)</span>
               {globalDirty && (
                 <span
                   className={`px-1.5 py-0.5 rounded-md text-[11px] font-black ${
@@ -662,7 +662,7 @@ function DictMaintenanceContent() {
 
             <button
               onClick={() => setActiveTab("roles")}
-              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
+              className={`px-3 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                 activeTab === "roles"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
@@ -685,7 +685,7 @@ function DictMaintenanceContent() {
 
             <button
               onClick={() => setActiveTab("facts")}
-              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
+              className={`px-3 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                 activeTab === "facts"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
@@ -708,14 +708,14 @@ function DictMaintenanceContent() {
 
             <button
               onClick={() => setActiveTab("history")}
-              className={`px-3 py-2.5.5 rounded-xl transition flex items-center gap-2 cursor-pointer ${
+              className={`px-3 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer shrink-0 whitespace-nowrap ${
                 activeTab === "history"
                   ? "bg-amber-500 text-zinc-950 font-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
               } min-h-[44px]`}
             >
               <History size={14} />
-              <span>📜 改定履歴 ({revisions.length}件)</span>
+              <span>📜 改定履歴 ({loading && revisions.length === 0 ? "—" : revisions.length}件)</span>
             </button>
           </div>
 

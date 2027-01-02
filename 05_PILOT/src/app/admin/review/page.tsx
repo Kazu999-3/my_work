@@ -1177,7 +1177,7 @@ export default function ReviewPage() {
   }, [items, focusedIndex, previewModalItem, decomposeModalItem, reanalyzeItems, compareItem, edits, viewMode]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-6">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 pb-24 md:p-6 lg:pb-6">
       <div className="max-w-6xl mx-auto space-y-4">
         <AdminNavHeader
           title="記事の承認"
@@ -1249,7 +1249,7 @@ export default function ReviewPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <details className="rounded-2xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5">
             <summary className="cursor-pointer text-xs font-bold text-zinc-200 flex items-center justify-between gap-2 select-none">
-              <span>📊 未承認の内訳・優先順位（全 {totalAll} 件）</span>
+              <span>📊 未承認の内訳・優先順位（全 {loading && totalAll === 0 ? '—' : totalAll} 件）</span>
               <span className="text-xs text-zinc-400 font-normal">開く</span>
             </summary>
             <div className="pt-3">
@@ -1367,8 +1367,17 @@ export default function ReviewPage() {
         {/* 記事カード一覧（SPEC 56 高10: フィルター切替時のローディング表示と未承認0件の誤表示解消） */}
         <div className="space-y-4">
           {loading && (
-            <div className="text-sm text-amber-300 text-center py-4 bg-zinc-900/60 border border-amber-500/30 rounded-xl animate-pulse">
-              絞り込み結果を読み込み中...
+            <div role="status" aria-label="読み込み中" className="space-y-3">
+              <div className="text-sm font-bold text-amber-300 text-center py-3 bg-zinc-900/60 border border-amber-500/30 rounded-xl animate-pulse">
+                承認待ちを読み込み中...（件数は取得後に表示されます）
+              </div>
+              {[0, 1, 2].map((i) => (
+                <div key={i} aria-hidden="true" className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2 animate-pulse">
+                  <div className="h-4 w-2/3 rounded bg-zinc-800" />
+                  <div className="h-3 w-full rounded bg-zinc-800" />
+                  <div className="h-3 w-1/2 rounded bg-zinc-800" />
+                </div>
+              ))}
             </div>
           )}
           {!loading && items.length === 0 && (

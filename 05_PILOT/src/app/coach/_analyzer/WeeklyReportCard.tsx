@@ -255,7 +255,7 @@ export default function WeeklyReportCard({ riotId }: { riotId: string }) {
         </div>
       ) : data?.matchSummary && data?.rankProgress && data.matchSummary.thisWeek.games === 0 && (data.weeklySoloReviewsCount ?? 0) === 0 ? (
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-          <span>今週のソロキュー記録なし（{data.weekRange.thisWeekStartDate}〜）— ランク戦をプレイすると自動で反映されます。</span>
+          <span>今週のソロキュー記録なし（{data.weekRange.thisWeekStartDate}〜）— ランク戦をプレイすると自動で反映されます。他カードの「直近◯戦」とは集計期間が違うため、そちらに試合があっても今週分は0件のことがあります。</span>
           <Link href="/coach?tab=postgame" className="text-amber-300 hover:text-amber-200 font-bold whitespace-nowrap">
             試合後タブへ →
           </Link>

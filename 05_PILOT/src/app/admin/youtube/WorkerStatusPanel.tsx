@@ -394,7 +394,7 @@ export default function WorkerStatusPanel() {
 
           {data.tasks.waiting.length > 0 && (
             <p className="text-xs text-zinc-400 bg-zinc-950/40 p-2 rounded-lg border border-zinc-800/60">
-              実行待ちの処理 {data.tasks.waiting.length}件: {Array.from(new Set(data.tasks.waiting.map((t) => taskTypeLabel(t.task_type)))).join(' / ')}
+              実行待ちの処理（解析待ち動画とは別の、自動処理タスクの待ち行列） {data.tasks.waiting.length}件: {Array.from(new Set(data.tasks.waiting.map((t) => taskTypeLabel(t.task_type)))).join(' / ')}
             </p>
           )}
 

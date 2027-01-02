@@ -169,7 +169,9 @@ export default function StatsAnalyzerTab() {
       </div>
 
       {/* SPEC 73-120/24: 数字の母数・期間の定義（カードごとに集計範囲が違うため、勝率等が一致しない理由を明記） */}
-      <div className="px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 leading-relaxed space-y-1">
+      <details className="px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 text-[11px] text-zinc-400 leading-relaxed">
+        <summary className="cursor-pointer font-bold text-zinc-300 select-none">数字の集計範囲・指標の読み方を開く（カードごとに期間が違うため試合数・勝率は一致しないことがあります）</summary>
+        <div className="space-y-1 pt-2">
         <p>
           <strong className="text-zinc-200">数字の集計範囲（期間）：</strong>
           総合診断＝直近最大100戦のソロキュー（日付の区切りなし。ソロ履歴が無い場合のみ全キュー最大30戦）
@@ -187,7 +189,8 @@ export default function StatsAnalyzerTab() {
           キル関与率＝各試合の（キル＋アシスト）÷味方キル数の平均／分間視界スコア＝視界スコア合計÷試合時間（分）。
           母数が小さい（目安として10試合未満）指標は、1試合の結果で大きく振れるため参考程度に読んでください。各カードの試合数が母数です。
         </p>
-      </div>
+        </div>
+      </details>
 
       {/* SPEC 53: 解析本体を週間サマリーより上に配置 */}
       <AnalyzerSearchPanel

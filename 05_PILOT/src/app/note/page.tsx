@@ -410,7 +410,7 @@ export default function NoteDraftsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-zinc-300 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-zinc-950 text-zinc-300 flex items-center justify-center p-4">
         <div className="flex items-center gap-2 text-amber-400 font-bold">
           <Sparkles className="w-5 h-5 animate-spin" />
           <span>note下書きを読み込み中...</span>
@@ -441,7 +441,7 @@ export default function NoteDraftsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-zinc-100 pb-20">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-20">
       {/* 📱 スマホ用コントロールバー (lg未満で表示: 横スクロール廃止しドロップダウンに集約) */}
       <div className="lg:hidden sticky top-0 z-40 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800 px-3 py-2.5 space-y-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">

@@ -119,12 +119,12 @@ function CoachPageContent() {
 
         {/* ナビゲーションタブ（最上部へ直結） */}
         <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2 flex-wrap">
-          <div className="flex items-center gap-2 overflow-x-auto [&>button]:shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto overflow-x-auto">
             {TABS.map(({ key, label, Icon }) => (
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   activeTab === key
                     ? 'bg-amber-500 text-white font-black shadow-md'
                     : 'bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800'

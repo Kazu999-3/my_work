@@ -179,7 +179,7 @@ export default function GlobalNavbar() {
   return (
     <>
       {/* 👑 トップ固定グローバルメニューバー */}
-      <header className="sticky top-0 z-50 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/80 px-3 xl:px-4 py-2">
+      <header className="sticky top-0 z-50 bg-zinc-950 border-b border-zinc-800 px-3 xl:px-4 py-2">
         {/* SPEC 70-20/§5: lg未満は1段に収める（上部ナビ・状態バッジ・取り込みは下部ナビ／「その他」ドロワーへ）。
             lg〜xl未満は短縮表記＋余白を詰めて1段にし、lg以上は折り返さない。
             極端に狭い幅では横スクロールを出さないようlg未満の折り返し自体は残す */}
@@ -359,12 +359,12 @@ export default function GlobalNavbar() {
               {themeMounted && theme === 'dark' ? (
                 <>
                   <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="hidden xl:inline">ライト</span>
+                  <span>ライト</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <span className="hidden xl:inline">ダーク</span>
+                  <span>ダーク</span>
                 </>
               )}
             </button>
@@ -394,7 +394,7 @@ export default function GlobalNavbar() {
               aria-label="記事・動画を取り込む"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">取り込む</span>
+              <span>取り込む</span>
             </button>
             {/* 2アカウント1クリック切替ボタン（Kazurin#4036 ⇄ Kazu#4036） */}
             <button
@@ -416,7 +416,7 @@ export default function GlobalNavbar() {
               aria-label={loginStatusTitle}
             >
               <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span className="hidden sm:inline max-w-[84px] truncate">
+              <span className="whitespace-nowrap">
                 {profileLoaded ? (riotId ? riotName : '設定') : '…'}
               </span>
             </button>
@@ -564,7 +564,7 @@ export default function GlobalNavbar() {
       {/* 📱 スマホ下部固定ボトムナビ（日常4画面 ＋ その他） */}
       <nav
         aria-label="下部固定ナビゲーション"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-2xl"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-950 border-t border-zinc-800/80 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-2xl"
       >
         {CORE_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -601,8 +601,13 @@ export default function GlobalNavbar() {
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Menu className="w-4 h-4" />
-          <span className="max-w-full truncate">{activeOtherItem ? activeOtherItem.shortName : 'その他'}</span>
+          <span className="relative">
+            <Menu className="w-4 h-4" />
+            {activeOtherItem && (
+              <span aria-hidden="true" className="absolute -top-1 -right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
+            )}
+          </span>
+          <span className="max-w-full truncate">その他</span>
         </button>
       </nav>
 

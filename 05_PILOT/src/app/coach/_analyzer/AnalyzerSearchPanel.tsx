@@ -36,7 +36,7 @@ export default function AnalyzerSearchPanel({ targetTier, onOpenRankGoalSettings
               type="text"
               value={summonerInput}
               onChange={(e) => setSummonerInput(e.target.value)}
-              placeholder="サモナー名#タグ (例: Kazurin#4036, yukizo#7867, Hide on bush#KR1)"
+              placeholder="サモナー名#タグ"
               className="w-full pl-10 pr-3 py-2.5 bg-background border border-border rounded-2xl text-xs font-bold text-foreground placeholder:text-faint focus:outline-none focus:border-primary-edge-strong focus:bg-surface transition"
             />
           </div>
@@ -49,7 +49,7 @@ export default function AnalyzerSearchPanel({ targetTier, onOpenRankGoalSettings
             <button
               type="button"
               onClick={onOpenRankGoalSettings}
-              className="text-[10px] font-bold text-primary-700 hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-primary-700 border border-border rounded-lg px-2 py-1 hover:bg-surface cursor-pointer whitespace-nowrap"
             >
               変更はこちら
             </button>

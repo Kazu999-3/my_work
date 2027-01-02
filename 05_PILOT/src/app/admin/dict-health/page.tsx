@@ -610,7 +610,7 @@ function DictHealthDashboardContent() {
                     type="button"
                     onClick={() => focusChampion(c.champion)}
                     title="中身を見てから確認済みにしてください"
-                    className="flex items-center gap-1 px-3 py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-black text-xs font-bold transition-colors min-h-[44px]"
+                    className="flex items-center gap-1 px-3 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold transition-colors min-h-[44px]"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     中身を見る
@@ -964,7 +964,7 @@ function DictHealthDashboardContent() {
                               <button
                                 onClick={() => handleVerify(c.champion, 'verify')}
                                 disabled={actionLoading === c.champion + '_verify'}
-                                className="flex items-center gap-1 px-3 py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm min-h-[44px]"
+                                className="flex items-center gap-1 px-3 py-2.5 rounded bg-zinc-950 border border-emerald-700/60 hover:bg-emerald-950/40 text-emerald-300 text-xs font-bold transition-colors min-h-[44px]"
                                 title="確認済みに設定"
                               >
                                 <CheckCircle2 className="w-3 h-3" />
@@ -979,6 +979,7 @@ function DictHealthDashboardContent() {
                               title="AIに再調査を依頼する（解析待ちリスト（キュー）へ追加）"
                             >
                               <Sparkles className="w-3.5 h-3.5" />
+                              <span className="text-xs font-bold">AI再調査</span>
                             </button>
 
                             <Link
@@ -996,6 +997,7 @@ function DictHealthDashboardContent() {
                               title="チャンピオン辞典の詳細ページで見る"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
+                              <span className="text-xs font-bold">辞典</span>
                             </Link>
                           </div>
                         </td>

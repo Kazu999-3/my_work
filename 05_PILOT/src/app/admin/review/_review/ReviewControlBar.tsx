@@ -40,6 +40,10 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
   rejectSkipRunning?: boolean;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showBulk, setShowBulk] = useState(false);
+  // 初回読み込み中は件数0を「—」にして「何もない」と誤読させない
+  const initialLoading = loading && totalAll === 0 && displayedCount === 0;
+  const fmtCount = (n: number) => (initialLoading ? '—' : n);
   const hasAdvancedFilter = Boolean(type || quality === 'thin' || quality === 'reanalyzed' || quality === 'reanalyzing');
 
   return (
@@ -76,13 +80,23 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
           </button>
         </div>
 
-        {/* 右側: おまかせ一括処理 */}
+        {/* 右側: おまかせ一括処理（誤タップ防止のため既定で折り畳み。各操作は実行前に確認ダイアログあり） */}
+        <div className="flex flex-col items-start lg:items-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowBulk((v) => !v)}
+            aria-expanded={showBulk}
+            className="px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-950 text-zinc-300 hover:text-zinc-100 text-xs font-bold cursor-pointer transition min-h-[40px]"
+          >
+            {showBulk ? '一括操作を閉じる' : '一括操作を開く（自動承認・却下・保管）'}
+          </button>
+          {showBulk && (
         <div className="flex flex-wrap items-center gap-1.5">
           {onAutoPass && (
             <button
               onClick={onAutoPass}
               disabled={autoPassRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white shadow-sm disabled:opacity-50 min-h-[40px]"
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white shadow-sm disabled:opacity-40 disabled:saturate-50 disabled:cursor-not-allowed min-h-[40px]"
               title="単一チャンプ特定の安全な良質記事を、事前確認で内訳を見てからまとめて自動承認します"
             >
               <Zap className={`w-3.5 h-3.5 ${autoPassRunning ? 'animate-bounce' : ''}`} />
@@ -94,7 +108,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             <button
               onClick={onAutoDecompose}
               disabled={autoDecomposeRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 border-purple-500 text-white shadow-sm disabled:opacity-50 min-h-[40px]"
+              className="px-3 py-1.5 rounded-lg border text-xs font-black cursor-pointer transition flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 border-purple-500 text-white shadow-sm disabled:opacity-40 disabled:saturate-50 disabled:cursor-not-allowed min-h-[40px]"
               title="複数チャンプ記事の分解案を事前確認で見てからまとめて自動分解します"
             >
               <Scissors className={`w-3.5 h-3.5 ${autoDecomposeRunning ? 'animate-bounce' : ''}`} />
@@ -107,11 +121,11 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
               type="button"
               onClick={onRejectAllSkip}
               disabled={rejectSkipRunning || loading || (qualityCounts.skip ?? 0) === 0}
-              className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1.5 bg-rose-950/50 hover:bg-rose-600 hover:text-white border-rose-500/50 text-rose-300 disabled:opacity-40 min-h-[40px]"
+              className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1.5 bg-rose-950/50 hover:bg-rose-600 hover:text-white border-rose-500/50 text-rose-300 disabled:opacity-40 disabled:saturate-50 disabled:cursor-not-allowed min-h-[40px]"
               title="AIが見送り候補と判定した記事を、件数とタイトルを確認してからまとめて却下します"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>{rejectSkipRunning ? '取得中...' : `見送り候補を一括却下（${qualityCounts.skip ?? 0}）`}</span>
+              <span>{rejectSkipRunning ? '取得中...' : `見送り候補を一括却下（${fmtCount(qualityCounts.skip ?? 0)}）`}</span>
             </button>
           )}
 
@@ -119,12 +133,14 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             <button
               onClick={onAutoArchive}
               disabled={autoArchiveRunning || loading}
-              className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-100 disabled:opacity-50 min-h-[40px]"
+              className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-100 disabled:opacity-40 disabled:saturate-50 disabled:cursor-not-allowed min-h-[40px]"
               title="作成90日超かつ見送り候補または旧パッチの記事を、事前確認で件数・内訳を見てから保管へ移します（消えず、戻せます）"
             >
               <Archive className="w-3.5 h-3.5 text-amber-400" />
               <span>{autoArchiveRunning ? '確認中...' : '古い記事を保管'}</span>
             </button>
+          )}
+        </div>
           )}
         </div>
       </div>
@@ -141,7 +157,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
                 : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
             } min-h-[40px]`}
           >
-            すべて（{totalAll}）
+            すべて（{fmtCount(totalAll)}）
           </button>
 
           <button
@@ -176,7 +192,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             } min-h-[40px]`}
             title="主力プール18体・現行パッチ鮮度OK・薄い記事除外の良質記事を優先度順に表示"
           >
-            🔥 主力18体×高鮮度（{qualityCounts.coreFresh ?? 0}）
+            🔥 主力18体×高鮮度（{fmtCount(qualityCounts.coreFresh ?? 0)}）
           </button>
 
           <button
@@ -188,7 +204,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             } min-h-[40px]`}
             title="チャンピオンが1体特定できており、教本へ即時統合できる記事"
           >
-            🎯 確定（{qualityCounts.determined ?? 0}）
+            🎯 確定（{fmtCount(qualityCounts.determined ?? 0)}）
           </button>
 
           <button
@@ -200,7 +216,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             } min-h-[40px]`}
             title="複数のチャンピオンを扱っている記事"
           >
-            ✂️ 複数（{qualityCounts.multi ?? 0}）
+            ✂️ 複数（{fmtCount(qualityCounts.multi ?? 0)}）
           </button>
 
           <button
@@ -212,7 +228,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             } min-h-[40px]`}
             title="特定チャンピオン未確定"
           >
-            ❓ 未定（{qualityCounts.unknown ?? 0}）
+            ❓ 未定（{fmtCount(qualityCounts.unknown ?? 0)}）
           </button>
 
           <button
@@ -224,7 +240,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             } min-h-[40px]`}
             title="AIが見送り候補と判定した記事"
           >
-            ⚠️ 見送り候補（{qualityCounts.skip ?? 0}）
+            ⚠️ 見送り候補（{fmtCount(qualityCounts.skip ?? 0)}）
           </button>
         </div>
 
@@ -252,7 +268,7 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
             onClick={onReload}
             disabled={loading}
             title="最新に更新"
-            className="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center cursor-pointer transition disabled:opacity-50 min-h-[40px]"
+            className="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-zinc-100 flex items-center cursor-pointer transition disabled:opacity-40 disabled:saturate-50 disabled:cursor-not-allowed min-h-[40px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -343,8 +359,8 @@ export default function ReviewControlBar({ type, setType, channel, setChannel, c
           {/* SPEC 68 #191: total は表示上限適用前の絞り込み該当数なので「表示中」に使わない。
               実際に描画しているカード数（displayedCount）を表示中とし、該当・全体は別に明示する */}
           <span className="text-zinc-400 text-xs">
-            表示中: <b className="text-amber-300 font-mono">{displayedCount}</b>件
-            （絞り込み該当: <span className="font-mono">{total}</span>件 / 全体: <span className="font-mono">{totalAll}</span>件
+            表示中: <b className="text-amber-300 font-mono">{fmtCount(displayedCount)}</b>件
+            （絞り込み該当: <span className="font-mono">{fmtCount(total)}</span>件 / 全体: <span className="font-mono">{fmtCount(totalAll)}</span>件
             {displayedCount < total ? '・表示上限のため一部のみ表示' : ''}）
           </span>
         </div>

@@ -84,7 +84,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   <input
                     type="text"
                     aria-label="チャンピオン検索"
-                    placeholder="チャンピオン検索 (日本語 / 英語 / 略称: tf, mf, ww...)"
+                    placeholder="チャンピオン検索（日本語・英語・略称）"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="w-full min-h-[40px] pl-8 pr-8 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-amber-500/60 transition"
@@ -121,13 +121,13 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
 
               <div className="flex items-center gap-2">
                 {/* レーンで絞る: ロールチップ（SPEC 72-67: 表示はADCに統一し、絞り込み値BOTは変えない） */}
-                <div className="flex flex-1 min-w-0 items-center gap-0.5 p-1 bg-zinc-950 rounded-xl border border-zinc-800" role="group" aria-label="レーンで絞り込み">
+                <div className="flex flex-1 min-w-0 items-center gap-1 p-1 bg-zinc-950 rounded-xl border border-zinc-800" role="group" aria-label="レーンで絞り込み">
                   {["ALL", "TOP", "JG", "MID", "BOT", "SUP"].map((r) => (
                     <button
                       key={r}
                       onClick={() => setRoleFilter(r)}
                       aria-pressed={roleFilter === r}
-                      className={`flex-1 min-w-0 px-0.5 sm:px-3 min-h-[32px] rounded-lg text-[11px] sm:text-xs font-black transition cursor-pointer whitespace-nowrap ${
+                      className={`${r === "ALL" ? "flex-[1.6]" : "flex-1"} min-w-0 px-1 sm:px-3 min-h-[32px] rounded-lg text-[11px] sm:text-xs font-black transition cursor-pointer whitespace-nowrap ${
                         roleFilter === r
                           ? "bg-amber-500 text-zinc-950 shadow-sm font-black"
                           : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80"
@@ -210,7 +210,10 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   勝率: <strong className="text-emerald-400">50.0%以上=緑</strong> / <strong className="text-rose-400">50.0%未満=赤</strong> / <strong className="text-zinc-400">データなし=灰</strong>
                 </span>
                 <span className="text-zinc-600">|</span>
-                <span>★ お気に入り＝よく使うキャラ（押すと追加／もう一度押すと解除。「よく使うキャラの対策」と「お気に入りのみ」表示に連動） / レーン札＝所属レーン（先頭が主レーン・押すと編集） / 🤖 AIコーチへ直行 / <span className="text-amber-400">●</span> 実戦メモあり</span>
+                <details className="inline-block">
+                  <summary className="cursor-pointer font-bold text-zinc-400 select-none">記号の凡例を開く</summary>
+                  <span className="block pt-1">★ お気に入り＝よく使うキャラ（押すと追加／もう一度押すと解除。「よく使うキャラの対策」と「お気に入りのみ」表示に連動） / レーン札＝所属レーン（先頭が主レーン・押すと編集） / 🤖 AIコーチへ直行 / <span className="text-amber-400">●</span> 実戦メモあり</span>
+                </details>
               </div>
               <div className="flex items-center gap-1 flex-wrap">
                 <span className="text-[10px] text-zinc-500">ティア凡例:</span>
@@ -237,7 +240,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                   {statsFetchedAt && <> ／ データ取得日: {statsFetchedAt}</>}
                   <span className="text-zinc-600">（各カードの勝率にマウスを合わせると、そのチャンピオンの試合数＝母数が表示されます）</span>
                 </p>
-                <p>ティアの意味: 出典統計でのそのレーン内順位をもとにした強さの目安で、自分の得意度ではありません。カードの表示はT1が最上位でT5が最下位、OPはT1より上の最上位扱いです。凡例との対応は T1=S+・S / T2=A / T3=B / T4=C / T5=D。「試合数不足」は統計の試合数が基準未満のためティア未算出という意味です</p>
+                <p>ティアの意味: 出典統計でのそのレーン内順位をもとにした強さの目安で、自分の得意度ではありません。カードの表示はT1が最上位でT5が最下位、OPはT1より上の最上位扱いです。凡例との対応は T1=S+とSをまとめた最上位 / T2=A / T3=B / T4=C / T5=D。「試合数不足」は統計の試合数が基準未満のためティア未算出という意味です</p>
                 <p>勝率の色分け: 50.0%以上が緑、50.0%未満が赤、データなしが灰色です。色は勝率の数値だけで決まり、母数（試合数）の大きさは色に反映されません</p>
                 <p>※各詳細画面で辞典の更新パッチ鮮度を確認できます</p>
               </div>

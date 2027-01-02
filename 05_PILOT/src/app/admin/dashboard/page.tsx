@@ -264,6 +264,7 @@ export default function OpsDashboardPage() {
             <button
               onClick={load}
               disabled={loading}
+              title="この画面の表示を最新の状態に読み直します（60秒ごとの自動更新と同じ内容です）"
               className="shrink-0 self-start sm:self-auto px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -464,9 +465,9 @@ export default function OpsDashboardPage() {
         )}
 
         {/* SPEC 53: 要対応以外は折りたたみセクションへ分離 */}
-        <details className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-4">
+        <details className="group rounded-2xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-4">
           <summary className="cursor-pointer text-xs font-black text-zinc-200 hover:text-white select-none">
-            詳しい状態を開く（解析プログラム{stats ? ' / クラウドワーカーとタスク実績' : ''}{stats?.loopSummary ? ' / 自動化ループ' : ''}{stats ? ' / 攻略メモと辞典' : ''}）
+            <span className="group-open:hidden">詳しい状態を開く</span><span className="hidden group-open:inline">詳しい状態を閉じる</span>（解析プログラム{stats ? ' / クラウドワーカーとタスク実績' : ''}{stats?.loopSummary ? ' / 自動化ループ' : ''}{stats ? ' / 攻略メモと辞典' : ''}）
           </summary>
           <div className="pt-3 space-y-4">
         {/* PCワーカー */}

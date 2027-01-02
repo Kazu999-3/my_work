@@ -279,6 +279,10 @@ export default function HudCustomizePanel({
                 </div>
               </div>
 
+              <details open={variant === "popover"}>
+                <summary className="cursor-pointer text-[11px] font-bold text-cyan-200 select-none py-1">
+                  項目を開く（{groupKeys.length}件・オン{groupEnabledCount}件）
+                </summary>
               <div className="divide-y divide-slate-800/80">
                 {group.items.map((item) => {
                   const checked = prefs[item.key];
@@ -317,6 +321,7 @@ export default function HudCustomizePanel({
                   );
                 })}
               </div>
+              </details>
             </div>
           );
         })}

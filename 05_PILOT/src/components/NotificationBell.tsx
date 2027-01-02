@@ -363,7 +363,7 @@ export default function NotificationBell() {
         }
       >
         <Bell size={16} />
-        <span className="hidden sm:inline">通知</span>
+        <span>通知</span>
         {unreadCount > 0 && (
           <span aria-hidden="true" className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-amber-500/90 text-zinc-950 text-[10px] font-black border-2 border-zinc-950 shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}

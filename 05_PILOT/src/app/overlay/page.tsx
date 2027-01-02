@@ -799,9 +799,9 @@ export default function OverlayPage() {
 
           {/* ステータス色点の凡例 */}
           <div className="w-full rounded-xl bg-zinc-950/80 border border-zinc-800 px-3 py-2 flex items-center justify-center gap-4 text-[11px] text-zinc-300">
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />試合中</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-400" />試合待機</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" />未接続</span>
+            <span className="flex items-center gap-1.5 opacity-60"><span className="w-2 h-2 rounded-full bg-emerald-400" />試合中</span>
+            <span className={`flex items-center gap-1.5 ${connError ? 'opacity-60' : 'font-black text-cyan-200 underline underline-offset-4'}`}><span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />試合待機{!connError && '（現在）'}</span>
+            <span className={`flex items-center gap-1.5 ${connError ? 'font-black text-rose-200 underline underline-offset-4' : 'opacity-60'}`}><span className="w-2.5 h-2.5 rounded-full bg-rose-500" />未接続{connError && '（現在）'}</span>
           </div>
 
           {/* 小窓の設定項目の説明（試合中HUDのボタンと同じ設定をここでも変更できる） */}
@@ -815,7 +815,7 @@ export default function OverlayPage() {
                 <button
                   type="button"
                   onClick={changeHudPosition}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 hover:border-cyan-400 font-bold cursor-pointer shrink-0"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 hover:border-cyan-400 font-bold cursor-pointer shrink-0 whitespace-nowrap"
                   title="対面パネルの表示位置を切り替え（右上→左上→左下→右下）。この端末のブラウザに保存されます"
                 >
                   位置:{hudPosition === 'top-right' ? '右上' : hudPosition === 'top-left' ? '左上' : hudPosition === 'bottom-left' ? '左下' : '右下'}
@@ -828,7 +828,7 @@ export default function OverlayPage() {
                 <button
                   type="button"
                   onClick={changeHudScale}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 hover:border-cyan-400 font-bold cursor-pointer shrink-0"
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-100 border border-slate-700 hover:border-cyan-400 font-bold cursor-pointer shrink-0 whitespace-nowrap"
                   title="HUD全体の大きさを切り替え（中→大→小）。この端末のブラウザに保存されます"
                 >
                   大きさ:{hudScale === 1 ? '中' : hudScale === 1.15 ? '大' : '小'}

@@ -259,7 +259,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             aria-label="試合後タブの読む順"
             className="px-3.5 py-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs"
           >
-            <span className="font-black text-amber-300 shrink-0">読む順：</span>
+            <span className="font-black text-zinc-100 shrink-0">読む順：</span>
             <a href="#postgame-mission" className="text-zinc-200 hover:text-amber-300 font-bold transition">
               ① 今の課題
             </a>
@@ -269,15 +269,15 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </a>
             <span className="text-zinc-600">→</span>
             <a href="#postgame-mistake-clips" className="text-zinc-200 hover:text-cyan-300 font-bold transition">
-              再生時刻付きミス集
+              ③ 再生時刻付きミス集
             </a>
             <span className="text-zinc-600">→</span>
             <a href="#postgame-deep-analytics" className="text-zinc-200 hover:text-amber-300 font-bold transition">
-              ③ 試合を選んで深掘り分析
+              ④ 試合を選んで深掘り分析
             </a>
             <span className="text-zinc-600">→</span>
             <a href="#postgame-detail-scores" className="text-zinc-200 hover:text-amber-300 font-bold transition">
-              ④ 詳細スコア
+              ⑤ 詳細スコア
             </a>
           </nav>
 
@@ -300,7 +300,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
                 <span>自動振り返り（最新履歴 ＆ ひとことメモ）</span>
               </h3>
               <span className="text-[10px] font-bold text-zinc-400">
-                対象ID: <strong className="text-amber-300">{activeRiotId}</strong>
+                対象ID: <strong className="text-zinc-100">{activeRiotId}</strong>
               </span>
             </div>
             {/* メモの役割説明は初期折りたたみにして視界ノイズを抑える（2026-12-29 スリム化） */}
@@ -311,7 +311,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
               <div className="pt-2 leading-relaxed space-y-1">
                 <p>・<strong className="text-zinc-200">ひとことメモ</strong>（この一覧）：次回の同対面向けメモ帳へ保存。</p>
                 <p>・<strong className="text-zinc-200">試合後感想→AI自動分割</strong>（下パネル）：自由記述を対面・自チャンプ・マクロ・次戦HUDへ一括仕分け。</p>
-                <p>・<strong className="text-zinc-200">振り返りメモ</strong>（③深掘り分析内）：試合ごとの個別振り返り記録として保存。</p>
+                <p>・<strong className="text-zinc-200">振り返りメモ</strong>（④深掘り分析内）：試合ごとの個別振り返り記録として保存。</p>
               </div>
             </details>
             <CoachReviewPanel summonerName={activeRiotId} onOpenDeepAnalytics={handleOpenDeepAnalytics} />
@@ -389,7 +389,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             </div>
           )}
 
-          {/* ③ 1試合の深層分析 */}
+          {/* ④ 1試合の深層分析 */}
           <div id="postgame-deep-analytics" className="scroll-mt-16">
             <PostGameDeepAnalyticsDashboard
               summonerName={activeRiotId}
@@ -403,7 +403,7 @@ export default function PostGameTab({ initialMatchId }: { initialMatchId?: strin
             />
           </div>
 
-          {/* ④ 補助スコア（初期折りたたみ：開いた時だけ詳細を取得） */}
+          {/* ⑤ 補助スコア（初期折りたたみ：開いた時だけ詳細を取得） */}
           <div id="postgame-detail-scores" className="scroll-mt-20">
             <Collapsible
               title="詳細スコア（0〜14分レーン差・定石遵守スコア）"
