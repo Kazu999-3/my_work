@@ -10,12 +10,16 @@ import {
   generateDailyDigest,
   getJstDayUtcRange,
   getJstYesterdayDateString,
+  isAccidentalOmissionText,
   isDigestEligibleRecord,
   isValidDateString,
   normalizeDigestPayload,
+  normalizeSourceKey,
   parseGeminiDigestJson,
+  prepareDigestCandidates,
   selectTopFacts,
   sortDigestItems,
+  stripVideoInfoHeader,
   type PersonalKnowledgeDigestRow,
 } from '../dailyDigest';
 
@@ -195,12 +199,14 @@ test('normalizeDigestPayload / parseGeminiDigestJson: 統合・除外・並び�
 });
 
 test('normalizeDigestPayload: featured は最大5本で、6本目以降は other へ降格する', () => {
-  const rows: PersonalKnowledgeDigestRow[] = Array.from({ length: 7 }, (_, idx) =>
+  const champList = ['Zyra', 'Aatrox', 'Ahri', 'Jinx', 'Thresh', 'LeeSin', 'Orianna'];
+  const laneList = ['JG', 'TOP', 'MID', 'ADC', 'SUP', 'JG', 'MID'];
+  const rows: PersonalKnowledgeDigestRow[] = champList.map((champion, idx) =>
     makeRow({
       id: 200 + idx,
       title: `新メタ記事${idx + 1}`,
-      champion: idx === 0 ? 'Zyra' : 'Aatrox',
-      genre: idx === 0 ? 'JG' : 'TOP',
+      champion,
+      genre: laneList[idx],
     }),
   );
 
@@ -210,6 +216,7 @@ test('normalizeDigestPayload: featured は最大5本で、6本目以降は other
       priority: 'featured',
       lane: r.genre,
       title: r.title,
+      core_takeaway: 'よくある勘違いと正解の比較・数値的な理由。',
       gist: '・具体的な新メタ要点',
       champion: r.champion,
       merged_ids: [],
@@ -226,9 +233,11 @@ test('normalizeDigestPayload: featured は最大5本で、6本目以降は other
   assert.equal(other.length, 2);
   assert.equal(featured[0].id, 200); // メインピック Zyra が先頭
   assert.equal(featured[0].one_liner, '具体的な新メタ要点'); // one_liner 省略時の自動フォールバック
-  // featured には「なぜ注目か」が必ず付き、降格した other には付かない
+  // featured には「なぜ注目か」と core_takeaway が付き、降格した other には付かない
   assert.ok(featured.every((i) => typeof i.featured_reason === 'string' && i.featured_reason.length > 0));
+  assert.ok(featured.every((i) => typeof i.core_takeaway === 'string' && i.core_takeaway.length > 0));
   assert.ok(other.every((i) => i.featured_reason === null));
+  assert.ok(other.every((i) => i.core_takeaway === null));
 });
 
 test('selectTopFacts / buildTimestampUrl / buildEvidenceLinks: 数値・理由付き facts を優先し時刻リンクを作る', () => {
@@ -293,7 +302,8 @@ test('buildDigestPrompt: facts と直近14日の配信済み項目を含み、gi
   assert.match(prompt, /条件: 初動でレーンが押されている場合 → 行動: 3:10フルクリア後にリコールする \(数値: 3:10 \/ 4:05\) 理由: 4:05の2周目沸きに合わせるため/);
   assert.match(prompt, /\(vs Vi\)/);
   assert.match(prompt, /channel: テストチャンネル \/ published: 2026-12-20 \/ origin: YouTube解析/);
-  assert.match(prompt, /条件→行動（数値・時刻）→理由/);
+  assert.match(prompt, /4要素の役割分担/);
+  assert.match(prompt, /core_takeaway/);
   assert.match(prompt, /最大5本まで/);
   assert.match(prompt, /直近14日に配信済みの項目/);
   assert.match(prompt, /既出（◯月◯日配信済みと同内容）/);
@@ -356,4 +366,192 @@ test('buildSourceMeta: 本文ヘッダーからチャンネル名・公開日を
   assert.equal(meta.channel_name, 'ヘッダーチャンネル');
   assert.equal(meta.published_at, '2026-12-01');
   assert.equal(meta.origin_label, '再解析');
+});
+
+test('normalizeSourceKey / stripVideoInfoHeader: YouTube表記揺れ統一・URL正規化・ヘッダー除去', () => {
+  assert.equal(normalizeSourceKey('https://www.youtube.com/watch?v=abcDEF12345&t=10'), 'yt:abcDEF12345');
+  assert.equal(normalizeSourceKey('https://youtu.be/abcDEF12345?si=xxxx'), 'yt:abcDEF12345');
+  assert.equal(normalizeSourceKey('https://www.youtube.com/shorts/abcDEF12345'), 'yt:abcDEF12345');
+  assert.equal(normalizeSourceKey('https://www.youtube.com/embed/abcDEF12345?start=5'), 'yt:abcDEF12345');
+  assert.equal(
+    normalizeSourceKey('https://Example.COM/article/?utm_source=x&id=1#top'),
+    normalizeSourceKey('https://example.com/article?id=1&utm_campaign=y'),
+  );
+  assert.equal(normalizeSourceKey('/local/note'), null);
+
+  const stripped = stripVideoInfoHeader(
+    '> 📺 **元動画情報**\n> - **チャンネル**: Foo\n> - **公開日**: 2026-12-30\n\nここが本文の核心です。',
+  );
+  assert.equal(stripped, 'ここが本文の核心です。');
+  assert.equal(stripVideoInfoHeader('> 普通の引用文\n本文'), '> 普通の引用文\n本文');
+});
+
+test('generateDailyDigest: 過去14日配信済みの同一動画URLは Gemini 前に既出除外し、全件既出なら未呼び出し', async () => {
+  let called = false;
+  const rows: PersonalKnowledgeDigestRow[] = [
+    makeRow({ id: 401, title: '昨日の動画の再取り込み', source_url: 'https://youtu.be/REPEAT12345' }),
+  ];
+  const payload = await generateDailyDigest('2027-01-01', rows, {
+    pastItems: [
+      {
+        date: '2026-12-29',
+        title: '昨日の動画',
+        one_liner: '要点',
+        champion: 'Zyra',
+        source_url: 'https://www.youtube.com/watch?v=REPEAT12345',
+      },
+    ],
+    geminiCaller: async () => {
+      called = true;
+      return '{}';
+    },
+    now: new Date('2027-01-02T00:00:00.000Z'),
+  });
+
+  assert.equal(called, false);
+  assert.equal(payload.items.length, 0);
+  assert.equal(payload.meta.total, 1);
+  assert.equal(payload.meta.delivered, 0);
+  assert.equal(payload.meta.omitted, 1);
+  assert.equal(payload.meta.known_omitted, 1);
+  assert.match(payload.meta.omitted_reasons[0], /既出（12月29日配信済みの同一動画）/);
+});
+
+test('prepareDigestCandidates / generateDailyDigest: 当日同一動画URLを事前集約し meta.total が整合する', async () => {
+  const rows: PersonalKnowledgeDigestRow[] = [
+    makeRow({
+      id: 501,
+      title: 'エリス動画の短い分解子記事1',
+      source_url: 'https://www.youtube.com/watch?v=ELISE123456',
+      content: '短い本文',
+      champion: 'Elise',
+    }),
+    makeRow({
+      id: 502,
+      title: 'エリス動画の濃い代表記事',
+      source_url: 'https://youtu.be/ELISE123456',
+      content: '> 📺 **元動画情報**\n> - **チャンネル**: Test\n\n長い本文の核心解説です。',
+      champion: 'Elise',
+      analysis_meta: {
+        facts: [
+          { claim: '赤バフ最速で2:55スカトル', numbers: '2:55', reason: '先手確保', ts: '02:30' },
+        ],
+      },
+    }),
+    makeRow({
+      id: 503,
+      title: '別動画の雑談記事',
+      source_url: 'https://youtu.be/OTHER123456',
+      content: '雑談',
+      champion: 'Unknown',
+    }),
+  ];
+
+  const prepared = prepareDigestCandidates(rows, []);
+  assert.deepEqual(prepared.candidates.map((c) => c.id), [502, 503]);
+  assert.deepEqual(prepared.groupMap.get(502)?.map((r) => r.id), [501]);
+
+  let capturedPrompt = '';
+  const payload = await generateDailyDigest('2027-01-01', rows, {
+    geminiCaller: async (prompt) => {
+      capturedPrompt = prompt;
+      return JSON.stringify({
+        items: [
+          {
+            id: 502,
+            priority: 'featured',
+            featured_reason: '初動ルート最適化',
+            lane: 'JG',
+            title: 'エリスJG：2:55スカトル先行ルート',
+            one_liner: '赤バフ最速から2:55スカトルに先着して主導権を握れる',
+            core_takeaway: 'よくある遅れを解消する最速クリア手順。2:55合わせで川戦の勝率が跳ね上がる。',
+            gist: '・**赤バフ開始**：最速クリアで2:55に川へ到達 → 先手スカトルを確保できる',
+            champion: 'Elise',
+            merged_ids: [],
+          },
+        ],
+        omitted: [{ id: 503, reason: '雑談のみで学びなしのため除外' }],
+      });
+    },
+    now: new Date('2027-01-02T00:00:00.000Z'),
+  });
+
+  assert.match(capturedPrompt, /同一動画の他記事からの補足/);
+  assert.doesNotMatch(capturedPrompt, /📺 \*\*元動画情報\*\*/);
+  assert.equal(payload.items.length, 1);
+  assert.equal(payload.items[0].id, 502);
+  assert.equal(payload.items[0].merged_count, 1);
+  assert.equal(payload.meta.total, 3);
+  assert.equal(payload.meta.delivered, 1);
+  assert.equal(payload.meta.merged, 1);
+  assert.equal(payload.meta.omitted, 1);
+  assert.equal(
+    payload.meta.delivered + payload.meta.merged + payload.meta.omitted,
+    payload.meta.total,
+  );
+});
+
+test('誤混入ガードと同一チャンピオン featured 重複抑止が機能する', () => {
+  assert.equal(isAccidentalOmissionText('ストリーマーの雑談でありゲームプレイ解説なしのため除外', '・なし'), true);
+  assert.equal(isAccidentalOmissionText('黒斧を2手目にすると耐久とADを両立できる', '・**2手目**：黒斧を選択'), false);
+
+  const rows: PersonalKnowledgeDigestRow[] = [
+    makeRow({ id: 601, title: 'ボリベア記事1', champion: 'Volibear', genre: 'JG' }),
+    makeRow({ id: 602, title: 'ボリベア記事2', champion: 'Volibear', genre: 'TOP' }),
+    makeRow({ id: 603, title: '雑談記事', champion: 'Unknown', genre: 'MACRO' }),
+  ];
+
+  const payload = normalizeDigestPayload(
+    '2027-01-01',
+    rows,
+    {
+      items: [
+        {
+          id: 601,
+          priority: 'featured',
+          featured_reason: '罠ビルド警告',
+          lane: 'JG',
+          title: 'ボリベアJG黒斧',
+          core_takeaway: 'ERは罠で黒斧が正解。HPとMSが同時に揃う。',
+          gist: '・**2手目**：黒斧を選ぶ → ダイブ耐久とADを両立',
+          champion: 'Volibear',
+          merged_ids: [],
+        },
+        {
+          id: 602,
+          priority: 'featured',
+          featured_reason: 'R体力ボーナス活用',
+          lane: 'TOP',
+          title: 'ボリベアTOPビルド',
+          core_takeaway: 'Rの100%増加ADレシオで火力と耐久が同時上昇。',
+          gist: '・**交戦直前**：CC回避後にR発動 → 最大HP差で勝てる',
+          champion: 'Volibear',
+          merged_ids: [],
+        },
+        {
+          id: 603,
+          priority: 'other',
+          lane: 'MACRO',
+          title: '雑談',
+          one_liner: 'ストリーマー同士の容姿に関する雑談でありゲームプレイ解説なしのため除外',
+          gist: '・解説なしのため除外',
+          champion: null,
+          merged_ids: [],
+        },
+      ],
+      omitted: [],
+    },
+    '2027-01-02T00:00:00.000Z',
+  );
+
+  // 雑談記事 603 は誤混入ガードで omitted へ弾かれる
+  assert.deepEqual(payload.items.map((i) => i.id), [601, 602]);
+  assert.equal(payload.items[0].priority, 'featured');
+  assert.equal(payload.items[0].core_takeaway, 'ERは罠で黒斧が正解。HPとMSが同時に揃う。');
+  // 同一チャンピオン Volibear の2本目は other へ降格され、featured_reason / core_takeaway は null
+  assert.equal(payload.items[1].priority, 'other');
+  assert.equal(payload.items[1].featured_reason, null);
+  assert.equal(payload.items[1].core_takeaway, null);
+  assert.equal(payload.meta.omitted, 1);
+  assert.match(payload.meta.omitted_reasons[0], /誤混入ガードにより除外/);
 });

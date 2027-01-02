@@ -144,6 +144,7 @@ export async function GET(req: NextRequest) {
             title,
             one_liner: typeof item?.one_liner === 'string' ? item.one_liner.trim() : '',
             champion: typeof item?.champion === 'string' ? item.champion : null,
+            source_url: typeof item?.source_url === 'string' ? item.source_url : null,
           });
         }
       }

@@ -398,3 +398,22 @@ test('SPEC 50 改善: なぜ注目・対面・時刻リンク・出典メタ・�
   ]);
   assert.match(otherEmbeds[0].description, /［別チャンネル ｜ 投稿12月21日 ｜ 再解析］/);
 });
+
+test('新フォーマット: core_takeaway がある注目カードは切り口・核心・具体ポイントに分離表示する', () => {
+  const embed = buildDigestItemEmbed({
+    title: 'ボリベアJG：エッセンスリバーが罠な理由と2手目黒斧の勝ち筋',
+    featured_reason: '罠ビルド警告 ／ 2手目最適化',
+    core_takeaway:
+      'エッセンスリバーはHPがゼロでダイブ時に即死する罠ビルド。2手目はHP・AD・MSが同時に揃うブラッククリーバーが勝率を最大化する。',
+    gist: '・**バフ湧き5秒前**：ブラストコーンでパッシブ1スタック確保 → 1周目クリア速度が上がる',
+    article_url: 'https://ktm-pilot.vercel.app/library?id=45036',
+    source_url: 'https://youtu.be/abcdefghijk',
+    lane: 'JG',
+    champion: 'Volibear',
+    merged_count: 0,
+  });
+
+  assert.match(embed.description, /^🏷️ \*\*切り口\*\*: 罠ビルド警告 ／ 2手目最適化\n\n/);
+  assert.match(embed.description, /📌 \*\*この動画の核心\*\*\nエッセンスリバーはHPがゼロ/);
+  assert.match(embed.description, /🎯 \*\*実戦で使える具体ポイント\*\*\n・\*\*バフ湧き5秒前\*\*/);
+});

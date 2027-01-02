@@ -164,12 +164,12 @@ export function chunkFeaturedEmbeds(
  */
 function extractOneLiner(item) {
   const explicit = String(item?.one_liner || '').replace(/\s+/g, ' ').trim();
-  if (explicit) return truncateText(explicit, 80);
+  if (explicit) return truncateText(explicit, 110);
   const firstLine = String(item?.gist || '')
     .split('\n')
     .map((line) => line.replace(/^[・•\-*]\s*/, '').trim())
     .find((line) => line.length > 0);
-  return truncateText(firstLine || '（要点なし）', 80);
+  return truncateText(firstLine || '（要点なし）', 110);
 }
 
 /**
@@ -251,10 +251,20 @@ export function buildDigestItemEmbed(item) {
   }
 
   const featuredReason = String(item?.featured_reason || '').trim();
+  const coreTakeaway = String(item?.core_takeaway || '').trim();
   const gist = truncateText(item?.gist || '（要点なし）', 3600);
-  const description = featuredReason
-    ? truncateText(`⭐ なぜ注目: ${featuredReason}\n${gist}`, 3600)
-    : gist;
+  let description;
+  if (coreTakeaway) {
+    const sections = [];
+    if (featuredReason) sections.push(`🏷️ **切り口**: ${featuredReason}`);
+    sections.push(`📌 **この動画の核心**\n${coreTakeaway}`);
+    sections.push(`🎯 **実戦で使える具体ポイント**\n${gist}`);
+    description = truncateText(sections.join('\n\n'), 3600);
+  } else {
+    description = featuredReason
+      ? truncateText(`⭐ なぜ注目: ${featuredReason}\n${gist}`, 3600)
+      : gist;
+  }
   const embed = {
     title: truncateText(titleWithMerge, 256),
     description,

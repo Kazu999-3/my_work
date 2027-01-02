@@ -3,6 +3,33 @@
 
 ## 📅 2027-01-02（土）
 
+### 📬 【DMダイジェスト品質改善】要約の3重オウム返し・同一動画重複を解消し「核心＋具体ポイント」構成へ刷新
+
+- **背景**: ユーザーから「DMに届く記事の要約の質が悪くて同じことの繰り返し」「もっと要約だけで為になる動画だと分かるようにしてほしい」とのフィードバックを受け、直近5日分の `daily_digests` 実データと生成・配信コードを点検した。
+- **特定した根本原因4点**:
+  1. 1カード内で `title` → `⭐ なぜ注目` → `gist` が同じ内容の3重オウム返しになっていた。
+  2. 同一 `source_url`（分解子記事など）の事前集約・過去14日URL突合が無く、同日連発・連日再配信が発生していた（例：12/31エリス3連発、12/28→12/29デス後TOP5再配信）。
+  3. 1つの主張を `・条件→ / ・行動→ / ・理由→` の3行に引き伸ばす水増しや、雑談・除外文言（「解説なしのため除外」等）の `items` 誤混入が起きていた。
+  4. 148件など大量解析日の `maxOutputTokens: 8192` では `finishReason=MAX_TOKENS` による JSON 途中切断リスクがあった。
+- **変更ファイル（明示6ファイル）**:
+  - [`05_PILOT/src/lib/dailyDigest.ts`](file:///d:/my_work/05_PILOT/src/lib/dailyDigest.ts): `core_takeaway` / `source_url` 型拡張、`normalizeSourceKey` / `stripVideoInfoHeader` / `prepareDigestCandidates` / `isAccidentalOmissionText` 追加、4要素役割分担プロンプト刷新、同一チャンピオン `featured` 重複抑止、`maxOutputTokens: 16384`＋出力スリム化指示。
+  - [`05_PILOT/src/app/api/digest/route.ts`](file:///d:/my_work/05_PILOT/src/app/api/digest/route.ts): `pastItems` へ `source_url` を追加して過去14日同一動画URLの機械的除外を有効化。
+  - [`05_PILOT/src/lib/__tests__/dailyDigest.test.ts`](file:///d:/my_work/05_PILOT/src/lib/__tests__/dailyDigest.test.ts): URL正規化・ヘッダー除去・事前既出除外・事前統合・誤混入ガード・同チャンプ重複抑止テストを追加。
+  - [`03_SYSTEMS/ktm_bot/src/handlers/jobs/pilotDigestDm.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/pilotDigestDm.js): `extractOneLiner` 上限 `80→110` 拡張、`core_takeaway` あり時の新フォーマット（`🏷️ 切り口` / `📌 この動画の核心` / `🎯 実戦で使える具体ポイント`）＋旧ペイロード後方互換。
+  - [`03_SYSTEMS/ktm_bot/_tests_v3/pilotDigestDm.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/pilotDigestDm.test.mjs): 新フォーマット描画テストを追加。
+  - [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **検証 ＆ 実データドライラン結果（DB書込・DM実送信なし）**:
+  - `05_PILOT`: `npx tsc --noEmit` **0エラー** / `npm test` **452 / 452 パス（fail 0）**。
+  - `ktm_bot`: `node --test _tests_v3/pilotDigestDm.test.mjs` **7 / 7 パス（fail 0）**。
+  - `2027-01-01` 実データ事前重複遮断: 適格 `148件` → 過去14日同一動画URL既出除外 **`1件`**（`#44969` シンジド）＋当日同一動画URL事前統合 **`83件`** → LLM投入候補 **`64件`（-57%）**。
+  - 上位3モデル（`3.8-flash` / `3.7-flash` / `3-flash-preview`）が無料枠429のため `gemini-3.5-flash-lite` フォールバックで完走（初回 `8192` では `MAX_TOKENS` 切断→`16384`＋出力スリム化で完走、`delivered 64 + merged 83 + omitted 1 = total 148`）。
+- **再利用可能な3行ナレッジ**:
+  1. `2027-01-01` の適格148件のうち **83件（56%）は当日同一動画URLの重複記事** だったため、LLM投入前のURL正規化グルーピングだけで入力量と重複ノイズを半減できる。
+  2. 多件数日の JSON 出力で `core_takeaway` 等を追加すると `maxOutputTokens: 8192` では `finishReason=MAX_TOKENS` で途中切断される。`16384` 化と `other` の `gist` 短縮指示で回避できる。
+  3. プロンプトのJSON出力例に実在データ（今回ならボリベア）を入れると軽量モデルが例文に引っ張られるため、次回改善時は架空または一般化した例に差し替えるのが望ましい。
+- `[要検証]`: 17:00 JST 以降の上位モデル回復後、明朝以降の配信で `other` の足切り厳格さ（`3.5-flash-lite` では59本残った点）と新カードの見やすさを実機DMで確認する。
+- `[発信候補]`: 動画要約を「切り口ラベル／勘違いvs正解の核心／場面別1行アクション」の3層に分けたらAIのオウム返しが消えた設計メモ。
+
 ### 🛡️ 【タスク1〜4実行結果】`note_draft` お断り文20体一括掃除・Dependabot #133（`minimatch`）解消・API枯渇分は安全中断
 
 - **背景**: ユーザー承認「`1,2,3,4全部して`」を受け、API消費ゼロの②・④を先行実行したうえで、①肥大チャンピオン辞典上位12体、③未承認旧記事5件を順次実行した。
