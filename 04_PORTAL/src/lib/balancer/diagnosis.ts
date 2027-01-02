@@ -1,29 +1,35 @@
 // 内戦バランサーの参加者診断（格差診断・卓分割）。2026-10-07 app/balancer/page.tsx から分離（処理は分離前と同じ）。
+import { getPlayerBandMmr } from "./tierBand";
 
 export interface GapDiagnosis {
-  orphans: { player: any; gap: number; nearest: number }[];
+  orphans: { player: any; gap: number; nearest: number; mmr: number }[];
   spread: number;
 }
 
 /**
- * 格差診断: 参加者をMMR順に2人ずつペアにし、「近い実力の相手がいない人」を検出する。
+ * 格差診断: 参加中（見学固定を除く）メンバーを最高レーンMMR順に2人ずつペアにし、「近い実力の相手がいない人」を検出する。
  * チーム全体のMMR幅より「レーン対面の格差」が体験に効くため、対面を組めない外れ値を警告する。
+ * 2027-01-02: 見学固定（is_spectator_fixed）を除外し、帯分け基準と揃えて最高レーンMMR（getPlayerBandMmr）で比較するよう是正。
  */
 export function diagnoseMmrGaps(players: any[], GAP_THRESHOLD: number): GapDiagnosis | null {
-  const act = players.filter((p: any) => p.is_active);
+  const act = (players || []).filter((p: any) => p?.is_active && !p?.is_spectator_fixed);
   if (act.length < 10) return null;
-  const sorted = [...act].sort((a: any, b: any) => (b.mmr || 1200) - (a.mmr || 1200));
-  const orphans: { player: any; gap: number; nearest: number }[] = [];
+  const sorted = [...act].sort((a: any, b: any) => getPlayerBandMmr(b) - getPlayerBandMmr(a));
+  const orphans: { player: any; gap: number; nearest: number; mmr: number }[] = [];
   for (let i = 0; i < sorted.length; i += 2) {
     const a = sorted[i], b = sorted[i + 1];
     if (!b) break; // 奇数余りは観戦候補なのでスキップ
-    const gap = (a.mmr || 1200) - (b.mmr || 1200);
+    const aMmr = getPlayerBandMmr(a);
+    const bMmr = getPlayerBandMmr(b);
+    const gap = aMmr - bMmr;
     if (gap > GAP_THRESHOLD) {
       // ペアの相手と離れすぎ＝この2人のどちらかが浮いている。上側を外れ値として報告
-      orphans.push({ player: a, gap, nearest: b.mmr || 1200 });
+      orphans.push({ player: a, gap, nearest: bMmr, mmr: aMmr });
     }
   }
-  return orphans.length > 0 ? { orphans, spread: (sorted[0].mmr || 1200) - (sorted[sorted.length - 1].mmr || 1200) } : null;
+  return orphans.length > 0
+    ? { orphans, spread: getPlayerBandMmr(sorted[0]) - getPlayerBandMmr(sorted[sorted.length - 1]) }
+    : null;
 }
 
 /**

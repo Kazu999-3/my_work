@@ -181,7 +181,8 @@ export interface BalanceResultModalProps {
   /** 表示中の編成がDiscord送信済みか（balanceResult と confirmedResult の同一性で判定） */
   discordSent: boolean;
   setShowResultModal: (show: boolean) => void;
-  selectedTable: { label: string; ids: (string | number)[] } | null;
+  selectedTable: TableSplit | null;
+  effectiveTable?: TableSplit | null;
   dragOverSlot: string | null;
   bo3State: Bo3State | null | undefined;
   handleStartBo3: () => void;
@@ -199,4 +200,8 @@ export interface BalanceResultModalProps {
   renderSwapSelect: (team: 'teamBlue' | 'teamRed' | 'spectators', role: string, currentPlayerName: string) => React.ReactNode;
   handicapNames: Set<string>;
   handleSwapWholeTeams?: () => void;
+  canResetSwaps?: boolean;
+  handleResetSwaps?: () => void;
+  handleReroll?: () => void;
+  balancing?: boolean;
 }

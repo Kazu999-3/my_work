@@ -76,7 +76,7 @@ export function UsageGuide() {
   );
 }
 
-/** 参加者層（新規・ライト・常連・復帰）集計サマリー */
+/** 参加者層（新規・ライト・常連・復帰）集計サマリー（折りたたみ対応） */
 export function ExperienceSummary({ players }: { players: any[] }) {
   const activePlayers = players.filter(p => p.is_active && !p.is_spectator_fixed);
   const totalActive = activePlayers.length;
@@ -89,37 +89,35 @@ export function ExperienceSummary({ players }: { players: any[] }) {
   const newLightRatio = totalActive > 0 ? Math.round((targetCount / totalActive) * 100) : 0;
 
   return (
-    <div className="p-4 rounded-2xl bg-gradient-to-br from-success-500/10 via-secondary-500/5 to-transparent border border-success-edge-strong/30 flex flex-col justify-between gap-2 shadow-xs">
-      <div className="flex items-center justify-between">
+    <details className="bg-surface border border-border rounded-2xl text-sm group shadow-2xs">
+      <summary className="p-3.5 cursor-pointer flex items-center justify-between gap-2 font-bold text-foreground list-none select-none flex-wrap">
         <div className="flex items-center gap-2">
-          <span className="text-lg">🔰</span>
-          <div>
-            <h4 className="text-xs font-black text-success-950">参加メンバーの経験層分析</h4>
-            <p className="text-[10px] text-muted">初心者・初参加の方も安心して参加できる環境です</p>
-          </div>
+          <span>🔰</span>
+          <span className="text-xs sm:text-sm font-black">参加メンバーの経験層分析</span>
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-success-100 text-success-800 border border-success-edge-soft">
+            新規・ライト・復帰: {totalActive}名中 {targetCount}名 ({newLightRatio}%)
+          </span>
         </div>
-        <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-success-500 text-stone-950">
-          新規・ライト・復帰層: 参加{totalActive}名中 {targetCount}名 ({newLightRatio}%)
-        </span>
-      </div>
+        <ChevronDown className="h-4 w-4 text-muted transition-transform duration-300 group-open:rotate-180 shrink-0" />
+      </summary>
 
-      <div className="flex items-center gap-2 flex-wrap text-xs pt-1 border-t border-success-edge-strong/20">
-        <span className="inline-flex items-center gap-1 font-bold text-success-900 bg-success-100/80 px-2 py-0.5 rounded-md text-[11px]">
+      <div className="px-4 pb-3.5 pt-2 border-t border-border flex items-center gap-2 flex-wrap text-xs">
+        <span className="inline-flex items-center gap-1 font-bold text-success-900 bg-success-100/80 px-2.5 py-1 rounded-md text-[11px]">
           🔰 初参加: <strong>{newPlayers.length}名</strong>
         </span>
-        <span className="inline-flex items-center gap-1 font-bold text-secondary-900 bg-secondary-100/80 px-2 py-0.5 rounded-md text-[11px]">
+        <span className="inline-flex items-center gap-1 font-bold text-secondary-900 bg-secondary-100/80 px-2.5 py-1 rounded-md text-[11px]">
           🌱 ライト: <strong>{lightPlayers.length}名</strong>
         </span>
         {returningPlayers.length > 0 && (
-          <span className="inline-flex items-center gap-1 font-bold text-primary-900 bg-primary-100/80 px-2 py-0.5 rounded-md text-[11px]">
+          <span className="inline-flex items-center gap-1 font-bold text-primary-900 bg-primary-100/80 px-2.5 py-1 rounded-md text-[11px]">
             ⏳ 復帰勢: <strong>{returningPlayers.length}名</strong>
           </span>
         )}
-        <span className="inline-flex items-center gap-1 font-bold text-primary-900 bg-primary-100/80 px-2 py-0.5 rounded-md text-[11px]">
+        <span className="inline-flex items-center gap-1 font-bold text-primary-900 bg-primary-100/80 px-2.5 py-1 rounded-md text-[11px]">
           👑 常連: <strong>{regularPlayers.length}名</strong>
         </span>
       </div>
-    </div>
+    </details>
   );
 }
 

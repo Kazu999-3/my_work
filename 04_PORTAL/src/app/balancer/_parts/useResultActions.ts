@@ -87,9 +87,6 @@ export function useResultActions({ balanceResult, proposals, players, handicapNa
 
   const handleSendDiscord = async () => {
     if (!balanceResult) return;
-    if (!confirm(isDiscordSent
-      ? "この編成はDiscord送信済みです。再送信すると、同じチーム分け結果がDiscordのKTMチャンネルへもう一度投稿されます。\n再送信しますか？"
-      : "チーム分けの結果をDiscordのKTMチャンネルへ通知しますか？")) return;
     setSendingDiscord(true);
     try {
       const res = await fetch('/api/discord', {

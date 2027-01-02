@@ -25,7 +25,6 @@ import TodayCustomStatsBar from "./_parts/TodayCustomStatsBar";
 import { BalancerVcManager } from "./components/BalancerVcManager";
 import CustomSubNav from "../../components/CustomSubNav";
 import ConfirmDialog from "../../components/ConfirmDialog";
-import ScrollToTopButton from "../../components/ScrollToTopButton";
 import type {
   BalancerPlayer,
   BalanceResult,
@@ -131,14 +130,22 @@ export default function BalancerPage() {
     predStats, fetchPredStats, sideStats, satStats, tallyingSat, fetchSatStats,
   } = useBalancerAdminStats(isAdmin);
 
-  const { players, setPlayers, loading, saving, flashingPlayerIds, fetchPlayers, handleInputChange } = usePlayerRoster(isAdmin, setMessage);
+  const { players, setPlayers, loading, saving, flashingPlayerIds, fetchPlayers, handleInputChange, applyBulkRosterUpdate } = usePlayerRoster(isAdmin, setMessage);
 
   const [balancing, setBalancing] = useState(false);
-  // お祭りランダムの上書き確認（既存結果がある場合だけ表示）
-  const [festivalOverwriteConfirmOpen, setFestivalOverwriteConfirmOpen] = useState(false);
+  // 画面内確認モーダル（標準 confirm() を完全廃止し、上書き・帯不足・MMR再計算を統一）
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+    onCancel?: () => void;
+  } | null>(null);
   const [balanceResult, setBalanceResult] = useState<BalanceResult | null>(null); // モーダルプレビュー用
   const [confirmedResult, setConfirmedResult] = useState<BalanceResult | null>(null); // 正式に確定されたチーム分け
   const [proposals, setProposals] = useState<BalanceResult[]>([]);
+  // 手動入れ替え後に元案へ戻すためのスナップショット
+  const [originalProposals, setOriginalProposals] = useState<BalanceResult[]>([]);
   const [selectedProposalIdx, setSelectedProposalIdx] = useState<number>(0);
   const [analysis, setAnalysis] = useState<Record<string, unknown> | null>(null);
   // ★ チーム分け結果モーダルの表示フラグ
@@ -193,7 +200,7 @@ export default function BalancerPage() {
   const [showBandBreakdown, setShowBandBreakdown] = useState(false);
 
   const bo3 = useBo3Series(balanceResult, setBalanceResult, setMessage);
-  const swap = useResultSwap({ balanceResult, setBalanceResult, setProposals, selectedProposalIdx, players });
+  const swap = useResultSwap({ balanceResult, setBalanceResult, setProposals, originalProposals, selectedProposalIdx, players });
   const actions = useResultActions({
     balanceResult,
     proposals,
@@ -236,8 +243,7 @@ export default function BalancerPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const handleRebuildMmr = async () => {
-    if (!confirm("過去のすべての試合履歴をもとに全プレイヤーのMMRを再計算します。よろしいですか？")) return;
+  const executeRebuildMmr = async () => {
     setRebuildingMmr(true);
     try {
       const res = await fetch("/api/mmr/rebuild", { method: "POST", credentials: "include" });
@@ -254,65 +260,22 @@ export default function BalancerPage() {
     }
   };
 
-  // チーム分けの再実行で前回結果を上書きしてよいかの確認。
-  // 未送信案がある場合はその旨を明示し、送信済みの場合は従来文言を使う。
-  // キャンセル時は結果画面に戻る（未送信案を再表示できる）。
-  const confirmOverwriteResult = (): boolean => {
-    if (!balanceResult) return true;
-    const confirmNext = confirm(
-      hasUnsentResult
-        ? "Discord未送信のチーム分け案があります。\n未送信の案を上書きしますか？\n（[キャンセル] を押すと結果画面に戻ります）"
-        : "前回のチーム分けの試合結果は記録しましたか？\n（[キャンセル] を押すと結果画面に戻ります）"
-    );
-    if (!confirmNext) {
-      setShowResultModal(true);
-      return false;
-    }
-    return true;
+  const handleRebuildMmr = () => {
+    setConfirmModal({
+      title: "全プレイヤーのMMRを再計算しますか？",
+      message: "過去のすべての試合履歴をもとに全プレイヤーのMMRを再計算します。",
+      confirmLabel: "再計算を実行する",
+      onConfirm: () => { void executeRebuildMmr(); },
+    });
   };
 
-  const handleBalance = async () => {
-    // 卓分割: 明示選択または案A自動推奨卓があればそのメンバー（見学固定含む）、なければ全員フラット
-    const allActive = (players as BalancerPlayer[]).filter((p) => p.is_active);
-    if (!selectedTable && !manualFlatOverride && tableSplit?.recommendedMode === 'SHORTAGE') {
-      const proceedFlat = confirm(
-        `厳格保護（上の帯NG）により、上位ベース（${tableSplit.upper.members.length}名）・中初級ベース（${tableSplit.lower.members.length}名）とも10名未満です。\n` +
-        `このまま帯分けを無視して全員フラット（${allActive.filter((p) => !p.is_spectator_fixed).length}名）でチーム分けしますか？\n` +
-        (isAdmin
-          ? `（[キャンセル] を押すと内訳を確認できます）`
-          : `（[キャンセル] を押すと帯分けの内訳を閲覧専用で確認できます）`)
-      );
-      if (!proceedFlat) {
-        if (isAdmin) setShowOpsTools(true);
-        else setShowBandBreakdown(true);
-        return;
-      }
-    }
-
-    const activePlayers = effectiveTable
-      ? allActive.filter((p) => effectiveTable.ids.includes(p.id) || p.is_spectator_fixed)
-      : allActive;
-
-    // ガード節（06_code_smells_and_dod.md）
-    if (activePlayers.length < 10) {
-      setMessage({
-        type: "error",
-        text: `チーム分けには最低10人の参加チェックが必要です。(現在 ${activePlayers.length}人)`,
-      });
-      return;
-    }
-
-    // 前回結果が残っている場合の確認（キャンセル時は復元用保存も上書きしない）
-    if (!confirmOverwriteResult()) return;
-
-    // 構成復元用のローカルキャッシュ保存
+  const executeBalanceRequest = async (allActive: BalancerPlayer[], activePlayers: BalancerPlayer[]) => {
     try {
       localStorage.setItem('balancer_active_ids', JSON.stringify(allActive.map((p) => p.id)));
     } catch {}
 
     setBalancing(true);
     setMessage({ type: "", text: "" });
-    setBalanceResult(null);
     setShowResultModal(false);
 
     try {
@@ -339,8 +302,10 @@ export default function BalancerPage() {
       if (!res.ok) throw new Error(data.error || 'チーム分けに失敗しました');
 
       const hasProposals = Array.isArray(data.proposals) && data.proposals.length > 0;
-      const activeResult: BalanceResult = hasProposals ? data.proposals[0] : data;
-      setProposals(hasProposals ? data.proposals : [data]);
+      const nextProposals: BalanceResult[] = hasProposals ? data.proposals : [data];
+      const activeResult: BalanceResult = nextProposals[0];
+      setProposals(nextProposals);
+      setOriginalProposals(nextProposals);
       setBalanceResult(activeResult);
       setSelectedProposalIdx(0);
       setAnalysis(hasProposals ? (data.analysis || null) : null);
@@ -351,6 +316,57 @@ export default function BalancerPage() {
     } finally {
       setBalancing(false);
     }
+  };
+
+  const handleBalance = async (options?: { skipOverwriteConfirm?: boolean; skipShortageConfirm?: boolean }) => {
+    const allActive = (players as BalancerPlayer[]).filter((p) => p.is_active);
+    const activePlayers = effectiveTable
+      ? allActive.filter((p) => effectiveTable.ids.includes(p.id) || p.is_spectator_fixed)
+      : allActive;
+
+    const runWithOverwriteCheck = () => {
+      if (activePlayers.length < 10) {
+        setMessage({
+          type: "error",
+          text: `チーム分けには最低10人の参加チェックが必要です。(現在 ${activePlayers.length}人)`,
+        });
+        return;
+      }
+
+      if (!options?.skipOverwriteConfirm && balanceResult) {
+        setConfirmModal({
+          title: hasUnsentResult ? "未送信のチーム分け案を上書きしますか？" : "新しいチーム分けを実行しますか？",
+          message: hasUnsentResult
+            ? "Discord未送信のチーム分け案があります。\nこのまま実行すると未送信の案が上書きされます。"
+            : "前回のチーム分けの試合結果は記録しましたか？\n（[キャンセル] を押すと結果画面に戻ります）",
+          confirmLabel: "上書きして実行する",
+          onCancel: () => setShowResultModal(true),
+          onConfirm: () => { void executeBalanceRequest(allActive, activePlayers); },
+        });
+        return;
+      }
+
+      void executeBalanceRequest(allActive, activePlayers);
+    };
+
+    if (!options?.skipShortageConfirm && !selectedTable && !manualFlatOverride && tableSplit?.recommendedMode === 'SHORTAGE') {
+      setConfirmModal({
+        title: "帯分けを無視して全員フラットで組みますか？",
+        message:
+          `厳格保護（上の帯NG）により、上位ベース（${tableSplit.upper.members.length}名）・中初級ベース（${tableSplit.lower.members.length}名）とも10名未満です。\n` +
+          `このまま全員フラット（${allActive.filter((p) => !p.is_spectator_fixed).length}名）でチーム分けしますか？\n` +
+          (isAdmin ? '（[キャンセル] を押すと帯分け内訳を確認できます）' : '（[キャンセル] を押すと閲覧専用で内訳を確認できます）'),
+        confirmLabel: "全員フラットで組む",
+        onCancel: () => {
+          if (isAdmin) setShowOpsTools(true);
+          else setShowBandBreakdown(true);
+        },
+        onConfirm: runWithOverwriteCheck,
+      });
+      return;
+    }
+
+    runWithOverwriteCheck();
   };
 
   // 🎪 日曜お祭り用: 完全ランダム・闇鍋シャッフル（MMR無視 / 公式勝敗除外）
@@ -364,6 +380,7 @@ export default function BalancerPage() {
     try { localStorage.setItem('balancer_active_ids', JSON.stringify(activePlayers.map(p => p.id))); } catch {}
     const festivalResult = buildFestivalResult(activePlayers, players);
     setProposals([festivalResult]);
+    setOriginalProposals([festivalResult]);
     setSelectedProposalIdx(0);
     setBalanceResult(festivalResult);
     setShowResultModal(true);
@@ -377,13 +394,29 @@ export default function BalancerPage() {
       setMessage({ type: "error", text: `お祭りシャッフルには最低10人の参加チェックが必要です。(現在 ${activePlayers.length}人)` });
       return;
     }
-    // 既存結果（未送信案・確定済みのどちらか）がある場合だけ上書き確認を挟む。
-    // 結果がない場合は確認なしでそのまま実行する。
     if (balanceResult || confirmedResult) {
-      setFestivalOverwriteConfirmOpen(true);
+      setConfirmModal({
+        title: "既存のチーム分け結果を上書きしますか？",
+        message: hasUnsentResult
+          ? "Discord未送信のチーム分け案があります。\nお祭りランダム（MMR無視）を実行すると、未送信の案は上書きされます。"
+          : "既存のチーム分け結果があります。\nお祭りランダム（MMR無視）を実行すると、新しいランダム案が表示されます。前回の試合結果は記録済みですか？",
+        confirmLabel: "上書きして実行する",
+        onCancel: () => {
+          if (balanceResult || confirmedResult) setShowResultModal(true);
+        },
+        onConfirm: executeFestivalRandomBalance,
+      });
       return;
     }
     executeFestivalRandomBalance();
+  };
+
+  const handleRerollFromModal = () => {
+    if (balanceResult?.isFestivalMode) {
+      executeFestivalRandomBalance();
+      return;
+    }
+    void handleBalance({ skipOverwriteConfirm: true, skipShortageConfirm: true });
   };
 
   const requestSort = (key: string) => {
@@ -418,33 +451,30 @@ export default function BalancerPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground-soft p-4 pb-28 md:p-8 md:pb-28 lg:p-10 lg:pb-28 max-w-[1680px] w-full mx-auto space-y-6">
+    <div className="min-h-screen bg-background text-foreground-soft p-3 pb-28 md:p-6 md:pb-28 lg:p-8 lg:pb-28 max-w-[1680px] w-full mx-auto space-y-4">
       <CustomSubNav />
 
-      {/* お祭りランダムの上書き確認（既存結果がある場合のみ開く） */}
+      {/* 共通確認ダイアログ（標準 confirm() 廃止・統一） */}
       <ConfirmDialog
-        open={festivalOverwriteConfirmOpen}
-        title="既存のチーム分け結果を上書きしますか？"
-        message={
-          hasUnsentResult
-            ? "Discord未送信のチーム分け案があります。\nお祭りランダム（MMR無視）を実行すると、未送信の案は上書きされます。"
-            : "既存のチーム分け結果があります。\nお祭りランダム（MMR無視）を実行すると、新しいランダム案が表示されます。前回の試合結果は記録済みですか？"
-        }
-        confirmLabel="上書きして実行する"
+        open={confirmModal !== null}
+        title={confirmModal?.title ?? ""}
+        message={confirmModal?.message ?? ""}
+        confirmLabel={confirmModal?.confirmLabel}
         onCancel={() => {
-          setFestivalOverwriteConfirmOpen(false);
-          // キャンセル時は既存結果を再表示できるようにする
-          if (balanceResult || confirmedResult) setShowResultModal(true);
+          const onCancel = confirmModal?.onCancel;
+          setConfirmModal(null);
+          onCancel?.();
         }}
         onConfirm={() => {
-          setFestivalOverwriteConfirmOpen(false);
-          executeFestivalRandomBalance();
+          const onConfirm = confirmModal?.onConfirm;
+          setConfirmModal(null);
+          onConfirm?.();
         }}
       />
 
       {/* 🏆 直前の試合結果 ＆ MMR変動サマリーハイライト */}
       {lastMatchResult && (
-        <div className="max-w-[1900px] mx-auto p-3 md:p-6 pb-0">
+        <div className="max-w-[1900px] mx-auto">
           <div className="bg-gradient-to-r from-surface to-surface-subtle border border-primary-500/30 rounded-2xl p-4 sm:p-5 shadow-lg relative animate-in fade-in slide-in-from-top-2">
             <button
               onClick={handleDismissLastMatch}
@@ -481,16 +511,6 @@ export default function BalancerPage() {
         </div>
       )}
 
-      {/* 👥 参加者層サマリー */}
-      <div>
-        <ExperienceSummary players={players} />
-      </div>
-
-      {/* 💡 KTMレーティング・チーム分け用語の解説 */}
-      <div>
-        <MatchingGlossary />
-      </div>
-
       {/* ★ チーム分け結果モーダル */}
       {(balanceResult || confirmedResult) && showResultModal && (
         <BalanceResultModal
@@ -500,7 +520,7 @@ export default function BalancerPage() {
           swapSource={swap.swapSource} sendingDiscord={actions.sendingDiscord} message={message}
           discordSent={Boolean(confirmedResult) && (balanceResult || confirmedResult) === confirmedResult}
           setShowResultModal={setShowResultModal}
-          selectedTable={selectedTable} dragOverSlot={swap.dragOverSlot}
+          selectedTable={selectedTable} effectiveTable={effectiveTable} dragOverSlot={swap.dragOverSlot}
           bo3State={bo3.bo3State} handleStartBo3={bo3.handleStartBo3} handleRecordBo3Win={bo3.handleRecordBo3Win}
           handleNextBo3Game={bo3.handleNextBo3Game} handleResetBo3={bo3.handleResetBo3}
           handleRecordNavigate={actions.handleRecordNavigate}
@@ -509,49 +529,44 @@ export default function BalancerPage() {
           handleDropPlayer={swap.handleDropPlayer} handleSelectSwapPlayer={swap.handleSelectSwapPlayer}
           renderSwapSelect={swap.renderSwapSelect} handicapNames={handicapNames}
           handleSwapWholeTeams={swap.handleSwapWholeTeams}
+          canResetSwaps={swap.canResetSwaps}
+          handleResetSwaps={swap.handleResetSwaps}
+          handleReroll={handleRerollFromModal}
+          balancing={balancing}
         />
       )}
 
-      {/* 参加者リストの表は13列(参加設定/No./名前/ランク/MMR/希望×2/NG×2/こだわり/格上/
-          Pity/備考)あり、自然な幅は約1300pxに達する。旧max-w-[1400px]では左サイドバー
-          (約256px)や余白を差し引くと1440px前後の画面でも収まりきらず、常に横スクロール
-          が発生していた。ワイドモニタでは表がしっかり収まるよう広げる(2026-08-15)。 */}
-      <div className="max-w-[1900px] mx-auto p-3 md:p-6 space-y-4">
-
-        {/* 🏟️ 観戦スタジアムビュー (正式に確定した最新マッチがある場合のみ表示) */}
-        {confirmedResult && (
-          <div className="mb-2">
-            <BalancerStadiumView
-              result={confirmedResult}
-              players={players}
-              currentUserName={currentUser?.playerName || currentUser?.displayName}
-              isAdmin={isAdmin}
-              onOpenAdminModal={() => {
-                setBalanceResult(confirmedResult);
-                setShowResultModal(true);
-              }}
-            />
-          </div>
-        )}
-
+      <div className="max-w-[1900px] mx-auto space-y-4">
+        {/* ファーストビュー最優先: タイトル・参加人数・希望レーン内訳・一括操作を最上部へ配置 */}
         <BalancerHeader
-          players={players} setPlayers={setPlayers} saving={saving} announcingStats={actions.announcingStats} isAdmin={isAdmin}
+          players={players} setPlayers={setPlayers} applyBulkRosterUpdate={applyBulkRosterUpdate} saving={saving} announcingStats={actions.announcingStats} isAdmin={isAdmin}
           predStats={predStats} satStats={satStats} integrityData={integrityData} balancing={balancing} balanceResult={balanceResult || confirmedResult} hasUnsentResult={hasUnsentResult}
           showResultModal={showResultModal} setShowResultModal={setShowResultModal} onOpenResultModal={handleOpenResultModal} searchDepth={searchDepth} setSearchDepth={setSearchDepth} selectionMode={selectionMode} setSelectionMode={setSelectionMode}
           selectedTable={selectedTable} setSelectedTable={setSelectedTable} bo3State={bo3.bo3State} handleResetBo3={bo3.handleResetBo3}
-          handleAnnounceStats={actions.handleAnnounceStats} handleBalance={handleBalance}
+          handleAnnounceStats={actions.handleAnnounceStats} handleBalance={() => handleBalance()}
           handleFestivalRandomBalance={handleFestivalRandomBalance} activeCount={activeCount} spectatorCount={spectatorCount}
           inactiveCount={inactiveCount} canBalance={canBalance}
         />
 
-        {/* 📊 当日の定期カスタム勝率（SPEC 11: JST 5:00起点・参加者全員） */}
+        {/* 🏟️ 観戦スタジアムビュー (正式に確定した最新マッチがある場合のみ表示) */}
+        {confirmedResult && (
+          <BalancerStadiumView
+            result={confirmedResult}
+            players={players}
+            currentUserName={currentUser?.playerName || currentUser?.displayName}
+            isAdmin={isAdmin}
+            onOpenAdminModal={() => {
+              setBalanceResult(confirmedResult);
+              setShowResultModal(true);
+            }}
+          />
+        )}
+
+        {/* 📊 当日の定期カスタム勝率（初期折りたたみ・ヘッダー行に自分の戦績を表示） */}
         <TodayCustomStatsBar
           currentUserName={currentUser?.playerName || currentUser?.displayName}
           enabled={Boolean(currentUser)}
         />
-
-        {/* ⚡ 3秒でわかるチーム分け手順（SPEC 12: 一般向け手順＆帯分け説明） */}
-        <UsageGuide />
 
         {/* 🏟️ 2帯混在時の帯編成ステータスバー（運営ツールを閉じていても常に視認・切替可能） */}
         {tableSplit && tableSplit.upper.nativeCount > 0 && tableSplit.lower.nativeCount > 0 && (
@@ -725,15 +740,19 @@ export default function BalancerPage() {
           filteredPlayers={filteredPlayers} allPlayers={players}
         />
 
+        {/* ガイド・参加者層・用語解説（ファーストビューを圧迫しないようリスト下へ折りたたみ集約） */}
+        <div className="space-y-2.5 pt-2">
+          <UsageGuide />
+          <ExperienceSummary players={players} />
+          <MatchingGlossary />
+        </div>
+
         {/* ★ スティッキー下部クイックアクションバー */}
-        <QuickActionBar balancing={balancing} balanceResult={balanceResult || confirmedResult} hasUnsentResult={hasUnsentResult} setShowResultModal={setShowResultModal} onOpenResultModal={handleOpenResultModal} handleBalance={handleBalance} handleFestivalRandomBalance={handleFestivalRandomBalance} activeCount={activeCount} spectatorCount={spectatorCount} canBalance={canBalance} />
+        <QuickActionBar balancing={balancing} balanceResult={balanceResult || confirmedResult} hasUnsentResult={hasUnsentResult} setShowResultModal={setShowResultModal} onOpenResultModal={handleOpenResultModal} handleBalance={() => handleBalance()} handleFestivalRandomBalance={handleFestivalRandomBalance} activeCount={activeCount} spectatorCount={spectatorCount} canBalance={canBalance} />
 
         {selectedPlayer && (
           <ProfileModal player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />
         )}
-
-        {/* トップへ戻る */}
-        <ScrollToTopButton />
       </div>
     </div>
   );

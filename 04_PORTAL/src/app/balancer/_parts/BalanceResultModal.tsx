@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { toast } from '../../../components/Toaster';
-import { RefreshCw, X, Activity, Globe, MessageSquare, Trophy, AlertTriangle, ArrowLeftRight, Dices, Copy, Check, Shuffle } from "lucide-react";
-import { detectUnallowedHigherMatchups, swapWholeTeams, assignFestivalRestrictions } from "../../../lib/balancer/teams";
+import { RefreshCw, X, Activity, Globe, MessageSquare, Trophy, AlertTriangle, ArrowLeftRight, Dices, Copy, Check, RotateCcw } from "lucide-react";
+import { detectUnallowedHigherMatchups, assignFestivalRestrictions } from "../../../lib/balancer/teams";
 import { BalancerBo3Manager } from "../components/BalancerBo3Manager";
 import { WinRatePredictorCard } from "./WinRatePredictorCard";
 import NemesisClashCard from "./NemesisClashCard";
@@ -32,6 +32,7 @@ export default function BalanceResultModal({
   discordSent,
   setShowResultModal,
   selectedTable,
+  effectiveTable,
   dragOverSlot,
   bo3State,
   handleStartBo3,
@@ -49,9 +50,19 @@ export default function BalanceResultModal({
   renderSwapSelect,
   handicapNames,
   handleSwapWholeTeams,
+  canResetSwaps,
+  handleResetSwaps,
+  handleReroll,
+  balancing,
 }: BalanceResultModalProps) {
   const [clashData, setClashData] = useState<ClashResponseData | null>(null);
   const [loadingClash, setLoadingClash] = useState(false);
+  // モーダルを重ねずにDiscord送信を2ステップ確認するインライン状態
+  const [confirmingDiscordSend, setConfirmingDiscordSend] = useState(false);
+
+  useEffect(() => {
+    setConfirmingDiscordSend(false);
+  }, [balanceResult]);
 
   const teamBlue = useMemo(() => balanceResult?.teamBlue || balanceResult?.blueTeam || [], [balanceResult]);
   const teamRed = useMemo(() => balanceResult?.teamRed || balanceResult?.redTeam || [], [balanceResult]);
@@ -96,8 +107,8 @@ export default function BalanceResultModal({
       <div className="bg-surface border border-border rounded-2xl w-full max-w-4xl shadow-2xl my-4">
         {/* モーダルヘッダー（成否バナーを含め常時見える位置に固定） */}
         <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm border-b border-border rounded-t-2xl">
-        <div className="px-4 md:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="px-4 md:px-6 py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <h2 className="text-lg md:text-xl font-black text-foreground flex items-center gap-2">
               <Globe className="h-5 w-5 text-primary-700" />
               マッチング結果
@@ -116,8 +127,9 @@ export default function BalanceResultModal({
                 );
               }
               const avgMMR = ((balanceResult.teamBlueMMR || 0) + (balanceResult.teamRedMMR || 0)) / 10;
-              const isSilverTier = avgMMR < 1350 || selectedTable?.label?.includes('シルバー');
-              return isSilverTier ? (
+              const targetBand = (effectiveTable ?? selectedTable)?.band;
+              const isLowerBand = targetBand ? targetBand === 'LOWER' : avgMMR < 1350;
+              return isLowerBand ? (
                 <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-secondary-100 text-secondary-900 border border-secondary-edge flex items-center gap-1 shadow-xs">
                   🔲 ピック形式: <strong>ブラインドピック (MMRあり)</strong>
                 </span>
@@ -165,7 +177,33 @@ export default function BalanceResultModal({
             })()}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap md:flex-nowrap shrink-0">
+            {canResetSwaps && handleResetSwaps && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleResetSwaps();
+                  setMessage({ type: 'success', text: '↩️ 手動入れ替えを元の案に戻しました。' });
+                }}
+                className="flex items-center gap-1 bg-surface-subtle hover:bg-surface-hover text-foreground-soft px-2.5 py-1.5 min-h-[40px] rounded-xl font-bold transition text-xs border border-border cursor-pointer whitespace-nowrap shrink-0"
+                title="手動入れ替え前の元の編成に戻します"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-primary-600 shrink-0" />
+                <span>入替リセット</span>
+              </button>
+            )}
+            {handleReroll && (
+              <button
+                type="button"
+                disabled={balancing}
+                onClick={handleReroll}
+                className="flex items-center gap-1 bg-surface-subtle hover:bg-surface-hover disabled:opacity-50 text-foreground-soft px-2.5 py-1.5 min-h-[40px] rounded-xl font-bold transition text-xs border border-border cursor-pointer whitespace-nowrap shrink-0"
+                title="同じ参加メンバーでもう一度別案を再抽選します"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 text-primary-600 shrink-0 ${balancing ? 'animate-spin' : ''}`} />
+                <span>{balancing ? '再抽選中...' : '再抽選'}</span>
+              </button>
+            )}
             {handleSwapWholeTeams && (
               <button
                 type="button"
@@ -173,20 +211,20 @@ export default function BalanceResultModal({
                   handleSwapWholeTeams();
                   setMessage({ type: 'success', text: '🔄 BLUE ⇄ RED の陣営を入れ替えました！' });
                 }}
-                className="flex items-center gap-1.5 bg-surface-subtle hover:bg-surface-hover text-foreground-soft px-3 py-1.5 min-h-[44px] rounded-xl font-bold transition text-xs border border-border shadow-2xs cursor-pointer"
+                className="flex items-center gap-1 bg-surface-subtle hover:bg-surface-hover text-foreground-soft px-2.5 py-1.5 min-h-[40px] rounded-xl font-bold transition text-xs border border-border cursor-pointer whitespace-nowrap shrink-0"
                 title="BlueチームとRedチームの陣営を丸ごと反転入れ替えします"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 text-primary-600" />
-                <span>陣営入替 (Blue ⇄ Red)</span>
+                <ArrowLeftRight className="h-3.5 w-3.5 text-primary-600 shrink-0" />
+                <span>陣営入替</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setShowResultModal(false)}
-              className="px-3 min-h-[44px] rounded-xl bg-surface-subtle hover:bg-surface-hover text-faint hover:text-foreground transition cursor-pointer inline-flex items-center gap-1 text-xs font-bold"
+              className="px-2.5 min-h-[40px] rounded-xl bg-surface-subtle hover:bg-surface-hover text-faint hover:text-foreground transition cursor-pointer inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0"
               title="閉じる (ESC)"
             >
-              <X className="h-5 w-5" />閉じる
+              <X className="h-4 w-4 shrink-0" />閉じる
             </button>
           </div>
         </div>
@@ -223,20 +261,46 @@ export default function BalanceResultModal({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Step 1: Discord通知 */}
-              <button
-                type="button"
-                onClick={handleSendDiscord}
-                disabled={sendingDiscord}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] text-white px-3 py-1.5 rounded-xl font-bold transition text-xs shadow-xs cursor-pointer"
-                title={discordSent
-                  ? 'この編成はDiscord送信済みです。押すと再送信の確認が出ます（同じ結果がもう一度投稿されます）'
-                  : 'チーム分け結果をDiscordの#定期カスタムへ送信してメンバーに周知します（VCも自動更新）'}
-              >
-                {sendingDiscord ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
-                <span>{discordSent ? '① Discord送信済み（再送信）' : '① Discordに結果送信'}</span>
-              </button>
-              {discordSent && (
+              {/* Step 1: Discord通知（モーダルを重ねないインライン2ステップ確認） */}
+              {confirmingDiscordSend ? (
+                <div className="flex items-center gap-1.5 flex-wrap bg-surface border border-[#5865F2]/50 rounded-xl px-2.5 py-1">
+                  <span className="text-[11px] font-bold text-foreground">
+                    {discordSent ? '同じ編成を再送信しますか？' : 'Discordへ送信しますか？'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={sendingDiscord}
+                    onClick={() => {
+                      setConfirmingDiscordSend(false);
+                      handleSendDiscord();
+                    }}
+                    className="px-2.5 py-1 min-h-[34px] rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-xs cursor-pointer transition"
+                  >
+                    送信確定
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDiscordSend(false)}
+                    className="px-2 py-1 min-h-[34px] rounded-lg bg-surface-subtle hover:bg-surface-hover border border-border text-foreground-soft font-bold text-xs cursor-pointer transition"
+                  >
+                    キャンセル
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDiscordSend(true)}
+                  disabled={sendingDiscord}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-[#5865F2] hover:bg-[#4752C4] text-white px-3 py-1.5 min-h-[38px] rounded-xl font-bold transition text-xs shadow-xs cursor-pointer"
+                  title={discordSent
+                    ? 'この編成はDiscord送信済みです。再送信の確認を開きます'
+                    : 'チーム分け結果をDiscordの#定期カスタムへ送信してメンバーに周知します（VCも自動更新）'}
+                >
+                  {sendingDiscord ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
+                  <span>{discordSent ? '① Discord送信済み（再送信）' : '① Discordに結果送信'}</span>
+                </button>
+              )}
+              {discordSent && !confirmingDiscordSend && (
                 <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-success-100 text-success-700 border border-success-edge-strong flex items-center gap-1 shadow-xs shrink-0">
                   <Check className="h-3 w-3" />
                   送信済み
@@ -657,25 +721,6 @@ export default function BalanceResultModal({
                   🏆 BO3シリーズ開始 (2本先取)
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!balanceResult) return;
-                  if (handleSwapWholeTeams) {
-                    handleSwapWholeTeams();
-                  } else {
-                    const swapped = swapWholeTeams(balanceResult);
-                    setBalanceResult(swapped);
-                  }
-                  setMessage({ type: 'success', text: '🔄 BLUE ⇄ RED の陣営を入れ替えました！' });
-                }}
-                className="bg-primary-50 hover:bg-primary-100 dark:bg-primary-950/20 dark:hover:bg-primary-900/40 border border-primary-edge-soft text-primary-800 dark:text-primary-300 px-4 py-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm"
-                title="BLUEとREDの陣営を丸ごと入れ替えます"
-              >
-                <Shuffle className="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                サイド交代 (BLUE ⇄ RED)
-              </button>
             </div>
             {!bo3State && (
               <p className="text-[11px] font-bold text-muted-strong text-center leading-relaxed break-words">

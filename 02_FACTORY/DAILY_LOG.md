@@ -3,6 +3,38 @@
 
 ## 📅 2027-01-02（土）
 
+### 🛠️ 【04_PORTAL】チーム分けページ（`/balancer`）全面ブラッシュアップ（不具合修正＋引き算UI＋当日時短機能）
+
+- **背景**: ユーザーから「ポータルのチーム分けページに何か改善案とかある？」「全部いれて」の依頼を受け、現行コードとユーザビリティ憲章（`04_usability_rules.md`）・最高レーンMMR 1450基準の統一状態と照合し、不具合4点＋副次バグ1点、引き算UI3点、当日時短機能3点、およびブラウザ検証で検出されたUI崩れ3点を一括実装・検証した。
+- **変更内容**:
+  - **不具合・仕様ズレ修正**:
+    1. 一括操作（Discord募集反映・全員ON/OFF・構成復元）を `applyBulkRosterUpdate`（`usePlayerRoster.ts` / `BalancerHeader.tsx`）に統合し、`localStorage` 即時保存＋変更分のみDB自動同期へ修正。
+    2. 格差診断 `diagnoseMmrGaps`（`diagnosis.ts` / `GapDiagnosisPanel.tsx`）で見学固定（`is_spectator_fixed`）を除外し、最高レーンMMR（`getPlayerBandMmr`）基準へ統一。
+    3. モバイルカード（`PlayerListTable.tsx`）へ「上位帯/中初級帯バッジ」と `(最高XXXX)` を追加し、詳細展開のレーン別MMRが `mmr_top..mmr_sup` からも表示されるよう修正。
+    4. 手動スワップ `applyManualSwap` / `swapWholeTeams`（`teams.ts`）をディープコピー化（元案不変保護）、`BalanceResultModal.tsx` の旧 `'シルバー'` 判定を `effectiveTable?.band` 基準へ統一。
+  - **引き算UI・ファーストビュー改善**:
+    5. `page.tsx` 最上部へ `BalancerHeader` を引き上げ、`UsageGuide`・`ExperienceSummary`・`MatchingGlossary` はリスト下部へ折りたたみ集約。`TodayCustomStatsBar` と `BalancerStadiumView`（ライトUI統一）のAI戦術ブリーフィングを初期折りたたみへ変更。
+    6. `PlayerListTable.tsx` の重複ボタン（「参加中だけ／参加予定」）を整理してフィルターをスリム2段化。
+    7. 標準 `confirm()` を廃止し、ページ側は `ConfirmDialog`、結果モーダルのDiscord送信はインライン2ステップ確認へ統一。モーダル最下部の重複「陣営入替」ボタンを削除。
+  - **開催当日の時短機能**:
+    8. `laneSummary.ts` を新設し、`BalancerHeader.tsx` に「第1希望内訳」バー（0人不足・3人以上集中を強調）を追加。
+    9. 参加希望11人以上時のみ、名前横に `🔰初参加優先` / `🎟️待機優先+N` 例外バッジを表示。
+    10. 結果モーダルヘッダーに「入替リセット」（`useResultSwap.tsx`）と「再抽選」ボタンを追加。
+  - **ブラウザ検証で見つかったUI微調整3点**:
+    - `BackToTop.tsx`: `/balancer` のスマホ幅で下部クイックアクションバーと重なっていたため `hidden md:flex md:bottom-20 right-5` へ変更（PCのみ退避表示）。
+    - `BalancerHeader.tsx`: 人数バッジの末尾1文字改行防止（`whitespace-nowrap`）。
+    - `BalanceResultModal.tsx`: PC結果モーダル右上ヘッダーの「再抽選・陣営入替・閉じる」を1段収まりへ調整。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` **0エラー** / `npm test` **297 pass / 0 fail**（新規9件 `balancerUxImprovements.test.ts` 含む） / `npm run build` **59/59 成功**。
+  - ブラウザ実機検証（`localhost:3104/balancer`、DB書込・Discord実送信なし）: PC 1280px・スマホ 390px ともに主要操作・重なり解消・横はみ出しなし・コンソール/ネットワークエラー（4xx/5xx）0件を確認。
+- **再利用可能な3行ナレッジ**:
+  1. 一括チェック変更を `setPlayers` だけで済ませるとリロード巻き戻りが起きるため、`localStorage` 即時保存＋変更行のみ `dirtyPlayerIdsRef` 経由でDB同期する専用ハンドラを通す。
+  2. スワップ等の結果編集で元案へ戻す機能を持たせる場合、配列・選手オブジェクトのシャローコピーでは `currentRole` が書き換わるためディープコピーでイミュータブル性を保つ。
+  3. 下部スティッキーバーを持つ画面では、共通の `BackToTop` ボタンをスマホ幅で非表示（`hidden md:flex`）にすると誤タップと重なりを構造的に防げる。
+- `[要検証]`: デプロイ後の実運用で、Discord募集反映後のリロード保持・11人以上時の待機優先バッジ視認性・入替リセットの手触りを確認する。
+- `[継続ウォッチ]`: PC幅（1280px・サイドバー展開時）の参加者テーブル右端列の横スクロール量は、今後の列整理候補として注視する。
+- `[発信候補]`: なし（ポータルUX改善）。
+
 ### 🍀 【04_PORTAL】中初級ベース合同卓を「中初級最優先・上級NG後回し」へ刷新
 
 - **背景**: ユーザー方針「中級者が楽しめるのを最優先に上級者のNGレーンとかは後回しで対面決まるようにしてほしい」を受け、中初級ベース合同卓（`forceOffroleForLowerBand`）において中初級者の希望レーン獲得・本人NG厳守・近い対面MMRマッチを最優先とし、上級サポーター（`ALL` 設定含む）のNGレーンは最初から後回し（`+25,000` の軽微ペナルティのみ）で配置されるように改修した。

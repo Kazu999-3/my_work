@@ -60,29 +60,42 @@ export function buildFestivalResult(activePlayers: any[], players: any[]) {
  * 入れ替え元が見つからない時は null。
  */
 export function applyManualSwap(balanceResult: any, players: any[], targetTeam: TeamKey, targetRole: string, newPlayerName: string): any | null {
+  if (!balanceResult) return null;
+  const srcBlue = Array.isArray(balanceResult.teamBlue) ? balanceResult.teamBlue : [];
+  const srcRed = Array.isArray(balanceResult.teamRed) ? balanceResult.teamRed : [];
+  const srcSpecs = Array.isArray(balanceResult.spectators)
+    ? balanceResult.spectators.map((s: any) => (typeof s === 'string' ? s : s?.name || ''))
+    : [];
+
   let sourceLocation = { team: '', role: '', index: -1 };
   
-  const blueIdx = balanceResult.teamBlue.findIndex((p:any) => p.name === newPlayerName);
-  if (blueIdx !== -1) sourceLocation = { team: 'teamBlue', role: balanceResult.teamBlue[blueIdx].currentRole, index: blueIdx };
+  const blueIdx = srcBlue.findIndex((p: any) => p.name === newPlayerName);
+  if (blueIdx !== -1) sourceLocation = { team: 'teamBlue', role: srcBlue[blueIdx].currentRole, index: blueIdx };
   
-  const redIdx = balanceResult.teamRed.findIndex((p:any) => p.name === newPlayerName);
-  if (redIdx !== -1 && sourceLocation.index === -1) sourceLocation = { team: 'teamRed', role: balanceResult.teamRed[redIdx].currentRole, index: redIdx };
+  const redIdx = srcRed.findIndex((p: any) => p.name === newPlayerName);
+  if (redIdx !== -1 && sourceLocation.index === -1) sourceLocation = { team: 'teamRed', role: srcRed[redIdx].currentRole, index: redIdx };
   
-  const specIdx = balanceResult.spectators?.findIndex((name:string) => name === newPlayerName);
-  if (specIdx !== -1 && specIdx !== undefined && sourceLocation.index === -1) sourceLocation = { team: 'spectators', role: '', index: specIdx };
+  const specIdx = srcSpecs.findIndex((name: string) => name === newPlayerName);
+  if (specIdx !== -1 && sourceLocation.index === -1) sourceLocation = { team: 'spectators', role: '', index: specIdx };
 
   if (sourceLocation.index === -1) return null;
 
-  const newResult = { ...balanceResult };
+  // 元案オブジェクト（originalProposals 等）を破壊しないよう配列・各選手オブジェクトをディープコピーする
+  const newResult = {
+    ...balanceResult,
+    teamBlue: srcBlue.map((p: any) => ({ ...p })),
+    teamRed: srcRed.map((p: any) => ({ ...p })),
+    spectators: [...srcSpecs],
+  };
 
   let targetPlayer: any = null;
   let targetIndex = -1;
   if (targetTeam === 'spectators') {
-    targetPlayer = balanceResult.spectators[parseInt(targetRole)];
+    targetPlayer = newResult.spectators[parseInt(targetRole)];
     targetIndex = parseInt(targetRole);
   } else {
-    targetIndex = newResult[targetTeam].findIndex((p:any) => p.currentRole === targetRole);
-    if (targetIndex !== -1) targetPlayer = newResult[targetTeam][targetIndex];
+    targetIndex = newResult[targetTeam].findIndex((p: any) => p.currentRole === targetRole);
+    if (targetIndex !== -1) targetPlayer = { ...newResult[targetTeam][targetIndex] };
   }
 
   let sourcePlayerObj: any = null;
@@ -103,14 +116,27 @@ export function applyManualSwap(balanceResult: any, players: any[], targetTeam: 
   
   if (sourceLocation.team === 'spectators') {
     if (targetPlayer) {
-      newResult.spectators[sourceLocation.index] = targetPlayer.name; 
+      newResult.spectators[sourceLocation.index] = typeof targetPlayer === 'string' ? targetPlayer : targetPlayer.name;
     } else {
       newResult.spectators.splice(sourceLocation.index, 1); 
     }
   } else {
     if (targetPlayer) {
-      targetPlayer.currentRole = sourceLocation.role;
-      newResult[sourceLocation.team][sourceLocation.index] = targetPlayer;
+      if (typeof targetPlayer === 'string') {
+        const pData = players.find(p => p.name === targetPlayer);
+        newResult[sourceLocation.team][sourceLocation.index] = {
+          name: targetPlayer,
+          currentRole: sourceLocation.role,
+          mmr: pData ? pData.mmr : 1000,
+          mainLane: pData?.role_preferences?.primary || 'ALL',
+          subLane: pData?.role_preferences?.secondary || 'ALL',
+          allowHigher: pData ? (pData.allow_higher ?? pData.allowHigher ?? false) : false,
+          allow_higher: pData ? (pData.allow_higher ?? pData.allowHigher ?? false) : false,
+        };
+      } else {
+        targetPlayer.currentRole = sourceLocation.role;
+        newResult[sourceLocation.team][sourceLocation.index] = targetPlayer;
+      }
     } else {
       newResult[sourceLocation.team].splice(sourceLocation.index, 1);
     }
@@ -267,12 +293,12 @@ export function buildResultCopyText(balanceResult: any): string {
 export function swapWholeTeams(balanceResult: any): any {
   if (!balanceResult || !balanceResult.teamBlue || !balanceResult.teamRed) return balanceResult;
 
-  const swapped = { ...balanceResult };
-  const oldBlue = balanceResult.teamBlue;
-  const oldRed = balanceResult.teamRed;
-
-  swapped.teamBlue = oldRed;
-  swapped.teamRed = oldBlue;
+  const swapped = {
+    ...balanceResult,
+    teamBlue: balanceResult.teamRed.map((p: any) => ({ ...p })),
+    teamRed: balanceResult.teamBlue.map((p: any) => ({ ...p })),
+    spectators: Array.isArray(balanceResult.spectators) ? [...balanceResult.spectators] : [],
+  };
 
   const totalBlue = (swapped.teamBlue || []).reduce((sum: number, p: any) => sum + (Number(p.mmr) || 1200), 0);
   const totalRed = (swapped.teamRed || []).reduce((sum: number, p: any) => sum + (Number(p.mmr) || 1200), 0);

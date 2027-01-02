@@ -20,7 +20,8 @@ export default function TodayCustomStatsBar({
 }) {
   const [data, setData] = useState<TodayStatsResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  // ファーストビューを圧迫しないよう初期状態は折りたたみ（自分の戦績だけヘッダー行に表示）
+  const [expanded, setExpanded] = useState(false);
 
   const fetchTodayStats = async () => {
     if (!enabled) return;

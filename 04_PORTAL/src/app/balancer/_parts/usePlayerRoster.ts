@@ -286,5 +286,37 @@ export function usePlayerRoster(isAdmin: boolean, setMessage: SetMessage) {
     });
   };
 
-  return { players, setPlayers, loading, saving, flashingPlayerIds, fetchPlayers, handleInputChange };
+  /**
+   * 一括操作（Discord募集反映・全員ON/OFF・構成復元）用の更新ハンドラ。
+   * localStorage（チェック状態）を即時更新し、is_active が変わった行のみDBへ同期する。
+   */
+  const applyBulkRosterUpdate = (updater: (prev: any[]) => any[]) => {
+    setPlayers((prevPlayers) => {
+      const nextPlayers = updater(prevPlayers);
+      saveCheckStateToStorage(nextPlayers);
+
+      const prevById = new Map(prevPlayers.map((p) => [p.id || p.discord_id, p]));
+      let hasDbDiff = false;
+      for (const nextP of nextPlayers) {
+        const key = nextP.id || nextP.discord_id;
+        if (!key) continue;
+        const prevP = prevById.get(key);
+        if (!prevP || Boolean(prevP.is_active) !== Boolean(nextP.is_active)) {
+          dirtyPlayerIdsRef.current.add(key);
+          hasDbDiff = true;
+        }
+      }
+
+      if (hasDbDiff) {
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = setTimeout(() => {
+          handleSave(nextPlayers);
+        }, 600);
+      }
+
+      return nextPlayers;
+    });
+  };
+
+  return { players, setPlayers, loading, saving, flashingPlayerIds, fetchPlayers, handleInputChange, applyBulkRosterUpdate };
 }

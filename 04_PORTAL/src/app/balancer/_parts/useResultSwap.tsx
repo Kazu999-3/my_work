@@ -8,16 +8,27 @@ type Team = 'teamBlue' | 'teamRed' | 'spectators';
  * 入れ替え後のMMR差・勝率の再計算は lib/balancer/teams.ts の applyManualSwap, swapWholeTeams が行う。
  * 2026-10-07: app/balancer/page.tsx から分離（処理は分離前と同じ）。
  */
-export function useResultSwap({ balanceResult, setBalanceResult, setProposals, selectedProposalIdx, players }: {
+export function useResultSwap({ balanceResult, setBalanceResult, setProposals, originalProposals, selectedProposalIdx, players }: {
   balanceResult: any;
   setBalanceResult: (r: any) => void;
   setProposals: Dispatch<SetStateAction<any[]>>;
+  originalProposals?: any[];
   selectedProposalIdx: number;
   players: any[];
 }) {
   // タップスワップ用State
   const [swapSource, setSwapSource] = useState<{ team: string; role: string; name: string } | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
+
+  const originalForCurrent = originalProposals?.[selectedProposalIdx] ?? null;
+  const canResetSwaps = Boolean(originalForCurrent && balanceResult && balanceResult !== originalForCurrent);
+
+  const handleResetSwaps = () => {
+    if (!originalForCurrent) return;
+    setBalanceResult(originalForCurrent);
+    setProposals(prev => prev.map((p, idx) => idx === selectedProposalIdx ? originalForCurrent : p));
+    setSwapSource(null);
+  };
 
   // 陣営（Blue ⇄ Red）の丸ごと反転
   const handleSwapWholeTeams = () => {
@@ -122,8 +133,8 @@ export function useResultSwap({ balanceResult, setBalanceResult, setProposals, s
   };
 
   return {
-    swapSource, dragOverSlot,
+    swapSource, dragOverSlot, canResetSwaps,
     handleDragStart, handleDragOver, handleDragLeave, handleDropPlayer, handleSelectSwapPlayer, renderSwapSelect,
-    handleSwapWholeTeams,
+    handleSwapWholeTeams, handleResetSwaps,
   };
 }

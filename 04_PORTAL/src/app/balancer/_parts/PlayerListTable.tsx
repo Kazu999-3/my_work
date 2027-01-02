@@ -1,22 +1,77 @@
 "use client";
 
 import React, { Fragment, useState } from "react";
-import { toast } from '../../../components/Toaster';
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { supabase } from "../../../lib/supabaseClient";
-import { Users, RefreshCw, Swords, X, Activity, Globe, MessageSquare, Info, Crown, Trophy, History, Shield, AlertTriangle, ChevronDown, ChevronUp, Trees, Zap, Target, Heart, Settings, Sparkles, Copy, Check, Shuffle } from "lucide-react";
-import { getColorFromRankName, calculateBlueWinProbability, getKtmRank, getRankBadgeStyle, getHighestLaneMmr } from "../../../lib/mmr";
-import { getPlayerTier } from "../../../lib/playerTier";
-import { BalancerVcManager, updateVcStatus } from "../components/BalancerVcManager";
-import { BalancerBo3Manager } from "../components/BalancerBo3Manager";
-import { useCurrentUser } from "../../../hooks/useCurrentUser";
-import { Spinner } from "../../../components/Feedback";
+import { Users, X, Info, Crown, ChevronDown, ChevronUp } from "lucide-react";
+import { getColorFromRankName, getKtmRank, getRankBadgeStyle, getHighestLaneMmr } from "../../../lib/mmr";
 import { RoleIcon, LaneBadge, getGroup } from "./helpers";
 import { RankMedalIcon } from "../../../components/RankMedalIcon";
 import { OfficialLaneIcon } from "../../../components/OfficialLaneIcon";
 import { getPlayerBandMmr, getPlayerTierBand, normalizeTierPromotionPref, getDownwardOffroleRule, TIER_BAND_THRESHOLD } from "../../../lib/balancer/tierBand";
 import { duplicateNameIdentifiers } from "../../../lib/balancer/playerList";
+
+const LANE_MMR_KEYS = [
+  ['TOP', 'mmr_top'],
+  ['JG', 'mmr_jg'],
+  ['MID', 'mmr_mid'],
+  ['ADC', 'mmr_adc'],
+  ['SUP', 'mmr_sup'],
+] as const;
+
+function renderBandBadge(p: any) {
+  const bandMmr = getPlayerBandMmr(p);
+  const band = getPlayerTierBand(bandMmr);
+  if (band === 'UPPER') {
+    const strict = getDownwardOffroleRule(bandMmr) === 'STRICT_OFFROLE';
+    return (
+      <span
+        className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-primary-500/10 text-primary-700 border border-primary-edge/50 whitespace-nowrap shrink-0"
+        title={`上位帯 (最高レーンMMR ${bandMmr} / 基準${TIER_BAND_THRESHOLD}+)／中初級帯補充時は${strict ? 'メイン・サブ除外（完全オフレーン）' : 'メイン除外（オフレーン）'}`}
+      >
+        上位帯
+      </span>
+    );
+  }
+  const tp = normalizeTierPromotionPref(p.tier_promotion_pref);
+  const badge =
+    tp === 'mix_ok'
+      ? { text: '中初級帯(混成OK)', cls: 'bg-success-500/15 text-success-700 border-success-edge-soft', tip: '上の帯と混ざってもいい' }
+      : tp === 'never'
+      ? { text: '中初級帯(帯固定)', cls: 'bg-surface-subtle text-muted-strong border-border', tip: '自分の帯のみ参加（繰り上げNG）' }
+      : { text: '中初級帯(不足時繰上)', cls: 'bg-primary-500/10 text-primary-700 border-primary-edge/40', tip: '上の帯が人不足なら繰り上げOK' };
+  return (
+    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border whitespace-nowrap shrink-0 ${badge.cls}`} title={badge.tip}>
+      {badge.text}
+    </span>
+  );
+}
+
+/** 参加希望が11人以上のときだけ「待機優先(Pity)」「初参加優先」を例外バッジ表示する */
+function renderWaitPriorityBadges(p: any, showWaitPriority: boolean) {
+  if (!showWaitPriority || !p.is_active || p.is_spectator_fixed) return null;
+  const specPity = Number(p.spectator_pity || 0);
+  const isFirstTime = !p.total_games && !p.games;
+  if (specPity <= 0 && !isFirstTime) return null;
+  return (
+    <>
+      {isFirstTime && (
+        <span
+          className="text-[9px] font-black px-1.5 py-0.2 rounded border bg-success-100 text-success-800 border-success-edge whitespace-nowrap shrink-0"
+          title="初参加枠のため11人以上でも最優先で出場枠に入ります"
+        >
+          🔰初参加優先
+        </span>
+      )}
+      {specPity > 0 && (
+        <span
+          className="text-[9px] font-black px-1.5 py-0.2 rounded border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 whitespace-nowrap shrink-0"
+          title={`前回待機により待機優先度 +${specPity}（次戦で優先的に出場枠へ選出されます）`}
+        >
+          🎟️待機優先+{specPity}
+        </span>
+      )}
+    </>
+  );
+}
 
 // 参加者リスト（フィルター・表・行ごとの設定）
 // 2026-10-07: app/balancer/page.tsx（3,029行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
@@ -41,7 +96,10 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
   allPlayers?: any[];
 }) {
   // 同名プレイヤーの識別子（名簿全体で判定するので、絞り込みで片方だけ残っても併記が消えない）
-  const duplicateIdentifiers = duplicateNameIdentifiers(allPlayers && allPlayers.length > 0 ? allPlayers : filteredPlayers);
+  const basePlayers = allPlayers && allPlayers.length > 0 ? allPlayers : filteredPlayers;
+  const duplicateIdentifiers = duplicateNameIdentifiers(basePlayers);
+  const activeCountTotal = basePlayers.filter((p) => p?.is_active && !p?.is_spectator_fixed).length;
+  const showWaitPriority = activeCountTotal > 10;
   const isNameSort = sortConfig?.key === 'name';
   const [expandedPlayerIds, setExpandedPlayerIds] = useState<Set<string | number>>(new Set());
   const toggleRowExpand = (id: string | number) => {
@@ -138,156 +196,144 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
           </label>
         </div>
 
-        {/* レーン別MMR要約（SPEC 05の主要情報要件） */}
-        {p.rates && typeof p.rates === 'object' && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] bg-surface px-2.5 py-1 min-h-[44px] rounded border border-border font-mono text-muted-strong shadow-2xs max-w-full">
-            <span className="font-bold text-foreground-soft text-[11px]">レーン別MMR:</span>
-            {['TOP', 'JG', 'MID', 'ADC', 'SUP'].map(role => (
-              <span key={role} className="flex items-center gap-0.5">
-                <span className="font-semibold text-muted">{role}:</span>
-                <span className="font-bold text-foreground">{p.rates[role] ?? '-'}</span>
-              </span>
-            ))}
-          </div>
-        )}
+        {/* レーン別MMR要約（p.rates または mmr_top..mmr_sup のどちらからも読み取れるように対応） */}
+        {(() => {
+          const laneValues = LANE_MMR_KEYS.map(([role, col]) => ({
+            role,
+            value: p.rates?.[role] ?? p[col] ?? null,
+          }));
+          if (!laneValues.some((x) => x.value != null)) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] bg-surface px-2.5 py-1 min-h-[40px] rounded border border-border font-mono text-muted-strong shadow-2xs max-w-full">
+              <span className="font-bold text-foreground-soft text-[11px]">レーン別MMR:</span>
+              {laneValues.map(({ role, value }) => (
+                <span key={role} className="flex items-center gap-0.5">
+                  <span className="font-semibold text-muted">{role}:</span>
+                  <span className="font-bold text-foreground">{value ?? '-'}</span>
+                </span>
+              ))}
+            </div>
+          );
+        })()}
       </div>
     );
   };
 
   return (
         <div className="bg-surface border border-border rounded-xl overflow-hidden shadow-2xl pb-28 md:pb-32">
-          <div className="p-3 md:p-4 border-b border-border flex items-center gap-2 bg-surface">
-            <Users className="h-4 w-4 md:h-5 md:w-5 text-primary-700" />
-            <h2 className="text-base md:text-xl font-bold text-foreground">参加者リスト</h2>
-            <span className="text-xs text-muted-strong font-normal ml-1">
-              ｜ <Crown className="inline w-3 h-3 text-primary-700" />固定 = 第1希望レーンで固定、<X className="inline w-3 h-3 text-primary-700" />見学 = 見学固定
+          <div className="p-3 md:p-4 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-surface">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Users className="h-4 w-4 md:h-5 md:w-5 text-primary-700" />
+              <h2 className="text-base md:text-lg font-bold text-foreground">参加者リスト</h2>
+              <span className="text-[11px] font-mono font-bold text-muted-strong bg-surface-subtle px-2 py-0.5 rounded border border-border">
+                {filteredPlayers.length}名表示
+              </span>
+            </div>
+            <span className="text-[11px] text-muted-strong">
+              <Crown className="inline w-3 h-3 text-primary-700" />固定=第1希望固定 ／ <X className="inline w-3 h-3 text-primary-700" />見学=見学固定 ／ 「設定▼」でNG・詳細MMR
             </span>
           </div>
 
-          {/* クイック導線（UX改善第3弾）: よく使う絞り込み・並び替えをワンタップで */}
-          <div className="px-3 md:px-4 py-2.5 bg-primary-100/60 border-b border-border flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-black text-foreground-soft whitespace-nowrap shrink-0">よく使う絞り込み:</span>
-            <button
-              type="button"
-              aria-pressed={statusFilter === 'active'}
-              onClick={() => setStatusFilter(statusFilter === 'active' ? null : 'active')}
-              className={`px-3 min-h-[44px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${statusFilter === 'active' ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
-              title="参加予定のメンバーだけを表示する（もう一度押すと全員に戻る）"
-            >
-              👥 参加中だけ
-            </button>
-            <button
-              type="button"
-              aria-pressed={!!recentOnly}
-              onClick={() => setRecentOnly?.(!recentOnly)}
-              className={`px-3 min-h-[44px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${recentOnly ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
-              title="直近30日以内に参加したメンバーだけを表示する（参加状態フィルターと併用可。もう一度押すと解除）"
-            >
-              🕒 最近参加（直近30日）
-            </button>
-            <button
-              type="button"
-              aria-pressed={isNameSort}
-              onClick={() => setSortConfig?.((prev) => prev.key === 'name'
-                ? { key: 'name', direction: prev.direction === 'asc' ? 'desc' : 'asc' }
-                : { key: 'name', direction: 'asc' })}
-              className={`px-3 min-h-[44px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${isNameSort ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
-              title="名前順に並び替える（もう一度押すと逆順）"
-            >
-              🔤 名前順{isNameSort ? (sortConfig?.direction === 'asc' ? ' ↑' : ' ↓') : ''}
-            </button>
-            {(statusFilter === 'active' || recentOnly) && (
-              <span className="text-[11px] text-muted-strong font-medium">
-                {filteredPlayers.length}名を表示中
-              </span>
-            )}
-          </div>
-
-          {/* ★ 追加: フィルターUI (junglepedia風のインタラクティブなフィルタリング機能) */}
-          <div className="p-3 md:p-4 bg-black/[0.04] border-b border-black/5 flex flex-col lg:flex-row gap-3 items-center justify-between">
-            {/* 検索入力 */}
-            <div className="relative w-full lg:max-w-xs flex items-center">
-              <input
-                type="text"
-                placeholder="プレイヤーを検索..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="w-full bg-surface border border-border rounded-lg pl-3 pr-28 py-2 min-h-[44px] text-xs text-foreground placeholder-stone-500 focus:outline-none focus:border-primary-edge-strong transition"
-              />
-              <div className="absolute right-2 flex items-center gap-1">
+          {/* フィルターUI（重複を整理したスリム2段構成） */}
+          <div className="p-3 md:px-4 bg-black/[0.03] border-b border-border space-y-2.5">
+            {/* 1段目: 検索 + 参加状態 + 最近参加/名前順 */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56 flex items-center">
+                <input
+                  type="text"
+                  placeholder="プレイヤーを検索..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="w-full bg-surface border border-border rounded-lg pl-3 pr-16 py-2 min-h-[40px] text-xs text-foreground placeholder-stone-500 focus:outline-none focus:border-primary-edge-strong transition"
+                />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="px-2 min-h-[44px] text-faint hover:text-foreground-subtle text-xs font-bold cursor-pointer"
+                    className="absolute right-2 px-1.5 min-h-[36px] text-faint hover:text-foreground-subtle text-xs font-bold cursor-pointer"
                     title="検索クリア"
                   >
-                    ✕ クリア
+                    ✕
                   </button>
                 )}
-                <span className="text-[10px] font-mono font-bold text-faint bg-surface-subtle px-1.5 py-0.5 rounded">
-                  {filteredPlayers.length}
-                </span>
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-end">
               {/* ステータスフィルター */}
               <div className="flex bg-surface rounded-lg p-0.5 border border-border text-xs">
                 <button
+                  type="button"
                   onClick={() => setStatusFilter(null)}
-                  className={`px-3 py-1.5 rounded-md font-bold transition ${!statusFilter ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
+                  className={`px-2.5 py-1.5 rounded-md font-bold transition cursor-pointer ${!statusFilter ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                 >
                   全員
                 </button>
                 <button
-                  onClick={() => setStatusFilter('active')}
-                  className={`px-3 py-1.5 rounded-md font-bold transition ${statusFilter === 'active' ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
+                  type="button"
+                  onClick={() => setStatusFilter(statusFilter === 'active' ? null : 'active')}
+                  className={`px-2.5 py-1.5 rounded-md font-bold transition cursor-pointer ${statusFilter === 'active' ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                 >
                   参加予定
                 </button>
                 <button
-                  onClick={() => setStatusFilter('spectator')}
-                  className={`px-3 py-1.5 rounded-md font-bold transition ${statusFilter === 'spectator' ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
+                  type="button"
+                  onClick={() => setStatusFilter(statusFilter === 'spectator' ? null : 'spectator')}
+                  className={`px-2.5 py-1.5 rounded-md font-bold transition cursor-pointer ${statusFilter === 'spectator' ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                 >
-                  見学のみ
+                  見学
                 </button>
                 <button
-                  onClick={() => setStatusFilter('inactive')}
-                  className={`px-3 py-1.5 rounded-md font-bold transition ${statusFilter === 'inactive' ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
+                  type="button"
+                  onClick={() => setStatusFilter(statusFilter === 'inactive' ? null : 'inactive')}
+                  className={`px-2.5 py-1.5 rounded-md font-bold transition cursor-pointer ${statusFilter === 'inactive' ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                 >
                   不参加
                 </button>
               </div>
 
-              {/* 希望ロールフィルター */}
-              <div className="flex bg-surface rounded-lg p-0.5 border border-border text-xs">
+              <button
+                type="button"
+                aria-pressed={!!recentOnly}
+                onClick={() => setRecentOnly?.(!recentOnly)}
+                className={`px-2.5 min-h-[38px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${recentOnly ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
+                title="直近30日以内に参加したメンバーだけを表示"
+              >
+                🕒 最近30日
+              </button>
+              <button
+                type="button"
+                aria-pressed={isNameSort}
+                onClick={() => setSortConfig?.((prev) => prev.key === 'name'
+                  ? { key: 'name', direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+                  : { key: 'name', direction: 'asc' })}
+                className={`px-2.5 min-h-[38px] rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${isNameSort ? 'bg-primary-600 border-primary-600 text-white' : 'bg-surface border-border text-foreground-soft hover:border-primary-edge-strong'}`}
+                title="名前順に並び替え"
+              >
+                🔤 名前順{isNameSort ? (sortConfig?.direction === 'asc' ? ' ↑' : ' ↓') : ''}
+              </button>
+            </div>
+
+            {/* 2段目: 希望ロールフィルター */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap bg-surface rounded-lg p-0.5 border border-border text-xs">
                 <button
+                  type="button"
                   onClick={() => setRoleFilter(null)}
-                  className={`px-3 py-1.5 rounded-md font-bold transition ${!roleFilter ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
+                  className={`px-2.5 py-1 rounded-md font-bold transition cursor-pointer ${!roleFilter ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                 >
-                  すべてのロール
+                  全ロール
                 </button>
                 {['TOP', 'JG', 'MID', 'ADC', 'SUP'].map(role => (
                   <button
+                    type="button"
                     key={role}
                     onClick={() => setRoleFilter(roleFilter === role ? null : role)}
-                    className={`px-2.5 py-1.5 rounded-md font-bold transition flex items-center gap-1 ${roleFilter === role ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
+                    className={`px-2 py-1 rounded-md font-bold transition flex items-center gap-1 cursor-pointer ${roleFilter === role ? 'bg-primary-600 text-white' : 'text-faint hover:text-foreground'}`}
                   >
                     <OfficialLaneIcon role={role} className="w-3.5 h-3.5" />
                     <span>{role}</span>
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
-
-          {/* 表操作のミニ注記 */}
-          <div className="px-3 md:px-4 py-2 bg-surface-subtle/70 border-b border-border text-[11px] text-muted flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-foreground-soft">💡 各行の「設定 ▼」で第2希望・NG・格上対面OK・全レーンMMRを展開できます</span>
-            <div className="flex items-center gap-3">
-              <span>🔒 <strong>希望の強さ:</strong> 管理者のみ変更可</span>
-              <span>⚔️ <strong>格上対面OK:</strong> MMR差200以上対面許可</span>
             </div>
           </div>
 
@@ -385,37 +431,10 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                               })()}
                             </div>
 
-                            {/* 2行目: 帯＆繰り上げ・格下サポートバッジ */}
+                            {/* 2行目: 帯バッジ ＆ 11人以上時の待機優先例外バッジ */}
                             <div className="flex items-center gap-1 min-w-0 flex-wrap">
-                              {(() => {
-                                const bandMmr = getPlayerBandMmr(p);
-                                const band = getPlayerTierBand(bandMmr);
-                                if (band === 'UPPER') {
-                                  const strict = getDownwardOffroleRule(bandMmr) === 'STRICT_OFFROLE';
-                                  return (
-                                    <div className="inline-flex items-center gap-1 flex-wrap">
-                                      <span
-                                        className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-primary-500/10 text-primary-700 border border-primary-edge/50 whitespace-nowrap shrink-0"
-                                        title={`上位帯 (最高レーンMMR ${bandMmr} / 基準${TIER_BAND_THRESHOLD}+)／中初級帯補充時は${strict ? 'メイン・サブ除外（完全オフレーン）' : 'メイン除外（オフレーン）'}`}
-                                      >
-                                        上位帯
-                                      </span>
-                                    </div>
-                                  );
-                                }
-                                const tp = normalizeTierPromotionPref(p.tier_promotion_pref);
-                                const badge =
-                                  tp === 'mix_ok'
-                                    ? { text: '中初級帯(混成OK)', cls: 'bg-success-500/15 text-success-700 border-success-edge-soft', tip: '上の帯と混ざってもいい' }
-                                    : tp === 'never'
-                                    ? { text: '中初級帯(帯固定)', cls: 'bg-surface-subtle text-muted-strong border-border', tip: '自分の帯のみ参加（繰り上げNG）' }
-                                    : { text: '中初級帯(不足時繰上)', cls: 'bg-primary-500/10 text-primary-700 border-primary-edge/40', tip: '上の帯が人不足なら繰り上げOK' };
-                                return (
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border whitespace-nowrap ${badge.cls}`} title={badge.tip}>
-                                    {badge.text}
-                                  </span>
-                                );
-                              })()}
+                              {renderBandBadge(p)}
+                              {renderWaitPriorityBadges(p, showWaitPriority)}
                             </div>
                           </div>
                         </td>
@@ -619,7 +638,14 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                     </div>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-foreground text-sm">{p.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPlayer(p)}
+                          className="font-bold text-foreground text-sm hover:text-primary-700 transition cursor-pointer text-left"
+                          title="プロフィール詳細を開く"
+                        >
+                          {p.name}
+                        </button>
                         {duplicateIdentifiers.has(p.id) && (
                           <span className="text-[10px] font-medium text-muted-strong" title={`同名のメンバーがいるため識別子を表示しています: ${duplicateIdentifiers.get(p.id)}`}>
                             ({duplicateIdentifiers.get(p.id)})
@@ -640,9 +666,12 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                           <span className="text-[9px] font-black px-1.5 py-0.2 rounded border bg-danger-100 text-danger-700 border-danger-edge-soft" title="格上対面OK（🛡️保護なし）">⚔️格上対面OK</span>
                         )}
                         
-                        {/* MMR ＆ KTMランクバッジ */}
-                        <div className="ml-auto flex items-center gap-1" title={tooltip}>
+                        {/* MMR ＆ 最高レーンMMR ＆ KTMランクバッジ */}
+                        <div className="ml-auto flex items-center gap-1 flex-wrap justify-end" title={tooltip}>
                           <span className="font-mono text-primary-700 text-xs font-bold">{repMmr}</span>
+                          {hasDiff && (p.total_games || p.games) ? (
+                            <span className="text-[10px] font-mono text-muted-strong">(最高{highestLaneMmr})</span>
+                          ) : null}
                           {(!p.total_games && !p.games) && (
                             <span className="text-[9px] font-black px-1 py-0.2 rounded border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 shrink-0 cursor-help" title="初参加のため初期仮値です">
                               仮
@@ -653,6 +682,11 @@ export default function PlayerListTable({ isAdmin, searchQuery, setSearchQuery, 
                             {ktmTier.name.split(' ')[0]}
                           </span>
                         </div>
+                      </div>
+                      {/* モバイル用 帯バッジ ＆ 11人以上時の待機優先例外バッジ */}
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {renderBandBadge(p)}
+                        {renderWaitPriorityBadges(p, showWaitPriority)}
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
                         {/* 第1希望 */}
