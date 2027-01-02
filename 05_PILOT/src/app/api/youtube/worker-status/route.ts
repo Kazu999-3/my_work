@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,6 @@ export async function GET() {
     });
   } catch (e: any) {
     console.error('[youtube/worker-status] Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '取得に失敗しました', 500, '[youtube/worker-status]', { allowSafeJapanese: true });
   }
 }

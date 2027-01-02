@@ -29,7 +29,13 @@ test('isOllamaAvailable returns boolean', async () => {
 });
 
 // 指示文 14: 知見分解は Gemini API 固定（Ollamaバイパス）
+// 通常 npm test で無料枠消費・タイムアウト遅延を起こさないよう、明示オプトイン時のみ実行する
 test('decomposeArticle works with Gemini (Ollama bypassed)', async (t) => {
+  if (process.env.RUN_LIVE_GEMINI_TESTS !== '1') {
+    t.skip('実Gemini APIテストは RUN_LIVE_GEMINI_TESTS=1 指定時のみ実行します');
+    return;
+  }
+
   const hasGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_FREE);
 
   if (!hasGemini) {

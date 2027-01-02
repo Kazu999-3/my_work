@@ -10,6 +10,7 @@ import {
   type PastDigestItemSummary,
   type PersonalKnowledgeDigestRow,
 } from '@/lib/dailyDigest';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
 
     if (fetchErr) {
       console.error('[api/digest] daily_digests lookup error:', fetchErr.message);
-      return NextResponse.json({ error: `ダイジェスト取得エラー: ${fetchErr.message}` }, { status: 500 });
+      return apiErrorResponse(fetchErr, 'ダイジェスト取得エラー', 500, '[digest]', { allowSafeJapanese: true });
     }
 
     if (existing?.payload) {
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
 
     if (pkErr) {
       console.error('[api/digest] personal_knowledge fetch error:', pkErr.message);
-      return NextResponse.json({ error: `対象記事の取得に失敗しました: ${pkErr.message}` }, { status: 500 });
+      return apiErrorResponse(pkErr, '対象記事の取得に失敗しました', 500, '[digest]', { allowSafeJapanese: true });
     }
 
     const digestRows = (rows || []) as PersonalKnowledgeDigestRow[];
@@ -166,7 +167,7 @@ export async function GET(req: NextRequest) {
 
     if (saveErr) {
       console.error('[api/digest] daily_digests save error:', saveErr.message);
-      return NextResponse.json({ error: `ダイジェストの保存に失敗しました: ${saveErr.message}` }, { status: 500 });
+      return apiErrorResponse(saveErr, 'ダイジェストの保存に失敗しました', 500, '[digest]', { allowSafeJapanese: true });
     }
 
     return NextResponse.json(payload, {
@@ -174,10 +175,6 @@ export async function GET(req: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (err: any) {
-    console.error('[api/digest] unexpected error:', err);
-    return NextResponse.json(
-      { error: err?.message || 'ダイジェスト生成中にエラーが発生しました' },
-      { status: 500 },
-    );
+    return apiErrorResponse(err, 'ダイジェスト生成中にエラーが発生しました', 500, '[api/digest]', { allowSafeJapanese: true });
   }
 }

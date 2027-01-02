@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 import { supabase } from '@/lib/supabaseClient';
 import {
   buildDraftRecommendations,
@@ -155,9 +156,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, advice, metaSource });
   } catch (e: any) {
-    return NextResponse.json(
-      { ok: false, error: e?.message || 'ドラフトアドバイス算出に失敗しました' },
-      { status: 500 },
-    );
+    return apiErrorResponse(e, 'ドラフトアドバイス算出に失敗しました', 500, '[overlay/draft-advice]', { extra: { ok: false }, allowSafeJapanese: true });
   }
 }

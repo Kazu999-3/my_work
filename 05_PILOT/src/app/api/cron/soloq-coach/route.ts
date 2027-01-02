@@ -17,6 +17,7 @@ import {
   NORMAL_SR_QUEUE_IDS,
 } from '@/lib/coachQueueHelper';
 import { normalizePilotProfile } from '@/lib/pilotProfile';
+import { apiErrorResponse } from '@/lib/apiError';
 
 const supabase = supabaseClient!;
 
@@ -387,6 +388,6 @@ export async function GET() {
     });
   } catch (err: any) {
     console.error('[soloq-coach] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[cron/soloq-coach]', { allowSafeJapanese: true });
   }
 }

@@ -1,6 +1,7 @@
 // 05移植(2026-10-04): 旧ポータルから移植。認証は 05 の proxy.ts（全API保護）が担うため管理者チェックは外した。
 import { NextResponse } from 'next/server';
 import { supabase as supabaseClient } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 const supabase = supabaseClient!;
 
 // ktm_matches + ktm_match_participants（+任意でbalancer_predictions）の読み取り専用API。
@@ -61,6 +62,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ matches: withPrediction });
   } catch (err: any) {
     console.error('[match/history] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[match/history]', { allowSafeJapanese: true });
   }
 }

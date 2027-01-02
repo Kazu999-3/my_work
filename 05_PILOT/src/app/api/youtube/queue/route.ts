@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { detectOtherGameTitle } from '@/lib/otherGameFilter';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -174,7 +175,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, items: items || [], total: count ?? 0, counts, channels });
   } catch (e: any) {
     console.error('Queue取得エラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[youtube/queue]', { allowSafeJapanese: true });
   }
 }
 
@@ -350,7 +351,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: `「${resolvedTitle}」を解析キューに追加しました。`, item: inserted });
   } catch (e: any) {
     console.error('YouTube Queue追加エラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[youtube/queue]', { allowSafeJapanese: true });
   }
 }
 
@@ -381,7 +382,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true, message: 'キューからクローズしました。' });
   } catch (e: any) {
     console.error('YouTube Queueクローズエラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[youtube/queue]', { allowSafeJapanese: true });
   }
 }
 
@@ -546,6 +547,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: true, item: data });
   } catch (e: any) {
     console.error('YouTube Queue更新エラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[youtube/queue]', { allowSafeJapanese: true });
   }
 }

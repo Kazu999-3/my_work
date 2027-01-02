@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchPuuidByRiotId, fetchRecentMatchIds, fetchMatchDetails } from '@/lib/riot';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,6 +56,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ matches });
   } catch (e: any) {
     console.error('[soloq/recent-matches] Error:', e);
-    return NextResponse.json({ error: e.message || '直近のソロQ試合一覧取得に失敗しました。' }, { status: 500 });
+    return apiErrorResponse(e, '直近のソロQ試合一覧取得に失敗しました。', 500, '[soloq/recent-matches]', { allowSafeJapanese: true });
   }
 }

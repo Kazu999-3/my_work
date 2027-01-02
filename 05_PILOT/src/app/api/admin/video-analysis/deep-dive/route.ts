@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[admin/video-analysis/deep-dive] POST Error:', e);
-    return NextResponse.json({ error: e.message || 'リクエストの登録に失敗しました。' }, { status: 500 });
+    return apiErrorResponse(e, 'リクエストの登録に失敗しました。', 500, '[admin/video-analysis/deep-dive]', { allowSafeJapanese: true });
   }
 }
 

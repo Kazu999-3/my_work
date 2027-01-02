@@ -6,6 +6,7 @@ const supabase = supabaseClient!;
 import { fetchPuuidByRiotId } from '@/lib/riot';
 import { getTimingContext, buildPlayRecommendation } from '@/lib/soloqTiming';
 import { diagnoseTilt, analyzeStreak, type MatchLite } from '@/lib/playRecommendation';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // ============================================================
 // 「次の試合に行くべきか」の判定だけを返す軽量API（2026-09-30新設）。
@@ -80,6 +81,6 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error('[coach/play-recommendation] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[coach/play-recommendation]', { allowSafeJapanese: true });
   }
 }

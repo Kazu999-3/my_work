@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchPuuidByRiotId, fetchLeagueByPuuid } from '@/lib/riot';
 import { getTargetTier } from '@/lib/coachSettings';
@@ -153,10 +154,6 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e: any) {
-    console.error('[coach/weekly-report] Error:', e);
-    return NextResponse.json(
-      { error: e?.message || '週間レポートの取得に失敗しました' },
-      { status: 500 },
-    );
+    return apiErrorResponse(e, '週間レポートの取得に失敗しました', 500, '[coach/weekly-report]', { allowSafeJapanese: true });
   }
 }

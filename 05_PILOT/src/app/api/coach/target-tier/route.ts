@@ -8,6 +8,7 @@ import {
   getTargetTier,
   normalizeTargetTier,
 } from '@/lib/coachSettings';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // コーチング用の「目標ランク」の取得・更新（2026-09-30新設）。
 // 実装と経緯は lib/coachSettings.ts の冒頭コメント参照。
@@ -35,6 +36,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ targetTier: parsed.value });
   } catch (err: any) {
     console.error('[coach/target-tier] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[coach/target-tier]', { allowSafeJapanese: true });
   }
 }

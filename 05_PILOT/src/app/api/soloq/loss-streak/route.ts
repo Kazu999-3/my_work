@@ -5,6 +5,7 @@ import { supabase as supabaseClient } from '@/lib/supabaseClient';
 const supabase = supabaseClient!;
 import { fetchPuuidByRiotId } from '@/lib/riot';
 import { calculateLossStreakStats, type LossStreakMatchRow } from '@/lib/lossStreakStats';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // soloq_match_history を取得し、同一セッション内の連敗直後勝率を集計して返す読み取り専用API。
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,6 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error('[soloq/loss-streak] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[soloq/loss-streak]', { allowSafeJapanese: true });
   }
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizePilotProfile, type PilotProfile } from '@/lib/pilotProfile';
 import { aggregateMyChampionWinRates, type MyChampionWinRate } from '@/lib/myChampionStats';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export async function GET() {
   try {
@@ -231,6 +232,6 @@ export async function PUT(req: Request) {
     return NextResponse.json({ success: false, error: `未対応のキーです: ${key}` }, { status: 400 });
   } catch (err: any) {
     console.error('pilot/settings PUT エラー:', err);
-    return NextResponse.json({ success: false, error: err.message || '設定の更新に失敗しました' }, { status: 500 });
+    return apiErrorResponse(err, '設定の更新に失敗しました', 500, '[pilot/settings]', { includeSuccessFalse: true, allowSafeJapanese: true });
   }
 }

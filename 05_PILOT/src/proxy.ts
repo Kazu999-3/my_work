@@ -46,7 +46,6 @@ export async function proxy(request: NextRequest) {
     '/api/admin/tasks/auto-retry',
     '/api/admin/notify',
     '/api/cron/soloq-coach',
-    '/api/cron/soloq-trends',
     '/api/cron/freshness-check',
     '/api/soloq/history-sync',
     '/api/coach/feedback-scout',

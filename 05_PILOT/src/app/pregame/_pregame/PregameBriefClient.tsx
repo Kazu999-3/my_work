@@ -45,6 +45,8 @@ import {
 import { loadActiveMatchup, saveActiveMatchup } from '@/lib/activeMatchup';
 import {
   resolveChampionDetail,
+  registerChampionDetails,
+  hasChampionDetailCached,
   getChampionJaName,
   extractKeyMatchupPoints,
   extractPersonalMatchupMemos,
@@ -550,10 +552,37 @@ export default function PregameBriefClient() {
     };
   }, [isPollingActive, scanRiotIds]);
 
+  // API経由で取得したチャンピオン詳細キャッシュの更新カウンタ
+  const [detailRev, setDetailRev] = useState(0);
+  useEffect(() => {
+    const missing = [myChamp, enemyChamp]
+      .map((s) => (s || '').trim())
+      .filter((s) => s && !hasChampionDetailCached(s));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    fetch(`/api/champions/detail?ids=${encodeURIComponent(Array.from(new Set(missing)).join(','))}`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(15_000),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.details) {
+          registerChampionDetails(data.details);
+          setDetailRev((prev) => prev + 1);
+        }
+      })
+      .catch(() => {
+        // 取得失敗時はフォールバック表示を維持
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [myChamp, enemyChamp]);
+
   // 2. 表示用データの計算（純粋関数を活用）
   const matchupPoints = useMemo(() => {
     return extractKeyMatchupPoints(myChamp, enemyChamp, sentinelStrategy);
-  }, [myChamp, enemyChamp, sentinelStrategy]);
+  }, [myChamp, enemyChamp, sentinelStrategy, detailRev]);
 
   const personalMemos = useMemo(() => {
     return extractPersonalMatchupMemos(sentinelStrategy, 2);
@@ -561,7 +590,7 @@ export default function PregameBriefClient() {
 
   const earlyPlan = useMemo(() => {
     return getEarlyJunglePlan(myChamp, enemyChamp, clearTimes.my, clearTimes.enemy);
-  }, [myChamp, enemyChamp, clearTimes]);
+  }, [myChamp, enemyChamp, clearTimes, detailRev]);
 
   const gankLanes = useMemo(() => {
     const list: {
@@ -598,15 +627,15 @@ export default function PregameBriefClient() {
 
   const enemyAlert = useMemo(() => {
     return getEnemyJgAlertTiming(enemyChamp);
-  }, [enemyChamp]);
+  }, [enemyChamp, detailRev]);
 
   const myBuild = useMemo(() => {
     return getMyBuildSummary(myChamp);
-  }, [myChamp]);
+  }, [myChamp, detailRev]);
 
   const relatedIntel = useMemo(() => {
     return getRelatedIntelArticles(myChamp, enemyChamp);
-  }, [myChamp, enemyChamp]);
+  }, [myChamp, enemyChamp, detailRev]);
 
   const hasMatchup = Boolean(myChamp && enemyChamp);
   const hasAnyLaner = Boolean(

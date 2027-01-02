@@ -4,6 +4,7 @@ import path from 'path';
 import { supabase } from '@/lib/supabaseClient';
 import { taskKey } from '@/lib/youtubeUrl';
 import { getCalendarPatch } from '@/lib/ddragonClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,8 @@ export async function GET() {
       supabase.from('ktm_matches').select('id, created_at').order('created_at', { ascending: false }).limit(200),
       supabase.from('edge_tasks').select('payload').eq('task_type', 'bet_record').eq('status', 'pending'),
       supabase.from('edge_tasks').select('status').gte('created_at', since24h)
-        .not('id', 'in', `(${HEARTBEAT_IDS.join(',')})`),
+        .not('id', 'in', `(${HEARTBEAT_IDS.join(',')})`)
+        .limit(5000),
       supabase.from('matchup_sentinel').select('champion')
         .eq('enemy', 'GLOBAL').not('strategy', 'is', null).neq('strategy', ''),
       // /api/library と完全に同一条件（統合済み __DELETED__ 単独タグを含む、未承認再解析を除外）でライブラリ総数を統一
@@ -78,7 +80,7 @@ export async function GET() {
       supabase.from('matchup_log').select('id', { count: 'exact', head: true }),
       supabase.from('recruitments').select('created_at').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('recruitment_activity_logs').select('*').order('created_at', { ascending: false }).limit(40),
-      supabase.from('youtube_queue').select('priority').eq('status', 'pending'),
+      supabase.from('youtube_queue').select('priority').eq('status', 'pending').limit(5000),
       supabase.from('ktm_settings').select('value').eq('key', 'loopb_recent_scouts').maybeSingle(),
       // PostgREST 1,000件上限で切り捨てられないようページングで全件取得
       (async () => {
@@ -323,6 +325,6 @@ export async function GET() {
     });
   } catch (e: any) {
     console.error('[admin/ops-dashboard] Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '取得に失敗しました', 500, '[admin/ops-dashboard]', { allowSafeJapanese: true });
   }
 }

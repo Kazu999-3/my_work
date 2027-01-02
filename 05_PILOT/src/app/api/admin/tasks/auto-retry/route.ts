@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeTaskPayload, taskKey } from '@/lib/youtubeUrl';
 import { isTransientTaskError, RETRYABLE_TASK_TYPES } from '@/lib/transientTaskRetry';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,6 +96,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[admin/tasks/auto-retry] Error:', e);
-    return NextResponse.json({ error: e.message || '自動リトライに失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '自動リトライに失敗しました', 500, '[admin/tasks/auto-retry]', { allowSafeJapanese: true });
   }
 }

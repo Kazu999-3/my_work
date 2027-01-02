@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { fetchMatchDetails, fetchMatchTimeline, fetchPuuidByRiotId, fetchCoachMatchIds } from '@/lib/riot';
 import { verifyMatchTactics, type TacticVerificationReport } from '@/lib/tacticVerifier';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
       try {
         puuid = await fetchPuuidByRiotId(gName, tLine || 'JP1', apiKey);
       } catch (e: any) {
-        return NextResponse.json({ error: `Riot ID の解決に失敗しました: ${e.message}` }, { status: 404 });
+        return apiErrorResponse(e, 'Riot ID の解決に失敗しました', 404, '[lol/tactic-verify]', { allowSafeJapanese: true });
       }
     }
 
@@ -106,6 +107,6 @@ export async function GET(request: Request) {
     );
   } catch (error: any) {
     console.error('Tactic Verify API Error:', error);
-    return NextResponse.json({ error: error.message || '内部エラーが発生しました。' }, { status: 500 });
+    return apiErrorResponse(error, '内部エラーが発生しました。', 500, '[lol/tactic-verify]', { allowSafeJapanese: true });
   }
 }

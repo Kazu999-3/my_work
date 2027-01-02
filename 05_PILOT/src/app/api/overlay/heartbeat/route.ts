@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, timestamp: nowIso });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理に失敗しました。', 500, '[overlay/heartbeat]', { includeSuccessFalse: true, allowSafeJapanese: true });
   }
 }

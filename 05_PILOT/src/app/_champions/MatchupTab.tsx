@@ -4,15 +4,15 @@ import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { ShieldAlert, Swords, Skull, CheckCircle2, BookOpen, ExternalLink, Search, Filter } from "lucide-react";
 import { getChampIcon } from "@/lib/ddragonClient";
-import championsDetailMap from "@/data/champions_detail_map.json";
+import championsSummary from "@/data/champions_summary.json";
 import type { ChampionDetail, MatchupItem, LibraryKnowledgeItem } from "./types";
 import FactClaimList from "./FactClaimList";
 import { useLolalyticsData } from "./useLolalyticsData";
 import LolalyticsMatchupCard from "./LolalyticsMatchupCard";
 import { localizeCoachText } from "@/lib/localizeCoachText";
 
-// 相手チャンピオン名（日本語または英語ID）から英語IDと日本語名を逆引き
-const allChamps = Object.values(championsDetailMap as Record<string, any>);
+// 相手チャンピオン名（日本語または英語ID）から英語IDと日本語名を逆引き（軽量 summary 使用）
+const allChamps = championsSummary as Array<{ id: string; jpName: string; tags?: string[] }>;
 
 function resolveEnemy(raw: string): { id: string; nameJa: string } {
   const clean = raw.trim();
@@ -26,7 +26,7 @@ function resolveEnemy(raw: string): { id: string; nameJa: string } {
 
 // チャンピオンのデフォルトレーン推測
 function getChampDefaultLane(champId: string): string {
-  const c = (championsDetailMap as Record<string, any>)[champId];
+  const c = allChamps.find((item) => item.id === champId || item.id.toLowerCase() === champId.toLowerCase());
   if (c?.tags && Array.isArray(c.tags) && c.tags.length > 0) {
     return c.tags[0];
   }

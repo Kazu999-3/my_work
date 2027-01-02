@@ -6,6 +6,7 @@ import { searchReferenceItems } from '@/lib/referenceSearch';
 import { searchPersonalKnowledgeFromDb } from '@/lib/personalKnowledgeSearch';
 import { getCalendarPatch } from '@/lib/ddragonClient';
 import { summarizeRecurringHabits } from '@/lib/coachTimelineAudit';
+import { apiErrorResponse } from '@/lib/apiError';
 
 /**
  * SPEC 10: AIコーチ回答のバリデーションとサニタイズ
@@ -262,9 +263,8 @@ ${trimmedQuestion}
    - ウィーク/ストロングサイド: 味方JGが遠いウィークサイドではウェーブを引いて耐え、育っているストロングサイドと連動して人数有利を作る。
 `.trim();
 
-    // 3. Gemini 安定モデル優先（失敗時は geminiClient 内の Ollama フォールバック）で回答生成
+    // 3. geminiClient のデフォルト優先モデル順（失敗時はフォールバック）で回答生成
     const rawAnswer = await callGemini(prompt, {
-      model: 'gemini-3.5-flash',
       temperature: 0.25,
       maxOutputTokens: 2048,
       timeoutMs: 25000,
@@ -284,9 +284,6 @@ ${trimmedQuestion}
     });
   } catch (error: any) {
     console.error('[Coach Ask Error]:', error);
-    return NextResponse.json(
-      { error: error.message || 'コーチへの質問回答中にエラーが発生しました' },
-      { status: 500 }
-    );
+    return apiErrorResponse(error, 'コーチへの質問回答中にエラーが発生しました', 500, '[coach/ask]', { allowSafeJapanese: true });
   }
 }

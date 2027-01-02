@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import { apiErrorResponse } from '@/lib/apiError';
 
 let overlayProcess: any = null;
 
@@ -192,6 +193,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '無効なアクションです。' }, { status: 400 });
   } catch (error: any) {
     console.error('オーバーレイ制御エラー:', error);
-    return NextResponse.json({ error: error.message || 'オーバーレイの制御に失敗しました。' }, { status: 500 });
+    return apiErrorResponse(error, 'オーバーレイの制御に失敗しました。', 500, '[overlay]', { allowSafeJapanese: true });
   }
 }

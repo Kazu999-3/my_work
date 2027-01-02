@@ -37,6 +37,7 @@ import {
   withTags,
   invalidateReviewCache,
 } from './reviewHelpers';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export async function handleGetReview(req: NextRequest) {
   try {
@@ -620,6 +621,6 @@ export async function handleGetReview(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[knowledge/review] GET Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '取得に失敗しました', 500, '[knowledge/review/_handlers/getReviewBacklog.ts]', { allowSafeJapanese: true });
   }
 }

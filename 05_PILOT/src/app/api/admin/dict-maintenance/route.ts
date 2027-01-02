@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export async function GET(req: Request) {
   try {
@@ -62,7 +63,7 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error('dict-maintenance GET エラー:', err);
-    return NextResponse.json({ success: false, error: err.message || 'データ取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(err, 'データ取得に失敗しました', 500, '[admin/dict-maintenance]', { includeSuccessFalse: true, allowSafeJapanese: true });
   }
 }
 
@@ -201,6 +202,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: `未対応のアクションです: ${action}` }, { status: 400 });
   } catch (err: any) {
     console.error('dict-maintenance POST エラー:', err);
-    return NextResponse.json({ success: false, error: err.message || '保存に失敗しました' }, { status: 500 });
+    return apiErrorResponse(err, '保存に失敗しました', 500, '[admin/dict-maintenance]', { includeSuccessFalse: true, allowSafeJapanese: true });
   }
 }

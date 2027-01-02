@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,6 +110,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('⚠️ [YouTube API] プレイリスト追加処理中例外:', err);
-    return NextResponse.json({ error: err.message || '内部エラーが発生しました' }, { status: 500 });
+    return apiErrorResponse(err, '内部エラーが発生しました', 500, '[youtube/playlist/add]', { allowSafeJapanese: true });
   }
 }

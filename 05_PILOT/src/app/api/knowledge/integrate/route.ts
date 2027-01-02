@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { buildIntegrateBatchTagFilter, integrateArticles } from '@/lib/knowledgeIntegrate';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -74,6 +75,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[knowledge/integrate] Error:', e);
-    return NextResponse.json({ error: e.message || '統合に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '統合に失敗しました', 500, '[knowledge/integrate]', { allowSafeJapanese: true });
   }
 }

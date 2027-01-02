@@ -1401,3 +1401,27 @@
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし（単体テストフィクスチャ修正）。
 
+
+---
+
+### 🛠️ 【05_PILOT】基盤・品質・性能の8項目横断修正・改善（2027-01-02 17:30 JST）
+
+- **実施内容**（ユーザー「1〜8まで対応して」指示）:
+  1. **本番Cron移設漏れ修正**: `05_PILOT/src/app/api/cron/freshness-check/route.ts` と `05_PILOT/src/app/api/push/notify-admin/route.ts` を `05_PILOT` へ正式配備し、廃止済み `soloq-trends` を `.github/workflows/portal-weekly-crons.yml` および `05_PILOT/src/proxy.ts` から除去。
+  2. **Geminiモデル直指定5箇所の撤去**: `live-match/route.ts`, `deep-intel/route.ts`, `coach/ask/route.ts`, `coachPostGame.ts`, `matchupBlueprintSynthesizer.ts` から旧/429頻発モデルの直指定を外し、`geminiClient.ts` の `FALLBACK_MODELS` 優先順に統一。
+  3. **49.88MB `champions_detail_map.json` のクライアント直import解消**: ファイル自体は単一SSoTのまま維持し、サーバーAPI `/api/champions/detail` を新設。`MatchupTab.tsx` は軽量 `champions_summary.json` へ、`useChampionDetailData.ts` / `pregameHelpers.ts` / `PregameBriefClient.tsx` はAPI＋キャッシュ経由へ移行（`page.tsx` に `detailLoading` 表示追加）。
+  4. **API生エラー返却の一括是正**: `src/lib/apiError.ts`（`apiErrorResponse` / `isSafeUserErrorMessage` / `safeErrorLabel`）と単体テスト `apiError.test.ts` を新設し、API 57ファイル・89箇所＋`?.message` 8箇所の生エラー返却をログ記録＋安全な日本語レスポンスへ統一。
+  5. **テストの実Gemini呼び出し隔離**: `knowledgeDecomposeHybrid.test.ts` の実APIテストを `RUN_LIVE_GEMINI_TESTS=1` オプトインに変更し、`npm test` の無料枠消費・タイムアウト遅延を解消。
+  6. **ログアウトUI追加**: `GlobalNavbar.tsx`（PCドロップダウン／スマホドロワー）に確認付きログアウトボタンを追加し、`/api/auth/logout` へ接続。
+  7. **1,000件上限＆タイムアウト補強**: `ops-dashboard/route.ts`（`tasks24h`, `pendingQueueRows`）と `scout-champion/route.ts`（`queueData`）へ `.limit(5000)` を付与し、`championRoster.ts` / `coachPostGame.ts` / `knowledgeCard.ts` / `nextMatchRule.ts` / `usePilotProfile.ts` の `fetch` に `AbortSignal.timeout` を追加。
+  8. **アカウント別プロファイル注入＆設計書同期**: `coachPostGame.ts` の `getPlayerStylePromptContext()` を `Kazurin` 時のみ注入へ修正。`PILOT_DESIGN.md` の `/tools/*` 解消・`/api/champions/detail`・第8章決定19を同期。
+- **捨てた案**:
+  - `champions_detail_map.json` の分割・git除外 → `DECISIONS_DEFERRED.md` で見送り決定済みのため、単一SSoTのままサーバーAPI配信でクライアントバンドルのみ解消。
+  - `04_PORTAL` 側の互換ルート（`freshness-check` / `push/notify-admin`）削除 → 非破壊方針のため残置。
+- **再利用可能な3行ナレッジ**:
+  - `champions_detail_map.json` のような巨大単一SSoT辞書はファイルを割らなくても、サーバーAPI1本（モジュールメモリキャッシュ）を挟むだけでクライアントバンドルから0件にできる。
+  - `callGemini(prompt, { model })` に古いモデルを直指定すると `FALLBACK_MODELS` の最新優先順を先頭から潰して429率を悪化させるため、原則オプション省略で共通順に従わせる。
+  - 実APIを叩くテストが1本混ざるだけで `npm test` 全体の速度と無料枠を食いつぶすため、`RUN_LIVE_*_TESTS=1` の明示オプトインで隔離する。
+- `[要検証]`: デプロイ後に `/`・`/pregame` の詳細表示速度とログアウト動作、次回月曜Cronの `freshness-check` 200 OK を実測確認する。
+- `[継続ウォッチ]`: `/api/knowledge/focus-champions` はローカル翻訳ツール用フックとして残置中。
+- `[発信候補]`: なし（内部品質・性能改善）。

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchPuuidByRiotId, fetchLeagueByPuuid } from '@/lib/riot';
 import { getRiotId, RIOT_ID_REQUIRED_MESSAGE } from '@/lib/riotIdParam';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,6 +104,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[coach/goal] Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '取得に失敗しました', 500, '[coach/goal]', { allowSafeJapanese: true });
   }
 }

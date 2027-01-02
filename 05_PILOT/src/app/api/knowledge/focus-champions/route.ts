@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 import path from 'node:path';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -36,9 +37,6 @@ export async function POST(req: NextRequest) {
     await writeFile(PILOT_FOCUS_PATH, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8');
     return NextResponse.json({ success: true, ...payload });
   } catch (err: any) {
-    return NextResponse.json(
-      { error: err?.message || 'pilot_focus.json の書き出しに失敗しました' },
-      { status: 500 },
-    );
+    return apiErrorResponse(err, 'pilot_focus.json の書き出しに失敗しました', 500, '[knowledge/focus-champions]');
   }
 }

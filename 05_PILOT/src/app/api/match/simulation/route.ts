@@ -1,6 +1,7 @@
 // 05移植(2026-10-04): 旧ポータルから移植。認証は 05 の proxy.ts（全API保護）が担うため管理者チェックは外した。
 import { NextResponse } from 'next/server';
 import { supabase as supabaseClient } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 const supabase = supabaseClient!;
 
 // 5v5シミュレータ結果の保存(POST)・読み込み(GET ?id=)。共有リンク用。
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, id: data.id });
   } catch (e: any) {
     console.error('[simulation/save] error:', e);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return apiErrorResponse(e, '処理中にエラーが発生しました。', 500, '[match/simulation]', { allowSafeJapanese: true });
   }
 }
 
@@ -47,6 +48,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, ...data });
   } catch (e: any) {
     console.error('[simulation/load] error:', e);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return apiErrorResponse(e, '処理中にエラーが発生しました。', 500, '[match/simulation]', { allowSafeJapanese: true });
   }
 }

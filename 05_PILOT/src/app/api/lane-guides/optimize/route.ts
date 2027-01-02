@@ -9,6 +9,7 @@ import {
   dedupeArchiveHeadings,
   splitOversizedBodyForOptimize,
 } from '@/lib/bibleOptimizeGuard';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, total: targets.length, targets });
   } catch (e: any) {
     console.error('[lane-guides/optimize] GET エラー:', e);
-    return NextResponse.json({ error: e.message || '対象取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '対象取得に失敗しました', 500, '[lane-guides/optimize]', { allowSafeJapanese: true });
   }
 }
 
@@ -225,6 +226,6 @@ ${preparedBody}
     });
   } catch (e: any) {
     console.error('[lane-guides/optimize] エラー:', e);
-    return NextResponse.json({ error: e.message || '最適化処理に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '最適化処理に失敗しました', 500, '[lane-guides/optimize]', { allowSafeJapanese: true });
   }
 }

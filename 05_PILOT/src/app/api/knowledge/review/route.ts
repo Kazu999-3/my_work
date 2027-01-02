@@ -4,6 +4,7 @@ import { handleGetReview } from './_handlers/getReviewBacklog';
 import { handleDecomposeActions } from './_handlers/decomposeActions';
 import { handleAutoBatchActions } from './_handlers/autoBatchActions';
 import { handleSingleReviewActions } from './_handlers/singleReviewActions';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -29,6 +30,6 @@ export async function POST(req: NextRequest) {
     return await handleSingleReviewActions(db, body);
   } catch (e: any) {
     console.error('[knowledge/review] POST Error:', e);
-    return NextResponse.json({ error: e.message || '処理に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '処理に失敗しました', 500, '[knowledge/review]', { allowSafeJapanese: true });
   }
 }

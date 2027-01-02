@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 import { supabase } from '@/lib/supabaseClient';
 import { buildNoteEvidenceBox, type NoteEvidenceClipItem } from '@/lib/noteEvidenceBox';
 
@@ -66,10 +67,6 @@ export async function GET(req: NextRequest) {
     cache.set(cacheKey, { data: payload, expiry: Date.now() + CACHE_TTL_MS });
     return NextResponse.json(payload);
   } catch (err: any) {
-    console.error('[GET /api/note/evidence-box] error:', err);
-    return NextResponse.json(
-      { ok: false, error: err?.message || '実戦データ根拠ボックスの生成に失敗しました' },
-      { status: 500 }
-    );
+    return apiErrorResponse(err, '実戦データ根拠ボックスの生成に失敗しました', 500, '[GET /api/note/evidence-box]', { extra: { ok: false }, allowSafeJapanese: true });
   }
 }

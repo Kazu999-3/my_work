@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { calculateFreshness } from '@/lib/patchFreshness';
 import { detectArticleLane, LANE_CONFIG, LaneKey } from '@/lib/laneDetector';
 import { detectArticleMatchup } from '@/lib/matchupDetector';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -390,7 +391,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('library APIエラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[library]', { allowSafeJapanese: true });
   }
 }
 
@@ -465,7 +466,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, article: enrichedArticle });
   } catch (e: any) {
     console.error('library 単一記事取得エラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[library]', { allowSafeJapanese: true });
   }
 }
 
@@ -508,7 +509,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true, message: `「${title}」をライブラリから削除しました` });
   } catch (e: any) {
     console.error('library 削除エラー:', e);
-    return NextResponse.json({ error: e.message || '削除に失敗しました' }, { status: e.status || 500 });
+    return apiErrorResponse(e, '削除に失敗しました', e.status || 500, '[library]', { allowSafeJapanese: true });
   }
 }
 
@@ -521,6 +522,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: true, message: `「${title}」を元に戻しました` });
   } catch (e: any) {
     console.error('library 復元エラー:', e);
-    return NextResponse.json({ error: e.message || '復元に失敗しました' }, { status: e.status || 500 });
+    return apiErrorResponse(e, '復元に失敗しました', e.status || 500, '[library]', { allowSafeJapanese: true });
   }
 }

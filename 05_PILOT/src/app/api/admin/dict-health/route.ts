@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { supabase } from '../../../../lib/supabaseClient';
 import { getCalendarPatch } from '../../../../lib/ddragonClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +122,6 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error('[dict-health] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[admin/dict-health]', { allowSafeJapanese: true });
   }
 }

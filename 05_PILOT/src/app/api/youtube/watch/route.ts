@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeYoutubeUrl } from '@/lib/youtubeUrl';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, items: data || [], recentTasks: tasks || [] });
   } catch (e: any) {
     console.error('[youtube/watch] GET Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '取得に失敗しました', 500, '[youtube/watch]', { allowSafeJapanese: true });
   }
 }
 
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[youtube/watch] POST Error:', e);
-    return NextResponse.json({ error: e.message || '登録に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '登録に失敗しました', 500, '[youtube/watch]', { allowSafeJapanese: true });
   }
 }
 
@@ -114,7 +115,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: true, message: active ? '監視を再開しました' : '監視を停止しました' });
   } catch (e: any) {
     console.error('[youtube/watch] PATCH Error:', e);
-    return NextResponse.json({ error: e.message || '更新に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '更新に失敗しました', 500, '[youtube/watch]', { allowSafeJapanese: true });
   }
 }
 
@@ -134,6 +135,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true, message: `${KINDS[kind].label}の監視登録を解除しました` });
   } catch (e: any) {
     console.error('[youtube/watch] DELETE Error:', e);
-    return NextResponse.json({ error: e.message || '解除に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '解除に失敗しました', 500, '[youtube/watch]', { allowSafeJapanese: true });
   }
 }

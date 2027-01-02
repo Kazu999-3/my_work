@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { callGemini, uploadToGeminiFileApi, callGeminiWithMedia } from '@/lib/geminiClient';
 import { formatChampId } from '@/lib/ddragonClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
 
       if (insertErr) {
         console.error('pilot-knowledge/v1 保存エラー:', insertErr);
-        return NextResponse.json({ error: `保存に失敗しました: ${insertErr.message}` }, { status: 500 });
+        return apiErrorResponse(insertErr, '保存に失敗しました', 500, '[knowledge/ingest]', { allowSafeJapanese: true });
       }
 
       return NextResponse.json({
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
 
       if (insertErr) {
         console.error('matchup_sentinel 保存エラー:', insertErr);
-        return NextResponse.json({ error: `保存に失敗しました: ${insertErr.message}` }, { status: 500 });
+        return apiErrorResponse(insertErr, '保存に失敗しました', 500, '[knowledge/ingest]', { allowSafeJapanese: true });
       }
 
       return NextResponse.json({ success: true, saved: inserted });
@@ -323,9 +324,7 @@ ${rawText}
         });
       } catch (apiErr: any) {
         console.error('Gemini呼び出し失敗:', apiErr);
-        return NextResponse.json({
-          error: `AI解析に失敗しました: ${apiErr.message || 'モデルの利用制限または通信エラー'}`,
-        }, { status: 502 });
+        return apiErrorResponse(apiErr, 'AI解析に失敗しました', 502, '[knowledge/ingest]', { allowSafeJapanese: true });
       }
     }
 
@@ -391,6 +390,6 @@ ${rawText}
 
   } catch (e: any) {
     console.error('Ingest APIエラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラーが発生しました' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラーが発生しました', 500, '[knowledge/ingest]', { allowSafeJapanese: true });
   }
 }

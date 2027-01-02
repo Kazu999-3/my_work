@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchPuuidByRiotId, fetchRankedSoloMatchIds, fetchRecentMatchIds, fetchMatchDetails } from '@/lib/riot';
 import {
@@ -271,10 +272,6 @@ export async function GET(req: NextRequest) {
       pool,
     });
   } catch (e: any) {
-    console.error('[mypool/counters] Error:', e);
-    return NextResponse.json(
-      { error: e?.message || 'マイプール対策データの取得に失敗しました' },
-      { status: 500 },
-    );
+    return apiErrorResponse(e, 'マイプール対策データの取得に失敗しました', 500, '[mypool/counters]', { allowSafeJapanese: true });
   }
 }

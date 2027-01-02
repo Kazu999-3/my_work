@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { PORTAL_TYPES_FILTER } from '@/lib/notificationScope';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,7 @@ export async function GET() {
     });
   } catch (err: any) {
     console.error('[/api/admin/notifications] GET error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[admin/notifications]', { allowSafeJapanese: true });
   }
 }
 
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request parameters' }, { status: 400 });
   } catch (err: any) {
     console.error('[/api/admin/notifications] POST error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[admin/notifications]', { allowSafeJapanese: true });
   }
 }
 
@@ -102,6 +103,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request parameters' }, { status: 400 });
   } catch (err: any) {
     console.error('[/api/admin/notifications] DELETE error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[admin/notifications]', { allowSafeJapanese: true });
   }
 }

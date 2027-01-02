@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[admin/tasks/trigger] Error:', e);
-    return NextResponse.json({ error: e.message || '起動に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '起動に失敗しました', 500, '[admin/tasks/trigger]', { allowSafeJapanese: true });
   }
 }

@@ -61,7 +61,10 @@ export function usePilotProfile(options?: { enabled?: boolean }) {
     } catch {}
 
     let cancelled = false;
-    fetch('/api/pilot/settings', { credentials: 'include' })
+    fetch('/api/pilot/settings', {
+      credentials: 'include',
+      signal: AbortSignal.timeout(10_000),
+    })
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
@@ -104,6 +107,7 @@ export function usePilotProfile(options?: { enabled?: boolean }) {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ key: 'pilot_profile', value: nextSnapshot }),
+        signal: AbortSignal.timeout(10_000),
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success && json.profile) {

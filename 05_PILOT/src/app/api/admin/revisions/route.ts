@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { resolveRosterChampion, getChampionNameJa } from '@/lib/championRoster';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +59,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[admin/revisions] GET error:', e);
-    return NextResponse.json({ error: e.message || '履歴取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '履歴取得に失敗しました', 500, '[admin/revisions]', { allowSafeJapanese: true });
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
     .eq('archived', false)
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse(error, '処理中にエラーが発生しました。', 500, '[admin/dict-health/detail]', { allowSafeJapanese: true });
   if (!data) return NextResponse.json({ error: '辞典データが見つかりません' }, { status: 404 });
   return NextResponse.json({ fact: data });
 }

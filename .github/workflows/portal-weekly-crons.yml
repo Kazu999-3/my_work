@@ -18,7 +18,6 @@ on:
           - onboarding-daily
           - sync-matches
           - freshness-check
-          - soloq-trends
           - lottery
 
 concurrency:
@@ -83,7 +82,6 @@ jobs:
               "onboarding-daily") run_onboarding ;;
               "sync-matches")     call_cron "/api/cron/sync-matches" "GET" || ERR=1 ;;
               "freshness-check")  call_cron "/api/cron/freshness-check" "GET" "$PILOT_URL" "$PILOT_TOKEN" || ERR=1 ;;
-              "soloq-trends")     call_cron "/api/cron/soloq-trends" "GET" "$PILOT_URL" "$PILOT_TOKEN" || ERR=1 ;;
               "lottery")          call_cron "/api/cron/lottery" "GET" || ERR=1 ;;
               "all")
                 run_onboarding

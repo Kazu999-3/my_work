@@ -202,7 +202,6 @@ ${input.globalGuide ? `統合教本抜粋:\n${input.globalGuide.slice(0, 700)}` 
 
   try {
     const resText = await callGemini(prompt, {
-      model: 'gemini-3.5-flash',
       temperature: 0.2,
       maxOutputTokens: 1500,
       responseMimeType: 'application/json',

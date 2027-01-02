@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,6 +96,6 @@ export async function POST(req: NextRequest) {
       reason: 'DISCORD_PILOT_WEBHOOK_URL が未設定のため送信をスキップしました',
     });
   } catch (e: any) {
-    return NextResponse.json({ ok: false, error: e?.message || '通知送信に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '通知送信に失敗しました', 500, '[admin/notify]', { includeSuccessFalse: false, extra: { ok: false }, allowSafeJapanese: true });
   }
 }

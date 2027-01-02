@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import championsDetailMap from "@/data/champions_detail_map.json";
 import { detectChampionArchetype, getPresetBuildDetails, type ChampionArchetype } from "@/lib/archetype";
 import { translateItem } from "@/lib/itemTranslator";
 import { getLaneTempoMetrics, getStageTactics } from "@/lib/tempoMetrics";
@@ -9,6 +8,53 @@ import { getDynamicPickGuide } from "@/lib/pickGuideDynamic";
 import { localizeCoachText } from "@/lib/localizeCoachText";
 import type { ChampionDetail, BuildPreset } from "./types";
 import { lookupLaneMetaEntry } from "./champDisplayHelper";
+
+// 49.88MB の JSON をクライアントに静的バンドルせず、API経由で取得した1体分だけをキャッシュする
+const clientDetailCache = new Map<string, ChampionDetail>();
+const pendingDetailFetches = new Map<string, Promise<Record<string, ChampionDetail>>>();
+
+function lookupCachedDetail(id: string | null | undefined): ChampionDetail | null {
+  if (!id) return null;
+  const direct = clientDetailCache.get(id);
+  if (direct) return direct;
+  const lower = id.toLowerCase();
+  for (const [k, v] of clientDetailCache.entries()) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return null;
+}
+
+async function fetchChampionDetails(ids: string[]): Promise<Record<string, ChampionDetail>> {
+  const missing = Array.from(new Set(ids.map((s) => s.trim()).filter(Boolean))).filter(
+    (id) => !lookupCachedDetail(id),
+  );
+  if (missing.length === 0) return {};
+
+  const key = missing.slice().sort().join(",");
+  const existing = pendingDetailFetches.get(key);
+  if (existing) return existing;
+
+  const promise = fetch(`/api/champions/detail?ids=${encodeURIComponent(key)}`, {
+    credentials: "include",
+    signal: AbortSignal.timeout(15_000),
+  })
+    .then(async (res) => {
+      if (!res.ok) return {};
+      const data = await res.json();
+      const details = (data?.details || {}) as Record<string, ChampionDetail>;
+      for (const [k, v] of Object.entries(details)) {
+        if (v) clientDetailCache.set(k, v);
+      }
+      return details;
+    })
+    .catch(() => ({}))
+    .finally(() => {
+      pendingDetailFetches.delete(key);
+    });
+
+  pendingDetailFetches.set(key, promise);
+  return promise;
+}
 
 // ID・URL・ビルド計算キー等を破壊せず、辞典詳細内の全表示テキストへ一括で日本語化辞書を適用する
 const SKIP_LOCALIZE_KEYS = new Set([
@@ -68,28 +114,41 @@ export function useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, c
   buildPreset: BuildPreset;
   laneMeta: any;
 }) {
+  const [detailCacheRev, setDetailCacheRev] = useState(0);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  useEffect(() => {
+    const needIds = [rawChampParam, vsEnemyId].filter((v): v is string => Boolean(v && v.trim()));
+    const hasMissing = needIds.some((id) => !lookupCachedDetail(id));
+    if (!hasMissing) {
+      setDetailLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setDetailLoading(true);
+    fetchChampionDetails(needIds).then(() => {
+      if (!cancelled) {
+        setDetailCacheRev((prev) => prev + 1);
+        setDetailLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rawChampParam, vsEnemyId]);
+
   // チャンピオン詳細データの取得（全表示テキストへ一括で英語チャンピオン名日本語化辞書を適用）
   const selectedDetail: ChampionDetail | null = useMemo(() => {
     if (!rawChampParam) return null;
-    const map = championsDetailMap as unknown as Record<string, ChampionDetail>;
-    const direct = map[rawChampParam];
-    const found =
-      direct ||
-      (() => {
-        const foundKey = Object.keys(map).find(
-          (k) => k.toLowerCase() === rawChampParam.toLowerCase()
-        );
-        return foundKey ? map[foundKey] : null;
-      })();
+    const found = lookupCachedDetail(rawChampParam);
     return found ? localizeDetailTree(found) : null;
-  }, [rawChampParam]);
+  }, [rawChampParam, detailCacheRev]);
 
   // VS敵チャンピオンの詳細データ
   const vsEnemyDetail: ChampionDetail | null = useMemo(() => {
     if (!vsEnemyId) return null;
-    const map = championsDetailMap as unknown as Record<string, ChampionDetail>;
-    return map[vsEnemyId] || null;
-  }, [vsEnemyId]);
+    return lookupCachedDetail(vsEnemyId);
+  }, [vsEnemyId, detailCacheRev]);
 
   // 選択中チャンピオンの利用可能レーン（ユーザーカスタム設定優先）
   const availableRoles = useMemo(() => {
@@ -263,7 +322,7 @@ export function useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, c
   }, [selectedDetail, vsEnemyId]);
 
   return {
-    selectedDetail, vsEnemyDetail, availableRoles, currentRole, setCurrentRole, currentLaneMeta,
+    selectedDetail, vsEnemyDetail, detailLoading, availableRoles, currentRole, setCurrentRole, currentLaneMeta,
     archetype, currentBuild, measuredBuild, vsEnemyArchetype, spikeValues, measuredSpikes, laneTempo, stageTactics, dynamicPickGuide, matchedVsNote,
   };
 }

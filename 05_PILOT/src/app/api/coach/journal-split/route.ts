@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 import { supabase } from '@/lib/supabaseClient';
 import { callGemini } from '@/lib/geminiClient';
 import { resolveRosterChampion } from '@/lib/championRoster';
@@ -169,10 +170,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: false, error: `未対応のactionです: ${action}` }, { status: 400 });
   } catch (err: any) {
-    console.error('[POST /api/coach/journal-split] error:', err);
-    return NextResponse.json(
-      { ok: false, error: err?.message || '感想のAI分割処理に失敗しました。' },
-      { status: 500 }
-    );
+    return apiErrorResponse(err, '感想のAI分割処理に失敗しました。', 500, '[POST /api/coach/journal-split]', { extra: { ok: false }, allowSafeJapanese: true });
   }
 }

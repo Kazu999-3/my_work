@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabaseClient';
 import { getCalendarPatch } from '../../../../../lib/ddragonClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export async function POST(req: Request) {
   if (!supabase) {
@@ -144,6 +145,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `未知のアクション: ${action}` }, { status: 400 });
   } catch (err: any) {
     console.error('[dict-health/verify] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[admin/dict-health/verify]', { allowSafeJapanese: true });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeTaskPayload, taskKey } from '@/lib/youtubeUrl';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +60,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: errors.length === 0, retried, skipped, dispatched, errors });
   } catch (e: any) {
     console.error('[admin/tasks/retry-all] Error:', e);
-    return NextResponse.json({ error: e.message || '再実行に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '再実行に失敗しました', 500, '[admin/tasks/retry-all]', { allowSafeJapanese: true });
   }
 }

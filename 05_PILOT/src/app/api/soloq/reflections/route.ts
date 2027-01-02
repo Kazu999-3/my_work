@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { appendMatchupMemo, PERSONAL_MEMO_LABEL } from '@/lib/matchupMemo';
+import { apiErrorResponse } from '@/lib/apiError';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 500;
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (matchIdParam) {
       const { data, error } = await supabase
         .from('soloq_reflections').select('*').eq('match_id', matchIdParam).maybeSingle();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return apiErrorResponse(error, '処理中にエラーが発生しました。', 500, '[soloq/reflections]', { allowSafeJapanese: true });
       return NextResponse.json({ reflection: data || null });
     }
 
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Error fetching reflections:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return apiErrorResponse(error, '処理中にエラーが発生しました。', 500, '[soloq/reflections]', { allowSafeJapanese: true });
     }
 
     const reflections = data || [];
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
       reflections: reflections,
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[soloq/reflections]', { allowSafeJapanese: true });
   }
 }
 
@@ -150,7 +151,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Error saving reflection:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return apiErrorResponse(error, '処理中にエラーが発生しました。', 500, '[soloq/reflections]', { allowSafeJapanese: true });
     }
 
     // 対面メモ帳への追記。失敗しても振り返り自体は保存済みなので、結果を返して画面に出す
@@ -169,6 +170,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, reflection: data, matchupSync });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[soloq/reflections]', { allowSafeJapanese: true });
   }
 }

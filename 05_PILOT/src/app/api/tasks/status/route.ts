@@ -1,6 +1,7 @@
 // 05移植(2026-10-04): 旧ポータルから移植。認証は 05 の proxy.ts（全API保護）が担うため管理者チェックは外した。
 import { NextResponse } from 'next/server';
 import { supabase as supabaseClient } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 const supabase = supabaseClient!;
 
 // edge_tasks の状態を1件だけ返す汎用ポーリングAPI。
@@ -27,6 +28,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ task: data });
   } catch (err: any) {
     console.error('[tasks/status] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[tasks/status]', { allowSafeJapanese: true });
   }
 }

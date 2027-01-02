@@ -4,6 +4,7 @@ import { getRiotId, RIOT_ID_REQUIRED_MESSAGE } from '@/lib/riotIdParam';
 import { supabase as supabaseClient } from '@/lib/supabaseClient';
 const supabase = supabaseClient!;
 import { fetchPuuidByRiotId } from '@/lib/riot';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // soloq_match_history を曜日(0=日〜6=土, JST基準)×時間帯(0-23時)で集計し、
 // 勝率ヒートマップ用のセルデータを返す読み取り専用API。
@@ -65,6 +66,6 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error('[soloq/heatmap] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[soloq/heatmap]', { allowSafeJapanese: true });
   }
 }

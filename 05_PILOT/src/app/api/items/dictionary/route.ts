@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 const DICT_PATH = path.resolve(process.cwd(), 'src/data/item_dictionary.json');
 
@@ -98,6 +99,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, dictionary: current });
   } catch (err: any) {
     console.error('dictionary POST エラー:', err);
-    return NextResponse.json({ error: err.message || '保存に失敗しました' }, { status: 500 });
+    return apiErrorResponse(err, '保存に失敗しました', 500, '[items/dictionary]', { allowSafeJapanese: true });
   }
 }

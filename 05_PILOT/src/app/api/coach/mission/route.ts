@@ -8,6 +8,7 @@ import {
   MISSION_METRIC_BY_KEY, calcMissionEffectDelta, isAchieved, metricsFromParticipant, selectMission,
   type MatchMetrics, type MissionHistoryEntry, type MissionMetricKey, type MissionSourceType,
 } from '@/lib/missionLoop';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // 1試合1課題ループ（2026-10-19）。試合前タブ・試合後タブの「🎯 今日の1課題」カードが読む。
 // GET: 挑戦中の課題を返す。前回の確認より新しいランク戦があれば、課題を出した後の最初の同じロールの試合で
@@ -237,7 +238,7 @@ async function handle(req: Request, action: 'view' | 'skip' | 'attach_evidence',
 function errorResponse(e: any) {
   if (e instanceof RiotRateLimitError) return NextResponse.json({ error: e.message }, { status: 429 });
   console.error('[coach/mission]', e);
-  return NextResponse.json({ error: e?.message || '課題の取得に失敗しました' }, { status: 500 });
+  return apiErrorResponse(e, '課題の取得に失敗しました', 500, '[coach/mission]', { allowSafeJapanese: true });
 }
 
 export async function GET(req: Request) {

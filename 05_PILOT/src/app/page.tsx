@@ -110,7 +110,7 @@ function PilotApp() {
 
   // 選択中チャンピオンの詳細・レーン・アーキタイプ・ビルド・テンポ指標・ピック判断
   const {
-    selectedDetail, vsEnemyDetail, availableRoles, currentRole, setCurrentRole, currentLaneMeta,
+    selectedDetail, vsEnemyDetail, detailLoading, availableRoles, currentRole, setCurrentRole, currentLaneMeta,
     archetype, currentBuild, measuredBuild, vsEnemyArchetype, spikeValues, measuredSpikes, laneTempo, stageTactics, dynamicPickGuide, matchedVsNote,
   } = useChampionDetailData({ rawChampParam, vsEnemyId, customRoles, customItemDict, buildPreset, laneMeta });
 
@@ -197,7 +197,12 @@ function PilotApp() {
 
       {/* 📖 メインコンテンツ */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4">
-        {rawChampParam && !selectedDetail && (
+        {rawChampParam && !selectedDetail && detailLoading && (
+          <div className="mb-4 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-sm text-zinc-300 text-center">
+            チャンピオン詳細を読み込み中...
+          </div>
+        )}
+        {rawChampParam && !selectedDetail && !detailLoading && (
           <div className="mb-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-2 flex-wrap">
             <span>
               ⚠️ 指定されたチャンピオン「<strong>{rawChampParam}</strong>」は見つかりませんでした。下のリストから選択してください。

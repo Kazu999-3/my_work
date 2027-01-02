@@ -75,6 +75,7 @@ export function saveNextMatchRule(rule: Omit<NextMatchRule, 'savedAt'>): NextMat
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key: 'pilot_next_match_rule', value: full }),
+      signal: AbortSignal.timeout(10_000),
     }).catch(() => {});
   }
   return full;
@@ -89,6 +90,7 @@ export function clearNextMatchRule(): void {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ key: 'pilot_next_match_rule', value: null }),
+    signal: AbortSignal.timeout(10_000),
   }).catch(() => {});
 }
 
@@ -97,7 +99,10 @@ export async function syncNextMatchRuleFromCloud(): Promise<NextMatchRule | null
   const local = loadNextMatchRule();
   if (typeof window === 'undefined') return local;
   try {
-    const res = await fetch('/api/pilot/settings', { cache: 'no-store' });
+    const res = await fetch('/api/pilot/settings', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!res.ok) return local;
     const data = await res.json();
     const remote = data?.nextMatchRule as NextMatchRule | null | undefined;

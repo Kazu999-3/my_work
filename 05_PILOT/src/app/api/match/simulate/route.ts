@@ -4,6 +4,7 @@ import { supabase as supabaseClient } from '@/lib/supabaseClient';
 const supabase = supabaseClient!;
 import { callGeminiWithRetry } from '@/lib/geminiClient';
 import { resolveRosterChampion } from '@/lib/championRoster';
+import { apiErrorResponse } from '@/lib/apiError';
 
 
 // 以前はローカルPCのPythonデーモン(edge_worker_daemon.py)がedge_tasksを処理する設計で、
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
       .select('id')
       .single();
     if (insertErr) {
-      return NextResponse.json({ success: false, error: `シミュレーションタスクの登録に失敗しました: ${insertErr.message}` }, { status: 500 });
+      return apiErrorResponse(insertErr, 'シミュレーションタスクの登録に失敗しました', 500, '[match/simulate]', { includeSuccessFalse: true });
     }
 
     // サーバー上で直接分析を実行し、結果をタスク行へ書き込む。
@@ -101,6 +102,6 @@ ${factsText}
       task_id: inserted.id
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理に失敗しました。', 500, '[match/simulate]', { includeSuccessFalse: true, allowSafeJapanese: true });
   }
 }

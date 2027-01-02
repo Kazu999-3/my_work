@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { supabase } from '@/lib/supabaseClient';
 import { detectOtherGameTitle } from '@/lib/otherGameFilter';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -106,7 +107,8 @@ export async function GET(req: NextRequest) {
     const { data: queueData } = await supabase
       .from('youtube_queue')
       .select('title')
-      .in('status', ['pending', 'running', 'processing']);
+      .in('status', ['pending', 'running', 'processing'])
+      .limit(5000);
 
     const queueTitles = (queueData || []).map((q: { title: string }) => q.title.toLowerCase());
 
@@ -154,7 +156,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[scout-champion] GET Error:', e);
-    return NextResponse.json({ error: e.message || '取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '取得に失敗しました', 500, '[youtube/scout-champion]', { allowSafeJapanese: true });
   }
 }
 
@@ -305,6 +307,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('[scout-champion] POST Error:', e);
-    return NextResponse.json({ error: e.message || 'スカウト処理に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, 'スカウト処理に失敗しました', 500, '[youtube/scout-champion]', { allowSafeJapanese: true });
   }
 }

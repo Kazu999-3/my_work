@@ -29,6 +29,7 @@ import {
   Sun,
   Moon,
   ArrowLeftRight,
+  LogOut,
 } from 'lucide-react';
 import { usePilotProfile } from '@/lib/usePilotProfile';
 import {
@@ -92,6 +93,28 @@ export default function GlobalNavbar() {
   const [isOtherDropdownOpen, setIsOtherDropdownOpen] = useState(false);
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    if (!window.confirm('ログアウトしますか？次回アクセス時に合言葉の再入力が必要です。')) {
+      return;
+    }
+    setIsLoggingOut(true);
+    setIsOtherDropdownOpen(false);
+    setIsOtherDrawerOpen(false);
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      // 通信失敗時もログイン画面へ戻して再認証できるようにする
+    } finally {
+      window.location.href = '/login';
+    }
+  };
   const otherDropdownRef = useRef<HTMLDivElement>(null);
   const hideNavbar = pathname === '/overlay' || pathname === '/login';
   // ログイン状態表示用。認証自体は proxy.ts の pilot_session（合言葉セッション）が担い、
@@ -341,6 +364,18 @@ export default function GlobalNavbar() {
                       })}
                     </div>
                   </details>
+
+                  <div className="border-t border-zinc-800 mt-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 transition-colors cursor-pointer text-left"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>{isLoggingOut ? 'ログアウト中...' : 'ログアウト'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -558,6 +593,24 @@ export default function GlobalNavbar() {
               })}
             </div>
           </details>
+
+          <div className="border-t border-zinc-800 pt-3">
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="w-full flex items-center justify-between p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 disabled:opacity-50 cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <LogOut className="w-4 h-4 shrink-0" />
+                <div className="text-left">
+                  <div className="text-xs font-bold">{isLoggingOut ? 'ログアウト中...' : 'ログアウト'}</div>
+                  <div className="text-[10px] text-zinc-400">この端末のログイン状態を終了します</div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+            </button>
+          </div>
         </div>
       )}
 

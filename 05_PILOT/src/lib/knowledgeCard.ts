@@ -687,7 +687,9 @@ export async function fetchKnowledgeCardsCached(
       params.set('status', statuses.join(','));
     }
     const qs = params.toString();
-    const res = await fetch(`/api/knowledge-cards${qs ? `?${qs}` : ''}`);
+    const res = await fetch(`/api/knowledge-cards${qs ? `?${qs}` : ''}`, {
+    signal: AbortSignal.timeout(10_000),
+  });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as { cards?: KnowledgeCard[] };
     const cards = Array.isArray(data.cards) ? data.cards : [];
@@ -714,5 +716,6 @@ export function postKnowledgeCardFeedback(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cardId, feedbackType, matchId }),
+    signal: AbortSignal.timeout(10_000),
   }).catch(() => {});
 }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { getTargetTier, tierNeedsDivision } from '@/lib/coachSettings';
 import { BENCHMARK_WINDOW_DAYS, TARGET_METRICS, TARGET_ROLES, type RoleBenchmark, type TargetRole } from '@/lib/coachTargetMetrics';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // 目標ランクのロール別実測平均（2026-10-06）。試合後タブ「目標との比較」が読む。
 // 元データは rank_benchmark_samples（毎日 GitHub Actions で収集）、平均は DB関数 rank_benchmark_averages。
@@ -44,6 +45,6 @@ export async function GET() {
     );
   } catch (e: any) {
     console.error('[coach/rank-benchmark]', e);
-    return NextResponse.json({ error: e.message || '目標ランク平均の取得に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '目標ランク平均の取得に失敗しました', 500, '[coach/rank-benchmark]', { allowSafeJapanese: true });
   }
 }

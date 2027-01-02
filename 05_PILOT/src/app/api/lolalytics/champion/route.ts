@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/apiError';
 
 const LOLALYTICS_BASE = "https://a1.lolalytics.com/mega/";
 const DEFAULT_PATCH = "30"; // 過去30日
@@ -248,6 +249,6 @@ export async function GET(request: Request) {
     return NextResponse.json(result);
   } catch (err: any) {
     console.error("Lolalytics champion API error:", err);
-    return NextResponse.json({ error: err.message || "Failed to fetch Lolalytics data" }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[lolalytics/champion]', { allowSafeJapanese: true });
   }
 }

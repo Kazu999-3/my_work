@@ -10,6 +10,7 @@ import {
   type LaneDiffReport,
 } from '@/lib/laneDiffAnalyzer';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
       try {
         puuid = await fetchPuuidByRiotId(gName, tLine || 'JP1', apiKey);
       } catch (e: any) {
-        return NextResponse.json({ error: `Riot ID の解決に失敗しました: ${e.message}` }, { status: 404 });
+        return apiErrorResponse(e, 'Riot ID の解決に失敗しました', 404, '[lol/lane-diff]', { allowSafeJapanese: true });
       }
     }
 
@@ -120,6 +121,6 @@ export async function GET(request: NextRequest) {
     );
   } catch (error: any) {
     console.error('Lane Diff API Error:', error);
-    return NextResponse.json({ error: error.message || '内部エラーが発生しました。' }, { status: 500 });
+    return apiErrorResponse(error, '内部エラーが発生しました。', 500, '[lol/lane-diff]', { allowSafeJapanese: true });
   }
 }

@@ -6,6 +6,7 @@ import { supabase as supabaseClient } from '@/lib/supabaseClient';
 const supabase = supabaseClient!;
 import { callGeminiWithRetry } from '@/lib/geminiClient';
 import { getChampNameById as getChampionNameById } from '@/lib/ddragonClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // 敵最大5人の順次分析(1人あたり複数回のRiot API呼び出し)＋各人の直近試合詳細・タイムライン
 // 取得を意図的に直列化しているため、実行時間がVercelのデフォルト関数タイムアウトに
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
       if (err.message && (err.message.includes('Forbidden') || err.message.includes('403') || err.message.includes('Unauthorized'))) {
         return NextResponse.json({ error: "Riot APIキーが失効またはアクセス制限（Forbidden / 403）されています。管理者画面でAPIキーを更新してください。" }, { status: 403 });
       }
-      return NextResponse.json({ error: `Riot ID の検索に失敗しました: ${err.message}` }, { status: 404 });
+      return apiErrorResponse(err, 'Riot ID の検索に失敗しました', 404, '[admin/live-match]', { allowSafeJapanese: true });
     }
 
     // 2. 進行中ゲーム (Active Game) の取得
@@ -269,7 +270,7 @@ export async function POST(req: Request) {
       if (err.message && (err.message.includes('Forbidden') || err.message.includes('403') || err.message.includes('Unauthorized'))) {
         return NextResponse.json({ error: "ライブゲームの取得中にRiot APIキーのアクセス制限（Forbidden / 403）を検出しました。APIキーを更新してください。" }, { status: 403 });
       }
-      return NextResponse.json({ error: `ライブゲーム取得エラー: ${err.message}` }, { status: 502 });
+      return apiErrorResponse(err, 'ライブゲーム取得エラー', 502, '[admin/live-match]', { allowSafeJapanese: true });
     }
 
     // 3. 参加者データから自分と敵ジャングラーを特定
@@ -719,7 +720,6 @@ JSONの出力フォーマットは必ず以下の通りにしてください。�
 `;
 
     const text = await callGeminiWithRetry(prompt, {
-      model: "gemini-3.1-flash-lite",
       temperature: 0.3,
       responseMimeType: "application/json"
     });

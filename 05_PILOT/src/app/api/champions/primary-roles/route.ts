@@ -1,6 +1,7 @@
 // 05移植(2026-10-04): 旧ポータルから移植。認証は 05 の proxy.ts（全API保護）が担うため管理者チェックは外した。
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase as supabaseClient } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 const supabase = supabaseClient!;
 
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,6 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ roles });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return apiErrorResponse(e, '処理中にエラーが発生しました。', 500, '[champions/primary-roles]', { allowSafeJapanese: true });
   }
 }

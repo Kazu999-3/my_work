@@ -57,7 +57,6 @@ const supabase = supabaseClient!;
 
 async function callGemini(prompt: string): Promise<string> {
   return callPilotGemini(prompt, {
-    model: 'gemini-3.5-flash',
     temperature: 0.25,
     maxOutputTokens: 4096, // 2026-10-20: 2048 だと振り返りが見出しの途中で止まる回があった
   });
@@ -207,7 +206,9 @@ async function getCompletedItemMetadata(): Promise<{ completedIds: Set<number>; 
     // `res.ok` 確認・配列検証・キャッシュを持つ `ddragonClient` に寄せる（フォールバック値も一元化）。
     const { getLatestPatch } = await import('./ddragonClient');
     const latest = await getLatestPatch();
-    const itemRes = await fetch(`https://ddragon.leagueoflegends.com/cdn/${latest}/data/ja_JP/item.json`);
+    const itemRes = await fetch(`https://ddragon.leagueoflegends.com/cdn/${latest}/data/ja_JP/item.json`, {
+      signal: AbortSignal.timeout(15_000),
+    });
     if (!itemRes.ok) throw new Error(`DDragon item.json HTTP ${itemRes.status}`);
     const itemData = await itemRes.json();
     const completed = new Set<number>();
@@ -1188,7 +1189,7 @@ ${POST_GAME_GROUNDING_RULES}
 ・KDA: ${me.kills}/${me.deaths}/${me.assists} (比率: ${kda}) | ダメージ: ${me.damageDealtToChampions.toLocaleString()}
 ・CS/min: ${csPerMin} (JG基準: 5.5〜6.5/min。実績が基準上限以上の場合、CS/分を基準値へ引き上げる目標は出さないこと。実績を下回る数値目標は禁止) | Vision/min: ${visionPerMin} (JG目標: 0.8以上)
 
-${getPlayerStylePromptContext()}
+${String((me as any).riotIdGameName || gameName || '').toLowerCase() === 'kazurin' ? getPlayerStylePromptContext() : ''}
 
 【チーム状況（試合データの実測）】
 ${teamBlock}

@@ -463,6 +463,7 @@ flowchart LR
 | `/api/admin/ops-dashboard` | `GET` | セッション必須 | 運用の状態画面用の実測統計一括集計（ワーカー・タスク・辞典鮮度・ロールカバー率・未承認件数・Loop監視）<br/>入力: なし |
 | `/api/admin/dict-health` | `GET` | セッション必須 | 正本173体基準の辞典鮮度集計・異常行検出・優先確認トップ10（補助ルート `/detail`・`/verify` あり）<br/>入力: なし |
 | `/api/admin/dict-maintenance` | `GET` / `POST` | セッション必須 | 単一チャンピオンの教本・基本戦術・ロール・改定履歴の取得（`GET`）、および教本/基本戦術保存・ロールバック（`POST`）。※ロール保存は `/api/champions/roles` を使用<br/>入力: GET=Query `?champion=<ChampId>` / POST=JSON `{ action: 'save_global'\|'save_facts'\|'rollback', champion, title?, strategy?, strengths?, ..., revision_id? }` |
+| `/api/champions/detail` | `GET` | セッション必須 | 単一SSoT `src/data/champions_detail_map.json`（49.88MB）をサーバーメモリに1回だけ読み込み、指定ID（最大10件）分だけ返すAPI。クライアントJSからの直接バンドル回避用（Egress 0MB）<br/>入力: Query `?id=<ChampId>` または `?ids=<A,B>` |
 | `/api/champions/roles` | `GET` / `POST` | セッション必須 | チャンピオン所属ロール（`champion_lane_roles` 優先＋`src/data/custom_roles.json` 同期）の取得・保存。`/admin/dict-maintenance` のロール保存タブおよび辞典ロール更新で使用（`BOT → ADC` 正規化）<br/>入力: GET=なし / POST=JSON `{ champion, roles[] }` または `{ bulk: Record<string, string[]> }` |
 | `/api/admin/tasks/auto-retry` / `retry-all` | `POST` | `auto-retry` は **Bearer可 ✅** | 失敗タスクの自動/一括再起票<br/>入力: `auto-retry`=JSON `{ limit? }` / `retry-all`=JSON `{ ids[] }` |
 | `/api/admin/notify` | `POST` | セッション / **Bearer可 ✅** | 管理者通知送信（Discord Webhook 直結、未設定時は旧04フォールバック）<br/>入力: JSON `{ body`（または `message`）`, app?, title?, worst?, color?, counts? }` |
@@ -554,8 +555,7 @@ flowchart LR
 ### 7.1 保護境界（`src/proxy.ts`）
 
 - `05_PILOT` は個人用コックピットだが本番URLが公開されており、API が `SUPABASE_SERVICE_ROLE_KEY` で DB を更新できるため、**`src/proxy.ts` が全ページ・全APIを一括保護**する。
-- **除外パス（`matcher` 対象外）**: `/login`、`/tools/*`（旧静的ツール用除外残骸 ※下記注記参照）、`/api/auth/*`、`/_next/static`、`/_next/image`、`favicon.ico`、`icon.png`、`/icons/*`、`manifest.webmanifest`、`robots.txt`。
-  - **※ `/tools/*` 棚卸し結果（2026-12-24）**: `02_FACTORY/DAILY_LOG.md`（2026-11-15「転職管理トラッカーの完全削除 ＆ 参照解除」）の記録により、本除外は過去に配置していた `05_PILOT/public/tools/career-tracker.html` のための設定であり、同ファイルは 2026-11-15 に完全削除済み。`05_PILOT` 側の主要候補パス（`public/tools/*`・`src/app/tools/page.tsx`）不在およびナビ・管理画面からの参照ゼロを確認済み（`public/tools/logic-simulator.html` は別アプリ `04_PORTAL` 配下にのみ存在）。シェル解禁後に `find 05_PILOT -path '*/tools*'` で0件を機械確認した上で `src/proxy.ts` から `/tools/` 除外を撤去する方針。
+- **除外パス（`matcher` 対象外）**: `/login`、`/api/auth/*`、`/_next/static`、`/_next/image`、`favicon.ico`、`icon.png`、`/icons/*`、`manifest.webmanifest`、`robots.txt`（旧 `/tools/*` 除外は 2026-12-31 に `src/proxy.ts` から撤去完了）。
 - **ルート側独自制御**: `/api/digest` のみ `proxy.ts` を通過させ、保存済み返却は公開・未生成時の生成トリガーのみ `x-digest-secret: PILOT_DIGEST_SECRET` または Bearer で検証。
 
 ### 7.2 認証フロー（Cookieセッション / ブックマークリンク / 自動化Bearer）
@@ -665,6 +665,15 @@ sequenceDiagram
    - 一般6画面＋管理4画面をスマホ幅巡回。①読めない見出し・ボタン（zinc/slate/stone-50のライト再マッピング追加、note・教本編集の固定黒背景をbg-zinc-950へ、辞典点検「中身を見る」を橙地白文字へ） ②読み込み中0件誤認を「—」表示へ（ライブラリ・YouTube・教本） ③週間レポート0件に集計期間違いの注記 ④成績分析の集計範囲説明を折り畳み ⑤横スクロール列の右端フェード ⑥プレースホルダ短縮3件 ⑦無効ボタンを一律に薄く ⑧ヘッダー不透明化 ⑨教本タブの潰れ防止＋下部余白 ⑩案内文の位置・折り畳みラベルの一致。
 18. **巡回の残り8件修正（2027-01-02、本人「巡回の残りも直す」決定）**
    - レーン選択の折り返し防止、変更リンクのボタン化、レーン切替の枠付け＋序章案内の言い換え、カテゴリ切替の折れ防止、マイプールボタンの拡大、更新ボタンの説明・実行待ちの定義明記、一括再試行の配置分離＋確認明記、確認済みボタンの弱め表示＋アイコンボタンへのラベル追加。
+19. **パイロット基盤・品質・性能の8項目横断改善（2027-01-02、本人「1〜8まで対応して」決定）**
+   - ① 本番Cron移設漏れ（`/api/cron/freshness-check`・`/api/push/notify-admin` を `05_PILOT` に配備、廃止済み `soloq-trends` をワークフロー・`proxy.ts` から除去）。
+   - ② Geminiモデル直指定5箇所を撤去し `geminiClient.ts` の `FALLBACK_MODELS` 優先順へ一本化。
+   - ③ `champions_detail_map.json`（49.88MB・単一SSoT維持）のクライアント直接 `import` を解消し、`/api/champions/detail` 経由のオンデマンド取得＋キャッシュへ移行（`MatchupTab.tsx` は軽量 `champions_summary.json` へ切替）。
+   - ④ `src/lib/apiError.ts` を新設し、APIルート（57ファイル・89箇所＋`?.message` 8箇所）の生エラーメッセージ返却をログ記録＋安全な日本語レスポンスへ統一。
+   - ⑤ `knowledgeDecomposeHybrid.test.ts` の実Gemini API接続テストを `RUN_LIVE_GEMINI_TESTS=1` オプトインに隔離し、`npm test` の高速安定化・無料枠保護を実現。
+   - ⑥ `GlobalNavbar.tsx`（PCドロップダウン／スマホドロワー）にログアウトボタンを追加。
+   - ⑦ `ops-dashboard` / `scout-champion` の上限未指定クエリへ `.limit(5000)` を付与し、5ファイルの外部/内部 `fetch` に `AbortSignal.timeout` を追加。
+   - ⑧ `coachPostGame.ts` の `getPlayerStylePromptContext()` 注入を `Kazurin` アカウント時限定へ修正、`/tools/*` 未決項目の解消同期（`/api/knowledge/focus-champions` は翻訳ツール用フックとして安全維持）。
 
 ---
 
@@ -683,7 +692,7 @@ sequenceDiagram
 | **高** | **効果測定（先行指標・遅行指標）の運用検証** | 1クリック評価（`helpful` / `known` / `miss`）のDB永続化と、ピン留め前後5〜10試合の同 `situation_tag` 再発率比較、および `evaluateMissionBeforeAfter` による実戦改善効果の計測・検証が未完了。 |
 | **高** | **オーバーレイ（`/overlay`）の試合中実機表示確認** | 透過HUD画面・`/api/overlay/live-client-data`・`/api/overlay/heartbeat`・1行ミッション表示（`src/lib/overlayMission.ts`）のコードは実装済みだが、**実際の LoL 試合中における実機描画・`127.0.0.1:2999` 接続・透過/最前面表示・視認性の動作確認が未確認**。 |
 | **高** | **単体テスト・型チェックの実行検証（シェル解禁後）** | シェル禁止制約下で追加・修正された `src/lib/lossStreakStats.ts`（Wilson信頼区間）、`src/app/coach/LossStreakStatsCard.tsx`、`src/app/coach/StatsAnalyzerTab.tsx`、`src/app/coach/MySoloQDashboard.tsx`、`src/lib/vodPipeline.ts`、`src/lib/vodPhase2.ts`、`src/lib/knowledgeCard.ts`、`src/lib/overlayMission.ts`、`src/app/api/cron/freshness-check/route.ts`、`src/app/api/cron/soloq-trends/route.ts`、`src/app/api/push/notify-admin/route.ts` について `cd 05_PILOT && npm test && npx tsc --noEmit` の実測確認が必要。 |
-| **中** | **`src/proxy.ts` の `/tools/*` 認証除外撤去（機械確認後）** | 2026-12-24 棚卸しにより、2026-11-15 削除済みの旧 `05_PILOT/public/tools/career-tracker.html` の除外残骸であり現行参照ゼロを確認済み（`logic-simulator.html` は `04_PORTAL` 側）。シェル解禁後に `find 05_PILOT -path '*/tools*'` で0件を機械証明した上で `src/proxy.ts`（L30-33・`matcher`）から `/tools/` 除外を撤去する。 |
+| **解消** | **`src/proxy.ts` の `/tools/*` 認証除外撤去（2027-01-02確認）** | `src/proxy.ts` の `matcher` から `/tools/*` は撤去済みであることを確認。 |
 | **解消** | **YouTube OAuth 認証設定 ＆ 終端エラー自動クローズ（2026-12-24）** | 設定完了・自動クローズ検証済み。終端エラー13件→4件（残り4件は動画削除・非公開等で残置、本人の判断）。 |
 | **中** | **週次自動最適化（`lane-guides` / `champions`）の `preview` 事前検証** | JG・MID レーンガイド復元後の長文に対し、本番書換え前に `action: "preview"` で動画ID維持率95%以上・`MM:SS`・2026仕様整合を確認する必要あり（`TODO.md` 継続項目）。 |
 | **中** | **全APIルート・Supabase RLS・監視テーブルの全量棚卸し** | シェル禁止制約により未確認の細部補助API（監視チャンネル/プレイリストAPI、`/api/admin/dict-health/detail`・`/verify` 等）および全テーブルの RLS ポリシー一覧をシェル解禁後に突合・補完する。 |

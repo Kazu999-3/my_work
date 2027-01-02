@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   extractKeyMatchupPoints,
   extractPersonalMatchupMemos,
@@ -15,8 +17,16 @@ import {
   getMyBuildSummary,
   getRelatedIntelArticles,
   assignParticipantsToLanes,
+  registerChampionDetails,
 } from '../../app/pregame/_pregame/pregameHelpers';
 import { formatMatchupMemoEntry, PERSONAL_MEMO_LABEL } from '../matchupMemo';
+
+// 単体テスト時はローカル辞書を読み込んでキャッシュへ登録（本番クライアントはAPI経由で1体ずつ取得）
+const testDetailMapPath = path.resolve(process.cwd(), 'src/data/champions_detail_map.json');
+if (fs.existsSync(testDetailMapPath)) {
+  const fullMap = JSON.parse(fs.readFileSync(testDetailMapPath, 'utf8'));
+  registerChampionDetails(fullMap);
+}
 
 test('extractKeyMatchupPoints - extracts up to 3 priority items', () => {
   const points = extractKeyMatchupPoints('JarvanIV', 'LeeSin', '・Lv3タイマンは回避する\n・スカトル視界を先取する\n・味方寄りを待つ\n・4点目は無視');

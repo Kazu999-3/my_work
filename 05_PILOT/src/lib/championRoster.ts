@@ -8,7 +8,9 @@ let cached: { patch: string; list: RosterChampion[] } | null = null;
 export async function getRoster(): Promise<RosterChampion[]> {
   const patch = await getLatestPatch();
   if (cached && cached.patch === patch) return cached.list;
-  const res = await fetch(`https://ddragon.leagueoflegends.com/cdn/${patch}/data/ja_JP/champion.json`);
+  const res = await fetch(`https://ddragon.leagueoflegends.com/cdn/${patch}/data/ja_JP/champion.json`, {
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!res.ok) throw new Error(`DDragon champion.json の取得に失敗しました (HTTP ${res.status})`);
   const data = (await res.json()).data || {};
   const list = Object.values<any>(data)

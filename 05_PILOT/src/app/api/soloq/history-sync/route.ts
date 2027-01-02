@@ -4,6 +4,7 @@ import { getRiotId, RIOT_ID_REQUIRED_MESSAGE } from '@/lib/riotIdParam';
 import { supabase as supabaseClient } from '@/lib/supabaseClient';
 const supabase = supabaseClient!;
 import { fetchPuuidByRiotId, fetchRankedSoloMatchIds, fetchMatchDetails, RiotRateLimitError } from '@/lib/riot';
+import { apiErrorResponse } from '@/lib/apiError';
 
 // ============================================================
 // ソロQ試合履歴(曜日×時間帯の勝率分析用)の遡及バックフィル。
@@ -110,6 +111,6 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     console.error('[soloq/history-sync] error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return apiErrorResponse(err, '処理中にエラーが発生しました。', 500, '[soloq/history-sync]', { allowSafeJapanese: true });
   }
 }

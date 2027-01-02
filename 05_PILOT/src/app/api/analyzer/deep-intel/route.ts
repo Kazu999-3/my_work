@@ -32,6 +32,7 @@ import {
 import type { VisionBreakdownMatchRecord } from '@/lib/visionTarget';
 import { winRateInterval, overallAdequacy, championAdequacy, intervalLabel } from '@/lib/diagnosisQuality';
 import { createClient } from '@supabase/supabase-js';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -240,9 +241,7 @@ export async function POST(request: NextRequest) {
       rawMatches = rawMatchResults;
     } catch (e: any) {
       console.error('Riot API stats fetch failed:', e);
-      return NextResponse.json({
-        error: `Riot API 通信エラー: ${e.message || 'プレイヤーデータの取得に失敗しました'}`,
-      }, { status: 502 });
+      return apiErrorResponse(e, 'Riot API 通信エラー', 502, '[analyzer/deep-intel]', { allowSafeJapanese: true });
     }
 
     if (rawMatches.length === 0) {
@@ -522,7 +521,6 @@ ${benchmarkPromptBlock}
     let aiResult: any;
     try {
       const responseText = await callGeminiWithRetry(aiPrompt, {
-        model: 'gemini-3.1-flash-lite',
         temperature: 0.4,
         maxOutputTokens: 4096,
       });

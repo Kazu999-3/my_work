@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { supabase } from '@/lib/supabaseClient';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,6 @@ export async function GET() {
     });
   } catch (e: any) {
     console.error('lane_guides APIエラー:', e);
-    return NextResponse.json({ error: e.message || '内部エラー' }, { status: 500 });
+    return apiErrorResponse(e, '内部エラー', 500, '[lane-guides]', { allowSafeJapanese: true });
   }
 }

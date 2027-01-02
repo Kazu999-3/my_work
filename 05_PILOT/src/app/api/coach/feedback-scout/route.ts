@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabaseClient';
 import { selectFeedbackScoutTargets } from '@/lib/feedbackScout';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +78,7 @@ export async function GET() {
 
     return NextResponse.json({ success: true, targets });
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message || 'フィードバック抽出に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, 'フィードバック抽出に失敗しました', 500, '[coach/feedback-scout]', { allowSafeJapanese: true });
   }
 }
 
@@ -116,6 +117,6 @@ export async function POST(req: NextRequest) {
       );
     return NextResponse.json({ success: true, recorded: list });
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message || '記録に失敗しました' }, { status: 500 });
+    return apiErrorResponse(e, '記録に失敗しました', 500, '[coach/feedback-scout]', { allowSafeJapanese: true });
   }
 }

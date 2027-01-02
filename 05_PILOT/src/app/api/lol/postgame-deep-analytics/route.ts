@@ -25,6 +25,7 @@ import {
   type EarlyLaneDeaths15m,
   type ObjectiveContestEvaluation,
 } from '@/lib/coachReviewGrounding';
+import { apiErrorResponse } from '@/lib/apiError';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 45;
@@ -471,6 +472,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('[postgame-deep-analytics] Error:', error);
-    return NextResponse.json({ error: error.message || '詳細分析に失敗しました。' }, { status: 500 });
+    return apiErrorResponse(error, '詳細分析に失敗しました。', 500, '[lol/postgame-deep-analytics]', { allowSafeJapanese: true });
   }
 }

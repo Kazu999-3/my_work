@@ -1,9 +1,9 @@
-import championsDetailMap from '@/data/champions_detail_map.json';
 import championGankDict from '@/data/champion_gank_dict.json';
 import { JG_MATCHUP_PROFILES } from '@/data/jg_matchups';
 import { detectChampionArchetype, getPresetBuildDetails } from '@/lib/archetype';
 import { translateItem } from '@/lib/itemTranslator';
 import { localizeCoachText } from '@/lib/localizeCoachText';
+import { getChampionJaName as getSummaryJaName } from '@/app/_champions/champDisplayHelper';
 import type { LiveRosterEntry } from '@/app/coach/ScoutTab';
 import type { ChampionDetail } from '@/app/_champions/types';
 
@@ -133,10 +133,26 @@ export interface PregameBriefData {
   relatedIntel: RelatedIntelItem[];
 }
 
-const map = championsDetailMap as unknown as Record<string, ChampionDetail>;
+// 49.88MB の JSON をクライアントに静的バンドルしないため、API 取得済みの1体分だけをキャッシュする
+const championDetailCache = new Map<string, ChampionDetail>();
 const gankChampionsMap = (championGankDict as unknown as {
   champions: Record<string, ChampionGankProfile>;
 }).champions;
+
+export function registerChampionDetails(details: Record<string, ChampionDetail>): void {
+  for (const [k, v] of Object.entries(details)) {
+    if (v) {
+      championDetailCache.set(k, v);
+      championDetailCache.set(k.toLowerCase(), v);
+    }
+  }
+}
+
+export function hasChampionDetailCached(champId: string): boolean {
+  if (!champId) return false;
+  const trimmed = champId.trim();
+  return championDetailCache.has(trimmed) || championDetailCache.has(trimmed.toLowerCase());
+}
 
 export function getChampionGankProfile(champId: string): ChampionGankProfile | null {
   if (!champId) return null;
@@ -150,16 +166,14 @@ export function getChampionGankProfile(champId: string): ChampionGankProfile | n
 
 export function resolveChampionDetail(champId: string): ChampionDetail | null {
   if (!champId) return null;
-  if (map[champId]) return map[champId];
-  const foundKey = Object.keys(map).find(
-    (k) => k.toLowerCase() === champId.toLowerCase()
-  );
-  return foundKey ? map[foundKey] : null;
+  const trimmed = champId.trim();
+  return championDetailCache.get(trimmed) || championDetailCache.get(trimmed.toLowerCase()) || null;
 }
 
 export function getChampionJaName(champId: string): string {
   const d = resolveChampionDetail(champId);
-  return d?.jpName || champId;
+  if (d?.jpName) return d.jpName;
+  return getSummaryJaName(champId) || champId;
 }
 
 export interface PersonalMatchupMemo {
