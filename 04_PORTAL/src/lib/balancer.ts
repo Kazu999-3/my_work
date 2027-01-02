@@ -162,6 +162,9 @@ interface RawBalanceCandidate {
   totalLaneDiff: number;       // 総合スコア（小さいほど良い）
   mmrDiffVal: number;  // チーム間MMR差の絶対値（ハンデ込）
   mainCount: number;   // 第一希望配属人数
+  unmatchedLaneCount: number;      // MMRミスマッチ（差250以上 または allowHigher=false で差200以上）のレーン数
+  firstTimerOffroleCount: number;  // 初参加者（offroleExcluded無し）が第1希望から外れた人数
+  ngViolationCount: number;        // 本人NG（ng1/ng2）に入った人数
   pA: number[];
   pB: number[];
   teamAIndices: number[];
@@ -389,9 +392,11 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
     internalRolePenalty: number;
     mainCount: number;
     highRankCount: number;
+    ngCount: number;
+    firstTimerOffCount: number;
   }
 
-  const evaluateTeamPermutations = (team: Player[]): TeamAssignmentEval[] => {
+  const evaluateTeamPermutations = (team: Player[], includeNgPermutations = false): TeamAssignmentEval[] => {
     const results: TeamAssignmentEval[] = [];
 
     const evaluatePerm = (
@@ -426,6 +431,8 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
       let totalEffWeighted = 0;
       let mainCount = 0;
       let highRankCount = 0;
+      let ngCount = 0;
+      let firstTimerOffCount = 0;
       let internalRolePenalty = 0;
 
       for (let rIdx = 0; rIdx < 5; rIdx++) {
@@ -452,9 +459,24 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
         const targetFixedRole = player.fixedRole || (player.pref1 !== 'ALL' ? player.pref1 : null);
 
         if (role === player.ng1 || role === player.ng2) {
-          rolePenalty = 1000000;
-          if (w === 1) rolePenalty *= 10;
-          else if (w === 2) rolePenalty *= 2;
+          ngCount++;
+          if (includeNgPermutations) {
+            if (!player.offroleExcluded?.length && (player.isFirstTimer || player.isLightTier)) {
+              rolePenalty = 2500000;
+            } else if (player.offroleExcluded && player.offroleExcluded.length > 0) {
+              rolePenalty = 300000;
+            } else if (w === 1) {
+              rolePenalty = 900000;
+            } else if (w === 2) {
+              rolePenalty = 400000;
+            } else {
+              rolePenalty = 340000;
+            }
+          } else {
+            rolePenalty = 1000000;
+            if (w === 1) rolePenalty *= 10;
+            else if (w === 2) rolePenalty *= 2;
+          }
         } else if (isFixed && targetFixedRole && role !== targetFixedRole) {
           // ★ 項目1: 固定ロール指定されているのに別のロールに配属された場合は完全除外
           rolePenalty = 2000000;
@@ -491,12 +513,16 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
           rolePenalty += player.off_role_pity * 50000;
         }
 
+        if (player.isFirstTimer && !player.offroleExcluded?.length && player.pref1 !== 'ALL' && player.pref1 !== '-' && role !== player.pref1) {
+          firstTimerOffCount++;
+        }
+
         if ((player.isFirstTimer || player.isLightTier || player.isNewbie || player.isOutlierLow) && (role === 'JG' || role === 'MID') && player.pref1 !== role) {
           rolePenalty += 20000;
         }
 
         // ★ 項目2: JGオフロール時のセーフティ（初参戦・ライト・初心者のJG配属防止 & 高ランクJG担当優遇）
-        if (role === 'JG' && player.pref1 !== 'JG' && player.pref2 !== 'JG') {
+        if (role === 'JG' && player.pref1 !== 'JG' && player.pref2 !== 'JG' && !player.offroleExcluded?.includes('JG')) {
           if (player.isFirstTimer || player.isLightTier) {
             rolePenalty += 250000; // 初参戦・ライト層が希望していないJGに回されるのを鉄壁ガード
           } else if (player.isNewbie || player.isOutlierLow) {
@@ -538,8 +564,18 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
         internalRolePenalty,
         mainCount,
         highRankCount,
+        ngCount,
+        firstTimerOffCount,
       };
     };
+
+    if (includeNgPermutations) {
+      for (const p of perms) {
+        const res = evaluatePerm(p, 'relax_all', true);
+        if (res) results.push(res);
+      }
+      return results;
+    }
 
     // 1st pass: 本人NG＋オフレーン除外を全厳守
     for (const p of perms) {
@@ -574,285 +610,320 @@ function runBalanceSearch(players: Player[], ctx: BalanceContext): RawBalanceCan
     return results;
   };
 
-  // フェーズ2：精密探索
-  const allCandidates: RawBalanceCandidate[] = [];
-  for (const candidate of topCandidates) {
-    const { teamAIndices, teamBIndices } = candidate;
-    const teamA = teamAIndices.map(i => players[i]);
-    const teamB = teamBIndices.map(i => players[i]);
+  // フェーズ2：精密探索（通常は本人NG厳守、MMRミスマッチ／初参加弾きがある時のみ条件付きでNG緩和再探索）
+  const collectCandidates = (includeNgPermutations: boolean): RawBalanceCandidate[] => {
+    const collected: RawBalanceCandidate[] = [];
+    for (const candidate of topCandidates) {
+      const { teamAIndices, teamBIndices } = candidate;
+      const teamA = teamAIndices.map(i => players[i]);
+      const teamB = teamBIndices.map(i => players[i]);
 
-    let compositionPenalty = 0;
+      let compositionPenalty = 0;
 
-    // 同チーム重複 ＆ ② デュオ相性マトリクス (Chemistry Matrix)
-    const addTeammatePenalty = (teamIndices: number[]) => {
-      const names = teamIndices.map(i => players[i].name);
-      for (let x = 0; x < names.length; x++) {
-        for (let y = x + 1; y < names.length; y++) {
-          const key = [names[x], names[y]].sort().join("<=>");
-          const count = ctx.teammateHistory.get(key) || 0;
-          if (count >= 3) {
-            compositionPenalty += (count - 2) * 12000;
-          } else if (count === 2) {
-            compositionPenalty += 4000;
-          }
+      // 同チーム重複 ＆ ② デュオ相性マトリクス (Chemistry Matrix)
+      const addTeammatePenalty = (teamIndices: number[]) => {
+        const names = teamIndices.map(i => players[i].name);
+        for (let x = 0; x < names.length; x++) {
+          for (let y = x + 1; y < names.length; y++) {
+            const key = [names[x], names[y]].sort().join("<=>");
+            const count = ctx.teammateHistory.get(key) || 0;
+            if (count >= 3) {
+              compositionPenalty += (count - 2) * 12000;
+            } else if (count === 2) {
+              compositionPenalty += 4000;
+            }
 
-          if (ctx.duoSynergyMap && ctx.duoSynergyMap.has(key)) {
-            const syn = ctx.duoSynergyMap.get(key)!;
-            if (syn.games >= 3) {
-              if (syn.winRate >= 75) {
-                compositionPenalty += 8000;
-              } else if (syn.winRate <= 25) {
-                compositionPenalty += 6000;
+            if (ctx.duoSynergyMap && ctx.duoSynergyMap.has(key)) {
+              const syn = ctx.duoSynergyMap.get(key)!;
+              if (syn.games >= 3) {
+                if (syn.winRate >= 75) {
+                  compositionPenalty += 8000;
+                } else if (syn.winRate <= 25) {
+                  compositionPenalty += 6000;
+                }
               }
             }
           }
         }
+      };
+      addTeammatePenalty(teamAIndices);
+      addTeammatePenalty(teamBIndices);
+
+      // 連勝シャッフル
+      if (ctx.winStreakTeam && ctx.winStreakTeam.size === 5) {
+        const teamASet = new Set(teamAIndices.map(i => players[i].name));
+        const teamBSet = new Set(teamBIndices.map(i => players[i].name));
+        const setsEqual = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(v => b.has(v));
+        if (setsEqual(teamASet, ctx.winStreakTeam) || setsEqual(teamBSet, ctx.winStreakTeam)) {
+          compositionPenalty += 150000;
+        }
       }
-    };
-    addTeammatePenalty(teamAIndices);
-    addTeammatePenalty(teamBIndices);
 
-    // 連勝シャッフル
-    if (ctx.winStreakTeam && ctx.winStreakTeam.size === 5) {
-      const teamASet = new Set(teamAIndices.map(i => players[i].name));
-      const teamBSet = new Set(teamBIndices.map(i => players[i].name));
-      const setsEqual = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(v => b.has(v));
-      if (setsEqual(teamASet, ctx.winStreakTeam) || setsEqual(teamBSet, ctx.winStreakTeam)) {
-        compositionPenalty += 150000;
+      // ★ A-3: チーム間の高ランク枚数均等化
+      // 両チームの HIGH_RANKS (プラチナ以上) の枚数差が2枚以上開いた場合に均等分配ペナルティ
+      const highA = teamA.filter(p => HIGH_RANKS.includes((p.rank || '').trim().toUpperCase().split(/\s+/)[0])).length;
+      const highB = teamB.filter(p => HIGH_RANKS.includes((p.rank || '').trim().toUpperCase().split(/\s+/)[0])).length;
+      const highDiff = Math.abs(highA - highB);
+      if (highDiff >= 2) {
+        compositionPenalty += Math.pow(highDiff - 1, 2) * 60000;
       }
-    }
 
-    // ★ A-3: チーム間の高ランク枚数均等化
-    // 両チームの HIGH_RANKS (プラチナ以上) の枚数差が2枚以上開いた場合に均等分配ペナルティ
-    const highA = teamA.filter(p => HIGH_RANKS.includes((p.rank || '').trim().toUpperCase().split(/\s+/)[0])).length;
-    const highB = teamB.filter(p => HIGH_RANKS.includes((p.rank || '').trim().toUpperCase().split(/\s+/)[0])).length;
-    const highDiff = Math.abs(highA - highB);
-    if (highDiff >= 2) {
-      compositionPenalty += Math.pow(highDiff - 1, 2) * 60000;
-    }
+      // ★ A-4: 連敗者同士の同チーム集中（お通夜チーム）防止
+      // 当日連敗中 (todayStreak <= -1) のプレイヤーが片方に3人以上偏るのを防ぐ
+      const losingA = teamA.filter(p => (p.todayStreak || 0) <= -1).length;
+      const losingB = teamB.filter(p => (p.todayStreak || 0) <= -1).length;
+      const losingDiff = Math.abs(losingA - losingB);
+      if (Math.max(losingA, losingB) >= 3 && losingDiff >= 2) {
+        compositionPenalty += (losingDiff - 1) * 45000;
+      }
 
-    // ★ A-4: 連敗者同士の同チーム集中（お通夜チーム）防止
-    // 当日連敗中 (todayStreak <= -1) のプレイヤーが片方に3人以上偏るのを防ぐ
-    const losingA = teamA.filter(p => (p.todayStreak || 0) <= -1).length;
-    const losingB = teamB.filter(p => (p.todayStreak || 0) <= -1).length;
-    const losingDiff = Math.abs(losingA - losingB);
-    if (Math.max(losingA, losingB) >= 3 && losingDiff >= 2) {
-      compositionPenalty += (losingDiff - 1) * 45000;
-    }
+      // ★ A-2: 2戦目のシャッフル保証（1戦目と同チームの重複ペナルティ）
+      // 直前試合で同じチームだった人同士が2戦目でも再び同チームになるペア数が多いほどペナルティ
+      const countRecentTeammates = (teamIndices: number[]) => {
+        let recentDuplicates = 0;
+        const names = teamIndices.map(i => players[i].name);
+        for (let x = 0; x < names.length; x++) {
+          for (let y = x + 1; y < names.length; y++) {
+            const key = [names[x], names[y]].sort().join("<=>");
+            const count = ctx.teammateHistory.get(key) || 0;
+            if (count >= 1) {
+              recentDuplicates++;
+            }
+          }
+        }
+        return recentDuplicates;
+      };
+      const dupA = countRecentTeammates(teamAIndices);
+      const dupB = countRecentTeammates(teamBIndices);
+      if (dupA + dupB >= 6) {
+        // 5人中3〜4人以上が前回と同じ味方の場合に強いシャッフル圧力をかける
+        compositionPenalty += (dupA + dupB - 5) * 15000;
+      }
 
-    // ★ A-2: 2戦目のシャッフル保証（1戦目と同チームの重複ペナルティ）
-    // 直前試合で同じチームだった人同士が2戦目でも再び同チームになるペア数が多いほどペナルティ
-    const countRecentTeammates = (teamIndices: number[]) => {
-      let recentDuplicates = 0;
-      const names = teamIndices.map(i => players[i].name);
-      for (let x = 0; x < names.length; x++) {
-        for (let y = x + 1; y < names.length; y++) {
-          const key = [names[x], names[y]].sort().join("<=>");
-          const count = ctx.teammateHistory.get(key) || 0;
-          if (count >= 1) {
-            recentDuplicates++;
+      // 🤝 大会・カスタム運用: 初参加者（通算3戦未満）と指定メンターの同チーム優先配置
+      // 初参加者がいる場合、同じチームに指定メンターが1人以上同居している分割を大幅に優遇する
+      if (ctx.designatedMentors && ctx.designatedMentors.length > 0) {
+        const mentorSet = new Set(ctx.designatedMentors.map(m => m.toLowerCase().trim()));
+        const teamANewbies = teamA.filter(p => p.isNewbie);
+        const teamBNewbies = teamB.filter(p => p.isNewbie);
+        const teamAMentors = teamA.filter(p => mentorSet.has(p.name.toLowerCase().trim()));
+        const teamBMentors = teamB.filter(p => mentorSet.has(p.name.toLowerCase().trim()));
+
+        const hasMentorsInMatch = teamAMentors.length > 0 || teamBMentors.length > 0;
+        if (hasMentorsInMatch) {
+          // Team Aに初心者がいるのにメンターが1人もいない場合
+          if (teamANewbies.length > 0 && teamAMentors.length === 0 && teamBMentors.length > 0) {
+            compositionPenalty += 45000 * teamANewbies.length;
+          }
+          // Team Bに初心者がいるのにメンターが1人もいない場合
+          if (teamBNewbies.length > 0 && teamBMentors.length === 0 && teamAMentors.length > 0) {
+            compositionPenalty += 45000 * teamBNewbies.length;
           }
         }
       }
-      return recentDuplicates;
-    };
-    const dupA = countRecentTeammates(teamAIndices);
-    const dupB = countRecentTeammates(teamBIndices);
-    if (dupA + dupB >= 6) {
-      // 5人中3〜4人以上が前回と同じ味方の場合に強いシャッフル圧力をかける
-      compositionPenalty += (dupA + dupB - 5) * 15000;
-    }
 
-    // 🤝 大会・カスタム運用: 初参加者（通算3戦未満）と指定メンターの同チーム優先配置
-    // 初参加者がいる場合、同じチームに指定メンターが1人以上同居している分割を大幅に優遇する
-    if (ctx.designatedMentors && ctx.designatedMentors.length > 0) {
-      const mentorSet = new Set(ctx.designatedMentors.map(m => m.toLowerCase().trim()));
-      const teamANewbies = teamA.filter(p => p.isNewbie);
-      const teamBNewbies = teamB.filter(p => p.isNewbie);
-      const teamAMentors = teamA.filter(p => mentorSet.has(p.name.toLowerCase().trim()));
-      const teamBMentors = teamB.filter(p => mentorSet.has(p.name.toLowerCase().trim()));
+      // チーム単体の順列評価（事前計算済みキャッシュ）
+      const evalsA = evaluateTeamPermutations(teamA, includeNgPermutations);
+      const evalsB = evaluateTeamPermutations(teamB, includeNgPermutations);
 
-      const hasMentorsInMatch = teamAMentors.length > 0 || teamBMentors.length > 0;
-      if (hasMentorsInMatch) {
-        // Team Aに初心者がいるのにメンターが1人もいない場合
-        if (teamANewbies.length > 0 && teamAMentors.length === 0 && teamBMentors.length > 0) {
-          compositionPenalty += 45000 * teamANewbies.length;
-        }
-        // Team Bに初心者がいるのにメンターが1人もいない場合
-        if (teamBNewbies.length > 0 && teamBMentors.length === 0 && teamAMentors.length > 0) {
-          compositionPenalty += 45000 * teamBNewbies.length;
-        }
-      }
-    }
+      const totalWRA = teamAIndices.reduce((sum, idx) => sum + (players[idx].winRate - 50.0) * Math.min(1.0, players[idx].games / 10), 0);
+      const totalWRB = teamBIndices.reduce((sum, idx) => sum + (players[idx].winRate - 50.0) * Math.min(1.0, players[idx].games / 10), 0);
+      const wrPenalty = Math.abs(totalWRA - totalWRB) * 400;
 
-    // チーム単体の順列評価（事前計算済みキャッシュ）
-    const evalsA = evaluateTeamPermutations(teamA);
-    const evalsB = evaluateTeamPermutations(teamB);
+      const worstWRInA = teamAIndices.some(idx => players[idx].name === worstWRPlayerName);
+      let baseHandicap = 0;
+      if (worstWRPlayerName) baseHandicap += (worstWRInA ? 100 : -100);
+      const newbieCountA = teamAIndices.filter(idx => players[idx].isNewbie).length;
+      const newbieCountB = (players.filter(p => p.isNewbie).length) - newbieCountA;
+      baseHandicap += (newbieCountA * 300) - (newbieCountB * 300);
+      baseHandicap += (totalWRB - totalWRA) * 30;
 
-    const totalWRA = teamAIndices.reduce((sum, idx) => sum + (players[idx].winRate - 50.0) * Math.min(1.0, players[idx].games / 10), 0);
-    const totalWRB = teamBIndices.reduce((sum, idx) => sum + (players[idx].winRate - 50.0) * Math.min(1.0, players[idx].games / 10), 0);
-    const wrPenalty = Math.abs(totalWRA - totalWRB) * 400;
+      for (const eA of evalsA) {
+        for (const eB of evalsB) {
+          let penalty = compositionPenalty + eA.teamSpreadPenalty + eB.teamSpreadPenalty + eA.internalRolePenalty + eB.internalRolePenalty + wrPenalty;
 
-    const worstWRInA = teamAIndices.some(idx => players[idx].name === worstWRPlayerName);
-    let baseHandicap = 0;
-    if (worstWRPlayerName) baseHandicap += (worstWRInA ? 100 : -100);
-    const newbieCountA = teamAIndices.filter(idx => players[idx].isNewbie).length;
-    const newbieCountB = (players.filter(p => p.isNewbie).length) - newbieCountA;
-    baseHandicap += (newbieCountA * 300) - (newbieCountB * 300);
-    baseHandicap += (totalWRB - totalWRA) * 30;
+          let lanesAdvantagedA = 0, lanesAdvantagedB = 0;
+          let laneAdvantageScoreA = 0, laneAdvantageScoreB = 0;
+          let unmatchedLaneCount = 0;
 
-    for (const eA of evalsA) {
-      for (const eB of evalsB) {
-        let penalty = compositionPenalty + eA.teamSpreadPenalty + eB.teamSpreadPenalty + eA.internalRolePenalty + eB.internalRolePenalty + wrPenalty;
+          for (let rIdx = 0; rIdx < 5; rIdx++) {
+            const role = ROLES[rIdx];
+            const pLayerA = eA.rolePlayers[rIdx];
+            const pLayerB = eB.rolePlayers[rIdx];
+            const mmrA = eA.roleMmrs[rIdx];
+            const mmrB = eB.roleMmrs[rIdx];
+            const effA = eA.roleEffs[rIdx];
+            const effB = eB.roleEffs[rIdx];
 
-        let lanesAdvantagedA = 0, lanesAdvantagedB = 0;
-        let laneAdvantageScoreA = 0, laneAdvantageScoreB = 0;
+            const roleGapMultiplier = (role === 'JG' || role === 'MID') ? 1.4 : (role === 'ADC' ? 1.15 : 1.0);
 
-        for (let rIdx = 0; rIdx < 5; rIdx++) {
-          const role = ROLES[rIdx];
-          const pLayerA = eA.rolePlayers[rIdx];
-          const pLayerB = eB.rolePlayers[rIdx];
-          const mmrA = eA.roleMmrs[rIdx];
-          const mmrB = eB.roleMmrs[rIdx];
-          const effA = eA.roleEffs[rIdx];
-          const effB = eB.roleEffs[rIdx];
+            const laneMmrDiff = Math.abs(mmrA - mmrB);
+            const weakerSide = mmrA < mmrB ? pLayerA : pLayerB;
+            const gapScale = weakerSide.allowHigher ? 0.25 : 1.0;
+            const isUnmatchedLane =
+              laneMmrDiff >= 250 ||
+              (laneMmrDiff >= 200 && weakerSide.allowHigher === false);
+            if (isUnmatchedLane) unmatchedLaneCount++;
 
-          const roleGapMultiplier = (role === 'JG' || role === 'MID') ? 1.4 : (role === 'ADC' ? 1.15 : 1.0);
+            if (laneMmrDiff >= 300) {
+              penalty += 120000 * gapScale * roleGapMultiplier;
+            } else if (laneMmrDiff >= 200) {
+              penalty += 60000 * gapScale * roleGapMultiplier;
+            } else if (laneMmrDiff >= 150) {
+              penalty += 20000 * gapScale * roleGapMultiplier;
+            }
+            if (includeNgPermutations) {
+              if (laneMmrDiff >= 300) penalty += 650000;
+              else if (laneMmrDiff >= 250) penalty += 500000;
+            }
 
-          const laneMmrDiff = Math.abs(mmrA - mmrB);
-          const weakerSide = mmrA < mmrB ? pLayerA : pLayerB;
-          const gapScale = weakerSide.allowHigher ? 0.25 : 1.0;
-          if (laneMmrDiff >= 300) {
-            penalty += 120000 * gapScale * roleGapMultiplier;
-          } else if (laneMmrDiff >= 200) {
-            penalty += 60000 * gapScale * roleGapMultiplier;
-          } else if (laneMmrDiff >= 150) {
-            penalty += 20000 * gapScale * roleGapMultiplier;
-          }
+            // ★ 2ティア差以上の対面禁止ガード (例: エメラルド vs シルバー、プラチナ vs ブロンズ等)
+            const TIER_ORDER_MAP: Record<string, number> = {
+              IRON: 0, BRONZE: 1, SILVER: 2, GOLD: 3, PLATINUM: 4,
+              EMERALD: 5, DIAMOND: 6, MASTER: 7, GRANDMASTER: 8, CHALLENGER: 9,
+            };
+            const tierA = TIER_ORDER_MAP[(pLayerA.rank || '').trim().toUpperCase().split(/\s+/)[0]];
+            const tierB = TIER_ORDER_MAP[(pLayerB.rank || '').trim().toUpperCase().split(/\s+/)[0]];
+            if (tierA !== undefined && tierB !== undefined && Math.abs(tierA - tierB) >= 2) {
+              penalty += 500000;
+            }
 
-          // ★ 2ティア差以上の対面禁止ガード (例: エメラルド vs シルバー、プラチナ vs ブロンズ等)
-          const TIER_ORDER_MAP: Record<string, number> = {
-            IRON: 0, BRONZE: 1, SILVER: 2, GOLD: 3, PLATINUM: 4,
-            EMERALD: 5, DIAMOND: 6, MASTER: 7, GRANDMASTER: 8, CHALLENGER: 9,
-          };
-          const tierA = TIER_ORDER_MAP[(pLayerA.rank || '').trim().toUpperCase().split(/\s+/)[0]];
-          const tierB = TIER_ORDER_MAP[(pLayerB.rank || '').trim().toUpperCase().split(/\s+/)[0]];
-          if (tierA !== undefined && tierB !== undefined && Math.abs(tierA - tierB) >= 2) {
-            penalty += 500000;
-          }
+            penalty += (Math.pow(Math.abs(effA - effB), 2) / 2.5) * roleGapMultiplier;
 
-          penalty += (Math.pow(Math.abs(effA - effB), 2) / 2.5) * roleGapMultiplier;
+            laneAdvantageScoreA += Math.max(0, effA - effB);
+            laneAdvantageScoreB += Math.max(0, effB - effA);
 
-          laneAdvantageScoreA += Math.max(0, effA - effB);
-          laneAdvantageScoreB += Math.max(0, effB - effA);
+            if (effA > effB + 150) lanesAdvantagedA++;
+            if (effB > effA + 150) lanesAdvantagedB++;
 
-          if (effA > effB + 150) lanesAdvantagedA++;
-          if (effB > effA + 150) lanesAdvantagedB++;
+            const matchupHistKey = [pLayerA.name, pLayerB.name].sort().join("<=>") + ":" + role;
+            // ★ A-9: 直前対面ペナルティの強化（2戦連続同対面の防止）
+            if (ctx.history.has(matchupHistKey)) { penalty += 50000; }
 
-          const matchupHistKey = [pLayerA.name, pLayerB.name].sort().join("<=>") + ":" + role;
-          // ★ A-9: 直前対面ペナルティの強化（2戦連続同対面の防止）
-          if (ctx.history.has(matchupHistKey)) { penalty += 50000; }
+            // 👎 過去に「イマイチ」評価がついた対面の回避ペナルティ（学習フィードバック）
+            if (ctx.dissatisfiedMatchups) {
+              const pairOnlyKey = [pLayerA.name, pLayerB.name].sort().join("<=>");
+              if (ctx.dissatisfiedMatchups.has(matchupHistKey)) {
+                penalty += 120000; // 同ロールでのイマイチ対面は強力に回避
+              } else if (ctx.dissatisfiedMatchups.has(pairOnlyKey)) {
+                penalty += 50000;  // ロール違いでも対面回避
+              }
+            }
 
-          // 👎 過去に「イマイチ」評価がついた対面の回避ペナルティ（学習フィードバック）
-          if (ctx.dissatisfiedMatchups) {
-            const pairOnlyKey = [pLayerA.name, pLayerB.name].sort().join("<=>");
-            if (ctx.dissatisfiedMatchups.has(matchupHistKey)) {
-              penalty += 120000; // 同ロールでのイマイチ対面は強力に回避
-            } else if (ctx.dissatisfiedMatchups.has(pairOnlyKey)) {
-              penalty += 50000;  // ロール違いでも対面回避
+            // 格上対面判定 (A vs B)
+            const diffB = mmrB - mmrA;
+            if (diffB >= 200) {
+              if (role !== pLayerA.pref1) penalty += Math.pow(diffB, 2) * 2;
+              if (pLayerA.allowHigher === false) {
+                penalty += 2000000 + Math.pow(diffB, 2) * 20;
+              }
+            }
+            if (pLayerA.isNewbie && (pLayerB.isOutlierHigh || diffB > 200 || HIGH_RANKS.includes(pLayerB.rank))) {
+              penalty += 45000;
+            }
+            if (pLayerA.isOutlierLow && (pLayerB.isOutlierHigh || diffB > 1200)) {
+              penalty += 20000;
+            }
+
+            // 格上対面判定 (B vs A)
+            const diffA = mmrA - mmrB;
+            if (diffA >= 200) {
+              if (role !== pLayerB.pref1) penalty += Math.pow(diffA, 2) * 2;
+              if (pLayerB.allowHigher === false) {
+                penalty += 2000000 + Math.pow(diffA, 2) * 20;
+              }
+            }
+            if (pLayerB.isNewbie && (pLayerA.isOutlierHigh || diffA > 200 || HIGH_RANKS.includes(pLayerA.rank))) {
+              penalty += 45000;
+            }
+            if (pLayerB.isOutlierLow && (pLayerA.isOutlierHigh || diffA > 1200)) {
+              penalty += 20000;
+            }
+
+            // 格差救済
+            if (pLayerA.isOutlierHigh && role !== pLayerA.pref1 && role !== pLayerA.ng1 && role !== pLayerA.ng2) {
+              const diffRelief = mmrA - mmrB;
+              if (diffRelief > 600) penalty -= Math.min(diffRelief * 5, 30000);
+            }
+            if (pLayerB.isOutlierHigh && role !== pLayerB.pref1 && role !== pLayerB.ng1 && role !== pLayerB.ng2) {
+              const diffRelief = mmrB - mmrA;
+              if (diffRelief > 600) penalty -= Math.min(diffRelief * 5, 30000);
             }
           }
 
-          // 格上対面判定 (A vs B)
-          const diffB = mmrB - mmrA;
-          if (diffB >= 200) {
-            if (role !== pLayerA.pref1) penalty += Math.pow(diffB, 2) * 2;
-            if (pLayerA.allowHigher === false) {
-              penalty += 2000000 + Math.pow(diffB, 2) * 20;
-            }
-          }
-          if (pLayerA.isNewbie && (pLayerB.isOutlierHigh || diffB > 200 || HIGH_RANKS.includes(pLayerB.rank))) {
-            penalty += 45000;
-          }
-          if (pLayerA.isOutlierLow && (pLayerB.isOutlierHigh || diffB > 1200)) {
-            penalty += 20000;
+          const mainCount = eA.mainCount + eB.mainCount;
+          const mainShortfall = 10 - mainCount;
+          penalty += mainShortfall * 80000;
+
+          const advantageGap = Math.abs(lanesAdvantagedA - lanesAdvantagedB);
+          if (advantageGap >= 2) penalty += Math.pow(advantageGap, 2) * 2000;
+
+          const laneAdvantageGap = Math.abs(laneAdvantageScoreA - laneAdvantageScoreB);
+          penalty += laneAdvantageGap * 3.0;
+
+          const rankGap = Math.abs(eA.highRankCount - eB.highRankCount);
+          if (rankGap >= 2) penalty += Math.pow(rankGap, 2) * 5000;
+
+          const totalA = eA.totalEffWeighted;
+          const totalB = eB.totalEffWeighted;
+
+          const mmrDiffVal = Math.abs(totalA - totalB - baseHandicap);
+          // ⚖️ チーム間MMR差の重み付け強化:
+          // 以前は単に +mmrDiffVal していたため、数十万点の希望ペナルティの前で戦力差がほぼ無力化していた。
+          // MMR差に適切な指数重みを与え、戦力差が100〜200点開いた候補をしっかり弾く
+          const mmrDiffPenalty = Math.pow(mmrDiffVal / 25, 1.6) * 1200;
+          const score = penalty + mmrDiffPenalty;
+
+          // 5レーン対面MMR格差の合計（案E用）
+          let totalLaneDiff = 0;
+          for (let rIdx = 0; rIdx < 5; rIdx++) {
+            totalLaneDiff += Math.abs(eA.roleMmrs[rIdx] - eB.roleMmrs[rIdx]);
           }
 
-          // 格上対面判定 (B vs A)
-          const diffA = mmrA - mmrB;
-          if (diffA >= 200) {
-            if (role !== pLayerB.pref1) penalty += Math.pow(diffA, 2) * 2;
-            if (pLayerB.allowHigher === false) {
-              penalty += 2000000 + Math.pow(diffA, 2) * 20;
-            }
-          }
-          if (pLayerB.isNewbie && (pLayerA.isOutlierHigh || diffA > 200 || HIGH_RANKS.includes(pLayerA.rank))) {
-            penalty += 45000;
-          }
-          if (pLayerB.isOutlierLow && (pLayerA.isOutlierHigh || diffA > 1200)) {
-            penalty += 20000;
-          }
+          const teamANames = teamAIndices.map((idx, i) => `${players[idx].name}:${ROLES[eA.perm[i]]}`).sort().join(',');
+          const teamBNames = teamBIndices.map((idx, i) => `${players[idx].name}:${ROLES[eB.perm[i]]}`).sort().join(',');
+          const signature = [teamANames, teamBNames].sort().join('|');
 
-          // 格差救済
-          if (pLayerA.isOutlierHigh && role !== pLayerA.pref1 && role !== pLayerA.ng1 && role !== pLayerA.ng2) {
-            const diffRelief = mmrA - mmrB;
-            if (diffRelief > 600) penalty -= Math.min(diffRelief * 5, 30000);
-          }
-          if (pLayerB.isOutlierHigh && role !== pLayerB.pref1 && role !== pLayerB.ng1 && role !== pLayerB.ng2) {
-            const diffRelief = mmrB - mmrA;
-            if (diffRelief > 600) penalty -= Math.min(diffRelief * 5, 30000);
-          }
+          collected.push({
+            score,
+            mmrDiffVal,
+            mainCount,
+            totalLaneDiff,
+            unmatchedLaneCount,
+            firstTimerOffroleCount: eA.firstTimerOffCount + eB.firstTimerOffCount,
+            ngViolationCount: eA.ngCount + eB.ngCount,
+            pA: [...eA.perm],
+            pB: [...eB.perm],
+            teamAIndices,
+            teamBIndices,
+            signature
+          });
         }
-
-        const mainCount = eA.mainCount + eB.mainCount;
-        const mainShortfall = 10 - mainCount;
-        penalty += mainShortfall * 80000;
-
-        const advantageGap = Math.abs(lanesAdvantagedA - lanesAdvantagedB);
-        if (advantageGap >= 2) penalty += Math.pow(advantageGap, 2) * 2000;
-
-        const laneAdvantageGap = Math.abs(laneAdvantageScoreA - laneAdvantageScoreB);
-        penalty += laneAdvantageGap * 3.0;
-
-        const rankGap = Math.abs(eA.highRankCount - eB.highRankCount);
-        if (rankGap >= 2) penalty += Math.pow(rankGap, 2) * 5000;
-
-        const totalA = eA.totalEffWeighted;
-        const totalB = eB.totalEffWeighted;
-
-        const mmrDiffVal = Math.abs(totalA - totalB - baseHandicap);
-        // ⚖️ チーム間MMR差の重み付け強化:
-        // 以前は単に +mmrDiffVal していたため、数十万点の希望ペナルティの前で戦力差がほぼ無力化していた。
-        // MMR差に適切な指数重みを与え、戦力差が100〜200点開いた候補をしっかり弾く
-        const mmrDiffPenalty = Math.pow(mmrDiffVal / 25, 1.6) * 1200;
-        const score = penalty + mmrDiffPenalty;
-
-        // 5レーン対面MMR格差の合計（案E用）
-        let totalLaneDiff = 0;
-        for (let rIdx = 0; rIdx < 5; rIdx++) {
-          totalLaneDiff += Math.abs(eA.roleMmrs[rIdx] - eB.roleMmrs[rIdx]);
-        }
-
-        const teamANames = teamAIndices.map((idx, i) => `${players[idx].name}:${ROLES[eA.perm[i]]}`).sort().join(',');
-        const teamBNames = teamBIndices.map((idx, i) => `${players[idx].name}:${ROLES[eB.perm[i]]}`).sort().join(',');
-        const signature = [teamANames, teamBNames].sort().join('|');
-
-        allCandidates.push({
-          score,
-          mmrDiffVal,
-          mainCount,
-          totalLaneDiff,
-          pA: [...eA.perm],
-          pB: [...eB.perm],
-          teamAIndices,
-          teamBIndices,
-          signature
-        });
       }
     }
+    return collected;
+  };
+
+  const strictCandidates = collectCandidates(false);
+  if (strictCandidates.length === 0) return strictCandidates;
+
+  const bestStrict = strictCandidates.reduce((best, cur) => (cur.score < best.score ? cur : best), strictCandidates[0]);
+  const strictBadCount = bestStrict.unmatchedLaneCount + bestStrict.firstTimerOffroleCount;
+  if (strictBadCount === 0) {
+    return strictCandidates;
   }
 
-  return allCandidates;
+  const relaxedCandidates = collectCandidates(true);
+  if (relaxedCandidates.length === 0) return strictCandidates;
+
+  const minRelaxedBad = Math.min(...relaxedCandidates.map(c => c.unmatchedLaneCount + c.firstTimerOffroleCount));
+  // NG貫通してもミスマッチ＋初参加希望外れの合計件数が1件も減らない場合は、無駄なNG貫通を避けて strictCandidates を返す
+  if (minRelaxedBad >= strictBadCount) {
+    return strictCandidates;
+  }
+
+  // 実際にミスマッチが改善した候補群に絞り込む（案B・案Cでもミスマッチ改善を維持させるため）
+  return relaxedCandidates.filter(c => (c.unmatchedLaneCount + c.firstTimerOffroleCount) === minRelaxedBad);
 }
 
 // ==========================================
@@ -982,6 +1053,13 @@ function buildBalanceResult(
     balanceReport.push(`**調整の背景**: 全員が希望通りの完璧な構成です！`);
   }
 
+  const ngRelaxedPlayers = allAssigned.filter(p => p.currentRole === p.ng1 || p.currentRole === p.ng2);
+  if (ngRelaxedPlayers.length > 0) {
+    ngRelaxedPlayers.forEach(np => {
+      balanceReport.push(`🔄 **【対面MMRマッチ優先（NG緩和）】**: 他にMMRがマッチする対面がないため、**${np.name}** 選手をNG設定の **${np.currentRole}**（MMR: ${np.mmr}）へ配置して対面格差を抑えました。`);
+    });
+  }
+
   // ⚠️ 未許可の格上対面を監査・抽出 (MMR差200以上かつ allowHigher === false)
   const unallowedHigherMatchups: BalanceResult['unallowedHigherMatchups'] = [];
   ROLES.forEach(role => {
@@ -1041,12 +1119,12 @@ export function coreBalanceProposals(players: Player[], ctx: BalanceContext): Pr
   // 1. 黄金バランス (総合スコア最良: チームMMR差・対面格差・希望ロールのベスト調和) -> 案A
   const listA = [...candidates].sort((a, b) => a.score - b.score);
 
-  // 2. 希望最優先 (第1希望合致数最多 -> 総合スコア) -> 案B
-  const listB = [...candidates].sort((a, b) => b.mainCount - a.mainCount || a.score - b.score);
+  // 2. 希望最優先 (第1希望合致数最多 -> 最小NG違反 -> 総合スコア) -> 案B
+  const listB = [...candidates].sort((a, b) => b.mainCount - a.mainCount || a.ngViolationCount - b.ngViolationCount || a.score - b.score);
 
-  // 3. 全5レーン対面ミラー均等 (全レーンの対面MMR格差の合計が最小 -> チームMMR差) -> 案C
+  // 3. 全5レーン対面ミラー均等 (最小NG違反 -> 全レーンの対面MMR格差の合計が最小 -> チームMMR差) -> 案C
   const listC = [...candidates].sort((a, b) => {
-    return a.totalLaneDiff - b.totalLaneDiff || a.mmrDiffVal - b.mmrDiffVal || a.score - b.score;
+    return a.ngViolationCount - b.ngViolationCount || a.totalLaneDiff - b.totalLaneDiff || a.mmrDiffVal - b.mmrDiffVal || a.score - b.score;
   });
 
   const proposals: ProposalResult[] = [];

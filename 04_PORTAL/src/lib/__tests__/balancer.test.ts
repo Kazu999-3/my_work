@@ -550,3 +550,56 @@ test('offroleExcluded 段階緩和（案1）: 残り枠が固定枠で埋まっ�
     assert.equal(t.currentRole, 'JG', `第2希望除外(JG)のみ緩和される: ${t.currentRole}`);
   }
 });
+
+test('他にマッチするMMRがない時は本人NGを貫通してMMRがマッチするレーンへ配置すること', () => {
+  const upperP = makePlayer('UpperP', 'ALL', '-', 1580, {
+    ng1: 'TOP',
+    offroleExcluded: ['MID', 'JG'],
+    rates: { TOP: 1260, JG: 1580, MID: 1600, ADC: 1560, SUP: 1550 },
+  });
+  const players: Player[] = [
+    upperP,
+    makePlayer('L1', 'TOP', 'JG', 1250),
+    makePlayer('L2', 'JG', 'TOP', 1250),
+    makePlayer('L3', 'JG', 'MID', 1250),
+    makePlayer('L4', 'MID', 'JG', 1250),
+    makePlayer('L5', 'MID', 'ADC', 1250),
+    makePlayer('L6', 'ADC', 'SUP', 1250),
+    makePlayer('L7', 'ADC', 'MID', 1250),
+    makePlayer('L8', 'SUP', 'ADC', 1250),
+    makePlayer('L9', 'SUP', 'TOP', 1250),
+  ];
+
+  const res = coreBalanceTeams(players, emptyCtx());
+  const all = [...res.teamBlue, ...res.teamRed];
+  const u = all.find((p) => p.name === 'UpperP')!;
+  assert.equal(u.currentRole, 'TOP', `TOP以外は差300以上のため、本人NGのTOPに配置してMMRマッチを優先する: ${u.currentRole}`);
+  assert.ok(res.balanceReport.some((line) => line.includes('NG緩和')), 'レポートにNG緩和の理由が記載されること');
+});
+
+test('NGを貫通してもMMRミスマッチが解消しない場合は無駄にNGを貫通しないこと', () => {
+  const allHighP = makePlayer('AllHighP', 'ALL', '-', 1600, {
+    ng1: 'SUP',
+    ng2: 'TOP',
+    rates: { TOP: 1600, JG: 1600, MID: 1600, ADC: 1600, SUP: 1600 },
+  });
+  const players: Player[] = [
+    allHighP,
+    makePlayer('L1', 'TOP', 'JG', 1250),
+    makePlayer('L2', 'JG', 'TOP', 1250),
+    makePlayer('L3', 'JG', 'MID', 1250),
+    makePlayer('L4', 'MID', 'JG', 1250),
+    makePlayer('L5', 'MID', 'ADC', 1250),
+    makePlayer('L6', 'ADC', 'SUP', 1250),
+    makePlayer('L7', 'ADC', 'MID', 1250),
+    makePlayer('L8', 'SUP', 'ADC', 1250),
+    makePlayer('L9', 'SUP', 'TOP', 1250),
+  ];
+
+  for (let i = 0; i < 5; i++) {
+    const res = coreBalanceTeams(players, emptyCtx());
+    const all = [...res.teamBlue, ...res.teamRed];
+    const h = all.find((p) => p.name === 'AllHighP')!;
+    assert.ok(!['SUP', 'TOP'].includes(h.currentRole), `どのレーンでも差350で改善しないため本人NG(SUP/TOP)は貫通しない: ${h.currentRole}`);
+  }
+});
