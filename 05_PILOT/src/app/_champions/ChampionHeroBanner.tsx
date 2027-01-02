@@ -7,10 +7,11 @@ import { Swords, ChevronDown, ChevronUp, Timer, Star, ExternalLink } from "lucid
 import type { ChampionDetail, DetailTab } from "./types";
 import { formatChampionEnglishName } from "./champDisplayHelper";
 import { getWinRateBadgeClass, formatWinRate } from "@/lib/winRateStyle";
+import { lookupMyChampionWinRate, type MyChampionWinRate } from "@/lib/myChampionStats";
 
 // ヒーローバナー＆基本情報＋アクションボタン群＋CD早見表
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
-export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab, showCdTable, setShowCdTable, vsMode, setVsMode, vsEnemyId, setIsRevisionModalOpen, toggleFavorite, selectedDetail, availableRoles, currentRole, setCurrentRole, currentLaneMeta }: {
+export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab, showCdTable, setShowCdTable, vsMode, setVsMode, vsEnemyId, setIsRevisionModalOpen, toggleFavorite, selectedDetail, availableRoles, currentRole, setCurrentRole, currentLaneMeta, myWinRates }: {
   favorites: string[];
   activeTab: DetailTab;
   setActiveTab: (tab: DetailTab) => void;
@@ -26,7 +27,9 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
   currentRole: string;
   setCurrentRole: (v: string) => void;
   currentLaneMeta: any;
+  myWinRates?: Record<string, MyChampionWinRate>;
 }) {
+  const myStats = lookupMyChampionWinRate(myWinRates, selectedDetail.id);
   return (
             <div className="relative rounded-2xl bg-zinc-900 border border-zinc-800 shadow-md">
               {/* 背景スプラッシュ（角丸クリップ） */}
@@ -134,6 +137,14 @@ export default function ChampionHeroBanner({ favorites, activeTab, setActiveTab,
                           >
                             世界統計(Em+)勝率: {formatWinRate(currentLaneMeta.winRate, 1)}
                           </span>
+                          {myStats && (
+                            <span
+                              className={`text-[10px] px-1.5 py-0.2 rounded font-bold border font-mono ${getWinRateBadgeClass(myStats.winRate)}`}
+                              title={`自分のソロQ実測成績（直近500戦集計）: ${myStats.wins}勝${myStats.losses}敗`}
+                            >
+                              自分: {formatWinRate(myStats.winRate, 1)} ({myStats.wins}勝{myStats.losses}敗)
+                            </span>
+                          )}
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-mono font-medium">
                             BAN: {Number.isFinite(Number(currentLaneMeta.banRate)) ? `${Number(currentLaneMeta.banRate).toFixed(1)}%` : '—'}
                           </span>

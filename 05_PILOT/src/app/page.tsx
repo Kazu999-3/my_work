@@ -99,7 +99,7 @@ function PilotApp() {
   } = useKnowledgeModal();
 
   // お気に入り・レーン所属・アイテム辞書・Lolalyticsメタ（端末とDBを同期）
-  const { favorites, customRoles, customItemDict, laneMeta, handleRolesSaved, handleDictionarySaved, toggleFavorite } = usePilotSettings();
+  const { favorites, customRoles, customItemDict, laneMeta, myWinRates, handleRolesSaved, handleDictionarySaved, toggleFavorite } = usePilotSettings();
   const { profile } = usePilotProfile();
 
   useEffect(() => {
@@ -231,7 +231,7 @@ function PilotApp() {
              ========================================================= */
           <div className="space-y-4 animate-in fade-in duration-150">
             {/* 1. ヒーローバナー＆基本情報 */}
-            <ChampionHeroBanner favorites={favorites} activeTab={activeTab} setActiveTab={setActiveTab} showCdTable={showCdTable} setShowCdTable={setShowCdTable} vsMode={vsMode} setVsMode={setVsMode} vsEnemyId={vsEnemyId} setIsRevisionModalOpen={setIsRevisionModalOpen} toggleFavorite={toggleFavorite} selectedDetail={selectedDetail} availableRoles={availableRoles} currentRole={currentRole} setCurrentRole={setCurrentRole} currentLaneMeta={currentLaneMeta} />
+            <ChampionHeroBanner favorites={favorites} activeTab={activeTab} setActiveTab={setActiveTab} showCdTable={showCdTable} setShowCdTable={setShowCdTable} vsMode={vsMode} setVsMode={setVsMode} vsEnemyId={vsEnemyId} setIsRevisionModalOpen={setIsRevisionModalOpen} toggleFavorite={toggleFavorite} selectedDetail={selectedDetail} availableRoles={availableRoles} currentRole={currentRole} setCurrentRole={setCurrentRole} currentLaneMeta={currentLaneMeta} myWinRates={myWinRates} />
 
             {/* ⚔️ 対面VS直接比較パネル (Split View) */}
             {vsMode && (
@@ -282,7 +282,7 @@ function PilotApp() {
           /* =========================================================
              👑 チャンピオン一覧 (エイリアス検索・お気に入り対応)
              ========================================================= */
-          <ChampionListView search={search} setSearch={setSearch} roleFilter={roleFilter} setRoleFilter={setRoleFilter} showFavoritesOnly={showFavoritesOnly} setShowFavoritesOnly={setShowFavoritesOnly} favorites={favorites} champSort={champSort} setChampSort={setChampSort} showMatchupPicker={showMatchupPicker} setShowMatchupPicker={setShowMatchupPicker} setIsLaneModalOpen={setIsLaneModalOpen} setFocusedLaneChampId={setFocusedLaneChampId} laneMeta={laneMeta} toggleFavorite={toggleFavorite} filteredChampions={filteredChampions} selectChampion={selectChampion} />
+          <ChampionListView search={search} setSearch={setSearch} roleFilter={roleFilter} setRoleFilter={setRoleFilter} showFavoritesOnly={showFavoritesOnly} setShowFavoritesOnly={setShowFavoritesOnly} favorites={favorites} champSort={champSort} setChampSort={setChampSort} showMatchupPicker={showMatchupPicker} setShowMatchupPicker={setShowMatchupPicker} setIsLaneModalOpen={setIsLaneModalOpen} setFocusedLaneChampId={setFocusedLaneChampId} laneMeta={laneMeta} myWinRates={myWinRates} toggleFavorite={toggleFavorite} filteredChampions={filteredChampions} selectChampion={selectChampion} />
         )}
       </main>
 

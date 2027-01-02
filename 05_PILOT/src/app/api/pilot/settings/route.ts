@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { supabase } from '@/lib/supabaseClient';
 import { normalizePilotProfile, type PilotProfile } from '@/lib/pilotProfile';
+import { aggregateMyChampionWinRates, type MyChampionWinRate } from '@/lib/myChampionStats';
 
 export async function GET() {
   try {
@@ -83,6 +84,19 @@ export async function GET() {
       } catch {}
     }
 
+    // 3. 自分のチャンピオン別勝率（soloq_match_history 直近500戦）
+    let myWinRates: Record<string, MyChampionWinRate> = {};
+    try {
+      const { data: matchRows } = await supabase
+        .from('soloq_match_history')
+        .select('champion, win')
+        .order('game_start_timestamp', { ascending: false })
+        .limit(500);
+      myWinRates = aggregateMyChampionWinRates(matchRows || []);
+    } catch (e) {
+      console.warn('myWinRates 集計スキップ:', e);
+    }
+
     return NextResponse.json({
       success: true,
       favorites,
@@ -90,6 +104,7 @@ export async function GET() {
       laneRoles,
       laneMeta,
       opggMeta: laneMeta, // 互換性のため維持
+      myWinRates,
       nextMatchRule,
       highResHistory,
       profile,

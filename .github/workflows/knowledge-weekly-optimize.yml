@@ -154,6 +154,14 @@ jobs:
               print(f"::warning::Discord 通知失敗: {e}")
           PY
 
+      - name: Update Lolalytics lane meta JSON & DB
+        if: inputs.dry_run != true
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_KEY }}
+        run: python3 scripts/update_lolalytics_meta.py
+
       - name: Set up Node.js for weekly dictionary sync
         if: inputs.dry_run != true
         uses: actions/setup-node@v4
@@ -179,6 +187,7 @@ jobs:
           git config --global user.email 'actions@ktm.local'
           git add 05_PILOT/src/data/champions_summary.json \
                   05_PILOT/src/data/champions_detail_map.json \
+                  05_PILOT/src/data/lolalytics_lane_meta.json \
                   05_PILOT/src/data/current_patch.json \
                   05_PILOT/src/data/note_drafts.json || true
           git commit -m "chore(dict): 週次辞典データ・note下書きを最新同期" || echo "変更なし"

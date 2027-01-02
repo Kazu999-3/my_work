@@ -3,6 +3,28 @@
 
 ## 📅 2027-01-02（土）
 
+### 📊 【05_PILOT / scripts】チャンピオン辞典へ「自分の実測勝率」表示 ＆ Lolalyticsメタ定期更新スクリプト組み込み（17:10 JST）
+
+**概要**:
+チャンピオン辞典の勝率表示（Lolalytics Emerald+ 30日基準）に自分のソロQ実測勝率を添えて表示するようにし、同梱 `lolalytics_lane_meta.json` の鮮度停止（2026-11-10止まり）を週次自動更新へ組み込んだ。
+
+1. **Lolalytics メタ定期更新スクリプト（`scripts/update_lolalytics_meta.py` / `.github/workflows/knowledge-weekly-optimize.yml`）**:
+   - DataDragon + Lolalytics `ep=tier` API（`lane` パラメータ別5レーン取得）から `05_PILOT/src/data/lolalytics_lane_meta.json`（424件）と `ktm_settings.lolalytics_lane_meta_stats` を更新するスクリプトを新設。
+   - 手元で実測実行し、`2026-11-10` ➔ `2027-01-02`（424件）へ最新化。週次ワークフローにも組み込み済み。
+2. **自分のチャンピオン別勝率表示（`myChampionStats.ts` ＋ `myChampionStats.test.ts` / `api/pilot/settings/route.ts` / `usePilotSettings.ts` / `ChampionListView.tsx` / `ChampionHeroBanner.tsx`）**:
+   - `soloq_match_history`（直近500戦）からチャンピオン別の試合数・勝敗・勝率を集計し、辞典一覧カードへ `自分 60%(6/10)`、詳細画面バナーへ `自分: 60.0% (6勝4敗)` を添えて表示。
+3. **検証結果**:
+   - `05_PILOT`: 単体テスト 456/456 合格、`npx tsc --noEmit` エラー 0、`npm run build` 成功（Egress 0MB）。
+
+**再利用可能な3行ナレッジ**:
+1. Lolalytics `ep=tier` API は `lane` パラメータを付けないと `tier` ブロックが返らないため、5レーン（`top`/`jungle`/`middle`/`bottom`/`support`）を個別に取得してマージする必要がある。
+2. 辞典一覧に自分の勝率を添える場合、別APIを新しく増やさず `/api/pilot/settings` に直近500戦の `champion, win` 集計を相乗りさせるとネットワーク往復が増えない。
+3. 自分の勝率表示も `winRateStyle.ts` の 50% 基準（緑/赤）を共通利用することで全画面の色分け一貫性を保てる。
+
+- `[要検証]`: デプロイ後の本番辞典一覧・詳細画面で、世界統計勝率の横に「自分 ○○% (○/○)」が表示されること。
+- `[継続ウォッチ]`: 週次の `knowledge-weekly-optimize.yml` で `lolalytics_lane_meta.json` が自動更新され続けること。
+- `[発信候補]`: なし（辞典UX・データ鮮度改善）。
+
 ### 🔁 【05_PILOT UI改善】2アカウント（`Kazurin#4036` ⇄ `Kazu#4036`）を全画面1クリック切替に統一
 
 - **背景**: ユーザーから「パイロットのユーザーID2つ切り替え不要にしたい。合算というよりかはボタン1つで切り替えにしてほしい」との要望を受け、入力し直しや画面ごとのズレを無くし、どの画面にいても1タップで往復切替できる構成へ改修した。

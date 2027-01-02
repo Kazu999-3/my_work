@@ -7,10 +7,11 @@ import { Search, Star, Target, X } from "lucide-react";
 import type { ChampionSummary, ChampSort } from "./types";
 import { formatChampionEnglishName, lookupLaneMetaEntry } from "./champDisplayHelper";
 import { getWinRateTextClass, formatWinRate, TIER_COLOR_LEGEND } from "@/lib/winRateStyle";
+import { lookupMyChampionWinRate, type MyChampionWinRate } from "@/lib/myChampionStats";
 
 // 👑 チャンピオン一覧（検索・フィルター・カードグリッド）
 // 2026-10-07: app/page.tsx（2,840行）から分割。表示内容・動作は分割前と同じ。状態は page.tsx が持ち、ここは props で受け取って描画するだけ。
-export default function ChampionListView({ search, setSearch, roleFilter, setRoleFilter, showFavoritesOnly, setShowFavoritesOnly, favorites, champSort, setChampSort, showMatchupPicker, setShowMatchupPicker, setIsLaneModalOpen, setFocusedLaneChampId, laneMeta, toggleFavorite, filteredChampions, selectChampion }: {
+export default function ChampionListView({ search, setSearch, roleFilter, setRoleFilter, showFavoritesOnly, setShowFavoritesOnly, favorites, champSort, setChampSort, showMatchupPicker, setShowMatchupPicker, setIsLaneModalOpen, setFocusedLaneChampId, laneMeta, myWinRates, toggleFavorite, filteredChampions, selectChampion }: {
   search: string;
   setSearch: (v: string) => void;
   roleFilter: string;
@@ -25,6 +26,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
   setIsLaneModalOpen: (v: boolean) => void;
   setFocusedLaneChampId: (v: string | undefined) => void;
   laneMeta: any;
+  myWinRates?: Record<string, MyChampionWinRate>;
   toggleFavorite: (champId: string, e?: React.MouseEvent) => void;
   filteredChampions: ChampionSummary[];
   selectChampion: (id: string) => void;
@@ -289,6 +291,7 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                 const displayRoles = (c.roles.length > 0 ? c.roles : ["TOP"]).map((r) =>
                   r === "BOT" ? "ADC" : r
                 );
+                const myStats = lookupMyChampionWinRate(myWinRates, c.id);
 
                 return (
                   <div
@@ -366,6 +369,19 @@ export default function ChampionListView({ search, setSearch, roleFilter, setRol
                           title="統計の試合数が基準未満のためティア未算出"
                         >
                           試合数不足
+                        </span>
+                      )}
+
+                      {myStats && (
+                        <span
+                          className={`text-[9px] px-1 py-0.5 rounded border font-mono font-bold whitespace-nowrap shrink-0 ${
+                            myStats.winRate >= 50
+                              ? "bg-emerald-950/60 text-emerald-300 border-emerald-700/60"
+                              : "bg-rose-950/60 text-rose-300 border-rose-700/60"
+                          }`}
+                          title={`自分のソロQ実測勝率: ${myStats.winRate.toFixed(1)}% (${myStats.wins}勝${myStats.losses}敗 / 直近${myStats.games}戦)`}
+                        >
+                          自分 {Math.round(myStats.winRate)}%({myStats.wins}/{myStats.games})
                         </span>
                       )}
 
