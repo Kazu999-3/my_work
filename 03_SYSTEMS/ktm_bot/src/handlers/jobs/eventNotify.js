@@ -732,7 +732,7 @@ async function checkCustomStatus(env, phase) {
         const upperReach = (combined?.upperBaseM1Count ?? 0) + specForUpper.length >= DAY_CAPACITY;
 
         if (lowerReach || upperReach) {
-          const useLower = lowerReach && (!upperReach || (combined.lowNativeM1Count >= combined.highNativeM1Count));
+          const useLower = lowerReach;
           const targetSpecs = useLower ? specForLower : specForUpper;
           const baseCount = useLower ? combined.lowerBaseM1Count : combined.upperBaseM1Count;
           const sf = Math.max(1, DAY_CAPACITY - baseCount);

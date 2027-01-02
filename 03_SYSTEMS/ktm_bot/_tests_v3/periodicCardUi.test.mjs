@@ -200,14 +200,14 @@ test('notifyInterestedUsers: DM優先送信し、失敗者のみチャンネル�
   }
 });
 
-test('buildDayBanner: 土曜カードの合同卓ベース表示（募集中見込み・確定時・同数時中初級優先）', () => {
-  // 1. 募集中: 上位4 + 中初級2 → 上位ベース見込み
+test('buildDayBanner: 土曜カードの合同卓ベース表示（募集中見込み・確定時とも中初級ベース優先）', () => {
+  // 1. 募集中: 上位4 + 中初級2 → 人数比に関わらず中初級ベース見込み
   const upperLeadLines = [
     ...Array.from({ length: 4 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
     ...Array.from({ length: 2 }, (_, i) => `- <@L${i}> 🟢フル 【シルバー】`),
   ];
   const upperLeadBanner = buildDayBanner('sat', computeDayStatus(upperLeadLines, 10, 'sat'));
-  assert.equal(upperLeadBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL), true);
+  assert.equal(upperLeadBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
   assert.equal(upperLeadBanner.includes('見込み'), true);
 
   // 2. 募集中: 上位2(支援可) + 中初級4 → 中初級ベース見込み
@@ -233,13 +233,13 @@ test('buildDayBanner: 土曜カードの合同卓ベース表示（募集中見�
   const tieBanner = buildDayBanner('sat', computeDayStatus(tieLines, 10, 'sat', { playerMap: supportMap3 }));
   assert.equal(tieBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
 
-  // 4. 確定時: 上位6 + 中初級4 → 上位ベース
+  // 4. 確定時: 上位6 + 中初級4 → 人数比に関わらず中初級ベース優先
   const confirmedUpperLines = [
     ...Array.from({ length: 6 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
     ...Array.from({ length: 4 }, (_, i) => `- <@L${i}> 🟢フル 【シルバー】`),
   ];
   const confirmedUpperBanner = buildDayBanner('sat', computeDayStatus(confirmedUpperLines, 10, 'sat'));
-  assert.equal(confirmedUpperBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL), true);
+  assert.equal(confirmedUpperBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
 
   // 5. 確定時: 上位4(支援可) + 中初級6 → 中初級ベース
   const confirmedLowerLines = [
@@ -288,7 +288,7 @@ test('20:00判定前後のカード見出しとチャンネルトピックの整
   const combinedStatus = computeDayStatus(combinedLines, 10, 'sat');
   assert.equal(
     buildPeriodicChannelTopic([{ target: satTarget, status: combinedStatus }], after2000),
-    '✅ 土曜21:00カスタム 合同1卓開催確定！（上位ベース）'
+    '✅ 土曜21:00カスタム 合同1卓開催確定！（中初級ベース）'
   );
   assert.equal(
     buildPeriodicChannelTopic([{ target: satTarget, status: combinedStatus }], before2000),

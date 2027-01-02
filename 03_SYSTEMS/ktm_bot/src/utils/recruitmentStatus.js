@@ -598,23 +598,8 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
     mode = 'HIGH_ONLY';
   } else if (low?.isReady) {
     mode = 'LOW_ONLY';
-  } else if (m1.lowerReady && m1.upperReady) {
-    // 案A: ネイティブ人数が多い方をベース（同数なら中初級ベース優先）
-    if (m1.lowNativeCount >= m1.highNativeCount) {
-      mode = 'COMBINED_LOWER';
-      base = 'lower';
-      selectedLines = m1.lowerBaseLines;
-      excludedLines = m1.nonSupportHighLines;
-      match1ActiveCount = m1.lowerBaseLines.length;
-    } else {
-      mode = 'COMBINED_UPPER';
-      base = 'upper';
-      selectedLines = m1.upperBaseLines;
-      excludedLines = m1.neverLowLines;
-      match1ActiveCount = m1.upperBaseLines.length;
-    }
-    isReady = true;
   } else if (m1.lowerReady) {
+    // 合同1卓は人数比に関わらず中初級ベース優先
     mode = 'COMBINED_LOWER';
     base = 'lower';
     selectedLines = m1.lowerBaseLines;
@@ -630,7 +615,7 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
     isReady = true;
   } else if (m2.lowerReady || m2.upperReady) {
     isReady = true;
-    const chooseLower = m2.lowerReady && (!m2.upperReady || m2.lowNativeCount >= m2.highNativeCount);
+    const chooseLower = m2.lowerReady;
     if (chooseLower) {
       mode = 'COMBINED_MATCH2_LOWER';
       base = 'lower';
@@ -651,8 +636,6 @@ export function evaluateCombinedStatus(high, low, capacity = LOBBY_CAPACITY, pla
   const bestShortfall = Math.min(upperShortfall, lowerShortfall);
   let bestBase = 'lower';
   if (upperShortfall < lowerShortfall) {
-    bestBase = 'upper';
-  } else if (upperShortfall === lowerShortfall && m1.highNativeCount > m1.lowNativeCount) {
     bestBase = 'upper';
   }
   const bestCount = bestBase === 'lower' ? m1.lowerBaseLines.length : m1.upperBaseLines.length;

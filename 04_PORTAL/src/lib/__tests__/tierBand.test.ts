@@ -93,7 +93,7 @@ test('normalizeTierPromotionPref: デフォルトが fill_only になること',
   assert.equal(normalizeTierPromotionPref('invalid'), 'fill_only');
 });
 
-test('buildTierBandLobbies: 上位帯不足時に mix_ok 優先かつ MMR1450に近い順で繰り上げられ、never は繰り上がらないこと（1卓独立評価・上位多ならCOMBINED_UPPER）', () => {
+test('buildTierBandLobbies: 上位帯不足時に mix_ok 優先かつ MMR1450に近い順で繰り上げられ、never は繰り上がらないこと（1卓独立評価）', () => {
   const mkPlayer = (id: number, mmr: number, pref: string, extra: Record<string, any> = {}) => ({
     id,
     name: `P${id}`,
@@ -159,7 +159,7 @@ test('buildTierBandLobbies: サポ許可設定に関係なく上位帯メンバ�
   assert.match(res.reasonText, /中初級ベース1卓/);
 });
 
-test('buildTierBandLobbies: 案A（同数は中初級ベース優先、中初級多はCOMBINED_LOWER、上位多はCOMBINED_UPPER）', () => {
+test('buildTierBandLobbies: 合同1卓は上位多でも常に中初級ベース(COMBINED_LOWER)が優先されること', () => {
   const mkU = (id: number, mmr = 1520, sup = true) => ({
     id, name: `U${id}`, mmr, is_active: true, allow_lower_support: sup,
   });
@@ -177,7 +177,7 @@ test('buildTierBandLobbies: 案A（同数は中初級ベース優先、中初級
   assert.equal(case1.lower.members.length, 10);
   assert.deepEqual(case1.downwardSupportIds, [1, 2]);
 
-  // 同数: 上位6(サポ4) + 中初級6(fill_only 6) -> 同数なら中初級ベース優先
+  // 同数: 上位6(サポ4) + 中初級6(fill_only 6) -> COMBINED_LOWER
   const case2 = buildTierBandLobbies([
     ...Array.from({ length: 6 }, (_, i) => mkU(i + 1, 1500 + i * 10, i < 4)),
     ...Array.from({ length: 6 }, (_, i) => mkL(100 + i, 1300 + i * 10, 'fill_only')),
@@ -186,14 +186,45 @@ test('buildTierBandLobbies: 案A（同数は中初級ベース優先、中初級
   assert.equal(case2.recommendedMode, 'COMBINED_LOWER');
   assert.equal(case2.lower.members.length, 10);
 
-  // 上位多: 上位6(非サポ) + 中初級4(fill_only) -> COMBINED_UPPER
+  // 上位多: 上位6(非サポ) + 中初級4(fill_only) -> 人数比に関わらず COMBINED_LOWER 優先
   const case3 = buildTierBandLobbies([
     ...Array.from({ length: 6 }, (_, i) => mkU(i + 1, 1500 + i * 10, false)),
     ...Array.from({ length: 4 }, (_, i) => mkL(100 + i, 1350 + i * 10, 'fill_only')),
   ]);
   assert.ok(case3);
-  assert.equal(case3.recommendedMode, 'COMBINED_UPPER');
-  assert.equal(case3.upper.members.length, 10);
+  assert.equal(case3.recommendedMode, 'COMBINED_LOWER');
+  assert.equal(case3.recommendedBand, 'LOWER');
+  assert.equal(case3.lower.members.length, 10);
+});
+
+test('buildTierBandLobbies: 上位6名＋中初級5名（11名）のとき中初級ベースで中初級5名全員＋上位低い順5名が選ばれ最高MMR1名がベンチになること', () => {
+  const uppers = [1568, 1560, 1516, 1499, 1490, 1482].map((mmr, i) => ({
+    id: i + 1,
+    name: `U${i + 1}`,
+    mmr,
+    is_active: true,
+    tier_promotion_pref: 'fill_only',
+  }));
+  const lowers = [1440, 1404, 1253, 1240, 1240].map((mmr, i) => ({
+    id: 100 + i,
+    name: `L${i + 1}`,
+    mmr,
+    is_active: true,
+    tier_promotion_pref: 'fill_only',
+  }));
+
+  const res = buildTierBandLobbies([...uppers, ...lowers]);
+  assert.ok(res);
+  assert.equal(res.recommendedMode, 'COMBINED_LOWER');
+  assert.equal(res.recommendedBand, 'LOWER');
+  assert.equal(res.lower.members.length, 10);
+  // 中初級5名全員が含まれる
+  for (const l of lowers) {
+    assert.equal(res.lower.ids.includes(l.id), true);
+  }
+  // 上位最高MMR(id=1, 1568)はベンチに回り、下位5名(id=2..6)が補充される
+  assert.equal(res.lower.ids.includes(1), false);
+  assert.deepEqual(res.downwardSupportIds, [6, 5, 4, 3, 2]);
 });
 
 test('buildTierBandLobbies: 厳格保護② 上位6+中初級4(うちnever 2) ➔ 上位ベースはnever保護で8名止まり、中初級ベースがCOMBINED_LOWERで成立', () => {

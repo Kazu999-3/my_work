@@ -3,6 +3,27 @@
 
 ## 📅 2027-01-02（土）
 
+### ⚖️ 【04_PORTAL / ktm_bot】合同1卓を「人数比に関わらず中初級ベース（`COMBINED_LOWER`）優先」へ変更
+
+- **背景**: 2027-01-02 土曜カスタムの参加者構成（上位6名・中初級5名）において、従来の「人数が多い帯をベース」では上位ベースが選ばれて低レート・初参加者がベンチへ回る逆転が起きていたため、合同1卓時は人数比に関わらず **常に中初級ベース（`COMBINED_LOWER`）を自動優先** するよう統一した。
+- **変更ファイル（明示6ファイル）**:
+  - [`04_PORTAL/src/lib/balancer/tierBand.ts`](file:///d:/my_work/04_PORTAL/src/lib/balancer/tierBand.ts): `buildTierBandLobbies()` で `upperNative.length >= 10`（`UPPER_ONLY`）／`lowerNative.length >= 10`（`LOWER_ONLY`）を先に判定した上で、合同1卓は人数比に関わらず `lowerReady && lowerNative.length > 0` を最優先（`COMBINED_LOWER`）に統一。
+  - [`04_PORTAL/src/lib/__tests__/tierBand.test.ts`](file:///d:/my_work/04_PORTAL/src/lib/__tests__/tierBand.test.ts): 上位多ケース（6+4）の期待値更新と、今夜相当（上位6+中初級5）で中初級5名全員＋上位低い順5名が選ばれるテストを追加。
+  - [`03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/utils/recruitmentStatus.js): `evaluateCombinedStatus()` の `m1`・`m2`・`bestBase` を人数比に関わらず中初級ベース優先へ変更。
+  - [`03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js`](file:///d:/my_work/03_SYSTEMS/ktm_bot/src/handlers/jobs/eventNotify.js): 観戦枠への参加依頼（`useLower`）も `lowerReach` 優先へ統一。
+  - [`03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs`](file:///d:/my_work/03_SYSTEMS/ktm_bot/_tests_v3/periodicCardUi.test.mjs): 募集中見込み・確定時・20:00判定後トピックの期待値を中初級ベース優先に更新。
+  - [`02_FACTORY/DAILY_LOG.md`](file:///d:/my_work/02_FACTORY/DAILY_LOG.md): 本記録を追記。
+- **検証結果**:
+  - `04_PORTAL`: `npx tsc --noEmit` **0エラー** / `npm test` **291 pass / 0 fail** / `npm run build` **59/59 成功**。
+  - `ktm_bot`: 変更2ファイルの `node --check` OK / `node --test _tests_v3/periodicCardUi.test.mjs _tests_v3/combinedProtection.test.mjs` **14 pass / 0 fail**。
+- **再利用可能な3行ナレッジ**:
+  1. 合同1卓で `lowerReady` を無条件に優先すると、`upperNative >= 10 && lowerNative === 0` のときに `!lowerReady` が false になり「中初級0名＋上位10名」の誤判定が起きるため、`upperNative.length >= 10`／`lowerNative.length >= 10` の単独判定と `lowerNative.length > 0` ガードが必須。
+  2. 合同1卓を常に中初級ベース優先にすると、上位帯＞中初級帯の日でも中初級全員＋初参加枠が守られ、上位帯の最高MMR側が1戦目ベンチ（補充枠はオフレーン制限）に回る。
+  3. 手動で上位ベースを組む場合は `TableSplitPanel` の「この帯を選ぶ」から従来通り選択可能。
+- `[要検証]`: 今夜（1/2 土曜 21:00〜）のバランサー実行で、中初級5名全員＋上位低い順5名（ジャクシマスさん1戦目ベンチ）が自動選出されること。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし（カスタム帯分け運用改善）。
+
 ### 🎯 【04_PORTAL / ktm_bot】帯分け基準を「代表MMR 1450」→「最高レーンMMR 1450」へ統一（土曜カードランクアイコン含む）
 
 - **背景**: ユーザーからカスタムの上級帯と中級の境目見直し相談を受け、本番DB実測（直近60日アクティブ32名）で代表MMRと最高レーンMMRを比較。`MaNo(1469)`〜`Tele(1446)` 間に 23pt の自然な断層があり、アクティブ上位が `8名 → 13名` に増え得意レーン格差も防げる **「最高レーンMMR 1450 基準（＋土曜募集カードのランクアイコンも最高レーンMMRへ統一）」** が採用された。
