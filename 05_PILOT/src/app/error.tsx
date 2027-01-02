@@ -2,16 +2,17 @@
 
 import { useEffect } from 'react';
 
-// 画面の描画エラーの受け皿（2026-10-08 追加。以前はNext.js既定のエラー画面だけで、どこにも通知されなかった）。
-// 04のエラー受付API経由で #エラーログ へ送る。別オリジンなので no-cors + text/plain で送る（応答は読まない）。
+// 画面の描画エラーの受け皿（2027-01-02 05_PILOT 完結 /api/logs/error へ移行）。
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production') return;
-    const errorLogUrl = process.env.NEXT_PUBLIC_ERROR_LOG_URL || 'https://my-work-8jbd.vercel.app/api/logs/error';
+    const errorLogUrl = process.env.NEXT_PUBLIC_ERROR_LOG_URL || '/api/logs/error';
+    const isExternal = /^https?:\/\//i.test(errorLogUrl);
     fetch(errorLogUrl, {
       method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
+      ...(isExternal
+        ? { mode: 'no-cors' as const, headers: { 'Content-Type': 'text/plain' } }
+        : { credentials: 'include' as const, headers: { 'Content-Type': 'application/json' } }),
       body: JSON.stringify({
         app: '05',
         source: 'CLIENT',
@@ -20,6 +21,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         path: window.location.pathname,
         userAgent: navigator.userAgent,
       }),
+      signal: AbortSignal.timeout(8_000),
     }).catch(() => {});
   }, [error]);
 

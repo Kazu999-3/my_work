@@ -1440,3 +1440,17 @@
 - `[要検証]`: GitHub Dependabot 画面で `#138`・`#139` が再スキャン後にクローズされたことを確認する。
 - `[継続ウォッチ]`: なし。
 - `[発信候補]`: なし。
+
+### 🔌 【05_PILOT】エラー通知の05完結化・自動更新5件整理・本番疎通確認（2027-01-02 17:40 JST）
+
+- **実施内容**:
+  1. `05_PILOT/src/app/api/logs/error/route.ts` を新設し、`error.tsx` と `instrumentation.ts` を `05_PILOT` 完結（`admin_notifications`＋`DISCORD_PILOT_WEBHOOK_URL` 直結）へ移行。`instrumentation.ts` は Webhook 未配信時のみ旧ポータルへフォールバック。
+  2. ローカルに残っていた正規の自動更新データ5件（`opgg_lane_meta.json`, `note_drafts.json`, `lol_dictionary.json`, `KNOWLEDGE_LINT_REPORT.md`, `champion_update_queue.json`）を別コミットで整理し、作業ツリーをクリーン化（未追跡 `logs/` は除外）。
+  3. 本番 `https://ktm-pilot.vercel.app` へ `/login`・`/api/champions/detail`・`/api/cron/freshness-check`・`/api/push/notify-admin`・`/api/logs/error` の疎通確認を実施。
+- **再利用可能な3行ナレッジ**:
+  - `instrumentation.ts` からサーバー専用モジュールを呼ぶ際は `NEXT_RUNTIME === 'nodejs'` ガード内で動的 `import()` すると Edge バンドル境界エラーを防げる。
+  - 同一オリジンの `/api/logs/error` へ切り替えることで `no-cors` / `text/plain` のハックが不要になり、`credentials: 'include'` でセッション保護下に置ける。
+  - `git status` の自動更新ファイルは機能コミットと分けてコミットするとレビュー・履歴追跡が綺麗になる。
+- `[要検証]`: なし（本番疎通結果はチャット報告参照）。
+- `[継続ウォッチ]`: なし。
+- `[発信候補]`: なし。
