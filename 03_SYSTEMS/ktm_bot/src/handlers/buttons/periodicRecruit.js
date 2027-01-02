@@ -4,7 +4,7 @@ import { fetchSupabase } from '../../utils/supabase.js';
 import { createMessageContent, createRecruitButtons, createRecruitEmbed, applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
 import { parseMessageData } from '../../utils/helpers.js';
 import { getKtmRank, getBandMmr, getPlayerExperienceBadge } from '../../utils/ktmRank.js';
-import { detectDayKey, getDayDef, extractEntryLines, resolveWeekendTargets, buildRecruitmentContent, computeDayStatus, DAY_CAPACITY, RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
+import { detectDayKey, getDayDef, extractEntryLines, resolveWeekendTargets, buildRecruitmentContent, computeDayStatus, DAY_CAPACITY, RANK_SHORT_JP_MAP, RANK_JP_MAP, normalizeTierPromotionPref, getNormalizedTier, BAND_BOUNDARY_MMR, buildLowerBandConfirmedEmbed } from '../../utils/recruitmentStatus.js';
 import { cleanupOldReminderMessages, isClosedCard } from '../jobs/periodicCards.js';
 import { notifyAdminError } from '../../utils/alert.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
@@ -611,8 +611,10 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
           if (!alreadyAnnounced) {
             const attendeeIds = matchLinesForAnnounce.map(l => l.match(/<@(\d+)>/)?.[1]).filter(Boolean);
             const attendeeMentions = attendeeIds.length ? `\n\n参加メンバー: ${attendeeIds.map(id => `<@${id}>`).join(' ')}` : '';
+            const isLowerConfirm = lobbyKey === 'combined_lower' || lobbyKey === 'low';
             await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
-              content: `🎉 **【本日20:00 判定: ${lobbyName} 開催確定！】**\n${def.emoji} **${def.name}（${lobbyName}）** は観戦希望者の参加合流により第1戦メンバーが10名集まりました！21:00より開始します。ポータルのバランサーでチーム分けを行います。${attendeeMentions}`,
+              content: `${isLowerConfirm ? '🎉 🍀' : '🎉'} **【本日20:00 判定: ${lobbyName} 開催確定！】**\n${def.emoji} **${def.name}（${lobbyName}）** は観戦希望者の参加合流により第1戦メンバーが10名集まりました！21:00より開始します。ポータルのバランサーでチーム分けを行います。${attendeeMentions}`,
+              ...(isLowerConfirm ? { embeds: [buildLowerBandConfirmedEmbed({ isCombined: lobbyKey === 'combined_lower', isMatch2: false })] } : {}),
               allowed_mentions: { users: attendeeIds },
               message_reference: { message_id: msgId, fail_if_not_exists: false }
             });
@@ -1097,6 +1099,38 @@ export async function handlePeriodicRecruitButtons(interaction, env, ctx, { cust
             content: promptContent,
             message_reference: { message_id: msgId, fail_if_not_exists: false }
           }).catch((e) => console.warn("あと1名リマインドの送信失敗:", e));
+        }
+
+        // 土曜カスタムが未確定→開催確定（中初級ベース or 中初級帯単独）になった瞬間を強調通知
+        const lowerConfirmedNow =
+          dayKey === 'sat' &&
+          participationStyle !== 'leave' &&
+          !prevStatus.isReady &&
+          nextStatus.isReady &&
+          (nextStatus.combined?.mode === 'COMBINED_LOWER' ||
+            nextStatus.combined?.mode === 'COMBINED_MATCH2_LOWER' ||
+            nextStatus.low?.isReady);
+        if (lowerConfirmedNow) {
+          await cleanupOldReminderMessages(env, channelId);
+          const recentMsgs = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages?limit=15`, {
+            headers: { Authorization: `Bot ${botToken}` },
+            signal: AbortSignal.timeout(10_000),
+          }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+          const alreadyPosted = (Array.isArray(recentMsgs) ? recentMsgs : []).some(
+            (m) => m.author?.bot && String(m.content || '').includes(`【${def.shortName}：中初級`)
+          );
+          if (!alreadyPosted) {
+            const isLowSolo = Boolean(nextStatus.low?.isReady);
+            const isM2 = nextStatus.combined?.mode === 'COMBINED_MATCH2_LOWER';
+            const confirmContent = isLowSolo
+              ? `🎉 🍀 **【${def.shortName}：中初級帯ロビー 開催決定！】**\n10名揃ったため開催が確定しました！（上位帯ロビーも引き続き募集中✨）`
+              : `🎉 🍀 **【${def.shortName}：中初級ベースで${isM2 ? '第2戦から' : ''}開催決定！】**\n10名揃ったため開催が確定しました！（各帯10名で2部屋開催のため引き続き参加歓迎✨）`;
+            await sendDiscordMessage(`channels/${channelId}/messages`, botToken, "POST", {
+              content: confirmContent,
+              embeds: [buildLowerBandConfirmedEmbed({ isCombined: !isLowSolo, isMatch2: isM2 })],
+              message_reference: { message_id: msgId, fail_if_not_exists: false },
+            }).catch((e) => console.warn("中初級ベース開催決定通知の送信失敗:", e));
+          }
         }
 
         // 20:00 助っ人急募など別メッセージのボタンから押された場合は、更新先の本体カードが

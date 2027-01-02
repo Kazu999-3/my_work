@@ -44,12 +44,15 @@ export function buildPeriodicChannelTopic(summaries, now = new Date(), options =
         : `✅ 土曜21:00カスタム 中初級帯開催確定・上位帯あと${highRem}名`;
     }
     if (status.combined?.isReady) {
-      if (!afterDecision) {
-        return `✅ 土曜21:00カスタム 合同1卓開催確定！中初級帯あと${lowRem}名`;
-      }
       const mode = status.combined.mode;
-      if (mode === 'COMBINED_LOWER' || mode === 'COMBINED_MATCH2_LOWER') {
-        return '✅ 土曜21:00カスタム 合同1卓開催確定！（中初級ベース）';
+      const isLower = mode === 'COMBINED_LOWER' || mode === 'COMBINED_MATCH2_LOWER';
+      if (!afterDecision) {
+        return isLower
+          ? `✅ 🍀 土曜21:00カスタム【中初級ベース】合同1卓開催確定！中初級帯あと${lowRem}名`
+          : `✅ 土曜21:00カスタム 合同1卓開催確定！中初級帯あと${lowRem}名`;
+      }
+      if (isLower) {
+        return '✅ 🍀 土曜21:00カスタム【中初級ベース】合同1卓開催確定！';
       }
       if (mode === 'COMBINED_UPPER' || mode === 'COMBINED_MATCH2_UPPER') {
         return '✅ 土曜21:00カスタム 合同1卓開催確定！（上位ベース）';

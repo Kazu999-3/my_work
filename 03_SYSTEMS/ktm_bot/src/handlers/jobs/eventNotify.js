@@ -3,7 +3,7 @@ import { fetchWithRetry, sendDirectMessage, fetchPortalAPI } from '../../utils/a
 import { notifyAdminError, notifyAdminNotice } from '../../utils/alert.js';
 import { fetchSupabase } from '../../utils/supabase.js';
 import { recordRecruitmentActivity } from '../../utils/recruitmentAudit.js';
-import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR } from '../../utils/recruitmentStatus.js';
+import { getDayDef, DAY_CAPACITY, RECRUITMENT_COLORS, resolveWeekendTargets, extractDiscordId, normalizeTierPromotionPref, BAND_BOUNDARY_MMR, buildLowerBandConfirmedEmbed } from '../../utils/recruitmentStatus.js';
 import { fetchRecentBotMessages, closePeriodicCard, loadDayRecruitmentSummary, resolveGuildId, cleanupOldReminderMessages } from './periodicCards.js';
 import { syncPeriodicChannelTopic } from '../../utils/periodicChannelTopic.js';
 import { applyDayCardState, buildDayRecruitComponents } from '../../ui/embeds.js';
@@ -158,8 +158,12 @@ export async function sendEventUsersNotification(env, options = {}) {
         const highState = high.isReady ? '**✅ 開催確定！**' : isAnyReady ? `2部屋目まであと${high.remaining}名` : `あと${high.remaining}名`;
         const lowState = low.isReady ? '**✅ 開催確定！**' : isAnyReady ? `2部屋目まであと${low.remaining}名` : `あと${low.remaining}名`;
         if (combined?.isReady) {
-          const baseLabel = combined.base === 'lower' ? '中初級ベース' : '上位ベース';
-          lines.push(`　✅ **合同1卓 開催確定済み！**（${baseLabel}・各帯10名で2部屋開催）`);
+          const isLowerBase = combined.base === 'lower';
+          lines.push(
+            isLowerBase
+              ? `　✅ 🍀 **【中初級ベース】合同1卓 開催確定済み！**（中初級優先編成・各帯10名で2部屋開催）`
+              : `　✅ **合同1卓 開催確定済み！**（上位ベース・各帯10名で2部屋開催）`
+          );
         }
         lines.push(
           `　💎 **上位帯ロビー**: **${high.joined}/10名** → ${highState}`,
@@ -495,12 +499,14 @@ async function checkCustomStatus(env, phase) {
         const attendeeMentions = attendeeIds.length > 0
           ? `\n\n集合をお願いします 🎮 ${attendeeIds.map((id) => `<@${id}>`).join(' ')}`
           : '';
+        const isLowerLobby = lobbyKey === 'low';
         return {
           ...base,
           type: 'CONFIRMED',
           action: `${actionLabel} 開催確定`,
           isReady: true,
-          content: `🎉 **【本日20:00 判定:${namePrefix} 開催確定！】**\n${def.emoji} **${def.name}${nameBracket}** は第1戦メンバーが ${firstMatchCount}名 集まりました！21:00より開始します。ポータルのバランサーでチーム分けを行います。${attendeeMentions}`,
+          content: `${isLowerLobby ? '🎉 🍀' : '🎉'} **【本日20:00 判定:${namePrefix} 開催確定！】**\n${def.emoji} **${def.name}${nameBracket}** は第1戦メンバーが ${firstMatchCount}名 集まりました！21:00より開始します。ポータルのバランサーでチーム分けを行います。${attendeeMentions}`,
+          ...(isLowerLobby ? { embeds: [buildLowerBandConfirmedEmbed({ isCombined: false, isMatch2: false })] } : {}),
           allowed_mentions: { users: attendeeIds },
         };
       }
@@ -508,13 +514,15 @@ async function checkCustomStatus(env, phase) {
       // A-2. 第2戦から開催確定
       if (lobbyStatus.isMatch2Ready) {
         const match2Ids = idsIn([...(lobbyStatus.match1Lines || []).filter((l) => !/1戦のみ/.test(l)), ...(lobbyStatus.match2LateLines || [])]);
+        const isLowerLobby = lobbyKey === 'low';
         return {
           ...base,
           type: 'MATCH2_CONFIRMED',
           action: `${actionLabel} 第2戦から開催確定`,
           isReady: true,
-          content: `🎉 **【本日20:00 判定:${namePrefix} 第2戦から開催確定！】**\n${def.emoji} **${def.name}${nameBracket}** は第1戦が ${firstMatchCount}/${DAY_CAPACITY}名 のため、**第2戦から**開催します（第2戦は ${lobbyStatus.match2Count}名）。開始時刻は主催者からの案内をお待ちください。` +
+          content: `${isLowerLobby ? '🎉 🍀' : '🎉'} **【本日20:00 判定:${namePrefix} 第2戦から開催確定！】**\n${def.emoji} **${def.name}${nameBracket}** は第1戦が ${firstMatchCount}/${DAY_CAPACITY}名 のため、**第2戦から**開催します（第2戦は ${lobbyStatus.match2Count}名）。開始時刻は主催者からの案内をお待ちください。` +
             (match2Ids.length ? `\n\n集合をお願いします 🎮 ${match2Ids.map((id) => `<@${id}>`).join(' ')}` : ''),
+          ...(isLowerLobby ? { embeds: [buildLowerBandConfirmedEmbed({ isCombined: false, isMatch2: true })] } : {}),
           allowed_mentions: { users: match2Ids },
         };
       }
@@ -679,7 +687,10 @@ async function checkCustomStatus(env, phase) {
           type: 'CONFIRMED',
           action: `合同1卓 開催確定（${isLower ? '中初級ベース' : '上位ベース'}）`,
           isReady: true,
-          content: `🎉 **【本日20:00 判定: 合同1卓 開催確定！】**\n${def.emoji} **${def.name}** は合計 **${combined.match1ActiveCount}名**（${breakdownText}）集まったため、**${baseTitle}** で1卓開催します！21:00より開始します。ポータルのバランサーでチーム分けを行います。${excludeNote}${attendeeMentions}`,
+          content: isLower
+            ? `🎉 🍀 **【本日20:00 判定: 合同1卓 開催確定！（中初級ベース）】**\n${def.emoji} **${def.name}** は合計 **${combined.match1ActiveCount}名**（${breakdownText}）集まったため、本日は **🍀【中初級ベース】** で1卓開催します！21:00より開始します。ポータルのバランサーでチーム分けを行います。${excludeNote}${attendeeMentions}`
+            : `🎉 **【本日20:00 判定: 合同1卓 開催確定！】**\n${def.emoji} **${def.name}** は合計 **${combined.match1ActiveCount}名**（${breakdownText}）集まったため、**${baseTitle}** で1卓開催します！21:00より開始します。ポータルのバランサーでチーム分けを行います。${excludeNote}${attendeeMentions}`,
+          ...(isLower ? { embeds: [buildLowerBandConfirmedEmbed({ isCombined: true, isMatch2: false })] } : {}),
           allowed_mentions: { users: attendeeIds },
         }];
       } else if (combined?.mode === 'COMBINED_MATCH2_LOWER' || combined?.mode === 'COMBINED_MATCH2_UPPER') {
@@ -708,7 +719,10 @@ async function checkCustomStatus(env, phase) {
           type: 'MATCH2_CONFIRMED',
           action: `合同1卓 第2戦から開催確定（${isLower ? '中初級ベース' : '上位ベース'}）`,
           isReady: true,
-          content: `🎉 **【本日20:00 判定: 合同1卓 第2戦から開催確定！】**\n${def.emoji} **${def.name}** は第2戦から **${combined.match2ActiveCount}名** 揃うため、**${baseTitle}** で第2戦から開催します！開始時刻は主催者からの案内をお待ちください。${excludeNote}${attendeeMentions}`,
+          content: isLower
+            ? `🎉 🍀 **【本日20:00 判定: 合同1卓 第2戦から開催確定！（中初級ベース）】**\n${def.emoji} **${def.name}** は第2戦から **${combined.match2ActiveCount}名** 揃うため、**🍀【中初級ベース】** で第2戦から開催します！開始時刻は主催者からの案内をお待ちください。${excludeNote}${attendeeMentions}`
+            : `🎉 **【本日20:00 判定: 合同1卓 第2戦から開催確定！】**\n${def.emoji} **${def.name}** は第2戦から **${combined.match2ActiveCount}名** 揃うため、**${baseTitle}** で第2戦から開催します！開始時刻は主催者からの案内をお待ちください。${excludeNote}${attendeeMentions}`,
+          ...(isLower ? { embeds: [buildLowerBandConfirmedEmbed({ isCombined: true, isMatch2: true })] } : {}),
           allowed_mentions: { users: attendeeIds },
         }];
       } else {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildDayRecruitEmbed, buildDayRecruitComponents, applyDayCardState } from '../src/ui/embeds.js';
-import { buildRecruitmentContent, computeDayStatus, buildDayBanner } from '../src/utils/recruitmentStatus.js';
+import { buildRecruitmentContent, computeDayStatus, buildDayBanner, buildLowerBandConfirmedEmbed, RECRUITMENT_COLORS } from '../src/utils/recruitmentStatus.js';
 import { buildPeriodicChannelTopic } from '../src/utils/periodicChannelTopic.js';
 import { KTM_RULE_CONSTANTS } from '../../../shared/ktm_rules_copy.mjs';
 import { getInterestedNotifyRemaining, notifyInterestedUsers } from '../src/handlers/buttons/periodicRecruit.js';
@@ -233,15 +233,17 @@ test('buildDayBanner: 土曜カードの合同卓ベース表示（募集中見�
   const tieBanner = buildDayBanner('sat', computeDayStatus(tieLines, 10, 'sat', { playerMap: supportMap3 }));
   assert.equal(tieBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
 
-  // 4. 確定時: 上位6 + 中初級4 → 人数比に関わらず中初級ベース優先
+  // 4. 確定時: 上位6 + 中初級4 → 人数比に関わらず中初級ベース優先＆強調バナー
   const confirmedUpperLines = [
     ...Array.from({ length: 6 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
     ...Array.from({ length: 4 }, (_, i) => `- <@L${i}> 🟢フル 【シルバー】`),
   ];
   const confirmedUpperBanner = buildDayBanner('sat', computeDayStatus(confirmedUpperLines, 10, 'sat'));
   assert.equal(confirmedUpperBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
+  assert.equal(confirmedUpperBanner.includes('🍀 **【中初級ベース】'), true);
+  assert.equal(confirmedUpperBanner.includes('中初級メンバー最優先編成'), true);
 
-  // 5. 確定時: 上位4(支援可) + 中初級6 → 中初級ベース
+  // 5. 確定時: 上位4(支援可) + 中初級6 → 中初級ベース強調バナー
   const confirmedLowerLines = [
     ...Array.from({ length: 4 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
     ...Array.from({ length: 6 }, (_, i) => `- <@L${i}> 🟢フル 【シルバー】`),
@@ -251,6 +253,14 @@ test('buildDayBanner: 土曜カードの合同卓ベース表示（募集中見�
   );
   const confirmedLowerBanner = buildDayBanner('sat', computeDayStatus(confirmedLowerLines, 10, 'sat', { playerMap }));
   assert.equal(confirmedLowerBanner.includes(KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL), true);
+  assert.equal(confirmedLowerBanner.includes('🍀 **【中初級ベース】'), true);
+  assert.equal(confirmedLowerBanner.includes('中初級メンバー最優先編成'), true);
+
+  // buildLowerBandConfirmedEmbed の内容検証
+  const combinedEmbed = buildLowerBandConfirmedEmbed({ isCombined: true, isMatch2: false });
+  assert.equal(combinedEmbed.color, RECRUITMENT_COLORS.confirmed);
+  assert.equal(combinedEmbed.title.includes('【中初級ベース】'), true);
+  assert.equal(combinedEmbed.description.includes('オフレーン'), true);
 });
 
 test('20:00判定前後のカード見出しとチャンネルトピックの整合性', () => {
@@ -288,10 +298,10 @@ test('20:00判定前後のカード見出しとチャンネルトピックの整
   const combinedStatus = computeDayStatus(combinedLines, 10, 'sat');
   assert.equal(
     buildPeriodicChannelTopic([{ target: satTarget, status: combinedStatus }], after2000),
-    '✅ 土曜21:00カスタム 合同1卓開催確定！（中初級ベース）'
+    '✅ 🍀 土曜21:00カスタム【中初級ベース】合同1卓開催確定！'
   );
   assert.equal(
     buildPeriodicChannelTopic([{ target: satTarget, status: combinedStatus }], before2000),
-    '✅ 土曜21:00カスタム 合同1卓開催確定！中初級帯あと6名'
+    '✅ 🍀 土曜21:00カスタム【中初級ベース】合同1卓開催確定！中初級帯あと6名'
   );
 });

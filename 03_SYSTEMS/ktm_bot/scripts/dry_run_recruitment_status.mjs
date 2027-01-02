@@ -152,7 +152,7 @@ const cases = [
     expectedSunReady: true,
   },
   {
-    label: '案A合同1卓: 上位6(フラグOFF)＋中初級4(繰上OK) ➔ 上位多のため上位ベース開催確定',
+    label: '合同1卓: 上位6(フラグOFF)＋中初級4(繰上OK) ➔ 人数比に関わらず中初級ベース開催確定',
     input: [
       ...Array.from({ length: 6 }, (_, i) => `- <@CH${i}> 🟢フル 【プラチナ】`),
       ...Array.from({ length: 4 }, (_, i) => `- <@CL${i}> 🟢フル 【ゴールド】`),
@@ -165,7 +165,7 @@ const cases = [
     expectedLowReady: false,
     expectedBothReady: false,
     expectedCombinedReady: true,
-    expectedCombinedMode: 'COMBINED_UPPER',
+    expectedCombinedMode: 'COMBINED_LOWER',
     expectedHeaderSnippet: '合同1卓 開催確定！',
     expectedSunReady: true,
   },
@@ -419,11 +419,11 @@ const attrCases = [
     expectedSecondary: 'ALL',
   },
   {
-    name: '土曜・代表MMR統一 (mmr 1400 < 1450 かつ mmr_mid 1550 ➔ low)',
+    name: '土曜・最高レーンMMR基準 (mmr 1400 < 1450 かつ mmr_mid 1550 ➔ high)',
     player: { mmr: 1400, mmr_mid: 1550, role_preferences: { primary: 'MID' } },
     style: 'full',
     dayKey: 'sat',
-    expectedLobby: 'low',
+    expectedLobby: 'high',
     expectedStyle: 'full',
     expectedPrimary: 'MID',
     expectedSecondary: null,
@@ -724,48 +724,41 @@ const mockPlayerMap7_3 = new Map([
 ]);
 const status7_3 = computeDayStatus(mockInput7_3, DAY_CAPACITY, 'sat', { playerMap: mockPlayerMap7_3 });
 const banner7_3 = buildDayBanner('sat', status7_3);
-const expectedSnippet7_3 = '✅ **合同1卓 開催確定！**（計10名・中初級ベース ／ 各帯10名で2部屋開催）';
+const expectedSnippet7_3 = '✅ 🍀 **【中初級ベース】合同1卓 開催確定！**（計10名 ／ 各帯10名で2部屋開催）';
 if (!banner7_3.includes(expectedSnippet7_3)) {
   fail(`[BannerMismatch] 統一仕様・中初級ベース確定バナー不正: 期待="${expectedSnippet7_3}", 実際="${banner7_3.split('\n')[0]}"`);
 } else {
   console.log(`  ✓ 統一仕様・中初級ベース確定バナー表示確認: ${expectedSnippet7_3}`);
 }
 
-// ケースB: 上位8名 ＋ 中初級3名（うち1名がnever）➔ 合同1卓確定（計10名）、内訳付き
-const mockInput8_3 = [
-  ...Array.from({ length: 8 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
-  `- <@L_ok1> 🟢フル 【シルバー】`,
-  `- <@L_ok2> 🟢フル 【シルバー】`,
-  `- <@L_ng> 🟢フル 【シルバー】（上の帯NG）`,
-];
-const mockPlayerMap8_3 = new Map([
-  ...Array.from({ length: 8 }, (_, i) => [`H${i}`, { mmr: 1550 }]),
-  ['L_ok1', { mmr: 1300, tier_promotion_pref: 'fill_only' }],
-  ['L_ok2', { mmr: 1300, tier_promotion_pref: 'mix_ok' }],
-  ['L_ng', { mmr: 1300, tier_promotion_pref: 'never' }],
-]);
-const status8_3 = computeDayStatus(mockInput8_3, DAY_CAPACITY, 'sat', { playerMap: mockPlayerMap8_3 });
-const banner8_3 = buildDayBanner('sat', status8_3);
+// ケースB: 上位ベース(COMBINED_UPPER)のフォーマット検証（明示ステータス渡し）
+const upperBannerWithNg = buildDayBanner('sat', {
+  isReady: true,
+  joined: 10,
+  high: { isMatch1Ready: false, isReady: false, match1Count: 8, match1Remaining: 2 },
+  low: { isMatch1Ready: false, isReady: false, match1Count: 2, match1Remaining: 8 },
+  combined: { mode: 'COMBINED_UPPER', match1ActiveCount: 10, highNativeM1Count: 8, promotableLowCount: 2, neverLowCount: 1 },
+});
 const expectedSnippet8_3 = '✅ **合同1卓 開催確定！**（計10名・上位ベース：上位8名＋中初級繰上2名 ／ 各帯10名で2部屋開催）';
-if (!banner8_3.includes(expectedSnippet8_3)) {
-  fail(`[BannerMismatch] NGあり確定時バナー不正: 期待="${expectedSnippet8_3}", 実際="${banner8_3.split('\n')[0]}"`);
+if (!upperBannerWithNg.includes(expectedSnippet8_3)) {
+  fail(`[BannerMismatch] NGあり確定時バナー不正: 期待="${expectedSnippet8_3}", 実際="${upperBannerWithNg.split('\n')[0]}"`);
 } else {
-  console.log(`  ✓ 確定時（NGあり）バナー内訳表示確認: ${expectedSnippet8_3}`);
+  console.log(`  ✓ 確定時（上位ベース・NGあり）バナー内訳表示確認: ${expectedSnippet8_3}`);
 }
 
-// ケースC: NGなしの場合は従来どおり
-const mockInput8_2 = [
-  ...Array.from({ length: 8 }, (_, i) => `- <@H${i}> 🟢フル 【プラチナ】`),
-  `- <@L_ok1> 🟢フル 【シルバー】`,
-  `- <@L_ok2> 🟢フル 【シルバー】`,
-];
-const status8_2 = computeDayStatus(mockInput8_2, DAY_CAPACITY, 'sat', { playerMap: mockPlayerMap8_3 });
-const banner8_2 = buildDayBanner('sat', status8_2);
+// ケースC: 上位ベース(COMBINED_UPPER・NGなし)のフォーマット検証
+const upperBannerNoNg = buildDayBanner('sat', {
+  isReady: true,
+  joined: 10,
+  high: { isMatch1Ready: false, isReady: false, match1Count: 8, match1Remaining: 2 },
+  low: { isMatch1Ready: false, isReady: false, match1Count: 2, match1Remaining: 8 },
+  combined: { mode: 'COMBINED_UPPER', match1ActiveCount: 10, highNativeM1Count: 8, promotableLowCount: 2, neverLowCount: 0 },
+});
 const expectedSnippet8_2 = '✅ **合同1卓 開催確定！**（計10名・上位ベース ／ 各帯10名で2部屋開催）';
-if (!banner8_2.includes(expectedSnippet8_2)) {
-  fail(`[BannerMismatch] NGなし確定時バナー不正: 期待="${expectedSnippet8_2}", 実際="${banner8_2.split('\n')[0]}"`);
+if (!upperBannerNoNg.includes(expectedSnippet8_2)) {
+  fail(`[BannerMismatch] NGなし確定時バナー不正: 期待="${expectedSnippet8_2}", 実際="${upperBannerNoNg.split('\n')[0]}"`);
 } else {
-  console.log(`  ✓ 確定時（NGなし）従来どおりバナー確認: ${expectedSnippet8_2}`);
+  console.log(`  ✓ 確定時（上位ベース・NGなし）従来どおりバナー確認: ${expectedSnippet8_2}`);
 }
 
 console.log(`${'='.repeat(70)}\n`);

@@ -862,11 +862,15 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
       ? '✅ **上位帯 開催確定！**（中初級帯 中止）'
       : '✅ **上位帯 開催確定！**（中初級帯 募集中）';
   } else if (low?.isReady) {
+    const sub = '> 🛡️ **中初級メンバーメイン開催**（近い実力帯同士で安心して楽しめます！）';
     header = afterDecision
-      ? '✅ **中初級帯 開催確定！**（上位帯 中止）'
-      : '✅ **中初級帯 開催確定！**（上位帯 募集中）';
+      ? `✅ 🍀 **中初級帯 開催確定！**（上位帯 中止）\n${sub}`
+      : `✅ 🍀 **中初級帯 開催確定！**（上位帯 募集中）\n${sub}`;
   } else if (combined?.mode === 'COMBINED_LOWER') {
-    header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL} ／ 各帯10名で2部屋開催）`;
+    header = [
+      `✅ 🍀 **【${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL}】合同1卓 開催確定！**（計${combined.match1ActiveCount}名 ／ 各帯10名で2部屋開催）`,
+      '> 🛡️ **中初級メンバー最優先編成**（希望レーン＆近い対面MMR優先・上位帯はオフレーン調整）',
+    ].join('\n');
   } else if (combined?.mode === 'COMBINED_UPPER') {
     if (combined.neverLowCount > 0) {
       header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL}：上位${combined.highNativeM1Count}名＋中初級繰上${combined.promotableLowCount}名 ／ 各帯10名で2部屋開催）`;
@@ -874,7 +878,10 @@ export function buildDayBanner(dayKey, status, dominantTierText = '', options = 
       header = `✅ **合同1卓 開催確定！**（計${combined.match1ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_UPPER_LABEL} ／ 各帯10名で2部屋開催）`;
     }
   } else if (combined?.mode === 'COMBINED_MATCH2_LOWER') {
-    header = `✅ **合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名・${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL}）`;
+    header = [
+      `✅ 🍀 **【${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL}】合同1卓 第2戦から開催確定！**（計${combined.match2ActiveCount}名）`,
+      '> 🛡️ **中初級メンバー最優先編成**（希望レーン＆近い対面MMR優先・上位帯はオフレーン調整）',
+    ].join('\n');
   } else if (combined?.mode === 'COMBINED_MATCH2_UPPER') {
     const m2Never = combined.m2?.neverLowLines?.length ?? 0;
     if (m2Never > 0) {
@@ -924,6 +931,27 @@ export function replaceBanner(description, banner) {
   const parts = description.split('\n\n');
   parts[0] = banner;
   return parts.join('\n\n');
+}
+
+/**
+ * 土曜カスタムで「中初級ベース」または「中初級帯ロビー」の開催が決定した時に添付する緑色ハイライト Embed。
+ */
+export function buildLowerBandConfirmedEmbed({ isCombined = true, isMatch2 = false } = {}) {
+  const title = isCombined
+    ? `🍀 本日は【${KTM_RULE_CONSTANTS.COMBINED_BASE_LOWER_LABEL}】での${isMatch2 ? '第2戦〜' : ''}開催です！`
+    : '🍀 本日は【中初級帯ロビー】での開催です！';
+  const description = isCombined
+    ? [
+        '🛡️ **中初級メンバーが主役の編成ルール**',
+        '・**中初級メンバー最優先**: 希望レーン＆近い実力（MMR）の対面を最優先で組みます',
+        '・**上位帯はサポート調整**: オフレーン（サブ／不慣れレーン・NG後回し）で参加します',
+      ].join('\n')
+    : '🛡️ **中初級メンバーメイン開催**: 近い実力帯同士で安心して楽しめます！';
+  return {
+    title,
+    description,
+    color: RECRUITMENT_COLORS.confirmed,
+  };
 }
 
 
